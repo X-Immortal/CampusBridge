@@ -35,10 +35,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -50,6 +47,8 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -121,7 +120,8 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
         var seen = reports.detail(first).scope();
         assertThat(seen).isEqualTo(new ReportScope(2L, second));
         var request = new PunishReportRequest(seen, Severity.MODERATE, "确认违规", false, null);
-        race(() -> reports.punish(first, admin, request), () -> reports.punish(second, admin, request));
+        assertSingleWinner(() -> reports.punish(first, admin, request), () -> reports.punish(second, admin, request),
+                ErrorCode.RESOURCE_CONFLICT);
         long decision = reports.get(first).getModerationDecisionId();
         assertThat(reports.get(second).getModerationDecisionId()).isEqualTo(decision);
         assertThat(reports.mine(reporter, ReportState.PUNISHED, 1, 20).items()).singleElement()
@@ -129,7 +129,7 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
         assertThat(reports.visibleDecision(first, reporter).id()).isEqualTo(decision);
         assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
-        assertThatThrownBy(() -> reports.visibleDecision(first, secondReporter)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.REPORT_NOT_FOUND, () -> reports.visibleDecision(first, secondReporter));
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             var recipients = jdbc.queryForList("SELECT receiver_id FROM notifications WHERE type='REPORT_RESOLVED'"
                     + " AND related_type='REPORT' AND related_id IN (?,?)", Long.class, first, second);
@@ -354,7 +354,7 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
                 .andExpect(jsonPath("$.data.creditDeducted").doesNotExist());
         assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.DISMISSED);
-        assertThatThrownBy(() -> reports.visibleDecision(id, owner)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.REPORT_NOT_FOUND, () -> reports.visibleDecision(id, owner));
     }
 
     @Test
@@ -450,8 +450,7 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
         var request = new PunishReportRequest(
                 reports.detail(id).scope(), Severity.SEVERE, "核实账号违规", true, null);
-        assertThatThrownBy(() -> reports.punish(id, admin, request))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> reports.punish(id, admin, request));
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
                 + " AND target_id=?", Integer.class, owner)).isZero();
@@ -571,11 +570,10 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
         long id = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?",
                 Long.class, task);
         assertThat(tickets.get(id).getTextSnapshot()).containsEntry("title", title);
-        race(() -> tickets.decide(id, admin, true, null), () -> tx.execute(s -> {
+        assertSingleWinner(() -> tickets.decide(id, admin, true, null), () -> tx.executeWithoutResult(s -> {
             change(task, "CANCELLED");
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task, owner));
-            return null;
-        }));
+        }), ErrorCode.RESOURCE_CONFLICT, ErrorCode.TASK_STATE_CONFLICT);
         var state = tickets.get(id).getStatus();
         assertThat(state).isIn(TicketStatus.APPROVED, TicketStatus.CANCELLED);
         assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
@@ -588,31 +586,6 @@ class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
         if (jdbc.update("UPDATE tasks SET " + values + "status=? WHERE id=? AND status='PENDING_REVIEW'",
                 state, id) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
-        }
-    }
-
-    private void race(Callable<?> first, Callable<?> second) throws Exception {
-        var pool = Executors.newFixedThreadPool(2);
-        var start = new CountDownLatch(1);
-        try {
-            var a = pool.submit(() -> attempt(first, start));
-            var b = pool.submit(() -> attempt(second, start));
-            start.countDown();
-            assertThat(List.of(a.get(15, TimeUnit.SECONDS), b.get(15, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
-        } finally {
-            pool.shutdownNow();
-        }
-    }
-
-    private boolean attempt(Callable<?> action, CountDownLatch start) throws Exception {
-        start.await();
-        try {
-            action.call();
-            return true;
-        } catch (BusinessException conflict) {
-            assertThat(conflict.getErrorCode().getHttpStatus().value()).isEqualTo(409);
-            return false;
         }
     }
 

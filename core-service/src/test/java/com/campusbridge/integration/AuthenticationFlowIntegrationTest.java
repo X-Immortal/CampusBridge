@@ -30,7 +30,6 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.concurrent.Callable;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -64,6 +63,8 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
+import static com.campusbridge.support.ConcurrentActions.runTogether;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -591,7 +592,8 @@ class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
         String email = UUID.randomUUID() + "@example.test";
         String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
         var body = new ConfirmRegistrationRequest(email, token, "passwordTest1", "测试同学");
-        assertOnlyOneConfirmationSucceeds(() -> auth.confirmRegistration(body),
+        Runnable confirm = () -> auth.confirmRegistration(body);
+        assertSingleWinner(confirm, confirm,
                 ErrorCode.INVALID_REGISTRATION_TOKEN, ErrorCode.EMAIL_ALREADY_EXISTS);
         assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM users u JOIN user_profiles p ON p.user_id=u.id
@@ -679,32 +681,8 @@ class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
         String email = UUID.randomUUID() + "@example.test";
         register(email);
         String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
-        assertOnlyOneConfirmationSucceeds(() -> auth.confirmPasswordReset(email, token, "newPassword2"),
-                ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
-    }
-
-    private void assertOnlyOneConfirmationSucceeds(Runnable action, ErrorCode... rejections) throws Exception {
-        var start = new CountDownLatch(1);
-        Callable<Boolean> confirm = () -> {
-            start.await();
-            try {
-                action.run();
-                return true;
-            } catch (BusinessException ex) {
-                assertThat(ex.getErrorCode()).isIn((Object[]) rejections);
-                return false;
-            }
-        };
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            var first = pool.submit(confirm);
-            var second = pool.submit(confirm);
-            start.countDown();
-            assertThat(List.of(first.get(8, TimeUnit.SECONDS), second.get(8, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
-        } finally {
-            pool.shutdownNow();
-        }
+        Runnable confirm = () -> auth.confirmPasswordReset(email, token, "newPassword2");
+        assertSingleWinner(confirm, confirm, ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
     }
 
     @Test
@@ -848,15 +826,8 @@ class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
         long secondRow = verification.submitImage(second, req, image).id();
         assertThat(jdbc.queryForObject("SELECT student_number_cipher FROM campus_verifications WHERE id=?",
                 String.class, firstRow)).doesNotContain(number);
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            List<Callable<Boolean>> approvals = List.of(
-                    () -> approve(admin, firstRow), () -> approve(admin, secondRow));
-            var both = pool.invokeAll(approvals);
-            assertThat(List.of(both.get(0).get(), both.get(1).get())).containsExactlyInAnyOrder(true, false);
-        } finally {
-            pool.shutdownNow();
-        }
+        assertSingleWinner(() -> verification.review(admin, firstRow, true, null),
+                () -> verification.review(admin, secondRow, true, null), ErrorCode.STUDENT_NUMBER_ALREADY_VERIFIED);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM campus_verifications WHERE id IN (?,?) "
                 + "AND status='VERIFIED'", Integer.class, firstRow, secondRow)).isOne();
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM point_transactions WHERE user_id IN (?,?) "
@@ -875,22 +846,7 @@ class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
         mvc.perform(post("/users/" + first + "/follow").header("Authorization", firstSession))
                 .andExpect(status().isBadRequest());
 
-        var workers = Executors.newFixedThreadPool(2);
-        try {
-            var start = new CountDownLatch(1);
-            Callable<Void> follow = () -> {
-                assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-                follows.follow(first, second);
-                return null;
-            };
-            var one = workers.submit(follow);
-            var two = workers.submit(follow);
-            start.countDown();
-            one.get(5, TimeUnit.SECONDS);
-            two.get(5, TimeUnit.SECONDS);
-        } finally {
-            workers.shutdownNow();
-        }
+        runTogether(() -> follows.follow(first, second), () -> follows.follow(first, second));
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = 'USER_FOLLOWED'
                     AND related_type = 'USER' AND related_id = ?
@@ -1144,16 +1100,6 @@ class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
                 SELECT enabled = 1 AND disabled_until IS NULL AND disabled_reason IS NULL
                 FROM users WHERE id = ?
                 """, Boolean.class, userId)).isTrue();
-    }
-
-    private boolean approve(long admin, long row) {
-        try {
-            verification.review(admin, row, true, null);
-            return true;
-        } catch (BusinessException conflict) {
-            assertThat(conflict.getErrorCode().getHttpStatus().value()).isEqualTo(409);
-            return false;
-        }
     }
 
     private long register(String email) {

@@ -16,7 +16,6 @@ import java.time.Duration;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CopyOnWriteArrayList;
-import java.util.concurrent.Executors;
 import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterAll;
 import org.junit.jupiter.api.BeforeAll;
@@ -27,6 +26,8 @@ import org.springframework.data.redis.connection.RedisStandaloneConfiguration;
 import org.springframework.data.redis.connection.lettuce.LettuceConnectionFactory;
 import org.springframework.data.redis.core.StringRedisTemplate;
 
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
+import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -56,26 +57,13 @@ class RedisAccountSecurityTest {
         long account = System.nanoTime();
         var initial = sessions.open(account);
         var other = sessions.open(account);
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            java.util.concurrent.Callable<Boolean> refresh = () -> {
-                try {
-                    sessions.rotate(sessions.validate(initial.cookie()));
-                    return true;
-                } catch (BusinessException invalid) {
-                    return false;
-                }
-            };
-            var outcomes = pool.invokeAll(List.of(refresh, refresh));
-            assertThat(List.of(outcomes.get(0).get(), outcomes.get(1).get())).containsExactlyInAnyOrder(true, false);
-            assertThat(events).containsExactly(new SessionRevoked(account, initial.sid()));
-            assertThat(sessions.active(account, initial.sid())).isFalse();
-            assertThat(sessions.active(account, other.sid())).isTrue();
-            sessions.logout(other.cookie());
-            assertThat(sessions.active(account, other.sid())).isFalse();
-        } finally {
-            pool.shutdownNow();
-        }
+        Runnable refresh = () -> sessions.rotate(sessions.validate(initial.cookie()));
+        assertSingleWinner(refresh, refresh, ErrorCode.AUTHENTICATION_REQUIRED);
+        assertThat(events).containsExactly(new SessionRevoked(account, initial.sid()));
+        assertThat(sessions.active(account, initial.sid())).isFalse();
+        assertThat(sessions.active(account, other.sid())).isTrue();
+        sessions.logout(other.cookie());
+        assertThat(sessions.active(account, other.sid())).isFalse();
     }
 
     @Test
@@ -111,19 +99,13 @@ class RedisAccountSecurityTest {
         assertThatThrownBy(() -> store.exchangeRegistrationCode(email, digest, first, Duration.ZERO))
                 .isInstanceOf(DataAccessException.class);
         assertThat(store.consumeRegistrationToken(email, first)).isFalse();
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            List<java.util.concurrent.Callable<Boolean>> attempts = List.of(
-                    () -> store.exchangeRegistrationCode(email, digest, first, Duration.ofMinutes(5)),
-                    () -> store.exchangeRegistrationCode(email, digest, second, Duration.ofMinutes(5)));
-            var outcomes = pool.invokeAll(attempts);
-            boolean firstWon = outcomes.get(0).get();
-            assertThat(outcomes.get(1).get()).isEqualTo(!firstWon);
-            assertThat(store.consumeRegistrationToken(email, firstWon ? second : first)).isFalse();
-            assertThat(store.consumeRegistrationToken(email, firstWon ? first : second)).isTrue();
-        } finally {
-            pool.shutdownNow();
-        }
+        var outcomes = callTogether(
+                () -> store.exchangeRegistrationCode(email, digest, first, Duration.ofMinutes(5)),
+                () -> store.exchangeRegistrationCode(email, digest, second, Duration.ofMinutes(5)));
+        assertThat(outcomes).containsExactlyInAnyOrder(true, false);
+        boolean firstWon = outcomes.get(0);
+        assertThat(store.consumeRegistrationToken(email, firstWon ? second : first)).isFalse();
+        assertThat(store.consumeRegistrationToken(email, firstWon ? first : second)).isTrue();
     }
 
     @Test

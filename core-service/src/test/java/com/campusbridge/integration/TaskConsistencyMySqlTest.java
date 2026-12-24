@@ -49,8 +49,6 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -61,6 +59,8 @@ import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -190,8 +190,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     @Test
     void publishingTheSameDraftConcurrentlyCreatesOneTask() throws Exception {
         long draft = drafts.create(asVerified(owner), draftForm()).id();
-        race(() -> drafts.publish(asVerified(owner), draft, 1, form()),
-                () -> drafts.publish(asVerified(owner), draft, 1, form()));
+        assertSingleWinner(() -> drafts.publish(asVerified(owner), draft, 1, form()),
+                () -> drafts.publish(asVerified(owner), draft, 1, form()),
+                ErrorCode.TASK_NOT_FOUND);
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isOne();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isOne();
         assertThat(drafts.list(asVerified(owner))).isEmpty();
@@ -249,9 +250,7 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "从图书馆取书", Campus.仙林, "一楼",
                 null, LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2),
                 RewardType.ONLINE, null, "送到服务台", false, null, Integer.MAX_VALUE);
-        assertThatThrownBy(() -> tasks.createTask(asVerified(owner), request))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_POINTS));
+        assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> tasks.createTask(asVerified(owner), request));
         assertThat(points.account(owner)).isEqualTo(before);
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isOne();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isOne();
@@ -261,13 +260,11 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     @Test
     void fundsAndVerificationFailuresLeaveNoPublishedTask() {
         long unverified = user(false, false);
-        assertThatThrownBy(() -> drafts.create(asCaller(unverified, UserRole.USER, false), draftForm()))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VERIFICATION_REQUIRED));
+        assertRejected(ErrorCode.VERIFICATION_REQUIRED,
+                () -> drafts.create(asCaller(unverified, UserRole.USER, false), draftForm()));
         long draft = drafts.create(asVerified(owner), draftForm()).id();
         jdbc.update("UPDATE point_accounts SET balance=0 WHERE user_id=?", owner);
-        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft, 1, form()))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> drafts.publish(asVerified(owner), draft, 1, form()));
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
@@ -319,28 +316,24 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         return matching.createApplication(asVerified(user), id, new CreateTaskApplicationRequest(1, "可以帮忙")).getId();
     }
 
-    private void denied(Runnable action) {
-        assertThatThrownBy(action::run).isInstanceOf(BusinessException.class);
-    }
-
     @Test
     void editPreservesEscrowAndReviewVersionsAndRejectionIsFinal() {
         long admin = user(false, true);
         long id = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
         long first = pendingTicket(id);
         tickets.decide(first, admin, true, null);
-        denied(() -> tasks.edit(asVerified(owner), id, edit("改金额", 1, 30)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("改金额", 1, 30)));
         var edited = tasks.edit(asVerified(owner), id, edit("请核对签到路线", 1, 12));
         assertThat(edited.termsVersion()).isEqualTo(2);
         assertThat(edited.status()).isEqualTo(TaskStatus.PENDING_REVIEW);
         assertThat(edited.routeHint()).isNull();
         assertThat(order(id)).isEqualTo("FROZEN");
-        denied(() -> tickets.decide(first, admin, true, null));
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> tickets.decide(first, admin, true, null));
         long second = pendingTicket(id);
         assertThat(second).isNotEqualTo(first);
         tickets.decide(second, admin, false, "不符合要求");
-        denied(() -> tasks.edit(asVerified(owner), id, edit("再次修改", 2, 12)));
-        denied(() -> tasks.cancelTask(owner, id));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("再次修改", 2, 12)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.cancelTask(owner, id));
         expire(id);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("REJECTED");
@@ -358,23 +351,23 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         matching.withdrawApplication(provider, first);
         long second = apply(id, provider);
         assertThat(second).isNotEqualTo(first);
-        denied(() -> matching.acceptApplication(owner, id, first, 1));
-        denied(() -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> matching.acceptApplication(owner, id, first, 1));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
         assertThat(tasks.pendingCount(owner)).isOne();
         jdbc.update("UPDATE users SET enabled=0 WHERE id=?", provider);
         assertThat(matching.listApplications(owner, id)).isEmpty();
         assertThat(tasks.pendingCount(owner)).isZero();
-        denied(() -> matching.acceptApplication(owner, id, second, 1));
-        denied(() -> tasks.edit(asVerified(owner), id, edit("13900001111", 1, 12)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> matching.acceptApplication(owner, id, second, 1));
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> tasks.edit(asVerified(owner), id, edit("13900001111", 1, 12)));
         jdbc.update("UPDATE users SET disabled_until=NOW() WHERE id=?", provider);
         assertThat(tasks.pendingCount(owner)).isZero();
         assertThat(matching.listApplications(owner, id)).isEmpty();
-        denied(() -> matching.acceptApplication(owner, id, second, 1));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> matching.acceptApplication(owner, id, second, 1));
         accountAdmin.restoreExpiredAccounts();
         assertThat(tasks.pendingCount(owner)).isOne();
         assertThat(matching.listApplications(owner, id)).singleElement()
                 .satisfies(a -> assertThat(a.applicationId()).isEqualTo(second));
-        denied(() -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
         jdbc.update("UPDATE users SET enabled=0, disabled_until=NULL WHERE id=?", provider);
         tasks.edit(asVerified(owner), id, edit("签到路线", 1, 12));
         jdbc.update("UPDATE users SET enabled=1 WHERE id=?", provider);
@@ -384,7 +377,7 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         assertThat(rows.get(0).application().handledAt()).isNotNull();
         assertThat(rows.get(0).task()).isNull();
         tickets.decide(pendingTicket(id), user(false, true), true, null);
-        denied(() -> apply(id, provider));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> apply(id, provider));
         matching.createApplication(asVerified(provider), id, new CreateTaskApplicationRequest(2, "再次申请"));
         assertThat(tasks.pendingCount(owner)).isOne();
     }
@@ -397,13 +390,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         for (long banned : List.of(owner, provider)) {
             jdbc.update("UPDATE users SET enabled=0 WHERE id=?", banned);
             assertThat(tasks.pendingCount(owner)).isEqualTo(banned == owner ? 1 : 0);
-            assertThatThrownBy(() -> matching.acceptDirect(asVerified(provider), direct, 1))
-                    .isInstanceOfSatisfying(BusinessException.class,
-                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.ACCESS_DENIED));
+            assertRejected(ErrorCode.ACCESS_DENIED, () -> matching.acceptDirect(asVerified(provider), direct, 1));
             var expected = banned == owner ? ErrorCode.ACCESS_DENIED : ErrorCode.TASK_STATE_CONFLICT;
-            assertThatThrownBy(() -> matching.acceptApplication(owner, id, application, 1))
-                    .isInstanceOfSatisfying(BusinessException.class,
-                            ex -> assertThat(ex.getErrorCode()).isEqualTo(expected));
+            assertRejected(expected, () -> matching.acceptApplication(owner, id, application, 1));
             assertThat(state(id)).isEqualTo("OPEN");
             assertThat(order(direct)).isEqualTo("FROZEN");
             jdbc.update("UPDATE users SET enabled=1 WHERE id=?", banned);
@@ -455,12 +444,15 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     @Test
     void editsRaceWithApplicationsAndDirectAcceptance() throws Exception {
         long id = recruiting();
-        race(() -> tasks.edit(asVerified(owner), id, edit("新约定", 1, 12)), () -> apply(id, provider));
+        assertSingleWinner(() -> tasks.edit(asVerified(owner), id, edit("新约定", 1, 12)),
+                () -> apply(id, provider),
+                ErrorCode.TASK_STATE_CONFLICT);
         var task = tasks.getTaskDetail(id, owner);
         assertThat(task.candidateCount()).isEqualTo(task.termsVersion() == 1 ? 1 : 0);
         long direct = tasks.createTask(asVerified(owner), form()).id();
-        race(() -> tasks.edit(asVerified(owner), direct, edit("新约定", 1, 12)),
-                () -> matching.acceptDirect(asVerified(provider), direct, 1));
+        assertSingleWinner(() -> tasks.edit(asVerified(owner), direct, edit("新约定", 1, 12)),
+                () -> matching.acceptDirect(asVerified(provider), direct, 1),
+                ErrorCode.TASK_STATE_CONFLICT);
         var result = tasks.getTaskDetail(direct, owner);
         assertThat(result.status()).isEqualTo(result.termsVersion() == 1 ? TaskStatus.IN_PROGRESS : TaskStatus.OPEN);
     }
@@ -469,22 +461,28 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     void simultaneousDirectAcceptConfirmationAndReviewsHaveOneWinnerEach() throws Exception {
         long rival = user(true, false);
         long id = tasks.createTask(asVerified(owner), form()).id();
-        denied(() -> matching.acceptDirect(asVerified(owner), id, 1));
-        denied(() -> matching.acceptDirect(asCaller(rival, UserRole.USER, false), id, 1));
-        race(() -> matching.acceptDirect(asVerified(provider), id, 1),
-                () -> matching.acceptDirect(asVerified(rival), id, 1));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> matching.acceptDirect(asVerified(owner), id, 1));
+        assertRejected(ErrorCode.VERIFICATION_REQUIRED,
+                () -> matching.acceptDirect(asCaller(rival, UserRole.USER, false), id, 1));
+        assertSingleWinner(() -> matching.acceptDirect(asVerified(provider), id, 1),
+                () -> matching.acceptDirect(asVerified(rival), id, 1),
+                ErrorCode.TASK_STATE_CONFLICT);
         long winner = count("SELECT provider_id FROM tasks WHERE id=?", id);
-        denied(() -> tasks.cancelTask(owner, id));
-        denied(() -> completion.submitCompletionProof(owner, id, new SubmitCompletionRequest("越权")));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.cancelTask(owner, id));
+        assertRejected(ErrorCode.ACCESS_DENIED,
+                () -> completion.submitCompletionProof(owner, id, new SubmitCompletionRequest("越权")));
         long proof = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("已送到")).getId();
-        denied(() -> completion.confirmCompletion(winner, id, proof));
-        race(() -> completion.confirmCompletion(owner, id, proof),
-                    () -> completion.confirmCompletion(owner, id, proof));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> completion.confirmCompletion(winner, id, proof));
+        assertSingleWinner(() -> completion.confirmCompletion(owner, id, proof),
+                () -> completion.confirmCompletion(owner, id, proof),
+                ErrorCode.TASK_STATE_CONFLICT);
         assertThat(order(id)).isEqualTo("SETTLED");
         assertThat(eventCount(id, "COMPLETION_CONFIRMED")).isOne();
         assertThat(count("SELECT balance FROM point_accounts WHERE user_id=?", winner)).isEqualTo(112);
         var review = new CreateReviewRequest(5, "送达及时");
-        race(() -> reviews.createReview(winner, id, review), () -> reviews.createReview(winner, id, review));
+        assertSingleWinner(() -> reviews.createReview(winner, id, review),
+                () -> reviews.createReview(winner, id, review),
+                ErrorCode.DUPLICATE_REVIEW);
         reviews.createReview(owner, id, review);
         assertThat(reviews.listReviews(id, owner)).hasSize(2);
     }
@@ -495,7 +493,7 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         matching.acceptDirect(asVerified(provider), id, 1);
         long proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已送到")).getId();
         jdbc.update("UPDATE point_accounts SET frozen_balance=0 WHERE user_id=?", owner);
-        assertThatThrownBy(() -> completion.confirmCompletion(owner, id, proof)).isInstanceOf(RuntimeException.class);
+        assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> completion.confirmCompletion(owner, id, proof));
         assertThat(state(id)).isEqualTo("PENDING_CONFIRMATION");
         assertThat(order(id)).isEqualTo("FROZEN");
         assertThat(eventCount(id, "COMPLETION_CONFIRMED")).isZero();
@@ -517,8 +515,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
             assertThat(row.nextAction()).isEqualTo(TaskNextAction.SELECT_PROVIDER);
         });
         assertThat(tasks.pendingCount(owner)).isOne();
-        race(() -> matching.acceptApplication(owner, id, first, 1),
-                () -> matching.acceptApplication(owner, id, second, 1));
+        assertSingleWinner(() -> matching.acceptApplication(owner, id, first, 1),
+                () -> matching.acceptApplication(owner, id, second, 1),
+                ErrorCode.TASK_STATE_CONFLICT);
         long winner = count("SELECT provider_id FROM tasks WHERE id=?", id);
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='REJECTED'", id)).isOne();
         var release = negotiations.propose(owner, id, new ProposeNegotiationRequest("无法继续"));
@@ -541,8 +540,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
                     + " AND type='NEGOTIATION_ACCEPTED'", owner, release.id())).isOne();
         });
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='ACCEPTED'", id)).isOne();
-        denied(() -> apply(id, other));
-        denied(() -> reviews.createReview(owner, id, new CreateReviewRequest(5, null)));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> apply(id, other));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT,
+                () -> reviews.createReview(owner, id, new CreateReviewRequest(5, null)));
     }
 
     @ParameterizedTest
@@ -566,18 +566,19 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         disputes.supplement(owner, d, "补充说明", List.of());
         disputes.supplement(provider, d, "补充凭证", List.of());
         assertThat(eventCount(id, "DISPUTE_EVIDENCE_ADDED")).isEqualTo(2);
-        denied(() -> disputes.resolve(admin, d, ruling, "未认领", 0));
-        denied(() -> disputes.read(asCaller(admin, UserRole.ADMIN, false), d));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> disputes.resolve(admin, d, ruling, "未认领", 0));
+        assertRejected(ErrorCode.TASK_NOT_FOUND, () -> disputes.read(asCaller(admin, UserRole.ADMIN, false), d));
         disputes.claim(admin, d);
         var evidence = disputes.read(admin, d);
         assertThat(evidence.history()).isNotEmpty();
         long latest = evidence.latestEvidenceId();
         assertThat(latest).isPositive();
         long other = user(false, true);
-        denied(() -> disputes.read(asCaller(other, UserRole.ADMIN, false), d));
-        denied(() -> disputes.resolve(other, d, ruling, "其他管理员", latest));
-        race(() -> disputes.resolve(admin, d, ruling, "已核对", latest),
-                () -> disputes.resolve(admin, d, ruling, "重复裁决", latest));
+        assertRejected(ErrorCode.TASK_NOT_FOUND, () -> disputes.read(asCaller(other, UserRole.ADMIN, false), d));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> disputes.resolve(other, d, ruling, "其他管理员", latest));
+        assertSingleWinner(() -> disputes.resolve(admin, d, ruling, "已核对", latest),
+                () -> disputes.resolve(admin, d, ruling, "重复裁决", latest),
+                ErrorCode.TASK_STATE_CONFLICT);
         assertThat(state(id)).isEqualTo(end);
         var detail = records.readRecord(id, provider);
         var result = detail.dispute();
@@ -603,12 +604,12 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     void expiredRecruitmentCancelsEvenIfApprovalOrApplicationArrivesFirst() {
         long id = recruiting();
         expire(id);
-        denied(() -> apply(id, provider));
+        assertRejected(ErrorCode.TASK_DEADLINE_EXPIRED, () -> apply(id, provider));
         assertThat(order(id)).isEqualTo("REFUNDED");
         long review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
         long ticket = pendingTicket(review);
         expire(review);
-        denied(() -> tickets.decide(ticket, user(false, true), true, null));
+        assertRejected(ErrorCode.TASK_DEADLINE_EXPIRED, () -> tickets.decide(ticket, user(false, true), true, null));
         assertThat(state(review)).isEqualTo("CANCELLED");
         assertThat(ticketState(review)).isEqualTo("CANCELLED");
         assertThat(order(review)).isEqualTo("REFUNDED");
@@ -624,17 +625,17 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         assertThat(tasks.pending(provider, new PageQuery()).items().get(0).nextAction())
                 .isEqualTo(TaskNextAction.RESUBMIT);
         long second = completion.submitCompletionProof(provider, id, request).getId();
-        denied(() -> completion.confirmCompletion(owner, id, first));
-        denied(() -> completion.rejectCompletion(owner, id, first, "旧凭证"));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.confirmCompletion(owner, id, first));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.rejectCompletion(owner, id, first, "旧凭证"));
         jdbc.update("UPDATE completion_proofs SET submitted_at=NOW()-INTERVAL 30 HOUR WHERE id=?", second);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(tasks.pending(owner, new PageQuery()).items().get(0).nextAction()).isEqualTo(TaskNextAction.CONFIRM);
         assertThat(text("SELECT confirmation_reminded_at FROM completion_proofs WHERE id=?", second)).isNotNull();
         jdbc.update("UPDATE completion_proofs SET submitted_at=NOW()-INTERVAL 48 HOUR WHERE id=?", second);
         assertThat(tasks.pendingCount(owner)).isZero();
-        denied(() -> completion.confirmCompletion(owner, id, second));
-        denied(() -> completion.rejectCompletion(owner, id, second, "超时"));
-        denied(() -> disputes.open(owner, id, "超时", List.of()));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.confirmCompletion(owner, id, second));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.rejectCompletion(owner, id, second, "超时"));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> disputes.open(owner, id, "超时", List.of()));
         timeouts.processTimeouts(LocalDateTime.now());
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(order(id)).isEqualTo("SETTLED");
@@ -647,9 +648,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         long id = task.id();
         matching.acceptDirect(asVerified(provider), id, 1);
         var next = task.createdAt().plusDays(30);
-        denied(() -> tasks.extend(provider, id, next));
-        denied(() -> tasks.extend(owner, id, next.plusSeconds(1)));
-        denied(() -> tasks.extend(owner, id, task.deliveryDeadline()));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> tasks.extend(provider, id, next));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> tasks.extend(owner, id, next.plusSeconds(1)));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> tasks.extend(owner, id, task.deliveryDeadline()));
         negotiations.propose(provider, id, new ProposeNegotiationRequest("无法继续"));
         jdbc.update("UPDATE tasks SET delivery_deadline=NOW()-INTERVAL 23 HOUR WHERE id=?", id);
         tasks.extend(owner, id, next);
@@ -669,8 +670,7 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         jdbc.update("UPDATE task_negotiations SET expires_at=NOW() WHERE id=?", first.id());
         assertThat(tasks.pendingCount(owner)).isZero();
         var accept = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
-        assertThatThrownBy(() -> negotiations.handle(owner, id, first.id(), accept))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> negotiations.handle(owner, id, first.id(), accept));
         assertThat(records.readRecord(id, owner).negotiations().get(0).status())
                 .isEqualTo(NegotiationStatus.EXPIRED);
         var second = negotiations.propose(provider, id, release);
@@ -701,8 +701,7 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         long second = completion.submitCompletionProof(provider, id, proof).getId();
         completion.rejectCompletion(owner, id, second, "请补说明");
         long third = completion.submitCompletionProof(provider, id, proof).getId();
-        assertThatThrownBy(() -> completion.rejectCompletion(owner, id, third, "再补充"))
-                .isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.rejectCompletion(owner, id, third, "再补充"));
         completion.confirmCompletion(owner, id, third);
         assertThat(order(id)).isEqualTo("SETTLED");
     }
@@ -713,13 +712,15 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         long id = task.id();
         matching.acceptDirect(asVerified(provider), id, 1);
         var release = new ProposeNegotiationRequest("无法交接");
-        race(() -> negotiations.propose(owner, id, release),
-                () -> negotiations.propose(provider, id, release));
+        assertSingleWinner(() -> negotiations.propose(owner, id, release),
+                () -> negotiations.propose(provider, id, release),
+                ErrorCode.TASK_STATE_CONFLICT);
         var pending = records.readRecord(id, owner).negotiations().get(0);
         long responder = pending.initiatorId() == owner ? provider : owner;
         var agree = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
-        race(() -> negotiations.handle(responder, id, pending.id(), agree),
-                () -> completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("完成")));
+        assertSingleWinner(() -> negotiations.handle(responder, id, pending.id(), agree),
+                () -> completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("完成")),
+                ErrorCode.TASK_STATE_CONFLICT);
         var detail = records.readRecord(id, provider);
         var result = detail.negotiations().get(0).status();
         assertThat(result).isEqualTo(detail.submissions().isEmpty()
@@ -818,9 +819,8 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         long seen = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).latestEvidenceId();
         assertThat(seen).isZero();
         disputes.supplement(provider, dispute, "已按要求交付", List.of());
-        assertThatThrownBy(() -> disputes.resolve(admin, dispute, DisputeRuling.PROVIDER_BREACH, "未见补证", seen))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT));
+        assertRejected(ErrorCode.RESOURCE_CONFLICT,
+                () -> disputes.resolve(admin, dispute, DisputeRuling.PROVIDER_BREACH, "未见补证", seen));
         assertThat(state(id)).isEqualTo("DISPUTED");
         assertThat(order(id)).isEqualTo("FROZEN");
         assertThat(eventCount(id, "DISPUTE_RESOLVED")).isZero();
@@ -874,32 +874,9 @@ class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
         for (var deadline : List.of(recruitment, recruitment.minusMinutes(1), recruitment.plusDays(30))) {
             var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "图书馆取书", Campus.仙林, "一楼",
                     null, recruitment, deadline, RewardType.ONLINE, null, "送到服务台", false, null, 12);
-            assertThatThrownBy(() -> tasks.createTask(asVerified(owner), request))
-                    .isInstanceOfSatisfying(BusinessException.class,
-                            ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.VALIDATION_FAILED));
+            assertRejected(ErrorCode.VALIDATION_FAILED, () -> tasks.createTask(asVerified(owner), request));
         }
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
-    }
-
-    private void race(Runnable a, Runnable b) throws Exception {
-        var pool = Executors.newFixedThreadPool(2);
-        var start = new CountDownLatch(1);
-        try {
-            var results = List.of(a, b).stream().map(action -> pool.submit(() -> {
-                start.await();
-                try {
-                    action.run();
-                    return true;
-                } catch (BusinessException expected) {
-                    return false;
-                }
-            })).toList();
-            start.countDown();
-            assertThat(List.of(results.get(0).get(15, TimeUnit.SECONDS), results.get(1).get(15, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
-        } finally {
-            pool.shutdownNow();
-        }
     }
 
     private void expire(long id) {

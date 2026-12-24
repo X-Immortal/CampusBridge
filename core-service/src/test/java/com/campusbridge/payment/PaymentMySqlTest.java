@@ -1,6 +1,6 @@
 package com.campusbridge.payment;
 
-import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.service.EscrowService;
@@ -8,17 +8,15 @@ import com.campusbridge.payment.service.PointService;
 import com.campusbridge.support.MySqlTestSupport;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.Executors;
-import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 class PaymentMySqlTest extends MySqlTestSupport {
@@ -30,10 +28,10 @@ class PaymentMySqlTest extends MySqlTestSupport {
     void insufficientFundsRollBackOrderAndDuplicateFreezeCannotDebitTwice() {
         long payer = user();
         long task = task(payer);
-        assertThatThrownBy(() -> escrow.freeze(task, payer, 101)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> escrow.freeze(task, payer, 101));
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", task)).isZero();
         escrow.freeze(task, payer, 20);
-        assertThatThrownBy(() -> escrow.freeze(task, payer, 20)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> escrow.freeze(task, payer, 20));
         assertThat(points.account(payer).balance()).isEqualTo(80);
         assertThat(points.account(payer).frozenBalance()).isEqualTo(20);
         escrow.refund(task);
@@ -48,17 +46,19 @@ class PaymentMySqlTest extends MySqlTestSupport {
         long payee = user();
         long task = task(payer);
         escrow.freeze(task, payer, 20);
-        assertThat(compete(() -> escrow.settle(task, payee), () -> escrow.refund(task))).isEqualTo(1);
+        assertSingleWinner(() -> escrow.settle(task, payee), () -> escrow.refund(task), ErrorCode.RESOURCE_CONFLICT);
         assertThat(points.account(payer).frozenBalance()).isZero();
         assertThat(points.account(payer).balance() + points.account(payee).balance()).isEqualTo(200);
         String state = jdbc.queryForObject("SELECT status FROM payment_orders WHERE biz_id=?", String.class, task);
+        assertThat(state).isIn("SETTLED", "REFUNDED");
         assertThat(points.account(payee).balance()).isEqualTo("SETTLED".equals(state) ? 120 : 100);
     }
 
     @Test
     void dailyCheckInAndFirstVerificationAwardOnlyOnce() throws Exception {
         long account = user();
-        assertThat(compete(() -> points.checkIn(account), () -> points.checkIn(account))).isEqualTo(1);
+        assertSingleWinner(() -> points.checkIn(account), () -> points.checkIn(account),
+                ErrorCode.ALREADY_CHECKED_IN_TODAY);
         assertThat(points.account(account).balance()).isEqualTo(105);
         assertThat(points.transactions(account, null, 1, 20).items()).hasSize(2);
     }
@@ -91,34 +91,10 @@ class PaymentMySqlTest extends MySqlTestSupport {
         long task = task(payer);
         escrow.freeze(task, payer, 27);
         escrow.settle(task, payee);
-        assertThatThrownBy(() -> escrow.settle(task, payee)).isInstanceOf(BusinessException.class);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> escrow.settle(task, payee));
         assertThat(points.account(payee).balance()).isEqualTo(127);
         assertThat(points.account(payer).balance()).isEqualTo(73);
         assertThat(points.account(payer).frozenBalance()).isZero();
-    }
-
-    private int compete(Runnable first, Runnable second) throws Exception {
-        var pool = Executors.newFixedThreadPool(2);
-        var start = new CountDownLatch(1);
-        try {
-            var a = pool.submit(() -> attempt(start, first));
-            var b = pool.submit(() -> attempt(start, second));
-            start.countDown();
-            return a.get(10, TimeUnit.SECONDS) + b.get(10, TimeUnit.SECONDS);
-        } finally {
-            pool.shutdownNow();
-        }
-    }
-
-    private int attempt(CountDownLatch start, Runnable action) throws InterruptedException {
-        start.await();
-        try {
-            action.run();
-            return 1;
-        } catch (BusinessException conflict) {
-            assertThat(conflict.getErrorCode().getHttpStatus().value()).isEqualTo(409);
-            return 0;
-        }
     }
 
     private long user() {

@@ -52,11 +52,6 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.Future;
-import java.util.concurrent.TimeUnit;
 import org.apache.ibatis.session.SqlSession;
 import org.apache.ibatis.session.SqlSessionFactory;
 import org.flywaydb.core.Flyway;
@@ -73,6 +68,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
+import static com.campusbridge.support.ConcurrentActions.runTogether;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -298,34 +295,18 @@ class ContentPersistenceIntegrationTest {
 
     @Test
     void concurrentCounterUpdatesDoNotLoseRepliesOrLikes() throws Exception {
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> first = executor.submit(() -> incrementCounters(start));
-            Future<?> second = executor.submit(() -> incrementCounters(start));
-            start.countDown();
-            first.get();
-            second.get();
-        } finally {
-            executor.shutdownNow();
-        }
+        runTogether(this::incrementCounters, this::incrementCounters);
         assertThat(jdbc.queryForObject("SELECT reply_count FROM posts WHERE id=10", Integer.class)).isEqualTo(40);
         assertThat(jdbc.queryForObject("SELECT like_count FROM posts WHERE id=10", Integer.class)).isEqualTo(40);
     }
 
-    private void incrementCounters(CountDownLatch start) {
-        try {
-            start.await();
-            try (SqlSession session = sessions.openSession(true)) {
-                PostMapper mapper = session.getMapper(PostMapper.class);
-                for (int i = 0; i < 20; i++) {
-                    assertThat(mapper.incrementReplyCount(10L)).isEqualTo(1);
-                    assertThat(mapper.adjustInteractionCount(10L, PostInteractionType.LIKE, 1)).isEqualTo(1);
-                }
+    private void incrementCounters() {
+        try (SqlSession session = sessions.openSession(true)) {
+            PostMapper mapper = session.getMapper(PostMapper.class);
+            for (int i = 0; i < 20; i++) {
+                assertThat(mapper.incrementReplyCount(10L)).isEqualTo(1);
+                assertThat(mapper.adjustInteractionCount(10L, PostInteractionType.LIKE, 1)).isEqualTo(1);
             }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(ex);
         }
     }
 
@@ -336,17 +317,7 @@ class ContentPersistenceIntegrationTest {
                 template.getMapper(ReplyMapper.class), template.getMapper(PostMapper.class),
                 mock(ApplicationEventPublisher.class), new ContentChecker(), new ApiPaths("/api/v1"));
         TransactionTemplate transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        CountDownLatch start = new CountDownLatch(1);
-        ExecutorService executor = Executors.newFixedThreadPool(2);
-        try {
-            Future<?> first = executor.submit(() -> createReplies(start, transaction, service, 1L));
-            Future<?> second = executor.submit(() -> createReplies(start, transaction, service, 2L));
-            start.countDown();
-            first.get();
-            second.get();
-        } finally {
-            executor.shutdownNow();
-        }
+        runTogether(() -> createReplies(transaction, service, 1L), () -> createReplies(transaction, service, 2L));
         assertThat(jdbc.queryForObject("SELECT reply_count FROM posts WHERE id=10", Integer.class)).isEqualTo(20);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM replies WHERE post_id=10", Integer.class)).isEqualTo(20);
     }
@@ -359,17 +330,8 @@ class ContentPersistenceIntegrationTest {
                 template.getMapper(PostMapper.class), template.getMapper(ReplyMapper.class),
                 mock(ApplicationEventPublisher.class), new ApiPaths("/api/v1"));
         var transaction = new TransactionTemplate(new DataSourceTransactionManager(dataSource));
-        var start = new CountDownLatch(1);
-        var pool = Executors.newFixedThreadPool(2);
-        try {
-            Future<Boolean> first = pool.submit(() -> raceReplyLike(start, transaction, service));
-            Future<Boolean> second = pool.submit(() -> raceReplyLike(start, transaction, service));
-            start.countDown();
-            assertThat(List.of(first.get(10, TimeUnit.SECONDS), second.get(10, TimeUnit.SECONDS)))
-                    .containsExactlyInAnyOrder(true, false);
-        } finally {
-            pool.shutdownNow();
-        }
+        Runnable like = () -> transaction.execute(status -> service.likeReply(1L, 10L, 20L));
+        assertSingleWinner(like, like, ErrorCode.RESOURCE_CONFLICT);
         assertThat(jdbc.queryForObject("SELECT like_count FROM replies WHERE id=20", Integer.class)).isEqualTo(1);
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM post_interactions WHERE target_type='REPLY'",
                 Integer.class)).isEqualTo(1);
@@ -380,31 +342,12 @@ class ContentPersistenceIntegrationTest {
         assertThat(jdbc.queryForObject("SELECT like_count FROM replies WHERE id=20", Integer.class)).isZero();
     }
 
-    private boolean raceReplyLike(CountDownLatch start, TransactionTemplate transaction,
-                                  InteractionServiceImpl service) throws InterruptedException {
-        assertThat(start.await(5, TimeUnit.SECONDS)).isTrue();
-        try {
-            transaction.execute(status -> service.likeReply(1L, 10L, 20L));
-            return true;
-        } catch (BusinessException error) {
-            assertThat(error.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT);
-            return false;
-        }
-    }
-
-    private void createReplies(
-            CountDownLatch start, TransactionTemplate transaction, ReplyServiceImpl service, Long authorId) {
-        try {
-            start.await();
-            for (int i = 0; i < 10; i++) {
-                transaction.execute(status -> {
-                    var request = new CreateReplyRequest(null, "Reply");
-                    return service.createReply(authorId, 10L, request);
-                });
-            }
-        } catch (InterruptedException ex) {
-            Thread.currentThread().interrupt();
-            throw new IllegalStateException(ex);
+    private void createReplies(TransactionTemplate transaction, ReplyServiceImpl service, Long authorId) {
+        for (int i = 0; i < 10; i++) {
+            transaction.execute(status -> {
+                var request = new CreateReplyRequest(null, "Reply");
+                return service.createReply(authorId, 10L, request);
+            });
         }
     }
 
