@@ -1,5 +1,20 @@
 from enum import StrEnum
-from typing import Any
+from typing import Annotated
+
+from pydantic import StringConstraints
+from typing_extensions import TypedDict
+
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
+
+
+class FieldIssue(TypedDict):
+    field: str
+    message: str
+
+
+type BusinessCode = (
+    ErrorResponseCode | Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,79}$")]
+)
 
 
 class AgentErrorCode(StrEnum):
@@ -36,12 +51,12 @@ class AgentError(Exception):
         self,
         code: AgentErrorCode,
         message: str,
-        errors: list[Any] | None = None,
+        errors: list[FieldIssue] | None = None,
         *,
         http_status: int | None = None,
-        external_code: str | None = None,
+        external_code: BusinessCode | None = None,
     ) -> None:
-        self.code = external_code or code.value
+        self.code = external_code or code
         self.http_status = code.http_status if http_status is None else http_status
         self.message = message
         self.errors = errors or []

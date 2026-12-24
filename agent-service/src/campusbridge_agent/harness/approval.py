@@ -17,7 +17,12 @@ from pydantic import BaseModel, ValidationError
 
 from campusbridge_agent.clients.business_api import BusinessApiError, ConnectionUnavailable
 from campusbridge_agent.clients.tasks import TaskReadError
-from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
+from campusbridge_agent.errors import (
+    UNCERTAIN_WRITE_NOTICE,
+    AgentErrorCode,
+    BusinessCode,
+    FieldIssue,
+)
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     CampusBridgeAgentState,
@@ -51,7 +56,10 @@ def matches_pending(request: ToolCallRequest) -> bool:
 
 
 def error_message(
-    call_id: str, code: str, message: str, errors: list[Any] | None = None
+    call_id: str,
+    code: AgentErrorCode | BusinessCode,
+    message: str,
+    errors: list[FieldIssue] | None = None,
 ) -> ToolMessage:
     return ToolMessage(
         json.dumps(

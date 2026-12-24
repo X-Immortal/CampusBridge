@@ -131,10 +131,11 @@ async def stream_events(request: Request, run: PreparedRun) -> AsyncGenerator[st
 
 
 class RunStreamResponse(StreamingResponse):
+    media_type = "text/event-stream"
+
     def __init__(self, events: AsyncGenerator[str]) -> None:
         super().__init__(
             events,
-            media_type="text/event-stream",
             headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
         )
         self.events = events

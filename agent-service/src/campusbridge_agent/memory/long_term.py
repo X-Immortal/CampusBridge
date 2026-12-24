@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 from langgraph.store.base import BaseStore, GetOp, Item, Op, PutOp, Result, SearchItem, SearchOp
 from langmem import create_memory_store_manager
-from pydantic import Field, StringConstraints, ValidationError
+from pydantic import Field, JsonValue, StringConstraints, ValidationError
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.generated.models.create_task_request_campus import (
@@ -26,7 +26,7 @@ from campusbridge_agent.clients.generated.models.create_task_request_category im
 from campusbridge_agent.errors import AgentError, AgentErrorCode
 from campusbridge_agent.memory.database import MemoryIndex
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput
+from campusbridge_agent.schemas import ApiInput, PageResult
 
 logger = logging.getLogger(__name__)
 PRIVATE_VALUES = re.compile(r"(?i)[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{7,}|https?://[^\s，。；！？]+")
@@ -104,6 +104,10 @@ class ProfileView(ProfilePatch):
 
 class MemoryView(LongTermMemoryEntry):
     memory_id: str
+
+
+class MemoryPage(PageResult[MemoryView]):
+    profile: ProfileView
 
 
 def user_namespace(user_id: int, area: Literal["profile", "memories"]) -> tuple[str, str, str]:
@@ -191,11 +195,11 @@ class MemoryService:
     def _lock(self, namespace: tuple[str, ...]) -> asyncio.Lock:
         return self._changes.setdefault(namespace, asyncio.Lock())
 
-    async def get_profile(self, user_id: int) -> dict[str, Any]:
+    async def get_profile(self, user_id: int) -> ProfileView:
         item = await self.store.aget(user_namespace(user_id, "profile"), "default")
-        return item.value if item else {}
+        return ProfileView.model_validate(item.value) if item else ProfileView()
 
-    async def recall(self, context: AgentRuntimeContext, query: str) -> dict[str, Any]:
+    async def recall(self, context: AgentRuntimeContext, query: str) -> dict[str, JsonValue]:
         try:
             profile = await self.get_profile(context.user_id)
             query = redact_memory_input(query, context.bearer_token)
@@ -213,32 +217,33 @@ class MemoryService:
         except Exception as exc:
             logger.warning("Memory recall failed error_type=%s", type(exc).__name__)
             return {}
-        entries = [
+        entries: list[JsonValue] = [
             {"content": entry.content, "source": entry.source}
             for item in items
             if item.score is not None and item.score >= 0.65 and (entry := safe_entry(item.value))
         ]
-        return {"profile": profile, "memories": entries}
+        return {
+            "profile": profile.model_dump(mode="json", by_alias=True, exclude_unset=True),
+            "memories": entries,
+        }
 
-    async def list(self, context: AgentRuntimeContext, page: int, size: int) -> dict[str, Any]:
+    async def list(self, context: AgentRuntimeContext, page: int, size: int) -> MemoryPage:
         items = await self.store.asearch(
             user_namespace(context.user_id, "memories"),
             limit=size + 1,
             offset=(page - 1) * size,
         )
-        return {
-            "profile": ProfileView.model_validate(
-                await self.get_profile(context.user_id)
-            ).model_dump(mode="json", by_alias=True, exclude_unset=True),
-            "items": [
+        return MemoryPage(
+            profile=await self.get_profile(context.user_id),
+            items=[
                 MemoryView(memory_id=item.key, **entry.model_dump())
                 for item in items[:size]
                 if (entry := safe_entry(item.value))
             ],
-            "page": page,
-            "size": size,
-            "hasMore": len(items) > size,
-        }
+            page=page,
+            size=size,
+            has_more=len(items) > size,
+        )
 
     async def update_profile(
         self, context: AgentRuntimeContext, patch: ProfilePatch
@@ -256,15 +261,17 @@ class MemoryService:
             )
         namespace = user_namespace(context.user_id, "profile")
         async with self._lock(namespace):
-            profile = await self.get_profile(context.user_id)
+            current = await self.get_profile(context.user_id)
+            profile = current.model_dump(mode="json", exclude_unset=True)
             for key, value in updates.items():
                 if value is None:
                     profile.pop(key, None)
                 else:
                     profile[key] = value
             profile["updated_at"] = datetime.now(UTC).isoformat()
+            result = ProfileView.model_validate(profile)
             await self.store.aput(namespace, "default", profile, index=False)
-        return ProfileView.model_validate(profile)
+        return result
 
     async def delete(self, context: AgentRuntimeContext, memory_id: UUID) -> bool:
         namespace = user_namespace(context.user_id, "memories")

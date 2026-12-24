@@ -1,15 +1,15 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from typing import Literal
 
 import httpx2
 from fastapi import APIRouter, FastAPI, Request
-from fastapi.responses import JSONResponse
 from langchain_core.embeddings import Embeddings
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
 from campusbridge_agent.api.memories import router as memory_router
-from campusbridge_agent.api.responses import install_responses, reply
+from campusbridge_agent.api.responses import ApiResponse, ErrorResponse, install_responses, reply
 from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.threads import router as threads_router
 from campusbridge_agent.clients.business_api import BusinessApi
@@ -23,18 +23,29 @@ from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
+from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.skills.catalog import SkillCatalog
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
 
-router = APIRouter(prefix="/api/agent/v1")
+router = APIRouter(
+    prefix="/api/agent/v1",
+    responses={"4XX": {"model": ErrorResponse}, "5XX": {"model": ErrorResponse}},
+)
 router.include_router(threads_router)
 router.include_router(runs_router)
 router.include_router(memory_router)
 
 
-@router.get("/health")
-async def health(request: Request) -> JSONResponse:
+class HealthView(ApiModel):
+    status: Literal["UP"] = "UP"
+    postgres: bool
+    pgvector: bool
+    business_service: bool | None
+
+
+@router.get("/health", tags=["health"])
+async def health(request: Request) -> ApiResponse[HealthView]:
     try:
         async with request.app.state.database.pool.connection(timeout=3) as connection:
             cursor = await connection.execute(
@@ -50,7 +61,7 @@ async def health(request: Request) -> JSONResponse:
         business_service = await request.app.state.business.healthy()
     return reply(
         request,
-        {"status": "UP", "postgres": True, "pgvector": True, "businessService": business_service},
+        HealthView(postgres=True, pgvector=True, business_service=business_service),
     )
 
 

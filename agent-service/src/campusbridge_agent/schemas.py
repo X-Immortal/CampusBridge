@@ -17,6 +17,13 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class PageResult[T](ApiModel):
+    items: list[T]
+    page: int
+    size: int
+    has_more: bool
+
+
 class ApiInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
 

@@ -3,21 +3,32 @@ from dataclasses import replace
 
 from ag_ui.core import RunAgentInput
 from fastapi import APIRouter, Depends, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi.responses import StreamingResponse
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.inputs import prepare_input
-from campusbridge_agent.api.responses import reply
+from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.stream import RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
+from campusbridge_agent.schemas import ApiModel
 
 router = APIRouter(prefix="/threads", tags=["runs"])
 RUN_ID = re.compile(r"^[A-Za-z0-9_-]{1,80}$")
 
 
-@router.post("/{threadId}/runs/stream", dependencies=[Depends(exclusive_thread)])
+class CancelResult(ApiModel):
+    run_id: str
+    cancelled: bool
+
+
+@router.post(
+    "/{threadId}/runs/stream",
+    dependencies=[Depends(exclusive_thread)],
+    response_class=StreamingResponse,
+    responses={200: {"content": {RunStreamResponse.media_type: {"schema": {"type": "string"}}}}},
+)
 async def run_stream(
     request: Request, context: Runtime, thread: OwnedThread, body: RunAgentInput
 ) -> StreamingResponse:
@@ -35,9 +46,9 @@ async def run_stream(
 @router.post("/{threadId}/runs/{runId}/cancel")
 async def cancel_run(
     request: Request, context: Runtime, thread: OwnedThread, runId: str
-) -> JSONResponse:
+) -> ApiResponse[CancelResult]:
     task = request.app.state.runs.get((context.user_id, thread.thread_id, runId))
     if not task or task.done():
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行中的会话不存在")
     task.cancel()
-    return reply(request, {"runId": runId, "cancelled": True})
+    return reply(request, CancelResult(run_id=runId, cancelled=True))

@@ -1,22 +1,20 @@
-import json
 import logging
-import re
 from collections.abc import Awaitable
 from contextvars import ContextVar
-from typing import Any, Literal, Protocol, overload
+from typing import Literal, Protocol, overload
 
 import httpx2
+from pydantic import BaseModel, Field, ValidationError
 
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import AuthenticatedClient
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
 from campusbridge_agent.clients.generated.types import Unset
-from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.errors import AgentErrorCode, BusinessCode, FieldIssue
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
 
 logger = logging.getLogger(__name__)
-ERROR_CODE = re.compile(r"[A-Z][A-Z0-9_]{0,79}")
 _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
     "business_context", default=None
 )
@@ -56,12 +54,10 @@ def or_else[T](value: T | Unset, default: T) -> T:
     return default if isinstance(value, Unset) else value
 
 
-def _envelope(content: bytes) -> dict[str, Any]:
-    try:
-        value = json.loads(content)
-    except (ValueError, UnicodeError):
-        return {}
-    return value if isinstance(value, dict) else {}
+class BusinessFailure(BaseModel):
+    code: BusinessCode | None = Field(default=None, union_mode="left_to_right")
+    message: str | None = None
+    errors: list[FieldIssue] | None = None
 
 
 async def _authorize(request: httpx2.Request) -> None:
@@ -75,7 +71,10 @@ async def _authorize(request: httpx2.Request) -> None:
 async def _check_response(response: httpx2.Response) -> None:
     if response.is_success:
         return
-    error = _envelope(await response.aread())
+    try:
+        error = BusinessFailure.model_validate_json(await response.aread())
+    except ValidationError:
+        error = BusinessFailure()
     defaults = {
         400: AgentErrorCode.VALIDATION_FAILED,
         401: AgentErrorCode.AUTHENTICATION_REQUIRED,
@@ -84,9 +83,6 @@ async def _check_response(response: httpx2.Response) -> None:
         409: AgentErrorCode.BUSINESS_CONFLICT,
     }
     default = defaults.get(response.status_code, AgentErrorCode.BUSINESS_API_ERROR)
-    code = error.get("code")
-    if not isinstance(code, str) or not ERROR_CODE.fullmatch(code):
-        code = None
     context = _request_context.get()
     if context and response.status_code == 401:
         context.run.authentication_required = True
@@ -94,14 +90,14 @@ async def _check_response(response: httpx2.Response) -> None:
         "Business API refused request trace_id=%s status=%s code=%s",
         context.trace_id if context else None,
         response.status_code,
-        code or default,
+        error.code or default,
     )
     raise BusinessApiError(
         default,
-        error.get("message") or "校园服务无法完成请求",
-        error.get("errors"),
+        error.message or "校园服务无法完成请求",
+        error.errors,
         http_status=response.status_code,
-        external_code=code,
+        external_code=error.code,
     )
 
 

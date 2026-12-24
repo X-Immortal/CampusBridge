@@ -179,7 +179,8 @@ class Delete(ApiInput):
     deleteSurface: SurfaceRef
 
 
-Operations = TypeAdapter(list[Create | Components | Data | Delete])
+type Operation = Create | Components | Data | Delete
+Operations = TypeAdapter(list[Operation])
 
 
 def surface_operations(surface_id: str, components: list[dict], data_model: dict) -> list[dict]:

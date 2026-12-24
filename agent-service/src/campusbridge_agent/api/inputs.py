@@ -68,7 +68,7 @@ def is_question(raw: Interrupt, snapshot: StateSnapshot) -> bool:
 
 
 def restore_selection(raw: Interrupt, context: AgentRuntimeContext) -> AgentRuntimeContext:
-    return context.select(ViewedRecords.model_validate(raw.value.get("selection", {})))
+    return context.select(ViewedRecords.model_validate(raw.value["selection"]))
 
 
 async def prepare_resume(
