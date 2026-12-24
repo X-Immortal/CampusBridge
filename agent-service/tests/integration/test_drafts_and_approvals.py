@@ -303,6 +303,37 @@ async def test_edit_uses_locked_terms_and_keeps_private_hint_out_of_panel(agent)
     assert (method, path) == ("PUT", "/tasks/69")
     assert body["termsVersion"] == 3 and body["routeHint"] == stub.task["routeHint"]
     assert body["location"] == "西门" and body["rewardAmount"] == 10
+    assert "routeHintAvailable" not in body
+
+
+async def test_edit_without_private_hint_submits_approved_version_directly(agent):
+    client, model, stub = agent
+    stub.routes["PUT", "/tasks/69"] = httpx2.Response(
+        409, json={"code": "TASK_STATE_CONFLICT", "message": "任务状态已变化"}
+    )
+    thread = await create_thread(client)
+    model.enqueue(tool_call("edit_task", {"task_id": 69, "fields": {"location": "西门"}}))
+    _, events = await run(client, thread, "修改取件地点")
+    _, done = await run(client, thread, resume=approval(events))
+    assert [method for method, *_ in stub.calls] == ["GET", "PUT"]
+    body = stub.calls[-1][2]
+    assert body["termsVersion"] == 3
+    assert not {"taskId", "routeHintAvailable", "routeHint"} & body.keys()
+    assert "TASK_STATE_CONFLICT" in str(done)
+
+
+async def test_edit_rejects_a_newer_private_hint_without_sending_it_to_the_model(agent):
+    client, model, stub = agent
+    stub.task["routeHint"] = "原提示"
+    thread = await create_thread(client)
+    model.enqueue(tool_call("edit_task", {"task_id": 69, "fields": {"location": "西门"}}))
+    _, events = await run(client, thread, "修改取件地点")
+    stub.task.update(routeHint="新提示", termsVersion=4)
+    _, done = await run(client, thread, resume=approval(events))
+    assert "APPROVAL_STALE" in str(done)
+    assert [method for method, *_ in stub.calls] == ["GET", "GET"]
+    for private in ("原提示", "新提示"):
+        assert private not in str((events, done, model.calls))
 
 
 @pytest.mark.parametrize("changed", [False, True])

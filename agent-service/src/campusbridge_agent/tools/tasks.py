@@ -73,6 +73,7 @@ CARD_FIELDS = (
 )
 
 
+CANCELLATION_FIELDS = ("status", "termsVersion", "candidateCount")
 TASK_FIELDS = (
     *CARD_FIELDS,
     "candidateCount",
@@ -209,6 +210,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             {
                 "taskId": args["task_id"],
                 "termsVersion": required(task.terms_version),
+                "routeHintAvailable": bool(task.route_hint),
                 **{k: v for k, v in fields.items() if v is not None},
             },
             terms_notice(context, task) + notice,
@@ -219,13 +221,13 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId, fields: DraftFields, runtime: ToolRuntime[AgentRuntimeContext]
     ) -> Command:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
-        locked = runtime.state["pending_approval"]["locked_params"]
-        task = await load_task(business, runtime.context, task_id)
-        if task.terms_version != locked["termsVersion"]:
-            raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "任务约定已更新，请重新核对")
-        body = {key: value for key, value in locked.items() if key != "taskId"}
-        if task.route_hint:
-            body["routeHint"] = task.route_hint
+        body = runtime.state["pending_approval"]["locked_params"].copy()
+        body.pop("taskId")
+        if body.pop("routeHintAvailable", True):
+            task = await load_task(business, runtime.context, task_id)
+            if task.terms_version != body["termsVersion"]:
+                raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "任务约定已更新，请重新核对")
+            body.update(project(task, "routeHint"))
         result = await business.call(
             runtime.context,
             edit_task_api.asyncio_detailed(
@@ -287,7 +289,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             {
                 **args,
                 **editable_fields(task),
-                **project(task, "status", "termsVersion", "candidateCount"),
+                **project(task, *CANCELLATION_FIELDS),
             },
             risk,
         )
@@ -302,11 +304,8 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         context = runtime.context
         locked = runtime.state["pending_approval"]["locked_params"]
         task = await load_task(business, context, task_id)
-        current = project(task, "status", "termsVersion", "candidateCount")
-        if any(
-            current.get(key) != locked.get(key)
-            for key in ("status", "termsVersion", "candidateCount")
-        ):
+        current = project(task, *CANCELLATION_FIELDS)
+        if any(current.get(key) != locked.get(key) for key in CANCELLATION_FIELDS):
             raise BusinessApiError(
                 AgentErrorCode.APPROVAL_STALE, "任务或申请已更新，请重新确认取消"
             )
@@ -316,18 +315,15 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             optional=True,
         )
         outcome: dict[str, Any] = {"taskId": task_id, "status": TaskStatus.CANCELLED}
-        updates: dict[str, Any] = {"pending_approval": None}
-        if prefill_new_draft:
-            try:
-                require_verified(context)
-                draft = await copy_draft(context, task)
-                draft_id = required(draft.id)
-                outcome["draftId"] = draft_id
-                updates["active_draft_id"] = draft_id
-                updates["active_draft_version"] = draft.draft_version
-            except BusinessApiError as exc:
-                outcome["prefillError"] = exc.code
-        return tool_result(runtime, outcome, **updates)
+        if not prefill_new_draft:
+            return tool_result(runtime, outcome)
+        try:
+            require_verified(context)
+            draft = await copy_draft(context, task)
+            outcome["draftId"] = required(draft.id)
+        except BusinessApiError as exc:
+            return tool_result(runtime, {**outcome, "prefillError": exc.code})
+        return select_draft(runtime, draft, outcome)
 
     return [
         BusinessTool(search_open_tasks),
