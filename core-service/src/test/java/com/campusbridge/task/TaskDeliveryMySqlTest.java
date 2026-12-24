@@ -123,6 +123,11 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
         var proof = new SubmitCompletionRequest("已提交");
         var first = completion.submitCompletionProof(provider, id, proof);
         assertThat(first.getDeliveryDeadline()).isBefore(first.getSubmittedAt());
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.submitCompletionProof(provider, id, proof));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> negotiations.propose(provider, id, release));
+        var pending = records.readRecord(id, owner);
+        assertThat(pending.submissions()).hasSize(1);
+        assertThat(pending.autoConfirmAt()).isEqualTo(first.getSubmittedAt().plusHours(48));
         completion.rejectCompletion(owner, id, first.getId(), "请补图");
         var detail = records.readRecord(id, provider);
         assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.SUBMITTED);

@@ -8,6 +8,7 @@ import com.campusbridge.governance.service.ReviewTicketService;
 import com.campusbridge.payment.service.PointService;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
+import com.campusbridge.task.enums.CancellationReason;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
@@ -23,6 +24,7 @@ import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.assertSingleWinner;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static org.awaitility.Awaitility.await;
 
 class TaskPublicationMySqlTest extends TaskMySqlSupport {
     @Autowired private TaskDraftService drafts;
@@ -51,8 +53,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
                 () -> drafts.update(asVerified(provider), first.id(), 1, cleared),
                 () -> drafts.delete(asVerified(provider), first.id(), 1),
                 () -> drafts.publish(asVerified(provider), first.id(), 1, form()))) {
-            assertThatThrownBy(denied::run).isInstanceOfSatisfying(BusinessException.class,
-                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.TASK_NOT_FOUND));
+            assertRejected(ErrorCode.TASK_NOT_FOUND, denied);
         }
         drafts.delete(asVerified(owner), second.id(), second.draftVersion());
         assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isZero();
@@ -74,8 +75,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
                 () -> drafts.update(asVerified(owner), seen.id(), seen.draftVersion(), draftForm()),
                 () -> drafts.delete(asVerified(owner), seen.id(), seen.draftVersion()),
                 () -> drafts.publish(asVerified(owner), seen.id(), seen.draftVersion(), form()))) {
-            assertThatThrownBy(stale::run).isInstanceOfSatisfying(BusinessException.class,
-                    ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT));
+            assertRejected(ErrorCode.RESOURCE_CONFLICT, stale);
         }
         var current = drafts.get(asVerified(owner), seen.id());
         assertThat(current.title()).isEqualTo("新版需求");
@@ -115,10 +115,8 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
     void reviewDecisionsAndWithdrawalKeepOneEscrowOrderPerTask() {
         long admin = fundedUser(UserRole.ADMIN);
         long draft = drafts.create(asVerified(owner), draftForm()).id();
-        assertThatThrownBy(() -> drafts.publish(asVerified(owner), draft, 1,
-                form("13900001111", MatchingMode.DIRECT_ACCEPT)))
-                .isInstanceOfSatisfying(BusinessException.class,
-                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> drafts.publish(asVerified(owner), draft, 1,
+                form("13900001111", MatchingMode.DIRECT_ACCEPT)));
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
         var pending = form("签到", MatchingMode.DIRECT_ACCEPT);
         long approval = drafts.publish(asVerified(owner), draft, 1, pending).id();
@@ -193,6 +191,46 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
         assertThat(tasks.pendingCount(owner)).isZero();
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", id)).isOne();
         assertThat(count("SELECT COUNT(*) FROM point_transactions WHERE user_id=?", owner)).isEqualTo(2);
+    }
+
+    @Test
+    void recruitmentScanClosesApplicationsAndReviewTicketsOnceAtTheDeadline() {
+        var deadline = LocalDateTime.now().plusDays(1);
+        var free = new CreateTaskRequest(TaskCategory.ERRAND, MatchingMode.APPLICATION, "帮忙取书", "图书馆取书",
+                Campus.仙林, "一楼", null, deadline, deadline.plusDays(1), RewardType.FREE, null, "送到服务台",
+                false, null, null);
+        long open = tasks.createTask(asVerified(owner), free).id();
+        long application = apply(open, provider);
+        long review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
+        var cutoff = LocalDateTime.now().withNano(0);
+        jdbc.update("UPDATE tasks SET deadline=? WHERE id IN (?,?)", cutoff, open, review);
+
+        timeouts.processTimeouts(cutoff.minusSeconds(1));
+        assertThat(state(open)).isEqualTo("OPEN");
+        assertThat(state(review)).isEqualTo("PENDING_REVIEW");
+        assertThat(order(review)).isEqualTo("FROZEN");
+
+        timeouts.processTimeouts(cutoff);
+        timeouts.processTimeouts(cutoff);
+        for (long id : List.of(open, review)) {
+            var task = tasks.getTaskDetail(id, owner);
+            assertThat(task.status()).isEqualTo(TaskStatus.CANCELLED);
+            assertThat(task.cancellationReason()).isEqualTo(CancellationReason.RECRUITMENT_TIMEOUT);
+            assertThat(task.cancelledAt()).isEqualTo(cutoff);
+            assertThat(eventCount(id, "CANCELLED")).isOne();
+        }
+        assertThat(text("SELECT status FROM task_applications WHERE id=?", application)).isEqualTo("CANCELLED");
+        assertThat(ticketState(review)).isEqualTo("CANCELLED");
+        assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", open)).isZero();
+        assertThat(order(review)).isEqualTo("REFUNDED");
+        assertThat(count("SELECT COUNT(*) FROM point_transactions WHERE user_id=?", owner)).isEqualTo(2);
+        await().untilAsserted(() -> {
+            assertThat(jdbc.queryForList("SELECT related_id FROM notifications"
+                    + " WHERE receiver_id=? AND type='OPEN_TIMEOUT_CANCELLED'", Long.class, owner))
+                    .containsExactlyInAnyOrder(open, review);
+            assertThat(count("SELECT COUNT(*) FROM notifications WHERE receiver_id=?"
+                    + " AND type='APPLICATION_CANCELLED' AND application_id=?", provider, application)).isOne();
+        });
     }
 
     @Test

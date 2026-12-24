@@ -25,7 +25,7 @@ class PaymentMySqlTest extends MySqlTestSupport {
     @Test
     void insufficientFundsRollBackOrderAndDuplicateFreezeCannotDebitTwice() {
         long payer = user();
-        long task = task(payer);
+        long task = taskId();
         assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> escrow.freeze(task, payer, 101));
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", task)).isZero();
         escrow.freeze(task, payer, 20);
@@ -42,7 +42,7 @@ class PaymentMySqlTest extends MySqlTestSupport {
     void oppositeSettlementAndRefundCompeteForOneTerminalTransition() throws Exception {
         long payer = user();
         long payee = user();
-        long task = task(payer);
+        long task = taskId();
         escrow.freeze(task, payer, 20);
         assertSingleWinner(() -> escrow.settle(task, payee), () -> escrow.refund(task), ErrorCode.RESOURCE_CONFLICT);
         assertThat(points.account(payer).frozenBalance()).isZero();
@@ -86,7 +86,7 @@ class PaymentMySqlTest extends MySqlTestSupport {
     void settlementCreditsActualPayeeAndCannotBeRepeated() {
         long payee = user();
         long payer = user();
-        long task = task(payer);
+        long task = taskId();
         escrow.freeze(task, payer, 27);
         escrow.settle(task, payee);
         assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> escrow.settle(task, payee));
@@ -105,17 +105,9 @@ class PaymentMySqlTest extends MySqlTestSupport {
         });
     }
 
-    private long task(long payer) {
-        return tx.execute(status -> {
-            jdbc.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
-                    delivery_deadline,reward_type,
-                    completion_standard,title,requester_id)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
-                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','Fixture',?)
-                """, payer);
-            return jdbc.queryForObject("SELECT LAST_INSERT_ID()", Long.class);
-        });
+    private long taskId() {
+        // Escrow only needs a business ID. A task row would also be picked up by recruitment scans.
+        return jdbc.queryForObject("SELECT UUID_SHORT()", Long.class);
     }
 
     private int count(String sql, long id) {
