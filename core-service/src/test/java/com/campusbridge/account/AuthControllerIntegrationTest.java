@@ -1,4 +1,4 @@
-package com.campusbridge.integration;
+package com.campusbridge.account;
 
 import com.campusbridge.account.dto.request.RegisterRequest;
 import com.campusbridge.account.entity.User;
@@ -14,12 +14,12 @@ import java.time.Instant;
 import javax.crypto.spec.SecretKeySpec;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DuplicateKeyException;
-import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.http.MediaType;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -27,7 +27,6 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -43,30 +42,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest(properties = "security.jwt.required=false")
+@SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AuthControllerIntegrationTest {
     @MockitoBean private RefreshSessions refreshSessions;
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @MockitoBean
-    private AuthService authService;
-
-    @MockitoBean
-    private UserMapper userMapper;
-
-    @MockitoBean
-    private PostService postService;
-
-    @Autowired
-    private JwtTokenIssuer tokens;
-
-    @Autowired
-    private JwtEncoder encoder;
+    @Autowired private MockMvc mockMvc;
+    @MockitoBean private AuthService authService;
+    @MockitoBean private UserMapper userMapper;
+    @MockitoBean private PostService postService;
+    @Autowired private JwtTokenIssuer tokens;
+    @Autowired private JwtEncoder encoder;
 
     @Test
     void registerReturnsUnifiedCreatedResponse() throws Exception {
@@ -99,6 +85,7 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"))
                 .andExpect(jsonPath("$.message").value("请登录后再操作"));
     }
+
     @Test
     void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
         mockMvc.perform(get("/auth/nonexistent").header("Authorization",
@@ -114,14 +101,12 @@ class AuthControllerIntegrationTest {
     }
 
     @Test
-    void accessTokenAuthenticatesOrdinaryRequestsDuringRedisUnavailability() throws Exception {
+    void profileReadsUseTheSignedIdentityWithoutCheckingRefreshSessions() throws Exception {
         User user = new User();
         user.setId(100L);
         user.setRole(UserRole.USER);
         user.setEnabled(1);
         when(userMapper.selectById(100L)).thenReturn(user);
-        when(refreshSessions.active(100L, SESSION))
-                .thenThrow(new RedisConnectionFailureException("connection refused"));
         mockMvc.perform(get("/users/me")
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
@@ -140,17 +125,14 @@ class AuthControllerIntegrationTest {
                 .andExpect(jsonPath("$.meta.requestId").exists());
     }
 
-    @Test
-    void legacyRefreshTokenCannotAuthenticateProtectedRequest() throws Exception {
-        mockMvc.perform(get("/users/me")
-                        .header("Authorization", "Bearer " + legacyToken(null)))
-                .andExpect(status().isUnauthorized());
-    }
-
-    @Test
-    void accessTokenWithoutSessionCannotAuthenticate() throws Exception {
-        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + legacyToken("USER")))
-                .andExpect(status().isUnauthorized());
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = "USER")
+    void legacyTokensCannotAuthenticateProtectedRequests(String role) throws Exception {
+        mockMvc.perform(get("/users/me").header("Authorization", "Bearer " + legacyToken(role)))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
+        verifyNoInteractions(userMapper);
     }
 
     @Test
@@ -159,7 +141,7 @@ class AuthControllerIntegrationTest {
                         .header("Authorization",
                                 "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
                 .andExpect(status().isOk());
-        verifyNoInteractions(userMapper);
+        verifyNoInteractions(userMapper, refreshSessions);
     }
 
     @Test
@@ -214,7 +196,7 @@ class AuthControllerIntegrationTest {
     @ParameterizedTest
     @ValueSource(strings = {"malformed", "expired", "not-yet-valid", "wrong-signature",
             "invalid-subject", "missing-expiry", "unknown-role", "missing-verified",
-            "invalid-verified", "invalid-session"})
+            "invalid-verified", "missing-session", "invalid-session"})
     void invalidTokensAreRejectedByResourceServer(String scenario) throws Exception {
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().subject("100").claim("verified", false)
@@ -232,6 +214,7 @@ class AuthControllerIntegrationTest {
             case "unknown-role" -> claims.claim("role", "OTHER");
             case "missing-verified" -> claims.claims(values -> values.remove("verified"));
             case "invalid-verified" -> claims.claim("verified", "true");
+            case "missing-session" -> claims.claims(values -> values.remove("sid"));
             case "invalid-session" -> claims.claim("sid", "missing");
             default -> { }
         }

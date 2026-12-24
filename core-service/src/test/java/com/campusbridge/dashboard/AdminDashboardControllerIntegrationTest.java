@@ -1,4 +1,4 @@
-package com.campusbridge.integration;
+package com.campusbridge.dashboard;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
@@ -22,7 +22,6 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.annotation.DirtiesContext;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
@@ -36,19 +35,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-@DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
 class AdminDashboardControllerIntegrationTest {
 
     private static final Long ADMIN_ID = 99L;
-
-    @Autowired
-    private MockMvc mockMvc;
-
-    @Autowired
-    private JwtTokenIssuer tokens;
-
-    @MockitoBean
-    private AdminDashboardService adminDashboardService;
+    @Autowired private MockMvc mockMvc;
+    @Autowired private JwtTokenIssuer tokens;
+    @MockitoBean private AdminDashboardService adminDashboardService;
 
     private String adminAuthHeader;
 

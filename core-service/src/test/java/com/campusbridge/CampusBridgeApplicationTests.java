@@ -1,11 +1,11 @@
 package com.campusbridge;
 
-import com.campusbridge.config.SecurityConfig;
 import com.campusbridge.account.controller.AuthController;
-import com.campusbridge.chat.controller.ConversationController;
-import com.campusbridge.task.controller.TaskController;
 import com.campusbridge.account.service.AuthService;
+import com.campusbridge.chat.controller.ConversationController;
 import com.campusbridge.chat.service.ConversationService;
+import com.campusbridge.config.SecurityConfig;
+import com.campusbridge.task.controller.TaskController;
 import com.campusbridge.task.service.TaskService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -27,11 +27,6 @@ class CampusBridgeApplicationTests {
     private PasswordEncoder passwordEncoder;
 
     @Test
-    void contextLoads() {
-        assertThat(applicationContext).isNotNull();
-    }
-
-    @Test
     void coreApplicationBeansAreRegistered() {
         assertThat(applicationContext.getBean(CampusBridgeApplication.class)).isNotNull();
         assertThat(applicationContext.getBean(SecurityConfig.class)).isNotNull();
@@ -49,5 +44,6 @@ class CampusBridgeApplicationTests {
 
         assertThat(encoded).isNotEqualTo("Campus@12345");
         assertThat(passwordEncoder.matches("Campus@12345", encoded)).isTrue();
+        assertThat(passwordEncoder.matches("other-password", encoded)).isFalse();
     }
 }
