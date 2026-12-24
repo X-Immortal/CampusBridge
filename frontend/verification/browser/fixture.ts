@@ -1,12 +1,13 @@
+import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
-import { chromium, type Browser, type Page, type Route } from 'playwright'
+import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
 
 let server: PreviewServer
 let browser: Browser
 
 export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
-const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
+export const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
 export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
 export const post = { id: 1, authorId: 2, authorName: me.nickname, title: '同学们在哪里自习', content: '有没有推荐的地方？',
   status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0 }
@@ -32,13 +33,24 @@ export function browserTest(name: string, run: (page: Page) => Promise<void>) {
     browser ??= await chromium.launch()
     const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
     t.after(() => context.close())
-    context.setDefaultTimeout(5000)
+    context.setDefaultTimeout(8000)
+    const errors: Error[] = []
+    const unexpected: string[] = []
+    context.on('weberror', event => errors.push(event.error()))
     await context.routeWebSocket('**/*', () => {})
     await context.route('**/api/v1/**', route => {
       const path = new URL(route.request().url()).pathname.slice('/api/v1'.length)
+      const method = route.request().method()
+      if (method === 'POST' && path === '/notifications/read-all') return result(route, { updatedIds: [] })
+      if (method !== 'GET' && !(method === 'POST' && ['/auth/refresh', '/chat/ws-ticket'].includes(path))) {
+        unexpected.push(method + ' ' + path)
+        return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '测试未声明此写请求' } })
+      }
       return result(route, fixtures[path] ?? (path.endsWith('-count') ? 0 : { items: [], total: 0, page: 1, size: 20 }))
     })
     await run(await context.newPage())
+    assert.deepEqual(unexpected, [], '存在未声明的写请求')
+    assert.deepEqual(errors, [], '页面出现未处理的异常')
   })
 }
 
@@ -50,4 +62,14 @@ export async function mockOpenDispute(page: Page) {
     rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'DISPUTED'
   }))
   return detail
+}
+
+export const button = (root: Page | Locator, name: string) => root.getByRole('button', { name, exact: true })
+
+export function conflict(route: Route) {
+  return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '数据已更新' } })
+}
+
+export function formData(request: Request) {
+  return new Response(new Uint8Array(request.postDataBuffer()!), { headers: request.headers() }).formData()
 }

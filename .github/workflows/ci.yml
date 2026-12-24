@@ -75,13 +75,20 @@ jobs:
           node-version: '24'
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install dependencies, lint, test and build
+      - name: Check frontend types, API contract and unit tests
         working-directory: frontend
         run: |
           npm ci
           npm run lint
+          npm run typecheck
+          npm run check:api
           npm test
-          npm run build
+      - name: Run Vue component tests and browser integration tests
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps --only-shell chromium
+          npm run test:components
+          npm run test:browser
 
   agent-service:
     name: Agent service checks and PostgreSQL tests

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import { browserTest, me, mockOpenDispute, result } from './fixture'
+import { browserTest, button, conflict, me, mockOpenDispute, result } from './fixture'
 
 async function signInAdmin(page: Page) {
   const accessToken = 'test.' + btoa(JSON.stringify({ sub: '9', sid: 'admin', role: 'ADMIN' })) + '.test'
@@ -184,4 +184,126 @@ browserTest('裁决时发现新材料，保留说明并按最新材料重新选�
     await dialog.waitFor({ state: 'hidden' })
   }
   assert.deepEqual(submissions, [4, 5].map(latestEvidenceId => ({ ruling: 'FAVOR_PROVIDER', note, latestEvidenceId })))
+})
+
+for (const queue of ['verifications', 'content-reviews']) {
+  const verification = queue === 'verifications'
+  const subject = verification ? '实名申请' : '送审内容'
+  for (const approve of [true, false]) {
+    browserTest(subject + (approve ? '确认通过后刷新队列' : '驳回须提交非空原因并刷新队列'), async page => {
+      await signInAdmin(page)
+      const path = '/admin/' + queue
+      const api = '**/api/v1' + path
+      const item = verification
+        ? { id: 47, status: 'PENDING', studentNumber: '12345678', realName: '测试同学', school: '测试大学' }
+        : { id: 47, status: 'PENDING', targetType: 'POST', targetId: 2, textSnapshot: { title: '测试标题' } }
+      const writes: unknown[] = []
+      await page.route(api + '?*', route => result(route, { items: writes.length ? [] : [item], total: writes.length ? 0 : 1 }))
+      await page.route(api + '/47', route => result(route, item))
+      await page.route(api + '/47/' + (approve ? 'approve' : 'reject'), route => {
+        const req = route.request()
+        writes.push([req.method(), req.postDataJSON()])
+        return result(route, null)
+      })
+      await page.goto(verification ? path : path + '/47')
+      if (verification) await button(page, '审核').click()
+      if (approve) {
+        await button(page, '通过').click()
+        await page.getByText('确认通过本次审核？').waitFor()
+        assert.deepEqual(writes, [])
+        await button(page.getByRole('tooltip'), '通过').click()
+      } else {
+        await button(page, '驳回').click()
+        await button(page, '确认驳回').click()
+        await page.getByText('请填写驳回原因').waitFor()
+        assert.deepEqual(writes, [])
+        await page.getByLabel('驳回原因（提交人可见）').fill('  请补全材料  ')
+        await button(page, '确认驳回').click()
+      }
+      if (verification) await page.getByLabel('实名材料详情').waitFor({ state: 'hidden' })
+      else await page.waitForURL(path)
+      assert.deepEqual(writes, [['POST', approve ? null : { reason: '请补全材料' }]])
+    })
+  }
+}
+
+browserTest('争议被其他管理员抢先认领时刷新队列并收起认领入口', async page => {
+  await signInAdmin(page)
+  let attempts = 0
+  await page.route('**/api/v1/admin/disputes?*', route => result(route, {
+    total: 1, items: [{ id: 3, taskId: 1, status: 'OPEN', handlerId: attempts ? 8 : undefined }]
+  }))
+  await page.route('**/api/v1/admin/disputes/3/claim', route => {
+    attempts++
+    return conflict(route)
+  })
+  await page.goto('/admin/disputes')
+  await button(page, '认领争议').click()
+  await button(page, '确认认领').click()
+  await page.getByText('他人处理中').waitFor()
+  assert.equal(attempts, 1)
+  assert.equal(await button(page, '认领争议').count(), 0)
+  assert.equal(await page.getByRole('link', { name: '查看材料' }).count(), 0)
+})
+
+browserTest('合并驳回携带已核对的举报范围和说明，不附带处分字段', async page => {
+  await signInAdmin(page)
+  const scope = { latestReportId: 8, reportCount: 2 }
+  await page.route('**/api/v1/admin/reports/7', route => result(route, {
+    id: 7, targetType: 'POST', targetId: 10, targetOwnerId: 4, status: 'PENDING', scope
+  }))
+  const writes: unknown[] = []
+  await page.route('**/api/v1/admin/reports/7/dismiss', route => {
+    writes.push(route.request().postDataJSON())
+    return result(route, null)
+  })
+  await page.goto('/admin/reports/7')
+  await button(page, '合并驳回').click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('textbox').fill('  证据不足  ')
+  await button(dialog, '驳回全部待处理举报').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.deepEqual(writes, [{ scope, decisionNote: '证据不足' }])
+})
+
+browserTest('解禁二次确认后刷新账号状态', async page => {
+  await signInAdmin(page)
+  const writes: string[] = []
+  await page.route('**/api/v1/admin/users?*', route =>
+    result(route, { items: [{ ...me, enabled: writes.length > 0 }], total: 1 }))
+  await page.route('**/api/v1/admin/users/2/enable', route => {
+    writes.push(route.request().method())
+    return result(route, null)
+  })
+  await page.goto('/admin/users')
+  await button(page, '解禁').click()
+  assert.equal(writes.length, 0)
+  await button(page, '确认解禁').click()
+  await button(page, '封禁').waitFor()
+  assert.deepEqual(writes, ['POST'])
+})
+
+browserTest('普通用户直达管理页面时回到发现，不查询管理数据', async page => {
+  const requests: string[] = []
+  page.on('request', request => {
+    const path = new URL(request.url()).pathname
+    if (path.startsWith('/api/v1/admin/')) requests.push(path)
+  })
+  await page.goto('/admin/verifications')
+  await page.waitForURL('/')
+  await page.getByRole('link', { name: '发现', exact: true }).first().waitFor()
+  assert.deepEqual(requests, [])
+})
+
+browserTest('管理员直达普通用户任务页时转到运营看板，不读取任务详情', async page => {
+  await signInAdmin(page)
+  const requests: string[] = []
+  await page.route('**/api/v1/tasks/1', route => {
+    requests.push(route.request().url())
+    return result(route, null)
+  })
+  await page.goto('/tasks/1')
+  await page.waitForURL('/admin')
+  await page.getByRole('heading', { name: '运营看板' }).waitFor()
+  assert.deepEqual(requests, [])
 })

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { browserTest, image, me, result } from './fixture'
+import { browserTest, button, image, me, result, token } from './fixture'
 
 const fullNickname = '江'.repeat(19) + '🌷'
 
@@ -190,4 +190,90 @@ browserTest('头像卡片签到后，当前积分页同时更新余额和签到�
   await page.getByRole('button', { name: '签到领 5 积分' }).click()
   await wallet.getByText('85', { exact: true }).waitFor()
   assert.ok(await wallet.getByRole('button', { name: '今日已签到' }).isDisabled())
+})
+
+browserTest('游客登录遇限流时等待服务端指定时间，登录返回原页，退出后再访问须重新登录', async page => {
+  await page.clock.install()
+  const credentials = { email: 'demo@example.test', password: 'Test-pass7' }
+  const writes: unknown[] = []
+  await page.route('**/api/v1/auth/refresh', route => route.fulfill({ status: 401, json: { code: 'AUTHENTICATION_REQUIRED' } }))
+  await page.route('**/api/v1/auth/login', route => {
+    writes.push(route.request().postDataJSON())
+    if (writes.length === 1) return route.fulfill({
+      status: 429, headers: { 'Retry-After': '60' }, json: { code: 'RATE_LIMITED', message: '登录过于频繁' }
+    })
+    return result(route, { accessToken: token })
+  })
+  await page.route('**/api/v1/auth/logout', route => {
+    writes.push(route.request().method())
+    return result(route, null)
+  })
+  await page.goto('/workspace/points?panel=frozen')
+  await page.getByLabel('邮箱', { exact: true }).fill(credentials.email)
+  await page.getByLabel('密码', { exact: true }).fill(credentials.password)
+  await button(page, '登录').click()
+  const retry = page.getByRole('button', { name: /秒后重试/ })
+  await retry.waitFor()
+  assert.ok(await retry.isDisabled())
+  await page.clock.fastForward(61000)
+  await button(page, '登录').click()
+  await page.waitForURL('/workspace/points?panel=frozen')
+  await page.locator('.avatar-link').hover()
+  await button(page, '退出登录').click()
+  await page.waitForURL('/')
+  await page.goto('/workspace/points')
+  await button(page, '登录').waitFor()
+  assert.equal(new URL(page.url()).searchParams.get('redirect'), '/workspace/points')
+  assert.deepEqual(writes, [credentials, credentials, 'POST'])
+})
+
+for (const [path, purpose] of [['/register', 'register'], ['/reset-password', 'password']]) {
+  browserTest((purpose === 'register' ? '注册' : '找回密码') + '发送验证码后按邮箱限制重发，更换地址时清除旧验证码', async page => {
+    const sent: unknown[] = []
+    await page.route('**/api/v1/auth/' + purpose + '/send-code', route => {
+      sent.push(route.request().postDataJSON())
+      return result(route, null)
+    })
+    await page.goto(path)
+    const email = page.getByLabel('邮箱', { exact: true })
+    const code = page.getByLabel('邮箱验证码')
+    await email.fill('demo@example.test')
+    await button(page, '发送验证码').click()
+    const retry = page.getByRole('button', { name: /秒后重发/ })
+    await retry.waitFor()
+    await code.fill('123456')
+    await email.fill('new@example.test')
+    assert.equal(await code.inputValue(), '')
+    assert.ok(await button(page, '发送验证码').isEnabled())
+    await email.fill('DEMO@example.test')
+    assert.ok(await retry.isDisabled())
+    assert.deepEqual(sent, [{ email: 'demo@example.test' }])
+  })
+}
+
+browserTest('更换登录邮箱先发送验证码，再提交新邮箱和六位验证码并刷新资料', async page => {
+  let email = 'old@example.test'
+  const writes: unknown[] = []
+  await page.route('**/api/v1/users/me', route => result(route, { ...me, email }))
+  await page.route('**/api/v1/account/email', route => {
+    writes.push(route.request().postDataJSON())
+    return result(route, null)
+  })
+  await page.route('**/api/v1/account/email/confirm', route => {
+    writes.push(route.request().postDataJSON())
+    email = 'new@example.test'
+    return result(route, null)
+  })
+  await page.goto('/workspace/profile?section=email')
+  await page.getByLabel('新邮箱', { exact: true }).fill('new@example.test')
+  await button(page, '发送验证码').click()
+  await page.getByText('验证码已发送').waitFor()
+  const code = page.getByLabel('新邮箱验证码')
+  await code.fill('123')
+  await button(page, '确认更换').click()
+  await page.getByText('请输入六位验证码').waitFor()
+  await code.fill('123456')
+  await button(page, '确认更换').click()
+  await page.getByText('new@example.test', { exact: true }).waitFor()
+  assert.deepEqual(writes, [{ email }, { email, code: '123456' }])
 })

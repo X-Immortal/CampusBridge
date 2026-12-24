@@ -177,3 +177,28 @@ describe('请求边界', () => {
     })
   })
 })
+
+it('续期返回另一会话的令牌时取消请求并清除原身份', async () => {
+  const session = configureStore()
+  const other = 'test.' + btoa(JSON.stringify({ sub: '3', sid: 'other', role: 'USER' })) + '.test'
+  http.defaults.adapter = async config => config.url === '/auth/csrf'
+    ? success(config, 'test-csrf')
+    : success(config, { accessToken: other })
+  await assert.rejects(session.renewSession(), { code: 'ERR_CANCELED' })
+  assert.equal(session.identity, null)
+  assert.match(session.sessionVersion, /^expired:/)
+})
+
+it('使用新令牌重放后仍被拒绝时结束会话，不再续期', async () => {
+  const session = configureStore()
+  const requests: unknown[] = []
+  http.defaults.adapter = async config => {
+    if (config.url === '/auth/csrf') return success(config, 'test-csrf')
+    requests.push(config.url)
+    if (config.url === '/auth/refresh') return success(config, { accessToken: refreshedToken })
+    return unauthorized(config)
+  }
+  await assert.rejects(request({ url: '/points' }), { status: 401 })
+  assert.deepEqual(requests, ['/points', '/auth/refresh', '/points'])
+  assert.equal(session.identity, null)
+})

@@ -1,6 +1,6 @@
 # 开发、配置与验证
 
-**版本：** 1.11 · **更新日期：** 2026-12-24
+**版本：** 1.12 · **更新日期：** 2026-12-25
 
 ## 本地运行
 
@@ -67,6 +67,21 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 备份数据库与上传目录时须保持同一恢复点并妥善保存实名密钥；恢复后核对文件引用、磁盘字节与权限校验。
 
 ## 构建、测试和契约导出
+
+### Web 前端
+
+使用 Node.js 24。在 `frontend/` 下执行 `npm ci`，首次运行浏览器相关测试前执行 `npx playwright install --with-deps --only-shell chromium`。已具备系统依赖时可省略 `--with-deps`。
+
+| 验证范围 | 命令 | 覆盖内容 |
+| --- | --- | --- |
+| 静态检查 | `npm run lint && npm run typecheck && npm run check:api` | 代码规范、Vue 和 TypeScript 类型、前端生成类型与 OpenAPI 的一致性 |
+| 单元与模块测试 | `npm test` | 业务规则、请求参数、会话续期和状态同步 |
+| 组件测试 | `npm run test:components` | 通过 Vite 单独挂载 Vue 组件，在 Chromium 中验证属性变化、用户输入和组件事件 |
+| 前端集成测试 | `npm run test:browser` | 先构建生产包，再用 Chromium 验证页面交互、路由与状态管理。HTTP、WebSocket 和通知流使用模拟响应 |
+
+前端 CI 按表中顺序执行检查。单独运行任务页面用例时，先执行 `npm run build`，再执行 `npx tsx --test verification/browser/tasks.test.ts`。修改应用源码后需重新构建。
+
+### 核心服务
 
 ```bash
 (cd core-service && mvn checkstyle:check test)

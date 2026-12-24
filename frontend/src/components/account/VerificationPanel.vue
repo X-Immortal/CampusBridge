@@ -63,18 +63,19 @@ async function withdraw() {
     type: 'warning', confirmButtonText: '确认撤回', cancelButtonText: '取消'
   }).then(() => true, () => false)
   if (!confirm) return
+  let changed = false
   const withdrawn = await run(async () => {
     try {
       await cancelCurrentVerification(verificationId)
     } catch (cause) {
       if (cause instanceof ApiError && cause.status === 409) {
-        await reload()
+        changed = true
         throw new Error('实名申请已变化，请核对最新状态。')
       }
       throw cause
     }
   }, '申请已撤回')
-  if (withdrawn) await reload()
+  if (withdrawn || changed) await reload()
 }
 
 async function refreshQualification() {
