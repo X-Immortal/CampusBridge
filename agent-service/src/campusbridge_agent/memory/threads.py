@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import uuid4
 
@@ -30,9 +32,11 @@ class Threads:
             threads.c.status == ThreadStatus.ACTIVE,
         )
 
+    @asynccontextmanager
     async def create(
         self, context: AgentRuntimeContext, title: str | None, draft_id: int | None = None
-    ) -> ThreadView:
+    ) -> AsyncIterator[ThreadView]:
+        """Commit the directory entry only after its initial checkpoint is ready."""
         statement = (
             insert(threads)
             .values(
@@ -45,7 +49,7 @@ class Threads:
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(statement)).mappings().one()
-        return ThreadView.model_validate(row)
+            yield ThreadView.model_validate(row)
 
     async def list(
         self, context: AgentRuntimeContext, page: int, size: int

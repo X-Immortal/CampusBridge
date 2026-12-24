@@ -22,7 +22,7 @@ from campusbridge_agent.auth import authenticate
 from campusbridge_agent.memory.schema import ExecutionStatus
 
 
-def thread_context(thread=None):
+def thread_context(thread):
     return replace(authenticate(access_token(), JWT_SECRET, "trace"), thread_id=thread)
 
 
@@ -87,8 +87,8 @@ async def test_timeout_before_write_preserves_approval_without_uncertain_claim(s
 
 
 async def test_only_pending_executions_can_be_finished_or_released(app):
-    thread = await app.state.services.threads.create(thread_context(), None)
-    context = thread_context(thread.thread_id)
+    async with http_client(app) as client:
+        context = thread_context(await create_thread(client))
     executions = app.state.services.approvals.executions
     pending = {"approval_id": "consent", "action_name": "cancel_task", "param_digest": "test"}
     assert await executions.claim(context, pending)

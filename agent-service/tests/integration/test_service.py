@@ -1,9 +1,10 @@
+from unittest.mock import AsyncMock
 from uuid import uuid4
 
-import httpx
 import pytest
 from langgraph.checkpoint.base import empty_checkpoint
-from sqlalchemy import insert
+from scripted import PREFIX, create_thread, http_client
+from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 from support import access_token, auth_headers
 
@@ -12,13 +13,9 @@ from campusbridge_agent.clients.generated.models.task_detail_view_my_role import
 )
 from campusbridge_agent.memory.schema import threads, write_executions
 
-PREFIX = "/api/agent/v1"
-
 
 async def test_authenticated_session_directory_and_trace(app):
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://agent"
-    ) as client:
+    async with http_client(app) as client:
         headers = {**auth_headers(), "X-Trace-Id": "directory-test"}
         health = await client.get(f"{PREFIX}/health")
         assert health.json()["data"]["pgvector"]
@@ -116,16 +113,13 @@ async def test_partial_startup_closes_the_business_client(settings, monkeypatch)
 
 
 async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers(app):
-    async with httpx.AsyncClient(
-        transport=httpx.ASGITransport(app=app), base_url="http://agent"
-    ) as client:
+    async with http_client(app) as client:
         for authorization in (f"Basic {access_token()}", "Bearer invalid"):
             denied = await client.get(f"{PREFIX}/threads", headers={"Authorization": authorization})
             assert denied.status_code == 401
             assert denied.json()["code"] == "AUTHENTICATION_REQUIRED"
         headers = auth_headers()
-        created = await client.post(f"{PREFIX}/threads", headers=headers)
-        thread_id = created.json()["data"]["threadId"]
+        thread_id = await create_thread(client, headers)
         endpoint = f"{PREFIX}/threads/{thread_id}/runs"
         for path, body in (
             ("stream", {"threadId": thread_id, "runId": "bad id", "messages": []}),
@@ -134,3 +128,21 @@ async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers
             response = await client.post(f"{endpoint}/{path}", headers=headers, json=body)
             assert response.status_code == 400
             assert response.json()["code"] == "VALIDATION_FAILED"
+
+
+async def test_initial_checkpoint_failure_does_not_publish_a_thread(app, monkeypatch):
+    services = app.state.services
+    title = f"test-{uuid4().hex}"
+    failure = AsyncMock(side_effect=RuntimeError("checkpoint unavailable"))
+    monkeypatch.setattr(services.graph, "aupdate_state", failure)
+    async with http_client(app) as client:
+        response = await client.post(
+            f"{PREFIX}/threads", headers=auth_headers(), json={"title": title, "taskId": 69}
+        )
+    assert response.status_code == 500
+    failure.assert_awaited_once()
+    async with services.database.engine.connect() as connection:
+        directory_entry = await connection.scalar(
+            select(threads.c.thread_id).where(threads.c.title == title)
+        )
+    assert directory_entry is None

@@ -30,11 +30,11 @@ async def create_thread(
     if body and draft_id is not None:
         draft = await load_draft(services.business, context, draft_id)
         updates["active_draft_version"] = body.draft_version or draft.draft_version
-    thread = await services.threads.create(context, body.title if body else None, draft_id)
-    if updates:
-        await services.graph.aupdate_state(
-            graph_config(thread.thread_id), updates, as_node="__start__"
-        )
+    async with services.threads.create(context, body.title if body else None, draft_id) as thread:
+        if updates:
+            await services.graph.aupdate_state(
+                graph_config(thread.thread_id), updates, as_node="__start__"
+            )
     return reply(request, thread)
 
 
