@@ -1,4 +1,4 @@
-package com.campusbridge.integration;
+package com.campusbridge.task;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
@@ -22,12 +22,15 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestImages.png;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -81,7 +84,7 @@ class TaskWorkflowIntegrationTest {
 
     @Test
     void draftsRequireAuthenticationAndVerification() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/task-drafts"))
+        mvc.perform(get("/task-drafts"))
                 .andExpect(status().isUnauthorized());
         String unverified = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, false, SESSION);
         mvc.perform(post("/task-drafts").header("Authorization", unverified)
@@ -93,7 +96,7 @@ class TaskWorkflowIntegrationTest {
 
     @Test
     void editingRequiresCompleteTermsAndRepostingUsesCreation() throws Exception {
-        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put("/tasks/25")
+        mvc.perform(put("/tasks/25")
                         .header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         mvc.perform(post("/tasks/25/resend").header("Authorization", bearer)
@@ -123,8 +126,7 @@ class TaskWorkflowIntegrationTest {
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"补充情况\"}"))
                 .andExpect(status().isOk());
         verify(disputes).supplement(51, 10, "补充情况", List.of());
-        var image = new org.springframework.mock.web.MockMultipartFile("files", "evidence.png", "image/png",
-                new byte[]{1});
+        var image = png("files", "evidence.png");
         mvc.perform(multipart("/disputes/10/evidence/images").file(image).header("Authorization", bearer))
                 .andExpect(status().isOk());
         verify(disputes).supplement(51, 10, null, List.of(image));
