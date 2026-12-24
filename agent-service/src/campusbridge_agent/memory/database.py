@@ -5,6 +5,7 @@ from dataclasses import dataclass
 
 from langchain_core.embeddings import Embeddings
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
+from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.store.postgres.aio import AsyncPostgresStore
 from langgraph.store.postgres.base import PostgresIndexConfig
 from psycopg import AsyncConnection
@@ -13,6 +14,9 @@ from psycopg_pool import AsyncConnectionPool
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
+from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
+    TaskDetailViewMyRole,
+)
 from campusbridge_agent.config import Settings
 
 
@@ -23,7 +27,7 @@ def sqlalchemy_url(settings: Settings) -> URL:
 class MemoryIndex:
     """Prepare vectors before LangGraph borrows a PostgreSQL connection."""
 
-    def __init__(self, provider: Embeddings):
+    def __init__(self, provider: Embeddings) -> None:
         self.provider = provider
         self._prepared: ContextVar[dict[str, list[float]] | None] = ContextVar(
             "prepared_vectors", default=None
@@ -78,9 +82,12 @@ async def open_database(
             )
             async with pool.connection() as connection:
                 await connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
-                await AsyncPostgresSaver(connection).setup()
-                await AsyncPostgresStore(connection, index=index).setup()
+            checkpointer = AsyncPostgresSaver(
+                pool, serde=JsonPlusSerializer(allowed_msgpack_modules=[TaskDetailViewMyRole])
+            )
+            await checkpointer.setup()
             async with AsyncPostgresStore(pool, index=index) as store:
-                yield Database(pool, AsyncPostgresSaver(pool), store, engine, vectors)
+                await store.setup()
+                yield Database(pool, checkpointer, store, engine, vectors)
     finally:
         await engine.dispose()

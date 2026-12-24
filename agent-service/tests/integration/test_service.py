@@ -7,6 +7,9 @@ from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
 from support import auth_headers
 
+from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
+    TaskDetailViewMyRole,
+)
 from campusbridge_agent.memory.schema import threads, write_executions
 
 PREFIX = "/api/agent/v1"
@@ -47,11 +50,20 @@ async def test_framework_checkpoint_and_vector_store_roundtrip(app):
     database = app.state.services.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
-    checkpoint["channel_values"] = {"active_draft_id": 42}
-    checkpoint["channel_versions"] = {"active_draft_id": "1"}
-    new_config = await database.checkpointer.aput(config, checkpoint, {}, {"active_draft_id": "1"})
+    checkpoint["channel_values"] = {
+        "active_draft_id": 42,
+        "active_task_context": {"task_id": 69, "role_in_task": TaskDetailViewMyRole.PROVIDER},
+    }
+    checkpoint["channel_versions"] = {"active_draft_id": "1", "active_task_context": "1"}
+    new_config = await database.checkpointer.aput(
+        config, checkpoint, {}, checkpoint["channel_versions"]
+    )
     actual = await database.checkpointer.aget(new_config)
     assert actual["channel_values"] == checkpoint["channel_values"]
+    assert (
+        actual["channel_values"]["active_task_context"]["role_in_task"]
+        is TaskDetailViewMyRole.PROVIDER
+    )
 
     namespace = ("users", uuid4().hex, "memories")
     content = "偏好在图书馆附近接单"
