@@ -5,6 +5,7 @@ from typing import Any, Protocol
 
 from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
+from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
 
@@ -113,6 +114,13 @@ class PreparedWrite:
 type Preflight = Callable[
     [AgentRuntimeContext, dict[str, Any], dict[str, Any]], Awaitable[PreparedWrite]
 ]
+
+
+@dataclass(frozen=True)
+class BusinessTool:
+    tool: BaseTool
+    prepare: Preflight | None = None
+    verified_only: bool = False
 
 
 def paged[T](

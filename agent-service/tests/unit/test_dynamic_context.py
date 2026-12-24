@@ -47,7 +47,7 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
     async def render(prepared):
         return model._get_request_payload([SystemMessage("静态提示词"), *prepared["messages"]])
 
-    payload = await DynamicContextInjectionMiddleware().awrap_model_call(request, render)
+    payload = await DynamicContextInjectionMiddleware(frozenset()).awrap_model_call(request, render)
     assert payload["system"] == "静态提示词"
     assert "activeDraftId" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)
@@ -56,6 +56,7 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
 async def test_unverified_users_can_access_community_but_not_drafts_or_recruitment():
     business = BusinessApi("http://business")
     try:
+        registry = ToolRegistry.build(business)
         request = SimpleNamespace(
             runtime=SimpleNamespace(
                 context=AgentRuntimeContext(
@@ -63,7 +64,7 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
                 )
             ),
             state={},
-            tools=ToolRegistry.build(business).tools,
+            tools=list(registry.tools.values()),
             messages=[HumanMessage("我能做什么")],
             override=lambda **changes: changes,
         )
@@ -71,7 +72,9 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
         async def names(prepared):
             return {tool.name for tool in prepared["tools"]}
 
-        visible = await DynamicContextInjectionMiddleware().awrap_model_call(request, names)
+        visible = await DynamicContextInjectionMiddleware(registry.verified_only).awrap_model_call(
+            request, names
+        )
         assert {"get_my_account_overview", "publish_community_post", "search_open_tasks"} <= visible
         assert not visible.intersection(
             {

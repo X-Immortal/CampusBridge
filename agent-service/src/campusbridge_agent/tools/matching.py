@@ -1,7 +1,6 @@
 from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic import Field
 
@@ -43,13 +42,13 @@ from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
+    BusinessTool,
     Preflight,
     PreparedWrite,
     clipped,
     invalid,
     paged,
     project,
-    require_verified,
     tool_result,
 )
 from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
@@ -105,14 +104,12 @@ def task_reference(task: TaskDetailView) -> dict[str, Any]:
     return ref
 
 
-def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
+def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     def confirm_terms(title: str, risk: str, mode: MatchingMode) -> Preflight:
         async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
             selecting = "application_id" in args
-            if not selecting:
-                require_verified(context)
             task = await load_task(business, context, args["task_id"])
             if task.status != TaskDetailViewStatus.OPEN or task.matching_mode != mode:
                 raise invalid("任务招募状态或接单方式已变，请重新查看")
@@ -335,23 +332,27 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         return tool_result(runtime, project(result, *APPLICATION_FIELDS))
 
     return [
-        get_task_detail,
-        list_my_tasks,
-        list_my_applications,
-        accept_task_directly,
-        submit_task_application,
-        withdraw_task_application,
-        list_task_applications,
-        select_task_applicant,
-    ], {
-        "accept_task_directly": confirm_terms(
-            "直接接单", "接单后进入履约。", MatchingMode.DIRECT_ACCEPT
+        BusinessTool(get_task_detail),
+        BusinessTool(list_my_tasks),
+        BusinessTool(list_my_applications),
+        BusinessTool(
+            accept_task_directly,
+            confirm_terms("直接接单", "接单后进入履约。", MatchingMode.DIRECT_ACCEPT),
+            verified_only=True,
         ),
-        "submit_task_application": confirm_terms(
-            "提交接单申请", "发布者会收到申请留言。", MatchingMode.APPLICATION
+        BusinessTool(
+            submit_task_application,
+            confirm_terms("提交接单申请", "发布者会收到申请留言。", MatchingMode.APPLICATION),
+            verified_only=True,
         ),
-        "withdraw_task_application": prepare_withdrawal,
-        "select_task_applicant": confirm_terms(
-            "选定任务申请者", "选定后进入履约，其余待处理申请自动拒绝。", MatchingMode.APPLICATION
+        BusinessTool(withdraw_task_application, prepare_withdrawal),
+        BusinessTool(list_task_applications),
+        BusinessTool(
+            select_task_applicant,
+            confirm_terms(
+                "选定任务申请者",
+                "选定后进入履约，其余待处理申请自动拒绝。",
+                MatchingMode.APPLICATION,
+            ),
         ),
-    }
+    ]

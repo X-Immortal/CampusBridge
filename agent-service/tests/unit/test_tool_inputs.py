@@ -11,7 +11,9 @@ from campusbridge_agent.tools.registry import ToolRegistry
 async def schemas():
     business = BusinessApi("http://business")
     try:
-        yield {tool.name: tool.tool_call_schema for tool in ToolRegistry.build(business).tools}
+        yield {
+            tool.name: tool.tool_call_schema for tool in ToolRegistry.build(business).tools.values()
+        }
     finally:
         await business.close()
 

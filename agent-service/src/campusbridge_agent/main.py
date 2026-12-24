@@ -89,12 +89,10 @@ def create_app(
                 app.state.runs = {}
                 app.state.active_threads = set()
                 tools = ToolRegistry.build(business)
-                app.state.tools = tools
                 app.state.graph = build_agent(
                     database,
                     registry,
-                    tools.tools,
-                    tools.preflight,
+                    tools,
                     skills,
                     [show_ui, update_ui, ask_user],
                     executions,

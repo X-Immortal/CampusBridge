@@ -54,20 +54,25 @@ async def test_conversational_clarification_then_form_and_publish(settings):
         assert stub.publish_requests[0]["rewardAmount"] == 13
 
 
-async def test_unverified_user_receives_business_refusal(settings):
+async def test_unverified_user_cannot_call_restricted_tools(settings):
     stub = BusinessStub()
     model = ScriptedModel()
-    model.enqueue(tool_call("save_task_draft", {"fields": {"title": "校园取件"}}, "preview"))
     app = app_with_model(settings, model, stub)
-    stub.routes[("POST", "/task-drafts")] = httpx2.Response(
-        403, json={"message": "请先完成实名认证"}
-    )
     headers = auth_headers(verified=False)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client, headers)
-        _, events = await run(client, thread, "我还没实名，想先写个取件草稿", headers=headers)
-        assert "请先完成实名认证" in str(events)
-        assert not stub.drafts
+        for name, args in [
+            ("get_task_draft", {"draft_id": 100}),
+            ("save_task_draft", {"fields": {"title": "校园取件"}}),
+            ("copy_task_to_draft", {"task_id": 69}),
+            ("publish_task", {"draft_id": 100}),
+            ("accept_task_directly", {"task_id": 69}),
+        ]:
+            model.enqueue(tool_call(name, args, name))
+            _, events = await run(client, thread, "我还没实名，能操作吗", headers=headers)
+            assert "请先完成实名认证" in str(events)
+            assert events[-1]["outcome"]["type"] == "success"
+        assert not stub.calls
 
 
 async def test_cancel_published_task_prefills_new_draft(settings):

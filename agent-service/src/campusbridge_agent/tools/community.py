@@ -3,7 +3,6 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic import Field, StringConstraints
 
@@ -24,7 +23,7 @@ from campusbridge_agent.clients.generated.models.reply_view import ReplyView
 from campusbridge_agent.clients.generated.types import UNSET, Unset
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
-    Preflight,
+    BusinessTool,
     PreparedWrite,
     clipped,
     invalid,
@@ -83,7 +82,7 @@ def reply_view(reply: ReplyView) -> dict[str, Any]:
     }
 
 
-def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
+def community_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     async def prepare_community_write(
@@ -207,6 +206,7 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
             data = project(result, "id", "postId", "parentReplyId", "rootReplyId", "status")
         return tool_result(runtime, data)
 
-    return [search_community_posts, publish_community_post], {
-        "publish_community_post": prepare_community_write
-    }
+    return [
+        BusinessTool(search_community_posts),
+        BusinessTool(publish_community_post, prepare_community_write),
+    ]

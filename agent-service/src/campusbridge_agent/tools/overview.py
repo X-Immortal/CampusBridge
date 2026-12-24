@@ -2,7 +2,6 @@ import asyncio
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.tools import BaseTool
 from pydantic import StrictBool
 
 from campusbridge_agent.auth import AgentRuntimeContext
@@ -14,7 +13,7 @@ from campusbridge_agent.clients.generated.api.reviews import list_reviews
 from campusbridge_agent.clients.generated.api.tasks import pending_task_count, task_overview
 from campusbridge_agent.clients.generated.api.users import get_user_homepage, search_users
 from campusbridge_agent.schemas import Page, PositiveId, Size
-from campusbridge_agent.tools.common import clipped, paged, project
+from campusbridge_agent.tools.common import BusinessTool, clipped, paged, project
 
 PUBLIC_PROFILE_FIELDS = (
     "userId",
@@ -49,7 +48,7 @@ REPUTATION_FIELDS = (
 )
 
 
-def overview_tools(business: BusinessApi) -> list[BaseTool]:
+def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def get_user_public_profile(
         user_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
@@ -184,9 +183,9 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
         }
 
     return [
-        get_user_public_profile,
-        list_unread_notifications,
-        list_pending_tasks,
-        search_users_by_nickname,
-        get_task_reviews,
+        BusinessTool(get_user_public_profile),
+        BusinessTool(list_unread_notifications),
+        BusinessTool(list_pending_tasks),
+        BusinessTool(search_users_by_nickname),
+        BusinessTool(get_task_reviews),
     ]

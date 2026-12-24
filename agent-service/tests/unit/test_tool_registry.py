@@ -47,10 +47,8 @@ async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
         registry = ToolRegistry.build(business)
-        assert {
-            tool.name for tool in registry.tools
-        } == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
-        for tool in registry.tools:
+        assert registry.tools.keys() == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
+        for tool in registry.tools.values():
             assert "runtime" not in tool.tool_call_schema.model_fields
             assert "bearer_token" not in tool.tool_call_schema.model_fields
         middleware = ApproveOrReject(registry.preflight)

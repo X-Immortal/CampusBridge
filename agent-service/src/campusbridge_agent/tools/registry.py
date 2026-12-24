@@ -2,8 +2,9 @@ from dataclasses import dataclass
 
 from langchain_core.tools import BaseTool
 
+from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
-from campusbridge_agent.tools.common import Preflight
+from campusbridge_agent.tools.common import Preflight, require_verified
 from campusbridge_agent.tools.community import community_tools
 from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
@@ -13,19 +14,25 @@ from campusbridge_agent.tools.tasks import task_tools
 
 @dataclass(frozen=True)
 class ToolRegistry:
-    tools: tuple[BaseTool, ...]
+    tools: dict[str, BaseTool]
     preflight: dict[str, Preflight]
+    verified_only: frozenset[str]
 
     @classmethod
     def build(cls, business: BusinessApi) -> "ToolRegistry":
-        tools = overview_tools(business)
-        preflight = {}
-        for group, restrictions in (
-            task_tools(business),
-            matching_tools(business),
-            fulfillment_tools(business),
-            community_tools(business),
-        ):
-            tools.extend(group)
-            preflight.update(restrictions)
-        return cls(tuple(tools), preflight)
+        entries = [
+            *overview_tools(business),
+            *task_tools(business),
+            *matching_tools(business),
+            *fulfillment_tools(business),
+            *community_tools(business),
+        ]
+        return cls(
+            tools={entry.tool.name: entry.tool for entry in entries},
+            preflight={entry.tool.name: entry.prepare for entry in entries if entry.prepare},
+            verified_only=frozenset(entry.tool.name for entry in entries if entry.verified_only),
+        )
+
+    def check_access(self, name: str, context: AgentRuntimeContext) -> None:
+        if name in self.verified_only:
+            require_verified(context)

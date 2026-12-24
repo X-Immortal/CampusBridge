@@ -1,7 +1,7 @@
 import hashlib
 import json
 import logging
-from collections.abc import Awaitable, Callable, Iterable, Sequence
+from collections.abc import Awaitable, Callable, Iterable
 from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any, cast
@@ -11,7 +11,6 @@ import httpx2
 from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
 from langchain.agents.middleware.human_in_the_loop import DecisionType, InterruptOnConfig
 from langchain_core.messages import AIMessage, ToolMessage
-from langchain_core.tools import BaseTool
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
@@ -28,7 +27,8 @@ from campusbridge_agent.harness.state import (
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.schemas import PendingApproval
-from campusbridge_agent.tools.common import Preflight, clipped, model_output
+from campusbridge_agent.tools.common import clipped, model_output
+from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
@@ -59,9 +59,8 @@ def error_message(
 
 
 class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
-    def __init__(self, tools: Sequence[BaseTool], preflight: dict[str, Preflight]) -> None:
-        self.writes = {tool.name: tool for tool in tools if tool.name in preflight}
-        self.preflight = preflight
+    def __init__(self, registry: ToolRegistry) -> None:
+        self.registry = registry
 
     async def aafter_model(
         self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
@@ -69,7 +68,9 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
         message = state["messages"][-1]
         if not isinstance(message, AIMessage):
             return None
-        high_impact = [call for call in message.tool_calls if call["name"] in self.writes]
+        high_impact = [
+            call for call in message.tool_calls if call["name"] in self.registry.preflight
+        ]
         if not high_impact:
             return {"pending_approval": None} if state.get("pending_approval") else None
         proposed = high_impact[0]
@@ -84,10 +85,11 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
             if call["id"] is not None and call["id"] != call_id
         ]
         try:
-            schema = self.writes[proposed["name"]].tool_call_schema
+            self.registry.check_access(proposed["name"], context)
+            schema = self.registry.tools[proposed["name"]].tool_call_schema
             assert isinstance(schema, type) and issubclass(schema, BaseModel)
             validated = schema.model_validate(proposed["args"])
-            action = await self.preflight[proposed["name"]](
+            action = await self.registry.preflight[proposed["name"]](
                 context, dict(state), validated.model_dump(mode="json", exclude_unset=True)
             )
         except ValidationError:
@@ -142,11 +144,8 @@ class ApproveOrReject(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRunt
 
 
 class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
-    def __init__(
-        self, approved_names: Iterable[str], executions: Executions, business_names: Iterable[str]
-    ) -> None:
-        self.approved_names = set(approved_names)
-        self.business_names = set(business_names)
+    def __init__(self, registry: ToolRegistry, executions: Executions) -> None:
+        self.registry = registry
         self.executions = executions
 
     async def awrap_tool_call(
@@ -173,11 +172,12 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         context = request.runtime.context
         assert call_id is not None and isinstance(context, AgentRuntimeContext)
         approval: PendingApproval | None = request.state.get("pending_approval")
-        if call["name"] not in self.approved_names:
+        if call["name"] not in self.registry.preflight:
             try:
+                self.registry.check_access(call["name"], context)
                 output = await handler(request)
                 if (
-                    call["name"] in self.business_names
+                    call["name"] in self.registry.tools
                     and isinstance(output, ToolMessage)
                     and isinstance(output.content, str)
                 ):

@@ -4,7 +4,6 @@ from typing import Any
 import attrs
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import AIMessage
-from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic import StrictBool
 from pydantic.alias_generators import to_camel
@@ -60,7 +59,7 @@ from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
-    Preflight,
+    BusinessTool,
     PreparedWrite,
     clipped,
     invalid,
@@ -134,14 +133,13 @@ def parallel_drafts(runtime: ToolRuntime[AgentRuntimeContext]) -> bool:
     )
 
 
-def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
+def task_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_draft(
         context: AgentRuntimeContext, state: dict, args: dict, *, publish: bool
     ) -> PreparedWrite:
         draft_id = draft_target(context, args.get("draft_id"), state.get("active_draft_id"))
         if draft_id is None:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
-        require_verified(context)
         draft = await load_draft(business, context, draft_id)
         fields = editable_fields(draft)
         viewed = context.viewed
@@ -206,7 +204,6 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         size: Size = 5,
     ) -> dict[str, Any]:
         """按关键词分页查询本人草稿摘要和版本。"""
-        require_verified(runtime.context)
         drafts = await business.call(
             runtime.context,
             page_task_drafts.asyncio_detailed(
@@ -258,7 +255,6 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         draft_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
     ) -> Command:
         """读取本人草稿箱中的最新草稿并选中它。"""
-        require_verified(runtime.context)
         draft = await load_draft(business, runtime.context, draft_id)
         return show_draft(runtime, draft)
 
@@ -284,7 +280,6 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         draft_id: PositiveId | None = None,
     ) -> Command:
         """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
-        require_verified(runtime.context)
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
         draft_id = draft_target(runtime.context, draft_id, runtime.state.get("active_draft_id"))
@@ -389,7 +384,6 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         return task
 
     async def prepare_edit(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
-        require_verified(context)
         task = await owned_task(context, args["task_id"])
         if task.status != TaskDetailViewStatus.OPEN or task.candidate_count:
             raise invalid("仅招募中且无有效申请的任务可修改，请查看最新任务")
@@ -442,7 +436,6 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         )
 
     async def copy_draft(context: AgentRuntimeContext, task: TaskDetailView) -> TaskDraftView:
-        require_verified(context)
         fields = editable_fields(task)
         fields.pop("deadline", None)
         fields.pop("deliveryDeadline", None)
@@ -522,6 +515,7 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
         updates: dict[str, Any] = {"pending_approval": None}
         if prefill_new_draft:
             try:
+                require_verified(context)
                 draft = await copy_draft(context, task)
                 draft_id = required(draft.id)
                 outcome["draftId"] = draft_id
@@ -531,23 +525,15 @@ def task_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflig
                 outcome["prefillError"] = exc.code
         return tool_result(runtime, outcome, **updates)
 
-    return (
-        [
-            get_my_account_overview,
-            list_my_task_drafts,
-            search_open_tasks,
-            get_task_draft,
-            save_task_draft,
-            delete_task_draft,
-            publish_task,
-            cancel_task,
-            edit_task,
-            copy_task_to_draft,
-        ],
-        {
-            "publish_task": prep_publish,
-            "delete_task_draft": prep_delete,
-            "cancel_task": prepare_cancel,
-            "edit_task": prepare_edit,
-        },
-    )
+    return [
+        BusinessTool(get_my_account_overview),
+        BusinessTool(list_my_task_drafts, verified_only=True),
+        BusinessTool(search_open_tasks),
+        BusinessTool(get_task_draft, verified_only=True),
+        BusinessTool(save_task_draft, verified_only=True),
+        BusinessTool(delete_task_draft, prep_delete, verified_only=True),
+        BusinessTool(publish_task, prep_publish, verified_only=True),
+        BusinessTool(cancel_task, prepare_cancel),
+        BusinessTool(edit_task, prepare_edit, verified_only=True),
+        BusinessTool(copy_task_to_draft, verified_only=True),
+    ]

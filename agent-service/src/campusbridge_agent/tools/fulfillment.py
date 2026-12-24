@@ -3,7 +3,6 @@ from enum import StrEnum
 from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic import Field
 
@@ -59,7 +58,7 @@ from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.schemas import Deadline, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
-    Preflight,
+    BusinessTool,
     PreparedWrite,
     confirm,
     invalid,
@@ -83,7 +82,7 @@ class DisputeMode(StrEnum):
     ADD_EVIDENCE = "add_evidence"
 
 
-def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
+def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     async def executing(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
@@ -475,22 +474,18 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         return tool_result(runtime, project(result, "id", "taskId", "rating"))
 
     return [
-        list_my_fulfillments,
-        get_fulfillment_detail,
-        list_task_deadline_changes,
-        submit_completion_proof,
-        handle_completion_proof,
-        extend_task_deadline,
-        handle_task_release,
-        request_task_release,
-        manage_task_dispute,
-        submit_fulfillment_review,
-    ], {
-        "submit_completion_proof": confirm("提交完成凭证", "提交后由发布者确认或驳回。"),
-        "handle_completion_proof": prepare_handle,
-        "extend_task_deadline": prepare_extension,
-        "request_task_release": prepare_release,
-        "handle_task_release": prepare_release,
-        "manage_task_dispute": prepare_dispute,
-        "submit_fulfillment_review": confirm("提交履约评价", "评价提交后公开，无法修改或删除。"),
-    }
+        BusinessTool(list_my_fulfillments),
+        BusinessTool(get_fulfillment_detail),
+        BusinessTool(list_task_deadline_changes),
+        BusinessTool(
+            submit_completion_proof, confirm("提交完成凭证", "提交后由发布者确认或驳回。")
+        ),
+        BusinessTool(handle_completion_proof, prepare_handle),
+        BusinessTool(extend_task_deadline, prepare_extension),
+        BusinessTool(handle_task_release, prepare_release),
+        BusinessTool(request_task_release, prepare_release),
+        BusinessTool(manage_task_dispute, prepare_dispute),
+        BusinessTool(
+            submit_fulfillment_review, confirm("提交履约评价", "评价提交后公开，无法修改或删除。")
+        ),
+    ]
