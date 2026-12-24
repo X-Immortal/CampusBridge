@@ -4,7 +4,9 @@ from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
 from campusbridge_agent.auth import AgentRuntimeContext
+from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.agent import DynamicContextInjectionMiddleware
+from campusbridge_agent.tools.registry import ToolRegistry
 
 
 async def test_dynamic_context_preserves_native_anthropic_request_format():
@@ -48,3 +50,34 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
     assert payload["system"] == "静态提示词"
     assert "activeDraftId" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)
+
+
+async def test_unverified_users_can_access_community_but_not_drafts_or_recruitment():
+    business = BusinessApi("http://business")
+    try:
+        request = SimpleNamespace(
+            runtime=SimpleNamespace(
+                context=AgentRuntimeContext(1, "session", "USER", False, "token", "trace")
+            ),
+            state={},
+            tools=ToolRegistry.build(business, None).tools,
+            messages=[HumanMessage("我能做什么")],
+            override=lambda **changes: changes,
+        )
+
+        async def names(prepared):
+            return {tool.name for tool in prepared["tools"]}
+
+        visible = await DynamicContextInjectionMiddleware().awrap_model_call(request, names)
+        assert {"get_my_account_overview", "publish_community_post", "search_open_tasks"} <= visible
+        assert not visible.intersection(
+            {
+                "save_task_draft",
+                "publish_task",
+                "edit_task",
+                "accept_task_directly",
+                "submit_task_application",
+            }
+        )
+    finally:
+        await business.close()
