@@ -1,9 +1,10 @@
 import asyncio
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Annotated, Any
 
 import jwt
-from fastapi import Depends, Request
+from fastapi import Depends, Path, Request
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langgraph.graph.state import CompiledStateGraph
 
 from campusbridge_agent.auth import authenticate
@@ -41,13 +42,19 @@ def app_services(request: Request) -> AppServices:
 Services = Annotated[AppServices, Depends(app_services)]
 
 
-def runtime_context(request: Request, services: Services) -> AgentRuntimeContext:
+def runtime_context(
+    request: Request,
+    services: Services,
+    credentials: Annotated[
+        HTTPAuthorizationCredentials | None,
+        Depends(HTTPBearer(bearerFormat="JWT", auto_error=False)),
+    ],
+) -> AgentRuntimeContext:
     try:
         return authenticate(
-            request.headers.get("Authorization", ""),
+            credentials.credentials if credentials else None,
             services.settings.jwt_secret.get_secret_value(),
             request.state.trace_id,
-            request.path_params.get("threadId"),
         )
     except jwt.InvalidTokenError as exc:
         raise ApiError(AgentErrorCode.AUTHENTICATION_REQUIRED, "请登录或刷新访问令牌") from exc
@@ -56,7 +63,16 @@ def runtime_context(request: Request, services: Services) -> AgentRuntimeContext
 Runtime = Annotated[AgentRuntimeContext, Depends(runtime_context)]
 
 
-async def owned_thread(services: Services, context: Runtime) -> ThreadView:
+def thread_runtime(
+    context: Runtime, thread_id: Annotated[str, Path(alias="threadId")]
+) -> AgentRuntimeContext:
+    return replace(context, thread_id=thread_id)
+
+
+ThreadRuntime = Annotated[AgentRuntimeContext, Depends(thread_runtime)]
+
+
+async def owned_thread(services: Services, context: ThreadRuntime) -> ThreadView:
     thread = await services.threads.get(context)
     if thread is None:
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")

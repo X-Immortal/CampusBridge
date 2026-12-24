@@ -5,7 +5,7 @@ import pytest
 from langgraph.checkpoint.base import empty_checkpoint
 from sqlalchemy import insert
 from sqlalchemy.exc import IntegrityError
-from support import auth_headers
+from support import access_token, auth_headers
 
 from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
     TaskDetailViewMyRole,
@@ -113,3 +113,24 @@ async def test_partial_startup_closes_the_business_client(settings, monkeypatch)
         async with app.router.lifespan_context(app):
             pytest.fail("startup should fail")
     assert business.http.is_closed
+
+
+async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers(app):
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://agent"
+    ) as client:
+        for authorization in (f"Basic {access_token()}", "Bearer invalid"):
+            denied = await client.get(f"{PREFIX}/threads", headers={"Authorization": authorization})
+            assert denied.status_code == 401
+            assert denied.json()["code"] == "AUTHENTICATION_REQUIRED"
+        headers = auth_headers()
+        created = await client.post(f"{PREFIX}/threads", headers=headers)
+        thread_id = created.json()["data"]["threadId"]
+        endpoint = f"{PREFIX}/threads/{thread_id}/runs"
+        for path, body in (
+            ("stream", {"threadId": thread_id, "runId": "bad id", "messages": []}),
+            ("bad id/cancel", None),
+        ):
+            response = await client.post(f"{endpoint}/{path}", headers=headers, json=body)
+            assert response.status_code == 400
+            assert response.json()["code"] == "VALIDATION_FAILED"

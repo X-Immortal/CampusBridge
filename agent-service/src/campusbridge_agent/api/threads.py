@@ -3,7 +3,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import Field
 
-from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services
+from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.clients.drafts import load_draft
@@ -63,7 +63,7 @@ async def get_thread(
 
 @router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])
 async def archive_thread(
-    request: Request, services: Services, context: Runtime
+    request: Request, services: Services, context: ThreadRuntime
 ) -> ApiResponse[None]:
     if not await services.threads.archive(context):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")

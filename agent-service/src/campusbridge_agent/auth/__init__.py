@@ -4,11 +4,8 @@ from campusbridge_agent.clients.generated.models.user_view_role import UserViewR
 from campusbridge_agent.runtime import AgentRuntimeContext
 
 
-def authenticate(
-    authorization: str, secret: str, trace_id: str, thread_id: str | None = None
-) -> AgentRuntimeContext:
-    scheme, _, token = authorization.partition(" ")
-    if scheme.lower() != "bearer" or not token:
+def authenticate(token: str | None, secret: str, trace_id: str) -> AgentRuntimeContext:
+    if not token:
         raise jwt.InvalidTokenError("Bearer access token required")
     claims = jwt.decode(
         token,
@@ -35,5 +32,4 @@ def authenticate(
         verified=claims["verified"],
         bearer_token=token,
         trace_id=trace_id,
-        thread_id=thread_id,
     )

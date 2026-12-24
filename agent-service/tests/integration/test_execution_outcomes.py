@@ -1,3 +1,4 @@
+from dataclasses import replace
 from unittest.mock import AsyncMock
 
 import httpx2
@@ -15,14 +16,14 @@ from scripted import (
     tool_call,
 )
 from sqlalchemy.exc import NoResultFound, SQLAlchemyError
-from support import JWT_SECRET, auth_headers
+from support import JWT_SECRET, access_token, auth_headers
 
 from campusbridge_agent.auth import authenticate
 from campusbridge_agent.memory.schema import ExecutionStatus
 
 
 def thread_context(thread=None):
-    return authenticate(auth_headers()["Authorization"], JWT_SECRET, "trace", thread)
+    return replace(authenticate(access_token(), JWT_SECRET, "trace"), thread_id=thread)
 
 
 async def execution(app, thread, consent):

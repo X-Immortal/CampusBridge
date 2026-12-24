@@ -1,7 +1,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Path, Query, Request
 
 from campusbridge_agent.api.dependencies import Runtime, Services
 from campusbridge_agent.api.responses import ApiResponse, reply
@@ -32,8 +32,11 @@ async def update_profile(
 
 @router.delete("/{memoryId}")
 async def delete_memory(
-    request: Request, services: Services, context: Runtime, memoryId: UUID
+    request: Request,
+    services: Services,
+    context: Runtime,
+    memory_id: Annotated[UUID, Path(alias="memoryId")],
 ) -> ApiResponse[None]:
-    if not await services.memories.delete(context, memoryId):
+    if not await services.memories.delete(context, memory_id):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "记忆不存在")
     return reply(request, None)
