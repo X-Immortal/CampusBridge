@@ -24,12 +24,7 @@ async def list_memories(
 
 @router.patch("/profile")
 async def update_profile(request: Request, context: Runtime, patch: ProfilePatch) -> JSONResponse:
-    try:
-        profile = await request.app.state.memories.update_profile(context, patch)
-    except ValueError as exc:
-        raise ApiError(
-            AgentErrorCode.VALIDATION_FAILED, "画像包含不可长期保存的实时信息或隐私"
-        ) from exc
+    profile = await request.app.state.memories.update_profile(context, patch)
     return reply(request, profile.model_dump(mode="json", by_alias=True, exclude_unset=True))
 
 

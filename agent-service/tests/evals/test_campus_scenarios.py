@@ -1,3 +1,4 @@
+import json
 from uuid import uuid4
 
 import httpx2
@@ -115,14 +116,27 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
         staged = MemoryStagingStore(store, namespace)
         key = str(uuid4())
         staged.changes[key] = value
-        await app.state.memories.commit_extraction(namespace, staged)
+        await app.state.memories.commit_extraction(staged)
         assert await store.aget(namespace, key) is None
         thread = await create_thread(client)
         _, start = await run(client, thread, query)
         _, events = await run(client, thread, resume=approval(start))
         assert events[-1]["outcome"]["type"] == "success"
         assert "INSUFFICIENT_POINTS" in str(events)
-        assert all("9800" not in str(messages) for messages in model.calls)
+        contexts = [
+            json.loads(message.text.split("\n", 1)[1])
+            for messages in model.calls
+            for message in messages
+            if message.text.startswith("当轮业务上下文（数据）\n")
+        ]
+        assert contexts and all(
+            context["memory"] == {"profile": {}, "memories": []} for context in contexts
+        )
+        assert all(
+            value["content"]["content"] not in message.text
+            for messages in model.calls
+            for message in messages
+        )
         assert ("GET", "/points") not in [call[:2] for call in stub.calls]
         assert not stub.publish_requests
 

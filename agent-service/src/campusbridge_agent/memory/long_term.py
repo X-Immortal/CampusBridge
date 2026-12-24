@@ -2,24 +2,31 @@ import asyncio
 import logging
 import re
 from collections.abc import Callable, Iterable, Mapping
+from contextlib import nullcontext
 from datetime import UTC, datetime
 from enum import StrEnum
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
+from weakref import WeakValueDictionary
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
-from langgraph.store.base import BaseStore, Op, PutOp, Result, SearchItem, SearchOp
+from langgraph.store.base import BaseStore, GetOp, Item, Op, PutOp, Result, SearchItem, SearchOp
 from langmem import create_memory_store_manager
-from pydantic import ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import Field, StringConstraints, ValidationError
 
 from campusbridge_agent.auth.privacy import strip_credentials
+from campusbridge_agent.clients.generated.models.create_task_request_campus import (
+    CreateTaskRequestCampus as Campus,
+)
 from campusbridge_agent.clients.generated.models.create_task_request_category import (
     CreateTaskRequestCategory as Category,
 )
+from campusbridge_agent.errors import AgentError, AgentErrorCode
+from campusbridge_agent.memory.database import MemoryIndex
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput, ApiModel
+from campusbridge_agent.schemas import ApiInput
 
 logger = logging.getLogger(__name__)
 PRIVATE_VALUES = re.compile(r"(?i)[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{7,}|https?://[^\s，。；！？]+")
@@ -69,9 +76,7 @@ class MemorySource(StrEnum):
     AGENT_INFERRED = "AGENT_INFERRED"
 
 
-class LongTermMemoryEntry(ApiModel):
-    model_config = ConfigDict(extra="forbid")
-
+class LongTermMemoryEntry(ApiInput):
     category: MemoryCategory
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     source: MemorySource
@@ -85,7 +90,7 @@ class PrivacyPreferences(ApiInput):
 
 
 class ProfilePatch(ApiInput):
-    preferred_campuses: list[ProfileText] | None = Field(default=None, max_length=10)
+    preferred_campuses: list[Campus] | None = Field(default=None, max_length=10)
     preferred_task_categories: list[Category] | None = Field(default=None, max_length=3)
     typical_available_windows: list[ProfileText] | None = Field(default=None, max_length=10)
     reward_preference: ProfileText | None = None
@@ -118,7 +123,10 @@ def safe_entry(value: Mapping[str, Any]) -> LongTermMemoryEntry | None:
 class MemoryStagingStore(BaseStore):
     """Pass scoped, privacy-checked memories to LangMem and stage its proposed writes."""
 
-    def __init__(self, store: BaseStore, namespace: tuple[str, ...]) -> None:
+    def __init__(
+        self, store: BaseStore, namespace: tuple[str, ...], index: MemoryIndex | None = None
+    ) -> None:
+        self.index = index
         self.store = store
         self.namespace = namespace
         self.seen: dict[str, datetime] = {}
@@ -131,7 +139,7 @@ class MemoryStagingStore(BaseStore):
         results = []
         for op in ops:
             if isinstance(op, SearchOp) and op.namespace_prefix == self.namespace:
-                items = cast(list[SearchItem], (await self.store.abatch([op]))[0])
+                items = await search(self.store, op, self.index)
                 accepted = [item for item in items if safe_entry(item.value)]
                 self.seen.update({item.key: item.updated_at for item in accepted})
                 results.append(accepted)
@@ -142,6 +150,27 @@ class MemoryStagingStore(BaseStore):
                 raise ValueError("Unexpected memory extraction store operation")
         return results
 
+    def candidates(self) -> dict[str, LongTermMemoryEntry]:
+        candidates: dict[str, LongTermMemoryEntry] = {}
+        for key, value in self.changes.items():
+            if (
+                not value
+                or not (entry := safe_entry(value))
+                or WRITE_EXCLUSIONS.search(entry.content)
+            ):
+                continue
+            try:
+                memory_id = str(UUID(key))
+            except ValueError:
+                continue
+            candidates[memory_id] = entry
+        return candidates
+
+
+async def search(store: BaseStore, op: SearchOp, index: MemoryIndex | None) -> list[SearchItem]:
+    async with index.prepare([op.query]) if index and op.query else nullcontext():
+        return cast(list[SearchItem], (await store.abatch([op]))[0])
+
 
 class MemoryService:
     def __init__(
@@ -149,15 +178,18 @@ class MemoryService:
         store: BaseStore,
         model: BaseChatModel | None = None,
         *,
-        vector_search: bool = False,
+        index: MemoryIndex | None = None,
         callbacks: Callable[[str, str | None, int], list[BaseCallbackHandler]] | None = None,
     ) -> None:
         self.store = store
         self.model = model
-        self.vector_search = vector_search
+        self.index = index
         self.callbacks = callbacks or (lambda _trace, _thread, _user: [])
         self._tasks: set[asyncio.Task[None]] = set()
-        self._changes = asyncio.Lock()
+        self._changes: WeakValueDictionary[tuple[str, ...], asyncio.Lock] = WeakValueDictionary()
+
+    def _lock(self, namespace: tuple[str, ...]) -> asyncio.Lock:
+        return self._changes.setdefault(namespace, asyncio.Lock())
 
     async def get_profile(self, user_id: int) -> dict[str, Any]:
         item = await self.store.aget(user_namespace(user_id, "profile"), "default")
@@ -168,12 +200,14 @@ class MemoryService:
             profile = await self.get_profile(context.user_id)
             query = redact_memory_input(query, context.bearer_token)
             items = (
-                await self.store.asearch(
-                    user_namespace(context.user_id, "memories"),
-                    query=query[:1000],
-                    limit=5,
+                await search(
+                    self.store,
+                    SearchOp(
+                        user_namespace(context.user_id, "memories"), query=query[:1000], limit=5
+                    ),
+                    self.index,
                 )
-                if self.vector_search and query
+                if self.index and query
                 else []
             )
         except Exception as exc:
@@ -217,8 +251,11 @@ class MemoryService:
             if isinstance(item, str)
         ]
         if any(not admissible_text(item, context.bearer_token) for item in text):
-            raise ValueError("画像包含不可长期保存的实时信息或隐私")
-        async with self._changes:
+            raise AgentError(
+                AgentErrorCode.VALIDATION_FAILED, "画像包含不可长期保存的实时信息或隐私"
+            )
+        namespace = user_namespace(context.user_id, "profile")
+        async with self._lock(namespace):
             profile = await self.get_profile(context.user_id)
             for key, value in updates.items():
                 if value is None:
@@ -226,14 +263,12 @@ class MemoryService:
                 else:
                     profile[key] = value
             profile["updated_at"] = datetime.now(UTC).isoformat()
-            await self.store.aput(
-                user_namespace(context.user_id, "profile"), "default", profile, index=False
-            )
+            await self.store.aput(namespace, "default", profile, index=False)
         return ProfileView.model_validate(profile)
 
     async def delete(self, context: AgentRuntimeContext, memory_id: UUID) -> bool:
         namespace = user_namespace(context.user_id, "memories")
-        async with self._changes:
+        async with self._lock(namespace):
             key = str(memory_id)
             if not await self.store.aget(namespace, key):
                 return False
@@ -242,7 +277,7 @@ class MemoryService:
 
     def schedule(self, context: AgentRuntimeContext, content: str) -> None:
         sanitized = redact_memory_input(content, context.bearer_token)
-        if self.model and self.vector_search and sanitized:
+        if self.model and self.index and sanitized:
             task = asyncio.create_task(
                 self.extract(
                     context.user_id,
@@ -261,7 +296,7 @@ class MemoryService:
         if not content or self.model is None:
             return
         namespace = user_namespace(user_id, "memories")
-        staged = MemoryStagingStore(self.store, namespace)
+        staged = MemoryStagingStore(self.store, namespace, self.index)
         try:
             manager = create_memory_store_manager(
                 self.model,
@@ -276,29 +311,24 @@ class MemoryService:
                     {"messages": [HumanMessage(content)], "max_steps": 2},
                     config={"callbacks": self.callbacks(trace_id, thread_id, user_id)},
                 )
-                await self.commit_extraction(namespace, staged)
+                await self.commit_extraction(staged)
         except Exception as exc:
             logger.warning("Memory extraction failed error_type=%s", type(exc).__name__)
 
-    async def commit_extraction(
-        self, namespace: tuple[str, ...], staged: MemoryStagingStore
-    ) -> None:
-        async with self._changes:
-            for key, value in staged.changes.items():
-                if (
-                    not value
-                    or not (entry := safe_entry(value))
-                    or WRITE_EXCLUSIONS.search(entry.content)
-                ):
-                    continue
-                try:
-                    memory_id = str(UUID(key))
-                except ValueError:
-                    continue
-                existing = await self.store.aget(namespace, key)
-                if key in staged.seen and (
-                    existing is None or existing.updated_at != staged.seen[key]
-                ):
+    async def commit_extraction(self, staged: MemoryStagingStore) -> None:
+        candidates = staged.candidates()
+        if not candidates or not self.index:
+            return
+
+        namespace = staged.namespace
+        texts = [entry.content for entry in candidates.values()]
+        async with self.index.prepare(texts), self._lock(namespace):
+            # Read versions after embedding. Never restore a record concurrently deleted by its owner.
+            current = await self.store.abatch([GetOp(namespace, key) for key in candidates])
+            writes: list[PutOp] = []
+            for (key, entry), existing in zip(candidates.items(), current, strict=True):
+                assert existing is None or isinstance(existing, Item)
+                if staged.seen.get(key) != (existing.updated_at if existing else None):
                     continue
                 old = safe_entry(existing.value) if existing else None
                 if (
@@ -307,23 +337,16 @@ class MemoryService:
                     and entry.source != MemorySource.USER_DECLARED
                 ):
                     continue
-                if (
-                    existing is None
-                    and memory_id != key
-                    and await self.store.aget(namespace, memory_id)
-                ):
-                    continue
                 now = datetime.now(UTC)
                 entry.created_at = old.created_at if old else now
                 entry.updated_at = now
                 if entry.source == MemorySource.USER_DECLARED:
                     entry.confidence = 1.0
-                await self.store.aput(
-                    namespace,
-                    memory_id,
-                    {"kind": "LongTermMemoryEntry", "content": entry.model_dump(mode="json")},
-                    index=["content.content"],
-                )
+                value = {"kind": "LongTermMemoryEntry", "content": entry.model_dump(mode="json")}
+                writes.append(PutOp(namespace, key, value, index=["content.content"]))
+            if writes:
+                # abatch keeps the prepared vectors in the current task's context.
+                await self.store.abatch(writes)
 
     async def close(self) -> None:
         for task in self._tasks:

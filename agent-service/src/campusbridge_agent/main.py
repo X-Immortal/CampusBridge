@@ -79,7 +79,7 @@ def create_app(
             memories = MemoryService(
                 database.store,
                 registry.memory_extraction,
-                vector_search=bool(embeddings or registry.embedding),
+                index=database.index,
                 callbacks=tracing.callbacks,
             )
             try:

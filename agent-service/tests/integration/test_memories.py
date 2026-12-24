@@ -37,10 +37,10 @@ class CampusPreferenceEmbeddings(HashEmbeddings):
 async def test_langmem_extraction_filters_before_write_and_keeps_declared_preference(settings):
     app = create_app(settings, embeddings=CampusPreferenceEmbeddings())
     async with app.router.lifespan_context(app):
-        await check_extraction_and_recall(app.state.database.store)
+        await check_extraction_and_recall(app.state.database.store, app.state.database.index)
 
 
-async def check_extraction_and_recall(store):
+async def check_extraction_and_recall(store, index):
     model = ScriptedModel()
     model.enqueue(
         AIMessage(
@@ -61,7 +61,7 @@ async def check_extraction_and_recall(store):
             ],
         )
     )
-    memories = MemoryService(store, model, vector_search=True)
+    memories = MemoryService(store, model, index=index)
     context = AgentRuntimeContext(801, "test", UserViewRole.USER, True, "test-token", "trace")
     memories.schedule(context, "今天帮我找东校区任务，我通常偏好在东校区取件")
     await asyncio.gather(*memories._tasks)
@@ -77,12 +77,12 @@ async def check_extraction_and_recall(store):
     staged = MemoryStagingStore(store, namespace)
     staged.seen[items[0].key] = items[0].updated_at
     staged.changes[items[0].key] = entry("偏好西校区", "AGENT_INFERRED")
-    await memories.commit_extraction(namespace, staged)
+    await memories.commit_extraction(staged)
     assert (await store.aget(namespace, items[0].key)).value["content"][
         "content"
     ] == "偏好在东校区取件"
     staged.changes[items[0].key] = entry("偏好南校区")
-    await memories.commit_extraction(namespace, staged)
+    await memories.commit_extraction(staged)
     assert (await store.aget(namespace, items[0].key)).value["content"]["content"] == "偏好南校区"
 
 
@@ -93,10 +93,14 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
     async with http_client(app) as client:
         url = f"{PREFIX}/memories"
         alice, bob = auth_headers(901), auth_headers(902)
+        unknown = await client.patch(
+            f"{url}/profile", json={"preferredCampuses": ["东校区"]}, headers=alice
+        )
+        assert unknown.status_code == 400
         updated = await client.patch(
             f"{url}/profile",
             json={
-                "preferredCampuses": ["东校区"],
+                "preferredCampuses": ["仙林"],
                 "privacyPreferences": {"avoidPreciseDormInPublicText": True},
             },
             headers=alice,
@@ -104,7 +108,7 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
         assert updated.status_code == 200, updated.text
         profile = updated.json()["data"]
         assert set(profile) == {"preferredCampuses", "updatedAt", "privacyPreferences"}
-        assert profile["preferredCampuses"] == ["东校区"]
+        assert profile["preferredCampuses"] == ["仙林"]
         assert profile["privacyPreferences"] == {"avoidPreciseDormInPublicText": True}
         listed = await client.get(url, headers=alice)
         assert listed.json()["data"]["profile"] == profile
@@ -243,3 +247,40 @@ async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings)
         second_call = main_model.calls[-1]
         assert second_call[0].content == first_call[0].content
         assert second_call[1].content == first_call[1].content
+
+
+async def test_embedding_wait_does_not_block_profiles_or_resurrect_deleted_memories(settings):
+    started = asyncio.Event()
+    release = asyncio.Event()
+
+    class WaitingEmbeddings(HashEmbeddings):
+        async def aembed_documents(self, texts):
+            started.set()
+            await release.wait()
+            return self.embed_documents(texts)
+
+    app = create_app(settings, embeddings=WaitingEmbeddings())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        store = app.state.database.store
+        key = str(uuid4())
+        namespace = user_namespace(901, "memories")
+        await store.aput(namespace, key, entry("偏好在食堂取件"), index=False)
+        staged = MemoryStagingStore(store, namespace)
+        staged.seen[key] = (await store.aget(namespace, key)).updated_at
+        staged.changes[key] = entry("偏好在图书馆取件")
+        commit = asyncio.create_task(app.state.memories.commit_extraction(staged))
+        try:
+            async with asyncio.timeout(4):
+                await started.wait()
+                response = await client.patch(
+                    f"{PREFIX}/memories/profile",
+                    json={"preferredCampuses": ["鼓楼"]},
+                    headers=auth_headers(902),
+                )
+                assert response.status_code == 200
+                deleted = await client.delete(f"{PREFIX}/memories/{key}", headers=auth_headers(901))
+                assert deleted.status_code == 200
+        finally:
+            release.set()
+            await commit
+        assert await store.aget(namespace, key) is None

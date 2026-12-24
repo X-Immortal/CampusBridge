@@ -1,5 +1,6 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from contextvars import ContextVar
 from dataclasses import dataclass
 
 from langchain_core.embeddings import Embeddings
@@ -19,12 +20,38 @@ def sqlalchemy_url(settings: Settings) -> URL:
     return make_url(str(settings.agent_database_url)).set(drivername="postgresql+psycopg")
 
 
+class MemoryIndex:
+    """Prepare vectors before LangGraph borrows a PostgreSQL connection."""
+
+    def __init__(self, provider: Embeddings):
+        self.provider = provider
+        self._prepared: ContextVar[dict[str, list[float]] | None] = ContextVar(
+            "prepared_vectors", default=None
+        )
+
+    @asynccontextmanager
+    async def prepare(self, texts: list[str]) -> AsyncIterator[None]:
+        vectors = await self.provider.aembed_documents(texts)
+        token = self._prepared.set(dict(zip(texts, vectors, strict=True)))
+        try:
+            yield
+        finally:
+            self._prepared.reset(token)
+
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
+        prepared = self._prepared.get()
+        if prepared is None:
+            return await self.provider.aembed_documents(list(texts))
+        return [prepared[text] for text in texts]
+
+
 @dataclass(frozen=True)
 class Database:
     pool: AsyncConnectionPool[AsyncConnection[DictRow]]
     checkpointer: AsyncPostgresSaver
     store: AsyncPostgresStore
     engine: AsyncEngine
+    index: MemoryIndex | None
 
 
 @asynccontextmanager
@@ -43,9 +70,10 @@ async def open_database(
             max_size=10,
             kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         ) as pool:
+            vectors = MemoryIndex(embeddings) if embeddings else None
             index: PostgresIndexConfig | None = (
-                {"dims": settings.embedding_dims, "embed": embeddings, "fields": ["content"]}
-                if embeddings
+                {"dims": settings.embedding_dims, "embed": vectors.embed, "fields": ["content"]}
+                if vectors
                 else None
             )
             async with pool.connection() as connection:
@@ -53,6 +81,6 @@ async def open_database(
                 await AsyncPostgresSaver(connection).setup()
                 await AsyncPostgresStore(connection, index=index).setup()
             async with AsyncPostgresStore(pool, index=index) as store:
-                yield Database(pool, AsyncPostgresSaver(pool), store, engine)
+                yield Database(pool, AsyncPostgresSaver(pool), store, engine, vectors)
     finally:
         await engine.dispose()
