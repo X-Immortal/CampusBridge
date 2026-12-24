@@ -12,7 +12,7 @@
 
 ```bash
 mkdir -p core-service/runtime/uploads/demo
-cp deploy/demo-files/*.{png,jpg} core-service/runtime/uploads/demo/
+cp deploy/demo-files/* core-service/runtime/uploads/demo/
 (cd core-service && mvn spring-boot:run)
 ```
 
