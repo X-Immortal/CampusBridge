@@ -13,15 +13,15 @@ from campusbridge_agent.clients.drafts import (
     draft_lock,
     editable_fields,
     load_draft,
-)
-from campusbridge_agent.clients.generated.api.tasks import (
-    create_task_draft,
-    page_task_drafts,
-    publish_task_draft,
-    update_task_draft,
+    save_draft,
 )
 from campusbridge_agent.clients.generated.api.tasks import delete_task_draft as delete_draft_api
+from campusbridge_agent.clients.generated.api.tasks import (
+    page_task_drafts,
+    publish_task_draft,
+)
 from campusbridge_agent.clients.generated.models.create_task_request import CreateTaskRequest
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.clients.generated.models.page_task_drafts_sort_by import (
     PageTaskDraftsSortBy,
 )
@@ -183,7 +183,8 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         viewed = runtime.context.viewed
         if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
             data.update(
-                code="RESOURCE_CONFLICT", message="草稿已更新，请核对最新内容后决定是否继续修改"
+                code=ErrorResponseCode.RESOURCE_CONFLICT,
+                message="草稿已更新，请核对最新内容后决定是否继续修改",
             )
         if parallel_drafts(runtime) or runtime.context.selection.draft_id not in (None, draft.id):
             return tool_result(runtime, data)
@@ -215,27 +216,13 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             values.update(project(draft, "routeHint"))
         values.update(fields.patch())
         body = SaveTaskDraftRequest.from_dict({k: v for k, v in values.items() if v is not None})
-        if draft is None:
-            saved = await business.call(
-                runtime.context,
-                create_task_draft.asyncio_detailed(client=business.client, body=body),
-            )
-        else:
-            try:
-                saved = await business.call(
-                    runtime.context,
-                    update_task_draft.asyncio_detailed(
-                        client=business.client,
-                        draft_id=required(draft.id),
-                        draft_version=draft.draft_version,
-                        body=body,
-                    ),
-                )
-            except BusinessApiError as exc:
-                if exc.http_status != 409:
-                    raise
-                latest = await load_draft(business, runtime.context, required(draft.id))
-                return show_draft(runtime, latest)
+        try:
+            saved = await save_draft(business, runtime.context, body, draft)
+        except BusinessApiError as exc:
+            if draft is None or exc.code != ErrorResponseCode.RESOURCE_CONFLICT:
+                raise
+            latest = await load_draft(business, runtime.context, required(draft.id))
+            return show_draft(runtime, latest)
         return select_draft(runtime, saved, draft_lock(saved))
 
     def finish_draft(runtime: BusinessRuntime, draft_id: int, result: dict) -> Command:

@@ -7,7 +7,6 @@ from time import perf_counter
 from typing import Any, cast
 from uuid import uuid4
 
-import httpx2
 from langchain.agents.middleware import AgentMiddleware, AgentState, HumanInTheLoopMiddleware
 from langchain.agents.middleware.human_in_the_loop import DecisionType, InterruptOnConfig
 from langchain_core.messages import AIMessage, ToolMessage
@@ -16,7 +15,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, ValidationError
 
-from campusbridge_agent.clients.business_api import BusinessApiError
+from campusbridge_agent.clients.business_api import BusinessApiError, ConnectionUnavailable
 from campusbridge_agent.clients.tasks import TaskReadError
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.state import (
@@ -240,10 +239,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         try:
             output = await handler(request)
         except BusinessApiError as exc:
-            unsent = isinstance(
-                exc.__cause__, (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout)
-            )
-            if unsent or isinstance(exc, TaskReadError) or exc.http_status == 401:
+            if isinstance(exc, (ConnectionUnavailable, TaskReadError)) or exc.http_status == 401:
                 await self.executions.release_pending(context, approval["approval_id"])
                 self._retry_interrupt(
                     approval, context.write_retry_count + 1, authentication=exc.http_status == 401

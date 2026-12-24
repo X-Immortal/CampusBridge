@@ -9,16 +9,16 @@ from campusbridge_agent.clients.drafts import (
     DraftFields,
     draft_lock,
     editable_fields,
+    save_draft,
 )
 from campusbridge_agent.clients.generated.api.tasks import (
     cancel_task as cancel_task_api,
 )
-from campusbridge_agent.clients.generated.api.tasks import (
-    create_task_draft,
-    list_tasks,
-)
 from campusbridge_agent.clients.generated.api.tasks import edit_task as edit_task_api
 from campusbridge_agent.clients.generated.api.tasks import list_my_tasks as my_tasks
+from campusbridge_agent.clients.generated.api.tasks import (
+    list_tasks,
+)
 from campusbridge_agent.clients.generated.models.edit_task_request import EditTaskRequest
 from campusbridge_agent.clients.generated.models.list_my_tasks_category import ListMyTasksCategory
 from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
@@ -267,12 +267,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         fields = editable_fields(task)
         fields.pop("deadline", None)
         fields.pop("deliveryDeadline", None)
-        return await business.call(
-            context,
-            create_task_draft.asyncio_detailed(
-                client=business.client, body=SaveTaskDraftRequest.from_dict(fields)
-            ),
-        )
+        return await save_draft(business, context, SaveTaskDraftRequest.from_dict(fields))
 
     @tool
     async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command:

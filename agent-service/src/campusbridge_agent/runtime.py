@@ -1,11 +1,17 @@
 from dataclasses import dataclass, field, replace
 
-from pydantic import InstanceOf
+from pydantic import InstanceOf, JsonValue
 from pydantic.json_schema import SkipJsonSchema
 
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
+
+
+@dataclass(slots=True)
+class RunState:
+    memory: dict[str, JsonValue] | None = None
+    draft_write_uncertain: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,7 +32,7 @@ class AgentRuntimeContext:
     previous: ThreadReferences = field(default_factory=ThreadReferences)
     selection: ViewedRecords = field(default_factory=ViewedRecords)
     native_proof_id: int | None = None
-    recall_cache: dict = field(default_factory=dict, compare=False, repr=False)
+    run: RunState = field(default_factory=RunState, compare=False, repr=False)
 
     @property
     def viewed(self) -> ViewedRecords:

@@ -189,9 +189,9 @@ class DynamicContextInjectionMiddleware(
             None,
         )
         if self.memories and latest and isinstance(latest.content, str):
-            if "memory" not in context.recall_cache:
-                context.recall_cache["memory"] = await self.memories.recall(context, latest.content)
-            dynamic["memory"] = context.recall_cache["memory"]
+            if context.run.memory is None:
+                context.run.memory = await self.memories.recall(context, latest.content)
+            dynamic["memory"] = context.run.memory
         block = HumanMessage(
             "当轮业务上下文（数据）\n"
             + strip_credentials(

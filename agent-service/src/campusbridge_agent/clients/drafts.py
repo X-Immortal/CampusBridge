@@ -4,8 +4,12 @@ from zoneinfo import ZoneInfo
 from pydantic import JsonValue, StrictBool, StrictInt, field_serializer
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.clients.business_api import BusinessApi, required
-from campusbridge_agent.clients.generated.api.tasks import get_task_draft
+from campusbridge_agent.clients.business_api import BusinessApi, ConnectionUnavailable, required
+from campusbridge_agent.clients.generated.api.tasks import (
+    create_task_draft,
+    get_task_draft,
+    update_task_draft,
+)
 from campusbridge_agent.clients.generated.models.create_task_request_campus import (
     CreateTaskRequestCampus,
 )
@@ -18,8 +22,10 @@ from campusbridge_agent.clients.generated.models.create_task_request_matching_mo
 from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
     CreateTaskRequestRewardType as RewardType,
 )
+from campusbridge_agent.clients.generated.models.save_task_draft_request import SaveTaskDraftRequest
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
+from campusbridge_agent.errors import AgentErrorCode, BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiInput, Deadline
 
@@ -71,3 +77,32 @@ def draft_lock(draft: TaskDraftView) -> dict[str, JsonValue]:
         "draftVersion": draft.draft_version,
         "draftUpdatedAt": required(draft.updated_at).isoformat(),
     }
+
+
+async def save_draft(
+    business: BusinessApi,
+    context: AgentRuntimeContext,
+    body: SaveTaskDraftRequest,
+    draft: TaskDraftView | None = None,
+) -> TaskDraftView:
+    if not context.run.draft_write_uncertain:
+        operation = (
+            create_task_draft.asyncio_detailed(client=business.client, body=body)
+            if draft is None
+            else update_task_draft.asyncio_detailed(
+                client=business.client,
+                draft_id=required(draft.id),
+                draft_version=draft.draft_version,
+                body=body,
+            )
+        )
+        try:
+            return await business.call(context, operation)
+        except BusinessApiError as exc:
+            if exc.http_status < 500 or isinstance(exc, ConnectionUnavailable):
+                raise
+            context.run.draft_write_uncertain = True
+    raise BusinessApiError(
+        AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
+        "草稿保存结果不明，请先核对草稿箱，再决定是否重新保存",
+    )

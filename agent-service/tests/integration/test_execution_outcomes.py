@@ -144,3 +144,47 @@ async def test_approval_rejects_changed_parameters_before_restoring_draft(settin
         _, approved = await run(client, thread, resume=consent)
         assert approved[-1]["outcome"]["type"] == "success"
         assert len(stub.publish_requests) == 1
+
+
+@pytest.mark.parametrize("operation", ["save_task_draft", "copy_task_to_draft"])
+async def test_lost_draft_response_stops_model_retries_until_next_request(settings, operation):
+    class LostResponse(BusinessStub):
+        async def respond(self, request):
+            response = await super().respond(request)
+            if (
+                request.method == "POST"
+                and request.url.path.endswith("/task-drafts")
+                and len(self.drafts) == 1
+            ):
+                raise httpx2.ReadTimeout("response lost")
+            return response
+
+    stub = LostResponse()
+    stub.task["status"] = "COMPLETED"
+    model = ScriptedModel()
+    app = app_with_model(settings, model, stub)
+    fields = {"fields": {"title": "取件"}}
+    model.enqueue(
+        tool_call(
+            operation, fields if operation == "save_task_draft" else {"task_id": 69}, "first"
+        ),
+        tool_call("save_task_draft", fields, "retry"),
+    )
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "保存到草稿箱")
+        assert "先核对" in str(events)
+        assert len(stub.drafts) == 1
+        model.enqueue(tool_call("save_task_draft", fields, "next"))
+        await run(client, thread, "已核对，再新建一份")
+        assert len(stub.drafts) == 2
+
+
+async def test_draft_connection_failure_is_not_an_uncertain_write(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["POST", "/task-drafts"] = httpx2.ConnectTimeout("connect")
+    model.enqueue(tool_call("save_task_draft", {"fields": {"title": "取件"}}))
+    _, events = await run(client, thread, "保存到草稿箱")
+    assert "先核对" not in str(events)
+    assert not stub.drafts

@@ -22,6 +22,10 @@ _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
 )
 
 
+class ConnectionUnavailable(BusinessApiError):
+    """The request did not reach the business service."""
+
+
 class DataEnvelope[T](Protocol):
     @property
     def code(self) -> str | Unset: ...
@@ -155,6 +159,10 @@ class BusinessApi:
             if optional and isinstance(envelope.data, Unset):
                 return None
             return required(envelope.data)
+        except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout) as exc:
+            raise ConnectionUnavailable(
+                AgentErrorCode.SERVICE_UNAVAILABLE, "未能连接校园服务"
+            ) from exc
         except httpx2.RequestError as exc:
             raise BusinessApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "校园服务暂不可用") from exc
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
