@@ -46,3 +46,10 @@ def test_draft_patch_preserves_explicit_null_false_and_business_time():
         "requiresProof": False,
         "deadline": "2030-04-12T10:30:00",
     }
+
+
+async def test_all_tool_schemas_reject_unknown_arguments(schemas):
+    for schema in schemas.values():
+        assert schema.model_json_schema()["additionalProperties"] is False
+    with pytest.raises(ValidationError, match="extra_forbidden"):
+        schemas["publish_task"].model_validate({"draftId": 101})

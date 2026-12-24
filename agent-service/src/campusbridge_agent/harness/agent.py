@@ -39,7 +39,7 @@ from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.skills.catalog import SkillCatalog
-from campusbridge_agent.tools.registry import ToolRegistry
+from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 
 logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手。帮助用户起草、发布、发现与协作履约。
@@ -366,7 +366,11 @@ def build_agent(
     memories: MemoryService | None = None,
     middleware: Sequence[AgentMiddleware[Any, Any, Any]] = (),
 ) -> CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]:
-    tools = [*business_tools.tools.values(), skills.tool(), *ui_tools]
+    tools = [
+        *business_tools.tools.values(),
+        strict_inputs(skills.tool()),
+        *(strict_inputs(t) for t in ui_tools),
+    ]
     fallback = (
         ModelFallbackMiddleware(models.main_agent_fallback) if models.main_agent_fallback else None
     )

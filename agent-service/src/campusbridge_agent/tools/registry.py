@@ -1,6 +1,7 @@
 from dataclasses import dataclass
 
 from langchain_core.tools import BaseTool
+from pydantic import BaseModel
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
@@ -11,6 +12,17 @@ from campusbridge_agent.tools.fulfillment import fulfillment_tools
 from campusbridge_agent.tools.matching import matching_tools
 from campusbridge_agent.tools.overview import overview_tools
 from campusbridge_agent.tools.tasks import task_tools
+
+
+def strict_inputs(tool: BaseTool) -> BaseTool:
+    # LangChain derives separate Pydantic models for execution and model-visible arguments.
+    for schema in (tool.get_input_schema(), tool.tool_call_schema):
+        if not isinstance(schema, type) or not issubclass(schema, BaseModel):
+            raise TypeError(f"{tool.name} requires a Pydantic input schema")
+        if schema.model_config.get("extra") != "forbid":
+            schema.model_config["extra"] = "forbid"
+            schema.model_rebuild(force=True)
+    return tool
 
 
 @dataclass(frozen=True)
@@ -31,7 +43,7 @@ class ToolRegistry:
             *community_tools(business),
         ]
         return cls(
-            tools={entry.tool.name: entry.tool for entry in entries},
+            tools={entry.tool.name: strict_inputs(entry.tool) for entry in entries},
             preflight={entry.tool.name: entry.prepare for entry in entries if entry.prepare},
             restore={entry.tool.name: entry.restore for entry in entries if entry.restore},
             verified_only=frozenset(entry.tool.name for entry in entries if entry.verified_only),

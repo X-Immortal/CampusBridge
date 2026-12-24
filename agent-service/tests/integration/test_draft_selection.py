@@ -172,3 +172,19 @@ async def test_wrong_amount_type_cannot_create_a_draft(agent):
     model.enqueue(tool_call("save_task_draft", {"fields": {"rewardAmount": 10}}, "corrected"))
     await run(client, thread, "报酬是 10 元")
     assert stub.drafts[100]["rewardAmount"] == 10
+
+
+@pytest.mark.parametrize("name", ["save_task_draft", "publish_task"])
+async def test_unknown_draft_argument_cannot_target_the_active_draft(agent, name):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    stub.calls.clear()
+    args = {"draftId": 101}
+    if name == "save_task_draft":
+        args["fields"] = {"location": "西门"}
+    model.enqueue(tool_call(name, args))
+    _, events = await run(client, thread, "用草稿 101")
+    assert events[-1]["outcome"]["type"] == "success"
+    assert not stub.calls
+    assert (await detail(client, thread))["pendingApproval"] is None
