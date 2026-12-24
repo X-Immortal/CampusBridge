@@ -164,16 +164,17 @@ sequenceDiagram
     participant C as 私聊
     Note over T,G: 送审事务
     T->>T: 保存待审任务和约定版本
+    T->>P: 创建该任务的托管单并冻结报酬
     T->>G: ContentReviewRequested<br/>同步建单
     G->>G: 写入工单、约定版本与送审快照
-    T->>P: 创建该任务的托管单并冻结报酬
     Note over T,P: 待审状态、工单与冻结一同提交或回滚
     Note over T,P: 审批事务
     G->>T: 锁任务再锁工单，复核版本与期限后驳回
     T->>P: 退回该任务的冻结报酬
+    G->>G: 记录审核结论并发布 NotificationRequested
     Note over T,P: 工单结论、任务状态与退款一起提交
-    G--)N: NotificationRequested<br/>提交后异步处理
-    N->>N: 独立事务写通知<br/>入库后经 SSE 推送
+    G--)N: 提交后异步处理审核通知
+    N->>N: 独立事务写通知<br/>提交后经 SSE 推送
     Note over N,C: 退出当前登录会话
     A->>A: 撤销该 sid 的刷新会话
     Note over N,C: 通知与私聊分别同步订阅 SessionRevoked
