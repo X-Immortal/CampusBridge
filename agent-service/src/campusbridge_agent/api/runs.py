@@ -1,9 +1,6 @@
-import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncGenerator
-from contextlib import ExitStack, aclosing, suppress
 from dataclasses import replace
 from typing import Annotated, Any
 from uuid import uuid4
@@ -11,25 +8,19 @@ from uuid import uuid4
 from ag_ui.core import (
     ResumeEntry,
     RunAgentInput,
-    RunErrorEvent,
-    RunFinishedEvent,
-    RunStartedEvent,
     UserMessage,
 )
-from ag_ui.encoder import EventEncoder
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Depends, Request
 from fastapi.responses import JSONResponse, StreamingResponse
 from langchain_core.messages import AIMessage
 from langgraph.types import Command, StateSnapshot
-from langsmith import tracing_context
 from pydantic import Field, JsonValue, ValidationError
-from sqlalchemy.exc import SQLAlchemyError
 from starlette.datastructures import State
-from starlette.types import Receive, Scope, Send
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.responses import reply
-from campusbridge_agent.api.thread_lock import acquire_thread
+from campusbridge_agent.api.stream import PreparedRun, RunStreamResponse, stream_events
+from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.api.threads import graph_config, open_interrupts
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
@@ -40,7 +31,6 @@ from campusbridge_agent.harness.approval import param_digest
 from campusbridge_agent.harness.state import ApprovalDecision
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.schemas import ApiInput, PendingApproval, ThreadReferences, ViewedRecords
-from campusbridge_agent.ui.adapter import CampusUiAgent
 
 router = APIRouter(prefix="/threads", tags=["runs"])
 logger = logging.getLogger(__name__)
@@ -184,7 +174,7 @@ async def prepare_resume(
 
 async def prepare_input(
     state: State, body: RunAgentInput, context: AgentRuntimeContext, snapshot: StateSnapshot
-) -> tuple[RunAgentInput, AgentRuntimeContext, Any, bool]:
+) -> PreparedRun:
     props = body.forwarded_props or {}
     if not isinstance(props, dict):
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "forwardedProps 必须是对象")
@@ -260,187 +250,22 @@ async def prepare_input(
                     "当前会话有待处理的审批或重试，请先确认或取消",
                 )
 
-    return (
-        RunAgentInput(
+    return PreparedRun(
+        input=RunAgentInput(
             thread_id=body.thread_id,
             run_id=body.run_id,
             messages=[latest] if latest else [],
             protocol_version="1.0",
             resume=resume,
         ),
-        context,
-        replay,
-        has_user_action,
+        context=context,
+        snapshot=snapshot,
+        replay=replay,
+        internal_user_action=has_user_action,
     )
 
 
-async def stream_events(
-    request: Request,
-    input: RunAgentInput,
-    context: AgentRuntimeContext,
-    snapshot: StateSnapshot,
-    replay: Any,
-    *,
-    internal_user_action: bool = False,
-) -> AsyncGenerator[str]:
-    state = request.app.state
-    encoder = EventEncoder(request.headers.get("Accept", ""))
-    if replay is not None:
-        yield encoder.encode(RunStartedEvent(thread_id=input.thread_id, run_id=input.run_id))
-        yield encoder.encode(
-            RunFinishedEvent.model_validate(
-                {
-                    "threadId": input.thread_id,
-                    "runId": input.run_id,
-                    "result": replay,
-                    "outcome": {"type": "success"},
-                }
-            )
-        )
-        return
-
-    callbacks = state.tracing.callbacks(context.trace_id, context.thread_id, context.user_id)
-    agent = CampusUiAgent(
-        state.graph,
-        context,
-        config={"callbacks": callbacks},
-        internal_user_action=internal_user_action,
-    )
-    queue: asyncio.Queue[str | None] = asyncio.Queue(maxsize=16)
-    key = (context.user_id, input.thread_id, input.run_id)
-
-    async def stream() -> None:
-        try:
-            with tracing_context(enabled=False):
-                async for event in agent.events(input, snapshot):
-                    await queue.put(encoder.encode(event))
-                    if (
-                        not internal_user_action
-                        and input.messages
-                        and isinstance(event, RunFinishedEvent)
-                        and event.outcome
-                        and event.outcome.type == "success"
-                    ):
-                        content = input.messages[-1].content
-                        if isinstance(content, str):
-                            state.memories.schedule(context, content)
-        except asyncio.CancelledError:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "Agent response failed trace_id=%s error_type=%s",
-                context.trace_id,
-                type(exc).__name__,
-            )
-            await queue.put(
-                encoder.encode(
-                    RunErrorEvent(
-                        code=AgentErrorCode.AGENT_RUN_FAILED,
-                        message="会话执行失败，请重试",
-                    )
-                )
-            )
-        else:
-            if agent.final_state is not None:
-                content = (
-                    input.messages[-1].content
-                    if input.messages and not internal_user_action
-                    else None
-                )
-                preview = content[:160] if isinstance(content, str) else None
-                try:
-                    await state.threads.touch(
-                        context, preview, agent.final_state.values.get("active_draft_id")
-                    )
-                except SQLAlchemyError as exc:
-                    logger.warning(
-                        "Thread index update failed trace_id=%s error_type=%s",
-                        context.trace_id,
-                        type(exc).__name__,
-                    )
-        finally:
-            if (running := asyncio.current_task()) is not None and not running.cancelling():
-                await queue.put(None)
-
-    task = asyncio.create_task(stream())
-    state.runs[key] = task
-    try:
-        while True:
-            next_event = asyncio.create_task(queue.get())
-            try:
-                done, _ = await asyncio.wait(
-                    (task, next_event), return_when=asyncio.FIRST_COMPLETED
-                )
-                if next_event not in done:
-                    if task.cancelled():
-                        yield encoder.encode(
-                            RunErrorEvent(
-                                code=AgentErrorCode.RUN_CANCELLED, message="已取消本次会话执行"
-                            )
-                        )
-                    break
-                event = next_event.result()
-                if event is None:
-                    break
-                yield event
-            finally:
-                if not next_event.done():
-                    next_event.cancel()
-                    with suppress(asyncio.CancelledError):
-                        await next_event
-    finally:
-        state.runs.pop(key, None)
-        if not task.done():
-            task.cancel()
-        with suppress(asyncio.CancelledError):
-            await task
-
-
-class RunStreamResponse(StreamingResponse):
-    def __init__(self, events: AsyncGenerator[str], release: ExitStack) -> None:
-        super().__init__(
-            events,
-            media_type="text/event-stream",
-            headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
-        )
-        self.events = events
-        self.release = release
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        # Header transmission can fail before the generator executes its first line.
-        with self.release:
-            async with aclosing(self.events):
-                await super().__call__(scope, receive, send)
-
-
-async def produce_events(
-    request: Request,
-    input: RunAgentInput,
-    context: AgentRuntimeContext,
-    snapshot: StateSnapshot,
-    replay: Any,
-    release: ExitStack,
-    *,
-    internal_user_action: bool = False,
-) -> AsyncGenerator[str]:
-    try:
-        async with aclosing(
-            stream_events(
-                request,
-                input,
-                context,
-                snapshot,
-                replay,
-                internal_user_action=internal_user_action,
-            )
-        ) as events:
-            async for event in events:
-                yield event
-    finally:
-        release.close()
-
-
-@router.post("/{threadId}/runs/stream")
+@router.post("/{threadId}/runs/stream", dependencies=[Depends(exclusive_thread)])
 async def run_stream(
     request: Request, context: Runtime, thread: OwnedThread, body: RunAgentInput
 ) -> StreamingResponse:
@@ -449,32 +274,10 @@ async def run_stream(
     state = request.app.state
     if state.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
-    acquire_thread(state.active_threads, thread.thread_id)
-    release = ExitStack()
-    release.callback(state.active_threads.discard, thread.thread_id)
-    try:
-        if not await state.threads.get(context):
-            raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
-        context = replace(context, run_id=body.run_id)
-        snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
-        input, context, replay, internal_user_action = await prepare_input(
-            state, body, context, snapshot
-        )
-        return RunStreamResponse(
-            produce_events(
-                request,
-                input,
-                context,
-                snapshot,
-                replay,
-                release,
-                internal_user_action=internal_user_action,
-            ),
-            release,
-        )
-    except BaseException:
-        release.close()
-        raise
+    context = replace(context, run_id=body.run_id)
+    snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
+    run = await prepare_input(state, body, context, snapshot)
+    return RunStreamResponse(stream_events(request, run))
 
 
 @router.post("/{threadId}/runs/{runId}/cancel")

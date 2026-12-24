@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import JSONResponse
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import Interrupt, StateSnapshot
@@ -8,7 +8,7 @@ from pydantic import Field
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime
 from campusbridge_agent.api.responses import reply
-from campusbridge_agent.api.thread_lock import acquire_thread
+from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.schemas import ApiInput, ThreadReferences
@@ -80,13 +80,8 @@ async def get_thread(
     )
 
 
-@router.delete("/{threadId}")
-async def archive_thread(request: Request, context: Runtime, thread: OwnedThread) -> JSONResponse:
-    active = request.app.state.active_threads
-    acquire_thread(active, thread.thread_id)
-    try:
-        if not await request.app.state.threads.archive(context):
-            raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
-        return reply(request)
-    finally:
-        active.discard(thread.thread_id)
+@router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])
+async def archive_thread(request: Request, context: Runtime) -> JSONResponse:
+    if not await request.app.state.threads.archive(context):
+        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
+    return reply(request)
