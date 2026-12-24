@@ -2,7 +2,7 @@ from dataclasses import replace
 from typing import Any
 
 import attrs
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langchain_core.messages import AIMessage
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
@@ -43,6 +43,11 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+    ToolState,
+    locked_reference,
+)
 
 
 def require_publish_fields(fields: dict) -> None:
@@ -71,7 +76,7 @@ def draft_target(
     return selected or requested or active
 
 
-def parallel_drafts(runtime: ToolRuntime[AgentRuntimeContext]) -> bool:
+def parallel_drafts(runtime: BusinessRuntime) -> bool:
     message = runtime.state["messages"][-1]
     return (
         isinstance(message, AIMessage)
@@ -83,9 +88,7 @@ def parallel_drafts(runtime: ToolRuntime[AgentRuntimeContext]) -> bool:
     )
 
 
-def select_draft(
-    runtime: ToolRuntime[AgentRuntimeContext], draft: TaskDraftView, result: dict[str, Any]
-) -> Command:
+def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: dict[str, Any]) -> Command:
     return tool_result(
         runtime,
         result,
@@ -96,7 +99,7 @@ def select_draft(
 
 def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_draft(
-        context: AgentRuntimeContext, state: dict, args: dict, *, publish: bool
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any], *, publish: bool
     ) -> PreparedWrite:
         draft_id = draft_target(context, args.get("draft_id"), state.get("active_draft_id"))
         if draft_id is None:
@@ -124,8 +127,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def restore_draft(
         context: AgentRuntimeContext, locked: ApprovalParams
     ) -> AgentRuntimeContext | None:
-        draft_id = locked["draftId"]
-        assert isinstance(draft_id, int)
+        draft_id = locked_reference(locked, "draftId")
         try:
             draft = await load_draft(business, context, draft_id)
         except BusinessApiError as exc:
@@ -136,15 +138,19 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             return None
         return replace(context, approved_draft=draft)
 
-    async def prep_publish(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+    async def prep_publish(
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+    ) -> PreparedWrite:
         return await prepare_draft(context, state, args, publish=True)
 
-    async def prep_delete(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+    async def prep_delete(
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+    ) -> PreparedWrite:
         return await prepare_draft(context, state, args, publish=False)
 
     @tool
     async def list_my_task_drafts(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         keyword: str | None = None,
         sort_by: PageTaskDraftsSortBy | None = None,
         page: Page = 1,
@@ -171,14 +177,12 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def get_task_draft(
-        draft_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
+    async def get_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """读取本人草稿箱中的最新草稿并选中它。"""
         draft = await load_draft(business, runtime.context, draft_id)
         return show_draft(runtime, draft)
 
-    def show_draft(runtime: ToolRuntime[AgentRuntimeContext], draft: TaskDraftView) -> Command:
+    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command:
         data = {
             **draft_lock(draft),
             **editable_fields(draft),
@@ -196,7 +200,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def save_task_draft(
         fields: DraftFields,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         draft_id: PositiveId | None = None,
     ) -> Command:
         """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
@@ -242,17 +246,13 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
                 return show_draft(runtime, latest)
         return select_draft(runtime, saved, draft_lock(saved))
 
-    def finish_draft(
-        runtime: ToolRuntime[AgentRuntimeContext], draft_id: int, result: dict
-    ) -> Command:
+    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: dict) -> Command:
         if runtime.state.get("active_draft_id") == draft_id:
             return tool_result(runtime, result, active_draft_id=None, active_draft_version=None)
         return tool_result(runtime, result)
 
     @tool
-    async def publish_task(
-        runtime: ToolRuntime[AgentRuntimeContext], draft_id: PositiveId | None = None
-    ) -> Command:
+    async def publish_task(runtime: BusinessRuntime, draft_id: PositiveId | None = None) -> Command:
         """审批后发布选定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
@@ -284,9 +284,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def delete_task_draft(
-        draft_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
+    async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """在用户审批后删除本人草稿箱中的指定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None

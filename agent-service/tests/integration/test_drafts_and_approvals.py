@@ -306,6 +306,22 @@ async def test_edit_uses_locked_terms_and_keeps_private_hint_out_of_panel(agent)
     assert "routeHintAvailable" not in body
 
 
+async def test_edit_uses_the_same_normalized_fields_for_approval_and_submission(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["PUT", "/tasks/69"] = {**stub.task, "termsVersion": 4}
+    patch = {"requiresProof": True, "deliveryDeadline": "2030-04-13T08:00:00Z"}
+    model.enqueue(tool_call("edit_task", {"task_id": 69, "fields": patch}))
+    _, events = await run(client, thread, "调整交付要求")
+    detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
+    locked = detail["pendingApproval"]["summary"]
+    assert locked["requiresProof"] is True
+    assert locked["deliveryDeadline"] == "2030-04-13T16:00:00"
+    await run(client, thread, resume=approval(events))
+    submitted = stub.calls[-1][2]
+    assert {key: submitted[key] for key in patch} == {key: locked[key] for key in patch}
+
+
 async def test_edit_without_private_hint_submits_approved_version_directly(agent):
     client, model, stub = agent
     stub.routes["PUT", "/tasks/69"] = httpx2.Response(

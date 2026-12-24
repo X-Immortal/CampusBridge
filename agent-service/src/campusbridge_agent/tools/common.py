@@ -1,9 +1,8 @@
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Any, Protocol, Unpack
 
-from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
@@ -15,6 +14,11 @@ from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.schemas import ApprovalParams
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+    ToolState,
+    ToolUpdates,
+)
 
 PRIVATE_KEYS = {
     "email",
@@ -86,7 +90,7 @@ def model_output(value: Any) -> str:
     return payload
 
 
-def tool_result(runtime: ToolRuntime[AgentRuntimeContext], data: Any, **updates: Any) -> Command:
+def tool_result(runtime: BusinessRuntime, data: Any, **updates: Unpack[ToolUpdates]) -> Command:
     assert runtime.tool_call_id is not None
     return Command(
         update={
@@ -108,12 +112,12 @@ class PreparedWrite:
     risk_summary: str
 
     @classmethod
-    def from_args(cls, title: str, args: dict, risk: str) -> "PreparedWrite":
+    def from_args(cls, title: str, args: dict[str, Any], risk: str) -> "PreparedWrite":
         return cls(title, {to_camel(k): v for k, v in args.items()}, risk)
 
 
 type Preflight = Callable[
-    [AgentRuntimeContext, dict[str, Any], dict[str, Any]], Awaitable[PreparedWrite]
+    [AgentRuntimeContext, ToolState, dict[str, Any]], Awaitable[PreparedWrite]
 ]
 
 
@@ -156,7 +160,9 @@ def require_verified(context: AgentRuntimeContext) -> None:
 
 
 def confirm(title: str, risk: str) -> Preflight:
-    async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+    async def prepare(
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+    ) -> PreparedWrite:
         return PreparedWrite.from_args(title, args, risk)
 
     return prepare

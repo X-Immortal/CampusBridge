@@ -2,9 +2,9 @@ import asyncio
 from enum import StrEnum
 from typing import Annotated, Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langgraph.types import Command
-from pydantic import Field, StringConstraints
+from pydantic import AfterValidator, Field, StringConstraints
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else
@@ -31,8 +31,16 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+    ToolState,
+)
 
 TopicTag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
+
+TopicTags = Annotated[
+    list[TopicTag], Field(max_length=5), AfterValidator(lambda values: list(dict.fromkeys(values)))
+]
 
 POST_FIELDS = (
     "id",
@@ -86,16 +94,17 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     async def prepare_community_write(
-        context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         if args["mode"] == PostWriteMode.POST:
             if not args.get("title"):
                 raise invalid("请填写帖子标题")
             if args.get("post_id") or args.get("parent_reply_id"):
                 raise invalid("请明确要发新帖还是回复已有帖子")
-            tags = list(dict.fromkeys(args.get("tags") or []))
             return PreparedWrite.from_args(
-                "发布社区帖子", {**args, "tags": tags}, "提交后按内容检查结果公开或送审。"
+                "发布社区帖子",
+                {**args, "tags": args.get("tags") or []},
+                "提交后按内容检查结果公开或送审。",
             )
         if args.get("tags") or args.get("title") or len(args["content"]) > 2000:
             raise invalid("回复只填写正文，最多 2000 字")
@@ -106,7 +115,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def search_community_posts(
         mode: PostReadMode,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         keyword: str | None = None,
         tag: str | None = None,
         post_id: PositiveId | None = None,
@@ -170,9 +179,9 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
     async def publish_community_post(
         mode: PostWriteMode,
         content: Annotated[str, Field(min_length=1, max_length=5000, pattern=r"\S")],
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         title: Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")] | None = None,
-        tags: Annotated[list[TopicTag], Field(max_length=5)] | None = None,
+        tags: TopicTags | None = None,
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
     ) -> Command:
@@ -186,7 +195,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                     body=CreatePostRequest(
                         title=title,
                         content=content,
-                        tags=runtime.state["pending_approval"]["locked_params"]["tags"],
+                        tags=tags or [],
                     ),
                 ),
             )

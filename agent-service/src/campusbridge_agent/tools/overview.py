@@ -1,10 +1,9 @@
 import asyncio
 from typing import Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from pydantic import StrictBool
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
 from campusbridge_agent.clients.generated.api.notifications import list_1 as list_notifications
 from campusbridge_agent.clients.generated.api.notifications import unread_count
@@ -20,6 +19,9 @@ from campusbridge_agent.clients.generated.api.users import (
 from campusbridge_agent.clients.generated.api.verifications import get_my_verification
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import BusinessTool, clipped, paged, project
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+)
 
 PUBLIC_PROFILE_FIELDS = (
     "userId",
@@ -56,7 +58,7 @@ REPUTATION_FIELDS = (
 
 def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
-    async def get_my_account_overview(runtime: ToolRuntime[AgentRuntimeContext]) -> dict[str, Any]:
+    async def get_my_account_overview(runtime: BusinessRuntime) -> dict[str, Any]:
         """读取本人当前账户、实名状态、信用和积分签到情况。"""
         context = runtime.context
         profile, points, verification = await asyncio.gather(
@@ -76,7 +78,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def get_user_public_profile(
-        user_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
+        user_id: PositiveId, runtime: BusinessRuntime
     ) -> dict[str, Any]:
         """读取指定用户的公开资料、合作记录、关注状态和最近五条公开评价。"""
         profile, reviews = await asyncio.gather(
@@ -101,7 +103,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def list_unread_notifications(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> dict[str, Any]:
         """查询本人未读通知数量与最近的未读通知。"""
         counts, notifications = await asyncio.gather(
@@ -134,7 +136,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def list_pending_tasks(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
         count_only: StrictBool = False,
@@ -175,7 +177,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def search_users_by_nickname(
         keyword: str,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
     ) -> dict[str, Any]:
@@ -193,7 +195,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def get_task_reviews(
         task_id: PositiveId,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> dict[str, Any]:
         """按任务查询双方可见的履约评价。"""
         reviews = await business.call(

@@ -94,7 +94,7 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
             assert isinstance(schema, type) and issubclass(schema, BaseModel)
             validated = schema.model_validate(proposed["args"])
             action = await self.registry.preflight[proposed["name"]](
-                context, dict(state), validated.model_dump(mode="json", exclude_unset=True)
+                context, state, validated.model_dump(mode="json", by_alias=True, exclude_unset=True)
             )
         except ValidationError:
             blocked.append(

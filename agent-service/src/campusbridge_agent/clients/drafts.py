@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from pydantic import StrictBool, StrictInt
+from pydantic import JsonValue, StrictBool, StrictInt, field_serializer
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
@@ -44,18 +44,15 @@ class DraftFields(ApiInput):
     completion_standard: str | None = None
     requires_proof: StrictBool | None = None
 
-    def patch(self) -> dict:
-        data = self.model_dump(mode="json", by_alias=True, exclude_unset=True)
-        for key, time in (
-            ("deadline", self.deadline),
-            ("deliveryDeadline", self.delivery_deadline),
-        ):
-            if time:
-                data[key] = business_time(time).isoformat()
-        return data
+    @field_serializer("deadline", "delivery_deadline", when_used="json-unless-none")
+    def serialize_deadline(self, value: datetime) -> str:
+        return business_time(value).isoformat()
+
+    def patch(self) -> dict[str, JsonValue]:
+        return self.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
-def editable_fields(draft: TaskDraftView | TaskDetailView) -> dict:
+def editable_fields(draft: TaskDraftView | TaskDetailView) -> dict[str, JsonValue]:
     data = draft.to_dict()
     return {key: data[key] for name in DraftFields.model_fields if (key := to_camel(name)) in data}
 
@@ -68,7 +65,7 @@ async def load_draft(
     )
 
 
-def draft_lock(draft: TaskDraftView) -> dict:
+def draft_lock(draft: TaskDraftView) -> dict[str, JsonValue]:
     return {
         "draftId": required(draft.id),
         "draftVersion": draft.draft_version,

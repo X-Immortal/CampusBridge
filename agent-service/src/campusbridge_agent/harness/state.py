@@ -1,14 +1,14 @@
 from enum import StrEnum
-from typing import Annotated, NotRequired, TypedDict
+from typing import Annotated, NotRequired
 
-from langchain.agents import AgentState
 from langchain_core.runnables import RunnableConfig
 from pydantic import Field
 
 from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
     TaskDetailViewMyRole,
 )
-from campusbridge_agent.schemas import ApiModel, ApprovalParams, PendingApproval
+from campusbridge_agent.schemas import ApiModel, ApprovalParams
+from campusbridge_agent.tools.state import ToolState
 
 
 def graph_config(thread_id: str) -> RunnableConfig:
@@ -18,26 +18,6 @@ def graph_config(thread_id: str) -> RunnableConfig:
 class ApprovalDecision(StrEnum):
     APPROVE = "approve"
     REJECT = "reject"
-
-
-class ActiveTaskContext(TypedDict):
-    task_id: int
-    terms_version: NotRequired[int]
-    proof_id: NotRequired[int]
-    native_proof_id: NotRequired[int]
-    fulfillment_id: NotRequired[int]
-    role_in_task: NotRequired[TaskDetailViewMyRole]
-
-
-def merge_task_context(
-    current: ActiveTaskContext | None, update: ActiveTaskContext | None
-) -> ActiveTaskContext | None:
-    if not current or not update or current["task_id"] != update["task_id"]:
-        return update
-    merged: ActiveTaskContext = {**current, **update}
-    if merged.get("proof_id") != current.get("proof_id"):
-        merged.pop("native_proof_id", None)
-    return merged
 
 
 def merge_surfaces(
@@ -51,12 +31,8 @@ def merge_surfaces(
     return dict(list(surfaces.items())[-12:])
 
 
-class CampusBridgeAgentState(AgentState):
-    active_draft_version: NotRequired[int | None]
-    active_draft_id: NotRequired[int | None]
-    active_task_context: NotRequired[Annotated[ActiveTaskContext | None, merge_task_context]]
+class CampusBridgeAgentState(ToolState):
     ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
-    pending_approval: NotRequired[PendingApproval | None]
     context_summary: NotRequired[str | None]
     summary_until_message_id: NotRequired[str | None]
     cleared_tools_until_message_id: NotRequired[str | None]

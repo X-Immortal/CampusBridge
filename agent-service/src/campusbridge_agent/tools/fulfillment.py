@@ -2,7 +2,7 @@ from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import Field
 
@@ -66,6 +66,12 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+    ToolState,
+    approved_params,
+    locked_reference,
+)
 from campusbridge_agent.tools.tasks import task_projection, task_reference
 
 Reason = Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")]
@@ -95,7 +101,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         return task
 
     async def prepare_extension(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         task = await executing(context, args["task_id"])
         if task.requester_id != context.user_id:
@@ -116,7 +122,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     async def prepare_release(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         task = await executing(context, args["task_id"])
         pending = next(
@@ -152,7 +158,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         return PreparedWrite.from_args(title, locked, "任务继续履行，交付期限不变。")
 
     async def prepare_handle(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         task = await load_task(business, context, args["task_id"])
         if (
@@ -199,7 +205,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         return PreparedWrite.from_args("退回完成凭证", locked, "退回后由接单者补交凭证。")
 
     async def prepare_dispute(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         if args["mode"] == DisputeMode.OPEN:
             if not args.get("task_id"):
@@ -213,7 +219,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def list_my_fulfillments(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         role: ListMyTasksRole | None = None,
         status: ListMyTasksStatus = ListMyTasksStatus.IN_PROGRESS,
         page: Page = 1,
@@ -244,7 +250,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def get_fulfillment_detail(
         task_id: PositiveId,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> Command:
         """按任务编号查询交付记录、退回说明及争议状态。"""
         task = await load_task(business, runtime.context, task_id)
@@ -285,7 +291,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def list_task_deadline_changes(
         task_id: PositiveId,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
     ) -> dict[str, Any]:
@@ -319,7 +325,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def submit_completion_proof(
         task_id: PositiveId,
         description: Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")],
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> Command:
         """审批后提交纯文字完成凭证，带图请从原生页面上传。"""
         result = await call(
@@ -336,11 +342,11 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def handle_completion_proof(
         task_id: PositiveId,
         action: CompletionAction,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         reason: Reason | None = None,
     ) -> Command:
         """审批后确认完成或带说明驳回凭证。"""
-        proof_id = runtime.state["pending_approval"]["locked_params"]["proofId"]
+        proof_id = locked_reference(approved_params(runtime), "proofId")
         if action == CompletionAction.CONFIRM:
             await call(
                 runtime.context,
@@ -367,10 +373,10 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def extend_task_deadline(
         task_id: PositiveId,
         delivery_deadline: Deadline,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> Command:
         """发布者审批后延长交付期限。新时间须带时区。"""
-        locked = runtime.state["pending_approval"]["locked_params"]
+        locked = approved_params(runtime)
         task = await load_task(business, runtime.context, task_id)
         if required(task.delivery_deadline).isoformat() != locked["originalDeadline"]:
             raise invalid("交付期限已变化，请重新查看并确认")
@@ -389,7 +395,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId,
         negotiation_id: PositiveId,
         action: ReleaseAction,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         rejection_reason: Annotated[str, Field(max_length=300)] | None = None,
     ) -> Command:
         """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
@@ -410,7 +416,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def request_task_release(
         task_id: PositiveId,
         reason: Reason,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> Command:
         """审批后发起协商解除，等待对方答复。"""
         result = await call(
@@ -427,7 +433,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def manage_task_dispute(
         mode: DisputeMode,
         text: Annotated[str, Field(min_length=1, max_length=500, pattern=r"\S")],
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         task_id: PositiveId | None = None,
         dispute_id: PositiveId | None = None,
     ) -> Command:
@@ -459,7 +465,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
     async def submit_fulfillment_review(
         task_id: PositiveId,
         rating: Annotated[int, Field(ge=1, le=5, strict=True)],
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         comment: Annotated[str, Field(max_length=500)] | None = None,
     ) -> Command:
         """审批后提交履约互评。1 至 2 星须填写评语。"""

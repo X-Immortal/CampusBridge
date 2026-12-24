@@ -1,6 +1,6 @@
 from typing import Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import StrictBool
 
@@ -53,6 +53,12 @@ from campusbridge_agent.tools.common import (
     tool_result,
 )
 from campusbridge_agent.tools.drafts import parallel_drafts, require_publish_fields, select_draft
+from campusbridge_agent.tools.state import (
+    ActiveTaskContext,
+    BusinessRuntime,
+    ToolState,
+    approved_params,
+)
 
 CARD_FIELDS = (
     "id",
@@ -107,8 +113,8 @@ def task_projection(task: TaskDetailView) -> dict[str, Any]:
     return data
 
 
-def task_reference(task: TaskDetailView) -> dict[str, Any]:
-    ref = {"task_id": required(task.id)}
+def task_reference(task: TaskDetailView) -> ActiveTaskContext:
+    ref: ActiveTaskContext = {"task_id": required(task.id)}
     if task.terms_version:
         ref["terms_version"] = task.terms_version
     return ref
@@ -124,7 +130,7 @@ def terms_notice(context: AgentRuntimeContext, task: TaskDetailView) -> str:
 def task_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def search_open_tasks(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         keyword: str | None = None,
         category: ListTasksCategory | None = None,
         campus: ListTasksCampus | None = None,
@@ -150,16 +156,14 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return paged(response, lambda item: project(item, *CARD_FIELDS), size=size)
 
     @tool
-    async def get_task_detail(
-        task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
+    async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
         task = await load_task(business, runtime.context, task_id)
         return tool_result(runtime, task_projection(task), active_task_context=task_reference(task))
 
     @tool
     async def list_my_tasks(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         role: ListMyTasksRole | None = None,
         status: ListMyTasksStatus | None = None,
         category: ListMyTasksCategory | None = None,
@@ -190,11 +194,13 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             raise BusinessApiError(AgentErrorCode.ACCESS_DENIED, "仅发布者可操作本人任务")
         return task
 
-    async def prepare_edit(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+    async def prepare_edit(
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+    ) -> PreparedWrite:
         task = await owned_task(context, args["task_id"])
         if task.status != TaskDetailViewStatus.OPEN or task.candidate_count:
             raise invalid("仅招募中且无有效申请的任务可修改，请查看最新任务")
-        patch = DraftFields.model_validate(args["fields"]).patch()
+        patch = args["fields"]
         fields = editable_fields(task)
         if any(
             key in patch and patch[key] != fields.get(key) for key in ("rewardType", "rewardAmount")
@@ -218,10 +224,10 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def edit_task(
-        task_id: PositiveId, fields: DraftFields, runtime: ToolRuntime[AgentRuntimeContext]
+        task_id: PositiveId, fields: DraftFields, runtime: BusinessRuntime
     ) -> Command:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
-        body = runtime.state["pending_approval"]["locked_params"].copy()
+        body = approved_params(runtime).copy()
         body.pop("taskId")
         if body.pop("routeHintAvailable", True):
             task = await load_task(business, runtime.context, task_id)
@@ -255,9 +261,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def copy_task_to_draft(
-        task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
+    async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
@@ -272,7 +276,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         return select_draft(runtime, draft, {**draft_lock(draft), **editable_fields(draft)})
 
     async def prepare_cancel(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         task = await owned_task(context, args["task_id"])
         if task.status not in {TaskDetailViewStatus.PENDING_REVIEW, TaskDetailViewStatus.OPEN}:
@@ -297,12 +301,12 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def cancel_task(
         task_id: PositiveId,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         prefill_new_draft: StrictBool = False,
     ) -> Command:
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
-        locked = runtime.state["pending_approval"]["locked_params"]
+        locked = approved_params(runtime)
         task = await load_task(business, context, task_id)
         current = project(task, *CANCELLATION_FIELDS)
         if any(current.get(key) != locked.get(key) for key in CANCELLATION_FIELDS):

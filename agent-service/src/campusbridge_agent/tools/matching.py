@@ -1,6 +1,6 @@
 from typing import Annotated, Any
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import Field
 
@@ -45,6 +45,12 @@ from campusbridge_agent.tools.common import (
     project,
     tool_result,
 )
+from campusbridge_agent.tools.state import (
+    BusinessRuntime,
+    ToolState,
+    approved_params,
+    locked_reference,
+)
 from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
 
 APPLICATION_FIELDS = (
@@ -64,7 +70,9 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     def confirm_terms(title: str, risk: str, mode: MatchingMode) -> Preflight:
-        async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+        async def prepare(
+            context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        ) -> PreparedWrite:
             selecting = "application_id" in args
             task = await load_task(business, context, args["task_id"])
             if task.status != TaskDetailViewStatus.OPEN or task.matching_mode != mode:
@@ -103,7 +111,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         return prepare
 
     async def prepare_withdrawal(
-        context: AgentRuntimeContext, state: dict, args: dict
+        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
     ) -> PreparedWrite:
         seen = context.viewed.application_id
         if seen and seen != args["application_id"]:
@@ -112,7 +120,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def list_my_applications(
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         status: PageMyApplicationsStatus | None = None,
         task_id: PositiveId | None = None,
         keyword: str | None = None,
@@ -143,9 +151,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def accept_task_directly(
-        task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> Command:
+    async def accept_task_directly(task_id: PositiveId, runtime: BusinessRuntime) -> Command:
         """在审批后承接未过期、先到先得的任务。"""
         result = await call(
             runtime.context,
@@ -153,7 +159,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client,
                 task_id=task_id,
                 body=TaskVersionRequest(
-                    terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
                 ),
             ),
         )
@@ -165,7 +171,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     async def submit_task_application(
         task_id: PositiveId,
         message: Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")],
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
     ) -> Command:
         """在审批后向申请挑人的任务提交一条接单申请。"""
         result = await call(
@@ -175,9 +181,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 body=CreateTaskApplicationRequest(
                     message=message,
-                    terms_version=runtime.state["pending_approval"]["locked_params"][
-                        "termsVersion"
-                    ],
+                    terms_version=locked_reference(approved_params(runtime), "termsVersion"),
                 ),
             ),
         )
@@ -185,7 +189,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def withdraw_task_application(
-        application_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
+        application_id: PositiveId, runtime: BusinessRuntime
     ) -> Command:
         """在审批后撤回本人尚未处理的接单申请。"""
         result = await call(
@@ -199,7 +203,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def list_task_applications(
         task_id: PositiveId,
-        runtime: ToolRuntime[AgentRuntimeContext],
+        runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
     ) -> dict[str, Any]:
@@ -236,7 +240,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def select_task_applicant(
-        task_id: PositiveId, application_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
+        task_id: PositiveId, application_id: PositiveId, runtime: BusinessRuntime
     ) -> Command:
         """在审批后选定目标待处理申请并开始履约。"""
         result = await call(
@@ -246,7 +250,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 application_id=application_id,
                 body=TaskVersionRequest(
-                    terms_version=runtime.state["pending_approval"]["locked_params"]["termsVersion"]
+                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
                 ),
             ),
         )
