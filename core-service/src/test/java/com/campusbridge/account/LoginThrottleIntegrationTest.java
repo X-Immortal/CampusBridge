@@ -35,7 +35,7 @@ class LoginThrottleIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void tokenLoginEnforcesAccountCooldownAcrossSourceAddresses() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         register(email);
         for (int count = 0; count < 4; count++) {
             mvc.perform(tokenLogin(email, "wrong-password")).andExpect(status().isUnauthorized())
@@ -63,7 +63,7 @@ class LoginThrottleIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void repeatedEmailRequestReturnsRetryAfterFromTheCooldown() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         String body = json.writeValueAsString(Map.of("email", email));
         String path = "/auth/register/send-code";
 

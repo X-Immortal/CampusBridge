@@ -34,12 +34,16 @@ public abstract class MySqlTestSupport {
         jdbc = database;
     }
 
+    protected String newEmail() {
+        return UUID.randomUUID() + "@example.test";
+    }
+
     protected long insertUser() {
         return insertUser(UserRole.USER);
     }
 
     protected long insertUser(UserRole role) {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         jdbc.update("INSERT INTO users(email,password_hash,role) VALUES(?,'unused',?)", email, role.name());
         return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }

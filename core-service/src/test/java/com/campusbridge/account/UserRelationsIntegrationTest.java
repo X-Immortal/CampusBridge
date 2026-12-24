@@ -3,7 +3,6 @@ package com.campusbridge.account;
 import com.campusbridge.account.service.UserFollowService;
 import com.campusbridge.account.service.UserProfileService;
 import java.time.Duration;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -23,9 +22,9 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void concurrentFollowNotifiesOnceAndMutualFollowDisappearsWhenEitherSideBlocks() throws Exception {
-        String firstEmail = UUID.randomUUID() + "@example.test";
+        String firstEmail = newEmail();
         long first = register(firstEmail);
-        long second = register(UUID.randomUUID() + "@example.test");
+        long second = register(newEmail());
         String firstSession = authorization(firstEmail);
         String route = "/users/" + second;
         String avatar = profiles.updateAvatar(second, png("file", "avatar.png"));
@@ -78,9 +77,9 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void nicknameSearchRanksExactMatchesBeforePaginating() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long partial = register(email);
-        long exact = register(UUID.randomUUID() + "@example.test");
+        long exact = register(newEmail());
         jdbc.update("UPDATE user_profiles SET nickname = 'A校园书友' WHERE user_id = ?", partial);
         jdbc.update("UPDATE user_profiles SET nickname = '校园书友', college = '文学院', bio = '一起读小说' "
                 + "WHERE user_id = ?", exact);

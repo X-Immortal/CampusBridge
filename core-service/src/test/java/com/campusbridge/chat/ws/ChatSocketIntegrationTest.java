@@ -11,6 +11,7 @@ import com.campusbridge.chat.service.ConversationService;
 import com.campusbridge.support.MySqlTestSupport;
 import com.campusbridge.support.Requires;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
 import java.net.URI;
@@ -70,13 +71,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
         var aliceSocket = connect(a, deviceA.sid(), alice);
         var bobSocket = connect(b, deviceB.sid(), bob);
         var bearer = tokens.issueAccessToken(a, UserRole.USER, true, deviceA.sid());
-        var stream = http.sendAsync(request("/api/v1/notifications/stream")
-                .header("Authorization", "Bearer " + bearer).GET().build(), HttpResponse.BodyHandlers.ofInputStream())
-                .get(5, TimeUnit.SECONDS);
-        assertThat(stream.statusCode()).isEqualTo(200);
-        assertThat(stream.headers().firstValue("Cache-Control")).contains("no-store");
-        assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
-        try (InputStream body = stream.body()) {
+        try (InputStream body = notificationStream(bearer)) {
             for (String invalid : new String[]{
                     "{",
                     "null",
@@ -122,13 +117,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
                     .containsExactlyInAnyOrder("READ", "MESSAGE");
             assertThat(frames).allSatisfy(frame -> assertThat(frame.path("messageId").asLong()).isEqualTo(reply));
             assertThat(chats.markAllConversationsRead(b).updatedCount()).isZero();
-            var remaining = CompletableFuture.supplyAsync(() -> {
-                try {
-                    return new String(body.readAllBytes(), StandardCharsets.UTF_8);
-                } catch (java.io.IOException ex) {
-                    throw new java.io.UncheckedIOException(ex);
-                }
-            });
+            var remaining = readUntilClosed(body);
             var csrf = http.send(request("/api/v1/auth/csrf").GET().build(), HttpResponse.BodyHandlers.ofString());
             String token = json.readTree(csrf.body()).path("data").asText();
             String cookies = "XSRF-TOKEN=" + token + "; CB-REFRESH=" + deviceA.cookie();
@@ -156,26 +145,14 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
         var streamSession = sessions.open(user);
         var frames = new Frames();
         var socket = connect(user, chatSession.sid(), frames);
-        try {
-            String bearer = tokens.issueAccessToken(user, UserRole.USER, false, streamSession.sid());
-            var stream = http.sendAsync(request("/api/v1/notifications/stream")
-                            .header("Authorization", "Bearer " + bearer).GET().build(),
-                    HttpResponse.BodyHandlers.ofInputStream()).get(5, TimeUnit.SECONDS);
-            assertThat(stream.statusCode()).isEqualTo(200);
-            try (InputStream body = stream.body()) {
-                var remaining = CompletableFuture.supplyAsync(() -> {
-                    try {
-                        return new String(body.readAllBytes(), StandardCharsets.UTF_8);
-                    } catch (java.io.IOException ex) {
-                        throw new UncheckedIOException(ex);
-                    }
-                });
-                accounts.disable(user, 1, "测试断开");
-                assertThat(sessions.active(user, chatSession.sid())).isFalse();
-                assertThat(sessions.active(user, streamSession.sid())).isFalse();
-                assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
-                assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
-            }
+        String bearer = tokens.issueAccessToken(user, UserRole.USER, false, streamSession.sid());
+        try (InputStream body = notificationStream(bearer)) {
+            var remaining = readUntilClosed(body);
+            accounts.disable(user, 1, "测试断开");
+            assertThat(sessions.active(user, chatSession.sid())).isFalse();
+            assertThat(sessions.active(user, streamSession.sid())).isFalse();
+            assertThat(frames.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
+            assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
         } finally {
             socket.abort();
         }
@@ -263,6 +240,32 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
         } finally {
             sessions.logout(device.cookie());
         }
+    }
+
+    private InputStream notificationStream(String token) throws Exception {
+        var stream = http.sendAsync(request("/api/v1/notifications/stream")
+                        .header("Authorization", "Bearer " + token).GET().build(),
+                HttpResponse.BodyHandlers.ofInputStream()).get(5, TimeUnit.SECONDS);
+        try {
+            assertThat(stream.statusCode()).isEqualTo(200);
+            assertThat(stream.headers().allValues("Cache-Control"))
+                    .anySatisfy(value -> assertThat(value.split("\\s*,\\s*")).contains("no-store"));
+            assertThat(stream.headers().firstValue("X-Accel-Buffering")).contains("no");
+            return stream.body();
+        } catch (AssertionError error) {
+            stream.body().close();
+            throw error;
+        }
+    }
+
+    private CompletableFuture<String> readUntilClosed(InputStream body) {
+        return CompletableFuture.supplyAsync(() -> {
+            try {
+                return new String(body.readAllBytes(), StandardCharsets.UTF_8);
+            } catch (IOException ex) {
+                throw new UncheckedIOException(ex);
+            }
+        });
     }
 
     private HttpResponse<String> postJson(String path, String token, String body) throws Exception {

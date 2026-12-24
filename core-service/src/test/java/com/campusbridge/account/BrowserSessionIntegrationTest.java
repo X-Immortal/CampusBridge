@@ -12,7 +12,6 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -49,7 +48,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void registrationLoginRefreshReplayAndAccountDisableUseRealStores() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         String code = captureCode(CodePurpose.REGISTER, 0, email);
         String body = json.writeValueAsString(Map.of("email", email, "code", code, "password", "passwordTest1"));
         var registered = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
@@ -115,11 +114,11 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void loggingInAsAnotherUserRevokesThePreviousBrowserSessionAndLogoutIsIdempotent() throws Exception {
-        String firstEmail = UUID.randomUUID() + "@example.test";
+        String firstEmail = newEmail();
         long first = register(firstEmail);
         var device = auth.login(firstEmail.toUpperCase(java.util.Locale.ROOT), "passwordTest1");
         var other = sessions.open(first);
-        String secondEmail = UUID.randomUUID() + "@example.test";
+        String secondEmail = newEmail();
         register(secondEmail);
         var csrf = csrfCookie();
         var login = mvc.perform(post("/auth/login").cookie(csrf, new Cookie("CB-REFRESH",
@@ -150,7 +149,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void refreshSignsCurrentRoleAndVerificationInTheSameDeviceSession() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         var login = auth.login(email, "passwordTest1");
         var original = decoder.decode(login.view().accessToken());
@@ -180,7 +179,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void failedTokenPreparationLeavesRefreshCookieUsable() {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         var initial = auth.login(email, "passwordTest1").credential();
         doThrow(new IllegalStateException("Signing failed")).doCallRealMethod().when(tokens)
@@ -194,7 +193,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void disabledAccountCannotReceiveResetCodesOrRotateExistingCookies() {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var credential = sessions.open(user);
         jdbc.update("UPDATE users SET enabled=0 WHERE id=?", user);
@@ -208,7 +207,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @MethodSource("redisFailures")
     void redisOutageAllowsOrdinaryBearerRequestsButRejectsNewNotificationStreams(RuntimeException failure)
             throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var login = auth.login(email, "passwordTest1");
         String sessionKey = "cb:auth:{" + user + "}:session:" + login.credential().sid();
@@ -231,7 +230,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void existingPasswordsStillWorkForBrowserAndTokenLogin() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         String password = "原有 password1";
         jdbc.update("UPDATE users SET password_hash=? WHERE id=?", passwords.encode(password), owner);

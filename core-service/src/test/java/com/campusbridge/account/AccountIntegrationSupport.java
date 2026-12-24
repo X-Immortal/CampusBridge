@@ -46,6 +46,12 @@ abstract class AccountIntegrationSupport extends MySqlTestSupport {
     @Autowired private EmailCodes codes;
     @MockitoBean private EmailSender sender;
 
+    long registerAdmin(String email) {
+        long id = register(email);
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", id);
+        return id;
+    }
+
     long register(String email) {
         return auth.register(new RegisterRequest(email, "passwordTest1", captureCode(CodePurpose.REGISTER, 0, email),
                 "测试同学"));

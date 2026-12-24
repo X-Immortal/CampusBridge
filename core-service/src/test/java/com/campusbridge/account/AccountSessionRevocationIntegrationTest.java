@@ -7,7 +7,6 @@ import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -33,8 +32,8 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
 
     @Test
     void bindingAndPasswordChangesRevokeExactlyTheSpecifiedDevices() {
-        String email = UUID.randomUUID() + "@example.test";
-        String replacement = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
+        String replacement = newEmail();
         long owner = register(email);
         var first = auth.login(email, "passwordTest1");
         var second = auth.login(email, "passwordTest1");
@@ -59,10 +58,10 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
     @ParameterizedTest
     @ValueSource(booleans = {true, false})
     void accountChangeDuringLoginPreservesThePreviousBrowserSession(boolean resetPassword) throws Exception {
-        String previousEmail = UUID.randomUUID() + "@example.test";
+        String previousEmail = newEmail();
         register(previousEmail);
         var previous = auth.login(previousEmail, "passwordTest1").credential();
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         String code = resetPassword ? captureCode(CodePurpose.RESET_PASSWORD, 0, email) : null;
         var verifiedPassword = new CountDownLatch(1);
@@ -97,7 +96,7 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
 
     @Test
     void disablingAnAccountRevokesALoginThatWasAlreadyIssuingItsSession() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var issuingToken = new CountDownLatch(1);
         var finishIssuance = new CountDownLatch(1);

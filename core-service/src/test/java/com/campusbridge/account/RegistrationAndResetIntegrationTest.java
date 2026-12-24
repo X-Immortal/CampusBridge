@@ -6,7 +6,6 @@ import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.common.error.ErrorCode;
 import java.time.Duration;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -23,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void registrationChecksTheEmailBeforeCreatingTheAccountAndAllowsNicknameCorrection() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         String code = captureCode(CodePurpose.REGISTER, 0, email);
         String wrong = code.equals("000000") ? "000001" : "000000";
         authRequest("register", Map.of("email", email, "code", code, "password", "a1" + "字".repeat(25)))
@@ -63,11 +62,11 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void registrationTokenIsBoundToEmailPurposeAndExpiry() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
         String key = "cb:registration:" + AccountDigest.sha256(email);
         assertTokenStored(key, token);
-        String other = UUID.randomUUID() + "@example.test";
+        String other = newEmail();
         authRequest("register/confirm", Map.of("email", other, "registrationToken", token, "password", "passwordTest1"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
         register(other);
@@ -84,7 +83,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void concurrentRegistrationCreatesExactlyOneAccount() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
         var body = new ConfirmRegistrationRequest(email, token, "passwordTest1", "测试同学");
         Runnable confirm = () -> auth.confirmRegistration(body);
@@ -98,7 +97,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void verifyingEmailConsumesOnlyTheCodeAndConfirmingResetsThePassword() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         var session = auth.login(email, "passwordTest1").credential();
         String code = captureCode(CodePurpose.RESET_PASSWORD, 0, email);
@@ -119,7 +118,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         authRequest("password/confirm", Map.of("email", email, "resetToken", token, "newPassword", "short"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
-        String other = UUID.randomUUID() + "@example.test";
+        String other = newEmail();
         register(other);
         authRequest("password/confirm", Map.of("email", other, "resetToken", token, "newPassword", "invalidReuse3"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PASSWORD_RESET_TOKEN"));
@@ -139,7 +138,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void expiredPasswordResetTokenRequiresFreshVerification() {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
         String key = "cb:password-reset:" + owner;
@@ -152,7 +151,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void changingPasswordInvalidatesOutstandingResetToken() {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
         var session = auth.login(email, "passwordTest1").credential();
         String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
@@ -164,7 +163,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void concurrentPasswordResetsCanUseTheTokenOnlyOnce() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         register(email);
         String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
         Runnable confirm = () -> auth.confirmPasswordReset(email, token, "newPassword2");

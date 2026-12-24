@@ -21,7 +21,7 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void cancellationOnlyRemovesThePendingVerificationSeenByItsOwner() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long student = register(email);
         String session = authorization(email);
         var request = new CreateVerificationRequest("测试同学", "12345678", "演示学校", null);
@@ -38,7 +38,7 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CANCELLATION_NOT_ALLOWED"));
 
-        String other = UUID.randomUUID() + "@example.test";
+        String other = newEmail();
         register(other);
         mvc.perform(delete(route).param("verificationId", Long.toString(replacement))
                         .header("Authorization", authorization(other)))
@@ -52,10 +52,9 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
     @Test
     void concurrentApprovalOfTheSameStudentNumberAwardsOnlyOneAccount() throws Exception {
         String number = String.valueOf(System.currentTimeMillis());
-        long first = register(UUID.randomUUID() + "@example.test");
-        long second = register(UUID.randomUUID() + "@example.test");
-        long admin = register(UUID.randomUUID() + "@example.test");
-        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
+        long first = register(newEmail());
+        long second = register(newEmail());
+        long admin = registerAdmin(newEmail());
         var req = new CreateVerificationRequest("测试同学", number, "演示学校", null);
         var image = png("file", "card.png");
         long firstRow = verification.submitImage(first, req, image).id();
@@ -73,11 +72,10 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void verificationHistoryFiltersByStateSchoolDepartmentAndNickname() throws Exception {
-        String adminEmail = UUID.randomUUID() + "@example.test";
-        long admin = register(adminEmail);
-        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
+        String adminEmail = newEmail();
+        long admin = registerAdmin(adminEmail);
         String adminSession = authorization(adminEmail);
-        long student = register(UUID.randomUUID() + "@example.test");
+        long student = register(newEmail());
         String keyword = "审核" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.update("UPDATE user_profiles SET nickname = ? WHERE user_id = ?", keyword, student);
         String studentNumber = Long.toString(System.currentTimeMillis());

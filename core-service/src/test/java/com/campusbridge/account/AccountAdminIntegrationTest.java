@@ -4,7 +4,6 @@ import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.common.error.ErrorCode;
 import java.time.Duration;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -24,11 +23,10 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void adminAccountFiltersAndTimedDisableRestoreStateWithoutRestoringRevokedSessions() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long owner = register(email);
-        String adminEmail = UUID.randomUUID() + "@example.test";
-        long admin = register(adminEmail);
-        jdbc.update("UPDATE users SET role = 'ADMIN' WHERE id = ?", admin);
+        String adminEmail = newEmail();
+        long admin = registerAdmin(adminEmail);
         String adminSession = authorization(adminEmail);
         var ownerSession = auth.login(email, "passwordTest1");
         var otherDevice = auth.login(email, "passwordTest1");
@@ -99,7 +97,7 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Test
     @Transactional
     void sanctionsOnlyExtendTheCurrentBanUntilExplicitlyLifted() {
-        long id = register(UUID.randomUUID() + "@example.test");
+        long id = register(newEmail());
         String state = "SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?";
         accounts.disable(id, 7, "首次封禁");
         var initial = jdbc.queryForMap(state, id);
@@ -121,9 +119,9 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Test
     @Transactional
     void expiryScanRestoresOnlyExpiredTimedBans() {
-        long expired = register(UUID.randomUUID() + "@example.test");
-        long active = register(UUID.randomUUID() + "@example.test");
-        long permanent = register(UUID.randomUUID() + "@example.test");
+        long expired = register(newEmail());
+        long active = register(newEmail());
+        long permanent = register(newEmail());
 
         accounts.disable(expired, 1, "到期限时封禁");
         accounts.disable(active, 3, "未到期限时封禁");

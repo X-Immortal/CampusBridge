@@ -5,7 +5,6 @@ import com.campusbridge.common.event.SessionRevoked;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.Map;
-import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -28,7 +27,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void tokenLoginAndRefreshIssueJsonCredentialsAndReplayRevokesTheSession() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         String access = first.required("accessToken").asText();
@@ -55,7 +54,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void tokenReloginReplacesOnlyTheSuppliedDeviceSession() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         var second = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
@@ -75,7 +74,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void tokenLogoutRevokesOnlyItsSessionAndToleratesMissingInvalidOrExpiredCredentials() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         var second = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
@@ -106,7 +105,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
 
     @Test
     void tokenLoginAndRefreshRejectBansAndRestoreExpiredTimedBans() throws Exception {
-        String email = UUID.randomUUID() + "@example.test";
+        String email = newEmail();
         long user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         accounts.disable(user, 1, "限时封禁测试");
