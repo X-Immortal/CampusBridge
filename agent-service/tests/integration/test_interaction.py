@@ -45,7 +45,8 @@ async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settin
             return client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
 
         detail = (await cold()).json()["data"]
-        assert "clarify" in [i.get("surfaceId") for i in detail["timeline"]]
+        history = next(item for item in detail["timeline"] if item.get("surfaceId") == "clarify")
+        assert history["operations"] == surface["content"]["a2ui_operations"]
         assert detail["pendingInterrupt"] == {
             "interruptId": events[-1]["outcome"]["interrupts"][0]["id"],
             "reason": "ask_user",
@@ -244,7 +245,8 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
                 "refresh",
             )
         )
-        await run(client, thread, "更新")
+        _, refresh = await run(client, thread, "更新")
+        snapshot = next(e for e in refresh if e["type"] == "ACTIVITY_SNAPSHOT")
         path = f"{PREFIX}/threads/{thread}"
 
         async def page(**params):
@@ -262,6 +264,7 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
         ]
         assert [i["createdAt"] for i in whole] == sorted(i["createdAt"] for i in whole)
         ops = whole[1]["operations"]
+        assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
             "items": ["new"],
             "total": 1,

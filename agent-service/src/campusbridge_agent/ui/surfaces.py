@@ -1,9 +1,14 @@
 from ag_ui.core import Interrupt as UiInterrupt
 from langgraph.types import Interrupt, StateSnapshot
-from pydantic import Field, JsonValue
+from pydantic import Field
 
-from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
-from campusbridge_agent.schemas import ApiModel, PendingApproval
+from campusbridge_agent.harness.state import (
+    ApprovalDecision,
+    ApprovalReply,
+    InterruptReason,
+    SurfaceMap,
+)
+from campusbridge_agent.schemas import ApiModel, JsonObject, PendingApproval
 from campusbridge_agent.ui.catalog import surface_operations
 
 
@@ -41,8 +46,8 @@ def describe_interrupt(raw: Interrupt, pending: PendingApproval | None) -> Pendi
     )
 
 
-def approval_operations(approval: PendingApproval, info: PendingInterrupt) -> list[dict]:
-    properties = {
+def approval_operations(approval: PendingApproval, info: PendingInterrupt) -> list[JsonObject]:
+    properties: JsonObject = {
         "interruptId": info.interrupt_id,
         "approvalId": approval["approval_id"],
         "actionTitle": approval["action_title"],
@@ -51,13 +56,13 @@ def approval_operations(approval: PendingApproval, info: PendingInterrupt) -> li
         ],
         "riskNotice": approval["risk_summary"],
     }
-    root: dict[str, JsonValue] = {"id": "root", "component": "ApprovalConfirmPanel"}
+    root: JsonObject = {"id": "root", "component": "ApprovalConfirmPanel"}
     for key in properties:
         root[key] = {"path": f"/approval/{key}"}
     return surface_operations(info.surface_id, [root], {"approval": properties})
 
 
-def interrupt_surfaces(snapshot: StateSnapshot) -> dict[str, list[dict]]:
+def interrupt_surfaces(snapshot: StateSnapshot) -> SurfaceMap:
     pending: PendingApproval | None = snapshot.values.get("pending_approval")
     surfaces = {}
     for raw in snapshot.interrupts:

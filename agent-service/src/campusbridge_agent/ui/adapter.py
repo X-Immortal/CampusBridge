@@ -22,6 +22,7 @@ from langgraph.types import StateSnapshot
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalView, graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.catalog import Delete, SurfaceRef, activity
 from campusbridge_agent.ui.surfaces import describe_outcome, interrupt_surfaces
 
@@ -110,7 +111,7 @@ class CampusUiAgent(LangGraphAgent):
                 for surface_id in prior_surfaces.keys() - surfaces.keys():
                     yield activity(
                         surface_id,
-                        [Delete(deleteSurface=SurfaceRef(surfaceId=surface_id)).model_dump()],
+                        [Delete(delete_surface=SurfaceRef(surface_id=surface_id)).payload()],
                     )
                 for surface_id, operations in surfaces.items():
                     if prior_surfaces.get(surface_id) != operations:
@@ -126,7 +127,7 @@ class CampusUiAgent(LangGraphAgent):
             yield event
 
 
-def public_state(values: dict[str, Any]) -> dict[str, Any]:
+def public_state(values: dict[str, Any]) -> JsonObject:
     pending = values.get("pending_approval")
     active = public_task(values.get("active_task_context"))
     return {

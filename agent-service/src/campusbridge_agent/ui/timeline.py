@@ -89,10 +89,6 @@ def thread_detail(
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
-        if isinstance(message, AIMessage):
-            for call in message.tool_calls:
-                if call["name"] == "show_ui" and (key := call["args"].get("surface_id")):
-                    surface_times.setdefault(key, created_at)
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             surface_times[key] = created_at
         if item := conversation_item(message, created_at):

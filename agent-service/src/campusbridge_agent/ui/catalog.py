@@ -18,7 +18,7 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.schemas import ApiInput
+from campusbridge_agent.schemas import ApiInput, JsonObject
 
 
 class CatalogId(StrEnum):
@@ -119,7 +119,7 @@ class Component(BaseModel):
         if kind and type(value) not in PROPERTY_TYPES[kind]:
             raise ValueError("Component property has the wrong type")
 
-    def validate_bindings(self, data_model: dict[str, JsonValue]) -> None:
+    def validate_bindings(self, data_model: JsonObject) -> None:
         for name, value in (self.model_extra or {}).items():
             if isinstance(value, dict) and "path" in value:
                 try:
@@ -130,11 +130,11 @@ class Component(BaseModel):
 
 
 class SurfaceRef(ApiInput):
-    surfaceId: Identifier
+    surface_id: Identifier
 
 
 class Surface(SurfaceRef):
-    catalogId: CatalogId = CATALOG_ID
+    catalog_id: CatalogId = CATALOG_ID
 
 
 class ComponentUpdate(SurfaceRef):
@@ -159,35 +159,43 @@ class DataUpdate(SurfaceRef):
         return self
 
 
-class Create(ApiInput):
+class SurfaceOperation(ApiInput):
     version: Literal["v0.9"] = "v0.9"
-    createSurface: Surface
+
+    def payload(self) -> JsonObject:
+        return self.model_dump(mode="json", by_alias=True)
 
 
-class Components(ApiInput):
-    version: Literal["v0.9"] = "v0.9"
-    updateComponents: ComponentUpdate
+class Create(SurfaceOperation):
+    create_surface: Surface
 
 
-class Data(ApiInput):
-    version: Literal["v0.9"] = "v0.9"
-    updateDataModel: DataUpdate
+class Components(SurfaceOperation):
+    update_components: ComponentUpdate
 
 
-class Delete(ApiInput):
-    version: Literal["v0.9"] = "v0.9"
-    deleteSurface: SurfaceRef
+class Data(SurfaceOperation):
+    update_data_model: DataUpdate
+
+
+class Delete(SurfaceOperation):
+    delete_surface: SurfaceRef
 
 
 type Operation = Create | Components | Data | Delete
 Operations = TypeAdapter(list[Operation])
 
 
-def surface_operations(surface_id: str, components: list[dict], data_model: dict) -> list[dict]:
-    """Validate a complete surface and the references in its adjacency list."""
-    update = ComponentUpdate(
-        surfaceId=surface_id, components=[Component.model_validate(item) for item in components]
-    )
+def surface_operations(
+    surface_id: str, components: list[JsonObject], data_model: JsonObject
+) -> list[JsonObject]:
+    update = ComponentUpdate.model_validate({"surface_id": surface_id, "components": components})
+    return snapshot_operations(update, data_model)
+
+
+def snapshot_operations(update: ComponentUpdate, data_model: JsonObject) -> list[JsonObject]:
+    """Validate the bindings and the component tree against the final data."""
+    surface_id = update.surface_id
     adjacency = {}
     for component in update.components:
         component.validate_bindings(data_model)
@@ -218,44 +226,48 @@ def surface_operations(surface_id: str, components: list[dict], data_model: dict
     if visited != adjacency.keys():
         raise ValueError("A2UI component is disconnected from the root")
     return [
-        Create(createSurface=Surface(surfaceId=surface_id)).model_dump(mode="json"),
-        Components(updateComponents=update).model_dump(mode="json"),
+        Create(create_surface=Surface(surface_id=surface_id)).payload(),
+        Components(update_components=update).payload(),
         patch_operation(surface_id, "", data_model),
     ]
 
 
 def compact_surface(
-    surface_id: str, operations: list[dict], *, replacement: list[dict] | None = None
-) -> list[dict]:
+    surface_id: str, operations: list[JsonObject], *, replacement: list[JsonObject] | None = None
+) -> list[JsonObject]:
     """Materialize A2UI component and data updates as one complete surface."""
-    data = {}
-    components = []
-    for operation in operations:
-        if update := operation.get("updateComponents"):
-            components = update["components"]
-        elif update := operation.get("updateDataModel"):
-            if update["path"]:
+    data: JsonObject = {}
+    components = None
+    for operation in Operations.validate_python(operations):
+        if isinstance(operation, Components):
+            components = operation.update_components
+        elif isinstance(operation, Data):
+            update = operation.update_data_model
+            if update.path:
                 try:
-                    set_pointer(data, update["path"], update["value"])
+                    set_pointer(data, update.path, update.value)
                 except (JsonPointerException, IndexError, KeyError, TypeError) as exc:
                     raise ValueError("Invalid data-model update") from exc
+            elif isinstance(update.value, dict):
+                data = deepcopy(update.value)
             else:
-                data = deepcopy(update["value"])
-    if not isinstance(data, dict):
-        raise ValueError("Surface data model must be an object")
-    return surface_operations(surface_id, components if replacement is None else replacement, data)
+                raise ValueError("Surface data model must be an object")
+    if replacement is not None:
+        return surface_operations(surface_id, replacement, data)
+    if components is None or components.surface_id != surface_id:
+        raise ValueError("Missing surface components")
+    return snapshot_operations(components, data)
 
 
-def patch_operation(surface_id: str, path: str, value: JsonValue) -> dict:
+def patch_operation(surface_id: str, path: str, value: JsonValue) -> JsonObject:
     return Data(
-        updateDataModel=DataUpdate(surfaceId=surface_id, path=path, value=value)
-    ).model_dump(mode="json")
+        update_data_model=DataUpdate(surface_id=surface_id, path=path, value=value)
+    ).payload()
 
 
-def activity(surface_id: str, operations: list[dict]) -> ActivitySnapshotEvent:
-    validated = Operations.validate_python(operations)
+def activity(surface_id: str, operations: list[JsonObject]) -> ActivitySnapshotEvent:
     return ActivitySnapshotEvent(
         message_id=surface_id,
         activity_type="a2ui-surface",
-        content={A2UI_OPERATIONS_KEY: Operations.dump_python(validated, mode="json")},
+        content={A2UI_OPERATIONS_KEY: operations},
     )

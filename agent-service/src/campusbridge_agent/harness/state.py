@@ -7,7 +7,7 @@ from pydantic import Field
 from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
     TaskDetailViewMyRole,
 )
-from campusbridge_agent.schemas import ApiInput, ApiModel, ApprovalParams
+from campusbridge_agent.schemas import ApiInput, ApiModel, ApprovalParams, JsonObject
 from campusbridge_agent.tools.state import ActiveTaskContext, ToolState
 
 
@@ -36,9 +36,11 @@ class InterruptReason(StrEnum):
     CONNECTION_RETRY = "CONNECTION_RETRY"
 
 
-def merge_surfaces(
-    current: dict[str, list[dict]], updates: dict[str, list[dict]]
-) -> dict[str, list[dict]]:
+# LangGraph calls the channel type to initialize the reducer's empty map.
+SurfaceMap = dict[str, list[JsonObject]]
+
+
+def merge_surfaces(current: SurfaceMap, updates: SurfaceMap) -> SurfaceMap:
     surfaces = dict(current)
     for key, operations in updates.items():
         surfaces.pop(key, None)
@@ -48,7 +50,7 @@ def merge_surfaces(
 
 
 class CampusBridgeAgentState(ToolState):
-    ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
+    ui_surfaces: NotRequired[Annotated[SurfaceMap, merge_surfaces]]
     context_summary: NotRequired[str | None]
     summary_until_message_id: NotRequired[str | None]
     cleared_tools_until_message_id: NotRequired[str | None]

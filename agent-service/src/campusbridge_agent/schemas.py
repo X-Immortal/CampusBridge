@@ -70,7 +70,8 @@ class ViewedRecords(ThreadReferences):
     negotiation_id: PositiveId | None = None
 
 
-type ApprovalParams = dict[str, JsonValue]
+type JsonObject = dict[str, JsonValue]
+type ApprovalParams = JsonObject
 
 
 class PendingApproval(TypedDict):
