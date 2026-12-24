@@ -4,7 +4,6 @@ import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.enums.ReplyStatus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.CreateReplyRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
@@ -85,14 +84,6 @@ class PostIntegrityTest {
                 error -> assertThat(error.getErrorCode()).isEqualTo(ErrorCode.CONTENT_BLOCKED));
         verify(posts, never()).insert(any(Post.class));
         verify(files, never()).save(anyLong(), any(), any());
-    }
-
-    @Test
-    void tagLengthIsCheckedAfterTrimming() {
-        var request = new CreatePostRequest("Title", "Details", List.of(" " + "字".repeat(21) + " "));
-        assertThatThrownBy(() -> service.createPost(1L, request)).isInstanceOfSatisfying(
-                FieldValidationException.class, error -> assertThat(error.getField()).isEqualTo("tags"));
-        verify(posts, never()).insert(any(Post.class));
     }
 
     @Test

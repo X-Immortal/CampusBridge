@@ -19,6 +19,7 @@ import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.web.GlobalExceptionHandler;
 import com.campusbridge.common.web.TraceIdFilter;
 import com.campusbridge.community.controller.PostController;
+import com.campusbridge.community.dto.request.CreatePostRequest;
 import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.community.service.ReplyService;
@@ -173,6 +174,28 @@ class RequestValidationIntegrationTest {
         mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(posts);
+    }
+
+    @Test
+    void postTagsAreValidatedAfterTrimmingBeforeReachingTheService() throws Exception {
+        var body = json.createObjectNode().put("title", "标题").put("content", "正文");
+        String tag = "字".repeat(19) + "🌷";
+        for (String invalid : new String[] {null, "　 ", " " + tag + "字 "}) {
+            body.putArray("tags").add(invalid);
+            for (var request : List.of(post("/posts"), put("/posts/1"))) {
+                mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                        .andExpect(status().isBadRequest())
+                        .andExpect(jsonPath("$.errors[*].field", hasItem("tags[0]")));
+            }
+        }
+        verifyNoInteractions(posts);
+        body.putArray("tags").add("　" + tag + " ");
+        mvc.perform(post("/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isCreated());
+        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+                .andExpect(status().isOk());
+        verify(posts).createPost(7L, new CreatePostRequest("标题", "正文", List.of(tag)));
+        verify(posts).updatePost(7L, 1L, new UpdatePostRequest("标题", "正文", List.of(tag), null));
     }
 
     @Test

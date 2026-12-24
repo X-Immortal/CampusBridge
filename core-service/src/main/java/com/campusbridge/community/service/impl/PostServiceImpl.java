@@ -99,7 +99,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     public PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files) {
-        var tags = normalizeTags(request.tags());
+        var tags = distinctTags(request.tags());
         var check = check(request.title(), request.content(), tags);
 
         Post post = new Post();
@@ -279,7 +279,7 @@ public class PostServiceImpl implements PostService {
         if (!expectedStatus.isEditableByAuthor()) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能编辑帖子");
         }
-        var tags = normalizeTags(request.tags());
+        var tags = distinctTags(request.tags());
         var check = check(request.title(), request.content(), tags);
         PostStatus next = expectedStatus == PostStatus.REJECTED ? PostStatus.PUBLISHED : expectedStatus;
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
@@ -366,25 +366,8 @@ public class PostServiceImpl implements PostService {
         return post;
     }
 
-    private List<String> normalizeTags(List<String> tags) {
-        if (tags == null) {
-            return List.of();
-        }
-        if (tags.size() > 5) {
-            throw new FieldValidationException("tags", "最多提交 5 个话题标签");
-        }
-        var normalized = new TreeSet<String>();
-        for (String tag : tags) {
-            if (tag == null || tag.isBlank()) {
-                throw new FieldValidationException("tags", "话题标签不能为空");
-            }
-            String text = tag.strip();
-            if (text.codePointCount(0, text.length()) > 20) {
-                throw new FieldValidationException("tags", "每个话题标签最多 20 字");
-            }
-            normalized.add(text);
-        }
-        return List.copyOf(normalized);
+    private static List<String> distinctTags(List<String> tags) {
+        return tags == null ? List.of() : List.copyOf(new TreeSet<>(tags));
     }
 
     private String normalizeTagFilter(String tag) {
