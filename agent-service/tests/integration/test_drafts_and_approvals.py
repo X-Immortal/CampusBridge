@@ -55,6 +55,10 @@ async def test_draft_tools_read_latest_and_update_only_selected_fields(agent):
     _, events = await run(client, thread, "把报酬改为 12")
     assert events[-1]["outcome"]["type"] == "success"
     assert "图书馆东门" in str(model.calls[-1])
+    assert "RESOURCE_CONFLICT" in str(events)
+    assert stub.drafts[100]["rewardAmount"] == 10
+    model.enqueue(tool_call("save_task_draft", {"fields": {"rewardAmount": 12}}, "confirmed"))
+    await run(client, thread, "已核对，继续改成 12")
     assert stub.drafts[100]["rewardAmount"] == 12
     assert stub.drafts[100]["location"] == "图书馆东门"
 
@@ -71,6 +75,8 @@ async def test_native_edit_invalidates_approval_and_retires_panel(agent, action)
     before = (await client.get(path, headers=auth_headers())).json()["data"]
     assert before["activeTaskContext"] == {"taskId": 69}
     assert before["pendingApproval"]["summary"] == {
+        **{key: stub.drafts[100][key] for key in task_fields()},
+        "routeHintAvailable": False,
         "draftId": 100,
         "draftVersion": 1,
         "draftUpdatedAt": stub.drafts[100]["updatedAt"],
@@ -152,6 +158,7 @@ async def test_cancel_and_prefill_creates_new_draft_only_after_approval(agent):
     assert "activeDraft" not in data
     assert data["activeDraftId"] == 100
     assert stub.drafts[100]["title"] == stub.task["title"]
+    assert not {"deadline", "deliveryDeadline", "routeHint"} & stub.drafts[100].keys()
 
 
 async def test_reject_approval_produces_no_write(agent):
@@ -217,3 +224,88 @@ async def test_write_failures_preserve_only_necessary_execution_claims(
                     and "请先核对" in response.text
                 )
             assert sum(c[0] == "POST" for c in stub.calls) == 1
+
+
+async def test_changed_terms_are_displayed_before_acceptance(agent):
+    client, model, stub = agent
+    stub.task.update(requesterId=202, location="新地点", rewardType="FREE")
+    stub.task.pop("rewardAmount")
+    thread = await create_thread(client, taskId=69, termsVersion=2)
+    model.enqueue(tool_call("accept_task_directly", {"task_id": 69}))
+    _, events = await run(client, thread, "接单")
+    assert "任务约定已更新" in str(events)
+    assert "新地点" in str(events) and "送到后发消息" in str(events)
+    assert not [call for call in stub.calls if call[0] != "GET"]
+    stub.routes[("POST", "/tasks/69/accept")] = httpx2.Response(
+        409, json={"code": "TASK_STATE_CONFLICT"}
+    )
+    _, done = await run(client, thread, resume=approval(events))
+    assert stub.calls[-1][2] == {"termsVersion": 3}
+    assert "TASK_STATE_CONFLICT" in str(done)
+
+
+async def test_replacement_proof_requires_another_review(agent):
+    client, model, stub = agent
+    stub.task.update(
+        status="PENDING_CONFIRMATION",
+        submissions=[{"proof": {"taskId": 69, "id": 4, "description": "旧说明"}}],
+    )
+    thread = await create_thread(client)
+    model.enqueue(tool_call("get_fulfillment_detail", {"task_id": 69}, "read"))
+    await run(client, thread, "查看交付")
+    stub.task.update(submissions=[{"proof": {"taskId": 69, "id": 5, "description": "新说明"}}])
+    model.enqueue(tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"}))
+    _, events = await run(client, thread, "验收")
+    assert "凭证已更换" in str(events)
+    assert events[-1]["outcome"]["type"] == "success"
+    assert all(call[0] == "GET" for call in stub.calls)
+
+
+async def test_image_proof_requires_native_reference(agent):
+    client, model, stub = agent
+    stub.task.update(
+        status="PENDING_CONFIRMATION",
+        rewardType="FREE",
+        submissions=[
+            {
+                "proof": {"taskId": 69, "id": 5, "description": "附图说明"},
+                "attachments": [{"id": 8}],
+            }
+        ],
+    )
+    stub.task.pop("rewardAmount")
+    thread = await create_thread(client)
+    args = {"task_id": 69, "action": "confirm"}
+    model.enqueue(tool_call("handle_completion_proof", args, "first"))
+    _, blocked = await run(client, thread, "验收")
+    assert "原生履约详情" in str(blocked)
+    model.enqueue(tool_call("handle_completion_proof", args, "second"))
+    _, events = await run(
+        client,
+        thread,
+        forwardedProps={
+            "userAction": {
+                "name": "confirm",
+                "surfaceId": "proof",
+                "sourceComponentId": "root",
+                "context": {"taskId": 69, "proofId": 5},
+            }
+        },
+    )
+    approval(events)
+    assert "附图说明" in str(events) and "结算" not in str(events)
+
+
+async def test_edit_uses_locked_terms_and_keeps_private_hint_out_of_panel(agent):
+    client, model, stub = agent
+    stub.task["routeHint"] = "仅原生页面可见"
+    stub.routes[("PUT", "/tasks/69")] = {**stub.task, "termsVersion": 4, "location": "西门"}
+    thread = await create_thread(client)
+    model.enqueue(tool_call("edit_task", {"task_id": 69, "fields": {"location": "西门"}}))
+    _, events = await run(client, thread, "修改取件地点")
+    assert "西门" in str(events) and stub.task["routeHint"] not in str(events)
+    await run(client, thread, resume=approval(events))
+    method, path, body, _ = stub.calls[-1]
+    assert (method, path) == ("PUT", "/tasks/69")
+    assert body["termsVersion"] == 3 and body["routeHint"] == stub.task["routeHint"]
+    assert body["location"] == "西门" and body["rewardAmount"] == 10

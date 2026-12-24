@@ -175,6 +175,7 @@ def public_state(values: dict[str, Any]) -> dict[str, Any]:
     active = values.get("active_task_context")
     return {
         "activeDraftId": values.get("active_draft_id"),
+        "activeDraftVersion": values.get("active_draft_version"),
         "activeTaskContext": TaskContextView.model_validate(active).model_dump(
             by_alias=True, exclude_unset=True
         )

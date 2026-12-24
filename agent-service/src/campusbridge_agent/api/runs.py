@@ -39,7 +39,7 @@ from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode, Ap
 from campusbridge_agent.harness.approval import param_digest
 from campusbridge_agent.harness.state import ApprovalDecision
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.schemas import ApiInput, PendingApproval
+from campusbridge_agent.schemas import ApiInput, PendingApproval, ViewedRecords
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 router = APIRouter(prefix="/threads", tags=["runs"])
@@ -157,7 +157,7 @@ async def prepare_resume(
             if exc.http_status != 404:
                 raise
             draft = None
-        if draft is None or draft_lock(draft) != locked:
+        if draft is None or any(locked.get(k) != v for k, v in draft_lock(draft).items()):
             # Resolve the real interrupt through its rejection path before returning HTTP 409.
             await state.graph.ainvoke(
                 Command(resume={entry.interrupt_id: {"decisions": [{"type": "reject"}]}}),
@@ -204,6 +204,15 @@ async def prepare_input(
     resume: list[ResumeEntry] | None = None
     replay = None
     pending = open_interrupts(snapshot)
+    task = snapshot.values.get("active_task_context") or {}
+    viewed = ViewedRecords(
+        draft_id=snapshot.values.get("active_draft_id"),
+        draft_version=snapshot.values.get("active_draft_version"),
+        task_id=task.get("task_id"),
+        terms_version=task.get("terms_version"),
+        proof_id=task.get("proof_id"),
+    )
+    context = replace(context, viewed=viewed, native_proof_id=task.get("native_proof_id"))
     if has_resume:
         assert body.resume is not None
         resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
@@ -215,6 +224,9 @@ async def prepare_input(
             )
         try:
             action = UserAction.model_validate(props["userAction"])
+            refs = ViewedRecords.model_validate(action.context)
+            if refs.task_id or refs.draft_id:
+                context = replace(context, viewed=refs, native_proof_id=refs.proof_id)
         except ValidationError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc
         content = json.dumps(action.model_dump(by_alias=True), ensure_ascii=False)

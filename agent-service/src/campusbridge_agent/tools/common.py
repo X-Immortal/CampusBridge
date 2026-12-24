@@ -10,8 +10,9 @@ from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
-from campusbridge_agent.clients.business_api import or_else
+from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
+from campusbridge_agent.errors import AgentErrorCode
 
 PRIVATE_KEYS = {
     "email",
@@ -126,6 +127,17 @@ def paged[T](
             "items": [project_item(item) for item in or_else(data.items, [])[:size]],
         }
     )
+
+
+def invalid(message: str) -> BusinessApiError:
+    return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
+
+
+def require_verified(context: AgentRuntimeContext) -> None:
+    if not context.verified:
+        raise BusinessApiError(
+            AgentErrorCode.ACCESS_DENIED, "请先完成实名认证，已通过审核时请刷新登录资格"
+        )
 
 
 def confirm(title: str, risk: str) -> Preflight:

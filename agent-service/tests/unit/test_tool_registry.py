@@ -22,11 +22,12 @@ READ_TOOLS = {
     "get_fulfillment_detail",
     "search_community_posts",
 }
-LOW_RISK_TOOLS = {"save_task_draft"}
+LOW_RISK_TOOLS = {"save_task_draft", "copy_task_to_draft"}
 HIGH_IMPACT_TOOLS = {
     "delete_task_draft",
     "publish_task",
     "cancel_task",
+    "edit_task",
     "accept_task_directly",
     "submit_task_application",
     "withdraw_task_application",
@@ -52,7 +53,6 @@ async def test_all_business_tools_and_approve_or_reject_registry():
             assert "bearer_token" not in tool.tool_call_schema.model_fields
         middleware = ApproveOrReject(registry.preflight)
         assert middleware.interrupt_mode == "batched"
-        assert len(middleware.interrupt_on) == 13
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
         assert all(
             config["allowed_decisions"] == ["approve", "reject"]

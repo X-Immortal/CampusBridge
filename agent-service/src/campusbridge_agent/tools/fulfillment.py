@@ -7,6 +7,7 @@ from langgraph.types import Command
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else, required
+from campusbridge_agent.clients.drafts import RewardType
 from campusbridge_agent.clients.generated.api.disputes import evidence, open_with_images
 from campusbridge_agent.clients.generated.api.reviews import create_review
 from campusbridge_agent.clients.generated.api.tasks import (
@@ -43,13 +44,12 @@ from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
-    clipped,
     confirm,
     paged,
     project,
     tool_result,
 )
-from campusbridge_agent.tools.matching import task_projection
+from campusbridge_agent.tools.matching import task_projection, task_reference
 
 PROOF_FIELDS = ("id", "taskId", "deliveryDeadline", "submittedAt", "rejectedAt", "rejectReason")
 
@@ -93,15 +93,25 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         proof = required(pending.proof)
         if proof.task_id != args["task_id"]:
             raise limit_error("凭证与任务不匹配")
+        seen = context.viewed
+        if seen.task_id == task.id and seen.proof_id and seen.proof_id != proof.id:
+            raise limit_error("凭证已更换，请重新查看本轮凭证后再决定")
+        attachments = len(or_else(pending.attachments, []))
+        if attachments and (seen.task_id != task.id or context.native_proof_id != proof.id):
+            raise limit_error("请在原生履约详情核对本轮图片后再提交操作")
         locked = {
             **args,
+            **project(task, "title", "rewardType", "rewardAmount"),
             "proof_id": required(proof.id),
-            "attachment_count": len(or_else(pending.attachments, [])),
+            "attachment_count": attachments,
+            "description": required(proof.description),
+            **project(proof, "submittedAt", "deliveryDeadline"),
         }
         if args["action"] == CompletionAction.CONFIRM:
-            return PreparedWrite.from_args(
-                "确认完成凭证", locked, "确认后完成履约，线上托管积分结算给接单者。"
-            )
+            notice = "确认后完成履约。"
+            if task.reward_type == RewardType.ONLINE:
+                notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
+            return PreparedWrite.from_args("确认完成凭证", locked, notice)
         if not args.get("reason"):
             raise limit_error("请填写退回原因")
         return PreparedWrite.from_args("退回完成凭证", locked, "退回后由接单者补交凭证。")
@@ -153,10 +163,15 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     async def get_fulfillment_detail(
         task_id: PositiveId,
         runtime: ToolRuntime[AgentRuntimeContext],
-    ) -> dict[str, Any]:
+    ) -> Command:
         """按任务编号查询交付记录、退回说明及争议状态。"""
         task = await call(get_task_detail.asyncio_detailed, runtime.context, task_id=task_id)
-        return clipped(
+        ref = task_reference(task)
+        for submission in or_else(task.submissions, []):
+            if submission.proof and not submission.proof.rejected_at:
+                ref["proof_id"] = required(submission.proof.id)
+        return tool_result(
+            runtime,
             {
                 **task_projection(task),
                 "submissions": [
@@ -181,7 +196,8 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
                     )
                     for item in or_else(task.negotiations, [])
                 ],
-            }
+            },
+            active_task_context=ref,
         )
 
     @tool

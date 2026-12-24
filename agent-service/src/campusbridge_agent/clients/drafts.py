@@ -1,9 +1,14 @@
+from zoneinfo import ZoneInfo
+
 from pydantic import AwareDatetime
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
+from campusbridge_agent.clients.generated.models.create_task_request_campus import (
+    CreateTaskRequestCampus,
+)
 from campusbridge_agent.clients.generated.models.create_task_request_category import (
     CreateTaskRequestCategory as Category,
 )
@@ -23,7 +28,7 @@ class DraftFields(ApiInput):
     matching_mode: MatchingMode | None = None
     title: str | None = None
     description: str | None = None
-    campus: str | None = None
+    campus: CreateTaskRequestCampus | None = None
     location: str | None = None
     delivery_location: str | None = None
     deadline: AwareDatetime | None = None
@@ -33,6 +38,18 @@ class DraftFields(ApiInput):
     reward_description: str | None = None
     completion_standard: str | None = None
     requires_proof: bool | None = None
+
+    def patch(self) -> dict:
+        data = self.model_dump(mode="json", by_alias=True, exclude_unset=True)
+        for key, time in (
+            ("deadline", self.deadline),
+            ("deliveryDeadline", self.delivery_deadline),
+        ):
+            if time:
+                data[key] = (
+                    time.astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None).isoformat()
+                )
+        return data
 
 
 def editable_fields(draft: TaskDraftView | TaskDetailView) -> dict:

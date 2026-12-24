@@ -14,6 +14,9 @@ class ApprovalDecision(StrEnum):
 
 class ActiveTaskContext(TypedDict):
     task_id: int
+    terms_version: NotRequired[int]
+    proof_id: NotRequired[int]
+    native_proof_id: NotRequired[int]
     fulfillment_id: NotRequired[int]
     role_in_task: NotRequired[str]
 
@@ -30,6 +33,7 @@ def merge_surfaces(
 
 
 class CampusBridgeAgentState(AgentState):
+    active_draft_version: NotRequired[int | None]
     active_draft_id: NotRequired[int | None]
     active_task_context: NotRequired[ActiveTaskContext | None]
     ui_surfaces: NotRequired[Annotated[dict[str, list[dict]], merge_surfaces]]
@@ -41,6 +45,8 @@ class CampusBridgeAgentState(AgentState):
 
 class TaskContextView(ApiModel):
     task_id: int
+    terms_version: int | None = None
+    proof_id: int | None = None
     fulfillment_id: int | None = None
     role_in_task: str | None = None
 

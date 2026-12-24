@@ -17,6 +17,18 @@ Page = Annotated[int, Field(ge=1, le=100_000)]
 Size = Annotated[int, Field(ge=1, le=10)]
 
 
+class ViewedRecords(ApiModel):
+    """Object references from a native view or the previous conversation turn."""
+
+    draft_id: PositiveId | None = None
+    draft_version: PositiveId | None = None
+    task_id: PositiveId | None = None
+    terms_version: PositiveId | None = None
+    proof_id: PositiveId | None = None
+    application_id: PositiveId | None = None
+    negotiation_id: PositiveId | None = None
+
+
 class PendingApproval(TypedDict):
     approval_id: str
     action_name: str

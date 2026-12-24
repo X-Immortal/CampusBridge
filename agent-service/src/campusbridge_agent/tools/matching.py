@@ -6,6 +6,7 @@ from langgraph.types import Command
 
 from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, required
+from campusbridge_agent.clients.drafts import MatchingMode, editable_fields
 from campusbridge_agent.clients.generated.api.task_applications import (
     accept_application,
     create_application,
@@ -29,7 +30,11 @@ from campusbridge_agent.clients.generated.models.page_my_applications_sort_by im
 from campusbridge_agent.clients.generated.models.page_my_applications_status import (
     PageMyApplicationsStatus,
 )
+from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
+    TaskCandidateViewStatus,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
+from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.schemas import Page, PositiveId, Size
@@ -38,12 +43,14 @@ from campusbridge_agent.tools.common import (
     PreparedWrite,
     clipped,
     confirm,
+    invalid,
     paged,
     project,
+    require_verified,
     tool_result,
 )
 from campusbridge_agent.tools.overview import candidate_profile
-from campusbridge_agent.tools.tasks import CARD_FIELDS
+from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
 
 TASK_FIELDS = (
     *CARD_FIELDS,
@@ -79,31 +86,61 @@ def task_projection(task: TaskDetailView) -> dict[str, Any]:
     return {**project(task, *TASK_FIELDS), "routeHintAvailable": bool(task.route_hint)}
 
 
+def task_reference(task: TaskDetailView) -> dict[str, Any]:
+    ref = {"task_id": required(task.id)}
+    if task.terms_version:
+        ref["terms_version"] = task.terms_version
+    return ref
+
+
 def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
     call = business.call
 
     async def lookup(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
         return await call(task_detail_api.asyncio_detailed, context, task_id=task_id)
 
-    def confirm_terms(title: str, risk: str) -> Preflight:
+    def confirm_terms(title: str, risk: str, mode: MatchingMode) -> Preflight:
         async def prepare(context: AgentRuntimeContext, state: dict, args: dict) -> PreparedWrite:
+            selecting = "application_id" in args
+            if not selecting:
+                require_verified(context)
             task = await lookup(context, args["task_id"])
-            return PreparedWrite.from_args(
-                title,
-                {
-                    **args,
-                    "terms_version": required(task.terms_version),
-                    "title": required(task.title),
-                },
-                risk,
-            )
+            if task.status != TaskDetailViewStatus.OPEN or task.matching_mode != mode:
+                raise invalid("任务招募状态或接单方式已变，请重新查看")
+            if (task.requester_id == context.user_id) != selecting:
+                raise invalid("请按当前任务角色选择操作")
+            locked = {
+                **args,
+                **editable_fields(task),
+                "terms_version": required(task.terms_version),
+            }
+            if selecting:
+                seen = context.viewed
+                if seen.application_id and seen.application_id != args["application_id"]:
+                    raise invalid("所选申请已变化，请重新选择")
+                candidates = await call(
+                    list_applications.asyncio_detailed, context, task_id=args["task_id"]
+                )
+                candidate = next(
+                    (
+                        row
+                        for row in candidates
+                        if row.application_id == args["application_id"]
+                        and row.status == TaskCandidateViewStatus.PENDING
+                    ),
+                    None,
+                )
+                if not candidate:
+                    raise invalid("申请已失效，请重新选择有效候选人")
+                locked.update(project(candidate, "applicantId", "nickname", "message"))
+            return PreparedWrite.from_args(title, locked, terms_notice(context, task) + risk)
 
         return prepare
 
     @tool
     async def get_task_detail(
         task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
-    ) -> dict[str, Any]:
+    ) -> Command:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
         task = await lookup(runtime.context, task_id)
         data = task_projection(task)
@@ -113,7 +150,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         ):
             if user_id:
                 data[role] = await candidate_profile(business, runtime.context, user_id)
-        return data
+        return tool_result(runtime, data, active_task_context=task_reference(task))
 
     @tool
     async def list_my_tasks(
@@ -275,10 +312,14 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
         list_task_applications,
         select_task_applicant,
     ], {
-        "accept_task_directly": confirm_terms("直接接单", "接单后进入履约。"),
-        "submit_task_application": confirm_terms("提交接单申请", "发布者会收到申请留言。"),
+        "accept_task_directly": confirm_terms(
+            "直接接单", "接单后进入履约。", MatchingMode.DIRECT_ACCEPT
+        ),
+        "submit_task_application": confirm_terms(
+            "提交接单申请", "发布者会收到申请留言。", MatchingMode.APPLICATION
+        ),
         "withdraw_task_application": confirm("撤回接单申请", "撤回后发布者无法选定该申请。"),
         "select_task_applicant": confirm_terms(
-            "选定任务申请者", "选定后进入履约，其余待处理申请自动拒绝。"
+            "选定任务申请者", "选定后进入履约，其余待处理申请自动拒绝。", MatchingMode.APPLICATION
         ),
     }

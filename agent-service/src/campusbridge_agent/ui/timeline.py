@@ -108,6 +108,7 @@ def thread_timeline(
         "timeline": page,
         "hasMore": more,
         "nextBefore": cursor(page[0]) if more else None,
+        "activeDraftVersion": values.get("active_draft_version"),
         "activeTaskContext": TaskContextView.model_validate(active).model_dump(
             by_alias=True, exclude_unset=True
         )

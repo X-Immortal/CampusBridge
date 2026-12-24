@@ -21,6 +21,9 @@ class CreateThread(ApiInput):
     title: str | None = Field(default=None, min_length=1, max_length=120)
     draft_id: PositiveId | None = None
     task_id: PositiveId | None = None
+    draft_version: PositiveId | None = None
+    terms_version: PositiveId | None = None
+    proof_id: PositiveId | None = None
 
 
 def graph_config(thread_id: str) -> RunnableConfig:
@@ -37,14 +40,17 @@ async def create_thread(
 ) -> JSONResponse:
     state = request.app.state
     draft_id = body.draft_id if body else None
-    if draft_id is not None:
-        await load_draft(state.business, context, draft_id)
-    thread = await state.threads.create(context, body.title if body else None, draft_id)
     updates: dict[str, Any] = {}
-    if draft_id is not None:
+    if body and draft_id is not None:
+        draft = await load_draft(state.business, context, draft_id)
         updates["active_draft_id"] = draft_id
+        updates["active_draft_version"] = body.draft_version or draft.draft_version
     if body and body.task_id:
-        updates["active_task_context"] = {"task_id": body.task_id}
+        task = body.model_dump(include={"task_id", "terms_version", "proof_id"}, exclude_none=True)
+        if body.proof_id:
+            task["native_proof_id"] = body.proof_id
+        updates["active_task_context"] = task
+    thread = await state.threads.create(context, body.title if body else None, draft_id)
     if updates:
         await state.graph.aupdate_state(
             graph_config(thread.thread_id), updates, as_node="__start__"

@@ -2,6 +2,8 @@ from dataclasses import dataclass, field
 
 import jwt
 
+from campusbridge_agent.schemas import ViewedRecords
+
 
 @dataclass(frozen=True, slots=True)
 class AgentRuntimeContext:
@@ -16,6 +18,8 @@ class AgentRuntimeContext:
     approved_id: str | None = None
     write_retry_count: int = 0
     approved_draft_fields: dict | None = field(default=None, repr=False)
+    viewed: ViewedRecords = field(default_factory=ViewedRecords)
+    native_proof_id: int | None = None
     recall_cache: dict = field(default_factory=dict, compare=False, repr=False)
 
 
