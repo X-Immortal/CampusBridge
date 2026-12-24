@@ -6,10 +6,10 @@
 | --- | --- |
 | [需求规格](core/srs.md) | 业务范围、角色权限、状态规则与验收条件 |
 | [Web 产品设计](core/web-product-design.md) | 用户目标、信息组织、核心交互与跨页面一致性 |
-| [系统架构](core/architecture.md) | 模块职责、数据归属、核心流程与一致性设计 |
-| [接口使用说明](core/api-guide.md) | 公共响应、目标调用约定与文件提交方案 |
+| [系统架构](core/architecture.md) | 模块职责、数据归属、核心流程、一致性设计与 ADR |
+| [接口使用说明](core/api-guide.md) | 公共响应与错误契约、认证调用顺序、文件与版本防冲突约定及实时通道 |
 | [开发与运行](core/development.md) | 配置、启动、数据库迁移及验证命令 |
-| [待决事项](core/open-questions.md) | 数据安全、材料留存、词库维护、草稿管理与部署运维 |
+| [待决事项](core/open-questions.md) | 密钥轮换、材料留存、词库维护、草稿管理与扩容运维 |
 
 ## 2.0 Agent 需求与总体架构
 

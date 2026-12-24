@@ -5,14 +5,14 @@
 日常 1.0 开发以 `docs/core/` 为入口。完整导航见 [docs/README.md](docs/README.md)。
 
 - `docs/core/srs.md`：指导开发与验收的业务范围、角色权限、状态规则和验收条件。
-- [Web 产品设计](docs/core/web-product-design.md) 定义用户目标、信息组织、核心交互与跨页面一致性。
-- `docs/core/architecture.md`：系统技术选择、模块职责、数据归属与核心一致性设计。
-- `docs/core/api-guide.md`：当前接口公共结构、调用顺序及动态载荷的兼容说明。
+- `docs/core/web-product-design.md`：用户目标、信息组织、核心交互与跨页面一致性。
+- `docs/core/architecture.md`：系统技术选择、模块职责、数据归属、核心一致性设计与 ADR。
+- `docs/core/api-guide.md`：公共响应与错误契约、认证调用顺序、文件与动态载荷约定、版本防冲突及实时通道协议。
 - `docs/core/development.md`：配置、启动、数据库和验证操作。
 - `docs/core/open-questions.md`：尚未由产品或部署者裁决的规则。
 - `core-service/src/main/resources/db/migration/`：Flyway 数据库迁移脚本（以 `V1__init_schema.sql` 起步，后续结构与数据变更按增量版本追加）。
-- `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件。
-- `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 docs/core/open-questions.md。
+- `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件；更新 `docs/openapi.yaml` 后，同步执行 `(cd frontend && npm run gen:api && npm run check:api)` 与 `(cd agent-service && uv sync --locked && uv run --locked python scripts/generate_business_client.py)` 并将生成结果一并提交。
+- `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 `docs/core/open-questions.md`。
 - `docs/coursework/`：2.0 设计、M1～M4 阶段交付、协作记录及答辩材料。仅在任务明确涉及这些内容时读取，不作为 1.0 开发规格。
 - `docs/archive/`：只供追溯的原课程材料，不作为当前实现依据。
 
