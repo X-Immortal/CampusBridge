@@ -169,15 +169,18 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
     async def get_task_reviews(
         task_id: PositiveId,
         runtime: ToolRuntime[AgentRuntimeContext],
-    ) -> list[dict[str, Any]]:
+    ) -> dict[str, Any]:
         """按任务查询双方可见的履约评价。"""
         reviews = await business.call(
             list_reviews.asyncio_detailed, runtime.context, task_id=task_id
         )
-        return [
-            project(item, *PUBLIC_REVIEW_FIELDS, "reviewerId", "revieweeId", "taskId")
-            for item in reviews
-        ]
+        return {
+            "taskId": task_id,
+            "items": [
+                project(item, *PUBLIC_REVIEW_FIELDS, "reviewerId", "revieweeId", "taskId")
+                for item in reviews
+            ],
+        }
 
     return [
         get_user_public_profile,

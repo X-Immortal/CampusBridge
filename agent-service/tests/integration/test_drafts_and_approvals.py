@@ -1,6 +1,8 @@
+import json
+
 import httpx2
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -309,3 +311,83 @@ async def test_edit_uses_locked_terms_and_keeps_private_hint_out_of_panel(agent)
     assert (method, path) == ("PUT", "/tasks/69")
     assert body["termsVersion"] == 3 and body["routeHint"] == stub.task["routeHint"]
     assert body["location"] == "西门" and body["rewardAmount"] == 10
+
+
+@pytest.mark.parametrize("changed", [False, True])
+async def test_extension_checks_the_approved_deadline(agent, changed):
+    client, model, stub = agent
+    stub.task.update(status="IN_PROGRESS", deliveryDeadline="2030-04-12T13:00:00")
+    path = "/tasks/69/extend"
+    stub.routes["POST", path] = {**stub.task, "deliveryDeadline": "2030-04-13T16:00:00"}
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call(
+            "extend_task_deadline", {"task_id": 69, "delivery_deadline": "2030-04-13T08:00:00Z"}
+        )
+    )
+    _, events = await run(client, thread, "延到明天下午四点")
+    assert "2030-04-12T13:00:00" in str(events) and "2030-04-13T16:00:00" in str(events)
+    if changed:
+        stub.task["deliveryDeadline"] = "2030-04-12T15:00:00"
+    _, done = await run(client, thread, resume=approval(events))
+    writes = [body for method, url, body, _ in stub.calls if url == path]
+    if changed:
+        assert not writes and "交付期限已变化" in str(done)
+    else:
+        assert writes == [{"deliveryDeadline": "2030-04-13T16:00:00"}]
+
+
+@pytest.mark.parametrize(
+    "action, initiator, status",
+    [("ACCEPT", 202, "ACCEPTED"), ("REJECT", 202, "REJECTED"), ("WITHDRAW", 101, "WITHDRAWN")],
+)
+async def test_each_release_decision_requires_approval(agent, action, initiator, status):
+    client, model, stub = agent
+    stub.task.update(
+        status="IN_PROGRESS",
+        providerId=202,
+        negotiations=[
+            {"id": 7, "initiatorId": initiator, "status": "PENDING", "reason": "时间冲突"}
+        ],
+    )
+    path = "/tasks/69/negotiations/7/decision"
+    stub.routes["POST", path] = {"id": 7, "status": status}
+    thread = await create_thread(client)
+    args = {"task_id": 69, "negotiation_id": 7, "action": action}
+    body = {"action": action}
+    if action == "REJECT":
+        body["rejectionReason"] = args["rejection_reason"] = "仍需交付"
+    model.enqueue(tool_call("handle_task_release", args))
+    _, events = await run(client, thread, "处理解除申请")
+    assert "时间冲突" in str(events)
+    assert ("10 元报酬将退回" in str(events)) == (action == "ACCEPT")
+    assert not any(url == path for _, url, *_ in stub.calls)
+    await run(client, thread, resume=approval(events))
+    assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
+
+
+@pytest.mark.parametrize("initiator, status", [(101, "PENDING"), (202, "EXPIRED")])
+async def test_release_cannot_accept_own_or_expired_request(agent, initiator, status):
+    client, model, stub = agent
+    stub.task.update(
+        status="IN_PROGRESS",
+        providerId=202,
+        negotiations=[{"id": 7, "initiatorId": initiator, "status": status}],
+    )
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call("handle_task_release", {"task_id": 69, "negotiation_id": 7, "action": "ACCEPT"})
+    )
+    _, events = await run(client, thread, "同意解除")
+    assert "VALIDATION_FAILED" in str(events)
+    assert all(method != "POST" for method, *_ in stub.calls)
+
+
+async def test_empty_reviews_return_a_structured_result(agent):
+    client, model, stub = agent
+    stub.routes["GET", "/tasks/69/reviews"] = []
+    thread = await create_thread(client)
+    model.enqueue(tool_call("get_task_reviews", {"task_id": 69}))
+    await run(client, thread, "查看评价")
+    result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
+    assert json.loads(result.content) == {"taskId": 69, "items": []}

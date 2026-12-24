@@ -34,6 +34,8 @@ HIGH_IMPACT_TOOLS = {
     "select_task_applicant",
     "submit_completion_proof",
     "handle_completion_proof",
+    "extend_task_deadline",
+    "handle_task_release",
     "request_task_release",
     "manage_task_dispute",
     "submit_fulfillment_review",

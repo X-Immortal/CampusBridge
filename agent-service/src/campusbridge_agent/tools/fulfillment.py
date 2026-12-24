@@ -1,18 +1,22 @@
+from datetime import datetime
 from enum import StrEnum
 from typing import Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import AwareDatetime
 
 from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else, required
-from campusbridge_agent.clients.drafts import RewardType
+from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
+from campusbridge_agent.clients.drafts import RewardType, business_time
 from campusbridge_agent.clients.generated.api.disputes import evidence, open_with_images
 from campusbridge_agent.clients.generated.api.reviews import create_review
 from campusbridge_agent.clients.generated.api.tasks import (
     confirm_completion,
+    extend_task,
     get_task_detail,
+    handle_negotiation,
     list_my_tasks,
     propose_negotiation,
     reject_completion,
@@ -28,8 +32,18 @@ from campusbridge_agent.clients.generated.models.create_review_request import Cr
 from campusbridge_agent.clients.generated.models.dispute_evidence_request import (
     DisputeEvidenceRequest,
 )
+from campusbridge_agent.clients.generated.models.extend_task_request import ExtendTaskRequest
+from campusbridge_agent.clients.generated.models.handle_negotiation_request import (
+    HandleNegotiationRequest,
+)
+from campusbridge_agent.clients.generated.models.handle_negotiation_request_action import (
+    HandleNegotiationRequestAction as ReleaseAction,
+)
 from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
 from campusbridge_agent.clients.generated.models.list_my_tasks_status import ListMyTasksStatus
+from campusbridge_agent.clients.generated.models.negotiation_view_status import (
+    NegotiationViewStatus,
+)
 from campusbridge_agent.clients.generated.models.open_dispute_request import OpenDisputeRequest
 from campusbridge_agent.clients.generated.models.propose_negotiation_request import (
     ProposeNegotiationRequest,
@@ -37,14 +51,15 @@ from campusbridge_agent.clients.generated.models.propose_negotiation_request imp
 from campusbridge_agent.clients.generated.models.submit_completion_request import (
     SubmitCompletionRequest,
 )
+from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
-from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
     confirm,
+    invalid,
     paged,
     project,
     tool_result,
@@ -64,12 +79,74 @@ class DisputeMode(StrEnum):
     ADD_EVIDENCE = "add_evidence"
 
 
-def limit_error(message: str) -> BusinessApiError:
-    return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
-
-
 def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Preflight]]:
     call = business.call
+
+    async def executing(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
+        task = await call(get_task_detail.asyncio_detailed, context, task_id=task_id)
+        if task.status != TaskDetailViewStatus.IN_PROGRESS or context.user_id not in (
+            task.requester_id,
+            task.provider_id,
+        ):
+            raise invalid("请重新查看任务状态和本人履约角色")
+        return task
+
+    async def prepare_extension(
+        context: AgentRuntimeContext, state: dict, args: dict
+    ) -> PreparedWrite:
+        task = await executing(context, args["task_id"])
+        if task.requester_id != context.user_id:
+            raise invalid("仅发布者可延长交付期限")
+        deadline = business_time(datetime.fromisoformat(args["delivery_deadline"]))
+        original = required(task.delivery_deadline)
+        if deadline <= (business_time(original) if original.tzinfo else original):
+            raise invalid("新期限须晚于当前交付期限")
+        return PreparedWrite.from_args(
+            "延长交付期限",
+            {
+                **args,
+                "title": required(task.title),
+                "original_deadline": original.isoformat(),
+                "delivery_deadline": deadline.isoformat(),
+            },
+            "交付期限按北京时间更新，待答复的解除申请仍然有效。",
+        )
+
+    async def prepare_release(
+        context: AgentRuntimeContext, state: dict, args: dict
+    ) -> PreparedWrite:
+        task = await executing(context, args["task_id"])
+        pending = next(
+            (
+                row
+                for row in or_else(task.negotiations, [])
+                if row.status == NegotiationViewStatus.PENDING
+            ),
+            None,
+        )
+        locked = {**args, **project(task, "title", "deliveryDeadline")}
+        refund = ""
+        if task.reward_type == RewardType.ONLINE:
+            refund = f"解除后托管的 {task.reward_amount} 元报酬将退回发布者。"
+        if "negotiation_id" not in args:
+            if pending:
+                raise invalid("已有待答复的解除申请，请先查看履约详情")
+            return PreparedWrite.from_args(
+                "申请解除任务", locked, "对方同意后才解除任务，等待答复期间仍需按时交付。" + refund
+            )
+        seen = context.viewed.negotiation_id
+        if not pending or pending.id != args["negotiation_id"] or (seen and seen != pending.id):
+            raise invalid("解除申请已变化，请重新查看履约详情")
+        action = ReleaseAction(args["action"])
+        if (pending.initiator_id == context.user_id) != (action == ReleaseAction.WITHDRAW):
+            raise invalid("发起人可撤回，另一方可同意或拒绝")
+        if action != ReleaseAction.REJECT and args.get("rejection_reason") is not None:
+            raise invalid("仅拒绝解除申请时可填写拒绝理由")
+        locked.update(project(pending, "reason", "initiatorId", "expiresAt"))
+        if action == ReleaseAction.ACCEPT:
+            return PreparedWrite.from_args("同意解除任务", locked, "同意后取消任务。" + refund)
+        title = "拒绝解除申请" if action == ReleaseAction.REJECT else "撤回解除申请"
+        return PreparedWrite.from_args(title, locked, "任务继续履行，交付期限不变。")
 
     async def prepare_handle(
         context: AgentRuntimeContext, state: dict, args: dict
@@ -79,7 +156,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             task.requester_id != context.user_id
             or task.status != TaskDetailViewStatus.PENDING_CONFIRMATION
         ):
-            raise limit_error("只能验收本人发布且待验收的任务")
+            raise invalid("只能验收本人发布且待验收的任务")
         pending = next(
             (
                 item
@@ -89,16 +166,16 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             None,
         )
         if pending is None:
-            raise limit_error("未找到待验凭证，请重新查看任务")
+            raise invalid("未找到待验凭证，请重新查看任务")
         proof = required(pending.proof)
         if proof.task_id != args["task_id"]:
-            raise limit_error("凭证与任务不匹配")
+            raise invalid("凭证与任务不匹配")
         seen = context.viewed
         if seen.task_id == task.id and seen.proof_id and seen.proof_id != proof.id:
-            raise limit_error("凭证已更换，请重新查看本轮凭证后再决定")
+            raise invalid("凭证已更换，请重新查看本轮凭证后再决定")
         attachments = len(or_else(pending.attachments, []))
         if attachments and (seen.task_id != task.id or context.native_proof_id != proof.id):
-            raise limit_error("请在原生履约详情核对本轮图片后再提交操作")
+            raise invalid("请在原生履约详情核对本轮图片后再提交操作")
         locked = {
             **args,
             **project(task, "title", "rewardType", "rewardAmount"),
@@ -113,7 +190,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
                 notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
             return PreparedWrite.from_args("确认完成凭证", locked, notice)
         if not args.get("reason"):
-            raise limit_error("请填写退回原因")
+            raise invalid("请填写退回原因")
         return PreparedWrite.from_args("退回完成凭证", locked, "退回后由接单者补交凭证。")
 
     async def prepare_dispute(
@@ -121,10 +198,10 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
     ) -> PreparedWrite:
         if args["mode"] == DisputeMode.OPEN:
             if not args.get("task_id"):
-                raise limit_error("请指定任务编号")
+                raise invalid("请指定任务编号")
             return PreparedWrite.from_args("发起履约争议", args, "发起争议后暂停自动确认与结算。")
         if not args.get("dispute_id"):
-            raise limit_error("请指定争议编号")
+            raise invalid("请指定争议编号")
         return PreparedWrite.from_args("补充争议举证", args, "补充说明将写入争议记录。")
 
     @tool
@@ -276,6 +353,45 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         return tool_result(runtime, {"taskId": task_id, "action": action})
 
     @tool
+    async def extend_task_deadline(
+        task_id: PositiveId,
+        delivery_deadline: AwareDatetime,
+        runtime: ToolRuntime[AgentRuntimeContext],
+    ) -> Command:
+        """发布者审批后延长交付期限。新时间须带时区。"""
+        locked = runtime.state["pending_approval"]["locked_params"]
+        task = await executing(runtime.context, task_id)
+        if required(task.delivery_deadline).isoformat() != locked["originalDeadline"]:
+            raise invalid("交付期限已变化，请重新查看并确认")
+        result = await call(
+            extend_task.asyncio_detailed,
+            runtime.context,
+            task_id=task_id,
+            body=ExtendTaskRequest(delivery_deadline=business_time(delivery_deadline)),
+        )
+        return tool_result(runtime, project(result, "id", "status", "deliveryDeadline"))
+
+    @tool
+    async def handle_task_release(
+        task_id: PositiveId,
+        negotiation_id: PositiveId,
+        action: ReleaseAction,
+        runtime: ToolRuntime[AgentRuntimeContext],
+        rejection_reason: str | None = None,
+    ) -> Command:
+        """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
+        result = await call(
+            handle_negotiation.asyncio_detailed,
+            runtime.context,
+            task_id=task_id,
+            negotiation_id=negotiation_id,
+            body=HandleNegotiationRequest(
+                action=action, rejection_reason=rejection_reason or UNSET
+            ),
+        )
+        return tool_result(runtime, project(result, "id", "taskId", "status", "handledAt"))
+
+    @tool
     async def request_task_release(
         task_id: PositiveId,
         reason: str,
@@ -301,7 +417,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         """审批后发起履约争议或补充文字举证。"""
         if mode == DisputeMode.OPEN:
             if task_id is None:
-                raise limit_error("发起争议须指定任务")
+                raise invalid("发起争议须指定任务")
             result = await call(
                 open_with_images.asyncio_detailed,
                 runtime.context,
@@ -311,7 +427,7 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
             data = project(result, "id", "taskId", "status")
         else:
             if dispute_id is None:
-                raise limit_error("补证须指定争议编号")
+                raise invalid("补证须指定争议编号")
             await call(
                 evidence.asyncio_detailed,
                 runtime.context,
@@ -344,15 +460,17 @@ def fulfillment_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, 
         list_task_deadline_changes,
         submit_completion_proof,
         handle_completion_proof,
+        extend_task_deadline,
+        handle_task_release,
         request_task_release,
         manage_task_dispute,
         submit_fulfillment_review,
     ], {
         "submit_completion_proof": confirm("提交完成凭证", "提交后由发布者确认或驳回。"),
         "handle_completion_proof": prepare_handle,
-        "request_task_release": confirm(
-            "申请解除任务", "对方同意后才解除任务，等待答复期间仍需按时交付。"
-        ),
+        "extend_task_deadline": prepare_extension,
+        "request_task_release": prepare_release,
+        "handle_task_release": prepare_release,
         "manage_task_dispute": prepare_dispute,
         "submit_fulfillment_review": confirm("提交履约评价", "评价提交后公开，无法修改或删除。"),
     }

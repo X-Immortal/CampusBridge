@@ -1,3 +1,4 @@
+from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from pydantic import AwareDatetime
@@ -23,6 +24,10 @@ from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraf
 from campusbridge_agent.schemas import ApiInput
 
 
+def business_time(value: datetime) -> datetime:
+    return value.astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None, microsecond=0)
+
+
 class DraftFields(ApiInput):
     category: Category | None = None
     matching_mode: MatchingMode | None = None
@@ -46,9 +51,7 @@ class DraftFields(ApiInput):
             ("deliveryDeadline", self.delivery_deadline),
         ):
             if time:
-                data[key] = (
-                    time.astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None).isoformat()
-                )
+                data[key] = business_time(time).isoformat()
         return data
 
 
