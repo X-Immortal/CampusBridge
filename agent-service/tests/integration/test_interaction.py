@@ -161,7 +161,7 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             await asyncio.wait_for(stopped.wait(), timeout=10)
             _, events = await asyncio.wait_for(running, timeout=10)
             assert events[-1]["code"] == "RUN_CANCELLED", json.dumps(events)
-            assert not app.state.active_threads
+            assert not app.state.services.active_threads
             _, restarted = await run(client, thread, "接着查看", runId="run_after_cancel")
             assert restarted[-1]["outcome"]["type"] == "success", restarted
         finally:
@@ -183,7 +183,7 @@ async def test_create_thread_from_existing_draft_stores_reference(settings):
         assert snapshot["activeDraftId"] == 42
         assert snapshot["timeline"] == []
         assert "activeDraft" not in snapshot and "stateVersion" not in snapshot
-        state = await app.state.graph.aget_state({"configurable": {"thread_id": thread}})
+        state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         assert state.values["active_draft_id"] == 42 and "继续编辑" not in str(state.values)
 
 
@@ -209,14 +209,14 @@ async def test_six_live_streams_can_run_on_independent_threads(settings):
         calls = [asyncio.create_task(run(client, thread, "查询")) for thread in threads]
         try:
             await asyncio.wait_for(ready.wait(), 10)
-            assert app.state.active_threads == {(101, thread) for thread in threads}
+            assert app.state.services.active_threads == {(101, thread) for thread in threads}
             conflict = await client.delete(f"{PREFIX}/threads/{threads[0]}", headers=auth_headers())
             assert conflict.status_code == 409 and conflict.json()["code"] == "RUN_ALREADY_ACTIVE"
         finally:
             release.set()
             results = await asyncio.gather(*calls)
         assert all(events[-1]["outcome"]["type"] == "success" for _, events in results)
-        assert not app.state.active_threads
+        assert not app.state.services.active_threads
 
 
 async def test_timeline_paginates_messages_and_latest_surface_in_original_position(settings):
@@ -290,23 +290,25 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         rejected, _ = await run(client, thread)
-        assert rejected.status_code == 400 and not app.state.active_threads
+        assert rejected.status_code == 400 and not app.state.services.active_threads
         with monkeypatch.context() as patch:
             patch.setattr(RunStreamResponse, "stream_response", fail_start)
             rejected, _ = await run(client, thread, "查看")
-            assert rejected.status_code == 500 and not app.state.active_threads
+            assert rejected.status_code == 500 and not app.state.services.active_threads
         with monkeypatch.context() as patch:
             patch.setattr(CampusUiAgent, "events", fail)
             _, failed = await run(client, thread, "查看")
-            assert failed[-1]["code"] == "AGENT_RUN_FAILED" and not app.state.active_threads
-        original_get = app.state.threads.get
+            assert (
+                failed[-1]["code"] == "AGENT_RUN_FAILED" and not app.state.services.active_threads
+            )
+        original_get = app.state.services.threads.get
 
         async def locked_lookup(context):
-            assert (context.user_id, thread) in app.state.active_threads
+            assert (context.user_id, thread) in app.state.services.active_threads
             return await original_get(context)
 
         lookup = AsyncMock(side_effect=locked_lookup)
-        monkeypatch.setattr(app.state.threads, "get", lookup)
+        monkeypatch.setattr(app.state.services.threads, "get", lookup)
         _, resumed = await run(client, thread, "继续")
         assert resumed[-1]["outcome"]["type"] == "success"
         lookup.assert_awaited_once()
@@ -418,7 +420,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         )
         assert action_and_resume.status_code == 400
         assert action_and_resume.json()["code"] == "VALIDATION_FAILED"
-        assert not app.state.active_threads
+        assert not app.state.services.active_threads
 
 
 async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_preview(settings):
@@ -488,7 +490,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
 
         _, answered = await run(client, thread, "送到南门")
         assert answered[-1]["outcome"]["type"] == "success", answered
-        assert not app.state.active_threads
+        assert not app.state.services.active_threads
 
 
 async def test_invalid_component_returns_a_tool_error_and_allows_correction(agent):

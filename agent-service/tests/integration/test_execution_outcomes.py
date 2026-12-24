@@ -26,7 +26,7 @@ def thread_context(thread=None):
 
 
 async def execution(app, thread, consent):
-    return await app.state.executions.get(
+    return await app.state.services.approvals.executions.get(
         thread_context(thread), consent[0]["payload"]["approvalId"]
     )
 
@@ -43,7 +43,7 @@ async def test_published_task_can_be_replayed_when_directory_update_fails(settin
         consent = approval(events)
         with monkeypatch.context() as patch:
             failure = AsyncMock(side_effect=SQLAlchemyError("directory update failed"))
-            patch.setattr(app.state.threads, "touch", failure)
+            patch.setattr(app.state.services.threads, "touch", failure)
             _, done = await run(client, thread, resume=consent)
             failure.assert_awaited_once()
         assert done[-1]["type"] == "RUN_FINISHED"
@@ -86,9 +86,9 @@ async def test_timeout_before_write_preserves_approval_without_uncertain_claim(s
 
 
 async def test_only_pending_executions_can_be_finished_or_released(app):
-    thread = await app.state.threads.create(thread_context(), None)
+    thread = await app.state.services.threads.create(thread_context(), None)
     context = thread_context(thread.thread_id)
-    executions = app.state.executions
+    executions = app.state.services.approvals.executions
     pending = {"approval_id": "consent", "action_name": "cancel_task", "param_digest": "test"}
     assert await executions.claim(context, pending)
     await executions.finish(context, pending, ExecutionStatus.SUCCEEDED, {"id": 69})
@@ -131,11 +131,13 @@ async def test_approval_rejects_changed_parameters_before_restoring_draft(settin
         model.enqueue(tool_call("publish_task", {}))
         _, events = await run(client, thread, "发布这份草稿")
         consent = approval(events)
-        snapshot = await app.state.graph.aget_state({"configurable": {"thread_id": thread}})
+        snapshot = await app.state.services.graph.aget_state(
+            {"configurable": {"thread_id": thread}}
+        )
         snapshot.values["pending_approval"]["locked_params"]["draftId"] = 101
         before = len(stub.calls)
         with monkeypatch.context() as patch:
-            patch.setattr(app.state.graph, "aget_state", AsyncMock(return_value=snapshot))
+            patch.setattr(app.state.services.graph, "aget_state", AsyncMock(return_value=snapshot))
             refused, _ = await run(client, thread, resume=consent)
         assert refused.status_code == 409
         assert refused.json()["code"] == "APPROVAL_STALE"

@@ -6,6 +6,7 @@ dependencies = [
     "ag-ui-langgraph>=0.1.0,<1",
     "ag-ui-protocol>=1.0.0,<2",
     "alembic>=1.15,<2",
+    "anyio>=4,<5",
     "attrs>=24,<27",
     "fastapi>=0.115,<1",
     "httpx>=0.28,<1",

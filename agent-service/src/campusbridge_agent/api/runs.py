@@ -5,7 +5,7 @@ from ag_ui.core import RunAgentInput
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import StreamingResponse
 
-from campusbridge_agent.api.dependencies import OwnedThread, Runtime
+from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services
 from campusbridge_agent.api.inputs import prepare_input
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.stream import RunStreamResponse, stream_events
@@ -30,24 +30,23 @@ class CancelResult(ApiModel):
     responses={200: {"content": {RunStreamResponse.media_type: {"schema": {"type": "string"}}}}},
 )
 async def run_stream(
-    request: Request, context: Runtime, thread: OwnedThread, body: RunAgentInput
+    request: Request, services: Services, context: Runtime, thread: OwnedThread, body: RunAgentInput
 ) -> StreamingResponse:
     if body.thread_id != thread.thread_id or not RUN_ID.fullmatch(body.run_id):
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "会话路径或运行标识无效")
-    state = request.app.state
-    if state.models.main_agent is None:
+    if services.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
     context = replace(context, run_id=body.run_id)
-    snapshot = await state.graph.aget_state(graph_config(thread.thread_id))
-    run = await prepare_input(state.approvals, body, context, snapshot)
-    return RunStreamResponse(stream_events(request, run))
+    snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
+    run = await prepare_input(services.approvals, body, context, snapshot)
+    return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
 
 
 @router.post("/{threadId}/runs/{runId}/cancel")
 async def cancel_run(
-    request: Request, context: Runtime, thread: OwnedThread, runId: str
+    request: Request, services: Services, context: Runtime, thread: OwnedThread, runId: str
 ) -> ApiResponse[CancelResult]:
-    task = request.app.state.runs.get((context.user_id, thread.thread_id, runId))
+    task = services.runs.get((context.user_id, thread.thread_id, runId))
     if not task or task.done():
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行中的会话不存在")
     task.cancel()

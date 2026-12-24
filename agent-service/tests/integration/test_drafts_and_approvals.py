@@ -195,7 +195,7 @@ async def test_write_failures_preserve_only_necessary_execution_claims(
         consent = approval(start)
         _, final = await run(client, thread, resume=consent)
         assert notice in str(final)
-        async with app.state.database.engine.connect() as connection:
+        async with app.state.services.database.engine.connect() as connection:
             actual = await connection.scalar(
                 select(write_executions.c.status).where(
                     write_executions.c.thread_id == thread,

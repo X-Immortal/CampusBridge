@@ -44,7 +44,7 @@ async def test_authenticated_session_directory_and_trace(app):
 
 
 async def test_framework_checkpoint_and_vector_store_roundtrip(app):
-    database = app.state.database
+    database = app.state.services.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
     checkpoint["channel_values"] = {"active_draft_id": 42}
@@ -63,7 +63,7 @@ async def test_framework_checkpoint_and_vector_store_roundtrip(app):
 
 
 async def test_approval_id_is_unique_for_owner_and_thread(app):
-    engine = app.state.database.engine
+    engine = app.state.services.database.engine
     thread_id = f"th_{uuid4().hex}"
     row = {
         "user_id": 101,
@@ -82,3 +82,22 @@ async def test_approval_id_is_unique_for_owner_and_thread(app):
             await connection.execute(
                 insert(write_executions).values(**row, execution_key="two-" + thread_id)
             )
+
+
+async def test_partial_startup_closes_the_business_client(settings, monkeypatch):
+    from campusbridge_agent import main
+    from campusbridge_agent.clients.business_api import BusinessApi
+
+    business = BusinessApi("http://business")
+    monkeypatch.setattr(main, "BusinessApi", lambda *args, **kwargs: business)
+
+    def fail_tracing(settings):
+        raise RuntimeError("tracing unavailable")
+
+    monkeypatch.setattr(main, "Tracing", fail_tracing)
+
+    app = main.create_app(settings)
+    with pytest.raises(RuntimeError, match="tracing unavailable"):
+        async with app.router.lifespan_context(app):
+            pytest.fail("startup should fail")
+    assert business.http.is_closed

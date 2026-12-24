@@ -37,7 +37,9 @@ class CampusPreferenceEmbeddings(HashEmbeddings):
 async def test_langmem_extraction_filters_before_write_and_keeps_declared_preference(settings):
     app = create_app(settings, embeddings=CampusPreferenceEmbeddings())
     async with app.router.lifespan_context(app):
-        await check_extraction_and_recall(app.state.database.store, app.state.database.index)
+        await check_extraction_and_recall(
+            app.state.services.database.store, app.state.services.database.index
+        )
 
 
 async def check_extraction_and_recall(store, index):
@@ -87,7 +89,7 @@ async def check_extraction_and_recall(store, index):
 
 
 async def test_memory_management_routes_are_bound_to_current_user(app):
-    store = app.state.database.store
+    store = app.state.services.database.store
     key = str(uuid4())
     await store.aput(user_namespace(901, "memories"), key, entry("常在图书馆附近接单"))
     async with http_client(app) as client:
@@ -160,7 +162,7 @@ async def test_model_window_keeps_full_checkpoint_and_recalls_once_per_run(setti
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
-        app.state.memories.recall = AsyncMock(return_value={"profile": "图书馆"})
+        app.state.services.memories.recall = AsyncMock(return_value={"profile": "图书馆"})
         thread = await create_thread(client)
         config = {"configurable": {"thread_id": thread}}
         early = [
@@ -171,7 +173,9 @@ async def test_model_window_keeps_full_checkpoint_and_recalls_once_per_run(setti
                 AIMessage(content=f"reply-{i}"),
             )
         ]
-        await app.state.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+        await app.state.services.graph.aupdate_state(
+            config, {"messages": early}, as_node="__start__"
+        )
         model.enqueue(
             tool_call("list_unread_notifications", {}, "notices"),
             tool_call("list_my_task_drafts", {}, "drafts"),
@@ -181,11 +185,11 @@ async def test_model_window_keeps_full_checkpoint_and_recalls_once_per_run(setti
         assert len(model.calls) == 3
         for call in model.calls:
             assert "history-0 " not in str(call) and "图书馆" in str(call)
-        saved = (await app.state.graph.aget_state(config)).values["messages"]
+        saved = (await app.state.services.graph.aget_state(config)).values["messages"]
         assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
-        assert app.state.memories.recall.await_count == 1
+        assert app.state.services.memories.recall.await_count == 1
         await run(client, thread, "再查一次")
-        assert app.state.memories.recall.await_count == 2
+        assert app.state.services.memories.recall.await_count == 2
 
 
 async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings):
@@ -214,7 +218,9 @@ async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings)
                 AIMessage(content=f"reply-{i}"),
             )
         ]
-        await app.state.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+        await app.state.services.graph.aupdate_state(
+            config, {"messages": early}, as_node="__start__"
+        )
 
         _, events = await run(client, thread, "继续跟进")
         assert events[-1]["outcome"]["type"] == "success"
@@ -225,7 +231,7 @@ async def test_rolling_summary_persists_cursor_and_keeps_full_timeline(settings)
         )
         assert "history-0 " not in str(first_call)
 
-        state = (await app.state.graph.aget_state(config)).values
+        state = (await app.state.services.graph.aget_state(config)).values
         assert state["context_summary"] == "历史摘要：用户此前讨论过东校区取件草稿"
         assert state["summary_until_message_id"] is not None
         assert [m.content for m in state["messages"][: len(early)]] == [m.content for m in early]
@@ -261,14 +267,14 @@ async def test_embedding_wait_does_not_block_profiles_or_resurrect_deleted_memor
 
     app = create_app(settings, embeddings=WaitingEmbeddings())
     async with app.router.lifespan_context(app), http_client(app) as client:
-        store = app.state.database.store
+        store = app.state.services.database.store
         key = str(uuid4())
         namespace = user_namespace(901, "memories")
         await store.aput(namespace, key, entry("偏好在食堂取件"), index=False)
         staged = MemoryStagingStore(store, namespace)
         staged.seen[key] = (await store.aget(namespace, key)).updated_at
         staged.changes[key] = entry("偏好在图书馆取件")
-        commit = asyncio.create_task(app.state.memories.commit_extraction(staged))
+        commit = asyncio.create_task(app.state.services.memories.commit_extraction(staged))
         try:
             async with asyncio.timeout(4):
                 await started.wait()

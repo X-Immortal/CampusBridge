@@ -1,5 +1,5 @@
 from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
+from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Literal
 
 import httpx2
@@ -8,6 +8,7 @@ from langchain_core.embeddings import Embeddings
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
+from campusbridge_agent.api.dependencies import AppServices, Services
 from campusbridge_agent.api.memories import router as memory_router
 from campusbridge_agent.api.responses import ApiResponse, ErrorResponse, install_responses, reply
 from campusbridge_agent.api.runs import router as runs_router
@@ -45,9 +46,9 @@ class HealthView(ApiModel):
 
 
 @router.get("/health", tags=["health"])
-async def health(request: Request) -> ApiResponse[HealthView]:
+async def health(request: Request, services: Services) -> ApiResponse[HealthView]:
     try:
-        async with request.app.state.database.pool.connection(timeout=3) as connection:
+        async with services.database.pool.connection(timeout=3) as connection:
             cursor = await connection.execute(
                 "SELECT extversion FROM pg_extension WHERE extname='vector'"
             )
@@ -57,8 +58,8 @@ async def health(request: Request) -> ApiResponse[HealthView]:
     if vector is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "PostgreSQL 缺少 vector 扩展")
     business_service = None
-    if request.app.state.settings.business_health_check:
-        business_service = await request.app.state.business.healthy()
+    if services.settings.business_health_check:
+        business_service = await services.business.healthy()
     return reply(
         request,
         HealthView(postgres=True, pgvector=True, business_service=business_service),
@@ -76,46 +77,47 @@ def create_app(
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved = settings or Settings()  # pyright: ignore[reportCallIssue]
         skills = SkillCatalog(resolved.skill_path())
-        app.state.settings = resolved
         registry = models or ModelRegistry.from_settings(resolved)
-        app.state.models = registry
-        async with open_database(resolved, embeddings or registry.embedding) as database:
+        async with AsyncExitStack() as resources:
+            database = await resources.enter_async_context(
+                open_database(resolved, embeddings or registry.embedding)
+            )
             business = BusinessApi(
                 str(resolved.business_api_base_url), transport=business_transport
             )
-            app.state.database = database
-            app.state.threads = Threads(database.engine)
-            app.state.business = business
+            resources.push_async_callback(business.close)
             tracing = Tracing(resolved)
+            resources.push_async_callback(tracing.close)
             memories = MemoryService(
                 database.store,
                 registry.memory_extraction,
                 index=database.index,
                 callbacks=tracing.callbacks,
             )
-            try:
-                app.state.tracing = tracing
-                app.state.memories = memories
-                executions = Executions(database.engine)
-                app.state.executions = executions
-                app.state.runs = {}
-                app.state.active_threads = set()
-                tools = ToolRegistry.build(business)
-                app.state.graph = build_agent(
-                    database,
-                    registry,
-                    tools,
-                    skills,
-                    [show_ui, update_ui, ask_user],
-                    executions,
-                    memories=memories,
-                )
-                app.state.approvals = ApprovalResolver(app.state.graph, executions, tools)
-                yield
-            finally:
-                await memories.close()
-                await tracing.close()
-                await business.close()
+            resources.push_async_callback(memories.close)
+            executions = Executions(database.engine)
+            tools = ToolRegistry.build(business)
+            graph = build_agent(
+                database,
+                registry,
+                tools,
+                skills,
+                [show_ui, update_ui, ask_user],
+                executions,
+                memories=memories,
+            )
+            app.state.services = AppServices(
+                settings=resolved,
+                models=registry,
+                database=database,
+                threads=Threads(database.engine),
+                business=business,
+                memories=memories,
+                tracing=tracing,
+                graph=graph,
+                approvals=ApprovalResolver(graph, executions, tools),
+            )
+            yield
 
     app = FastAPI(title="CampusBridge Agent Service", lifespan=lifespan)
     install_responses(app)
