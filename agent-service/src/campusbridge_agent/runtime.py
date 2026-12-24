@@ -12,6 +12,7 @@ from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
 class RunState:
     memory: dict[str, JsonValue] | None = None
     draft_write_uncertain: bool = False
+    authentication_required: bool = False
 
 
 @dataclass(frozen=True, slots=True)

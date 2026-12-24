@@ -21,6 +21,7 @@ from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     CampusBridgeAgentState,
+    InterruptReason,
 )
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
@@ -284,7 +285,11 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
     ) -> dict[str, Any]:
         return interrupt(
             {
-                "type": "authentication_required" if authentication else "connection_retry",
+                "type": (
+                    InterruptReason.AUTHENTICATION_REQUIRED
+                    if authentication
+                    else InterruptReason.CONNECTION_RETRY
+                ).lower(),
                 "message": "请刷新访问令牌后继续审批操作"
                 if authentication
                 else "未能连接校园服务，请重试",

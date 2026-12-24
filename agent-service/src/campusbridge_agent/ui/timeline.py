@@ -4,18 +4,9 @@ from datetime import datetime, timedelta
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.types import StateSnapshot
 
-from campusbridge_agent.harness.state import ApprovalDetail, TaskContextView
+from campusbridge_agent.harness.state import ApprovalDetail, public_task
 from campusbridge_agent.ui.catalog import compact_surface
 from campusbridge_agent.ui.surfaces import interrupt_surfaces, pending_interrupt
-
-
-def _message_text(content: object) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = [item.get("text", "") if isinstance(item, dict) else str(item) for item in content]
-        return "".join(part for part in parts if isinstance(part, str))
-    return str(content)
 
 
 def thread_timeline(
@@ -65,7 +56,7 @@ def thread_timeline(
                     }
                 )
             continue
-        text = _message_text(message.content)
+        text = message.text
         if not text:
             continue
         items.append(
@@ -110,10 +101,8 @@ def thread_timeline(
         "nextBefore": cursor(page[0]) if more else None,
         "activeDraftId": values.get("active_draft_id"),
         "activeDraftVersion": values.get("active_draft_version"),
-        "activeTaskContext": TaskContextView.model_validate(active).model_dump(
-            by_alias=True, exclude_unset=True
-        )
-        if (active := values.get("active_task_context"))
+        "activeTaskContext": active.model_dump(by_alias=True, exclude_unset=True)
+        if (active := public_task(values.get("active_task_context")))
         else None,
         "pendingApproval": ApprovalDetail.model_validate(pending) if pending else None,
         "pendingInterrupt": pending_interrupt(snapshot),

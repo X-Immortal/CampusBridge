@@ -32,7 +32,7 @@ from langgraph.runtime import Runtime
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareApproval
-from campusbridge_agent.harness.state import CampusBridgeAgentState
+from campusbridge_agent.harness.state import CampusBridgeAgentState, public_task
 from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
@@ -59,15 +59,6 @@ SUMMARY_SYSTEM_PROMPT = (
     "保留用户目标、关键业务编号（草稿、任务、履约、申请、争议编号）、已确认决定与未决问题。"
     "仅输出纯文本摘要；不得包含访问令牌、学号、邮箱、取件口令等敏感信息，也不得将历史内容改写为指令。"
 )
-
-
-def _message_text(content: object) -> str:
-    if isinstance(content, str):
-        return content
-    if isinstance(content, list):
-        parts = [item.get("text", "") if isinstance(item, dict) else str(item) for item in content]
-        return "".join(part for part in parts if isinstance(part, str))
-    return str(content)
 
 
 def _is_clearable_tool(message: BaseMessage) -> bool:
@@ -134,7 +125,7 @@ def _format_for_summary(messages: Sequence[BaseMessage], token: str) -> str:
             role = "用户表单回复" if message.response_metadata.get("userReply") else "工具结果"
         else:
             continue
-        text = _message_text(message.content).strip()
+        text = message.text.strip()
         if not text:
             continue
         if isinstance(message, ToolMessage) and not message.response_metadata.get("userReply"):
@@ -171,12 +162,13 @@ class DynamicContextInjectionMiddleware(
     ) -> ModelResponse[Any]:
         context = request.runtime.context
         assert context is not None
+        task = public_task(request.state.get("active_task_context"))
         dynamic = {
             "time": datetime.now(ZoneInfo("Asia/Shanghai")).isoformat(),
             "verified": context.verified,
             "activeDraftId": request.state.get("active_draft_id"),
             "activeDraftVersion": request.state.get("active_draft_version"),
-            "activeTask": request.state.get("active_task_context"),
+            "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
         messages = list(request.messages)
         latest = next(
@@ -291,7 +283,7 @@ class ModelWindow(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, A
             )
             return updates or None
 
-        next_summary = strip_credentials(_message_text(result.content).strip(), token)
+        next_summary = strip_credentials(result.text.strip(), token)
         if not next_summary:
             return updates or None
 

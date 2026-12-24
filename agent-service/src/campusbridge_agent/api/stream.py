@@ -2,32 +2,20 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing, suppress
-from dataclasses import dataclass
 
-from ag_ui.core import RunAgentInput, RunErrorEvent, RunFinishedEvent, RunStartedEvent
+from ag_ui.core import RunErrorEvent, RunFinishedEvent, RunFinishedSuccessOutcome, RunStartedEvent
 from ag_ui.encoder import EventEncoder
 from fastapi import Request
 from fastapi.responses import StreamingResponse
-from langgraph.types import StateSnapshot
 from langsmith import tracing_context
-from pydantic import JsonValue
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import Receive, Scope, Send
 
+from campusbridge_agent.api.inputs import PreparedRun
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 logger = logging.getLogger(__name__)
-
-
-@dataclass(frozen=True)
-class PreparedRun:
-    input: RunAgentInput
-    context: AgentRuntimeContext
-    snapshot: StateSnapshot
-    replay: dict[str, JsonValue] | None = None
-    internal_user_action: bool = False
 
 
 async def stream_events(request: Request, run: PreparedRun) -> AsyncGenerator[str]:
@@ -39,13 +27,11 @@ async def stream_events(request: Request, run: PreparedRun) -> AsyncGenerator[st
     if replay is not None:
         yield encoder.encode(RunStartedEvent(thread_id=input.thread_id, run_id=input.run_id))
         yield encoder.encode(
-            RunFinishedEvent.model_validate(
-                {
-                    "threadId": input.thread_id,
-                    "runId": input.run_id,
-                    "result": replay,
-                    "outcome": {"type": "success"},
-                }
+            RunFinishedEvent(
+                thread_id=input.thread_id,
+                run_id=input.run_id,
+                result=replay,
+                outcome=RunFinishedSuccessOutcome(),
             )
         )
         return

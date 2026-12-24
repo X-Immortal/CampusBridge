@@ -188,3 +188,33 @@ async def test_draft_connection_failure_is_not_an_uncertain_write(agent):
     _, events = await run(client, thread, "保存到草稿箱")
     assert "先核对" not in str(events)
     assert not stub.drafts
+
+
+async def test_approval_response_schema_matches_validation_and_current_id(agent):
+    from campusbridge_agent.harness.state import ApprovalReply
+
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("cancel_task", {"task_id": 69}))
+    _, events = await run(client, thread, "取消任务")
+    item = events[-1]["outcome"]["interrupts"][0]
+    schema = item["responseSchema"]
+    expected = ApprovalReply.model_json_schema()
+    expected["properties"]["approvalId"]["const"] = item["metadata"]["approvalId"]
+    assert schema == expected
+    assert schema["additionalProperties"] is False
+    consent = approval(events)
+    consent[0]["payload"]["decisions"][0]["taskId"] = 70
+    response, _ = await run(client, thread, resume=consent)
+    assert response.status_code == 400
+    await run(client, thread, resume=approval(events, decision="reject"))
+
+
+async def test_unapproved_call_reports_authentication_from_status(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["GET", "/tasks/69"] = httpx2.Response(401, json={"code": "INVALID_CREDENTIALS"})
+    model.enqueue(tool_call("get_task_detail", {"task_id": 69}))
+    _, events = await run(client, thread, "查看任务")
+    assert events[-1]["type"] == "RUN_ERROR"
+    assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"

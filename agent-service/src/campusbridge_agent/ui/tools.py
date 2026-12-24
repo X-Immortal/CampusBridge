@@ -7,6 +7,7 @@ from langchain_core.messages import ToolMessage
 from langgraph.types import Command, interrupt
 from pydantic import Field, JsonValue
 
+from campusbridge_agent.harness.state import InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.catalog import (
     Identifier,
@@ -90,7 +91,7 @@ async def ask_user(
     operations = surface_operations(surface_id, components, data_model)
     response = interrupt(
         {
-            "type": "ask_user",
+            "type": InterruptReason.ASK_USER.value,
             "message": prompt,
             "operations": operations,
             "selection": runtime.context.selection.model_dump(exclude_none=True),

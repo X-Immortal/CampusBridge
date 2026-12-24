@@ -88,6 +88,8 @@ async def _check_response(response: httpx2.Response) -> None:
     if not isinstance(code, str) or not ERROR_CODE.fullmatch(code):
         code = None
     context = _request_context.get()
+    if context and response.status_code == 401:
+        context.run.authentication_required = True
     logger.info(
         "Business API refused request trace_id=%s status=%s code=%s",
         context.trace_id if context else None,
