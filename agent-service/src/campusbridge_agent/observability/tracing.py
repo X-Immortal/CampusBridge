@@ -3,8 +3,10 @@ import hashlib
 import hmac
 import logging
 import re
+from typing import Any
 
 from langchain_core.callbacks import BaseCallbackHandler
+from langchain_core.messages import BaseMessage
 from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
 from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch
@@ -49,60 +51,81 @@ def mask_payload(*, data: object, **kwargs: object) -> str | None:
 
 
 class ScopedCallback(CallbackHandler):
-    def __init__(self, key, trace_id, metadata):
+    def __init__(self, key: str | None, trace_id: str, metadata: dict[str, str | None]) -> None:
         super().__init__(public_key=key, trace_context={"trace_id": trace_id})
         self.correlation = metadata
 
-    def on_chain_start(self, serialized, inputs, *, metadata=None, **kwargs):
-        return super().on_chain_start(
+    def on_chain_start(
+        self,
+        serialized: dict[str, Any] | None,
+        inputs: object,
+        *,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_chain_start(
             serialized,
             None,
             metadata=self.correlation,
             **kwargs,
         )
 
-    def on_chain_end(self, outputs, **kwargs):
-        return super().on_chain_end({}, **{**kwargs, "inputs": None})
+    def on_chain_end(self, outputs: dict[str, Any], **kwargs: Any) -> None:
+        super().on_chain_end({}, **{**kwargs, "inputs": None})
 
-    def on_chat_model_start(self, serialized, messages, *, metadata=None, **kwargs):
+    def on_chat_model_start(
+        self,
+        serialized: dict[str, Any] | None,
+        messages: list[list[BaseMessage]],
+        *,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
         safe_metadata = {
             key: value
             for key, value in (metadata or {}).items()
             if key in {"ls_provider", "ls_model_name", "ls_model_type"}
         }
-        return super().on_chat_model_start(
+        super().on_chat_model_start(
             serialized,
             [],
             metadata={**self.correlation, **safe_metadata},
             **kwargs,
         )
 
-    def on_tool_start(self, serialized, input_str, *, metadata=None, **kwargs):
-        return super().on_tool_start(
+    def on_tool_start(
+        self,
+        serialized: dict[str, Any] | None,
+        input_str: str,
+        *,
+        metadata: dict[str, Any] | None = None,
+        **kwargs: Any,
+    ) -> None:
+        super().on_tool_start(
             serialized,
             "",
             metadata=self.correlation,
             **{**kwargs, "inputs": None},
         )
 
-    def on_tool_end(self, output, **kwargs):
-        return super().on_tool_end(None, **{**kwargs, "inputs": None})
+    def on_tool_end(self, output: object, **kwargs: Any) -> None:
+        super().on_tool_end(None, **{**kwargs, "inputs": None})
 
-    def on_tool_error(self, error, **kwargs):
-        return super().on_tool_error(RuntimeError(type(error).__name__), **kwargs)
+    def on_tool_error(self, error: BaseException, **kwargs: Any) -> None:
+        super().on_tool_error(RuntimeError(type(error).__name__), **kwargs)
 
-    def on_chain_error(self, error, **kwargs):
-        return super().on_chain_error(RuntimeError(type(error).__name__), **kwargs)
+    def on_chain_error(self, error: BaseException, **kwargs: Any) -> None:
+        super().on_chain_error(RuntimeError(type(error).__name__), **kwargs)
 
-    def on_llm_error(self, error, **kwargs):
-        return super().on_llm_error(RuntimeError(type(error).__name__), **kwargs)
+    def on_llm_error(self, error: BaseException, **kwargs: Any) -> None:
+        super().on_llm_error(RuntimeError(type(error).__name__), **kwargs)
 
 
 class Tracing:
-    def __init__(self, settings: Settings):
+    def __init__(self, settings: Settings) -> None:
         self.key = settings.langfuse_public_key
         self.secret = settings.jwt_secret.get_secret_value().encode()
-        self.client = None
+        self.client: Langfuse | None = None
         if self.key and settings.langfuse_secret_key:
             logging.getLogger("langfuse").setLevel(logging.WARNING)
             self.client = Langfuse(
