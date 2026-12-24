@@ -8,7 +8,7 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 public record UpdateUserProfileRequest(
-        @NotBlank @Pattern(regexp = Nicknames.FORMAT) @Size(max = 20) String nickname,
+        @NotBlank @Pattern(regexp = Nicknames.FORMAT) @Size(min = 1, max = 20) String nickname,
         @Size(max = 500, message = "bio is too long") String bio,
         Campus campus,
         @Size(max = 100, message = "college is too long") String college,

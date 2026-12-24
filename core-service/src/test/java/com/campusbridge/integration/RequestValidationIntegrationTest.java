@@ -440,11 +440,13 @@ class RequestValidationIntegrationTest {
         verifyNoInteractions(profiles);
     }
 
-    @Test
-    void shortPasswordIsRejectedBeforeAccountService() throws Exception {
+    @ParameterizedTest
+    @ValueSource(strings = {"a1short", "12345678", "abcdefgh", "Pass 123", "Pass123中", "Pass123\n",
+            "Pass1234Pass1234Pass1234Pass1234!"})
+    void invalidNewPasswordIsRejectedBeforeAccountService(String password) throws Exception {
         mvc.perform(put("/account/password")
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content("{\"oldPassword\":\"before123\",\"newPassword\":\"12345\"}"))
+                        .content(json.writeValueAsString(Map.of("oldPassword", "before123", "newPassword", password))))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem("newPassword")));
         verifyNoInteractions(auth);

@@ -3,7 +3,7 @@ import { browserTest, image, me, result } from './fixture'
 
 for (const flow of ['注册', '重置密码', '修改密码']) {
   browserTest(`${flow}校验两次密码并仅提交对应凭据`, async page => {
-    const password = 'Campus2026'
+    const password = 'Camp!26~'
     const email = 'student@example.test'
     const register = flow === '注册'
     const editing = flow === '修改密码'
@@ -29,6 +29,13 @@ for (const flow of ['注册', '重置密码', '修改密码']) {
     }
     const fields = page.locator('input[autocomplete="new-password"]')
     const submit = page.getByRole('button', { name: action, exact: true })
+    for (const invalid of ['Campus密码1', 'Campus 1']) {
+      await fields.first().fill(invalid)
+      await fields.last().fill(invalid)
+      await submit.click()
+      await page.locator('.password-field .el-form-item__error').waitFor()
+      assert.equal(submitted, undefined)
+    }
     await fields.first().fill(password)
     await fields.last().fill('Different123')
     await submit.click()

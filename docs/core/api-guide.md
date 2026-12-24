@@ -1,10 +1,12 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.25 · **更新日期：** 2026-12-24
+**版本：** 1.26 · **更新日期：** 2026-12-24
 
 HTTP 路径均以 `/api/v1` 为前缀。本文说明目标调用约定，任务状态与裁决规则见 [SRS 第 6 节](srs.md#6-一对一任务)。联调时按对应服务版本导出的 [OpenAPI](../openapi.yaml) 核对实际路径、请求字段和响应类型。
 
 ## 登录、刷新与实名
+
+邮箱统一去除首尾空白并转为小写，最长 120 字符。验证码为 6 位数字字符串，保留前导零。注册、重置和修改密码时，新密码限 8～32 位 ASCII 可见字符（`!` 至 `~`），须含英文字母和数字。登录和改密时的原密码按原值提交。输入格式错误返回 `VALIDATION_FAILED`，可在原验证码或凭证有效期内修正后再提交。
 
 1. 向 `POST /auth/register/send-code` 提交 `email`，再向 `POST /auth/register/verify-code` 提交 `email` 和六位 `code`。验证成功即消耗验证码，返回的 `data.registrationToken` 仅保存在当前页面内存。5 分钟内向 `POST /auth/register/confirm` 提交同一 `email`、`registrationToken`、`password` 及可选的 `nickname`。收到 `INVALID_REGISTRATION_TOKEN` 时重新验证邮箱。注册成功返回用户编号，同时开立零余额积分账户。欢迎通知在事务提交后写入。原 `POST /auth/register` 仍接受 `email`、未使用的 `code`、`password` 及可选的 `nickname` 一次提交。
 2. 先调用 `GET /auth/csrf`，保存响应的 `XSRF-TOKEN` Cookie。向 `POST /auth/login` 提交邮箱与密码，同时发送该 Cookie 并把同一值放入 `X-XSRF-TOKEN` 请求头。登录和续期成功时，`data` 只含 `accessToken` 和 `expiresIn`（秒，值为 `900`）。设备刷新凭据存入 `HttpOnly; SameSite=Strict` 的 `CB-REFRESH` Cookie。默认同时为刷新和 CSRF Cookie 设置 `Secure`，可按[运行配置](development.md#运行配置)进行本地 HTTP 联调。同一浏览器再次登录时，服务端在完成账号复核和访问令牌签发后建立新会话，并撤销原刷新 Cookie 对应的会话。登录成功后先重新调用 `GET /auth/csrf`，再执行下一次认证写请求。

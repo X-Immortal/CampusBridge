@@ -18,6 +18,7 @@ import com.campusbridge.account.service.EmailCodes;
 import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.account.session.AccountDigest;
+import com.campusbridge.account.validation.EmailAddresses;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ContentBlockedException;
 import com.campusbridge.common.error.ErrorCode;
@@ -208,7 +209,7 @@ public class AuthServiceImpl implements AuthService {
         if (email == null || email.isBlank()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "请输入邮箱");
         }
-        return email.strip().toLowerCase(Locale.ROOT);
+        return EmailAddresses.normalize(email);
     }
 
     @Override

@@ -8299,8 +8299,9 @@ components:
       properties:
         newPassword:
           type: string
-          minLength: 1
-          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+          maxLength: 32
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$"
         oldPassword:
           type: string
           minLength: 1
@@ -8380,12 +8381,14 @@ components:
           minLength: 0
         newPassword:
           type: string
-          minLength: 1
-          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+          maxLength: 32
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$"
         resetToken:
           type: string
-          minLength: 1
-          pattern: "[A-Za-z0-9_-]{43}"
+          maxLength: 43
+          minLength: 43
+          pattern: "^[A-Za-z0-9_-]{43}$"
       required:
       - email
       - newPassword
@@ -8402,15 +8405,19 @@ components:
           type: string
           maxLength: 20
           minLength: 1
-          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
+          pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
+            u3000\\ufeff])(?![\\s\\S]*[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\\
+            u202f\\u205f\\u3000\\ufeff]$)[^\\x00-\\x1f\\x7f-\\x9f]+$"
         password:
           type: string
-          minLength: 1
-          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+          maxLength: 32
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$"
         registrationToken:
           type: string
-          minLength: 1
-          pattern: "[A-Za-z0-9_-]{43}"
+          maxLength: 43
+          minLength: 43
+          pattern: "^[A-Za-z0-9_-]{43}$"
       required:
       - email
       - password
@@ -8795,15 +8802,18 @@ components:
           type: string
           maxLength: 20
           minLength: 2
-          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
+          pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
+            u3000\\ufeff])(?![\\s\\S]*[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\\
+            u202f\\u205f\\u3000\\ufeff]$)[^\\x00-\\x1f\\x7f-\\x9f]+$"
         school:
           type: string
           maxLength: 100
           minLength: 0
         studentNumber:
           type: string
-          minLength: 1
-          pattern: "[0-9]{6,20}"
+          maxLength: 20
+          minLength: 6
+          pattern: "^[0-9]{6,20}$"
       required:
       - realName
       - school
@@ -9039,8 +9049,9 @@ components:
       properties:
         code:
           type: string
-          minLength: 1
-          pattern: "[0-9]{6}"
+          maxLength: 6
+          minLength: 6
+          pattern: "^[0-9]{6}$"
         email:
           type: string
           format: email
@@ -10418,8 +10429,9 @@ components:
       properties:
         code:
           type: string
-          minLength: 1
-          pattern: "[0-9]{6}"
+          maxLength: 6
+          minLength: 6
+          pattern: "^[0-9]{6}$"
         email:
           type: string
           format: email
@@ -10429,11 +10441,14 @@ components:
           type: string
           maxLength: 20
           minLength: 1
-          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
+          pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
+            u3000\\ufeff])(?![\\s\\S]*[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\\
+            u202f\\u205f\\u3000\\ufeff]$)[^\\x00-\\x1f\\x7f-\\x9f]+$"
         password:
           type: string
-          minLength: 1
-          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+          maxLength: 32
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$"
       required:
       - code
       - email
@@ -10678,8 +10693,9 @@ components:
       properties:
         code:
           type: string
-          minLength: 1
-          pattern: "[0-9]{6}"
+          maxLength: 6
+          minLength: 6
+          pattern: "^[0-9]{6}$"
         email:
           type: string
           format: email
@@ -10687,8 +10703,9 @@ components:
           minLength: 0
         newPassword:
           type: string
-          minLength: 1
-          pattern: "^(?=.*[a-zA-Z])(?=.*[0-9]).{8,32}$"
+          maxLength: 32
+          minLength: 8
+          pattern: "^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$"
       required:
       - code
       - email
@@ -11853,8 +11870,10 @@ components:
         nickname:
           type: string
           maxLength: 20
-          minLength: 0
-          pattern: "(?U)^(?!\\s)(?!.*\\s$)[^\\p{Cc}]+$"
+          minLength: 1
+          pattern: "^(?![\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\\
+            u3000\\ufeff])(?![\\s\\S]*[\\s\\u00a0\\u1680\\u2000-\\u200a\\u2028\\u2029\\\
+            u202f\\u205f\\u3000\\ufeff]$)[^\\x00-\\x1f\\x7f-\\x9f]+$"
         skillTags:
           type: array
           items:

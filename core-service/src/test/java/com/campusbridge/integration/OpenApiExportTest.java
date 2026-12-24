@@ -64,6 +64,7 @@ class OpenApiExportTest {
         assertTokenAuthContract(contract);
         assertRegistrationContract(contract);
         assertPasswordResetContract(contract);
+        assertAccountValidation(contract.at("/components/schemas"));
         assertCommunityAndAccountContract(contract);
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("submissions"));
@@ -173,7 +174,7 @@ class OpenApiExportTest {
         assertTrue(confirm.path("responses").has("422"));
         var schemas = contract.at("/components/schemas");
         var request = schemas.at("/ConfirmRegistrationRequest/properties");
-        assertEquals("[A-Za-z0-9_-]{43}", request.at("/registrationToken/pattern").asText());
+        assertEquals("^[A-Za-z0-9_-]{43}$", request.at("/registrationToken/pattern").asText());
         for (String field : List.of("email", "password", "nickname")) {
             assertEquals(schemas.at("/RegisterRequest/properties").path(field), request.path(field));
         }
@@ -189,11 +190,32 @@ class OpenApiExportTest {
         assertEquals("no-store", paths.path("/auth/password/verify-code")
                 .at("/post/responses/200/headers/Cache-Control/schema/enum/0").asText());
         var schemas = contract.at("/components/schemas");
-        assertEquals("[0-9]{6}", schemas.at("/EmailCodeRequest/properties/code/pattern").asText());
         var confirm = schemas.at("/ConfirmPasswordResetRequest/properties");
         assertEquals(120, confirm.at("/email/maxLength").asInt());
-        assertEquals("[A-Za-z0-9_-]{43}", confirm.at("/resetToken/pattern").asText());
+        assertEquals("^[A-Za-z0-9_-]{43}$", confirm.at("/resetToken/pattern").asText());
         assertEquals(schemas.at("/ResetPasswordRequest/properties/newPassword"), confirm.path("newPassword"));
+    }
+
+    private void assertAccountValidation(JsonNode schemas) {
+        var password = schemas.at("/RegisterRequest/properties/password");
+        assertEquals("^(?=.*[A-Za-z])(?=.*[0-9])[!-~]{8,32}$", password.path("pattern").asText());
+        assertEquals(8, password.path("minLength").asInt());
+        assertEquals(32, password.path("maxLength").asInt());
+        for (String type : List.of("ResetPasswordRequest", "ChangePasswordRequest")) {
+            assertEquals(password, schemas.path(type).at("/properties/newPassword"));
+        }
+        for (String type : List.of("LoginRequest", "TokenLoginRequest")) {
+            assertFalse(schemas.path(type).at("/properties/password").has("pattern"));
+        }
+        for (String type : List.of("RegisterRequest", "ResetPasswordRequest", "EmailCodeRequest")) {
+            assertEquals("^[0-9]{6}$", schemas.path(type).at("/properties/code/pattern").asText());
+        }
+        assertEquals("^[0-9]{6,20}$",
+                schemas.at("/CreateVerificationRequest/properties/studentNumber/pattern").asText());
+        var nickname = schemas.at("/RegisterRequest/properties/nickname/pattern").asText();
+        assertFalse(nickname.isBlank() || nickname.contains("(?U)"));
+        assertEquals(nickname, schemas.at("/UpdateUserProfileRequest/properties/nickname/pattern").asText());
+        assertEquals(nickname, schemas.at("/CreateVerificationRequest/properties/realName/pattern").asText());
     }
 
     private void assertCommunityAndAccountContract(JsonNode contract) {

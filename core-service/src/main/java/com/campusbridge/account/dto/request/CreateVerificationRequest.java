@@ -7,7 +7,7 @@ import jakarta.validation.constraints.Size;
 
 public record CreateVerificationRequest(
         @NotBlank @Size(min = 2, max = 20) @Pattern(regexp = Nicknames.FORMAT) String realName,
-        @NotBlank @Pattern(regexp = "[0-9]{6,20}") String studentNumber,
+        @NotBlank @Size(min = 6, max = 20) @Pattern(regexp = "^[0-9]{6,20}$") String studentNumber,
         @NotBlank @Size(max = 100) String school,
         @Size(max = 100) String department) {
 }

@@ -528,10 +528,26 @@ class AuthenticationFlowIntegrationTest {
     }
 
     @Test
+    void existingPasswordsStillWorkForBrowserAndTokenLogin() throws Exception {
+        String email = UUID.randomUUID() + "@example.test";
+        long owner = register(email);
+        String password = "原有 password1";
+        jdbc.update("UPDATE users SET password_hash=? WHERE id=?", passwords.encode(password), owner);
+        var csrf = csrfCookie();
+        mvc.perform(post("/auth/login").cookie(csrf).header("X-XSRF-TOKEN", csrf.getValue())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(json.writeValueAsString(Map.of("email", email, "password", password))))
+                .andExpect(status().isOk());
+        mvc.perform(tokenLogin(email, password)).andExpect(status().isOk());
+    }
+
+    @Test
     void registrationChecksTheEmailBeforeCreatingTheAccountAndAllowsNicknameCorrection() throws Exception {
         String email = UUID.randomUUID() + "@example.test";
         String code = captureCode(CodePurpose.REGISTER, 0, email);
         String wrong = code.equals("000000") ? "000001" : "000000";
+        registrationRequest("", Map.of("email", email, "code", code, "password", "a1" + "字".repeat(25)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         registrationRequest("/verify-code", Map.of("email", email, "code", wrong))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
         var verified = registrationRequest("/verify-code", Map.of("email", email.toUpperCase(java.util.Locale.ROOT),
@@ -548,7 +564,11 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("CONTENT_BLOCKED"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM users WHERE email=?", Integer.class, email)).isZero();
 
-        var body = Map.of("email", email, "registrationToken", token, "password", "passwordTest1");
+        registrationRequest("/confirm", Map.of("email", email, "registrationToken", token,
+                "password", "a1" + "字".repeat(25)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        String padded = "  " + email.toUpperCase(java.util.Locale.ROOT) + "  ";
+        var body = Map.of("email", padded, "registrationToken", token, "password", "passwordTest1");
         var created = registrationRequest("/confirm", body).andExpect(status().isCreated());
         long owner = json.readTree(created.andReturn().getResponse().getContentAsByteArray()).path("data").asLong();
         assertThat(jdbc.queryForObject("SELECT nickname FROM user_profiles WHERE user_id=?", String.class, owner))
@@ -609,6 +629,8 @@ class AuthenticationFlowIntegrationTest {
         var session = auth.login(email, "passwordTest1").credential();
         String code = captureCode(CodePurpose.RESET_PASSWORD, 0, email);
         String wrong = code.equals("000000") ? "000001" : "000000";
+        passwordRequest("reset", Map.of("email", email, "code", code, "newPassword", "a1" + "字".repeat(25)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         passwordRequest("verify-code", Map.of("email", email, "code", wrong))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_EMAIL_CODE"));
         var verified = passwordRequest("verify-code", Map.of("email", email.toUpperCase(java.util.Locale.ROOT),
@@ -628,7 +650,11 @@ class AuthenticationFlowIntegrationTest {
         passwordRequest("confirm", Map.of("email", other, "resetToken", token, "newPassword", "invalidReuse3"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_PASSWORD_RESET_TOKEN"));
         assertThat(auth.login(email, "passwordTest1")).isNotNull();
-        var confirm = Map.of("email", email, "resetToken", token, "newPassword", "newPassword2");
+        passwordRequest("confirm", Map.of("email", email, "resetToken", token,
+                "newPassword", "a1" + "字".repeat(25)))
+                .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
+        String padded = "  " + email.toUpperCase(java.util.Locale.ROOT) + "  ";
+        var confirm = Map.of("email", padded, "resetToken", token, "newPassword", "newPassword2");
         passwordRequest("confirm", confirm).andExpect(status().isOk());
         assertThat(sessions.active(owner, session.sid())).isFalse();
         passwordRequest("confirm", confirm).andExpect(status().isBadRequest())

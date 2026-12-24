@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useId, useTemplateRef } from 'vue'
 import { useFormItem } from 'element-plus'
-import { passwordConfirmation, passwordRules } from '@/constants/validation'
+import { passwordConfirmation, passwordHint, passwordRules } from '@/constants/validation'
 
 defineProps<{ label: '密码' | '新密码' }>()
 const password = defineModel<string>('password', { required: true })
@@ -29,7 +29,7 @@ defineExpose({ focus: () => input.value?.focus() })
         @input="form?.clearValidate(['password', 'confirmPassword'])" @blur="checkPasswordMatch"
       />
     </el-form-item>
-    <span :id="hint" class="password-help">8～32 位，含字母和数字</span>
+    <span :id="hint" class="password-help">{{ passwordHint }}</span>
   </div>
   <el-form-item :label="'确认' + label" prop="confirmPassword" :rules="confirmationRules">
     <el-input
@@ -48,7 +48,7 @@ defineExpose({ focus: () => input.value?.focus() })
   top: 0;
   right: 0;
   line-height: 22px;
-  font-size: var(--password-help-size, var(--font-size-sm));
+  font-size: min(var(--password-help-size, var(--font-size-sm)), 3.2vw);
 }
 .password-field:not(:focus-within) .password-help,
 .password-field .is-error + .password-help { visibility: hidden; }
