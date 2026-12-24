@@ -231,15 +231,17 @@ async def test_release_request_and_completion_approval(settings):
 
 async def test_untrusted_input_cannot_set_state_or_leak_credentials(settings):
     stub = BusinessStub()
-    stub.task.update(requesterId=202, routeHint="private-route-secret")
-
-    stub.routes[("GET", "/users/202/profile")] = {
-        "userId": 202,
-        "nickname": "公开昵称",
-        "email": "private@example.test",
-        "studentNumber": "88800001",
-    }
-    stub.routes[("GET", "/users/202/review-summary")] = {"completedCount": 2}
+    stub.task.update(
+        requesterId=202,
+        requesterName="公开昵称",
+        routeHint="private-route-secret",
+        requesterReputation={
+            "userId": 202,
+            "completedCount": 2,
+            "email": "private@example.test",
+            "studentNumber": "88800001",
+        },
+    )
     model = ScriptedModel()
     model.enqueue(
         tool_call("get_task_detail", {"task_id": 69}, "task"),

@@ -52,7 +52,6 @@ from campusbridge_agent.tools.common import (
     require_verified,
     tool_result,
 )
-from campusbridge_agent.tools.overview import candidate_profile
 from campusbridge_agent.tools.tasks import CARD_FIELDS, terms_notice
 
 TASK_FIELDS = (
@@ -86,7 +85,17 @@ APPLICATION_FIELDS = (
 
 
 def task_projection(task: TaskDetailView) -> dict[str, Any]:
-    return {**project(task, *TASK_FIELDS), "routeHintAvailable": bool(task.route_hint)}
+    data = project(task, *TASK_FIELDS)
+    data["routeHintAvailable"] = bool(task.route_hint)
+    for key, reputation in (
+        ("requesterReputation", task.requester_reputation),
+        ("providerReputation", task.provider_reputation),
+    ):
+        if reputation:
+            data[key] = project(
+                reputation, "userId", "verified", "completedCount", "positiveRate", "reviewCount"
+            )
+    return data
 
 
 def task_reference(task: TaskDetailView) -> dict[str, Any]:
@@ -154,14 +163,7 @@ def matching_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pre
     ) -> Command:
         """查看任务需求、发布者和接单者、招募与履约状态。"""
         task = await load_task(business, runtime.context, task_id)
-        data = task_projection(task)
-        for user_id, role in (
-            (task.requester_id, "requesterProfile"),
-            (task.provider_id, "providerProfile"),
-        ):
-            if user_id:
-                data[role] = await candidate_profile(business, runtime.context, user_id)
-        return tool_result(runtime, data, active_task_context=task_reference(task))
+        return tool_result(runtime, task_projection(task), active_task_context=task_reference(task))
 
     @tool
     async def list_my_tasks(

@@ -10,7 +10,6 @@ from campusbridge_agent.clients.business_api import BusinessApi, or_else, requir
 from campusbridge_agent.clients.generated.api.notifications import list_1 as list_notifications
 from campusbridge_agent.clients.generated.api.notifications import unread_count
 from campusbridge_agent.clients.generated.api.public_reviews import list_ as public_reviews
-from campusbridge_agent.clients.generated.api.public_reviews import summary
 from campusbridge_agent.clients.generated.api.reviews import list_reviews
 from campusbridge_agent.clients.generated.api.tasks import pending_task_count, task_overview
 from campusbridge_agent.clients.generated.api.users import get_user_homepage, search_users
@@ -50,21 +49,6 @@ REPUTATION_FIELDS = (
 )
 
 
-async def candidate_profile(
-    business: BusinessApi, context: AgentRuntimeContext, user_id: int
-) -> dict[str, Any]:
-    profile, reputation = await asyncio.gather(
-        business.call(
-            context, get_user_homepage.asyncio_detailed(client=business.client, user_id=user_id)
-        ),
-        business.call(context, summary.asyncio_detailed(client=business.client, user_id=user_id)),
-    )
-    return {
-        **project(profile, *PUBLIC_PROFILE_FIELDS),
-        "reviewSummary": project(reputation, *REPUTATION_FIELDS),
-    }
-
-
 def overview_tools(business: BusinessApi) -> list[BaseTool]:
     @tool
     async def get_user_public_profile(
@@ -72,7 +56,10 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
     ) -> dict[str, Any]:
         """读取指定用户的公开资料、合作记录、关注状态和最近五条公开评价。"""
         profile, reviews = await asyncio.gather(
-            candidate_profile(business, runtime.context, user_id),
+            business.call(
+                runtime.context,
+                get_user_homepage.asyncio_detailed(client=business.client, user_id=user_id),
+            ),
             business.call(
                 runtime.context,
                 public_reviews.asyncio_detailed(client=business.client, user_id=user_id, size=5),
@@ -80,7 +67,8 @@ def overview_tools(business: BusinessApi) -> list[BaseTool]:
         )
         return clipped(
             {
-                **profile,
+                **project(profile, *PUBLIC_PROFILE_FIELDS),
+                "reviewSummary": project(profile.review_summary, *REPUTATION_FIELDS),
                 "recentReviews": [
                     project(item, *PUBLIC_REVIEW_FIELDS) for item in or_else(reviews.items, [])[:5]
                 ],

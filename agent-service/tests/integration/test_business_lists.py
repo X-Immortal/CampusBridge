@@ -140,3 +140,50 @@ async def test_dense_task_pages_retain_every_result(settings):
             assert result["hasMore"] == (page == 1)
             seen.extend(item["id"] for item in result["items"])
         assert seen == list(range(1, 21))
+
+
+async def test_task_detail_reads_both_reputations_without_profile_requests(agent):
+    client, model, stub = agent
+    stub.task.update(
+        status="IN_PROGRESS",
+        requesterName="同学甲",
+        providerId=202,
+        providerName="同学乙",
+        requesterReputation={
+            "userId": 101,
+            "verified": True,
+            "completedCount": 5,
+            "internalNote": "private",
+        },
+        providerReputation={"userId": 202, "positiveRate": 0.8, "reviewCount": 10},
+    )
+    thread = await create_thread(client)
+    model.enqueue(tool_call("get_task_detail", {"task_id": 69}))
+    _, events = await run(client, thread, "看任务和双方的合作记录")
+    assert [c[1] for c in stub.calls] == ["/tasks/69"]
+    result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert result["requesterReputation"] == {"userId": 101, "verified": True, "completedCount": 5}
+    assert result["providerReputation"] == stub.task["providerReputation"]
+
+
+async def test_profile_reuses_homepage_summary_and_fetches_only_recent_reviews(agent):
+    client, model, stub = agent
+    summary = {"providerCompletedCount": 10, "requesterReviewCount": 7}
+    stub.routes["GET", "/users/202/profile"] = {
+        "userId": 202,
+        "nickname": "同学乙",
+        "reviewSummary": {**summary, "internalNote": "private"},
+    }
+    stub.routes["GET", "/users/202/reviews"] = {
+        "items": [{"id": 8, "rating": 5, "comment": "准时"}],
+        "page": 1,
+        "total": 1,
+        "size": 5,
+    }
+    thread = await create_thread(client)
+    model.enqueue(tool_call("get_user_public_profile", {"user_id": 202}))
+    _, events = await run(client, thread, "看看这位同学的评价")
+    assert sorted(c[1] for c in stub.calls) == ["/users/202/profile", "/users/202/reviews"]
+    result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert result["reviewSummary"] == summary
+    assert result["recentReviews"][0]["comment"] == "准时"

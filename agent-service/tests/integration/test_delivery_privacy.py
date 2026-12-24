@@ -22,8 +22,6 @@ async def test_authorized_delivery_hint_is_only_reported_as_available(settings):
     }
     model = ScriptedModel()
     stub.task["routeHint"] = "发布者的测试取件口令"
-    stub.routes[("GET", "/users/101/profile")] = {"userId": 101, "nickname": "发单者"}
-    stub.routes[("GET", "/users/101/review-summary")] = {}
     model.enqueue(
         tool_call("get_task_detail", {"task_id": 69}, "task"),
         tool_call("get_fulfillment_detail", {"task_id": 70}, "fulfillment"),
