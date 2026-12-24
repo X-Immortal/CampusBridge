@@ -65,9 +65,9 @@ public class PointChannel implements PaymentChannel {
 
     public PointAccount change(PointAccount before, int delta, int frozenDelta, Type type, Long orderId,
                                PointBizType bizType, Long bizId, String remark) {
-        PointAccount after = new PointAccount(before.userId(), Math.addExact(before.balance(), delta),
-                Math.addExact(before.frozenBalance(), frozenDelta));
-        if (after.balance() < 0 || after.frozenBalance() < 0) {
+        long balance = (long) before.balance() + delta;
+        long frozen = (long) before.frozenBalance() + frozenDelta;
+        if (balance < 0 || frozen < 0) {
             String message = switch (type) {
                 case ESCROW_FREEZE -> "可用积分不足，请调低报酬金额";
                 case ESCROW_REFUND -> "暂时无法退款，请查看任务和积分明细";
@@ -75,6 +75,7 @@ public class PointChannel implements PaymentChannel {
             };
             throw new BusinessException(ErrorCode.INSUFFICIENT_POINTS, message);
         }
+        var after = new PointAccount(before.userId(), Math.toIntExact(balance), Math.toIntExact(frozen));
         var record = new PointTransaction();
         record.setUserId(after.userId());
         record.setPaymentOrderId(orderId);

@@ -256,6 +256,22 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     @Test
+    void insufficientFundsWithExistingEscrowRejectsTheLargestAmountWithoutChangingBalances() {
+        tasks.createTask(asVerified(owner), form());
+        var before = points.account(owner);
+        var request = new CreateTaskRequest(TaskCategory.ERRAND, null, "取书", "从图书馆取书", Campus.仙林, "一楼",
+                null, LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(2),
+                RewardType.ONLINE, null, "送到服务台", false, null, Integer.MAX_VALUE);
+        assertThatThrownBy(() -> tasks.createTask(asVerified(owner), request))
+                .isInstanceOfSatisfying(BusinessException.class,
+                        ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.INSUFFICIENT_POINTS));
+        assertThat(points.account(owner)).isEqualTo(before);
+        assertThat(count("SELECT COUNT(*) FROM tasks WHERE requester_id=?", owner)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isOne();
+        assertThat(count("SELECT COUNT(*) FROM point_transactions WHERE user_id=?", owner)).isOne();
+    }
+
+    @Test
     void fundsAndVerificationFailuresLeaveNoPublishedTask() {
         long unverified = user(false, false);
         assertThatThrownBy(() -> drafts.create(asCaller(unverified, UserRole.USER, false), draftForm()))
