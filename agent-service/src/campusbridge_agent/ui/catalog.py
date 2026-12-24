@@ -7,7 +7,7 @@ from typing import Annotated, Literal, Self
 
 from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
-from jsonpointer import set_pointer
+from jsonpointer import JsonPointerException, resolve_pointer, set_pointer
 from pydantic import (
     BaseModel,
     ConfigDict,
@@ -27,6 +27,8 @@ class CatalogId(StrEnum):
 
 CATALOG_ID = CatalogId.CAMPUS
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+IDENTIFIER = TypeAdapter(Identifier)
+CHILDREN = TypeAdapter(list[Identifier])
 POINTER = re.compile(r"^(?:/(?:[^~]|~[01])*)?$")
 PROPERTY_TYPES = {
     "integer": (int,),
@@ -50,10 +52,14 @@ def check_action(action: JsonValue) -> None:
             or set(event) - {"name", "context"}
         ):
             raise ValueError("Invalid A2UI event action")
-        TypeAdapter(Identifier).validate_python(event.get("name"))
+        IDENTIFIER.validate_python(event.get("name"))
     elif "functionCall" in action:
         function = action["functionCall"]
-        if not isinstance(function, dict) or function.get("call") not in CATALOG["functions"]:
+        if (
+            not isinstance(function, dict)
+            or not isinstance(function.get("call"), str)
+            or function["call"] not in CATALOG["functions"]
+        ):
             raise ValueError("Unknown local A2UI function")
         args = function.get("args", {})
         if not isinstance(args, dict):
@@ -85,11 +91,10 @@ class Component(BaseModel):
             or set(schema.get("required", [])) - props.keys()
         ):
             raise ValueError("Component properties do not match the CampusBridge catalog")
-        for key in ("child", "children"):
-            value = props.get(key)
-            if value is not None:
-                adapter = TypeAdapter(Identifier if key == "child" else list[Identifier])
-                adapter.validate_python(value)
+        if "child" in props:
+            IDENTIFIER.validate_python(props["child"])
+        if "children" in props:
+            CHILDREN.validate_python(props["children"])
         for name, value in props.items():
             if isinstance(value, dict) and "path" in value:
                 if (
@@ -98,19 +103,33 @@ class Component(BaseModel):
                     or not POINTER.fullmatch(value["path"])
                 ):
                     raise ValueError("Invalid data-model binding")
-            elif name in schema.get("types", {}) and value is not None:
-                if type(value) not in PROPERTY_TYPES[schema["types"][name]]:
-                    raise ValueError("Component property has the wrong type")
+            else:
+                self.check_value(name, value)
         if self.component == "Button":
             check_action(props["action"])
         return self
 
+    def check_value(self, name: str, value: JsonValue) -> None:
+        schema = CATALOG["components"][self.component]
+        if value is None:
+            if name in schema.get("required", []):
+                raise ValueError("A required component property cannot be null")
+            return
+        kind = schema.get("types", {}).get(name)
+        if kind and type(value) not in PROPERTY_TYPES[kind]:
+            raise ValueError("Component property has the wrong type")
 
-class WireModel(ApiInput):
-    pass
+    def validate_bindings(self, data_model: dict[str, JsonValue]) -> None:
+        for name, value in (self.model_extra or {}).items():
+            if isinstance(value, dict) and "path" in value:
+                try:
+                    bound = resolve_pointer(data_model, value["path"])
+                except JsonPointerException as exc:
+                    raise ValueError("Unresolved data-model binding") from exc
+                self.check_value(name, bound)
 
 
-class SurfaceRef(WireModel):
+class SurfaceRef(ApiInput):
     surfaceId: Identifier
 
 
@@ -140,22 +159,22 @@ class DataUpdate(SurfaceRef):
         return self
 
 
-class Create(WireModel):
+class Create(ApiInput):
     version: Literal["v0.9"] = "v0.9"
     createSurface: Surface
 
 
-class Components(WireModel):
+class Components(ApiInput):
     version: Literal["v0.9"] = "v0.9"
     updateComponents: ComponentUpdate
 
 
-class Data(WireModel):
+class Data(ApiInput):
     version: Literal["v0.9"] = "v0.9"
     updateDataModel: DataUpdate
 
 
-class Delete(WireModel):
+class Delete(ApiInput):
     version: Literal["v0.9"] = "v0.9"
     deleteSurface: SurfaceRef
 
@@ -170,6 +189,7 @@ def surface_operations(surface_id: str, components: list[dict], data_model: dict
     )
     adjacency = {}
     for component in update.components:
+        component.validate_bindings(data_model)
         props = component.model_extra or {}
         adjacency[component.id] = [
             *props.get("children", []),
@@ -203,7 +223,9 @@ def surface_operations(surface_id: str, components: list[dict], data_model: dict
     ]
 
 
-def compact_surface(surface_id: str, operations: list[dict]) -> list[dict]:
+def compact_surface(
+    surface_id: str, operations: list[dict], *, replacement: list[dict] | None = None
+) -> list[dict]:
     """Materialize A2UI component and data updates as one complete surface."""
     data = {}
     components = []
@@ -212,12 +234,15 @@ def compact_surface(surface_id: str, operations: list[dict]) -> list[dict]:
             components = update["components"]
         elif update := operation.get("updateDataModel"):
             if update["path"]:
-                set_pointer(data, update["path"], update["value"])
+                try:
+                    set_pointer(data, update["path"], update["value"])
+                except (JsonPointerException, IndexError, KeyError, TypeError) as exc:
+                    raise ValueError("Invalid data-model update") from exc
             else:
                 data = deepcopy(update["value"])
     if not isinstance(data, dict):
         raise ValueError("Surface data model must be an object")
-    return surface_operations(surface_id, components, data)
+    return surface_operations(surface_id, components if replacement is None else replacement, data)
 
 
 def patch_operation(surface_id: str, path: str, value: JsonValue) -> dict:

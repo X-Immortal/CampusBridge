@@ -53,6 +53,8 @@ def test_catalog_accepts_native_fulfillment_navigation_and_rejects_obsolete_fiel
     check_action(
         {"functionCall": {"call": "navigateNative", "args": {"page": "fulfillmentDetail"}}}
     )
+    with pytest.raises(ValueError):
+        check_action({"functionCall": {"call": []}})
     for component in [
         {"component": "TaskDraftEditor", "draftId": 1, "missingFields": []},
         {
@@ -64,3 +66,30 @@ def test_catalog_accepts_native_fulfillment_navigation_and_rejects_obsolete_fiel
     ]:
         with pytest.raises(ValueError):
             surface_operations("form", [{"id": "root", **component}], {})
+
+
+@pytest.mark.parametrize(
+    ("component", "data"),
+    [
+        ({"component": "Column", "children": None}, {}),
+        ({"component": "TaskCard", "taskId": None, "title": "取件"}, {}),
+        ({"component": "TaskCard", "taskId": {"path": "/id"}, "title": "取件"}, {"id": "69"}),
+        ({"component": "TaskCard", "taskId": {"path": "/id"}, "title": "取件"}, {"id": False}),
+        ({"component": "TaskCard", "taskId": {"path": "/id"}, "title": "取件"}, {}),
+    ],
+)
+def test_invalid_properties_fail_before_rendering(component, data):
+    with pytest.raises(ValueError):
+        surface_operations("invalid", [{"id": "root", **component}], data)
+
+
+def test_surface_update_validates_bound_property_against_final_data():
+    from campusbridge_agent.ui.catalog import compact_surface, patch_operation
+
+    components = [
+        {"id": "root", "component": "TaskCard", "taskId": {"path": "/id"}, "title": "取件"}
+    ]
+    surface = surface_operations("cards", components, {"id": 69})
+    with pytest.raises(ValueError):
+        compact_surface("cards", [*surface, patch_operation("cards", "/id", "70")])
+    assert surface[-1]["updateDataModel"]["value"] == {"id": 69}

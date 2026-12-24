@@ -16,7 +16,7 @@ from campusbridge_agent.ui.catalog import (
 )
 
 
-def validate_agent_surface(surface_id: str, components: list[dict[str, Any]]) -> None:
+def validate_agent_surface(surface_id: str, components: list[dict[str, JsonValue]]) -> None:
     if surface_id.startswith("panel_"):
         raise ValueError("Surface identifier is reserved")
     if any(item.get("component") == "ApprovalConfirmPanel" for item in components):
@@ -36,8 +36,8 @@ def result(runtime: ToolRuntime[AgentRuntimeContext], content: str, **updates: A
 @tool
 async def show_ui(
     surface_id: Identifier,
-    components: list[dict[str, Any]],
-    data_model: dict[str, Any],
+    components: list[dict[str, JsonValue]],
+    data_model: dict[str, JsonValue],
     runtime: ToolRuntime[AgentRuntimeContext],
 ) -> Command:
     """展示白名单组件组成的非阻塞界面，组件树使用扁平邻接表与 root 节点。"""
@@ -65,17 +65,15 @@ async def update_ui(
     data_path: str,
     value: JsonValue,
     runtime: ToolRuntime[AgentRuntimeContext],
-    components: list[dict[str, Any]] | None = None,
+    components: list[dict[str, JsonValue]] | None = None,
 ) -> Command | str:
     """更新已有界面的 JSON Pointer 数据路径，可同时更新组件。"""
     validate_agent_surface(surface_id, components or [])
     existing = runtime.state.get("ui_surfaces", {}).get(surface_id)
     if not existing:
         return "找不到指定界面。"
-    changes = [patch_operation(surface_id, data_path, value)]
-    if components is not None:
-        changes.append(surface_operations(surface_id, components, {})[1])
-    snapshot = compact_surface(surface_id, [*existing, *changes])
+    change = patch_operation(surface_id, data_path, value)
+    snapshot = compact_surface(surface_id, [*existing, change], replacement=components)
     return result(runtime, "界面已更新", ui_surfaces={surface_id: snapshot})
 
 
@@ -83,8 +81,8 @@ async def update_ui(
 async def ask_user(
     surface_id: Identifier,
     prompt: Annotated[str, Field(min_length=1, max_length=500)],
-    components: list[dict[str, Any]],
-    data_model: dict[str, Any],
+    components: list[dict[str, JsonValue]],
+    data_model: dict[str, JsonValue],
     runtime: ToolRuntime[AgentRuntimeContext],
 ) -> Command:
     """在缺少关键信息时显示澄清表单并等待用户回答。"""

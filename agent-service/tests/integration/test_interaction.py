@@ -3,6 +3,7 @@ import json
 from contextlib import suppress
 from unittest.mock import AsyncMock
 
+from langchain_core.messages import ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -488,3 +489,30 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         _, answered = await run(client, thread, "送到南门")
         assert answered[-1]["outcome"]["type"] == "success", answered
         assert not app.state.active_threads
+
+
+async def test_invalid_component_returns_a_tool_error_and_allows_correction(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    args = {"surface_id": "form", "data_model": {}}
+    model.enqueue(
+        tool_call(
+            "show_ui",
+            {**args, "components": [{"id": "root", "component": "Column", "children": None}]},
+            "bad",
+        ),
+        tool_call(
+            "show_ui",
+            {**args, "components": [{"id": "root", "component": "Text", "text": "补充信息"}]},
+            "fixed",
+        ),
+    )
+    _, events = await run(client, thread, "补充信息")
+    assert any(
+        isinstance(message, ToolMessage)
+        and message.tool_call_id == "bad"
+        and message.status == "error"
+        for message in model.calls[-1]
+    )
+    assert events[-1]["outcome"]["type"] == "success"
+    assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
