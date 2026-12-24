@@ -89,12 +89,14 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 | --- | --- |
 | 静态检查和常规测试 | `(cd core-service && mvn checkstyle:check test)` |
 | 指定测试类，使用临时 MySQL 和 Redis | `bash core-service/test-mysql.sh -Dtest=TaskMatchingMySqlTest,TaskDisputeMySqlTest` |
-| 完整集成、并发及演示数据验证 | `bash core-service/test-mysql.sh` |
-| OpenAPI 契约核对 | `(cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)` |
+| 完整集成、并发、OpenAPI 契约、覆盖率及演示数据验证 | `bash core-service/test-mysql.sh` |
+| 单独核对 OpenAPI 契约 | `(cd core-service && mvn -B -ntp checkstyle:check -Dtest=OpenApiExportTest -DexportOpenApi=true test)` |
 
-`test-mysql.sh` 需要 Docker、OpenSSL、JDK 17 和 Maven。脚本启动独立的 MySQL、Redis 容器，执行 Flyway 迁移，退出时自动清理容器和数据。传入一个 Maven Surefire 的 `-Dtest` 参数时，只运行选中的测试。无参数时执行 `mvn -B -ntp clean verify`，随后连续两次导入演示数据并核对一致性。
+`test-mysql.sh` 需要 Docker、OpenSSL、JDK 17 和 Maven。脚本启动独立的 MySQL、Redis 容器，执行 Flyway 迁移，退出时自动清理容器和数据。传入一个 Maven Surefire 的 `-Dtest` 参数时，只运行选中的测试。无参数时执行 Maven 全量验证，启用 OpenAPI 契约核对和 JaCoCo 覆盖率统计，随后连续两次导入演示数据并核对一致性。
 
-OpenAPI 测试单独启用，核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && npm run gen:api && npm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
+本地打开 `core-service/target/site/jacoco/index.html` 查看覆盖率。CI 在运行摘要中展示行覆盖率和分支覆盖率，完整报告可从 `core-service-jacoco` 构件下载。
+
+OpenAPI 测试核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && npm run gen:api && npm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
 自行提供测试环境时，仅使用可重建的专用库。内容持久化测试会清空并重建专用库的表结构。
 

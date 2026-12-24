@@ -59,8 +59,30 @@ jobs:
           java-version: '17'
           cache: maven
           cache-dependency-path: core-service/pom.xml
-      - name: Check style, test with temporary MySQL and package
+      - name: Check style, OpenAPI and tests with MySQL and Redis
         run: bash core-service/test-mysql.sh
+      - name: Summarize core service coverage
+        working-directory: core-service/target/site/jacoco
+        run: |
+          python3 - <<'PY' >> "$GITHUB_STEP_SUMMARY"
+          import xml.etree.ElementTree as ET
+
+          report = ET.parse("jacoco.xml")
+          print("### Core service coverage")
+          print("| Metric | Covered | Total | Coverage |")
+          print("| --- | ---: | ---: | ---: |")
+          for metric in ("LINE", "BRANCH"):
+              counter = report.find(f"counter[@type='{metric}']")
+              covered = int(counter.get("covered"))
+              total = covered + int(counter.get("missed"))
+              print(f"| {metric.title()} | {covered} | {total} | {covered / total:.2%} |")
+          PY
+      - name: Upload JaCoCo report
+        uses: actions/upload-artifact@v7
+        with:
+          name: core-service-jacoco
+          path: core-service/target/site/jacoco/
+          if-no-files-found: error
 
   frontend:
     name: Frontend checks and build

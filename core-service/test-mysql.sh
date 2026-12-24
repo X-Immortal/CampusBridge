@@ -80,7 +80,8 @@ if (( $# == 1 )); then
     mvn -B -ntp "$1" test
     exit 0
 fi
-mvn -B -ntp clean verify
+jacoco=org.jacoco:jacoco-maven-plugin:0.8.12
+mvn -B -ntp -DexportOpenApi=true clean "$jacoco:prepare-agent" verify "$jacoco:report"
 
 # 启动测试已通过专用账号将生产迁移应用到独立演示库。使用同一账号连续导入和对账。
 mysql_demo() {
