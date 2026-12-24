@@ -1,0 +1,136 @@
+import assert from 'node:assert/strict'
+import type { Page, WebSocketRoute } from 'playwright'
+import { browserTest, button, formData, image, result } from './fixture'
+
+async function openThread(page: Page) {
+  await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
+  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
+  await page.goto('/workspace/messages/3')
+  const editor = page.getByLabel('私信消息')
+  await editor.waitFor()
+  return editor
+}
+
+browserTest('私信图片已发送但文字失败时只重试文字，支持换行和回车发送', async page => {
+  const photos: FormData[] = []
+  const texts: unknown[] = []
+  await page.route('**/api/v1/conversations/3/messages/image', async route => {
+    photos.push(await formData(route.request()))
+    return result(route, { id: 1, senderId: 2, conversationId: 3, type: 'IMAGE', imageUrl: '/api/v1/test-image' })
+  })
+  await page.route('**/api/v1/test-image', route => route.fulfill({ contentType: 'image/png', body: image }))
+  await page.route('**/api/v1/conversations/3/messages', route => {
+    texts.push(route.request().postDataJSON())
+    if (texts.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '文字发送失败' } })
+    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content: '已送达\n请查收' })
+  })
+  const editor = await openThread(page)
+  await page.locator('input[type=file]').setInputFiles({ name: 'chat.png', mimeType: 'image/png', buffer: image })
+  await editor.fill('已送达')
+  await editor.press('Shift+Enter')
+  await editor.pressSequentially('请查收')
+  await editor.press('Enter')
+  await page.getByText('文字发送失败').waitFor()
+  assert.equal(await editor.inputValue(), '已送达\n请查收')
+  assert.equal(await button(page, '移除图片').count(), 0)
+  await button(page, '发送').click()
+  await page.getByText('已送达 请查收', { exact: true }).waitFor()
+  assert.equal(await editor.inputValue(), '')
+  assert.equal(photos.length, 1)
+  const file = photos[0].get('file')
+  assert.ok(file instanceof File)
+  assert.deepEqual(Buffer.from(await file.arrayBuffer()), image)
+  assert.deepEqual(texts, [{ content: '已送达\n请查收' }, { content: '已送达\n请查收' }])
+})
+
+browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按编号去重排序', async page => {
+  const sockets: WebSocketRoute[] = []
+  const tickets: string[] = []
+  const cursors: string[] = []
+  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, type: 'TEXT', content: '私信编号' + id })
+  await page.route('**/api/v1/chat/ws-ticket', route => result(route, { ticket: 'ticket-' + (tickets.length + 1) }))
+  await page.routeWebSocket('**/ws/chat?*', socket => {
+    tickets.push(new URL(socket.url()).searchParams.get('ticket')!)
+    sockets.push(socket)
+    socket.onMessage(value => {
+      if (JSON.parse(String(value)).type === 'PRESENCE') {
+        socket.send(JSON.stringify({ type: 'PRESENCE', userId: 4, conversationId: 3, online: true }))
+      }
+    })
+  })
+  await page.route('**/api/v1/conversations/3/messages?*', route => {
+    const after = new URL(route.request().url()).searchParams.get('afterId')
+    if (!after) return result(route, { items: [message(10)], hasMore: false })
+    if (sockets.length < 2) return result(route, { items: [], hasMore: false })
+    cursors.push(after)
+    return result(route, after === '10' ? { items: [message(11)], hasMore: true }
+      : { items: [message(12)], hasMore: false })
+  })
+  const editor = await openThread(page)
+  await page.getByText('私信编号10').waitFor()
+  await editor.fill('还没发出')
+  await page.getByText('在线', { exact: true }).waitFor()
+  await sockets[0].close({ code: 1001 })
+  await page.getByText('私信编号12').waitFor()
+  assert.deepEqual(cursors.slice(0, 2), ['10', '11'])
+  assert.deepEqual(tickets, ['ticket-1', 'ticket-2'])
+  const send = (id: number) => sockets[1].send(JSON.stringify({ type: 'MESSAGE', conversationId: 3, messageId: id, message: message(id) }))
+  send(12)
+  send(13)
+  await page.getByText('私信编号13').waitFor()
+  assert.deepEqual(await page.getByText(/^私信编号/).allTextContents(), ['私信编号10', '私信编号11', '私信编号12', '私信编号13'])
+  assert.equal(await editor.inputValue(), '还没发出')
+})
+
+browserTest('全部私信标为已读后重新获取总数并禁用已读操作', async page => {
+  const writes: string[] = []
+  await page.route('**/api/v1/conversations/unread-count', route => result(route, { unreadCount: writes.length ? 0 : 2 }))
+  await page.route('**/api/v1/conversations/read-all', route => {
+    writes.push(route.request().method())
+    return result(route, null)
+  })
+  await page.goto('/workspace/messages')
+  const menu = button(page, '更多私信操作')
+  const read = page.getByRole('menuitem', { name: '全部私信标为已读' })
+  await menu.click()
+  await read.click()
+  await page.getByText('全部私信已标为已读').waitFor()
+  await menu.click()
+  assert.ok(await read.isDisabled())
+  assert.deepEqual(writes, ['POST'])
+})
+
+browserTest('通知流断开后重新订阅并刷新列表，新通知可单独标记和删除', async page => {
+  let connections = 0
+  const writes: string[] = []
+  await page.route('**/api/v1/notifications/stream', route => {
+    connections++
+    if (connections > 2) return route.fulfill({ status: 403 })
+    return route.fulfill({ contentType: 'text/event-stream', body: 'event: connected\ndata: ok\n\n' })
+  })
+  await page.route('**/api/v1/notifications/read-all', route => result(route, { updatedIds: [] }))
+  await page.route('**/api/v1/notifications?*', route => {
+    const items = connections >= 2 && !writes.includes('DELETE')
+      ? [{ id: 9, type: 'WELCOME', title: '重连后收到的通知', readAt: writes.length ? '2026-01-02T15:00:00' : undefined }]
+      : []
+    return result(route, { items, total: items.length })
+  })
+  await page.route('**/api/v1/notifications/9/read', route => {
+    writes.push(route.request().method())
+    return result(route, null)
+  })
+  await page.route('**/api/v1/notifications/9', route => {
+    writes.push(route.request().method())
+    return result(route, null)
+  })
+  await page.goto('/workspace/messages/notifications')
+  await page.getByText('还没有通知').waitFor()
+  const notice = button(page, '重连后收到的通知')
+  await notice.click()
+  await page.getByRole('button', { name: '重连后收到的通知', disabled: true }).waitFor()
+  await button(page, '更多操作').click()
+  await page.getByRole('menuitem', { name: '删除通知' }).click()
+  await button(page.getByRole('dialog'), '删除').click()
+  await page.getByText('还没有通知').waitFor()
+  assert.deepEqual(writes, ['POST', 'DELETE'])
+})
