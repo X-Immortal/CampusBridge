@@ -20,14 +20,13 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.SessionRevoked;
 import com.campusbridge.common.spi.EmailSender;
+import com.campusbridge.support.MySqlTestSupport;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.lettuce.core.RedisCommandTimeoutException;
 import jakarta.servlet.http.Cookie;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.Instant;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -40,19 +39,15 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.QueryTimeoutException;
 import org.springframework.data.redis.RedisConnectionFailureException;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.http.MediaType;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
@@ -60,9 +55,6 @@ import org.springframework.security.oauth2.jwt.JwtClaimsSet;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -72,6 +64,7 @@ import org.springframework.test.web.servlet.ResultActions;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -89,14 +82,11 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @RecordApplicationEvents
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = "[0-9]+")
-class AuthenticationFlowIntegrationTest {
-    @TempDir static Path uploads;
+class AuthenticationFlowIntegrationTest extends MySqlTestSupport {
     @Autowired private AuthService auth;
     @Autowired private JwtEncoder encoder;
     @Autowired private JwtDecoder decoder;
@@ -105,7 +95,6 @@ class AuthenticationFlowIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private ApplicationEvents events;
     @Autowired private ObjectMapper json;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private EmailCodes codes;
     @MockitoSpyBean private RefreshSessions sessions;
     @MockitoSpyBean private StringRedisTemplate redis;
@@ -117,19 +106,8 @@ class AuthenticationFlowIntegrationTest {
     @Autowired private AccountDisableExpiryTask expiry;
     @MockitoBean private EmailSender sender;
 
-    @DynamicPropertySource
-    static void stores(DynamicPropertyRegistry config) {
-        config.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        config.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        config.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        config.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-        config.add("campusbridge.files.root", () -> uploads.toString());
-        config.add("spring.data.redis.port", () -> System.getenv("CAMPUSBRIDGE_TEST_REDIS_PORT"));
-    }
-
     @Test
     void registrationLoginRefreshReplayAndAccountDisableUseRealStores() throws Exception {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
         String email = UUID.randomUUID() + "@example.test";
         AtomicReference<String> code = new AtomicReference<>();
         doAnswer(call -> {
@@ -414,8 +392,7 @@ class AuthenticationFlowIntegrationTest {
         assertThat(original.getClaimAsBoolean("verified")).isFalse();
         assertThat(original.getClaimAsString("role")).isEqualTo("USER");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
-        var image = new MockMultipartFile("file", "card.png", "image/png", Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII="));
+        var image = png("file", "card.png");
         long submission = verification.submitImage(owner, new CreateVerificationRequest("测试同学",
                 String.valueOf(System.nanoTime()).substring(0, 10), "演示学校", null), image).id();
         verification.review(owner, submission, true, null);
@@ -834,7 +811,7 @@ class AuthenticationFlowIntegrationTest {
         long student = register(email);
         String session = authorization(email);
         var request = new CreateVerificationRequest("测试同学", "12345678", "演示学校", null);
-        long first = verification.submitImage(student, request, testImage()).id();
+        long first = verification.submitImage(student, request, png("file", "card.png")).id();
         String route = "/verifications/current";
         mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
                 .andExpect(status().isOk())
@@ -842,7 +819,7 @@ class AuthenticationFlowIntegrationTest {
                 .andExpect(jsonPath("$.data.id").value(first));
         assertThat(verification.getMyLatest(student)).isNull();
 
-        long replacement = verification.submitImage(student, request, testImage()).id();
+        long replacement = verification.submitImage(student, request, png("file", "card.png")).id();
         mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CANCELLATION_NOT_ALLOWED"));
@@ -866,9 +843,7 @@ class AuthenticationFlowIntegrationTest {
         long admin = register(UUID.randomUUID() + "@example.test");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
         var req = new CreateVerificationRequest("测试同学", number, "演示学校", null);
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
-        var image = new MockMultipartFile("file", "card.png", "image/png", png);
+        var image = png("file", "card.png");
         long firstRow = verification.submitImage(first, req, image).id();
         long secondRow = verification.submitImage(second, req, image).id();
         assertThat(jdbc.queryForObject("SELECT student_number_cipher FROM campus_verifications WHERE id=?",
@@ -896,7 +871,7 @@ class AuthenticationFlowIntegrationTest {
         long second = register(UUID.randomUUID() + "@example.test");
         String firstSession = authorization(firstEmail);
         String route = "/users/" + second;
-        String avatar = profiles.updateAvatar(second, testImage());
+        String avatar = profiles.updateAvatar(second, png("file", "avatar.png"));
         mvc.perform(post("/users/" + first + "/follow").header("Authorization", firstSession))
                 .andExpect(status().isBadRequest());
 
@@ -1130,7 +1105,7 @@ class AuthenticationFlowIntegrationTest {
         jdbc.update("UPDATE user_profiles SET nickname = ? WHERE user_id = ?", keyword, student);
         String studentNumber = Long.toString(System.currentTimeMillis());
         long review = verification.submitImage(student, new CreateVerificationRequest(
-                "测试同学", studentNumber, keyword + "大学", keyword + "学院"), testImage()).id();
+                "测试同学", studentNumber, keyword + "大学", keyword + "学院"), png("file", "card.png")).id();
         verification.review(admin, review, false, "证明材料不清晰");
         String route = "/admin/verifications";
         for (String match : List.of(keyword, keyword + "大学", keyword + "学院")) {
@@ -1169,12 +1144,6 @@ class AuthenticationFlowIntegrationTest {
                 SELECT enabled = 1 AND disabled_until IS NULL AND disabled_reason IS NULL
                 FROM users WHERE id = ?
                 """, Boolean.class, userId)).isTrue();
-    }
-
-    private MockMultipartFile testImage() {
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
-        return new MockMultipartFile("file", "avatar.png", "image/png", png);
     }
 
     private boolean approve(long admin, long row) {

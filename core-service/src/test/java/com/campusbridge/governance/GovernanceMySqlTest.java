@@ -2,6 +2,7 @@ package com.campusbridge.governance;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
+import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -22,17 +23,15 @@ import com.campusbridge.governance.enums.Severity;
 import com.campusbridge.governance.enums.TicketStatus;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
-import com.campusbridge.integration.AuthenticatedSessionFixture;
-import com.campusbridge.integration.TestCaller;
+import com.campusbridge.support.MySqlTestSupport;
+import com.campusbridge.support.TestCaller;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.service.TaskService;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.nio.file.Path;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -44,19 +43,14 @@ import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
-import org.junit.jupiter.api.io.TempDir;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.assertj.core.api.Assertions.tuple;
@@ -67,19 +61,16 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @AutoConfigureMockMvc
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCaller {
-    @TempDir static Path uploads;
+class GovernanceMySqlTest extends MySqlTestSupport implements TestCaller {
+    @MockitoBean private RefreshSessions refreshSessions;
     @Autowired private ReportDecisionService reports;
     @Autowired private TaskService tasks;
     @Autowired private PostService posts;
     @Autowired private ObjectMapper json;
     @Autowired private ReviewTicketService tickets;
     @Autowired private ApplicationEventPublisher events;
-    @Autowired private JdbcTemplate db;
     @Autowired private FileService files;
     @Autowired private TransactionTemplate tx;
     @Autowired private MockMvc mvc;
@@ -88,28 +79,18 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     private long reporter;
     private long admin;
 
-    @DynamicPropertySource
-    static void stores(DynamicPropertyRegistry config) {
-        config.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        config.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        config.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        config.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-        config.add("campusbridge.files.root", () -> uploads.toString());
-    }
-
     @BeforeEach
     void users() {
-        assertThat(db.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        owner = user("Owner", UserRole.USER);
-        reporter = user("Reporter", UserRole.USER);
-        admin = user("Admin", UserRole.ADMIN);
+        owner = insertUserWithProfile("Owner", UserRole.USER);
+        reporter = insertUserWithProfile("Reporter", UserRole.USER);
+        admin = insertUserWithProfile("Admin", UserRole.ADMIN);
     }
 
     @Test
     void missingSnapshotFieldDoesNotHideOtherReportGroups() {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "违规资料", "核对昵称")).id();
-        db.update("UPDATE reports SET evidence_snapshot=JSON_OBJECT() WHERE id=?", id);
-        long other = user("Other", UserRole.USER);
+        jdbc.update("UPDATE reports SET evidence_snapshot=JSON_OBJECT() WHERE id=?", id);
+        long other = insertUserWithProfile("Other", UserRole.USER);
         reports.submit(reporter, new CreateReport(ReportTarget.USER, other, "违规资料", "核对昵称"));
 
         assertThat(reports.groups(ReportState.PENDING, ReportTarget.USER, 1, 100).items())
@@ -119,19 +100,17 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
 
     @Test
     void concurrentMergedDecisionsApplyOnePenaltyAndKeepOriginalImage() throws Exception {
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long image = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
-                new MockMultipartFile("file", "avatar.png", "image/png", png)).getId());
-        db.update("""
+                png("file", "avatar.png")).getId());
+        jdbc.update("""
                 UPDATE user_profiles SET avatar_file_id=?, campus='仙林', college='软件学院',
                     interest_tags=JSON_ARRAY('围棋'), skill_tags=JSON_ARRAY('数学') WHERE user_id=?
                 """, image, owner);
         var input = new CreateReport(ReportTarget.USER, owner, "违规资料", "核对头像");
-        long secondReporter = user("Reader", UserRole.USER);
+        long secondReporter = insertUserWithProfile("Reader", UserRole.USER);
         long first = reports.submit(reporter, input).id();
         long second = reports.submit(secondReporter, input).id();
-        db.update("UPDATE user_profiles SET avatar_file_id=NULL,nickname='Renamed',college=NULL WHERE user_id=?",
+        jdbc.update("UPDATE user_profiles SET avatar_file_id=NULL,nickname='Renamed',college=NULL WHERE user_id=?",
                 owner);
         assertThat(reports.get(first).getEvidenceSnapshot()).containsEntry("campus", "仙林")
                 .containsEntry("college", "软件学院").containsEntry("interestTags", List.of("围棋"))
@@ -149,16 +128,16 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("Owner"));
         assertThat(reports.visibleDecision(first, reporter).id()).isEqualTo(decision);
         assertThat(reports.decision(decision).getAccountDisabled()).isFalse();
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThatThrownBy(() -> reports.visibleDecision(first, secondReporter)).isInstanceOf(BusinessException.class);
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            var recipients = db.queryForList("SELECT receiver_id FROM notifications WHERE type='REPORT_RESOLVED'"
+            var recipients = jdbc.queryForList("SELECT receiver_id FROM notifications WHERE type='REPORT_RESOLVED'"
                     + " AND related_type='REPORT' AND related_id IN (?,?)", Long.class, first, second);
             assertThat(recipients).containsExactlyInAnyOrder(reporter, secondReporter, owner);
         });
         String url = "/admin/reports/" + first + "/images/";
         mvc.perform(get(url + image).header("Authorization", bearer(admin, UserRole.ADMIN)))
-                .andExpect(status().isOk()).andExpect(content().bytes(png));
+                .andExpect(status().isOk()).andExpect(content().bytes(png("file", "avatar.png").getBytes()));
         mvc.perform(get(url + image).header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isForbidden());
         mvc.perform(get(url + (image + 1)).header("Authorization", bearer(admin, UserRole.ADMIN)))
@@ -168,11 +147,11 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Test
     void messageReportPersistsAnImmutableConversationSnapshot() throws Exception {
         long conversation = conversationBetweenOwnerAndReporter();
-        db.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
+        jdbc.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
                 + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,?,'2026-01-01 08:10:00'),"
                 + " (?,?,'后一条','2026-01-01 08:11:00')",
                 conversation, reporter, conversation, owner, "原文\n第二行", conversation, reporter);
-        long message = db.queryForObject(
+        long message = jdbc.queryForObject(
                 "SELECT id FROM messages WHERE conversation_id=? AND sender_id=?", Long.class, conversation, owner);
 
         var request = new CreateReport(ReportTarget.MESSAGE, message, "不当私聊", "核对上下文");
@@ -184,12 +163,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         long report = json.readTree(response.getContentAsByteArray()).path("data").path("id").asLong();
         assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
 
-        db.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
+        jdbc.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
         mvc.perform(get("/reports").header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].evidenceFileIds").doesNotHaveJsonPath());
-        db.update("UPDATE reports SET evidence_snapshot=JSON_REMOVE(evidence_snapshot,'$.targetContent') WHERE id=?",
+        jdbc.update("UPDATE reports SET evidence_snapshot=JSON_REMOVE(evidence_snapshot,'$.targetContent') WHERE id=?",
                 report);
         assertThat(reports.mine(reporter, ReportState.PENDING, 1, 20).items()).singleElement()
                 .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("原文 第二行"));
@@ -215,8 +194,8 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         mvc.perform(get(base).header("Authorization", token))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.scope.reportCount").value(1))
                 .andExpect(jsonPath("$.data.scope.latestReportId").value(first));
-        db.update("UPDATE user_profiles SET nickname='Changed' WHERE user_id=?", owner);
-        long second = reports.submit(user("Another", UserRole.USER), body).id();
+        jdbc.update("UPDATE user_profiles SET nickname='Changed' WHERE user_id=?", owner);
+        long second = reports.submit(insertUserWithProfile("Another", UserRole.USER), body).id();
         for (String action : List.of("/dismiss", "/punish")) {
             String payload = action.equals("/dismiss") ? decisionBody(first, Map.of())
                     : decisionBody(first, Map.of("severity", "SEVERE", "disableAccount", true, "decisionNote", "违规"));
@@ -226,7 +205,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         }
         assertThat(reports.get(first).getStatus()).isEqualTo(ReportState.PENDING);
         assertThat(reports.get(second).getStatus()).isEqualTo(ReportState.PENDING);
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThat(reports.detail(first).scope()).isEqualTo(new ReportScope(2L, second));
         mvc.perform(post(base + "/dismiss").header("Authorization", token).contentType("application/json")
                         .content("""
@@ -266,7 +245,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(status().isOk());
         var result = reports.decision(reports.get(id).getModerationDecisionId());
         assertThat(result.getAccountDisabled()).isFalse();
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         String decisionPath = "/reports/" + id + "/decision";
         for (long viewer : List.of(reporter, owner)) {
             mvc.perform(get(decisionPath).header("Authorization", bearer(viewer, UserRole.USER)))
@@ -279,7 +258,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     .andExpect(jsonPath("$.data.creditDeducted").doesNotExist())
                     .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath());
         }
-        long stranger = user("Stranger", UserRole.USER);
+        long stranger = insertUserWithProfile("Stranger", UserRole.USER);
         mvc.perform(get(decisionPath).header("Authorization", bearer(stranger, UserRole.USER)))
                 .andExpect(status().isNotFound());
         mvc.perform(get("/admin/moderation-decisions/" + result.getId())
@@ -292,7 +271,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void taskReportRejectsRejectedAndOwnTasks() {
         for (String status : List.of("REJECTED", "OPEN")) {
             String title = UUID.randomUUID().toString();
-            db.update("""
+            jdbc.update("""
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
@@ -300,7 +279,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     NOW()+INTERVAL 1 DAY,
                     NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,?)
                 """, owner, title, status);
-            long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
+            long task = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
             var request = new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对");
             long actor = status.equals("REJECTED") ? admin : owner;
             assertThatThrownBy(() -> reports.submit(actor, request)).isInstanceOfSatisfying(BusinessException.class,
@@ -311,15 +290,13 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
 
     @Test
     void taskReportClosesPendingReviewAndRefundsEscrow() throws Exception {
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long avatar = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
-                new MockMultipartFile("file", "fixture.png", "image/png", png)).getId());
-        db.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                png("file", "fixture.png")).getId());
+        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
                         + "student_number_hash,school,evidence_file_id,status) VALUES"
                         + "(?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')",
                 owner, "fixture-" + owner, avatar);
-        db.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
+        jdbc.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
 
         var deadline = LocalDateTime.now().plusDays(2);
         String privateText = "取物要签到后走侧门，联系 student@example.test";
@@ -330,7 +307,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         long report = reports.submit(asCaller(admin, UserRole.ADMIN, false),
                 new CreateReport(ReportTarget.TASK, task, "违规任务", "请核对")).id();
 
-        long ticket = db.queryForObject(
+        long ticket = jdbc.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", Long.class, task);
         mvc.perform(get("/admin/content-reviews/" + ticket)
                         .header("Authorization", bearer(admin, UserRole.ADMIN)))
@@ -346,13 +323,13 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var decision = reports.punish(report, admin, new PunishReportRequest(
                 reports.detail(report).scope(), Severity.MODERATE, reason, false, null));
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
-        assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
+        assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo("CANCELLED");
-        assertThat(db.queryForObject("SELECT status FROM payment_orders WHERE biz_type='TASK_ESCROW' AND biz_id=?",
+        assertThat(jdbc.queryForObject("SELECT status FROM payment_orders WHERE biz_type='TASK_ESCROW' AND biz_id=?",
                 String.class, task)).isEqualTo("REFUNDED");
-        assertThat(db.queryForMap("SELECT balance, frozen_balance FROM point_accounts WHERE user_id=?", owner))
+        assertThat(jdbc.queryForMap("SELECT balance, frozen_balance FROM point_accounts WHERE user_id=?", owner))
                 .containsEntry("balance", 100).containsEntry("frozen_balance", 0);
-        assertThat(db.queryForObject("SELECT decision_note FROM moderation_decisions WHERE id=?",
+        assertThat(jdbc.queryForObject("SELECT decision_note FROM moderation_decisions WHERE id=?",
                 String.class, decision.getId())).isEqualTo(reason);
     }
 
@@ -375,7 +352,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(jsonPath("$.data.action").value("DISMISSED"))
                 .andExpect(jsonPath("$.data.decisionNote").value("举报未成立"))
                 .andExpect(jsonPath("$.data.creditDeducted").doesNotExist());
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.DISMISSED);
         assertThatThrownBy(() -> reports.visibleDecision(id, owner)).isInstanceOf(BusinessException.class);
     }
@@ -386,11 +363,11 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         long id = reports.submit(reporter, body).id();
         var result = reports.punish(id, admin, new PunishReportRequest(
                 reports.detail(id).scope(), Severity.SEVERE, "核实账号违规", true, 3));
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
-        assertThat(db.queryForObject("""
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
+        assertThat(jdbc.queryForObject("""
                 SELECT DATEDIFF(disabled_until, NOW()) FROM users WHERE id = ?
                 """, Integer.class, owner)).isEqualTo(3);
-        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(db.queryForObject("""
+        await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(jdbc.queryForObject("""
                 SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = 'ACCOUNT_DISABLED'
                 """, Integer.class, owner)).isOne());
     }
@@ -399,7 +376,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void severeReportAppliesFullPenaltyAndPersistsRequestedBanDuration() throws Exception {
         long id = reports.submit(reporter, new CreateReport(ReportTarget.USER, owner, "严重违规", "请核对")).id();
         String reason = "核实有严重违规";
-        LocalDateTime before = db.queryForObject("SELECT NOW()", LocalDateTime.class);
+        LocalDateTime before = jdbc.queryForObject("SELECT NOW()", LocalDateTime.class);
         mvc.perform(post("/admin/reports/" + id + "/punish")
                         .header("Authorization", bearer(admin, UserRole.ADMIN))
                         .contentType("application/json")
@@ -412,33 +389,33 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         var report = reports.get(id);
         assertThat(report.getStatus()).isEqualTo(ReportState.PUNISHED);
         assertThat(reports.decision(report.getModerationDecisionId()).getSeverity()).isEqualTo(Severity.SEVERE);
-        assertThat(db.queryForObject("SELECT disabled_reason FROM users WHERE id=?", String.class, owner))
+        assertThat(jdbc.queryForObject("SELECT disabled_reason FROM users WHERE id=?", String.class, owner))
                 .isEqualTo(reason);
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
-        LocalDateTime after = db.queryForObject("SELECT NOW()", LocalDateTime.class);
-        assertThat(db.queryForObject("SELECT disabled_until FROM users WHERE id=?", LocalDateTime.class, owner))
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isZero();
+        LocalDateTime after = jdbc.queryForObject("SELECT NOW()", LocalDateTime.class);
+        assertThat(jdbc.queryForObject("SELECT disabled_until FROM users WHERE id=?", LocalDateTime.class, owner))
                 .isBetween(before.plusDays(7), after.plusDays(7));
     }
 
     @Test
     void myReportsSummarizeAllTargetTypesFromStoredSnapshots() {
-        db.update("INSERT INTO posts(author_id,title,content) VALUES (?,'帖子标题','帖子正文')", owner);
-        long post = db.queryForObject("SELECT id FROM posts WHERE author_id=?", Long.class, owner);
+        jdbc.update("INSERT INTO posts(author_id,title,content) VALUES (?,'帖子标题','帖子正文')", owner);
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE author_id=?", Long.class, owner);
         String longReply = "回".repeat(85);
-        db.update("INSERT INTO replies(post_id,author_id,content) VALUES (?,?,?)", post, owner, longReply);
-        long reply = db.queryForObject("SELECT id FROM replies WHERE post_id=?", Long.class, post);
-        db.update("""
+        jdbc.update("INSERT INTO replies(post_id,author_id,content) VALUES (?,?,?)", post, owner, longReply);
+        long reply = jdbc.queryForObject("SELECT id FROM replies WHERE post_id=?", Long.class, post);
+        jdbc.update("""
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
                 VALUES ('ERRAND','DIRECT_ACCEPT','任务正文','仙林','地点',NOW()+INTERVAL 1 DAY,NOW()+INTERVAL 2 DAY,'FREE',
                     '送达',?,'任务标题','OPEN')
                 """, owner);
-        long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
+        long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
         long conversation = conversationBetweenOwnerAndReporter();
-        db.update("INSERT INTO messages(conversation_id,sender_id,content) VALUES (?,?,?)",
+        jdbc.update("INSERT INTO messages(conversation_id,sender_id,content) VALUES (?,?,?)",
                 conversation, owner, "第一行\n第二行");
-        long message = db.queryForObject("SELECT id FROM messages WHERE conversation_id=?", Long.class, conversation);
+        long message = jdbc.queryForObject("SELECT id FROM messages WHERE conversation_id=?", Long.class, conversation);
 
         for (var report : List.of(
                 new CreateReport(ReportTarget.POST, post, "举报", "请核对"),
@@ -452,9 +429,9 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         }
         assertThat(reports.mine(owner, null, 1, 20).items()).isEmpty();
 
-        db.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
-        db.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);
-        db.update("UPDATE user_profiles SET nickname='新昵称' WHERE user_id=?", owner);
+        jdbc.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
+        jdbc.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);
+        jdbc.update("UPDATE user_profiles SET nickname='新昵称' WHERE user_id=?", owner);
 
         assertThat(reports.mine(reporter, null, 1, 20).items())
                 .extracting(MyReport::targetType, MyReport::targetId, MyReport::targetSummary)
@@ -470,30 +447,30 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     void failedPenaltyRollsBackTheAccountDecisionAndReport() {
         var body = new CreateReport(ReportTarget.USER, owner, "违规", "请核实资料");
         long id = reports.submit(reporter, body).id();
-        db.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
+        jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
         var request = new PunishReportRequest(
                 reports.detail(id).scope(), Severity.SEVERE, "核实账号违规", true, null);
         assertThatThrownBy(() -> reports.punish(id, admin, request))
                 .isInstanceOf(BusinessException.class);
         assertThat(reports.get(id).getStatus()).isEqualTo(ReportState.PENDING);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM moderation_decisions WHERE target_type='USER'"
                 + " AND target_id=?", Integer.class, owner)).isZero();
-        assertThat(db.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
+        assertThat(jdbc.queryForObject("SELECT enabled FROM users WHERE id=?", Integer.class, owner)).isOne();
     }
 
     @Test
     void approvalWaitsForPostBeforeLockingTheTicketDuringDeletion() throws Exception {
         long post = posts.createPost(owner, new CreatePostRequest("课程提醒", "活动签到", List.of())).id();
-        long ticket = db.queryForObject(
+        long ticket = jdbc.queryForObject(
                 "SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
                 Long.class, post);
         var approval = tx.execute(status -> {
-            db.queryForObject("SELECT id FROM posts WHERE id=? FOR UPDATE", Long.class, post);
+            jdbc.queryForObject("SELECT id FROM posts WHERE id=? FOR UPDATE", Long.class, post);
             var pending = CompletableFuture.runAsync(() ->
                     assertThatThrownBy(() -> tickets.decide(ticket, admin, true, null))
                             .isInstanceOfSatisfying(BusinessException.class,
                                     ex -> assertThat(ex.getErrorCode()).isEqualTo(ErrorCode.RESOURCE_CONFLICT)));
-            await().atMost(Duration.ofSeconds(5)).until(() -> db.queryForObject("""
+            await().atMost(Duration.ofSeconds(5)).until(() -> jdbc.queryForObject("""
                     SELECT EXISTS(SELECT 1 FROM performance_schema.data_locks
                       WHERE OBJECT_SCHEMA=DATABASE() AND OBJECT_NAME='posts' AND INDEX_NAME='PRIMARY'
                         AND LOCK_DATA=? AND LOCK_STATUS='WAITING')
@@ -503,17 +480,18 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         });
         approval.get(5, TimeUnit.SECONDS);
         assertThat(tickets.get(ticket).getStatus()).isEqualTo(TicketStatus.CANCELLED);
-        assertThat(db.queryForObject("SELECT status FROM posts WHERE id=?", String.class, post)).isEqualTo("DELETED");
+        assertThat(jdbc.queryForObject("SELECT status FROM posts WHERE id=?", String.class, post)).isEqualTo("DELETED");
     }
 
     @Test
     void latestReviewExposesOnlyTheAuthorsCurrentDecision() throws Exception {
         String title = UUID.randomUUID().toString();
-        db.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'正文','PENDING_REVIEW')", owner, title);
-        long post = db.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
+        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'正文','PENDING_REVIEW')",
+                owner, title);
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
         tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
                 ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "审核内部原因")));
-        long id = db.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
+        long id = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' AND target_id=?",
                 Long.class, post);
         tickets.decide(id, admin, false, "请补充时间");
         String path = "/users/me/content-reviews/POST/" + post;
@@ -526,7 +504,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                 .andExpect(jsonPath("$.data.handlerId").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.hitReason").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.textSnapshot").doesNotHaveJsonPath());
-        db.update("UPDATE posts SET status='PENDING_REVIEW' WHERE id=?", post);
+        jdbc.update("UPDATE posts SET status='PENDING_REVIEW' WHERE id=?", post);
         tx.executeWithoutResult(s -> events.publishEvent(new ContentReviewRequested(
                 ContentTarget.POST, post, owner, Map.of("title", title), List.of(), "再次送审")));
         mvc.perform(get(path).header("Authorization", bearer(owner, UserRole.USER)))
@@ -537,10 +515,10 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Test
     void contentReviewNotificationsLinkToTheReviewedPostOrTaskAfterCommit() {
         String title = UUID.randomUUID().toString();
-        db.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'待审核正文','PENDING_REVIEW')",
+        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?,?,'待审核正文','PENDING_REVIEW')",
                 owner, title);
-        long post = db.queryForObject("SELECT id FROM posts WHERE author_id=? AND title=?", Long.class, owner, title);
-        db.update("""
+        long post = jdbc.queryForObject("SELECT id FROM posts WHERE author_id=? AND title=?", Long.class, owner, title);
+        jdbc.update("""
                 INSERT INTO tasks(category, matching_mode, description, campus, location, deadline,
                     delivery_deadline, reward_type,
                     completion_standard, requester_id, title, status)
@@ -549,7 +527,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     NOW()+INTERVAL 2 DAY,'FREE',
                         'Deliver',?,?,'PENDING_REVIEW')
                 """, owner, title);
-        long task = db.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class,
+        long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=? AND title=?", Long.class,
                 owner, title);
         tx.executeWithoutResult(s -> {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post, owner, Map.of("title", title),
@@ -560,13 +538,13 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         });
         for (var type : ContentTarget.values()) {
             long target = type == ContentTarget.POST ? post : task;
-            long ticket = db.queryForObject(
+            long ticket = jdbc.queryForObject(
                     "SELECT id FROM content_review_tickets WHERE target_type=? AND target_id=?",
                     Long.class, type.name(), target);
             tickets.decide(ticket, admin, true, null);
         }
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
-            var targets = db.queryForList("""
+            var targets = jdbc.queryForList("""
                     SELECT CONCAT(related_type,':',related_id) FROM notifications
                     WHERE receiver_id=? AND type='CONTENT_REVIEWED'
                     """, String.class, owner);
@@ -577,7 +555,7 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     @Test
     void reviewAndWithdrawalCommitOnlyOneBusinessTransition() throws Exception {
         String title = UUID.randomUUID().toString();
-        db.update("""
+        jdbc.update("""
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status)
@@ -585,12 +563,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
                     NOW()+INTERVAL 1 DAY,
                     NOW()+INTERVAL 2 DAY,'FREE','Deliver',?,?,'PENDING_REVIEW')
                 """, owner, title);
-        long task = db.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
+        long task = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
         var requested = new ContentReviewRequested(ContentTarget.TASK, task, owner,
                 Map.of("title", title, "termsVersion", 1),
                 List.of(), "签到");
         tx.executeWithoutResult(s -> events.publishEvent(requested));
-        long id = db.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?",
+        long id = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='TASK' AND target_id=?",
                 Long.class, task);
         assertThat(tickets.get(id).getTextSnapshot()).containsEntry("title", title);
         race(() -> tickets.decide(id, admin, true, null), () -> tx.execute(s -> {
@@ -600,14 +578,14 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
         }));
         var state = tickets.get(id).getStatus();
         assertThat(state).isIn(TicketStatus.APPROVED, TicketStatus.CANCELLED);
-        assertThat(db.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
+        assertThat(jdbc.queryForObject("SELECT status FROM tasks WHERE id=?", String.class, task))
                 .isEqualTo(state == TicketStatus.APPROVED ? "OPEN" : "CANCELLED");
     }
 
     private void change(long id, String state) {
         String values = state.equals("CANCELLED")
                 ? "cancelled_at=NOW(),cancellation_reason='REVIEW_WITHDRAWN'," : "";
-        if (db.update("UPDATE tasks SET " + values + "status=? WHERE id=? AND status='PENDING_REVIEW'",
+        if (jdbc.update("UPDATE tasks SET " + values + "status=? WHERE id=? AND status='PENDING_REVIEW'",
                 state, id) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
@@ -639,20 +617,12 @@ class GovernanceMySqlTest extends AuthenticatedSessionFixture implements TestCal
     }
 
     private long conversationBetweenOwnerAndReporter() {
-        db.update("INSERT INTO conversations(user_a_id,user_b_id) VALUES(?,?)", owner, reporter);
-        long conversation = db.queryForObject(
+        jdbc.update("INSERT INTO conversations(user_a_id,user_b_id) VALUES(?,?)", owner, reporter);
+        long conversation = jdbc.queryForObject(
                 "SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?", Long.class, owner, reporter);
-        db.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
+        jdbc.update("INSERT INTO conversation_participants(conversation_id,user_id) VALUES(?,?),(?,?)",
                 conversation, owner, conversation, reporter);
         return conversation;
-    }
-
-    private long user(String label, UserRole role) {
-        String email = UUID.randomUUID() + "@example.test";
-        db.update("INSERT INTO users(email,password_hash,role) VALUES(?,'unused',?)", email, role.name());
-        long id = db.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
-        db.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, label);
-        return id;
     }
 
     private String bearer(long id, UserRole role) {

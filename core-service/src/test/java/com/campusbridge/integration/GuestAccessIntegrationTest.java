@@ -25,6 +25,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.campusbridge.support.TestCaller.SESSION;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
+class GuestAccessIntegrationTest {
 
     private static final Long REQUESTER_ID = 100L;
     private static final Long TASK_ID = 10L;
@@ -159,5 +160,4 @@ class GuestAccessIntegrationTest extends AuthenticatedSessionFixture {
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
     }
-
 }

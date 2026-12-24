@@ -1,18 +1,20 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.common.spi.ReportTarget;
-import com.campusbridge.dashboard.enums.DashboardTodoType;
 import com.campusbridge.dashboard.dto.view.DashboardSummary;
 import com.campusbridge.dashboard.dto.view.DashboardTodo;
 import com.campusbridge.dashboard.dto.view.DashboardTrend;
 import com.campusbridge.dashboard.dto.view.ReportStatusCount;
 import com.campusbridge.dashboard.dto.view.ReportTargetCount;
 import com.campusbridge.dashboard.dto.view.TaskStatusCount;
-import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.dashboard.enums.DashboardTodoType;
 import com.campusbridge.dashboard.service.AdminDashboardService;
-import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.governance.enums.ReportState;
 import com.campusbridge.task.enums.TaskStatus;
+import java.time.LocalDateTime;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -25,9 +27,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
-import java.time.LocalDateTime;
-import java.util.List;
-
+import static com.campusbridge.support.TestCaller.SESSION;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,7 +37,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
 @DirtiesContext(classMode = DirtiesContext.ClassMode.AFTER_CLASS)
-class AdminDashboardControllerIntegrationTest extends AuthenticatedSessionFixture {
+class AdminDashboardControllerIntegrationTest {
 
     private static final Long ADMIN_ID = 99L;
 

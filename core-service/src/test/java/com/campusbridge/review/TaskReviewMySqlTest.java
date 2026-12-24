@@ -5,6 +5,7 @@ import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.dto.view.RatingSummary;
 import com.campusbridge.review.enums.RevieweeRole;
 import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.support.MySqlTestSupport;
 import java.time.Duration;
 import java.util.Set;
 import java.util.UUID;
@@ -12,11 +13,6 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -24,30 +20,18 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class TaskReviewMySqlTest {
+class TaskReviewMySqlTest extends MySqlTestSupport {
     @Autowired private ReviewService reviews;
-    @Autowired private JdbcTemplate jdbc;
     private long requester;
     private long provider;
     private long task;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void createTask() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        requester = user("发布同学");
-        provider = user("接单同学");
+        requester = insertUserWithProfile("发布同学");
+        provider = insertUserWithProfile("接单同学");
         jdbc.update("""
                 INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
@@ -58,14 +42,6 @@ class TaskReviewMySqlTest {
                 """,
                 requester, provider);
         task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, requester);
-    }
-
-    private long user(String nickname) {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'unused')", email);
-        long id = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, nickname);
-        return id;
     }
 
     @Test
@@ -118,7 +94,7 @@ class TaskReviewMySqlTest {
 
     @Test
     void batchCountsSeparateRolesAndIncludesUsersWithoutReviews() {
-        long unrated = user("尚无评价");
+        long unrated = insertUserWithProfile("尚无评价");
         reviews.createReview(provider, task, new CreateReviewRequest(5, "配合及时"));
         complete(provider, requester, 2);
         complete(provider, requester, 4);
@@ -164,7 +140,7 @@ class TaskReviewMySqlTest {
 
     @Test
     void unrelatedUsersCannotLeaveReviews() {
-        long outsider = user("第三人");
+        long outsider = insertUserWithProfile("第三人");
         var request = new CreateReviewRequest(5, "");
         assertThatThrownBy(() -> reviews.createReview(outsider, task, request)).isInstanceOf(BusinessException.class);
     }

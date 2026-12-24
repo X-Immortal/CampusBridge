@@ -1,4 +1,4 @@
-package com.campusbridge.integration;
+package com.campusbridge.support;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.UserPrincipal;
@@ -6,10 +6,12 @@ import org.junit.jupiter.api.AfterEach;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.context.SecurityContextHolder;
 
-/** Supplies the request identity when database tests call secured services directly. */
+/** Supplies the caller when a test bypasses the HTTP authentication filter. */
 public interface TestCaller {
+    String SESSION = "00000000-0000-4000-8000-000000000001";
+
     default long asCaller(long id, UserRole role, boolean verified) {
-        var caller = new UserPrincipal(id, "00000000-0000-4000-8000-000000000001", role, verified);
+        var caller = new UserPrincipal(id, SESSION, role, verified);
         var context = SecurityContextHolder.createEmptyContext();
         context.setAuthentication(UsernamePasswordAuthenticationToken.authenticated(caller, null,
                 caller.getAuthorities()));

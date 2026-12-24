@@ -2,11 +2,9 @@ package com.campusbridge.community;
 
 import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
-import com.campusbridge.integration.AuthenticatedSessionFixture;
-import com.campusbridge.integration.TestCaller;
+import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.ReportTarget;
@@ -24,11 +22,11 @@ import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.enums.TicketStatus;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
+import com.campusbridge.support.MySqlTestSupport;
+import com.campusbridge.support.TestCaller;
 import java.nio.charset.StandardCharsets;
-import java.util.Base64;
 import java.util.Collections;
 import java.util.List;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
@@ -36,20 +34,16 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.test.web.servlet.MockMvc;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.event.ApplicationEvents;
 import org.springframework.test.context.event.RecordApplicationEvents;
+import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -60,13 +54,11 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 @RecordApplicationEvents
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implements TestCaller {
+class CommunityVisibilityMySqlTest extends MySqlTestSupport implements TestCaller {
     @Autowired private PostService posts;
     @Autowired private ReplyService replies;
     @Autowired private InteractionService interactions;
@@ -75,7 +67,6 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     @Autowired private ReportDecisionService reports;
     @Autowired private ReplyReportHandler replyReport;
     @Autowired private ApplicationEvents events;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private SqlSessionTemplate sql;
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
@@ -83,26 +74,11 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     private long peer;
     private long admin;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void seed() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        owner = user("USER");
-        peer = user("USER");
-        admin = user("ADMIN");
-    }
-
-    private long user(String role) {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash,role) VALUES(?,'unused',?)", email, role);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+        owner = insertUser();
+        peer = insertUser();
+        admin = insertUser(UserRole.ADMIN);
     }
 
     @Test
@@ -427,9 +403,7 @@ class CommunityVisibilityMySqlTest extends AuthenticatedSessionFixture implement
     }
 
     private MockMultipartFile postImage() {
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
-        return new MockMultipartFile("files", "post.png", "image/png", png);
+        return png("files", "post.png");
     }
 
     private String bearer(long userId, UserRole role) {

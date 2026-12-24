@@ -1,4 +1,7 @@
 spring:
+  data:
+    redis:
+      port: ${CAMPUSBRIDGE_TEST_REDIS_PORT:6379}
   mail:
     host: ""
     username: ""
@@ -17,6 +20,8 @@ jwt:
   secret: test-secret-key-at-least-64-characters-for-hs256-please-do-not-use-prod
 
 campusbridge:
+  files:
+    root: ./target/test-uploads
   mail:
     channel: log
 

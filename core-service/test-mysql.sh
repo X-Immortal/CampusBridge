@@ -71,7 +71,7 @@ cd "$project_root/core-service"
 FLYWAY_URL="$CAMPUSBRIDGE_TEST_MYSQL_URL" FLYWAY_USER="$CAMPUSBRIDGE_TEST_MYSQL_USER" \
     FLYWAY_PASSWORD="$CAMPUSBRIDGE_TEST_MYSQL_PASSWORD" FLYWAY_CREATE_SCHEMAS=false \
     mvn -B -ntp flyway:migrate
-mvn -B -ntp clean checkstyle:check verify
+mvn -B -ntp clean verify
 
 # 启动测试已通过专用账号将生产迁移应用到独立演示库。使用同一账号连续导入和对账。
 mysql_demo() {

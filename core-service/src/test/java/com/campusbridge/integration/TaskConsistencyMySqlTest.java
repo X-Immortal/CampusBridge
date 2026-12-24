@@ -14,6 +14,8 @@ import com.campusbridge.payment.mapper.PointAccountMapper;
 import com.campusbridge.payment.service.PointService;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.service.ReviewService;
+import com.campusbridge.support.MySqlTestSupport;
+import com.campusbridge.support.TestCaller;
 import com.campusbridge.task.dto.request.CreateTaskApplicationRequest;
 import com.campusbridge.task.dto.request.CreateTaskRequest;
 import com.campusbridge.task.dto.request.EditTaskRequest;
@@ -44,7 +46,6 @@ import com.campusbridge.task.service.TaskTimeoutService;
 import com.campusbridge.task.spi.TaskReportHandler;
 import java.time.Duration;
 import java.time.LocalDateTime;
-import java.util.Base64;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
@@ -58,14 +59,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.mybatis.spring.SqlSessionTemplate;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -73,15 +69,12 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class TaskConsistencyMySqlTest implements TestCaller {
+class TaskConsistencyMySqlTest extends MySqlTestSupport implements TestCaller {
     @Autowired private AccountAdminService accountAdmin;
     @Autowired private PointService points;
     @Autowired private UserDiscoveryService people;
     @MockitoSpyBean private PointAccountMapper pointAccounts;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private TaskService tasks;
     @Autowired private TaskDiscoveryService discovery;
     @Autowired private SqlSessionTemplate sql;
@@ -99,14 +92,8 @@ class TaskConsistencyMySqlTest implements TestCaller {
     private long owner;
     private long provider;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry p) {
-        TaskBrowseMySqlTest.mysql(p);
-    }
-
     @BeforeEach
     void users() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
         owner = user(true, false);
         provider = user(true, false);
     }
@@ -848,9 +835,7 @@ class TaskConsistencyMySqlTest implements TestCaller {
     void disputeImagesShareTheTimeOfTheirHistoryEvent() {
         long id = tasks.createTask(asVerified(owner), form()).id();
         matching.acceptDirect(asVerified(provider), id, 1);
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
-        var image = new MockMultipartFile("files", "evidence.png", "image/png", png);
+        var image = png("files", "evidence.png");
         var dispute = disputes.open(owner, id, "无法继续", List.of(image));
         disputes.supplement(provider, dispute.getId(), "已完成部分", List.of(image));
 
@@ -966,14 +951,10 @@ class TaskConsistencyMySqlTest implements TestCaller {
     }
 
     private long user(boolean verified, boolean admin) {
-        String key = UUID.randomUUID().toString();
-        String email = key + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash,role) VALUES(?,?,?)", email, "fixture",
-                admin ? "ADMIN" : "USER");
-        long id = count("SELECT id FROM users WHERE email=?", email);
+        long id = insertUserWithProfile("测试账号", admin ? UserRole.ADMIN : UserRole.USER);
         jdbc.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", id);
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, "测试账号");
         if (verified) {
+            String key = UUID.randomUUID().toString();
             jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size) "
                     + "VALUES(?,'VERIFICATION',?,'proof.png','image/png',1)", id, key);
             jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"

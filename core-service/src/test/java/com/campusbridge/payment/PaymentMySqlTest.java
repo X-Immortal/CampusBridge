@@ -5,48 +5,26 @@ import com.campusbridge.common.event.AccountRegistered;
 import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.payment.service.PointService;
+import com.campusbridge.support.MySqlTestSupport;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.IntStream;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class PaymentMySqlTest {
-    @Autowired private JdbcTemplate jdbc;
+class PaymentMySqlTest extends MySqlTestSupport {
     @Autowired private PointService points;
     @Autowired private EscrowService escrow;
     @Autowired private TransactionTemplate tx;
-
-    @DynamicPropertySource
-    static void database(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
-    @BeforeEach
-    void requireTestDatabase() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-    }
 
     @Test
     void insufficientFundsRollBackOrderAndDuplicateFreezeCannotDebitTwice() {
@@ -145,9 +123,7 @@ class PaymentMySqlTest {
 
     private long user() {
         return tx.execute(status -> {
-            String email = UUID.randomUUID() + "@example.test";
-            jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'unused')", email);
-            long id = jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+            long id = insertUser();
             points.open(new AccountRegistered(id));
             points.awardVerification(new FirstVerificationApproved(id, id));
             points.awardVerification(new FirstVerificationApproved(id, id));

@@ -5,27 +5,23 @@ import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.discovery.service.RecommendationService;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
+import com.campusbridge.support.MySqlTestSupport;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import java.time.LocalDate;
 import java.time.ZoneId;
-import java.util.Base64;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -35,15 +31,12 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 @Transactional
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
+class TaskBrowseMySqlTest extends MySqlTestSupport {
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private JwtTokenIssuer tokens;
     @Autowired private FileService files;
     @Autowired private RecommendationService recommendations;
@@ -51,19 +44,10 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
     private long owner;
     private long provider;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void createTasks() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        owner = user("owner");
-        provider = user("provider");
+        owner = insertUser();
+        provider = insertUser();
         task(owner, "open", "OPEN", 24);
         task(owner, "expired", "OPEN", 0);
         task(owner, "active", "IN_PROGRESS", 24);
@@ -97,7 +81,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 .andExpect(jsonPath("$.data.length()").value(2))
                 .andExpect(jsonPath("$.data[?(@.type=='TASK')].title").value(contains(prefix + "cancelled")))
                 .andExpect(jsonPath("$.data[?(@.type=='POST')].title").value(contains(prefix + "CLOSED")));
-        mvc.perform(get(path).param("taskIds", taskIds).header("Authorization", bearer(user("visitor"))))
+        mvc.perform(get(path).param("taskIds", taskIds).header("Authorization", bearer(insertUser())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
         mvc.perform(get(path).param("postIds", postIds).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk())
@@ -112,7 +96,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         long second = task(owner, "second", "OPEN", 24);
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES "
                 + "(?,?,'周五协助'),(?,?,'周六协助'),(?,?,'其他人协助')", first, provider, second, provider,
-                first, user("other"));
+                first, insertUser());
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).param("size", "1").param("page", "2").param("keyword", "协助")
                         .param("status", "PENDING").header("Authorization", bearer(provider)))
@@ -206,7 +190,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
                 taskId, provider);
         long cancelled = task(owner, "breach", "CANCELLED", 12);
-        long handler = user("admin");
+        long handler = insertUser();
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", handler);
         jdbc.update("UPDATE tasks SET cancellation_reason='BREACH_REFUND' WHERE id=?", cancelled);
         jdbc.update("INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,"
@@ -260,7 +244,7 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 Long.class, owner);
         mvc.perform(get("/tasks/{id}/reviews", taskId).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
-        mvc.perform(get("/tasks/{id}/reviews", taskId).header("Authorization", bearer(user("unrelated"))))
+        mvc.perform(get("/tasks/{id}/reviews", taskId).header("Authorization", bearer(insertUser())))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("ACCESS_DENIED"));
         mvc.perform(get("/tasks/{id}/reviews", Long.MAX_VALUE).header("Authorization", bearer(owner)))
                 .andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("TASK_NOT_FOUND"));
@@ -346,14 +330,14 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
         mvc.perform(get("/users/me/tasks").param("role", "invalid").header("Authorization", bearer(owner)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/users/me/tasks").param("keyword", prefix)
-                        .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(user("other"))))
+                        .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(insertUser())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 
     @Test
     void onlyParticipantsAndTheHandlingAdminCanReadDisputedProofFilesAndReviews() throws Exception {
-        long handler = user("handler");
-        long otherAdmin = user("other-admin");
+        long handler = insertUser();
+        long otherAdmin = insertUser();
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id IN (?,?)", handler, otherAdmin);
         long taskId = task(owner, "disputed", "COMPLETED", 24);
         jdbc.update("INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,"
@@ -366,32 +350,31 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
                 + " VALUES(?,?,'sent',NOW())", taskId, provider);
         long proof = jdbc.queryForObject("SELECT id FROM completion_proofs WHERE task_id=?",
                 Long.class, taskId);
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         long file = files.save(provider, FilePurpose.COMPLETION_PROOF,
-                new MockMultipartFile("files", "proof.png", "image/png", png)).getId();
+                png("files", "proof.png")).getId();
         long secondFile = files.save(provider, FilePurpose.COMPLETION_PROOF,
-                new MockMultipartFile("files", "second.png", "image/png", png)).getId();
+                png("files", "second.png")).getId();
         jdbc.update("INSERT INTO completion_proof_files(proof_id,file_id,sort_order) VALUES(?,?,0),(?,?,1)",
                 proof, file, proof, secondFile);
         String path = "/tasks/" + taskId;
         String image = "/completion/" + proof + "/images/" + file;
         long dispute = jdbc.queryForObject("SELECT id FROM task_disputes WHERE task_id=?", Long.class, taskId);
         long evidence = files.save(provider, FilePurpose.DISPUTE_EVIDENCE,
-                new MockMultipartFile("files", "evidence.png", "image/png", png)).getId();
+                png("files", "evidence.png")).getId();
         long secondEvidence = files.save(owner, FilePurpose.DISPUTE_EVIDENCE,
-                new MockMultipartFile("files", "second-evidence.png", "image/png", png)).getId();
+                png("files", "second-evidence.png")).getId();
         jdbc.update("INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note) "
                         + "VALUES(?,?,?,'response'),(?,?,?,'delivery')",
                 dispute, owner, secondEvidence, dispute, provider, evidence);
         String disputePath = "/disputes/" + dispute;
         String disputeImage = disputePath + "/images/" + evidence;
         String publicPrefix = "/api/v1";
+        byte[] expected = png("files", "proof.png").getBytes();
         for (long reader : new long[]{owner, provider, handler}) {
             mvc.perform(get(disputeImage).header("Authorization", bearer(reader)))
-                    .andExpect(status().isOk()).andExpect(content().bytes(png));
+                    .andExpect(status().isOk()).andExpect(content().bytes(expected));
             mvc.perform(get(path + image).header("Authorization", bearer(reader)))
-                    .andExpect(status().isOk()).andExpect(content().bytes(png));
+                    .andExpect(status().isOk()).andExpect(content().bytes(expected));
             mvc.perform(get(path + "/reviews").header("Authorization", bearer(reader)))
                     .andExpect(status().isOk()).andExpect(jsonPath("$.data[0].rating").value(5));
         }
@@ -423,10 +406,10 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
 
     @Test
     void privateTaskStatesHonorPastApplicationsAndFulfillments() throws Exception {
-        long pastApplicant = user("applicant");
+        long pastApplicant = insertUser();
         long former = provider;
-        long admin = user("admin");
-        long outsider = user("outsider");
+        long admin = insertUser();
+        long outsider = insertUser();
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", admin);
         for (String state : new String[]{"CANCELLED"}) {
             long id = task(owner, state, state, 24);
@@ -449,12 +432,6 @@ class TaskBrowseMySqlTest extends AuthenticatedSessionFixture {
             mvc.perform(get(path).header("Authorization", bearer(admin))).andExpect(status().isOk());
             mvc.perform(get(path).header("Authorization", bearer(outsider))).andExpect(status().isNotFound());
         }
-    }
-
-    private long user(String label) {
-        String email = label + prefix + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,?)", email, "unused");
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 
     private long task(long author, String label, String state, int hours) {

@@ -4,20 +4,21 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.service.RefreshSessions;
-import com.campusbridge.chat.service.ChatTicketService;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
+import com.campusbridge.chat.service.ChatTicketService;
 import com.campusbridge.chat.service.ConversationService;
+import com.campusbridge.support.MySqlTestSupport;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import java.net.URI;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
+import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.net.http.WebSocket;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
-import java.net.http.WebSocket;
 import java.util.List;
 import java.util.UUID;
 import java.util.concurrent.BlockingQueue;
@@ -34,24 +35,18 @@ import org.springframework.beans.factory.annotation.Qualifier;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
-@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_REDIS_PORT", matches = ".+")
-class ChatSocketIntegrationTest {
+class ChatSocketIntegrationTest extends MySqlTestSupport {
     @LocalServerPort int port;
     @Autowired private ChatTicketService tickets;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private ConversationService chats;
     @Autowired private JwtTokenIssuer tokens;
     @Autowired private TransactionTemplate transactions;
@@ -64,19 +59,10 @@ class ChatSocketIntegrationTest {
     @Autowired @Qualifier("notificationWrites") private ThreadPoolTaskExecutor notificationWrites;
     private final HttpClient http = HttpClient.newHttpClient();
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry props) {
-        props.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        props.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        props.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        props.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @Test
     void nativeSocketsDeliverOnlyCommittedMessagesReadReceiptsAndEphemeralSignals() throws Exception {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        long a = user();
-        long b = user();
+        long a = insertUser();
+        long b = insertUser();
         long id = chats.createConversation(a, new CreateConversationRequest(b, null, null)).id();
         var alice = new Frames();
         var bob = new Frames();
@@ -166,7 +152,7 @@ class ChatSocketIntegrationTest {
 
     @Test
     void disablingAnAccountClosesReminderStreamAndChatSocketAcrossDevices() throws Exception {
-        long user = user();
+        long user = insertUser();
         var chatSession = sessions.open(user);
         var streamSession = sessions.open(user);
         var frames = new Frames();
@@ -198,7 +184,7 @@ class ChatSocketIntegrationTest {
 
     @Test
     void heartbeatClosesSocketAfterSessionExpires() throws Exception {
-        long user = user();
+        long user = insertUser();
         var device = sessions.open(user);
         var frames = new Frames();
         String sessionKey = "cb:auth:{" + user + "}:session:" + device.sid();
@@ -206,7 +192,7 @@ class ChatSocketIntegrationTest {
         var socket = connect(user, device.sid(), frames);
         try {
             long conversation = chats.createConversation(user,
-                    new CreateConversationRequest(user(), null, null)).id();
+                    new CreateConversationRequest(insertUser(), null, null)).id();
             socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
             assertThat(redis.delete(sessionKey)).isTrue();
@@ -224,8 +210,8 @@ class ChatSocketIntegrationTest {
 
     @Test
     void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
-        long sender = user();
-        long receiver = user();
+        long sender = insertUser();
+        long receiver = insertUser();
         long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null)).id();
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
@@ -258,8 +244,8 @@ class ChatSocketIntegrationTest {
 
     @Test
     void blockReturnsStructuredStatusAndDeleteHasNoBody() throws Exception {
-        long sender = user();
-        long blocked = user();
+        long sender = insertUser();
+        long blocked = insertUser();
         var device = sessions.open(sender);
         String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         try {
@@ -317,12 +303,6 @@ class ChatSocketIntegrationTest {
 
     private long send(long user, long id, String content) {
         return chats.sendMessage(user, id, new SendMessageRequest(content, null)).id();
-    }
-
-    private long user() {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 
     private static class Frames implements WebSocket.Listener {

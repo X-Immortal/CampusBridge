@@ -90,7 +90,7 @@ bash core-service/test-mysql.sh
 ```
 
 1. **常规门禁**：运行静态代码检查与单元测试。
-2. **真实数据库集成与并发验证**（`bash core-service/test-mysql.sh`）：需 Docker、OpenSSL、JDK 17 与 Maven。脚本临时启动独立 MySQL 与 Redis 容器，验证 Flyway 迁移与演示数据导入一致性，建立隔离测试库并执行 `mvn -B -ntp clean checkstyle:check verify`，结束后自动清理临时容器与数据。
+2. **真实数据库集成与并发验证**（`bash core-service/test-mysql.sh`）：需 Docker、OpenSSL、JDK 17 与 Maven。脚本临时启动独立 MySQL 与 Redis 容器，验证 Flyway 迁移与演示数据导入一致性，建立隔离测试库并执行 `mvn -B -ntp clean verify`，结束后自动清理临时容器与数据。
 3. **OpenAPI 契约核对与导出**：校验运行时 JSON/YAML 契约一致并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对，并同步更新 Web 前端类型定义：
 
 ```bash

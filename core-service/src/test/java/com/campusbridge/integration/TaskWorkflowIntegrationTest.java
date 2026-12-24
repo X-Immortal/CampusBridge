@@ -21,6 +21,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.campusbridge.support.TestCaller.SESSION;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -34,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class TaskWorkflowIntegrationTest extends AuthenticatedSessionFixture {
+class TaskWorkflowIntegrationTest {
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
     @MockitoBean private TaskDraftMapper drafts;

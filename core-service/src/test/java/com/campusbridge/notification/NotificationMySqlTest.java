@@ -9,6 +9,7 @@ import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.notification.dto.query.NotificationQuery;
 import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.notification.service.NotificationService;
+import com.campusbridge.support.MySqlTestSupport;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Set;
@@ -21,12 +22,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
-import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationEventPublisher;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
@@ -39,40 +35,22 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@SpringBootTest
 @AutoConfigureMockMvc
-@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class NotificationMySqlTest {
+class NotificationMySqlTest extends MySqlTestSupport {
     @Autowired private ApplicationEventPublisher events;
     @Autowired private TransactionTemplate transactions;
     @Autowired private NotificationService notifications;
     @Autowired private NotificationMapper mapper;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
     private long receiver;
     private long other;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry properties) {
-        properties.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        properties.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        properties.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        properties.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void createUsers() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        receiver = user();
-        other = user();
-    }
-
-    private long user() {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,?)", email, "unused");
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
+        receiver = insertUser();
+        other = insertUser();
     }
 
     @AfterEach

@@ -7,9 +7,8 @@ import com.campusbridge.chat.service.ConversationService;
 import com.campusbridge.chat.spi.MessageReportHandler;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import java.util.Base64;
+import com.campusbridge.support.MySqlTestSupport;
 import java.util.List;
-import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -18,44 +17,27 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.jdbc.core.JdbcTemplate;
-import org.springframework.mock.web.MockMultipartFile;
-import org.springframework.test.context.ActiveProfiles;
-import org.springframework.test.context.DynamicPropertyRegistry;
-import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-@SpringBootTest
-@ActiveProfiles("test")
 @EnabledIfEnvironmentVariable(named = "CAMPUSBRIDGE_TEST_MYSQL_URL", matches = ".+")
-class ChatMySqlTest {
+class ChatMySqlTest extends MySqlTestSupport {
     @Autowired private ConversationService chat;
     @Autowired private BlockService blocks;
     @Autowired private MessageReportHandler reports;
-    @Autowired private JdbcTemplate jdbc;
     @Autowired private TransactionTemplate transactions;
     private long a;
     private long b;
     private long outsider;
 
-    @DynamicPropertySource
-    static void mysql(DynamicPropertyRegistry props) {
-        props.add("spring.datasource.driver-class-name", () -> "com.mysql.cj.jdbc.Driver");
-        props.add("spring.datasource.url", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_URL"));
-        props.add("spring.datasource.username", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_USER"));
-        props.add("spring.datasource.password", () -> System.getenv("CAMPUSBRIDGE_TEST_MYSQL_PASSWORD"));
-    }
-
     @BeforeEach
     void createUsers() {
-        assertThat(jdbc.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        a = user();
-        b = user();
-        outsider = user();
+        a = insertUser();
+        b = insertUser();
+        outsider = insertUser();
     }
 
     @Test
@@ -212,16 +194,16 @@ class ChatMySqlTest {
     @Test
     void privateImageAndReportSnapshotAreScopedToTheConversation() throws Exception {
         long id = open(a, b);
-        byte[] png = Base64.getDecoder().decode(
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aK1cAAAAASUVORK5CYII=");
         for (int i = 0; i < 6; i++) {
             send(b, id, "previous " + i);
         }
-        var image = chat.sendImageMessage(a, id, new MockMultipartFile("file", "chat.png", "image/png", png), null);
+        var upload = png("file", "chat.png");
+        var image = chat.sendImageMessage(a, id, upload, null);
         for (int i = 0; i < 6; i++) {
             send(a, id, "following " + i);
         }
-        assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray()).isEqualTo(png);
+        assertThat(chat.readImage(b, id, image.id()).toResponse().getBody().getContentAsByteArray())
+                .isEqualTo(upload.getBytes());
         assertThatThrownBy(() -> chat.readImage(outsider, id, image.id())).isInstanceOf(BusinessException.class);
         var evidence = reports.snapshot(image.id(), b);
         assertThat(evidence.ownerId()).isEqualTo(a);
@@ -236,11 +218,5 @@ class ChatMySqlTest {
 
     private void send(long user, long id, String text) {
         chat.sendMessage(user, id, new SendMessageRequest(text, null));
-    }
-
-    private long user() {
-        String email = UUID.randomUUID() + "@example.test";
-        jdbc.update("INSERT INTO users(email,password_hash) VALUES(?,'fixture')", email);
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
     }
 }

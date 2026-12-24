@@ -18,6 +18,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.campusbridge.support.TestCaller.SESSION;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -34,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @ActiveProfiles("test")
-class NotificationControllerIntegrationTest extends AuthenticatedSessionFixture {
+class NotificationControllerIntegrationTest {
     @Autowired MockMvc mvc;
     @Autowired JwtTokenIssuer jwt;
     @MockitoBean NotificationService notifications;
