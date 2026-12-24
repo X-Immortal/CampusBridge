@@ -1446,7 +1446,7 @@ INSERT INTO tasks(id, requester_id, category, matching_mode, title, description,
                   route_hint, provider_id, accepted_at, completed_at, cancelled_at, cancellation_reason, rejection_reason, status, created_at, updated_at) VALUES
   (1,2,'ERRAND','DIRECT_ACCEPT','杜厦一楼有个牛皮纸袋要带到逸夫楼','读书会的展签改完了，一共六张。借块硬纸板垫在底下行吗，我上次自己拿把角给折了','仙林','图书馆一楼服务台','逸夫楼连廊',@seed_time - INTERVAL 137 HOUR,@seed_time - INTERVAL 137 HOUR + INTERVAL 1 DAY,'ONLINE',NULL,20,'连廊有人等，六张齐了给我拍下交接单',1,'走东侧连廊避开楼梯口的人流，纸袋写着“展签二校”。',3,@seed_time - INTERVAL 151 HOUR,@seed_time - INTERVAL 148 HOUR,NULL,NULL,NULL,'COMPLETED',@seed_time - INTERVAL 155 HOUR,@seed_time - INTERVAL 148 HOUR),
   (2,3,'AGENCY','APPLICATION','去活动中心的帮交个借教室的单子','电子社装板子要分两拨，204和206都写在一张单子上了。窗口收完会给回执，麻烦看一眼别漏掉一间','仙林','学生活动中心值班窗',NULL,@seed_time + INTERVAL 12 HOUR,@seed_time + INTERVAL 12 HOUR + INTERVAL 1 DAY,'ONLINE',NULL,18,'拍回执，两个房间分别批没批跟我说下',0,NULL,4,@seed_time - INTERVAL 70 HOUR,NULL,NULL,NULL,NULL,'DISPUTED',@seed_time - INTERVAL 76 HOUR,@seed_time - INTERVAL 63 HOUR),
-  (3,12,'AGENCY','APPLICATION','周二包饺子有空来接一下班吗','报名的同学进门自己签到，我得空出手分馅。饭点在门口帮看半小时就行','仙林','学生活动中心',NULL,@seed_time + INTERVAL 10 HOUR,@seed_time + INTERVAL 16 HOUR,'FREE',NULL,NULL,'人到齐把名单交给我',0,NULL,NULL,NULL,NULL,NULL,NULL,NULL,'PENDING_REVIEW',@seed_time - INTERVAL 22 HOUR,@seed_time - INTERVAL 22 HOUR),
+  (3,12,'AGENCY','APPLICATION','周二包饺子有空来接一下班吗','报名的同学进门自己签到，我得空出手分馅。饭点在门口帮看半小时就行','仙林','学生活动中心',NULL,@seed_time + INTERVAL 10 HOUR,@seed_time + INTERVAL 16 HOUR,'FREE',NULL,NULL,'人到齐把名单交给我',0,'从侧门进，找穿绿马甲的同学拿名单',NULL,NULL,NULL,NULL,NULL,NULL,'PENDING_REVIEW',@seed_time - INTERVAL 22 HOUR,@seed_time - INTERVAL 22 HOUR),
   (4,5,'ERRAND','APPLICATION','南门取两包节目单 有点赶','我们马上要联排了，印店说还得等一刻钟。有没有刚好往小剧场走的帮拿下，四十份已付','仙林','南门文印店','黑匣子剧场侧门',@seed_time - INTERVAL 112 HOUR,@seed_time - INTERVAL 112 HOUR + INTERVAL 1 DAY,'ONLINE',NULL,26,'侧门拿蓝夹子的场务收到两包就行',0,NULL,6,@seed_time - INTERVAL 126 HOUR,NULL,@seed_time - INTERVAL 103 HOUR,'BREACH_REFUND',NULL,'CANCELLED',@seed_time - INTERVAL 130 HOUR,@seed_time - INTERVAL 103 HOUR),
   (6,6,'AGENCY','DIRECT_ACCEPT','北边快递棚子晚上几点收啊','今晚九点才下课，谁在取大件帮瞄一眼门上贴的营业时间，谢了','仙林','北区快递站',NULL,@seed_time - INTERVAL 44 HOUR,@seed_time - INTERVAL 44 HOUR + INTERVAL 1 DAY,'FREE',NULL,NULL,'回个关门时间',0,NULL,NULL,NULL,NULL,@seed_time - INTERVAL 50 HOUR,'REQUESTER_CANCELLED',NULL,'CANCELLED',@seed_time - INTERVAL 62 HOUR,@seed_time - INTERVAL 50 HOUR),
   (7,11,'AGENCY','APPLICATION','有偿蹲个讲座签到','同组俩人临时有实验，报名了去不了。能帮写一下名字么','鼓楼','鼓楼报告厅入口',NULL,@seed_time - INTERVAL 80 HOUR,@seed_time - INTERVAL 80 HOUR + INTERVAL 1 DAY,'ONLINE',NULL,12,'帮缺席的两个人签上',0,NULL,NULL,NULL,NULL,NULL,NULL,'讲座需本人现场登记，不能替缺席成员签到。','REJECTED',@seed_time - INTERVAL 98 HOUR,@seed_time - INTERVAL 95 HOUR),
@@ -1552,7 +1552,7 @@ INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campu
 
 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,delivery_location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,requires_proof,status,created_at,updated_at) VALUES
   (141,13,'AGENCY','APPLICATION','借个懒人支架拍课设','夹手机的那种，得能俯拍。仙林我自己来取，用一下午就还','仙林','工程楼一楼',NULL,@seed_time + INTERVAL 15 HOUR,@seed_time + INTERVAL 22 HOUR,'FREE',NULL,NULL,'能夹在桌沿上，拍完当天还',0,'OPEN',@seed_time - INTERVAL 106 MINUTE,@seed_time - INTERVAL 106 MINUTE),
-  (142,38,'AGENCY','APPLICATION','浦口求帮忙翻谱','排练缺个人，六页谱子，能看懂五线谱就行。大概半小时','浦口','浦口琴房',NULL,@seed_time + INTERVAL 40 HOUR,@seed_time + INTERVAL 49 HOUR,'OFFLINE',NULL,'排练结束请你喝杯热巧','跟着排两遍，帮我翻下谱',0,'OPEN',@seed_time - INTERVAL 390 MINUTE,@seed_time - INTERVAL 390 MINUTE),
+  (142,31,'AGENCY','APPLICATION','浦口求帮忙翻谱','排练缺个人，六页谱子，能看懂五线谱就行。大概半小时','浦口','浦口琴房',NULL,@seed_time + INTERVAL 40 HOUR,@seed_time + INTERVAL 49 HOUR,'OFFLINE',NULL,'排练结束请你喝杯热巧','跟着排两遍，帮我翻下谱',0,'OPEN',@seed_time - INTERVAL 390 MINUTE,@seed_time - INTERVAL 390 MINUTE),
   (143,5,'AGENCY','APPLICATION','校报约访 做过机器人课设的同学看下','想找两三位同学聊一下这学期的课设，线上语音十几分钟，时间可以商量。发之前会给你看稿','仙林','校报编辑室',NULL,@seed_time + INTERVAL 21 HOUR,@seed_time + INTERVAL 37 HOUR,'FREE',NULL,NULL,'约好时间聊一会就行',0,'OPEN',@seed_time - INTERVAL 569 MINUTE,@seed_time - INTERVAL 569 MINUTE);
 
 INSERT INTO tasks(id,requester_id,provider_id,category,matching_mode,title,description,campus,location,deadline,delivery_deadline,reward_type,reward_amount,reward_description,completion_standard,status,created_at,accepted_at,completed_at,cancelled_at,cancellation_reason,updated_at) VALUES
@@ -1673,8 +1673,8 @@ INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at)
 INSERT INTO task_applications(id,task_id,applicant_id,message,status,created_at) VALUES
   (52,141,22,'我床上有一个','PENDING',@seed_time - INTERVAL 6 MINUTE),
   (53,141,9,'三脚架可以吗','PENDING',@seed_time - INTERVAL 3 MINUTE),
-  (54,142,33,'我可以 具体几点呀','PENDING',@seed_time - INTERVAL 13 MINUTE),
-  (55,142,31,'我就在隔壁排练','PENDING',@seed_time - INTERVAL 8 MINUTE),
+  (54,142,17,'我正好要去浦口排练 具体几点呀','PENDING',@seed_time - INTERVAL 13 MINUTE),
+  (55,142,33,'我就在隔壁排练','PENDING',@seed_time - INTERVAL 8 MINUTE),
   (56,143,32,'可以，苏州校区的收吗','PENDING',@seed_time - INTERVAL 26 MINUTE);
 
 INSERT INTO completion_proofs(id,delivery_deadline,task_id,submitter_id,description,submitted_at) VALUES
@@ -1857,23 +1857,29 @@ INSERT INTO reviews(id,task_id,reviewer_id,reviewee_id,reviewee_role,rating,comm
   (26,125,2,3,'PROVIDER',5,'终于懂了！我之前一直把读读也连条边，怪不得每题都有环……',@seed_time - INTERVAL 29 HOUR),
   (27,125,3,2,'REQUESTER',4,'第一题图都画好了，省了不少时间。下回换个好找点的讨论室吧',@seed_time - INTERVAL 26 HOUR);
 
-INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,created_at)
-SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到',created_at FROM tasks
-WHERE status='PENDING_REVIEW';
-INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,created_at)
-SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'tags',
-       (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id)),'签到',p.created_at
-FROM posts p WHERE p.status='PENDING_REVIEW';
-INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status,handler_id,
-                                   decision_note,created_at,handled_at)
-SELECT 'TASK',id,requester_id,JSON_OBJECT('title',title,'description',description,'termsVersion',terms_version),'签到','REJECTED',1,'讲座需本人现场登记，不能替缺席成员签到。',created_at,updated_at
-FROM tasks WHERE id=7;
+UPDATE tasks SET terms_version=2, updated_at=updated_at WHERE id IN (94,95,96,128);
 
-INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status,handler_id,decision_note,created_at,handled_at)
+INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,file_ids,hit_reason,status,
+                                   handler_id,decision_note,created_at,handled_at)
+SELECT 'TASK',id,requester_id,
+       JSON_MERGE_PATCH(JSON_OBJECT(),JSON_OBJECT(
+           'title',title,'description',description,'campus',campus,'location',location,
+           'deliveryLocation',delivery_location,'rewardDescription',reward_description,
+           'completionStandard',completion_standard,'routeHint',route_hint,'termsVersion',CAST(terms_version AS CHAR))),
+       JSON_ARRAY(),'签到',IF(status='REJECTED','REJECTED','PENDING'),IF(status='REJECTED',1,NULL),
+       rejection_reason,created_at,IF(status='REJECTED',updated_at,NULL)
+FROM tasks WHERE status IN ('PENDING_REVIEW','REJECTED');
+
+INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,file_ids,hit_reason,status,
+                                   handler_id,decision_note,created_at,handled_at)
 SELECT 'POST',p.id,p.author_id,JSON_OBJECT('title',p.title,'content',p.content,'tags',
-       (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id)),'签到',IF(p.id=153,'APPROVED','REJECTED'),1,
-       IF(p.id=153,'志愿者本人到场登记，允许发布。','讲座须本人到场签到，请勿找人代签。'),p.created_at,p.created_at+INTERVAL 30 MINUTE
-FROM posts p WHERE p.id IN (153,154);
+       COALESCE((SELECT JSON_ARRAYAGG(tag) OVER (ORDER BY slot ROWS BETWEEN UNBOUNDED PRECEDING AND UNBOUNDED FOLLOWING)
+                 FROM post_tags WHERE post_id=p.id LIMIT 1),JSON_ARRAY())),
+       JSON_ARRAY(),'签到',CASE p.id WHEN 153 THEN 'APPROVED' WHEN 154 THEN 'REJECTED' ELSE 'PENDING' END,
+       IF(p.status='PENDING_REVIEW',NULL,1),
+       CASE p.id WHEN 153 THEN '志愿者本人到场登记，允许发布。' WHEN 154 THEN '讲座须本人到场签到，请勿找人代签。' END,
+       p.created_at,IF(p.status='PENDING_REVIEW',NULL,p.created_at+INTERVAL 30 MINUTE)
+FROM posts p WHERE p.status='PENDING_REVIEW' OR p.id IN (153,154);
 
 INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
   (1,2,3,@seed_time - INTERVAL 151 HOUR),(2,3,4,@seed_time - INTERVAL 70 HOUR),
@@ -2072,7 +2078,7 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,cont
 
 INSERT INTO conversations(id,user_a_id,user_b_id,created_at) VALUES
   (38,13,22,@seed_time - INTERVAL 7 MINUTE),
-  (39,33,38,@seed_time - INTERVAL 15 MINUTE),
+  (39,17,31,@seed_time - INTERVAL 15 MINUTE),
   (40,11,40,@seed_time - INTERVAL 3 MINUTE);
 
 INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,context_id,created_at) VALUES
@@ -2080,10 +2086,10 @@ INSERT INTO messages(id,conversation_id,sender_id,type,content,context_type,cont
   (150,38,13,'TEXT','没事没事 我明天先拍自己的',NULL,NULL,@seed_time - INTERVAL 6 MINUTE),
   (151,38,22,'TEXT','支架还要不 我有','TASK',141,@seed_time - INTERVAL 4 MINUTE),
   (152,38,13,'TEXT','要的！！',NULL,NULL,@seed_time - INTERVAL 2 MINUTE),
-  (153,39,33,'TEXT','你排练还缺翻谱的吗','TASK',142,@seed_time - INTERVAL 15 MINUTE),
-  (154,39,38,'TEXT','缺！',NULL,NULL,@seed_time - INTERVAL 12 MINUTE),
-  (155,39,33,'TEXT','几点到呀','TASK',142,@seed_time - INTERVAL 10 MINUTE),
-  (156,39,38,'TEXT','下午三点 你方便吗',NULL,NULL,@seed_time - INTERVAL 7 MINUTE),
+  (153,39,17,'TEXT','你排练还缺翻谱的吗','TASK',142,@seed_time - INTERVAL 15 MINUTE),
+  (154,39,31,'TEXT','缺！',NULL,NULL,@seed_time - INTERVAL 12 MINUTE),
+  (155,39,17,'TEXT','几点到呀','TASK',142,@seed_time - INTERVAL 10 MINUTE),
+  (156,39,31,'TEXT','下午三点 你方便吗',NULL,NULL,@seed_time - INTERVAL 7 MINUTE),
   (157,40,11,'TEXT','是民诉吗 里面应该有两张订一起的卷子','POST',210,@seed_time - INTERVAL 3 MINUTE),
   (158,40,40,'TEXT','对 我放一楼门卫那了',NULL,NULL,@seed_time - INTERVAL 2 MINUTE),
   (159,40,11,'TEXT','好好好太感谢了',NULL,NULL,@seed_time - INTERVAL 1 MINUTE);
@@ -2169,8 +2175,8 @@ INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_
 INSERT INTO conversation_participants(conversation_id,user_id,last_read_message_id,last_read_at) VALUES
   (38,13,152,@seed_time - INTERVAL 2 MINUTE),
   (38,22,151,@seed_time - INTERVAL 4 MINUTE),
-  (39,33,156,@seed_time - INTERVAL 7 MINUTE),
-  (39,38,156,@seed_time - INTERVAL 7 MINUTE),
+  (39,17,156,@seed_time - INTERVAL 7 MINUTE),
+  (39,31,156,@seed_time - INTERVAL 7 MINUTE),
   (40,11,159,@seed_time - INTERVAL 1 MINUTE),
   (40,40,158,@seed_time - INTERVAL 2 MINUTE);
 

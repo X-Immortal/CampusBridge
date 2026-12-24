@@ -89,6 +89,43 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
   AND (SELECT COUNT(DISTINCT status) FROM tasks)=8
   AND (SELECT COUNT(DISTINCT campus, category) FROM tasks WHERE status='OPEN' AND deadline>NOW())=12
   AND (SELECT COUNT(DISTINCT status) FROM task_applications)=5
+  AND NOT EXISTS (
+    SELECT 1 FROM (
+      SELECT requester_id actor, created_at acted_at FROM tasks
+      UNION ALL SELECT provider_id,accepted_at FROM tasks WHERE provider_id IS NOT NULL
+      UNION ALL SELECT requester_id,created_at FROM task_drafts
+      UNION ALL SELECT applicant_id,created_at FROM task_applications
+    ) a LEFT JOIN campus_verifications v ON v.verified_user_id=a.actor
+    WHERE v.reviewed_at IS NULL OR v.reviewed_at>a.acted_at)
+  AND NOT EXISTS (
+    SELECT 1 FROM tasks t WHERE t.terms_version<>1+(
+      SELECT COUNT(*) FROM task_histories h WHERE h.task_id=t.id
+        AND (h.event_type='EDITED' OR h.original_deadline<>h.new_deadline)))
+  AND NOT EXISTS (
+    SELECT 1 FROM tasks t LEFT JOIN content_review_tickets c ON c.target_type='TASK' AND c.target_id=t.id
+    WHERE t.status IN ('PENDING_REVIEW','REJECTED') AND (
+      c.id IS NULL OR c.author_id<>t.requester_id OR c.status<>IF(t.status='REJECTED','REJECTED','PENDING')
+      OR NOT (c.decision_note <=> t.rejection_reason) OR NOT (c.file_ids <=> JSON_ARRAY())
+      OR NOT (c.text_snapshot->>'$.title' <=> t.title)
+      OR NOT (c.text_snapshot->>'$.description' <=> t.description)
+      OR NOT (c.text_snapshot->>'$.campus' <=> t.campus)
+      OR NOT (c.text_snapshot->>'$.location' <=> t.location)
+      OR NOT (c.text_snapshot->>'$.deliveryLocation' <=> t.delivery_location)
+      OR NOT (c.text_snapshot->>'$.rewardDescription' <=> t.reward_description)
+      OR NOT (c.text_snapshot->>'$.completionStandard' <=> t.completion_standard)
+      OR NOT (c.text_snapshot->>'$.routeHint' <=> t.route_hint)
+      OR NOT (JSON_TYPE(c.text_snapshot->'$.termsVersion') <=> 'STRING')
+      OR NOT (c.text_snapshot->>'$.termsVersion' <=> CAST(t.terms_version AS CHAR))))
+  AND NOT EXISTS (
+    SELECT 1 FROM posts p LEFT JOIN content_review_tickets c ON c.target_type='POST' AND c.target_id=p.id
+    WHERE (p.status IN ('PENDING_REVIEW','REJECTED') AND c.id IS NULL)
+       OR (c.id IS NOT NULL AND (
+          c.author_id<>p.author_id OR NOT (c.text_snapshot->>'$.title' <=> p.title)
+          OR NOT (c.text_snapshot->>'$.content' <=> p.content)
+          OR NOT (JSON_LENGTH(c.text_snapshot,'$.tags') <=> (SELECT COUNT(*) FROM post_tags WHERE post_id=p.id))
+          OR EXISTS (SELECT 1 FROM post_tags pt WHERE pt.post_id=p.id
+                     AND NOT (pt.tag <=> JSON_UNQUOTE(JSON_EXTRACT(c.text_snapshot,CONCAT('$.tags[',pt.slot,']')))))
+          OR NOT (JSON_LENGTH(c.file_ids) <=> (SELECT COUNT(*) FROM post_files WHERE post_id=p.id)))))
   AND (SELECT COUNT(DISTINCT target_type) FROM reports)=5
   AND NOT EXISTS (
     SELECT 1 FROM tasks t
@@ -96,7 +133,7 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
                              ORDER BY h.created_at DESC,h.id DESC LIMIT 1)))
   AND NOT EXISTS (
     SELECT 1 FROM tasks t JOIN task_applications a ON a.task_id=t.id
-    WHERE (a.status='PENDING' AND t.status<>'OPEN')
+    WHERE a.applicant_id=t.requester_id OR (a.status='PENDING' AND t.status<>'OPEN')
        OR (a.status='ACCEPTED' AND NOT (a.applicant_id <=> t.provider_id)))
   AND NOT EXISTS (
     SELECT 1 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
