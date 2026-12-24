@@ -65,3 +65,31 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         assert writes == [
             ("POST", "/posts/73/replies", {"content": "多谢提醒", "parentReplyId": 12})
         ]
+
+
+async def test_post_approval_preserves_unicode_tags_and_removes_duplicates(settings):
+    stub = BusinessStub()
+    stub.routes["POST", "/posts"] = success({"id": 74, "status": "PUBLISHED"}, status=201)
+    model = ScriptedModel()
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        tag = "🎓" * 20
+        args = {"mode": "post", "title": "咨询校车", "content": "周末是否开行"}
+        for index, tags in enumerate([[tag + "甲"], [" "], ["甲"] * 6]):
+            model.enqueue(
+                tool_call("publish_community_post", {**args, "tags": tags}, f"bad{index}")
+            )
+            _, events = await run(client, thread, "发帖")
+            assert "VALIDATION_FAILED" in str(events)
+        model.enqueue(
+            tool_call("publish_community_post", {**args, "tags": [f" {tag} ", tag, "校车"]})
+        )
+        _, events = await run(client, thread, "确认这条帖子")
+        assert not stub.calls
+        await run(client, thread, resume=approval(events))
+        assert stub.calls[0][:3] == (
+            "POST",
+            "/posts",
+            {"title": "咨询校车", "content": "周末是否开行", "tags": [tag, "校车"]},
+        )

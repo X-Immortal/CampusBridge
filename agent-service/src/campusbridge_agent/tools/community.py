@@ -1,13 +1,14 @@
 import asyncio
 from enum import StrEnum
-from typing import Any
+from typing import Annotated, Any
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import Field, StringConstraints
 
 from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else
+from campusbridge_agent.clients.business_api import BusinessApi, or_else
 from campusbridge_agent.clients.generated.api.community import (
     create_post_with_images,
     create_reply,
@@ -21,16 +22,18 @@ from campusbridge_agent.clients.generated.models.create_reply_request import Cre
 from campusbridge_agent.clients.generated.models.list_posts_status import ListPostsStatus
 from campusbridge_agent.clients.generated.models.reply_view import ReplyView
 from campusbridge_agent.clients.generated.types import UNSET, Unset
-from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     Preflight,
     PreparedWrite,
     clipped,
+    invalid,
     paged,
     project,
     tool_result,
 )
+
+TopicTag = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=20)]
 
 POST_FIELDS = (
     "id",
@@ -87,9 +90,18 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
         context: AgentRuntimeContext, state: dict[str, Any], args: dict[str, Any]
     ) -> PreparedWrite:
         if args["mode"] == PostWriteMode.POST:
-            return PreparedWrite.from_args("发布社区帖子", args, "帖子将公开展示。")
+            if not args.get("title"):
+                raise invalid("请填写帖子标题")
+            if args.get("post_id") or args.get("parent_reply_id"):
+                raise invalid("请明确要发新帖还是回复已有帖子")
+            tags = list(dict.fromkeys(args.get("tags") or []))
+            return PreparedWrite.from_args(
+                "发布社区帖子", {**args, "tags": tags}, "提交后按内容检查结果公开或送审。"
+            )
+        if args.get("tags") or args.get("title") or len(args["content"]) > 2000:
+            raise invalid("回复只填写正文，最多 2000 字")
         if not args.get("post_id"):
-            raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请指定帖子编号")
+            raise invalid("请指定帖子编号")
         return PreparedWrite.from_args("回复社区帖子", args, "回复将公开展示。")
 
     @tool
@@ -117,10 +129,10 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
             )
             return paged(result, lambda item: project(item, *POST_FIELDS), size=size)
         if post_id is None:
-            raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请指定帖子编号")
+            raise invalid("请指定帖子编号")
         if mode == PostReadMode.REPLY_CHILDREN:
             if root_reply_id is None:
-                raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请指定一级回复编号")
+                raise invalid("请指定一级回复编号")
             result = await call(
                 list_children.asyncio_detailed,
                 context,
@@ -147,10 +159,10 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
     @tool
     async def publish_community_post(
         mode: PostWriteMode,
-        content: str,
+        content: Annotated[str, Field(min_length=1, max_length=5000, pattern=r"\S")],
         runtime: ToolRuntime[AgentRuntimeContext],
-        title: str | None = None,
-        tags: list[str] | None = None,
+        title: Annotated[str, Field(min_length=1, max_length=100, pattern=r"\S")] | None = None,
+        tags: Annotated[list[TopicTag], Field(max_length=5)] | None = None,
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
     ) -> Command:
@@ -159,7 +171,11 @@ def community_tools(business: BusinessApi) -> tuple[list[BaseTool], dict[str, Pr
             result = await call(
                 create_post_with_images.asyncio_detailed,
                 runtime.context,
-                body=CreatePostRequest(title=title or "", content=content, tags=tags or []),
+                body=CreatePostRequest(
+                    title=title or "",
+                    content=content,
+                    tags=runtime.state["pending_approval"]["locked_params"]["tags"],
+                ),
             )
             data = project(result, "id", "title", "status", "tags")
         else:
