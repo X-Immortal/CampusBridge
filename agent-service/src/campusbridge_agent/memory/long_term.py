@@ -26,7 +26,7 @@ from campusbridge_agent.clients.generated.models.create_task_request_category im
 from campusbridge_agent.errors import AgentError, AgentErrorCode
 from campusbridge_agent.memory.database import MemoryIndex
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput, PageResult
+from campusbridge_agent.schemas import ApiInput, JsonObject, PageResult
 
 logger = logging.getLogger(__name__)
 PRIVATE_VALUES = re.compile(r"(?i)[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{7,}|https?://[^\s，。；！？]+")
@@ -199,7 +199,7 @@ class MemoryService:
         item = await self.store.aget(user_namespace(user_id, "profile"), "default")
         return ProfileView.model_validate(item.value) if item else ProfileView()
 
-    async def recall(self, context: AgentRuntimeContext, query: str) -> dict[str, JsonValue]:
+    async def recall(self, context: AgentRuntimeContext, query: str) -> JsonObject:
         try:
             profile = await self.get_profile(context.user_id)
             query = redact_memory_input(query, context.bearer_token)

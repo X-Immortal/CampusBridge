@@ -228,7 +228,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             return show_draft(runtime, latest)
         return select_draft(runtime, saved, draft_lock(saved))
 
-    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: dict) -> Command:
+    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command:
         if runtime.state.get("active_draft_id") == draft_id:
             return tool_result(runtime, result, active_draft_id=None, active_draft_version=None)
         return tool_result(runtime, result)

@@ -1,16 +1,16 @@
 from dataclasses import dataclass, field, replace
 
-from pydantic import InstanceOf, JsonValue
+from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
-from campusbridge_agent.schemas import ThreadReferences, ViewedRecords
+from campusbridge_agent.schemas import JsonObject, ThreadReferences, ViewedRecords
 
 
 @dataclass(slots=True)
 class RunState:
-    memory: dict[str, JsonValue] | None = None
+    memory: JsonObject | None = None
     draft_write_uncertain: bool = False
     authentication_required: bool = False
 

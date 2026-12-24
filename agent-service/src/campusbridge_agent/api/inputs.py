@@ -4,14 +4,14 @@ from uuid import uuid4
 
 from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
 from langgraph.types import Interrupt, StateSnapshot
-from pydantic import Field, JsonValue, ValidationError
+from pydantic import Field, ValidationError
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput, ThreadReferences, ViewedRecords
+from campusbridge_agent.schemas import ApiInput, JsonObject, ThreadReferences, ViewedRecords
 
 
 @dataclass(frozen=True)
@@ -19,7 +19,7 @@ class PreparedRun:
     input: RunAgentInput
     context: AgentRuntimeContext
     snapshot: StateSnapshot
-    replay: dict[str, JsonValue] | None = None
+    replay: JsonObject | None = None
     internal_user_action: bool = False
 
 
@@ -27,7 +27,7 @@ class UserAction(ApiInput):
     name: str = Field(min_length=1, max_length=80)
     surface_id: str = Field(min_length=1, max_length=80)
     source_component_id: str = Field(min_length=1, max_length=80)
-    context: dict[str, JsonValue] = Field(default_factory=dict)
+    context: JsonObject = Field(default_factory=dict)
 
 
 def thread_context(context: AgentRuntimeContext, snapshot: StateSnapshot) -> AgentRuntimeContext:
@@ -76,7 +76,7 @@ async def prepare_resume(
     resume: list[ResumeEntry],
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
-) -> tuple[list[ResumeEntry], AgentRuntimeContext, dict[str, JsonValue] | None]:
+) -> tuple[list[ResumeEntry], AgentRuntimeContext, JsonObject | None]:
     if len(resume) != 1:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次恢复只接受一条中断回复")
     entry = resume[0]

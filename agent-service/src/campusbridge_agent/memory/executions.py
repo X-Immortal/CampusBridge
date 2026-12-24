@@ -1,7 +1,7 @@
 from typing import Literal
 from uuid import uuid4
 
-from pydantic import BaseModel, JsonValue
+from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -9,13 +9,13 @@ from sqlalchemy.sql import ColumnElement
 
 from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import PendingApproval
+from campusbridge_agent.schemas import JsonObject, PendingApproval
 
 
 class Execution(BaseModel):
     status: ExecutionStatus
     param_digest: str
-    result_summary: dict[str, JsonValue]
+    result_summary: JsonObject
 
 
 class Executions:
@@ -66,7 +66,7 @@ class Executions:
         context: AgentRuntimeContext,
         approval: PendingApproval,
         status: Literal[ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED],
-        result: dict[str, JsonValue],
+        result: JsonObject,
     ) -> None:
         statement = (
             update(write_executions)

@@ -35,7 +35,7 @@ from campusbridge_agent.harness.state import (
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApprovalParams, PendingApproval
+from campusbridge_agent.schemas import ApprovalParams, JsonObject, PendingApproval
 from campusbridge_agent.tools.common import ToolData, check_selected_task, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
@@ -44,7 +44,7 @@ WRITE_RESULT = TypeAdapter(ToolData)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command]]
 
 
-def param_digest(arguments: dict[str, JsonValue], locked: ApprovalParams) -> str:
+def param_digest(arguments: JsonObject, locked: ApprovalParams) -> str:
     canonical = json.dumps(
         [arguments, locked], ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )

@@ -102,7 +102,9 @@ async def _check_response(response: httpx2.Response) -> None:
 
 
 class BusinessApi:
-    def __init__(self, base_url: str, *, transport: httpx2.AsyncBaseTransport | None = None):
+    def __init__(
+        self, base_url: str, *, transport: httpx2.AsyncBaseTransport | None = None
+    ) -> None:
         url = f"{base_url.rstrip('/')}/api/v1"
         self.http = httpx2.AsyncClient(
             base_url=url,
