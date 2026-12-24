@@ -63,9 +63,9 @@ Nginx 将静态页面请求转发给前端静态服务，将 `/api/` 下的请�
 | 通用业务 | `community` | 帖子（含图文编辑与话题标签）、两级楼中楼回复、点赞、收藏与作者置顶 | `posts`、`post_tags`、`post_files`、`replies`、`post_interactions` |
 | 通用业务 | `notification` | 通知持久化、单条删查、已读管理与 SSE 推送 | `notifications` |
 | 通用业务 | `governance` | 事前审核、事后举报、合并裁决与证据快照 | `content_review_tickets`、`reports`、`moderation_decisions` |
-| 任务 | `task` | 草稿、任务约定、申请、交付、协商、超时、争议裁决、完成与违约事实 | `task_drafts`、`tasks`、`task_applications`、`task_negotiations`、`task_histories`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files` |
+| 任务 | `task` | 草稿、任务约定、申请、交付、协商、超时、争议裁决、个人任务待办、完成与违约事实 | `task_drafts`、`tasks`、`task_applications`、`task_negotiations`、`task_histories`、`completion_proofs`、`completion_proof_files`、`task_disputes`、`task_dispute_files` |
 | 评价 | `review` | 双方互评、分角色评价数与好评率、平均星级 | `reviews` |
-| 只读查询 | `discovery` | 跨模块聚合公开主页（含发帖与发单）、任务大厅与工作台、任务详情与候选人画像、首页推荐与综合内容流 | 无 |
+| 只读查询 | `discovery` | 跨模块聚合公开主页（含发帖与发单）、任务大厅与工作台列表、任务详情与候选人画像、首页推荐与综合内容流 | 无 |
 | 只读查询 | `dashboard` | 管理汇总、趋势、状态分布与待办 | 无 |
 
 ### 3.1 模块依赖与协作方向

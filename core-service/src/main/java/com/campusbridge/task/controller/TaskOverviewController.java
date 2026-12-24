@@ -1,4 +1,4 @@
-package com.campusbridge.discovery.controller;
+package com.campusbridge.task.controller;
 
 import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.common.page.PageQuery;
