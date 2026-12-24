@@ -1,6 +1,6 @@
-from typing import Annotated, TypedDict
+from typing import Annotated, Self, TypedDict
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from pydantic.alias_generators import to_camel
 
 
@@ -17,7 +17,7 @@ Page = Annotated[int, Field(ge=1, le=100_000)]
 Size = Annotated[int, Field(ge=1, le=10)]
 
 
-class ViewedRecords(ApiModel):
+class ThreadReferences(ApiModel):
     """Object references from a native view or the previous conversation turn."""
 
     draft_id: PositiveId | None = None
@@ -25,6 +25,17 @@ class ViewedRecords(ApiModel):
     task_id: PositiveId | None = None
     terms_version: PositiveId | None = None
     proof_id: PositiveId | None = None
+
+    @model_validator(mode="after")
+    def check_references(self) -> Self:
+        if self.draft_version and not self.draft_id:
+            raise ValueError("草稿版本须关联草稿编号")
+        if (self.proof_id or self.terms_version) and not self.task_id:
+            raise ValueError("凭证和约定版本须关联任务编号")
+        return self
+
+
+class ViewedRecords(ThreadReferences):
     application_id: PositiveId | None = None
     negotiation_id: PositiveId | None = None
 

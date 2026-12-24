@@ -3,6 +3,7 @@ from typing import Any
 
 import attrs
 from langchain.tools import ToolRuntime, tool
+from langchain_core.messages import AIMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
@@ -107,13 +108,34 @@ def terms_notice(context: AgentRuntimeContext, task: TaskDetailView) -> str:
     return "请核对当前完整约定。"
 
 
+def draft_target(
+    context: AgentRuntimeContext, requested: int | None, active: int | None
+) -> int | None:
+    selected = context.selection.draft_id
+    if selected and requested and selected != requested:
+        raise invalid("请按用户选中的草稿操作")
+    return selected or requested or active
+
+
+def parallel_drafts(runtime: ToolRuntime[AgentRuntimeContext]) -> bool:
+    message = runtime.state["messages"][-1]
+    return (
+        isinstance(message, AIMessage)
+        and sum(
+            call["name"] in {"get_task_draft", "save_task_draft", "copy_task_to_draft"}
+            for call in message.tool_calls
+        )
+        > 1
+    )
+
+
 def task_tools(
     business: BusinessApi, threads: Threads
 ) -> tuple[list[BaseTool], dict[str, Preflight]]:
     async def prepare_draft(
         context: AgentRuntimeContext, state: dict, args: dict, *, publish: bool
     ) -> PreparedWrite:
-        draft_id = args.get("draft_id") or state.get("active_draft_id")
+        draft_id = draft_target(context, args.get("draft_id"), state.get("active_draft_id"))
         if draft_id is None:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         require_verified(context)
@@ -240,13 +262,13 @@ def task_tools(
             **editable_fields(draft),
             "routeHintAvailable": bool(draft.route_hint),
         }
-        if (
-            runtime.context.viewed.draft_id == draft.id
-            and runtime.context.viewed.draft_version != draft.draft_version
-        ):
+        viewed = runtime.context.viewed
+        if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
             data.update(
                 code="RESOURCE_CONFLICT", message="草稿已更新，请核对最新内容后决定是否继续修改"
             )
+        if parallel_drafts(runtime):
+            return tool_result(runtime, data)
         return await reference(runtime, required(draft.id), data)
 
     @tool
@@ -257,18 +279,20 @@ def task_tools(
     ) -> Command:
         """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
         require_verified(runtime.context)
-        draft_id = draft_id or runtime.state.get("active_draft_id")
+        if parallel_drafts(runtime):
+            raise invalid("请单独提交一次草稿修改")
+        draft_id = draft_target(runtime.context, draft_id, runtime.state.get("active_draft_id"))
         values = {}
         draft = None
         if draft_id is not None:
             draft = await load_draft(business, runtime.context, draft_id)
             viewed = runtime.context.viewed
-            version = (
-                viewed.draft_version
-                if viewed.draft_id == draft_id
-                else runtime.state.get("active_draft_version")
-            )
-            if runtime.state.get("active_draft_id") != draft_id or version != draft.draft_version:
+            version = None
+            if viewed.draft_id == draft_id:
+                version = viewed.draft_version
+            elif runtime.state.get("active_draft_id") == draft_id:
+                version = runtime.state.get("active_draft_version")
+            if version != draft.draft_version:
                 return await show_draft(runtime, draft)
             values = editable_fields(draft)
             values.update(project(draft, "routeHint"))
@@ -425,6 +449,8 @@ def task_tools(
         task_id: PositiveId, runtime: ToolRuntime[AgentRuntimeContext]
     ) -> Command:
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
+        if parallel_drafts(runtime):
+            raise invalid("请单独提交一次草稿修改")
         draft = await copy_draft(runtime.context, task_id)
         return await reference(
             runtime, required(draft.id), {**draft_lock(draft), **editable_fields(draft)}

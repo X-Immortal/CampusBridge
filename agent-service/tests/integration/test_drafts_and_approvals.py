@@ -21,15 +21,6 @@ from support import auth_headers
 from campusbridge_agent.memory.schema import write_executions
 
 
-@pytest.fixture
-async def agent(settings):
-    stub = BusinessStub()
-    model = ScriptedModel()
-    app = app_with_model(settings, model, stub)
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        yield client, model, stub
-
-
 async def fill_draft(client, model, thread_id):
     model.enqueue(
         tool_call("save_task_draft", {"fields": task_fields()}), AIMessage(content="草稿已保存")

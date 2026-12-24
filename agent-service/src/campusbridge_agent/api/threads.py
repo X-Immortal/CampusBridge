@@ -11,19 +11,14 @@ from campusbridge_agent.api.responses import reply
 from campusbridge_agent.api.thread_lock import acquire_thread
 from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.schemas import ApiInput, PositiveId
+from campusbridge_agent.schemas import ApiInput, ThreadReferences
 from campusbridge_agent.ui.timeline import thread_timeline
 
 router = APIRouter(prefix="/threads", tags=["threads"])
 
 
-class CreateThread(ApiInput):
+class CreateThread(ThreadReferences, ApiInput):
     title: str | None = Field(default=None, min_length=1, max_length=120)
-    draft_id: PositiveId | None = None
-    task_id: PositiveId | None = None
-    draft_version: PositiveId | None = None
-    terms_version: PositiveId | None = None
-    proof_id: PositiveId | None = None
 
 
 def graph_config(thread_id: str) -> RunnableConfig:

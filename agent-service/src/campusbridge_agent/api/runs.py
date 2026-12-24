@@ -39,7 +39,7 @@ from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode, Ap
 from campusbridge_agent.harness.approval import param_digest
 from campusbridge_agent.harness.state import ApprovalDecision
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.schemas import ApiInput, PendingApproval, ViewedRecords
+from campusbridge_agent.schemas import ApiInput, PendingApproval, ThreadReferences, ViewedRecords
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 router = APIRouter(prefix="/threads", tags=["runs"])
@@ -205,14 +205,14 @@ async def prepare_input(
     replay = None
     pending = open_interrupts(snapshot)
     task = snapshot.values.get("active_task_context") or {}
-    viewed = ViewedRecords(
+    viewed = ThreadReferences(
         draft_id=snapshot.values.get("active_draft_id"),
         draft_version=snapshot.values.get("active_draft_version"),
         task_id=task.get("task_id"),
         terms_version=task.get("terms_version"),
         proof_id=task.get("proof_id"),
     )
-    context = replace(context, viewed=viewed, native_proof_id=task.get("native_proof_id"))
+    context = replace(context, previous=viewed, native_proof_id=task.get("native_proof_id"))
     if has_resume:
         assert body.resume is not None
         resume, context, replay = await prepare_resume(state, body.resume, context, snapshot)
@@ -225,8 +225,12 @@ async def prepare_input(
         try:
             action = UserAction.model_validate(props["userAction"])
             refs = ViewedRecords.model_validate(action.context)
-            if refs.task_id or refs.draft_id or refs.application_id or refs.negotiation_id:
-                context = replace(context, viewed=refs, native_proof_id=refs.proof_id)
+            native_proof = (
+                context.native_proof_id if refs.task_id in (None, viewed.task_id) else None
+            )
+            context = replace(
+                context, selection=refs, native_proof_id=refs.proof_id or native_proof
+            )
         except ValidationError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc
         content = json.dumps(action.model_dump(by_alias=True), ensure_ascii=False)
