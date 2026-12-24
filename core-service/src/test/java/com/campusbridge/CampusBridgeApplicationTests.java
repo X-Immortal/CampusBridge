@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.context.ApplicationContext;
+import org.springframework.scheduling.config.ScheduledTaskHolder;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.test.context.ActiveProfiles;
 
@@ -36,6 +37,12 @@ class CampusBridgeApplicationTests {
         assertThat(applicationContext.getBean(AuthService.class)).isNotNull();
         assertThat(applicationContext.getBean(TaskService.class)).isNotNull();
         assertThat(applicationContext.getBean(ConversationService.class)).isNotNull();
+    }
+
+    @Test
+    void scheduledJobsHaveNoAutomaticExecutionInTests() {
+        var jobs = applicationContext.getBean(ScheduledTaskHolder.class).getScheduledTasks();
+        assertThat(jobs).isNotEmpty().allSatisfy(job -> assertThat(job.nextExecution()).as(job.toString()).isNull());
     }
 
     @Test

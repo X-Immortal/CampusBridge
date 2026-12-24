@@ -83,7 +83,7 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 
 ### 核心服务
 
-测试按业务模块放在 [core-service/src/test/java/com/campusbridge](../../core-service/src/test/java/com/campusbridge/) 下。跨模块的访问控制、附件数量和 OpenAPI 契约测试放在 `integration/`，共用测试环境和数据准备放在 `support/`。
+测试按业务模块放在 [core-service/src/test/java/com/campusbridge](../../core-service/src/test/java/com/campusbridge/) 下。跨模块的访问控制、附件数量和 OpenAPI 契约测试放在 `integration/`，共用测试环境和数据准备放在 `support/`。Spring 集成测试中，定时任务由用例显式调用，避免后台任务修改其他用例的数据。
 
 | 验证范围 | 在仓库根目录执行 |
 | --- | --- |

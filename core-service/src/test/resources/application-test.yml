@@ -24,7 +24,3 @@ campusbridge:
     root: ./target/test-uploads
   mail:
     channel: log
-
-task:
-  timeout:
-    scan-initial-delay-ms: 3600000
