@@ -1,6 +1,7 @@
 package com.campusbridge.review;
 
 import com.campusbridge.common.error.BusinessException;
+import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.review.dto.request.CreateReviewRequest;
 import com.campusbridge.review.dto.view.RatingSummary;
 import com.campusbridge.review.enums.RevieweeRole;
@@ -46,12 +47,9 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
 
     @Test
     void roleProfileUsesReceivedReviewsAndAllCompletedTasks() {
-        long avatar = image("AVATAR");
-        long evidence = image("VERIFICATION");
+        long avatar = insertImage(requester, FilePurpose.AVATAR);
         jdbc.update("UPDATE user_profiles SET avatar_file_id=? WHERE user_id=?", avatar, requester);
-        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                + "student_number_hash,school,evidence_file_id,status) VALUES(?,'test','test',?,'校区',?,'VERIFIED')",
-                requester, UUID.randomUUID().toString(), evidence);
+        insertVerification(requester);
         var request = new CreateReviewRequest(5, "及时送达");
         var review = reviews.createReview(requester, task, request);
         assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.PROVIDER);
@@ -129,13 +127,6 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
         if (rating != null) {
             reviews.createReview(publisher, id, new CreateReviewRequest(rating, "履约记录"));
         }
-    }
-
-    private long image(String purpose) {
-        String path = UUID.randomUUID() + ".png";
-        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
-                + " VALUES(?,?,?,'test.png','image/png',1)", requester, purpose, path);
-        return jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", Long.class, path);
     }
 
     @Test

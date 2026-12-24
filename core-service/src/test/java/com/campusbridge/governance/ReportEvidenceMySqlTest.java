@@ -5,8 +5,6 @@ import com.campusbridge.common.enums.Campus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.spi.ReportTarget;
-import com.campusbridge.file.enums.FilePurpose;
-import com.campusbridge.file.service.FileService;
 import com.campusbridge.governance.dto.request.CreateReport;
 import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.governance.dto.view.MyReport;
@@ -28,7 +26,6 @@ import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
-import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 import static org.assertj.core.api.Assertions.tuple;
@@ -43,7 +40,6 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
     @Autowired private ObjectMapper json;
     @Autowired private TaskService tasks;
     @Autowired private ReviewTicketService tickets;
-    @Autowired private FileService files;
 
     @Test
     void missingSnapshotFieldDoesNotHideOtherReportGroups() {
@@ -114,12 +110,7 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
 
     @Test
     void taskReportClosesPendingReviewAndRefundsEscrow() throws Exception {
-        long avatar = tx.execute(s -> files.save(owner, FilePurpose.AVATAR,
-                png("file", "fixture.png")).getId());
-        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                        + "student_number_hash,school,evidence_file_id,status) VALUES"
-                        + "(?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')",
-                owner, "fixture-" + owner, avatar);
+        insertVerification(owner);
         jdbc.update("INSERT INTO point_accounts(user_id,balance) VALUES(?,100)", owner);
 
         var deadline = LocalDateTime.now().plusDays(2);

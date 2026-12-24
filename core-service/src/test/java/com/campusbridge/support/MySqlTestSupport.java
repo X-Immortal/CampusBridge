@@ -1,6 +1,7 @@
 package com.campusbridge.support;
 
 import com.campusbridge.account.enums.UserRole;
+import com.campusbridge.file.enums.FilePurpose;
 import java.util.UUID;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -50,5 +51,20 @@ public abstract class MySqlTestSupport {
         long id = insertUser(role);
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, nickname);
         return id;
+    }
+
+    protected long insertImage(long uploader, FilePurpose purpose) {
+        String path = UUID.randomUUID() + ".png";
+        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
+                + " VALUES(?,?,?,'test.png','image/png',1)", uploader, purpose.name(), path);
+        return jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", Long.class, path);
+    }
+
+    protected void insertVerification(long userId) {
+        long evidence = insertImage(userId, FilePurpose.VERIFICATION);
+        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
+                + "student_number_hash,school,evidence_file_id,status)"
+                + " VALUES(?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')",
+                userId, "fixture-" + userId, evidence);
     }
 }

@@ -13,10 +13,8 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.service.TaskApplicationService;
 import com.campusbridge.task.service.TaskService;
 import java.time.LocalDateTime;
-import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
-
 
 abstract class TaskMySqlSupport extends MySqlTestSupport implements TestCaller {
     @Autowired TaskService tasks;
@@ -38,13 +36,7 @@ abstract class TaskMySqlSupport extends MySqlTestSupport implements TestCaller {
 
     long verifiedUser() {
         long id = fundedUser(UserRole.USER);
-        String key = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size) "
-                + "VALUES(?,'VERIFICATION',?,'proof.png','image/png',1)", id, key);
-        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                + "student_number_hash,school,evidence_file_id,status) "
-                + "SELECT ?,'fixture','fixture',SHA2(?,256),'School',id,'VERIFIED' FROM files"
-                + " WHERE relative_path=?", id, key, key);
+        insertVerification(id);
         return id;
     }
 

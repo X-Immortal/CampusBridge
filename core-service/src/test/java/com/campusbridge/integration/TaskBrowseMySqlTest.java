@@ -182,11 +182,7 @@ class TaskBrowseMySqlTest extends MySqlTestSupport {
     void candidateListIncludesReputationAndCancelledApplicationOmitsTheRouteHint() throws Exception {
         long taskId = task(owner, "application", "OPEN", 12);
         jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,'申请者')", provider);
-        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
-                + " VALUES(?,'VERIFICATION',?,'test.png','image/png',1)", provider, prefix);
-        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                + "student_number_hash,school,evidence_file_id,status) SELECT ?,'test','test',?,'校区',id,'VERIFIED'"
-                + " FROM files WHERE relative_path=?", provider, prefix, prefix);
+        insertVerification(provider);
         jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
                 taskId, provider);
         long cancelled = task(owner, "breach", "CANCELLED", 12);
