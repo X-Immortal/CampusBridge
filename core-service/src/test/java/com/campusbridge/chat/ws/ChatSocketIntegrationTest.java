@@ -40,6 +40,7 @@ import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
 
 @SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
@@ -274,24 +275,32 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
                 HttpResponse.BodyHandlers.ofString());
     }
 
-    private void fill(ThreadPoolTaskExecutor executor, CountDownLatch release) {
+    private void fill(ThreadPoolTaskExecutor executor, CountDownLatch release) throws InterruptedException {
         var pool = executor.getThreadPoolExecutor();
-        int slots = pool.getMaximumPoolSize() + pool.getQueue().remainingCapacity();
-        for (int i = 0; i <= slots; i++) {
+        var occupied = new CountDownLatch(pool.getMaximumPoolSize());
+        Runnable blocker = () -> {
+            occupied.countDown();
             try {
-                executor.execute(() -> {
-                    try {
-                        release.await();
-                    } catch (InterruptedException ex) {
-                        Thread.currentThread().interrupt();
-                    }
-                });
+                release.await();
+            } catch (InterruptedException ex) {
+                Thread.currentThread().interrupt();
+            }
+        };
+
+        // A worker may still dequeue a task after the first rejection. Hold every worker before topping up.
+        int slots = pool.getMaximumPoolSize() + executor.getQueueCapacity();
+        for (int i = 0; i < slots; i++) {
+            try {
+                executor.execute(blocker);
             } catch (RejectedExecutionException full) {
-                assertThat(pool.getQueue().remainingCapacity()).isZero();
-                return;
+                break;
             }
         }
-        throw new AssertionError("expected the bounded executor to reject additional tasks");
+        assertThat(occupied.await(5, TimeUnit.SECONDS)).isTrue();
+        while (pool.getQueue().remainingCapacity() > 0) {
+            executor.execute(blocker);
+        }
+        assertThatThrownBy(() -> executor.execute(blocker)).isInstanceOf(RejectedExecutionException.class);
     }
 
     private HttpRequest.Builder request(String path) {
