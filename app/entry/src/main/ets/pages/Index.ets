@@ -1,5 +1,7 @@
 import { KeyboardAvoidMode } from '@kit.ArkUI'
-import { DEBUG } from 'BuildProfile'
+import { common } from '@kit.AbilityKit'
+import { Assistant } from '../agent/Assistant'
+import { AssistantSpace } from '../agent/AssistantSpace'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
 import { Header, Ink, Notice } from '../ui/Common'
@@ -32,13 +34,35 @@ const icons: Resource[] = [$r('sys.symbol.discover'), $r('sys.symbol.doc_text'),
 @ComponentV2
 struct Index {
   @Local app: Campus = new Campus()
-  @Local question: string = ''
+  @Local space: AssistantSpace = new AssistantSpace()
+  private keyboardHeight = (height: number): void => {
+    this.space.keyboard = height > 0
+  }
+
+  @Monitor('app.userId')
+  accountChanged(): void {
+    if (!this.app.userId) this.space.clear()
+  }
 
   aboutToAppear(): void {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+    this.space.initialize(this.app, context)
+    try {
+      context.windowStage.getMainWindowSync().on('keyboardHeightChange', this.keyboardHeight)
+    } catch (error) {
+      this.space.keyboard = false
+    }
     this.app.start()
   }
 
   aboutToDisappear(): void {
+    const context = this.getUIContext().getHostContext() as common.UIAbilityContext
+    try {
+      context.windowStage.getMainWindowSync().off('keyboardHeightChange', this.keyboardHeight)
+    } catch (error) {
+      this.space.keyboard = false
+    }
+    this.space.clear()
     this.app.live.stop()
     this.app.api.tokens.onExpired = undefined
   }
@@ -120,7 +144,9 @@ struct Index {
       Stack({ alignContent: Alignment.TopEnd }) {
         SymbolGlyph(icons[index]).fontColor([this.app.tab === index ? Ink.brand : Ink.muted])
           .fontSize(23).fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
-        if (this.badge(index) > 0) {
+        if (index === 2 && this.app.userId && this.space.unread.size) {
+          Circle().width(8).height(8).fill(Ink.red).translate({ x: 5, y: -2 })
+        } else if (this.badge(index) > 0) {
           Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).fontColor(Ink.paper)
             .backgroundColor(Ink.red).padding({ left: 4, right: 4 }).height(16).borderRadius(8)
             .translate({ x: 10, y: -5 })
@@ -129,36 +155,6 @@ struct Index {
       Text(labels[index]).fontSize(11).fontColor(this.app.tab === index ? Ink.brand : Ink.muted)
         .fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
     }.width('100%').height(60).justifyContent(FlexAlign.Center)
-  }
-
-  @Builder
-  assistant() {
-    Column() {
-      Header({ title: '校园助手' })
-      Scroll() {
-        Column({ space: 14 }) {
-          SymbolGlyph($r('sys.symbol.wand_and_stars')).fontColor([Ink.brand]).fontSize(48).margin({ top: 42 })
-          Text('今天需要什么帮助？').fontSize(23).fontColor(Ink.text).fontWeight(FontWeight.Bold).margin({ bottom: 16 })
-          ForEach(['帮我找找附近的互助任务', '我想发一个取快递的任务', '我有哪些任务要处理？'], (q: string) => {
-            Row() {
-              Text(q).layoutWeight(1).fontColor(Ink.text).fontSize(15)
-              SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([Ink.muted])
-            }.padding(17).backgroundColor(Ink.faint).borderRadius(16).width('100%')
-              .onClick(() => this.app.signedIn(() => { this.question = q }))
-          })
-          if (this.question && this.app.userId) {
-            TextInput({ text: this.question }).onChange((value: string) => { this.question = value })
-          }
-          if (this.app.userId) {
-            Text('在线助手暂未开放').fontSize(14).fontColor(Ink.muted).margin({ top: 10 })
-          }
-          if (DEBUG) {
-            Button('体验本地示例').backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(15)
-              .onClick(() => this.app.open(Page.Sample))
-          }
-        }.padding(20).width('100%')
-      }.layoutWeight(1).align(Alignment.Top)
-    }.height('100%')
   }
 
   build() {
@@ -189,7 +185,7 @@ struct Index {
               }
             }.tabBar(this.nav(1))
             TabContent() {
-              this.assistant()
+              Assistant({ app: this.app, space: this.space })
             }.tabBar(this.nav(2))
             TabContent() {
               if (this.app.userId) {
@@ -205,10 +201,11 @@ struct Index {
             TabContent() {
               Personal({ app: this.app })
             }.tabBar(this.nav(4))
-          }.layoutWeight(1).barHeight(62).scrollable(false).animationDuration(0)
+          }.layoutWeight(1).barHeight(this.app.tab === 2 && !this.app.destination && this.space.keyboard ? 0 : 62).scrollable(false).animationDuration(0)
             .divider({ strokeWidth: 0.5, color: Ink.line })
             .onChange((i: number) => {
               this.app.tab = i
+              this.getUIContext().setKeyboardAvoidMode(i === 2 ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
               if (i !== 3) this.app.refreshCounts()
             })
         }.height('100%').width('100%')
@@ -216,7 +213,8 @@ struct Index {
     }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
       .onNavBarStateChange((visible: boolean) => {
         if (visible) this.app.destination = undefined
-        if (visible) this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET)
+        if (visible) this.getUIContext().setKeyboardAvoidMode(this.app.tab === 2 ?
+          KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
       })
   }
 }

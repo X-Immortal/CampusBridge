@@ -169,3 +169,17 @@ test('未注册组件和非校园目录不会进入 AGenUI', () => {
   assert.equal(calls.length, 2)
   assert.ok(calls.every(call => call.startsWith('error:')))
 })
+
+test('AGenUI 将完整快照的根数据转换为可绑定路径并保留原始消息', () => {
+  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens, async cancel() {} })
+  const chunks: string[] = []
+  const timeline = new Timeline({
+    text() {}, remove() {}, surface(_id, items) { chunks.push(...items) }, error(message) { assert.fail(message) }
+  })
+  timeline.restore({ timeline: [{ kind: 'surface', surfaceId, operations }], pendingInterrupt: null }, agent)
+  const [card] = JSON.parse(chunks[1]).updateComponents.components
+  assert.equal(card.taskId, 7)
+  assert.equal(JSON.parse(chunks[2]).updateDataModel.path, '/')
+  assert.equal(data.updateDataModel.path, '')
+  assert.equal(update.updateComponents.components[0].id, 'root')
+})

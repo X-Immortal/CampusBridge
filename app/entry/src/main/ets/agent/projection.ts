@@ -8,7 +8,7 @@ const identifier = /^[A-Za-z0-9_-]{1,80}$/
 
 export interface Projection {
   text(id: string, role: string, content: string): void
-  surface(id: string, operations: string[]): void
+  surface(id: string, operations: string[], created: boolean): void
   remove(id: string, operation: string): void
   error(message: string): void
   activity?(label: string): void
@@ -54,6 +54,10 @@ export class Timeline {
       id: pending.interruptId, reason: pending.reason, message: pending.message,
       metadata: { surfaceId: pending.surfaceId, approvalId: pending.approvalId }
     }] : []
+    const retained = new Set(thread.timeline.flatMap(item => item.kind === 'surface' ? [item.surfaceId] : []))
+    for (const id of this.surfaces) {
+      if (!retained.has(id)) this.apply(id, [{ version: 'v0.9', deleteSurface: { surfaceId: id } }])
+    }
     for (const item of thread.timeline) {
       if (item.kind === 'surface') this.apply(item.surfaceId, item.operations)
       else this.view.text(item.itemId, item.role,
@@ -96,7 +100,8 @@ export class Timeline {
   private apply(id: string, raw: unknown) {
     if (!identifier.test(id) || !Array.isArray(raw) || !raw.length) return this.view.error('无效的 A2UI 快照')
     const chunks: string[] = []
-    let exists = this.surfaces.has(id)
+    const created = !this.surfaces.has(id)
+    let exists = !created
     for (const op of raw) {
       const data = op?.createSurface ?? op?.updateComponents ?? op?.updateDataModel ?? op?.deleteSurface
       if (op?.version !== 'v0.9' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
@@ -116,10 +121,13 @@ export class Timeline {
           !data.components.every((item: { component: string }) => components.has(item?.component)))) {
         return this.view.error('暂不支持这张卡片')
       }
-      chunks.push(JSON.stringify(op))
+      // AGenUI 的根路径使用 /，服务端完整快照使用空 JSON Pointer。
+      if (op.updateDataModel && data.path === '') {
+        chunks.push(JSON.stringify({ version: op.version, updateDataModel: { ...data, path: '/' } }))
+      } else chunks.push(JSON.stringify(op))
     }
     if (chunks.length) {
-      this.view.surface(id, chunks)
+      this.view.surface(id, chunks, created)
       this.surfaces.add(id)
     }
   }

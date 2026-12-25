@@ -27,8 +27,10 @@ struct TaskCard {
 @Builder
 function buildTask(view: CustomView) {
   TaskCard({ task: (view as TaskNode).task })
+    .constraintSize({ minHeight: 84 })
     .onAreaChange((_oldArea, area) => {
-      (view as TaskNode).reportContentHeight(Number(area.height), Number(area.width))
+      const node = view as TaskNode
+      node.reportContentHeight(Number(area.height), Number(area.width))
     })
 }
 
@@ -47,7 +49,11 @@ class TaskNode extends A2UIComponent {
   }
 }
 
+let registered: boolean = false
+
 export function registerTaskCard(): void {
+  if (registered) return
+  registered = true
   AGenUI.registerComponent('TaskCard',
     (surface: string, id: string, type: string, ptr: bigint, instance: number) =>
       new TaskNode(surface, id, type, ptr, instance))

@@ -1,0 +1,104 @@
+import { DEBUG } from 'BuildProfile'
+import { Campus, Page } from '../business/Campus'
+import { relative } from '../business/format'
+import { assistantIssue } from '../ui/ChatModel'
+import { confirmAction, IconButton, Ink, MenuRow, Notice, toast } from '../ui/Common'
+import { Result, Rows, Tail } from '../ui/Rows'
+import { AssistantSpace } from './AssistantSpace'
+import { ThreadSummary } from './assistantApi'
+
+@ComponentV2
+export struct ChatHistory {
+  @Require @Param app: Campus
+  @Require @Param space: AssistantSpace
+  @Event dismiss: () => void = () => {}
+  @Local rows: Rows<ThreadSummary> = new Rows<ThreadSummary>(20, (item: ThreadSummary) => item.threadId)
+  @Local deleting: string = ''
+
+  aboutToAppear(): void {
+    this.load(true)
+  }
+
+  private load(reset: boolean): void {
+    this.rows.load(async (page: number): Promise<Result<ThreadSummary>> => {
+      const data = await this.app.api.assistant.threads(page)
+      return { items: data.items, total: (page - 1) * data.size + data.items.length + (data.hasMore ? 1 : 0) }
+    }, reset)
+  }
+
+  private async remove(item: ThreadSummary): Promise<void> {
+    if (this.deleting) return
+    const id = item.threadId
+    if (this.space.generating(id)) {
+      toast(this.getUIContext(), '请先停止这次生成')
+      return
+    }
+    if (!await confirmAction(this.getUIContext(), '删除这段对话？',
+      '删除后将无法再从历史会话中查看这段对话。', '删除', '取消', true)) return
+    this.deleting = id
+    try {
+      await this.app.api.assistant.archive(id)
+      this.space.deleted(id)
+      this.load(true)
+    } catch (error) {
+      toast(this.getUIContext(), assistantIssue(error as Error))
+    } finally {
+      this.deleting = ''
+    }
+  }
+
+  build() {
+    Column() {
+      Text('历史会话').fontSize(20).fontWeight(FontWeight.Bold).fontColor(Ink.text)
+        .width('100%').padding({ top: 14, bottom: 12, left: 10 })
+      if (!this.rows.items.length) {
+        Notice({ title: this.rows.error ? '无法读取历史会话' : '还没有对话', busy: this.rows.busy,
+          icon: $r('sys.symbol.list_bullet'), label: this.rows.error ? '重新加载' : '新建对话',
+          action: () => {
+            if (this.rows.error) this.load(true)
+            else {
+              this.space.select('')
+              this.dismiss()
+            }
+          } }).layoutWeight(1)
+      } else {
+        List({ space: 4 }) {
+          ForEach(this.rows.items, (item: ThreadSummary) => {
+            ListItem() {
+              Row({ space: 8 }) {
+                if (this.space.unread.has(item.threadId)) {
+                  Circle().width(7).height(7).fill(Ink.brand)
+                }
+                Column({ space: 6 }) {
+                  Text(item.title || item.lastMessagePreview || '新对话').fontSize(16).fontWeight(FontWeight.Medium)
+                    .fontColor(Ink.text).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Text((item.title && item.lastMessagePreview ? item.lastMessagePreview + ' · ' : '') +
+                    relative(item.updatedAt)).fontSize(13).fontColor(Ink.muted).maxLines(1)
+                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                }.layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ top: 12, bottom: 12 })
+                  .onClick(() => {
+                    this.space.select(item.threadId)
+                    this.dismiss()
+                  })
+                IconButton({ icon: $r('sys.symbol.trash'), label: '删除会话', tint: Ink.muted, diameter: 18,
+                  action: () => this.remove(item) }).enabled(!this.deleting)
+              }.width('100%').padding({ left: 12 }).borderRadius(12)
+                .backgroundColor(this.space.current?.threadId === item.threadId ? Ink.soft : Ink.paper)
+            }
+          }, (item: ThreadSummary) => item.threadId)
+          if (this.rows.items.length < this.rows.total || this.rows.error) {
+            ListItem() {
+              Tail({ busy: this.rows.busy, error: this.rows.error, more: true, next: () => this.load(false) })
+            }
+          }
+        }.width('100%').layoutWeight(1).onReachEnd(() => this.load(false))
+      }
+      if (DEBUG) {
+        MenuRow({ title: '本地示例', icon: $r('sys.symbol.wand_and_stars'), action: () => {
+          this.dismiss()
+          this.app.open(Page.Sample)
+        } })
+      }
+    }.padding({ left: 16, right: 16, bottom: 8 }).width('100%').height('100%')
+  }
+}

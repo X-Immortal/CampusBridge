@@ -1,0 +1,333 @@
+import { KeyCode } from '@kit.InputKit'
+import { LengthMetrics } from '@kit.ArkUI'
+import { AGenUIContainer } from '@agenui/agenui'
+import { Reply } from '../ui/Reply'
+import { Campus, Page } from '../business/Campus'
+import { Action, IconButton, Ink, NextFrame, Notice } from '../ui/Common'
+import { ChatModel, Line } from '../ui/ChatModel'
+import { AssistantSpace } from './AssistantSpace'
+import { ChatHistory } from './ChatHistory'
+
+const questions: string[] = ['帮我找找附近的互助任务', '帮我起草一个取快递的需求', '我有哪些任务要处理？']
+
+@ComponentV2
+struct Welcome {
+  @Param prompts: string[] = questions
+  @Event choose: (q: string) => void = () => {}
+
+  build() {
+    Scroll() {
+      Column({ space: 12 }) {
+        SymbolGlyph($r('sys.symbol.wand_and_stars')).fontColor([Ink.brand]).fontSize(46).margin({ top: 28 })
+        Text('今天需要什么帮助？').fontSize(23).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+          .margin({ top: 4, bottom: 18 })
+        ForEach(this.prompts, (q: string) => {
+          Row() {
+            Text(q).fontSize(15).fontColor(Ink.text).layoutWeight(1)
+            SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([Ink.muted])
+          }.width('100%').padding(17).backgroundColor(Ink.faint).borderRadius(14).onClick(() => this.choose(q))
+        })
+      }.padding({ left: 18, right: 18, bottom: 24 }).width('100%')
+    }.width('100%')
+  }
+}
+
+@ComponentV2
+struct AssistantLine {
+  @Require @Param item: Line
+  @Param typing: boolean = false
+
+  build() {
+    Column() {
+      if (this.item.role === 'surface') {
+        AGenUIContainer({ surfaceId: this.item.id, instanceId: this.item.instance }).width('100%')
+          .constraintSize({ minHeight: 1 }).onAppear(() => {
+            this.getUIContext().postFrameCallback(new NextFrame(() => {
+              this.item.mount?.()
+            }))
+          })
+      } else if (this.item.role === 'assistant') {
+        Reply({ content: this.item.content, typing: this.typing })
+      } else {
+        Text(this.item.content).fontSize(16).lineHeight(24).fontColor(Ink.text).copyOption(CopyOptions.InApp)
+          .padding({ left: 14, right: 14, top: 10, bottom: 10 }).constraintSize({ maxWidth: '88%' })
+          .backgroundColor(Ink.soft).borderRadius({ topLeft: 16, topRight: 5, bottomLeft: 16, bottomRight: 16 })
+      }
+    }.width('100%').alignItems(this.item.role === 'user' ? HorizontalAlign.End : HorizontalAlign.Start)
+  }
+}
+
+@ComponentV2
+struct Dialogue {
+  @Require @Param chat: ChatModel
+  @Param prompts: string[] = questions
+  @Local private follow: boolean = true
+  private scroller: ListScroller = new ListScroller()
+  private scrolling: boolean = false
+  private mounted: boolean = false
+  private previewing: boolean = false
+
+  aboutToAppear(): void {
+    this.mounted = true
+    this.bottom()
+  }
+
+  aboutToDisappear(): void {
+    this.mounted = false
+  }
+
+  @Monitor('chat')
+  switched(): void {
+    this.follow = true
+    this.bottom()
+  }
+
+  @Monitor('chat.change', 'chat.busy')
+  bottom(): void {
+    if (!this.mounted || !this.follow || this.scrolling || !this.chat.lines.length) return
+    this.scrolling = true
+    this.getUIContext().postFrameCallback(new NextFrame(() => {
+      this.scrolling = false
+      if (this.mounted && this.chat.visible && this.follow && this.chat.lines.length) {
+        this.scroller.scrollEdge(Edge.Bottom)
+      }
+    }))
+  }
+
+  private async earlier(): Promise<void> {
+    if (!this.chat.snapshot?.hasMore || this.chat.loading || this.chat.busy) return
+    const chat = this.chat
+    const first = chat.lines[0]?.id
+    let offset: number = 0
+    try {
+      offset = this.scroller.getItemRect(1).y
+    } catch (error) {
+      offset = 0
+    }
+    this.follow = false
+    await chat.older()
+    if (chat !== this.chat || !this.mounted) return
+    const index = chat.lines.findIndex((item: Line) => item.id === first)
+    if (index <= 0) return
+    this.getUIContext().postFrameCallback(new NextFrame(() => {
+      if (this.mounted && this.chat === chat) this.scroller.scrollToIndex(index + 1, false, ScrollAlign.START,
+        { extraOffset: LengthMetrics.vp(-offset) })
+    }))
+  }
+
+  private send(): void {
+    if (!this.chat.draft.trim() || this.chat.busy || this.chat.loading || this.chat.needsSync) return
+    this.follow = true
+    try {
+      this.getUIContext().getFocusController().clearFocus()
+    } catch (error) {
+      this.previewing = false
+    }
+    this.chat.send(this.chat.draft.trim())
+    this.bottom()
+  }
+
+  @Builder
+  body() {
+    Stack({ alignContent: Alignment.Bottom }) {
+      List({ scroller: this.scroller, space: 14 }) {
+        ListItem() {
+          if (this.chat.snapshot?.hasMore) {
+            Text(this.chat.loading ? '加载中…' : '查看更早的消息').fontSize(13).fontColor(Ink.brand)
+              .textAlign(TextAlign.Center).width('100%').height(36).onClick(() => this.earlier())
+          } else {
+            Blank().height(1)
+          }
+        }
+        ForEach(this.chat.lines, (item: Line) => {
+          ListItem() {
+            AssistantLine({ item: item, typing: item.id === this.chat.streaming })
+              .onSizeChange(() => this.bottom())
+          }
+        }, (item: Line) => item.instance + ':' + item.key)
+        ListItem() {
+          if (this.chat.stopped) {
+            Text('已停止生成').fontSize(13).fontColor(Ink.muted)
+          } else if (this.chat.busy && (!this.chat.streaming || this.chat.progress)) {
+            Row({ space: 8 }) {
+              LoadingProgress().color(Ink.brand).height(18).width(18)
+              Text(this.chat.stopping ? '正在停止' : this.chat.progress || '正在思考…')
+                .fontColor(Ink.muted).fontSize(14)
+            }.height(30)
+          } else {
+            Blank().height(1)
+          }
+        }
+      }.width('100%').height('100%').padding({ left: 16, right: 16 })
+        .onWillScroll((offset: number, _state: ScrollState, source: ScrollSource) => {
+          if (offset < 0 && (source === ScrollSource.DRAG || source === ScrollSource.FLING)) this.follow = false
+        })
+        .onDidScroll((offset: number, _state: ScrollState) => {
+          if (offset > 0 && this.scroller.isAtEnd()) this.follow = true
+        }).onSizeChange(() => this.bottom())
+      if (!this.follow) {
+        Button('回到最新').fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.paper)
+          .border({ width: 0.8, color: Ink.brandLine, radius: 20 }).margin({ bottom: 8 }).height(36)
+          .onClick(() => {
+            this.follow = true
+            this.bottom()
+          })
+      }
+    }.width('100%').layoutWeight(1)
+  }
+
+  @Builder
+  input() {
+    if (this.chat.source?.title) {
+      Row({ space: 8 }) {
+        SymbolGlyph($r('sys.symbol.doc_text')).fontSize(16).fontColor([Ink.brand])
+        Text(this.chat.source?.title).fontSize(14).fontColor(Ink.secondary).maxLines(1)
+          .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+      }.width('100%').padding({ left: 20, right: 20, top: 6, bottom: 4 })
+    }
+    if (this.chat.snapshot?.pendingInterrupt && !this.chat.busy) {
+      Row({ space: 12 }) {
+        Text(this.chat.snapshot?.pendingInterrupt?.message).fontSize(14).fontColor(Ink.secondary)
+          .layoutWeight(1).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user') {
+          Button('取消本轮').fontSize(14).fontColor(Ink.brand).backgroundColor(Color.Transparent)
+            .onClick(() => this.chat.dismiss())
+        }
+      }.padding({ left: 18, right: 8, top: 6, bottom: 6 }).width('100%')
+    }
+    if (this.chat.busy || !this.chat.snapshot?.pendingInterrupt ||
+        this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user') {
+      Row({ space: 6 }) {
+        TextArea({ text: this.chat.draft, placeholder: this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user' ? '补充信息…' : '问问校园助手…' })
+          .fontSize(16).fontColor(Ink.text).maxLines(5).maxLength(8000).backgroundColor(Color.Transparent)
+          .padding({ left: 12, right: 4, top: 11, bottom: 11 }).layoutWeight(1)
+          .onChange((text: string, preview: PreviewText) => {
+            this.previewing = !!preview?.value
+            this.chat.draft = text
+          })
+          .onKeyPreIme((event: KeyEvent): boolean => {
+            if (event.type !== KeyType.Down || event.keyCode !== KeyCode.KEYCODE_ENTER ||
+              this.previewing || event.getModifierKeyState?.(['Shift'])) return false
+            this.send()
+            return true
+          })
+        IconButton({ icon: this.chat.busy ? $r('sys.symbol.stop_circle_fill') : $r('sys.symbol.arrow_up_circle_fill'),
+          label: this.chat.busy ? '停止' : '发送', diameter: 35, tint: Ink.brand,
+          action: () => {
+            if (this.chat.busy) this.chat.cancel()
+            else this.send()
+          } }).enabled(this.chat.busy ? !this.chat.stopping :
+          !!this.chat.draft.trim() && !this.chat.needsSync && !this.chat.loading)
+      }.width('100%').alignItems(VerticalAlign.Bottom).padding(4).borderRadius(24).backgroundColor(Ink.faint)
+        .border({ width: 0.8, color: Ink.line }).margin({ top: 6, bottom: 10 })
+    }
+  }
+
+  build() {
+    Column() {
+      if (this.chat.lines.length || this.chat.busy) {
+        this.body()
+      } else if (this.chat.loading || this.chat.needsSync) {
+        Notice({ busy: this.chat.loading, title: '无法读取对话', body: this.chat.notice, label: '重新查询',
+          action: () => this.chat.refresh() }).layoutWeight(1)
+      } else {
+        Welcome({ prompts: this.prompts, choose: (q: string) => {
+          this.chat.draft = q
+        } }).layoutWeight(1)
+      }
+      if (this.chat.notice && (!this.chat.needsSync || this.chat.lines.length)) {
+        Row() {
+          Text(this.chat.notice).fontColor(Ink.red).fontSize(14).layoutWeight(1)
+          Button(this.chat.threadId ? '重新查询' : '知道了').fontSize(14).fontColor(Ink.brand)
+            .backgroundColor(Color.Transparent).onClick(() => {
+              if (this.chat.threadId) this.chat.refresh()
+              else this.chat.notice = ''
+            })
+        }.padding({ left: 16, right: 4 }).width('100%')
+      }
+      Column() {
+        this.input()
+      }.padding({ left: 12, right: 12 }).width('100%')
+    }.width('100%').height('100%')
+  }
+}
+
+@ComponentV2
+export struct Assistant {
+  @Require @Param app: Campus
+  @Require @Param space: AssistantSpace
+  @Local history: boolean = false
+  private shown?: ChatModel
+
+  aboutToAppear(): void {
+    this.syncVisibility()
+  }
+
+  aboutToDisappear(): void {
+    if (this.shown) this.shown.visible = false
+    this.shown = undefined
+  }
+
+  @Monitor('app.userId', 'app.tab', 'app.destination', 'app.foreground', 'space.current', 'history')
+  syncVisibility(): void {
+    const chat = this.space.current
+    const shown = this.app.foreground && this.app.tab === 2 && !this.app.destination && !this.history
+    if (this.shown && this.shown !== chat) this.shown.visible = false
+    if (shown && this.app.userId && !chat) this.space.start()
+    if (chat) {
+      const returning = !chat.visible && shown && this.shown === chat
+      chat.visible = shown
+      if (shown && chat.threadId) this.space.unread.delete(chat.threadId)
+      if (returning && chat.threadId && !chat.busy) chat.refresh()
+    }
+    this.shown = chat
+  }
+
+  private newChat(q: string = ''): void {
+    this.app.signedIn(() => {
+      this.space.select('')
+      if (this.space.current) this.space.current.draft = q
+    })
+  }
+
+  @Builder
+  sheet() {
+    ChatHistory({ app: this.app, space: this.space, dismiss: () => { this.history = false } })
+  }
+
+  build() {
+    Column() {
+      Row({ space: 6 }) {
+        Stack({ alignContent: Alignment.TopEnd }) {
+          IconButton({ icon: $r('sys.symbol.list_bullet'), label: '历史会话',
+            action: () => this.app.signedIn(() => { this.history = true }) })
+          if (this.space.unread.size) {
+            Circle().width(7).height(7).fill(Ink.red).margin({ right: 4, top: 6 })
+          }
+        }
+        Text('校园助手').fontColor(Ink.text).fontSize(20).fontWeight(FontWeight.Bold).layoutWeight(1)
+        IconButton({ icon: $r('sys.symbol.square_and_pencil'), label: '新建对话',
+          action: () => this.newChat() })
+      }.height(56).width('100%').padding({ left: 8, right: 8 })
+      if (!this.app.userId) {
+        Welcome({ choose: (q: string) => this.newChat(q) }).layoutWeight(1)
+        Column() {
+          Action({ label: '登录后与助手对话', action: () => this.app.open(Page.Auth) })
+        }.width('100%').padding({ left: 18, right: 18, bottom: 14 })
+      } else if (this.space.starting) {
+        Notice({ busy: true }).layoutWeight(1)
+      } else if (this.space.current) {
+        if (this.space.notice) {
+          Row() {
+            Text(this.space.notice).fontSize(14).fontColor(Ink.muted).layoutWeight(1)
+            Button('重试').fontSize(14).fontColor(Ink.brand).backgroundColor(Color.Transparent)
+              .onClick(() => this.space.start())
+          }.width('100%').padding({ left: 16, right: 4 }).backgroundColor(Ink.faint)
+        }
+        Dialogue({ chat: this.space.current }).layoutWeight(1)
+      }
+    }.width('100%').height('100%').bindSheet($$this.history, this.sheet(), {
+      height: SheetSize.LARGE, backgroundColor: Ink.paper
+    })
+  }
+}
