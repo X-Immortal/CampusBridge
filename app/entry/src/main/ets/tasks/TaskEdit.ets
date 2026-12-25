@@ -1,11 +1,11 @@
 import { Campus, issue, Page, Route } from '../business/Campus'
 import { TaskDetailView, TaskDraftView, TaskView } from '../business/api'
 import { ServiceError } from '../business/session'
-import { campuses, categories, category, clock, mode, reward, rewardTypes } from '../business/format'
+import { campuses, categories, category, clock, localTime, mode, reward, rewardTypes } from '../business/format'
 import { Action, confirmAction, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
 import { DateField, Field } from '../ui/Fields'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
-import { draft, edit, Fields, fromTask, localTime, publication, update, validation } from './form'
+import { draft, edit, Fields, fromTask, publication, update, validation } from './form'
 
 const hours: number[] = [3, 12, 24, 72]
 

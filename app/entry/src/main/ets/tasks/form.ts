@@ -70,14 +70,6 @@ export function edit(data: CreateTaskRequest, termsVersion: number): EditTaskReq
   return { ...data, termsVersion }
 }
 
-export function localTime(instant: number): string {
-  return new Date(instant + 8 * 3600000).toISOString().slice(0, 16) + ':00'
-}
-
-export function pickerTime(value: Date): string {
-  return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16) + ':00'
-}
-
 export function validation(data: SaveTaskDraftRequest, partial: boolean, balance?: number, createdAt?: string,
   now = Date.now()): string {
   if (data.rewardAmount != null && (!Number.isInteger(data.rewardAmount) || data.rewardAmount < 1 ||

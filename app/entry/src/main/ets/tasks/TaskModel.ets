@@ -1,5 +1,5 @@
 import { toast } from '../ui/Common'
-import { TaskApplicationView, TaskCandidateView, TaskDetailView } from '../business/api'
+import { Evidence, ReviewView, TaskApplicationView, TaskCandidateView, TaskDetailView } from '../business/api'
 import { Campus, issue } from '../business/Campus'
 import { ServiceError } from '../business/session'
 
@@ -7,6 +7,8 @@ import { ServiceError } from '../business/session'
 export class TaskModel {
   @Trace task: TaskDetailView | undefined = undefined
   @Trace application: TaskApplicationView | undefined = undefined
+  @Trace reviews: ReviewView[] = []
+  @Trace evidence: Evidence[] = []
   @Trace candidates: TaskCandidateView[] = []
   @Trace busy: boolean = false
   @Trace saving: boolean = false
@@ -26,6 +28,22 @@ export class TaskModel {
       const task = (await app.api.tasks.getTaskDetail(id)).data.data
       if (request !== this.request) return
       this.task = task
+      if (task?.status === 'COMPLETED' && task.myRole) {
+        try {
+          const reviews = (await app.api.reviews.listReviews(id)).data.data ?? []
+          if (request === this.request) this.reviews = reviews
+        } catch (error) {
+          if (request === this.request) this.relatedError = issue(error as Error)
+        }
+      }
+      if (task?.dispute?.id && task.myRole) {
+        try {
+          const evidence = (await app.api.disputes.detail(task.dispute.id)).data.data?.images ?? []
+          if (request === this.request) this.evidence = evidence
+        } catch (error) {
+          if (request === this.request) this.relatedError = issue(error as Error)
+        }
+      }
       if (!app.userId || task?.matchingMode !== 'APPLICATION' || task.status !== 'OPEN') return
       try {
         if (task.requesterId === app.userId) {

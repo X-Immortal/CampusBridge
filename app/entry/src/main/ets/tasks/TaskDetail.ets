@@ -1,6 +1,8 @@
 import { Campus, Page, Route } from '../business/Campus'
 import { category, clock, mode, place, relative, reward, taskState, timestamp } from '../business/format'
 import { Avatar, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle } from '../ui/Common'
+import { Fulfillment } from './Fulfillment'
+import { TaskProgress } from './Progress'
 import { Candidates, Recruitment } from './Recruitment'
 import { TaskModel } from './TaskModel'
 
@@ -22,7 +24,7 @@ export struct TaskDetail {
   }
 
   @Builder
-  terms() {
+  summary() {
     Column() {
       Row({ space: 8 }) {
         Text(this.model.task?.status === 'OPEN' && timestamp(this.model.task?.deadline) <= Date.now() ? '招募已截止' : taskState(this.model.task?.status))
@@ -37,9 +39,18 @@ export struct TaskDetail {
           .fontSize(this.model.task?.rewardType === 'ONLINE' ? 25 : 18).fontWeight(FontWeight.Bold)
         Text(this.model.task?.rewardType === 'ONLINE' ? '积分支付' : this.model.task?.rewardDescription || '')
           .fontColor(Ink.muted).fontSize(14).layoutWeight(1)
-      }.width('100%').margin({ top: 12, bottom: 15 })
+      }.width('100%').margin({ top: 11, bottom: 3 })
       if (this.model.task?.rejectionReason) {
         InfoRow({ label: '驳回原因', value: this.model.task?.rejectionReason, tint: Ink.red })
+      }
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+
+  @Builder
+  terms() {
+    Column() {
+      if (this.model.task?.providerId) {
+        SectionTitle({ title: '任务约定' })
       }
       InfoRow({ label: '招募截止', value: clock(this.model.task?.deadline) })
       InfoRow({ label: '交付截止', value: clock(this.model.task?.deliveryDeadline) })
@@ -80,6 +91,7 @@ export struct TaskDetail {
     Refresh({ refreshing: $$this.refreshing }) {
       Scroll() {
         Column({ space: 12 }) {
+          this.summary()
           if (this.model.actionError) {
             Text(this.model.actionError).fontSize(14).fontColor(Ink.red).width('100%')
           }
@@ -87,6 +99,10 @@ export struct TaskDetail {
             Candidates({ app: this.app, model: this.model, task: this.model.task! })
           } else if (this.model.application?.status === 'PENDING') {
             Paragraph({ title: '等待发布人选定', body: this.model.application?.message })
+          }
+          if (this.model.task?.myRole && (this.model.task?.providerId || this.model.task?.cancellationReason ||
+            this.model.task?.status === 'REJECTED')) {
+            TaskProgress({ app: this.app, task: this.model.task!, model: this.model })
           }
           this.terms()
         }.width('100%').padding({ left: 18, right: 18, top: 14, bottom: 26 })
@@ -96,6 +112,9 @@ export struct TaskDetail {
       (this.model.task?.status === 'REJECTED' || this.model.task?.status === 'PENDING_REVIEW' || this.model.task?.status === 'CANCELLED'))) {
       Divider().color(Ink.line)
       Recruitment({ app: this.app, model: this.model, task: this.model.task! })
+    } else if (this.model.task?.myRole && this.model.task?.providerId) {
+      Divider().color(Ink.line)
+      Fulfillment({ app: this.app, model: this.model, task: this.model.task! })
     }
   }
 

@@ -1,6 +1,7 @@
+import { localTime } from '../../entry/src/main/ets/business/format'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draft, edit, fromTask, localTime, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
+import { draft, edit, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
 import { Board, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
 
 const now = Date.parse('2026-12-25T16:00:00Z')

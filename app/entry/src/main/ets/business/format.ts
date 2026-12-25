@@ -58,3 +58,11 @@ export function remaining(value?: string, now = Date.now()): string {
   if (minutes < 1440) return '剩 ' + Math.floor(minutes / 60) + ' 小时'
   return '剩 ' + Math.floor(minutes / 1440) + ' 天'
 }
+
+export function localTime(instant: number): string {
+  return new Date(instant + 8 * 3600000).toISOString().slice(0, 16) + ':00'
+}
+
+export function pickerTime(value: Date): string {
+  return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16) + ':00'
+}

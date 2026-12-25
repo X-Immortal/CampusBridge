@@ -1,10 +1,12 @@
-import { Campus, Route } from '../business/Campus'
+import { image } from '@kit.ImageKit'
+import { decodePhoto } from './Attachments'
+import { Campus, issue, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
 import { IconButton, Ink } from './Common'
 
 @ComponentV2
 struct ZoomImage {
-  @Require @Param src: string
+  @Require @Param src: string | image.PixelMap
   @Local zoom: number = 1
   @Local x: number = 0
   @Local y: number = 0
@@ -53,24 +55,53 @@ export struct ImagePreview {
   @Require @Param app: Campus
   @Require @Param route: Route
   @Local current: number = 0
+  @Local picture: image.PixelMap | undefined = undefined
+  @Local failure: string = ''
   @Local zoomed: boolean = false
 
   aboutToAppear(): void {
     this.current = this.route.index ?? 0
+    this.load()
+  }
+
+  private async load(): Promise<void> {
+    if (!this.route.read) return
+    this.failure = ''
+    const owner = this.app.userId
+    try {
+      const bytes = await this.route.read()
+      if (this.app.userId === owner) this.picture = await decodePhoto(bytes, 2800)
+    } catch (error) {
+      this.failure = issue(error as Error)
+    }
   }
 
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      Swiper() {
-        ForEach(this.route.images ?? [], (path: string) => {
-          ZoomImage({ src: path.startsWith('/api/v1/') ? apiOrigin + path : path,
-            changed: (value: boolean) => { this.zoomed = value } })
-        }, (path: string) => path)
-      }.indicator(false).loop(false).index(this.current).disableSwipe(this.zoomed)
-        .onChange((idx: number) => { this.current = idx })
+      if (this.route.read) {
+        if (this.picture) {
+          ZoomImage({ src: this.picture })
+        } else {
+          Column() {
+            if (this.failure) {
+              Text(this.failure + '，点击重试').fontColor(Ink.paper).onClick(() => this.load())
+            } else {
+              LoadingProgress().width(36).height(36).color(Ink.paper)
+            }
+          }.width('100%').height('100%').justifyContent(FlexAlign.Center)
+        }
+      } else {
+        Swiper() {
+          ForEach(this.route.images ?? [], (path: string) => {
+            ZoomImage({ src: path.startsWith('/api/v1/') ? apiOrigin + path : path,
+              changed: (value: boolean) => { this.zoomed = value } })
+          }, (path: string) => path)
+        }.indicator(false).loop(false).index(this.current).disableSwipe(this.zoomed)
+          .onChange((idx: number) => { this.current = idx })
+      }
       Row() {
         IconButton({ icon: $r('sys.symbol.xmark'), label: '关闭', tint: Ink.paper, action: () => this.app.back() })
-        Text((this.current + 1) + ' / ' + this.route.images?.length).fontColor(Ink.paper)
+        Text(this.route.read ? '图片预览' : (this.current + 1) + ' / ' + this.route.images?.length).fontColor(Ink.paper)
           .fontSize(16).textAlign(TextAlign.Center).layoutWeight(1).margin({ right: 44 })
       }.padding(8)
     }.width('100%').height('100%').backgroundColor(Color.Black)

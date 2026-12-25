@@ -1,7 +1,7 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from '@ohos/axios'
 import {
-  ApplicationsApi, AuthApi, ChatApi, DiscoveryApi, FollowsApi, NotificationsApi, PointsApi, PostsApi, PublicReviewsApi,
-  ProfileApi, TasksApi, type TokenLoginView
+  ApplicationsApi, AuthApi, ChatApi, DisputesApi, DiscoveryApi, FollowsApi, NotificationsApi, PointsApi, PostsApi, PublicReviewsApi,
+  ProfileApi, ReviewsApi, TasksApi, VerificationApi, type TokenLoginView
 } from './api'
 import type { MultipartFactory } from './multipart'
 
@@ -113,6 +113,9 @@ interface Envelope<T> {
 
 export class Services {
   readonly tokens: TokenSession
+  readonly disputes: DisputesApi
+  readonly reviews: ReviewsApi
+  readonly verification: VerificationApi
   readonly auth: AuthApi
   readonly discovery: DiscoveryApi
   readonly points: PointsApi
@@ -126,6 +129,9 @@ export class Services {
   readonly notifications: NotificationsApi
 
   constructor(private http: AxiosInstance, store: RefreshStore, forms: MultipartFactory, trace: () => string) {
+    this.disputes = new DisputesApi(http, forms)
+    this.reviews = new ReviewsApi(http, forms)
+    this.verification = new VerificationApi(http, forms)
     this.auth = new AuthApi(http, forms)
     this.tokens = new TokenSession(this.auth, store)
     this.discovery = new DiscoveryApi(http, forms)

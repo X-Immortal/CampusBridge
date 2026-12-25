@@ -24,6 +24,7 @@ export interface Route {
   text?: string
   index?: number
   images?: string[]
+  read?: () => Promise<ArrayBuffer>
   query?: Query
   done?: () => void
 }

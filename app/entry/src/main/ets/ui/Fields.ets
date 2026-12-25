@@ -1,6 +1,5 @@
 import { Ink } from './Common'
-import { clock } from '../business/format'
-import { localTime, pickerTime } from '../tasks/form'
+import { clock, localTime, pickerTime } from '../business/format'
 
 @ComponentV2
 export struct Field {

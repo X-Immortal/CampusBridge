@@ -1,0 +1,167 @@
+import { BusinessError } from '@kit.BasicServicesKit'
+import { fileIo, picker } from '@kit.CoreFileKit'
+import { photoAccessHelper } from '@kit.MediaLibraryKit'
+import { image } from '@kit.ImageKit'
+import { Campus, issue, Page } from '../business/Campus'
+import { maxFileSize, upload } from '../business/images'
+import { UploadFile } from '../business/multipart'
+import { IconButton, Ink, toast } from './Common'
+
+export async function readUploads(uris: string[]): Promise<UploadFile[]> {
+  const result: UploadFile[] = []
+  for (const uri of uris) {
+    try {
+      const file = await fileIo.open(uri, fileIo.OpenMode.READ_ONLY)
+      try {
+        const size = (await fileIo.stat(file.fd)).size
+        if (size > maxFileSize) throw new Error('单张图片不能超过 5 MB')
+        const buffer = new ArrayBuffer(size)
+        const length = await fileIo.read(file.fd, buffer)
+        if (length !== size) throw new Error('无法完整读取图片，请重新选择')
+        result.push(upload(buffer, result.length + 1))
+      } finally {
+        await fileIo.close(file)
+      }
+    } catch (error) {
+      if (error instanceof Error && !(error as BusinessError).code) throw error as Error
+      throw new Error('无法读取所选文件，请重新选择')
+    }
+  }
+  return result
+}
+
+@ComponentV2
+export struct Attachments {
+  @Require @Param app: Campus
+  @Require @Param uris: string[]
+  @Param limit: number = 9
+  @Param label: string = '图片'
+  @Event update: (uris: string[]) => void = () => {}
+  @Local busy: boolean = false
+
+  private async add(documents: boolean): Promise<void> {
+    if (this.busy || this.uris.length >= this.limit) return
+    this.busy = true
+    try {
+      const count = this.limit - this.uris.length
+      let paths: string[]
+      if (documents) {
+        const options = new picker.DocumentSelectOptions()
+        options.maxSelectNumber = count
+        options.fileSuffixFilters = ['图片|.png,.jpg,.jpeg,.webp']
+        paths = await new picker.DocumentViewPicker().select(options)
+      } else {
+        const options = new photoAccessHelper.PhotoSelectOptions()
+        options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE
+        options.maxSelectNumber = count
+        paths = (await new photoAccessHelper.PhotoViewPicker().select(options)).photoUris
+      }
+      if (!paths?.length) return
+      const fresh = paths.filter((uri: string) => !this.uris.includes(uri))
+      await readUploads(fresh)
+      this.update(this.uris.concat(fresh).slice(0, this.limit))
+    } catch (error) {
+      toast(this.getUIContext(), (error as Error).message || '选择图片失败')
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private move(index: number): void {
+    const next = this.uris.slice()
+    const uri = next.splice(index, 1)[0]
+    next.splice(index - 1, 0, uri)
+    this.update(next)
+  }
+
+  build() {
+    Column({ space: 6 }) {
+      Row({ space: 8 }) {
+        Text(this.label + '（' + this.uris.length + '/' + this.limit + '）').fontColor(Ink.text).fontSize(15)
+          .fontWeight(FontWeight.Medium).layoutWeight(1)
+        if (this.uris.length < this.limit) {
+          Button('相册').fontSize(14).fontColor(Ink.brand).backgroundColor(Ink.soft)
+            .onClick(() => this.add(false))
+          Button('文件').fontSize(14).fontColor(Ink.brand).backgroundColor(Ink.soft)
+            .onClick(() => this.add(true))
+        }
+      }.width('100%').enabled(!this.busy)
+      if (this.uris.length) {
+        Scroll() {
+          Row({ space: 10 }) {
+            ForEach(this.uris, (uri: string, i: number) => {
+              Column() {
+                Image(uri).width(88).height(80).objectFit(ImageFit.Cover).borderRadius(10)
+                  .backgroundColor(Ink.faint)
+                  .onClick(() => this.app.open(Page.Images, { images: this.uris, index: i }))
+                Row() {
+                  if (i > 0) {
+                    IconButton({ icon: $r('sys.symbol.arrow_left'), label: '前移', diameter: 16, action: () => this.move(i) })
+                  }
+                  IconButton({ icon: $r('sys.symbol.trash'), label: '移除', tint: Ink.red, diameter: 16,
+                    action: () => this.update(this.uris.filter((other: string) => other !== uri)) })
+                }
+              }
+            }, (uri: string, i: number) => i + ':' + uri)
+          }
+        }.width('100%').scrollable(ScrollDirection.Horizontal).align(Alignment.Start).scrollBar(BarState.Off)
+      }
+      Text('支持 JPG、PNG 和 WebP，单张不超过 5 MB').fontColor(Ink.muted).fontSize(12)
+    }.alignItems(HorizontalAlign.Start).width('100%')
+  }
+}
+
+@ComponentV2
+export struct PrivatePhoto {
+  @Require @Param app: Campus
+  @Require @Param read: () => Promise<ArrayBuffer>
+  @Local picture: image.PixelMap | undefined = undefined
+  @Local error: string = ''
+  private disposed: boolean = false
+
+  aboutToAppear(): void {
+    this.disposed = false
+    this.load()
+  }
+
+  aboutToDisappear(): void {
+    this.disposed = true
+  }
+
+  private async load(): Promise<void> {
+    const owner = this.app.userId
+    this.error = ''
+    try {
+      const bytes = await this.read()
+      if (owner !== this.app.userId || this.disposed) return
+      this.picture = await decodePhoto(bytes, 512)
+    } catch (error) {
+      this.error = issue(error as Error)
+    }
+  }
+
+  build() {
+    Stack() {
+      if (this.picture) {
+        Image(this.picture).width('100%').height('100%').objectFit(ImageFit.Cover)
+          .onClick(() => this.app.open(Page.Images, { read: this.read }))
+      } else if (this.error) {
+        Text('重新加载').fontColor(Ink.brand).fontSize(13).onClick(() => this.load())
+      } else {
+        LoadingProgress().width(24).height(24).color(Ink.brand)
+      }
+    }.width(94).height(94).borderRadius(10).backgroundColor(Ink.faint).clip(true)
+  }
+}
+
+export async function decodePhoto(bytes: ArrayBuffer, limit: number): Promise<image.PixelMap> {
+  const source = image.createImageSource(bytes)
+  try {
+    const info = await source.getImageInfo()
+    const ratio = Math.min(1, limit / Math.max(info.size.width, info.size.height))
+    return await source.createPixelMap({ desiredSize: { width: Math.max(1, Math.round(info.size.width * ratio)),
+      height: Math.max(1, Math.round(info.size.height * ratio)) } })
+  } finally {
+    await source.release()
+  }
+}
