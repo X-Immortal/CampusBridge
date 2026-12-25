@@ -93,7 +93,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 locked["message"] = message
             if application_id is not None:
                 locked["applicationId"] = application_id
-                seen = context.viewed
+                seen = context.refs.selection
                 if seen.application_id and seen.application_id != application_id:
                     raise invalid("所选申请已变化，请重新选择")
                 candidates = await call(
@@ -125,7 +125,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_withdrawal(
         context: AgentRuntimeContext, state: ToolState, *, application_id: int
     ) -> PreparedWrite:
-        seen = context.viewed.application_id
+        seen = context.refs.selection.application_id
         if seen and seen != application_id:
             raise invalid("所选申请已变化，请重新选择")
         return PreparedWrite(

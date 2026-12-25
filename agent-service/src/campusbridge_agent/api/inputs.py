@@ -11,14 +11,8 @@ from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
-from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import (
-    ApiModel,
-    Identifier,
-    JsonObject,
-    ThreadReferences,
-    ViewedRecords,
-)
+from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
+from campusbridge_agent.schemas import ApiModel, Identifier, JsonObject, ThreadReferences
 from campusbridge_agent.ui.components import Event
 
 INPUT_LIMIT = 8_000
@@ -66,7 +60,7 @@ class PreparedRun:
     internal_user_action: bool = False
 
 
-def thread_context(context: AgentRuntimeContext, snapshot: StateSnapshot) -> AgentRuntimeContext:
+def thread_references(snapshot: StateSnapshot, action: UserAction | None) -> TurnReferences:
     task = snapshot.values.get("active_task_context") or {}
     viewed = ThreadReferences(
         draft_id=snapshot.values.get("active_draft_id"),
@@ -75,20 +69,19 @@ def thread_context(context: AgentRuntimeContext, snapshot: StateSnapshot) -> Age
         terms_version=task.get("terms_version"),
         proof_id=task.get("proof_id"),
     )
-    return replace(context, previous=viewed, native_proof_id=task.get("native_proof_id"))
+    if action is None:
+        return TurnReferences(viewed=viewed)
+    return TurnReferences(selection=action.context, viewed=action.context.with_fallback(viewed))
 
 
-def read_action(
-    action: UserAction, context: AgentRuntimeContext
-) -> tuple[UserMessage, AgentRuntimeContext]:
+def read_action(action: UserAction, context: AgentRuntimeContext) -> UserMessage:
     content = action.model_dump_json(by_alias=True, exclude_unset=True)
     if len(content) > INPUT_LIMIT:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "A2UI 动作数据过长")
-    message = UserMessage(
+    return UserMessage(
         id=f"action_{uuid4().hex}",
         content="界面操作数据\n" + strip_credentials(content, context.bearer_token),
     )
-    return message, context.select(action.context)
 
 
 def read_text(value: object, context: AgentRuntimeContext) -> str:
@@ -122,10 +115,10 @@ def prepare_questions(
     if len(ids) != len(entries) or not ids <= pending.keys():
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单中断编号重复或无效")
     first = pending[entries[0].interrupt_id]
-    context = context.select(ViewedRecords.model_validate(first.value["selection"]))
+    saved = TurnReferences.model_validate(first.value["references"])
     replies = [question_reply(entry, context) for entry in entries]
     text = "\n".join(item.payload for item in replies if isinstance(item.payload, str))
-    return replies, replace(context, user_text=text or None)
+    return replies, replace(context, refs=saved.resume(context.refs.viewed), user_text=text or None)
 
 
 async def prepare_approval(
@@ -158,14 +151,14 @@ async def prepare_input(
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
 ) -> PreparedRun:
-    context = thread_context(context, snapshot)
+    action = body.user_action
+    context = replace(context, refs=thread_references(snapshot, action))
     pending = {item.id: item for item in snapshot.interrupts}
     questions = (
         bool(pending)
         and not snapshot.values.get("pending_approval")
         and all(item.value.get("type") == InterruptReason.ASK_USER for item in pending.values())
     )
-    action = body.user_action
     last = body.user_message
     resume = body.resume
     latest = None
@@ -194,7 +187,7 @@ async def prepare_input(
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif action is not None:
-        latest, context = read_action(action, context)
+        latest = read_action(action, context)
     else:
         assert last is not None
         text = read_text(last.content, context)

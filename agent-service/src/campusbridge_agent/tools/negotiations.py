@@ -120,7 +120,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
             return PreparedWrite(
                 "申请解除任务", locked, "对方同意后才解除任务，等待答复期间仍需按时交付。" + refund
             )
-        seen = context.viewed.negotiation_id
+        seen = context.refs.selection.negotiation_id
         if not pending or pending.id != negotiation_id or (seen and seen != pending.id):
             raise invalid("解除申请已变化，请重新查看履约详情")
         if (pending.initiator_id == context.user_id) != (action == ReleaseAction.WITHDRAW):

@@ -107,7 +107,7 @@ def task_reference(task: TaskDetailView) -> ActiveTaskContext:
 
 
 def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskContext) -> Command[str]:
-    if runtime.context.selection.task_id not in (None, ref["task_id"]) or parallel_calls(
+    if runtime.context.refs.selection.task_id not in (None, ref["task_id"]) or parallel_calls(
         runtime, {"get_task_detail", "get_fulfillment_detail"}
     ):
         return tool_result(runtime, result)
@@ -115,7 +115,7 @@ def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskConte
 
 
 def terms_notice(context: AgentRuntimeContext, task: TaskDetailView) -> str:
-    seen = context.viewed
+    seen = context.refs.viewed
     if seen.task_id == task.id and seen.terms_version and seen.terms_version != task.terms_version:
         return "任务约定已更新，请重新核对全部内容。"
     return "请核对当前完整约定。"

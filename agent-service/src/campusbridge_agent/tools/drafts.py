@@ -71,7 +71,7 @@ def require_publish_fields(fields: ToolData) -> None:
 def draft_target(
     context: AgentRuntimeContext, requested: int | None, active: int | None
 ) -> int | None:
-    selected = context.selection.draft_id
+    selected = context.refs.selection.draft_id
     if selected and requested and selected != requested:
         raise invalid("请按用户选中的草稿操作")
     return selected or requested or active
@@ -99,7 +99,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         draft = await load_draft(business, context, draft_id)
         fields = editable_fields(draft)
-        viewed = context.viewed
+        viewed = context.refs.viewed
         changed = viewed.draft_id == draft_id and viewed.draft_version != draft.draft_version
         risk = "草稿已更新，请重新核对。" if changed else ""
         if publish:
@@ -180,13 +180,16 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             **editable_fields(draft),
             "routeHintAvailable": bool(draft.route_hint),
         }
-        viewed = runtime.context.viewed
+        viewed = runtime.context.refs.viewed
         if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
             data.update(
                 code=ErrorResponseCode.RESOURCE_CONFLICT,
                 message="草稿已更新，请核对最新内容后决定是否继续修改",
             )
-        if parallel_drafts(runtime) or runtime.context.selection.draft_id not in (None, draft.id):
+        if parallel_drafts(runtime) or runtime.context.refs.selection.draft_id not in (
+            None,
+            draft.id,
+        ):
             return tool_result(runtime, data)
         return select_draft(runtime, draft, data)
 
@@ -204,7 +207,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         draft = None
         if draft_id is not None:
             draft = await load_draft(business, runtime.context, draft_id)
-            viewed = runtime.context.viewed
+            viewed = runtime.context.refs.viewed
             version = None
             if viewed.draft_id == draft_id:
                 version = viewed.draft_version

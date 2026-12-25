@@ -214,17 +214,52 @@ async def test_clarification_resumes_with_the_selected_draft(agent, via_form):
     assert stub.drafts[101]["location"] == "北门"
 
 
-async def test_changed_proof_is_not_substituted_after_clarification(agent):
+@pytest.mark.parametrize("source", ["thread", "card", "unversioned"])
+async def test_clarification_keeps_the_original_draft_version_after_refresh(agent, source):
     client, model, stub = agent
-    thread = await create_thread(client)
-    stub.task.update(
-        status="PENDING_CONFIRMATION",
-        submissions=[{"proof": {"id": 5, "taskId": 69, "description": "新说明"}}],
+    stub.save(100, {**task_fields(), "location": "东门"})
+    initial = {} if source == "unversioned" else {"draftId": 100}
+    thread = await create_thread(client, **initial)
+    updated = stub.save(100, {**task_fields(), "location": "西门"})
+    save = tool_call("save_task_draft", {"fields": {"location": "南门", "rewardAmount": 15}})
+    model.enqueue(tool_call("get_task_draft", {"draft_id": 100}, "read"), clarify(), save)
+    if source != "thread":
+        _, first = await run(client, thread, forwardedProps=action(draftId=100))
+    else:
+        _, first = await run(client, thread, "把东门改成南门，再调一下报酬")
+    assert "RESOURCE_CONFLICT" in str(first)
+    assert first[-1]["outcome"]["type"] == "interrupt"
+    _, events = await run(client, thread, "15 元")
+    assert any(
+        "RESOURCE_CONFLICT" in e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
     )
+    assert stub.drafts[100] == updated
+    assert all(method == "GET" for method, *_ in stub.calls)
+
+    model.enqueue(save)
+    await run(client, thread, "看过最新草稿了，继续改为南门和 15 元")
+    assert stub.drafts[100]["location"] == "南门"
+    assert stub.drafts[100]["draftVersion"] == 3
+
+
+@pytest.mark.parametrize("source", ["thread", "card", "lookup"])
+async def test_changed_proof_is_not_substituted_after_clarification(agent, source):
+    client, model, stub = agent
+    original = {"taskId": 69, "proofId": 4}
+    thread = await create_thread(client, **(original if source == "thread" else {}))
+    proof = {"id": 4 if source == "lookup" else 5, "taskId": 69, "description": "完成说明"}
+    stub.task.update(status="PENDING_CONFIRMATION", submissions=[{"proof": proof}])
     model.enqueue(
-        clarify(), tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"})
+        tool_call("get_fulfillment_detail", {"task_id": 69}, "read"),
+        clarify(),
+        tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"}),
     )
-    await run(client, thread, forwardedProps=action(taskId=69, proofId=4))
+    if source == "card":
+        _, first = await run(client, thread, forwardedProps=action(**original))
+    else:
+        _, first = await run(client, thread, "验收刚才看到的凭证")
+    assert first[-1]["outcome"]["type"] == "interrupt"
+    proof["id"] = 5
     _, events = await run(client, thread, "确认")
     assert "凭证已更换" in str(events)
     assert (await thread_detail(client, thread))["pendingApproval"] is None

@@ -248,6 +248,17 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
     return response, events
 
 
+def first_card_action(events):
+    snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
+    update = snapshot["content"]["a2ui_operations"][1]["updateComponents"]
+    component = update["components"][0]
+    return {
+        **component["actions"][0]["event"],
+        "surfaceId": update["surfaceId"],
+        "sourceComponentId": component["id"],
+    }
+
+
 def approval(events, decision="approve"):
     finished = events[-1]
     assert finished["type"] == "RUN_FINISHED", events

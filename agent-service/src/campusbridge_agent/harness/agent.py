@@ -151,10 +151,10 @@ class DynamicContextInjectionMiddleware(
         context = runtime.context
         if context is None:
             return None
-        selected = context.selection
+        selected = context.refs.selection
         updates = reference_updates(selected)
         if selected.draft_id:
-            updates["active_draft_version"] = context.viewed.draft_version
+            updates["active_draft_version"] = context.refs.viewed.draft_version
         return dict(updates) if updates else None
 
     async def awrap_model_call(

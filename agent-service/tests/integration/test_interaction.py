@@ -12,6 +12,7 @@ from scripted import (
     app_with_model,
     clarify,
     create_thread,
+    first_card_action,
     http_client,
     run,
     thread_detail,
@@ -533,14 +534,7 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
         memories = app.state.services.memories
         memories.recall = AsyncMock(return_value={})
         memories.schedule = Mock()
-        snapshot = next(e for e in first if e["type"] == "ACTIVITY_SNAPSHOT")
-        update = snapshot["content"]["a2ui_operations"][1]["updateComponents"]
-        (component,) = update["components"]
-        action = {
-            **component["actions"][0]["event"],
-            "surfaceId": update["surfaceId"],
-            "sourceComponentId": component["id"],
-        }
+        action = first_card_action(first)
         assert action["context"] == {"taskId": 69, **extra}
         response, events = await run(
             client,

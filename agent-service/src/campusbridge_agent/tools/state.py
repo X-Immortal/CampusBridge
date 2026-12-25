@@ -55,7 +55,7 @@ def approved_reference[T: ApprovalReference](runtime: BusinessRuntime, model: ty
         raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "审批引用无效，请重新确认") from exc
 
 
-def reference_updates(refs: ThreadReferences) -> ToolUpdates:
+def reference_updates(refs: ThreadReferences, *, from_native: bool = False) -> ToolUpdates:
     updates: ToolUpdates = {}
     if refs.draft_id:
         updates["active_draft_id"] = refs.draft_id
@@ -66,7 +66,8 @@ def reference_updates(refs: ThreadReferences) -> ToolUpdates:
             task["terms_version"] = refs.terms_version
         if refs.proof_id:
             task["proof_id"] = refs.proof_id
-            task["native_proof_id"] = refs.proof_id
+            if from_native:
+                task["native_proof_id"] = refs.proof_id
         updates["active_task_context"] = task
     return updates
 

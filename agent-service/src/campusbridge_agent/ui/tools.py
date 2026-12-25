@@ -9,7 +9,7 @@ from pydantic import Field, JsonValue
 
 from campusbridge_agent.harness.state import InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import Identifier, JsonObject, ViewedRecords
+from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
@@ -99,9 +99,7 @@ async def ask_user(
             "type": InterruptReason.ASK_USER.value,
             "message": prompt,
             "operations": operations,
-            "selection": runtime.context.selection.model_dump(
-                include=set(ViewedRecords.model_fields), exclude_none=True
-            ),
+            "references": runtime.context.refs.model_dump(exclude_none=True),
         }
     )
     assert runtime.tool_call_id is not None

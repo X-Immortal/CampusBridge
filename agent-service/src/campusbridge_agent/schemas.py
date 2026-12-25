@@ -65,6 +65,20 @@ class ThreadReferences(ApiModel):
             raise ValueError("凭证和约定版本须关联任务编号")
         return self
 
+    def with_fallback(
+        self, fallback: "ThreadReferences", *, resume: bool = False
+    ) -> "ThreadReferences":
+        """A clarification may add a first lookup, but cannot rebase a draft edit."""
+        same_task = self.task_id in (None, fallback.task_id)
+        inherit_draft = self.draft_id is None or (not resume and self.draft_id == fallback.draft_id)
+        return ThreadReferences(
+            task_id=self.task_id or fallback.task_id,
+            terms_version=self.terms_version or (fallback.terms_version if same_task else None),
+            proof_id=self.proof_id or (fallback.proof_id if same_task else None),
+            draft_id=self.draft_id or fallback.draft_id,
+            draft_version=self.draft_version or (fallback.draft_version if inherit_draft else None),
+        )
+
 
 class ViewedRecords(ThreadReferences):
     application_id: PositiveId | None = None

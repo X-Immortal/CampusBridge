@@ -102,11 +102,14 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         proof = required(pending.proof)
         if proof.task_id != task_id:
             raise invalid("凭证与任务不匹配")
-        seen = context.viewed
+        seen = context.refs.viewed
         if seen.task_id == task.id and seen.proof_id and seen.proof_id != proof.id:
             raise invalid("凭证已更换，请重新查看本轮凭证后再决定")
         attachments = len(or_else(pending.attachments, []))
-        if attachments and (seen.task_id != task.id or context.native_proof_id != proof.id):
+        active = state.get("active_task_context")
+        if attachments and (
+            not active or active["task_id"] != task.id or active.get("native_proof_id") != proof.id
+        ):
             raise invalid("请在原生履约详情核对本轮图片后再提交操作")
         reference = CompletionReference(task_id=task_id, proof_id=required(proof.id))
         locked = json_fields(

@@ -195,7 +195,7 @@ def invalid(message: str) -> BusinessApiError:
 
 
 def check_selected_task(context: AgentRuntimeContext, task_id: int | None) -> None:
-    if task_id is not None and context.selection.task_id not in (None, task_id):
+    if task_id is not None and context.refs.selection.task_id not in (None, task_id):
         raise invalid("请按用户选中的任务操作")
 
 

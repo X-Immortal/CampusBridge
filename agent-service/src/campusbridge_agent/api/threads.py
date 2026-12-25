@@ -26,7 +26,7 @@ async def create_thread(
     request: Request, services: Services, context: Runtime, body: CreateThread | None = None
 ) -> ApiResponse[ThreadView]:
     draft_id = body.draft_id if body else None
-    updates = reference_updates(body) if body else {}
+    updates = reference_updates(body, from_native=True) if body else {}
     if body and draft_id is not None:
         draft = await load_draft(services.business, context, draft_id)
         updates["active_draft_version"] = body.draft_version or draft.draft_version
