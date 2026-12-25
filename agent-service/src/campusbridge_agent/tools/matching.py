@@ -52,10 +52,9 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    approved_params,
-    locked_reference,
+    approved_reference,
 )
-from campusbridge_agent.tools.tasks import task_card, terms_notice
+from campusbridge_agent.tools.tasks import TaskTerms, task_card, terms_notice
 
 
 def application_view(application: TaskApplicationView) -> ToolData:
@@ -93,11 +92,8 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 raise invalid("任务招募状态或接单方式已变，请重新查看")
             if (task.requester_id == context.user_id) != selecting:
                 raise invalid("请按当前任务角色选择操作")
-            locked: ToolData = {
-                "taskId": task_id,
-                **editable_fields(task),
-                "termsVersion": required(task.terms_version),
-            }
+            reference = TaskTerms(task_id=task_id, terms_version=required(task.terms_version))
+            locked = editable_fields(task)
             if message is not None:
                 locked["message"] = message
             if application_id is not None:
@@ -127,7 +123,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                         message=candidate.message,
                     )
                 )
-            return PreparedWrite(title, locked, terms_notice(context, task) + risk)
+            return PreparedWrite(title, locked, terms_notice(context, task) + risk, reference)
 
         return prepare
 
@@ -185,7 +181,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client,
                 task_id=task_id,
                 body=TaskVersionRequest(
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version
                 ),
             ),
         )
@@ -214,7 +210,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 body=CreateTaskApplicationRequest(
                     message=message,
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion"),
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version,
                 ),
             ),
         )
@@ -259,7 +255,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 application_id=application_id,
                 body=TaskVersionRequest(
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version
                 ),
             ),
         )

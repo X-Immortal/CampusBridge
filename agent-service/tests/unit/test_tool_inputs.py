@@ -53,3 +53,18 @@ async def test_all_tool_schemas_reject_unknown_arguments(schemas):
         assert schema.model_json_schema()["additionalProperties"] is False
     with pytest.raises(ValidationError, match="extra_forbidden"):
         schemas["publish_task"].model_validate({"draftId": 101})
+
+
+def test_approval_reference_survives_checkpoint_and_remains_immutable():
+    from campusbridge_agent.tools.common import PreparedWrite
+    from campusbridge_agent.tools.tasks import TaskTerms
+
+    terms = TaskTerms(task_id=69, terms_version=3)
+    pending = PreparedWrite("接单", {"title": "取件"}, "确认接单", terms)
+    saved = pending.locked_params()
+    assert saved == {"taskId": 69, "termsVersion": 3, "title": "取件"}
+    assert TaskTerms.model_validate(saved) == terms
+    with pytest.raises(ValidationError, match="frozen_instance"):
+        terms.terms_version = 4
+    with pytest.raises(ValidationError):
+        TaskTerms.model_validate({**saved, "termsVersion": "3"})

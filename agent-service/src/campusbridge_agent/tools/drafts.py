@@ -9,8 +9,9 @@ from pydantic.alias_generators import to_camel
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
     DraftFields,
+    DraftReference,
     RewardType,
-    draft_lock,
+    draft_reference,
     editable_fields,
     load_draft,
     save_draft,
@@ -33,7 +34,7 @@ from campusbridge_agent.clients.generated.models.task_draft_view_reward_type imp
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
+from campusbridge_agent.schemas import JsonObject, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -46,7 +47,6 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    locked_reference,
     parallel_calls,
 )
 
@@ -113,21 +113,22 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             risk += "请在原生草稿页核对私密交付提示。"
         return PreparedWrite(
             "发布任务" if publish else "删除草稿",
-            {**draft_lock(draft), **fields, "routeHintAvailable": bool(draft.route_hint)},
+            {**fields, "routeHintAvailable": bool(draft.route_hint)},
             risk,
+            draft_reference(draft),
         )
 
     async def restore_draft(
-        context: AgentRuntimeContext, locked: ApprovalParams
+        context: AgentRuntimeContext, locked: JsonObject
     ) -> AgentRuntimeContext | None:
-        draft_id = locked_reference(locked, "draftId")
+        reference = DraftReference.model_validate(locked)
         try:
-            draft = await load_draft(business, context, draft_id)
+            draft = await load_draft(business, context, reference.draft_id)
         except BusinessApiError as exc:
             if exc.http_status == 404:
                 return None
             raise
-        if any(locked.get(key) != value for key, value in draft_lock(draft).items()):
+        if reference != draft_reference(draft):
             return None
         return replace(context, approved_draft=draft)
 
@@ -175,7 +176,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
 
     def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command[str]:
         data = {
-            **draft_lock(draft),
+            **draft_reference(draft).payload(),
             **editable_fields(draft),
             "routeHintAvailable": bool(draft.route_hint),
         }
@@ -226,7 +227,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
                 raise
             latest = await load_draft(business, runtime.context, required(draft.id))
             return show_draft(runtime, latest)
-        return select_draft(runtime, saved, draft_lock(saved))
+        return select_draft(runtime, saved, draft_reference(saved).payload())
 
     def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command[str]:
         if runtime.state.get("active_draft_id") == draft_id:

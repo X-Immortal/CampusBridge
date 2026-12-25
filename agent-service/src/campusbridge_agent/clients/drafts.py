@@ -1,7 +1,7 @@
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
-from pydantic import StrictBool, StrictInt, field_serializer
+from pydantic import StrictBool, StrictInt, field_serializer, field_validator
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.clients.business_api import BusinessApi, ConnectionUnavailable, required
@@ -27,7 +27,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view import TaskDet
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.errors import AgentErrorCode, BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput, Deadline, JsonObject
+from campusbridge_agent.schemas import ApiInput, ApprovalReference, Deadline, JsonObject, PositiveId
 
 BUSINESS_ZONE = ZoneInfo("Asia/Shanghai")
 
@@ -60,6 +60,17 @@ class DraftFields(ApiInput):
         return self.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
+class BusinessDraftFields(DraftFields):
+    @field_validator("deadline", "delivery_deadline", mode="before")
+    @classmethod
+    def local_business_time(cls, value: object) -> object:
+        # Draft reads use local wall time. The tool input still requires an offset.
+        if isinstance(value, str):
+            parsed = datetime.fromisoformat(value)
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=BUSINESS_ZONE)
+        return value
+
+
 def editable_fields(draft: TaskDraftView | TaskDetailView) -> JsonObject:
     data = draft.to_dict()
     return {key: data[key] for name in DraftFields.model_fields if (key := to_camel(name)) in data}
@@ -73,12 +84,18 @@ async def load_draft(
     )
 
 
-def draft_lock(draft: TaskDraftView) -> JsonObject:
-    return {
-        "draftId": required(draft.id),
-        "draftVersion": draft.draft_version,
-        "draftUpdatedAt": required(draft.updated_at).isoformat(),
-    }
+class DraftReference(ApprovalReference):
+    draft_id: PositiveId
+    draft_version: PositiveId
+    draft_updated_at: str
+
+
+def draft_reference(draft: TaskDraftView) -> DraftReference:
+    return DraftReference(
+        draft_id=required(draft.id),
+        draft_version=draft.draft_version,
+        draft_updated_at=required(draft.updated_at).isoformat(),
+    )
 
 
 async def save_draft(

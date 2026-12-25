@@ -16,7 +16,7 @@ from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApprovalParams, JsonObject
+from campusbridge_agent.schemas import ApprovalReference, JsonObject
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
@@ -136,8 +136,14 @@ def tool_result(
 @dataclass(frozen=True)
 class PreparedWrite:
     action_title: str
-    locked_params: ApprovalParams
+    details: JsonObject
     risk_summary: str
+    reference: ApprovalReference | None = None
+
+    def locked_params(self) -> JsonObject:
+        if self.reference is None:
+            return self.details
+        return self.details | self.reference.payload()
 
 
 type Preflight = Callable[
@@ -146,7 +152,7 @@ type Preflight = Callable[
 
 
 type RestoreApproval = Callable[
-    [AgentRuntimeContext, ApprovalParams], Awaitable[AgentRuntimeContext | None]
+    [AgentRuntimeContext, JsonObject], Awaitable[AgentRuntimeContext | None]
 ]
 
 

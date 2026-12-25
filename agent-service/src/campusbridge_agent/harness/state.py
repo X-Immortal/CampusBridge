@@ -7,7 +7,7 @@ from pydantic import Field
 from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
     TaskDetailViewMyRole,
 )
-from campusbridge_agent.schemas import ApiInput, ApiModel, ApprovalParams, JsonObject
+from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 from campusbridge_agent.tools.state import ActiveTaskContext, ToolState
 
 
@@ -74,4 +74,4 @@ class ApprovalView(ApiModel):
 
 
 class ApprovalDetail(ApprovalView):
-    summary: ApprovalParams = Field(validation_alias="locked_params")
+    summary: JsonObject = Field(validation_alias="locked_params")

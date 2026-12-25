@@ -71,7 +71,15 @@ class ViewedRecords(ThreadReferences):
 
 
 type JsonObject = dict[str, JsonValue]
-type ApprovalParams = JsonObject
+
+
+class ApprovalReference(ApiModel):
+    """Business data read during preparation and needed again at execution."""
+
+    model_config = ConfigDict(frozen=True)
+
+    def payload(self) -> JsonObject:
+        return self.model_dump(mode="json", by_alias=True, exclude_unset=True)
 
 
 class PendingApproval(TypedDict):
@@ -79,7 +87,7 @@ class PendingApproval(TypedDict):
     action_name: str
     action_title: str
     tool_call_id: str
-    locked_params: ApprovalParams
+    locked_params: JsonObject
     param_digest: str
     risk_summary: str
     created_at: str

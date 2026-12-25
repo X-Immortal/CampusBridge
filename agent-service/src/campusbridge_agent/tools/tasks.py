@@ -1,11 +1,12 @@
 from langchain.tools import tool
 from langgraph.types import Command
-from pydantic import StrictBool
+from pydantic import StrictBool, StrictInt
 
-from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
+from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, or_else, required
 from campusbridge_agent.clients.drafts import (
+    BusinessDraftFields,
     DraftFields,
-    draft_lock,
+    draft_reference,
     editable_fields,
     save_draft,
 )
@@ -41,7 +42,7 @@ from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.clients.views import TaskBrief, TaskSummary
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import Page, PositiveId, Size
+from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -58,7 +59,7 @@ from campusbridge_agent.tools.state import (
     ActiveTaskContext,
     BusinessRuntime,
     ToolState,
-    approved_params,
+    approved_reference,
     parallel_calls,
 )
 
@@ -71,11 +72,36 @@ def task_summary(task: TaskListItemView | TaskDetailView) -> ToolData:
     return TaskSummary.project(task)
 
 
-def cancellation_state(task: TaskDetailView) -> ToolData:
-    return json_fields(
+class TaskTerms(ApprovalReference):
+    task_id: PositiveId
+    terms_version: PositiveId
+
+
+class TaskEdit(TaskTerms, BusinessDraftFields):
+    route_hint_available: StrictBool
+
+    def request(self) -> EditTaskRequest:
+        return EditTaskRequest.from_dict(
+            self.model_dump(
+                mode="json",
+                by_alias=True,
+                exclude_unset=True,
+                exclude={"task_id", "route_hint_available"},
+            )
+        )
+
+
+class CancellationState(TaskTerms):
+    status: TaskDetailViewStatus
+    candidate_count: StrictInt | None
+
+
+def cancellation_state(task: TaskDetailView) -> CancellationState:
+    return CancellationState(
+        task_id=required(task.id),
         status=required(task.status),
         terms_version=required(task.terms_version),
-        candidate_count=task.candidate_count if task.candidate_count is not UNSET else None,
+        candidate_count=or_else(task.candidate_count, None),
     )
 
 
@@ -214,15 +240,16 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         notice = "保存后重新检查内容，可能转为待审核。"
         if task.route_hint:
             notice += "沿用原私密交付提示，请在原生详情核对。"
-        return PreparedWrite(
-            "编辑招募中的任务",
+        reference = TaskEdit.model_validate(
             {
                 "taskId": task_id,
                 "termsVersion": required(task.terms_version),
                 "routeHintAvailable": bool(task.route_hint),
-                **{k: v for k, v in updated.items() if v is not None},
-            },
-            terms_notice(context, task) + notice,
+                **{key: value for key, value in updated.items() if value is not None},
+            }
+        )
+        return PreparedWrite(
+            "编辑招募中的任务", {}, terms_notice(context, task) + notice, reference
         )
 
     @tool
@@ -230,21 +257,17 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId, fields: DraftFields, runtime: BusinessRuntime
     ) -> Command[str]:
         """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
-        body = approved_params(runtime).copy()
-        body.pop("taskId")
-        if body.pop("routeHintAvailable"):
-            task = await load_task(business, runtime.context, task_id)
-            if task.terms_version != body["termsVersion"]:
+        approved = approved_reference(runtime, TaskEdit)
+        body = approved.request()
+        if approved.route_hint_available:
+            task = await load_task(business, runtime.context, approved.task_id)
+            if task.terms_version != approved.terms_version:
                 raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "任务约定已更新，请重新核对")
-            body.update(
-                json_fields(
-                    route_hint=task.route_hint,
-                )
-            )
+            body.route_hint = task.route_hint
         result = await business.call(
             runtime.context,
             edit_task_api.asyncio_detailed(
-                client=business.client, task_id=task_id, body=EditTaskRequest.from_dict(body)
+                client=business.client, task_id=approved.task_id, body=body
             ),
         )
         return tool_result(
@@ -276,7 +299,9 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         }:
             raise invalid("请从已驳回、已取消或已完成的任务复制需求")
         draft = await copy_draft(runtime.context, task)
-        return select_draft(runtime, draft, {**draft_lock(draft), **editable_fields(draft)})
+        return select_draft(
+            runtime, draft, {**draft_reference(draft).payload(), **editable_fields(draft)}
+        )
 
     async def prepare_cancel(
         context: AgentRuntimeContext, state: ToolState, *, task_id: int, prefill_new_draft: bool
@@ -291,10 +316,10 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
             risk += f"已托管的 {task.reward_amount} 元报酬将退回发布者。"
         if prefill_new_draft:
             risk += "另存新草稿，需重新填写期限、核对私密提示并单独确认发布。"
-        locked = {"taskId": task_id, **editable_fields(task), **cancellation_state(task)}
+        details = editable_fields(task)
         if prefill_new_draft:
-            locked["prefillNewDraft"] = True
-        return PreparedWrite("取消任务", locked, risk)
+            details["prefillNewDraft"] = True
+        return PreparedWrite("取消任务", details, risk, cancellation_state(task))
 
     @tool
     async def cancel_task(
@@ -304,10 +329,9 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     ) -> Command[str]:
         """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
-        locked = approved_params(runtime)
+        approved = approved_reference(runtime, CancellationState)
         task = await load_task(business, context, task_id)
-        current = cancellation_state(task)
-        if any(locked.get(key) != value for key, value in current.items()):
+        if approved != cancellation_state(task):
             raise BusinessApiError(
                 AgentErrorCode.APPROVAL_STALE, "任务或申请已更新，请重新确认取消"
             )

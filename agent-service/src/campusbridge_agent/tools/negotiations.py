@@ -33,7 +33,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_status import 
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import Deadline, PositiveId, Reason
+from campusbridge_agent.schemas import ApprovalReference, Deadline, PositiveId, Reason
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -44,10 +44,16 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    approved_params,
+    approved_reference,
 )
 
 RejectionReason = Annotated[str, StringConstraints(strip_whitespace=True, max_length=300)]
+
+
+class DeadlineExtension(ApprovalReference):
+    task_id: PositiveId
+    original_deadline: datetime
+    delivery_deadline: datetime
 
 
 def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
@@ -74,13 +80,11 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
             raise invalid("新期限须晚于当前交付期限")
         return PreparedWrite(
             "延长交付期限",
-            json_fields(
-                task_id=task_id,
-                title=required(task.title),
-                original_deadline=original,
-                delivery_deadline=deadline,
-            ),
+            json_fields(title=required(task.title)),
             "交付期限按北京时间更新，待答复的解除申请仍然有效。",
+            DeadlineExtension(
+                task_id=task_id, original_deadline=original, delivery_deadline=deadline
+            ),
         )
 
     async def prepare_release(
@@ -146,16 +150,16 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
     ) -> Command[str]:
         """发布者审批后延长交付期限。新时间须带时区。"""
-        locked = approved_params(runtime)
+        approved = approved_reference(runtime, DeadlineExtension)
         task = await load_task(business, runtime.context, task_id)
-        if required(task.delivery_deadline).isoformat() != locked["originalDeadline"]:
+        if required(task.delivery_deadline) != approved.original_deadline:
             raise invalid("交付期限已变化，请重新查看并确认")
         result = await call(
             runtime.context,
             extend_task.asyncio_detailed(
                 client=business.client,
                 task_id=task_id,
-                body=ExtendTaskRequest(delivery_deadline=business_time(delivery_deadline)),
+                body=ExtendTaskRequest(delivery_deadline=approved.delivery_deadline),
             ),
         )
         return tool_result(

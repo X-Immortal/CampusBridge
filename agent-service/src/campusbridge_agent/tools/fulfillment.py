@@ -39,7 +39,7 @@ from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
 from campusbridge_agent.clients.views import ProofSummary
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import Page, PositiveId, Reason, Size
+from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Reason, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -54,14 +54,18 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    approved_params,
-    locked_reference,
+    approved_reference,
 )
 from campusbridge_agent.tools.tasks import task_projection, task_reference, task_result
 
 
 def proof_summary(proof: CompletionProofView) -> ToolData:
     return ProofSummary.project(proof)
+
+
+class CompletionReference(ApprovalReference):
+    task_id: PositiveId
+    proof_id: PositiveId
 
 
 class CompletionAction(StrEnum):
@@ -110,13 +114,12 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         attachments = len(or_else(pending.attachments, []))
         if attachments and (seen.task_id != task.id or context.native_proof_id != proof.id):
             raise invalid("请在原生履约详情核对本轮图片后再提交操作")
+        reference = CompletionReference(task_id=task_id, proof_id=required(proof.id))
         locked = json_fields(
-            task_id=task_id,
             action=action,
             title=task.title,
             reward_type=task.reward_type,
             reward_amount=task.reward_amount,
-            proof_id=required(proof.id),
             attachment_count=attachments,
             description=required(proof.description),
             submitted_at=proof.submitted_at,
@@ -128,11 +131,11 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             notice = "确认后完成履约。"
             if task.reward_type == TaskDetailViewRewardType.ONLINE:
                 notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
-            return PreparedWrite("确认完成凭证", locked, notice)
+            return PreparedWrite("确认完成凭证", locked, notice, reference)
         if not reason:
             raise invalid("请填写退回原因")
         locked["reason"] = reason
-        return PreparedWrite("退回完成凭证", locked, "退回后由接单者补交凭证。")
+        return PreparedWrite("退回完成凭证", locked, "退回后由接单者补交凭证。", reference)
 
     async def prepare_dispute(
         context: AgentRuntimeContext,
@@ -294,7 +297,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         reason: Reason | None = None,
     ) -> Command[str]:
         """审批后确认完成或带说明驳回凭证。"""
-        proof_id = locked_reference(approved_params(runtime), "proofId")
+        proof_id = approved_reference(runtime, CompletionReference).proof_id
         if action == CompletionAction.CONFIRM:
             await call(
                 runtime.context,

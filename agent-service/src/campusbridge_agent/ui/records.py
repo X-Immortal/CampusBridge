@@ -1,22 +1,9 @@
-from datetime import datetime
 from typing import Self
 
-from pydantic import StrictInt, field_validator, model_validator
+from pydantic import StrictInt, model_validator
 
-from campusbridge_agent.clients.drafts import BUSINESS_ZONE, DraftFields
 from campusbridge_agent.clients.views import ProofSummary, TaskSummary
 from campusbridge_agent.schemas import PositiveId
-
-
-class DraftEditorFields(DraftFields):
-    @field_validator("deadline", "delivery_deadline", mode="before")
-    @classmethod
-    def local_business_time(cls, value: object) -> object:
-        # Draft reads use local wall time. The tool input still requires an offset.
-        if isinstance(value, str):
-            parsed = datetime.fromisoformat(value)
-            return parsed if parsed.tzinfo else parsed.replace(tzinfo=BUSINESS_ZONE)
-        return value
 
 
 class LatestProof(ProofSummary):
