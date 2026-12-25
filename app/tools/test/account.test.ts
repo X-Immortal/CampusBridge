@@ -1,3 +1,4 @@
+import { mergeProfile, profileError, profileFields, updateProfile } from '../../entry/src/main/ets/account/profileForm'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { calendar, transaction } from '../../entry/src/main/ets/account/ledger'
@@ -21,4 +22,19 @@ test('积分流水区分内部冻结、支付和收入，只有任务流水允�
   assert.equal(cost.after, '可用 20 · 冻结 0')
   assert.equal(transaction({ type: 'ESCROW_SETTLE', balanceDelta: 8 }).amount, '+8')
   assert.equal(transaction({ type: 'DAILY_CHECK_IN', balanceDelta: 5, bizType: 'CHECK_IN', bizId: 11 }).taskId, undefined)
+})
+
+test('保存资料时保留其他设备更新，只有同一字段修改为不同内容才需要选择', () => {
+  const base = profileFields({ nickname: '同学', college: '软件学院', skillTags: ['前端'] })
+  const draft = { ...base, nickname: '新名字', interestTags: ['摄影'] }
+  const current = { ...base, college: '文学院', nickname: '另外的名字', interestTags: ['摄影'] }
+  const merged = mergeProfile(base, draft, current)
+  assert.deepEqual(merged.conflicts, ['昵称'])
+  assert.equal(merged.values.college, '文学院')
+  assert.equal(merged.values.nickname, '新名字')
+  assert.deepEqual(mergeProfile(current, merged.values, current).conflicts, [])
+  assert.deepEqual(base.skillTags, ['前端'])
+  assert.equal(updateProfile(base).campus, undefined)
+  assert.ok(profileError({ ...draft, nickname: ' ' }))
+  assert.ok(profileError({ ...draft, skillTags: ['a'.repeat(31)] }))
 })
