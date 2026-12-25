@@ -12,6 +12,7 @@ export enum Page {
   Points = 'points',
   Posts = 'posts',
   Reports = 'reports',
+  Decision = 'decision',
   Blocked = 'blocked',
   Verification = 'verification',
   Conversation = 'conversation',
@@ -55,6 +56,7 @@ export class Campus {
   @Trace userId: number = 0
   @Trace profile?: UserProfileView
   @Trace email: string = ''
+  @Trace reportVersion: number = 0
   @Trace relationsVersion: number = 0
   @Trace following: Map<number, boolean> = new Map()
   @Trace pendingFollows: Set<number> = new Set()

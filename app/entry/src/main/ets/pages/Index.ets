@@ -13,6 +13,8 @@ import { Verification } from '../account/Verification'
 import { Points } from '../account/Points'
 import { ProfileEdit } from '../account/ProfileEdit'
 import { Security } from '../account/Security'
+import { Report } from '../moderation/Report'
+import { Decision, Reports } from '../moderation/Reports'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -60,6 +62,12 @@ struct Index {
         ProfileEdit({ app: this.app, route: param as Route })
       } else if (name === Page.Security) {
         Security({ app: this.app, route: param as Route })
+      } else if (name === Page.Report) {
+        Report({ app: this.app, route: param as Route })
+      } else if (name === Page.Reports) {
+        Reports({ app: this.app })
+      } else if (name === Page.Decision) {
+        Decision({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
