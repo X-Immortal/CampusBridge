@@ -10,6 +10,7 @@ export struct Field {
   @Param multiline: boolean = false
   @Param kind: InputType = InputType.Normal
   @Param lines: number = 4
+  @Event submit: () => void = () => {}
   @Event update: (value: string) => void = () => {}
 
   build() {
@@ -25,7 +26,8 @@ export struct Field {
       } else {
         TextInput({ text: this.value ?? '', placeholder: this.placeholder })
           .height(46).type(this.kind).maxLength(this.limit).fontColor(Ink.text).fontSize(15)
-          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).placeholderColor(Ink.muted).onChange(this.update)
+          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).placeholderColor(Ink.muted)
+          .onChange(this.update).onSubmit(() => this.submit())
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }

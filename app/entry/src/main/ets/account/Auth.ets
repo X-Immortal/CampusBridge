@@ -1,5 +1,6 @@
 import { Campus, issue, Route } from '../business/Campus'
 import { ServiceError } from '../business/session'
+import { Field } from '../ui/Fields'
 import { Action, Header, Ink } from '../ui/Common'
 import { emailError, nicknameError, passwordError, passwordHint } from './validation'
 
@@ -125,16 +126,6 @@ export struct Auth {
     return this.now < this.loginAt ? Math.ceil((this.loginAt - this.now) / 1000) + ' 秒后重试' : '登录'
   }
 
-  @Builder
-  field(label: string, value: string, type: InputType, update: (text: string) => void) {
-    Column({ space: 8 }) {
-      Text(label).fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Medium)
-      TextInput({ text: value }).type(type).height(46)
-        .backgroundColor(Ink.paper).border({ width: 1, color: Ink.line, radius: 8 }).fontColor(Ink.text).fontSize(16)
-        .onChange(update).onSubmit(() => this.submit())
-    }.alignItems(HorizontalAlign.Start).width('100%')
-  }
-
   build() {
     Column() {
       Header({ app: this.app, title: this.mode === Mode.Login ? '' : this.mode === Mode.Register ? '注册' : '找回密码',
@@ -152,17 +143,20 @@ export struct Auth {
               Text('更换邮箱').fontColor(Ink.brand).fontSize(14).onClick(() => this.switchTo(this.mode))
             }
             if (this.mode === Mode.Register) {
-              this.field('昵称（选填）', this.nickname, InputType.Normal, (v: string) => { this.nickname = v })
+              Field({ label: '昵称（选填）', value: this.nickname, limit: 40,
+                update: (v: string) => { this.nickname = v }, submit: () => this.submit() })
             }
           } else {
-            this.field('邮箱', this.email, InputType.Email, (v: string) => { this.email = v })
+            Field({ label: '邮箱', value: this.email, kind: InputType.Email,
+              update: (v: string) => { this.email = v; this.code = '' }, submit: () => this.submit() })
           }
           if (this.mode === Mode.Login || this.proof) {
-            this.field(this.mode === Mode.Login ? '密码' : '设置密码', this.password, InputType.Password,
-              (v: string) => { this.password = v })
+            Field({ label: this.mode === Mode.Login ? '密码' : '设置密码', value: this.password,
+              kind: InputType.Password, limit: 256, update: (v: string) => { this.password = v }, submit: () => this.submit() })
             if (this.proof) {
               Text(passwordHint).width('100%').fontSize(13).fontColor(Ink.muted)
-              this.field('确认密码', this.again, InputType.Password, (v: string) => { this.again = v })
+              Field({ label: '确认密码', value: this.again, kind: InputType.Password, limit: 256,
+                update: (v: string) => { this.again = v }, submit: () => this.submit() })
             }
           } else {
             Column({ space: 8 }) {
