@@ -87,7 +87,7 @@ def describe_outcome(items: list[UiInterrupt], snapshot: StateSnapshot) -> None:
         item.reason = info.reason
         item.message = info.message
         if not pending:
-            item.metadata = None
+            item.metadata = {"surfaceId": info.surface_id}
             item.response_schema = None
             continue
         item.tool_call_id = pending["tool_call_id"]

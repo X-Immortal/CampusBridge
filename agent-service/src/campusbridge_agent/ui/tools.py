@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from langgraph.types import Command, interrupt
 from pydantic import Field, JsonValue
 
@@ -86,6 +86,14 @@ async def ask_user(
 ) -> Command[str]:
     """在缺少关键信息时显示澄清表单并等待用户回答。"""
     validate_agent_surface(surface_id, components)
+    message = runtime.state["messages"][-1]
+    if isinstance(message, AIMessage) and any(
+        call["id"] != runtime.tool_call_id and call["args"].get("surface_id") == surface_id
+        for call in message.tool_calls
+    ):
+        # The graph task ID stays stable when the interrupted tool is resumed.
+        assert runtime.execution_info is not None
+        surface_id = f"form_{runtime.execution_info.task_id}"
     operations = surface_operations(surface_id, components, data_model)
     response = interrupt(
         {

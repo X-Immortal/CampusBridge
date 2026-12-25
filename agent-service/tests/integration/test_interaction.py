@@ -147,6 +147,7 @@ async def test_parallel_forms_resume_by_interrupt_id(agent, together):
     _, events = await run(client, thread, "帮我补充地点和时间")
     interrupts = events[-1]["outcome"]["interrupts"]
     assert len(interrupts) == 2
+    assert {item["metadata"]["surfaceId"] for item in interrupts} == {"location", "deadline"}
     first = (await thread_detail(client, thread))["pendingInterrupt"]
     first_id = first["interruptId"]
     (other_id,) = [entry["id"] for entry in interrupts if entry["id"] != first_id]
@@ -174,6 +175,56 @@ async def test_parallel_forms_resume_by_interrupt_id(agent, together):
     }
     assert results[first["surfaceId"]] == answer["payload"]
     assert list(results.values()).count(None) == 1
+
+
+async def test_identical_surface_ids_keep_parallel_questions_distinct(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    questions = {"location": "在哪里取件？", "deadline": "几号送达？"}
+    calls = []
+    for key, prompt in questions.items():
+        call = clarify(key).tool_calls[0]
+        call["args"].update(surface_id="form", prompt=prompt)
+        call["args"]["components"][0]["text"] = prompt
+        calls.append(call)
+    model.enqueue(AIMessage(content="", tool_calls=calls))
+    _, events = await run(client, thread, "帮我补充地点和时间")
+    interrupts = events[-1]["outcome"]["interrupts"]
+    surfaces = {event["messageId"] for event in events if event["type"] == "ACTIVITY_SNAPSHOT"}
+    assert len(surfaces) == 2
+    assert {item["metadata"]["surfaceId"] for item in interrupts} == surfaces
+    answers = {"在哪里取件？": "北门", "几号送达？": "周六"}
+    for _ in questions:
+        detail = await thread_detail(client, thread)
+        pending = detail["pendingInterrupt"]
+        surface = next(
+            item for item in detail["timeline"] if item.get("surfaceId") == pending["surfaceId"]
+        )
+        text = surface["operations"][1]["updateComponents"]["components"][0]["text"]
+        assert text == pending["message"]
+        match = next(item for item in interrupts if item["id"] == pending["interruptId"])
+        assert match["metadata"]["surfaceId"] == pending["surfaceId"]
+        _, events = await run(
+            client,
+            thread,
+            resume=[
+                {
+                    "interruptId": pending["interruptId"],
+                    "status": "resolved",
+                    "payload": {"answer": answers[text]},
+                }
+            ],
+        )
+    assert events[-1]["outcome"]["type"] == "success"
+    results = {
+        m.tool_call_id: json.loads(m.text)["answer"]
+        for m in model.calls[-1]
+        if isinstance(m, ToolMessage)
+    }
+    assert results == {key: answers[question] for key, question in questions.items()}
+    assert not any(
+        item["kind"] == "surface" for item in (await thread_detail(client, thread))["timeline"]
+    )
 
 
 async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(settings):
