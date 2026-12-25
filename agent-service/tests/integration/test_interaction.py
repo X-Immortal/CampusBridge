@@ -20,6 +20,7 @@ from scripted import (
 )
 from support import auth_headers
 
+from campusbridge_agent.schemas import INPUT_LIMIT
 from campusbridge_agent.ui.operations import Operations
 
 
@@ -689,6 +690,53 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         _, answered = await run(client, thread, "送到南门")
         assert answered[-1]["outcome"]["type"] == "success", answered
         assert not app.state.services.active_threads
+
+
+async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    event = {"name": "view", "context": {"taskId": 69, "note": '地点\n"东门"'}}
+    action = {**event, "surfaceId": "tasks", "sourceComponentId": "root"}
+    length = len(json.dumps(action, ensure_ascii=False, separators=(",", ":")))
+    event["context"]["note"] += "甲" * (INPUT_LIMIT - length)
+    args = {
+        "surface_id": "tasks",
+        "components": [
+            {"id": "root", "component": "TaskList", "items": [], "actions": {"path": "/actions"}}
+        ],
+        "data_model": {"actions": [{"event": event}]},
+    }
+    model.enqueue(tool_call("show_ui", args, "boundary"))
+    _, shown = await run(client, thread, "显示列表")
+    returned = first_card_action(shown)
+    assert returned == action
+    response, _ = await run(client, thread, forwardedProps={"userAction": returned})
+    assert response.status_code == 200
+
+    returned["context"]["note"] += "乙"
+    response, _ = await run(client, thread, forwardedProps={"userAction": returned})
+    assert response.status_code == 400
+    assert response.json()["code"] == "VALIDATION_FAILED"
+    model.enqueue(
+        tool_call(
+            "update_ui",
+            {
+                "surface_id": "tasks",
+                "data_path": "/actions/0/event/context/note",
+                "value": returned["context"]["note"],
+            },
+            "oversize",
+        )
+    )
+    _, updates = await run(client, thread, "更新列表")
+    assert not any(e["type"] == "ACTIVITY_SNAPSHOT" for e in updates)
+    assert any(
+        isinstance(msg, ToolMessage) and msg.tool_call_id == "oversize" and msg.status == "error"
+        for msg in model.calls[-1]
+    )
+    detail = await thread_detail(client, thread)
+    (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
+    assert snapshot["operations"][-1]["updateDataModel"]["value"] == args["data_model"]
 
 
 async def test_invalid_component_returns_a_tool_error_and_allows_correction(agent):

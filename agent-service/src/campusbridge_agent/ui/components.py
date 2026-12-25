@@ -1,6 +1,7 @@
 """A2UI components and the allowed client actions."""
 
 from enum import StrEnum
+from functools import cached_property
 from typing import Annotated, Literal, Self
 
 from pydantic import (
@@ -26,6 +27,7 @@ from campusbridge_agent.clients.views import (
     TaskSummary,
 )
 from campusbridge_agent.schemas import (
+    INPUT_LIMIT,
     ApiInput,
     ApiModel,
     Identifier,
@@ -59,6 +61,21 @@ class Event(ApiInput):
     context: EventContext = Field(default_factory=EventContext)
 
 
+class UserAction(Event):
+    surface_id: Identifier
+    source_component_id: Identifier
+
+    @cached_property
+    def content(self) -> str:
+        return self.model_dump_json(by_alias=True, exclude_unset=True)
+
+    @model_validator(mode="after")
+    def check_size(self) -> Self:
+        if len(self.content) > INPUT_LIMIT:
+            raise ValueError("A2UI 动作数据过长")
+        return self
+
+
 class EventAction(ApiInput):
     event: Event
 
@@ -90,6 +107,7 @@ class LocalAction(ApiInput):
 
 
 Action = EventAction | LocalAction
+ActionList = list[Action]
 
 
 class Node(ApiInput):
@@ -256,14 +274,14 @@ class TaskList(Node):
     match_reasons: list[str] | Binding | None = None
     total: StrictInt | Binding | None = None
     has_more: StrictBool | Binding | None = None
-    actions: list[Action] | Binding | None = None
+    actions: ActionList | Binding | None = None
 
 
 class ApplicantComparison(Node):
     component: Literal["ApplicantComparison"]
     task_id: PositiveId | Binding
     applicants: list[Applicant] | Binding
-    actions: list[Action] | Binding | None = None
+    actions: ActionList | Binding | None = None
 
 
 class UserCreditBadge(Node, ReviewStats[Binding]):
@@ -286,7 +304,7 @@ class FulfillmentTracker(Node):
     proof_id: PositiveId | Binding | None = None
     latest_proof: ProofSummary | Binding | None = None
     reject_reason: str | Binding | None = None
-    actions: list[Action] | Binding | None = None
+    actions: ActionList | Binding | None = None
 
 
 class SummaryRow(ApiInput):

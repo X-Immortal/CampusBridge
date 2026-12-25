@@ -29,6 +29,7 @@ class ApiInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
 
+INPUT_LIMIT = 8_000
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 PositiveId = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
 Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]

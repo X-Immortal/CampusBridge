@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import httpx2
+from jsonpointer import resolve_pointer
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -250,10 +251,14 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
 
 def first_card_action(events):
     snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
-    update = snapshot["content"]["a2ui_operations"][1]["updateComponents"]
+    _, components, data = snapshot["content"]["a2ui_operations"]
+    update = components["updateComponents"]
     component = update["components"][0]
+    actions = component["actions"]
+    if isinstance(actions, dict):
+        actions = resolve_pointer(data["updateDataModel"]["value"], actions["path"])
     return {
-        **component["actions"][0]["event"],
+        **actions[0]["event"],
         "surfaceId": update["surfaceId"],
         "sourceComponentId": component["id"],
     }

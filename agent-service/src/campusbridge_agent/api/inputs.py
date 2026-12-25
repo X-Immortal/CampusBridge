@@ -12,18 +12,18 @@ from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
-from campusbridge_agent.schemas import ApiModel, Identifier, JsonObject, ThreadReferences
-from campusbridge_agent.ui.components import Event
+from campusbridge_agent.schemas import (
+    INPUT_LIMIT,
+    ApiModel,
+    Identifier,
+    JsonObject,
+    ThreadReferences,
+)
+from campusbridge_agent.ui.components import UserAction
 
-INPUT_LIMIT = 8_000
 USER_TEXT = TypeAdapter(
     Annotated[str, StringConstraints(strict=True, max_length=INPUT_LIMIT, pattern=r"\S")]
 )
-
-
-class UserAction(Event):
-    surface_id: Identifier
-    source_component_id: Identifier
 
 
 class ForwardedProps(ApiModel):
@@ -75,12 +75,9 @@ def thread_references(snapshot: StateSnapshot, action: UserAction | None) -> Tur
 
 
 def read_action(action: UserAction, context: AgentRuntimeContext) -> UserMessage:
-    content = action.model_dump_json(by_alias=True, exclude_unset=True)
-    if len(content) > INPUT_LIMIT:
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "A2UI 动作数据过长")
     return UserMessage(
         id=f"action_{uuid4().hex}",
-        content="界面操作数据\n" + strip_credentials(content, context.bearer_token),
+        content="界面操作数据\n" + strip_credentials(action.content, context.bearer_token),
     )
 
 

@@ -4,6 +4,7 @@ from pathlib import Path
 import pytest
 from pydantic import TypeAdapter
 
+from campusbridge_agent.schemas import INPUT_LIMIT
 from campusbridge_agent.ui import catalog
 from campusbridge_agent.ui.components import Action
 from campusbridge_agent.ui.operations import (
@@ -211,6 +212,7 @@ def test_component_types_apply_to_literals_and_bindings(component, key, invalid)
         {"proofId": 7},
         {"taskId": 69, "task_id": 70},
         {"filters": {"campus": object()}},
+        {"items": [{"details": "甲" * 1600}] * 5},
     ],
 )
 def test_invalid_event_context_fails_before_display(context):
@@ -219,6 +221,53 @@ def test_invalid_event_context_fails_before_display(context):
     for actions, data in [([event], {}), ({"path": "/actions"}, {"actions": [event]})]:
         with pytest.raises(ValueError):
             surface_operations("tasks", [{**component, "actions": actions}], data)
+
+
+def test_button_event_size_includes_the_source_component_and_surface():
+    surface_id = "s" * 80
+    source_id = "a" * 80
+    button = {"id": source_id, "component": "Button", "child": "label"}
+    components = [
+        {"id": "root", "component": "Column", "children": [source_id]},
+        button,
+        {"id": "label", "component": "Text", "text": "查看"},
+    ]
+    event = {"name": "view", "context": {"note": "甲" * 7860}}
+    button["action"] = {"event": event}
+    with pytest.raises(ValueError):
+        surface_operations(surface_id, components, {})
+    button["action"] = {"functionCall": {"call": "toggle", "args": event["context"]}}
+    surface_operations(surface_id, components, {})
+
+
+@pytest.mark.parametrize(
+    ("deadline", "size", "accepted"),
+    [
+        ("2026-06-01T12:30", INPUT_LIMIT, False),
+        ("2026-06-01T12:30:00+08:00", INPUT_LIMIT + 1, True),
+    ],
+)
+def test_action_size_uses_the_final_bound_draft_fields(deadline, size, accepted):
+    components = [
+        {"id": "root", "component": "Column", "children": ["card", "draft"]},
+        {"id": "card", "component": "TaskList", "items": [], "actions": {"path": "/actions"}},
+        {
+            "id": "draft",
+            "component": "TaskDraftEditor",
+            "draftId": 1,
+            "fields": {"path": "/actions/0/event/context/fields"},
+        },
+    ]
+    event = {"name": "save", "context": {"fields": {"deadline": deadline}, "note": ""}}
+    action = {**event, "surfaceId": "edit", "sourceComponentId": "card"}
+    event["context"]["note"] = "x" * (size - len(json.dumps(action, separators=(",", ":"))))
+    data = {"actions": [{"event": event}]}
+    if accepted:
+        ops = surface_operations("edit", components, data)
+        assert compact_surface("edit", ops) == ops
+    else:
+        with pytest.raises(ValueError, match="动作数据过长"):
+            surface_operations("edit", components, data)
 
 
 def test_task_list_updates_reuse_card_constraints_and_preserve_previous_data():

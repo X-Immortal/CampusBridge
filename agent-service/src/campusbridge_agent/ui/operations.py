@@ -1,6 +1,6 @@
 from collections.abc import Sequence
 from copy import deepcopy
-from typing import Literal, Self
+from typing import Literal, Protocol, Self, runtime_checkable
 
 from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
@@ -13,7 +13,16 @@ from pydantic import (
 
 from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject
 from campusbridge_agent.ui.catalog import CatalogId
-from campusbridge_agent.ui.components import Binding, Component, ComponentList, Pointer
+from campusbridge_agent.ui.components import (
+    ActionList,
+    Binding,
+    Button,
+    Component,
+    ComponentList,
+    EventAction,
+    Pointer,
+    UserAction,
+)
 
 
 class SurfaceRef(ApiInput):
@@ -103,10 +112,39 @@ def resolve_bindings(components: Sequence[Component], data: JsonObject) -> JsonO
     return data
 
 
+@runtime_checkable
+class ActionGroup(Protocol):
+    actions: ActionList | Binding | None
+
+
+ACTIONS = TypeAdapter(ActionList)
+
+
+def validate_actions(update: ComponentUpdate, data: JsonObject) -> None:
+    """Use the final wire values, including changes made by nested bindings."""
+    for component in update.components:
+        if isinstance(component, Button):
+            actions = [component.action]
+        elif isinstance(component, ActionGroup):
+            actions = component.actions
+            if isinstance(actions, Binding):
+                actions = ACTIONS.validate_python(resolve_pointer(data, actions.path))
+        else:
+            continue
+        for action in actions or ():
+            if isinstance(action, EventAction):
+                UserAction(
+                    surface_id=update.surface_id,
+                    source_component_id=component.id,
+                    **action.event.model_dump(exclude_unset=True),
+                )
+
+
 def snapshot_operations(update: ComponentUpdate, data_model: JsonObject) -> list[JsonObject]:
     """Validate the bindings and the component tree against the final data."""
     surface_id = update.surface_id
     data_model = resolve_bindings(update.components, data_model)
+    validate_actions(update, data_model)
     adjacency = {component.id: component.child_ids() for component in update.components}
     if "root" not in adjacency or any(
         child not in adjacency for children in adjacency.values() for child in children
