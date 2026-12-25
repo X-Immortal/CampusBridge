@@ -67,7 +67,7 @@ class ProofSummary(BusinessView):
     reject_reason: str | None = None
 
 
-class TaskFields[Binding](BusinessView):
+class TaskFields[Binding](ApiInput):
     """Only component properties can refer to a path in the A2UI data model."""
 
     terms_version: PositiveId | Binding | None = None
@@ -83,7 +83,7 @@ class TaskFields[Binding](BusinessView):
     delivery_deadline: str | Binding | None = None
 
 
-class TaskBrief(TaskFields[None]):
+class TaskBrief(TaskFields[None], BusinessView):
     id: PositiveId | None = None
     title: str
     delivery_location: str | None = None
@@ -103,7 +103,7 @@ class TaskSummary(TaskBrief):
     created_at: str | None = None
 
 
-class ReviewStats[Binding](BusinessView):
+class ReviewStats[Binding](ApiInput):
     requester_breach_count: StrictInt | Binding | None = None
     provider_breach_count: StrictInt | Binding | None = None
     requester_review_count: StrictInt | Binding | None = None
@@ -113,3 +113,7 @@ class ReviewStats[Binding](BusinessView):
     provider_completed_count: StrictInt | Binding | None = None
     requester_positive_rate: StrictFloat | Binding | None = None
     provider_positive_rate: StrictFloat | Binding | None = None
+
+
+class ReviewSummary(ReviewStats[None], BusinessView):
+    """Public review statistics returned by the account and user tools."""

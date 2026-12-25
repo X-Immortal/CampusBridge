@@ -41,6 +41,7 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.skills.catalog import SkillCatalog
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.tools.state import reference_updates
+from campusbridge_agent.ui.catalog import component_reference
 
 logger = logging.getLogger(__name__)
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手。帮助用户起草、发布、发现与协作履约。
@@ -393,7 +394,7 @@ def build_agent(
     return create_agent(
         model=models.main_agent or UnavailableChatModel(),
         tools=tools,
-        system_prompt=f"{SYSTEM_PROMPT}\n\n{skills.index()}",
+        system_prompt=f"{SYSTEM_PROMPT}\n\n{skills.index()}\n\n{component_reference()}",
         state_schema=CampusBridgeAgentState,
         context_schema=AgentRuntimeContext,
         checkpointer=database.checkpointer,

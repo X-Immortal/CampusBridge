@@ -25,7 +25,7 @@ from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalView, graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
-from campusbridge_agent.ui.catalog import Delete, SurfaceRef, activity
+from campusbridge_agent.ui.operations import Delete, SurfaceRef, activity
 from campusbridge_agent.ui.surfaces import describe_outcome, interrupt_surfaces
 
 # The adapter's exception trace can contain provider request details.

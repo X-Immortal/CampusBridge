@@ -9,7 +9,7 @@ from pydantic import Field, JsonValue
 from campusbridge_agent.harness.state import ApprovalDetail, TaskContextView, public_task
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel
-from campusbridge_agent.ui.catalog import Operation, Operations
+from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.surfaces import PendingInterrupt, interrupt_surfaces, pending_interrupt
 
 

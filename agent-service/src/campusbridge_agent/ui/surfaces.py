@@ -9,7 +9,7 @@ from campusbridge_agent.harness.state import (
     SurfaceMap,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject, PendingApproval
-from campusbridge_agent.ui.catalog import surface_operations
+from campusbridge_agent.ui.operations import surface_operations
 
 
 class PendingInterrupt(ApiModel):

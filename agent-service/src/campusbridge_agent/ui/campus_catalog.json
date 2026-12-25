@@ -1,31 +1,435 @@
-{"catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json",
- "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
- "functions": {"toggle": {}, "navigateNative": {"pages": ["verification", "privateChat", "taskDrafts", "taskDetail", "fulfillmentDetail"]}},
- "components": {
-    "Column": {"properties": ["children", "align", "justify"], "required": ["children"], "types": {"children": "array", "align": "string", "justify": "string"}},
-    "Row": {"properties": ["children", "align", "justify"], "required": ["children"], "types": {"children": "array", "align": "string", "justify": "string"}},
-    "Card": {"properties": ["child"], "required": ["child"], "types": {"child": "string"}},
-    "List": {"properties": ["children", "direction"], "required": ["children"], "types": {"children": "array", "direction": "string"}},
-    "Tabs": {"properties": ["children", "tabs"], "types": {"children": "array", "tabs": "array"}},
-    "Divider": {"properties": ["axis"], "types": {"axis": "string"}},
-    "Text": {"properties": ["text", "variant"], "required": ["text"], "types": {"text": "string", "variant": "string"}},
-    "Badge": {"properties": ["text", "variant"], "required": ["text"], "types": {"text": "string", "variant": "string"}},
-    "Icon": {"properties": ["name"], "required": ["name"], "types": {"name": "string"}},
-    "Image": {"properties": ["url", "alt", "fit", "variant"], "required": ["url"], "types": {"url": "string", "alt": "string", "fit": "string", "variant": "string"}},
-    "Markdown": {"properties": ["text"], "required": ["text"], "types": {"text": "string"}},
-    "AlertBanner": {"properties": ["text", "title", "variant"], "required": ["text"], "types": {"text": "string", "title": "string", "variant": "string"}},
-    "TextField": {"properties": ["label", "value", "variant", "validation"], "types": {"label": "string", "value": "string", "variant": "string", "validation": "object"}},
-    "CheckBox": {"properties": ["label", "value"], "types": {"label": "string", "value": "boolean"}},
-    "ChoicePicker": {"properties": ["label", "options", "value", "variant"], "types": {"label": "string", "options": "array", "value": "array", "variant": "string"}},
-    "DateTimeInput": {"properties": ["label", "value", "enableDate", "enableTime"], "types": {"label": "string", "value": "string", "enableDate": "boolean", "enableTime": "boolean"}},
-    "Slider": {"properties": ["label", "value", "min", "max", "step"], "types": {"label": "string", "value": "number", "min": "number", "max": "number", "step": "number"}},
-    "Button": {"properties": ["child", "action", "variant", "primary"], "required": ["child", "action"], "types": {"child": "string", "action": "object", "variant": "string", "primary": "boolean"}},
-    "TaskDraftEditor": {"properties": ["draftId", "draftVersion", "fields", "missingRequiredFields"], "required": ["draftId"], "types": {"draftId": "integer", "draftVersion": "integer", "fields": "object", "missingRequiredFields": "array"}},
-    "TaskCard": {"properties": ["taskId", "termsVersion", "title", "category", "matchingMode", "rewardType", "rewardAmount", "rewardDescription", "campus", "location", "deadline", "status", "deliveryDeadline"], "required": ["taskId", "title"], "types": {"taskId": "integer", "termsVersion": "integer", "title": "string", "category": "string", "matchingMode": "string", "rewardType": "string", "rewardAmount": "integer", "rewardDescription": "string", "campus": "string", "location": "string", "deadline": "string", "status": "string", "deliveryDeadline": "string"}},
-    "TaskList": {"properties": ["items", "matchReasons", "total", "hasMore", "actions"], "required": ["items"], "types": {"items": "array", "matchReasons": "array", "total": "integer", "hasMore": "boolean", "actions": "array"}},
-    "ApprovalConfirmPanel": {"properties": ["interruptId", "approvalId", "actionTitle", "summaryRows", "riskNotice"], "required": ["interruptId", "approvalId", "actionTitle", "summaryRows", "riskNotice"], "types": {"interruptId": "string", "approvalId": "string", "actionTitle": "string", "summaryRows": "array", "riskNotice": "string"}},
-    "ApplicantComparison": {"properties": ["taskId", "applicants", "actions"], "required": ["taskId", "applicants"], "types": {"taskId": "integer", "applicants": "array", "actions": "array"}},
-    "UserCreditBadge": {"properties": ["userId", "nickname", "verified", "requesterBreachCount", "providerBreachCount", "requesterReviewCount", "providerReviewCount", "averageRating", "followedByCurrentUser", "mutualFollow", "requesterCompletedCount", "providerCompletedCount", "requesterPositiveRate", "providerPositiveRate"], "required": ["userId", "nickname"], "types": {"userId": "integer", "nickname": "string", "verified": "boolean", "requesterBreachCount": "integer", "providerBreachCount": "integer", "requesterReviewCount": "integer", "providerReviewCount": "integer", "averageRating": "number", "followedByCurrentUser": "boolean", "mutualFollow": "boolean", "requesterCompletedCount": "integer", "providerCompletedCount": "integer", "requesterPositiveRate": "number", "providerPositiveRate": "number"}},
-    "FulfillmentTracker": {"properties": ["taskId", "status", "deliveryDeadline", "reminderAt", "autoConfirmAt", "routeHintAvailable", "proofId", "latestProof", "rejectReason", "actions"], "required": ["taskId", "status"], "types": {"taskId": "integer", "status": "string", "deliveryDeadline": "string", "reminderAt": "string", "autoConfirmAt": "string", "routeHintAvailable": "boolean", "proofId": "integer", "latestProof": "object", "rejectReason": "string", "actions": "array"}}
- }
+{
+  "catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json",
+  "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
+  "functions": {
+    "toggle": {},
+    "navigateNative": {
+      "pages": [
+        "verification",
+        "privateChat",
+        "taskDrafts",
+        "taskDetail",
+        "fulfillmentDetail"
+      ]
+    }
+  },
+  "components": {
+    "AlertBanner": {
+      "properties": [
+        "text",
+        "title",
+        "variant"
+      ],
+      "types": {
+        "text": "string",
+        "title": "string",
+        "variant": "string"
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "ApplicantComparison": {
+      "properties": [
+        "taskId",
+        "applicants",
+        "actions"
+      ],
+      "types": {
+        "taskId": "integer",
+        "applicants": "array",
+        "actions": "array"
+      },
+      "required": [
+        "taskId",
+        "applicants"
+      ]
+    },
+    "ApprovalConfirmPanel": {
+      "properties": [
+        "interruptId",
+        "approvalId",
+        "actionTitle",
+        "summaryRows",
+        "riskNotice"
+      ],
+      "types": {
+        "interruptId": "string",
+        "approvalId": "string",
+        "actionTitle": "string",
+        "summaryRows": "array",
+        "riskNotice": "string"
+      },
+      "required": [
+        "interruptId",
+        "approvalId",
+        "actionTitle",
+        "summaryRows",
+        "riskNotice"
+      ]
+    },
+    "Badge": {
+      "properties": [
+        "text",
+        "variant"
+      ],
+      "types": {
+        "text": "string",
+        "variant": "string"
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "Button": {
+      "properties": [
+        "child",
+        "action",
+        "variant",
+        "primary"
+      ],
+      "types": {
+        "child": "string",
+        "action": "object",
+        "variant": "string",
+        "primary": "boolean"
+      },
+      "required": [
+        "child",
+        "action"
+      ]
+    },
+    "Card": {
+      "properties": [
+        "child"
+      ],
+      "types": {
+        "child": "string"
+      },
+      "required": [
+        "child"
+      ]
+    },
+    "CheckBox": {
+      "properties": [
+        "label",
+        "value"
+      ],
+      "types": {
+        "label": "string",
+        "value": "boolean"
+      }
+    },
+    "ChoicePicker": {
+      "properties": [
+        "label",
+        "options",
+        "value",
+        "variant"
+      ],
+      "types": {
+        "label": "string",
+        "options": "array",
+        "value": "array",
+        "variant": "string"
+      }
+    },
+    "Column": {
+      "properties": [
+        "children",
+        "align",
+        "justify"
+      ],
+      "types": {
+        "children": "array",
+        "align": "string",
+        "justify": "string"
+      },
+      "required": [
+        "children"
+      ]
+    },
+    "DateTimeInput": {
+      "properties": [
+        "label",
+        "value",
+        "enableDate",
+        "enableTime"
+      ],
+      "types": {
+        "label": "string",
+        "value": "string",
+        "enableDate": "boolean",
+        "enableTime": "boolean"
+      }
+    },
+    "Divider": {
+      "properties": [
+        "axis"
+      ],
+      "types": {
+        "axis": "string"
+      }
+    },
+    "FulfillmentTracker": {
+      "properties": [
+        "taskId",
+        "status",
+        "deliveryDeadline",
+        "reminderAt",
+        "autoConfirmAt",
+        "routeHintAvailable",
+        "proofId",
+        "latestProof",
+        "rejectReason",
+        "actions"
+      ],
+      "types": {
+        "taskId": "integer",
+        "status": "string",
+        "deliveryDeadline": "string",
+        "reminderAt": "string",
+        "autoConfirmAt": "string",
+        "routeHintAvailable": "boolean",
+        "proofId": "integer",
+        "latestProof": "object",
+        "rejectReason": "string",
+        "actions": "array"
+      },
+      "required": [
+        "taskId",
+        "status"
+      ]
+    },
+    "Icon": {
+      "properties": [
+        "name"
+      ],
+      "types": {
+        "name": "string"
+      },
+      "required": [
+        "name"
+      ]
+    },
+    "Image": {
+      "properties": [
+        "url",
+        "alt",
+        "fit",
+        "variant"
+      ],
+      "types": {
+        "url": "string",
+        "alt": "string",
+        "fit": "string",
+        "variant": "string"
+      },
+      "required": [
+        "url"
+      ]
+    },
+    "List": {
+      "properties": [
+        "children",
+        "direction"
+      ],
+      "types": {
+        "children": "array",
+        "direction": "string"
+      },
+      "required": [
+        "children"
+      ]
+    },
+    "Markdown": {
+      "properties": [
+        "text"
+      ],
+      "types": {
+        "text": "string"
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "Row": {
+      "properties": [
+        "children",
+        "align",
+        "justify"
+      ],
+      "types": {
+        "children": "array",
+        "align": "string",
+        "justify": "string"
+      },
+      "required": [
+        "children"
+      ]
+    },
+    "Slider": {
+      "properties": [
+        "label",
+        "value",
+        "min",
+        "max",
+        "step"
+      ],
+      "types": {
+        "label": "string",
+        "value": "number",
+        "min": "number",
+        "max": "number",
+        "step": "number"
+      }
+    },
+    "Tabs": {
+      "properties": [
+        "children",
+        "tabs"
+      ],
+      "types": {
+        "children": "array",
+        "tabs": "array"
+      }
+    },
+    "TaskCard": {
+      "properties": [
+        "termsVersion",
+        "category",
+        "matchingMode",
+        "rewardType",
+        "rewardAmount",
+        "rewardDescription",
+        "campus",
+        "location",
+        "deadline",
+        "status",
+        "deliveryDeadline",
+        "taskId",
+        "title"
+      ],
+      "types": {
+        "termsVersion": "integer",
+        "category": "string",
+        "matchingMode": "string",
+        "rewardType": "string",
+        "rewardAmount": "integer",
+        "rewardDescription": "string",
+        "campus": "string",
+        "location": "string",
+        "deadline": "string",
+        "status": "string",
+        "deliveryDeadline": "string",
+        "taskId": "integer",
+        "title": "string"
+      },
+      "required": [
+        "taskId",
+        "title"
+      ]
+    },
+    "TaskDraftEditor": {
+      "properties": [
+        "draftId",
+        "draftVersion",
+        "fields",
+        "missingRequiredFields"
+      ],
+      "types": {
+        "draftId": "integer",
+        "draftVersion": "integer",
+        "fields": "object",
+        "missingRequiredFields": "array"
+      },
+      "required": [
+        "draftId"
+      ]
+    },
+    "TaskList": {
+      "properties": [
+        "items",
+        "matchReasons",
+        "total",
+        "hasMore",
+        "actions"
+      ],
+      "types": {
+        "items": "array",
+        "matchReasons": "array",
+        "total": "integer",
+        "hasMore": "boolean",
+        "actions": "array"
+      },
+      "required": [
+        "items"
+      ]
+    },
+    "Text": {
+      "properties": [
+        "text",
+        "variant"
+      ],
+      "types": {
+        "text": "string",
+        "variant": "string"
+      },
+      "required": [
+        "text"
+      ]
+    },
+    "TextField": {
+      "properties": [
+        "label",
+        "value",
+        "variant",
+        "validation"
+      ],
+      "types": {
+        "label": "string",
+        "value": "string",
+        "variant": "string",
+        "validation": "object"
+      }
+    },
+    "UserCreditBadge": {
+      "properties": [
+        "requesterBreachCount",
+        "providerBreachCount",
+        "requesterReviewCount",
+        "providerReviewCount",
+        "averageRating",
+        "requesterCompletedCount",
+        "providerCompletedCount",
+        "requesterPositiveRate",
+        "providerPositiveRate",
+        "userId",
+        "nickname",
+        "verified",
+        "followedByCurrentUser",
+        "mutualFollow"
+      ],
+      "types": {
+        "requesterBreachCount": "integer",
+        "providerBreachCount": "integer",
+        "requesterReviewCount": "integer",
+        "providerReviewCount": "integer",
+        "averageRating": "number",
+        "requesterCompletedCount": "integer",
+        "providerCompletedCount": "integer",
+        "requesterPositiveRate": "number",
+        "providerPositiveRate": "number",
+        "userId": "integer",
+        "nickname": "string",
+        "verified": "boolean",
+        "followedByCurrentUser": "boolean",
+        "mutualFollow": "boolean"
+      },
+      "required": [
+        "userId",
+        "nickname"
+      ]
+    }
+  }
 }

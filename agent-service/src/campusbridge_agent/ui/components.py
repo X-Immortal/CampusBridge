@@ -1,0 +1,292 @@
+"""A2UI components and the allowed client actions."""
+
+from enum import StrEnum
+from typing import Annotated, Literal
+
+from pydantic import (
+    Field,
+    JsonValue,
+    StrictBool,
+    StrictFloat,
+    StrictInt,
+    StringConstraints,
+    field_validator,
+)
+
+from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
+from campusbridge_agent.clients.views import Applicant, ReviewStats, TaskFields
+from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject, PositiveId
+from campusbridge_agent.ui.records import DraftEditorFields, LatestProof, TaskListItem
+
+Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
+Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
+
+
+class Binding(ApiInput):
+    path: Pointer
+
+
+class Event(ApiInput):
+    name: Identifier
+    context: JsonObject = Field(default_factory=dict)
+
+
+class EventAction(ApiInput):
+    event: Event
+
+
+class NativePage(StrEnum):
+    VERIFICATION = "verification"
+    PRIVATE_CHAT = "privateChat"
+    TASK_DRAFTS = "taskDrafts"
+    TASK_DETAIL = "taskDetail"
+    FULFILLMENT_DETAIL = "fulfillmentDetail"
+
+
+class NavigationArgs(ApiModel, extra="allow"):
+    page: NativePage
+
+
+class NavigateNative(ApiInput):
+    call: Literal["navigateNative"]
+    args: NavigationArgs
+
+
+class Toggle(ApiInput):
+    call: Literal["toggle"]
+    args: JsonObject = Field(default_factory=dict)
+
+
+class LocalAction(ApiInput):
+    function_call: Annotated[Toggle | NavigateNative, Field(discriminator="call")]
+
+
+Action = EventAction | LocalAction
+
+
+class Node(ApiInput):
+    id: Identifier
+
+    def child_ids(self) -> list[str]:
+        return []
+
+
+class Container(Node):
+    children: list[Identifier]
+
+    def child_ids(self) -> list[str]:
+        return self.children
+
+
+class Stack(Container):
+    component: Literal["Column", "Row"]
+    align: str | Binding | None = None
+    justify: str | Binding | None = None
+
+
+class Wrapper(Node):
+    child: Identifier
+
+    def child_ids(self) -> list[str]:
+        return [self.child]
+
+
+class Card(Wrapper):
+    component: Literal["Card"]
+
+
+class ItemList(Container):
+    component: Literal["List"]
+    direction: str | Binding | None = None
+
+
+class Tabs(Container):
+    component: Literal["Tabs"]
+    children: list[Identifier] = Field(default_factory=list)
+    tabs: list[JsonValue] | Binding | None = None
+
+
+class Divider(Node):
+    component: Literal["Divider"]
+    axis: str | Binding | None = None
+
+
+class Text(Node):
+    component: Literal["Text", "Badge"]
+    text: str | Binding
+    variant: str | Binding | None = None
+
+
+class Icon(Node):
+    component: Literal["Icon"]
+    name: str | Binding
+
+
+class Image(Node):
+    component: Literal["Image"]
+    url: str | Binding
+    alt: str | Binding | None = None
+    fit: str | Binding | None = None
+    variant: str | Binding | None = None
+
+
+class Markdown(Node):
+    component: Literal["Markdown"]
+    text: str | Binding
+
+
+class AlertBanner(Node):
+    component: Literal["AlertBanner"]
+    text: str | Binding
+    title: str | Binding | None = None
+    variant: str | Binding | None = None
+
+
+class FormField(Node):
+    label: str | Binding | None = None
+
+
+class TextField(FormField):
+    component: Literal["TextField"]
+    value: str | Binding | None = None
+    variant: str | Binding | None = None
+    validation: Binding | JsonObject | None = None
+
+    @field_validator("validation", mode="before")
+    @classmethod
+    def validation_binding(cls, value: object) -> object:
+        # The open JSON form must not swallow an invalid binding.
+        if isinstance(value, dict) and "path" in value:
+            return Binding.model_validate(value)
+        return value
+
+
+class CheckBox(FormField):
+    component: Literal["CheckBox"]
+    value: StrictBool | Binding | None = None
+
+
+class ChoicePicker(FormField):
+    component: Literal["ChoicePicker"]
+    options: list[JsonValue] | Binding | None = None
+    value: list[JsonValue] | Binding | None = None
+    variant: str | Binding | None = None
+
+
+class DateTimeInput(FormField):
+    component: Literal["DateTimeInput"]
+    value: str | Binding | None = None
+    enable_date: StrictBool | Binding | None = None
+    enable_time: StrictBool | Binding | None = None
+
+
+class Slider(FormField):
+    component: Literal["Slider"]
+    value: StrictFloat | Binding | None = None
+    min: StrictFloat | Binding | None = None
+    max: StrictFloat | Binding | None = None
+    step: StrictFloat | Binding | None = None
+
+
+class Button(Wrapper):
+    component: Literal["Button"]
+    action: Action
+    variant: str | Binding | None = None
+    primary: StrictBool | Binding | None = None
+
+
+class TaskDraftEditor(Node):
+    component: Literal["TaskDraftEditor"]
+    draft_id: PositiveId | Binding
+    draft_version: PositiveId | Binding | None = None
+    fields: DraftEditorFields | Binding | None = None
+    missing_required_fields: list[str] | Binding | None = None
+
+
+class TaskCard(Node, TaskFields[Binding]):
+    component: Literal["TaskCard"]
+    task_id: PositiveId | Binding
+    title: str | Binding
+
+
+class TaskList(Node):
+    component: Literal["TaskList"]
+    items: list[TaskListItem] | Binding
+    match_reasons: list[str] | Binding | None = None
+    total: StrictInt | Binding | None = None
+    has_more: StrictBool | Binding | None = None
+    actions: list[Action] | Binding | None = None
+
+
+class ApplicantComparison(Node):
+    component: Literal["ApplicantComparison"]
+    task_id: PositiveId | Binding
+    applicants: list[Applicant] | Binding
+    actions: list[Action] | Binding | None = None
+
+
+class UserCreditBadge(Node, ReviewStats[Binding]):
+    component: Literal["UserCreditBadge"]
+    user_id: PositiveId | Binding
+    nickname: str | Binding
+    verified: StrictBool | Binding | None = None
+    followed_by_current_user: StrictBool | Binding | None = None
+    mutual_follow: StrictBool | Binding | None = None
+
+
+class FulfillmentTracker(Node):
+    component: Literal["FulfillmentTracker"]
+    task_id: PositiveId | Binding
+    status: TaskDetailViewStatus | Binding
+    delivery_deadline: str | Binding | None = None
+    reminder_at: str | Binding | None = None
+    auto_confirm_at: str | Binding | None = None
+    route_hint_available: StrictBool | Binding | None = None
+    proof_id: PositiveId | Binding | None = None
+    latest_proof: LatestProof | Binding | None = None
+    reject_reason: str | Binding | None = None
+    actions: list[Action] | Binding | None = None
+
+
+class SummaryRow(ApiInput):
+    key: str
+    value: JsonValue
+
+
+class ApprovalConfirmPanel(Node):
+    component: Literal["ApprovalConfirmPanel"]
+    interrupt_id: str | Binding
+    approval_id: str | Binding
+    action_title: str | Binding
+    summary_rows: list[SummaryRow] | Binding
+    risk_notice: str | Binding
+
+
+# Only the approval flow can create confirmation panels.
+AgentComponent = Annotated[
+    Stack
+    | Card
+    | ItemList
+    | Tabs
+    | Divider
+    | Text
+    | Icon
+    | Image
+    | Markdown
+    | AlertBanner
+    | TextField
+    | CheckBox
+    | ChoicePicker
+    | DateTimeInput
+    | Slider
+    | Button
+    | TaskDraftEditor
+    | TaskCard
+    | TaskList
+    | ApplicantComparison
+    | UserCreditBadge
+    | FulfillmentTracker,
+    Field(discriminator="component"),
+]
+Component = Annotated[AgentComponent | ApprovalConfirmPanel, Field(discriminator="component")]
+type ComponentList[T] = Annotated[list[T], Field(min_length=1, max_length=50)]

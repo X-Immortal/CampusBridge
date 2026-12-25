@@ -20,7 +20,7 @@ from campusbridge_agent.clients.generated.models.public_review_view import Publi
 from campusbridge_agent.clients.generated.models.review_view import ReviewView
 from campusbridge_agent.clients.generated.models.user_homepage_view import UserHomepageView
 from campusbridge_agent.clients.generated.models.user_search_view import UserSearchView
-from campusbridge_agent.clients.views import ReviewStats
+from campusbridge_agent.clients.views import ReviewSummary
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import BusinessTool, ToolData, json_fields, paged, tool_result
 from campusbridge_agent.tools.state import (
@@ -40,7 +40,7 @@ def public_profile(user: UserHomepageView | UserSearchView) -> ToolData:
 
 
 def reputation(user: UserHomepageView) -> ToolData:
-    return ReviewStats[None].project(user.review_summary) if user.review_summary else {}
+    return ReviewSummary.project(user.review_summary) if user.review_summary else {}
 
 
 def review_summary(review: PublicReviewView | ReviewView) -> ToolData:

@@ -1,29 +1,11 @@
 from datetime import datetime
-from enum import StrEnum
+from typing import Self
 
-from pydantic import TypeAdapter, field_validator
+from pydantic import StrictInt, field_validator, model_validator
 
 from campusbridge_agent.clients.drafts import BUSINESS_ZONE, DraftFields
-from campusbridge_agent.clients.generated.models.task_detail_view_campus import TaskDetailViewCampus
-from campusbridge_agent.clients.generated.models.task_detail_view_category import (
-    TaskDetailViewCategory,
-)
-from campusbridge_agent.clients.generated.models.task_detail_view_matching_mode import (
-    TaskDetailViewMatchingMode,
-)
-from campusbridge_agent.clients.generated.models.task_detail_view_reward_type import (
-    TaskDetailViewRewardType,
-)
-from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
-from campusbridge_agent.clients.views import Applicant
-
-TASK_ENUMS: dict[str, type[StrEnum]] = {
-    "status": TaskDetailViewStatus,
-    "category": TaskDetailViewCategory,
-    "campus": TaskDetailViewCampus,
-    "matchingMode": TaskDetailViewMatchingMode,
-    "rewardType": TaskDetailViewRewardType,
-}
+from campusbridge_agent.clients.views import ProofSummary, TaskSummary
+from campusbridge_agent.schemas import PositiveId
 
 
 class DraftEditorFields(DraftFields):
@@ -37,4 +19,19 @@ class DraftEditorFields(DraftFields):
         return value
 
 
-APPLICANTS = TypeAdapter(list[Applicant])
+class LatestProof(ProofSummary):
+    attachment_count: StrictInt | None = None
+
+
+class TaskListItem(TaskSummary):
+    task_id: PositiveId | None = None
+    accepted_at: str | None = None
+
+    @model_validator(mode="after")
+    def task_reference(self) -> Self:
+        # Business list results use id and component rows may use taskId.
+        if self.id is None and self.task_id is None:
+            raise ValueError("Missing task list identifier")
+        if self.id is not None and self.task_id not in (None, self.id):
+            raise ValueError("Inconsistent task list identifiers")
+        return self

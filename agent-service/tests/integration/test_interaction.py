@@ -19,7 +19,7 @@ from scripted import (
 )
 from support import auth_headers
 
-from campusbridge_agent.ui.catalog import Operations
+from campusbridge_agent.ui.operations import Operations
 
 
 async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settings):
@@ -659,3 +659,47 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
     )
     assert events[-1]["outcome"]["type"] == "success"
     assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
+
+
+async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call(
+            "show_ui",
+            {
+                "surface_id": "compare",
+                "components": [
+                    {
+                        "id": "root",
+                        "component": "ApplicantComparison",
+                        "taskId": 69,
+                        "applicants": {"path": "/people"},
+                    }
+                ],
+                "data_model": {"people": [{"application_id": 7, "nickname": "小桥"}]},
+            },
+        )
+    )
+    _, events = await run(client, thread, "查看候选人")
+    ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
+    assert ops[-1]["updateDataModel"]["value"] == {
+        "people": [{"applicationId": 7, "nickname": "小桥"}]
+    }
+
+    model.enqueue(
+        tool_call(
+            "update_ui",
+            {"surface_id": "compare", "data_path": "/people/0/application_id", "value": 8},
+            "conflict",
+        )
+    )
+    _, rejected = await run(client, thread, "更新卡片")
+    assert rejected[-1]["outcome"]["type"] == "success"
+    assert any(
+        isinstance(m, ToolMessage) and m.tool_call_id == "conflict" and m.status == "error"
+        for m in model.calls[-1]
+    )
+    detail = await thread_detail(client, thread)
+    (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
+    assert snapshot["operations"] == ops

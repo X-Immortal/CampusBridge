@@ -1,8 +1,12 @@
-import pytest
+import json
+from pathlib import Path
 
-from campusbridge_agent.ui.catalog import (
-    CATALOG,
-    PROPERTY_TYPES,
+import pytest
+from pydantic import TypeAdapter
+
+from campusbridge_agent.ui import catalog
+from campusbridge_agent.ui.components import Action
+from campusbridge_agent.ui.operations import (
     Operations,
     compact_surface,
     patch_operation,
@@ -29,6 +33,7 @@ def test_catalog_validates_v09_wire_operations():
         {"id": "root", "component": "WebView", "url": "https://invalid.example"},
         {"id": "root", "component": "Column", "children": ["root"]},
         {"id": "root", "component": "Text", "text": {"path": "invalid"}},
+        {"id": "root", "component": "TextField", "validation": {"path": "/absent"}},
         {"id": "root", "component": "Text", "text": "标题", "unknown": True},
     ],
 )
@@ -58,13 +63,12 @@ def test_surface_updates_remain_bounded_and_replaced_or_retired():
 
 
 def test_catalog_accepts_native_fulfillment_navigation_and_rejects_obsolete_fields():
-    from campusbridge_agent.ui.catalog import check_action
-
-    check_action(
+    action = TypeAdapter(Action)
+    action.validate_python(
         {"functionCall": {"call": "navigateNative", "args": {"page": "fulfillmentDetail"}}}
     )
     with pytest.raises(ValueError):
-        check_action({"functionCall": {"call": []}})
+        action.validate_python({"functionCall": {"call": []}})
     for component in [
         {"component": "TaskDraftEditor", "draftId": 1, "missingFields": []},
         {
@@ -104,11 +108,43 @@ def test_surface_update_validates_bound_property_against_final_data():
     assert surface[-1]["updateDataModel"]["value"] == {"id": 69}
 
 
-def test_catalog_declares_types_for_every_property():
-    for name, schema in CATALOG["components"].items():
-        assert set(schema["properties"]) == schema["types"].keys(), name
-        assert set(schema.get("required", [])) <= schema["types"].keys(), name
-        assert set(schema["types"].values()) <= PROPERTY_TYPES.keys(), name
+def test_client_catalog_is_generated_from_component_models():
+    path = Path(catalog.__file__).with_name("campus_catalog.json")
+    assert json.loads(path.read_text()) == catalog.client_catalog()
+
+
+def test_model_tools_share_the_catalog_without_control_of_approval_panels():
+    from langchain_core.utils.function_calling import convert_to_openai_tool
+
+    from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
+
+    allowed = set(catalog.client_catalog()["components"]) - {"ApprovalConfirmPanel"}
+    reference = catalog.component_reference()
+    assert "applicants:[Applicant]" in reference and "applicationId:integer" in reference
+    assert "ApprovalConfirmPanel" not in reference
+    for tool in (show_ui, ask_user, update_ui):
+        schema = convert_to_openai_tool(tool)["function"]["parameters"]["properties"]["components"]
+        array = schema.get("anyOf", [schema])[0]
+        assert set(array["items"]["properties"]["component"]["enum"]) == allowed
+        with pytest.raises(ValueError):
+            tool.tool_call_schema.model_validate(
+                {
+                    "surface_id": "fraud",
+                    "components": [
+                        {
+                            "component": "ApprovalConfirmPanel",
+                            "id": "root",
+                            "interruptId": "i",
+                            "approvalId": "a",
+                            "actionTitle": "通过",
+                            "summaryRows": [],
+                            "riskNotice": "提交",
+                        }
+                    ],
+                    **({"data_path": "", "value": {}} if tool is update_ui else {"data_model": {}}),
+                    **({"prompt": "确认"} if tool is ask_user else {}),
+                }
+            )
 
 
 @pytest.mark.parametrize(
@@ -220,3 +256,69 @@ def test_typed_business_data_accepts_task_and_candidate_projections():
         },
     ]:
         surface_operations("tasks", [{"id": "root", **component}], {})
+
+
+def test_candidate_bindings_use_canonical_fields_and_preserve_unbound_data():
+    component = {
+        "id": "root",
+        "component": "ApplicantComparison",
+        "taskId": 69,
+        "applicants": {"path": "/people"},
+    }
+    data = {"people": [{"application_id": 7, "verified": False}], "other": {"keep": True}}
+    ops = surface_operations("compare", [component], data)
+    assert ops[-1]["updateDataModel"]["value"] == {
+        "people": [{"applicationId": 7, "verified": False}],
+        "other": {"keep": True},
+    }
+    assert data["people"][0]["application_id"] == 7
+    with pytest.raises(ValueError):
+        compact_surface(
+            "compare", [*ops, patch_operation("compare", "/people/0/application_id", 8)]
+        )
+    for invalid in [
+        {"applicationId": 7, "application_id": 8},
+        {"applicationId": 7, "studentNumber": "private"},
+    ]:
+        with pytest.raises(ValueError):
+            surface_operations("compare", [component], {"people": [invalid]})
+        with pytest.raises(ValueError):
+            surface_operations("compare", [{**component, "applicants": [invalid]}], {})
+
+
+def test_draft_and_proof_bindings_serialize_typed_business_data():
+    operations = surface_operations(
+        "edit",
+        [
+            {
+                "id": "root",
+                "component": "TaskDraftEditor",
+                "draftId": 9,
+                "fields": {"path": "/fields"},
+            }
+        ],
+        {"fields": {"deadline": "2026-10-10T05:00:00+00:00", "requires_proof": False}},
+    )
+    assert operations[-1]["updateDataModel"]["value"]["fields"] == {
+        "deadline": "2026-10-10T13:00:00",
+        "requiresProof": False,
+    }
+    for proof in [
+        {"id": True},
+        {"id": 1, "attachmentCount": "2"},
+        {"id": 1, "imageUrl": "private"},
+    ]:
+        with pytest.raises(ValueError):
+            surface_operations(
+                "track",
+                [
+                    {
+                        "id": "root",
+                        "component": "FulfillmentTracker",
+                        "taskId": 1,
+                        "status": "OPEN",
+                        "latestProof": proof,
+                    }
+                ],
+                {},
+            )
