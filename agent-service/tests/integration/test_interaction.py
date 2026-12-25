@@ -73,7 +73,9 @@ async def test_clarification_keeps_each_user_text_once(settings, via_resume):
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         schedule = Mock()
+        recall = AsyncMock(return_value={})
         app.state.services.memories.schedule = schedule
+        app.state.services.memories.recall = recall
         thread = await create_thread(client)
         model.enqueue(clarify(), clarify("followup"))
         first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
@@ -95,6 +97,7 @@ async def test_clarification_keeps_each_user_text_once(settings, via_resume):
         )
         assert events[-1]["outcome"]["type"] == "success"
         assert [call.args[1] for call in schedule.call_args_list] == [first, second]
+        assert [call.args[1] for call in recall.await_args_list] == [first, second]
         detail = await thread_detail(client, thread)
         assert detail["lastMessagePreview"] == second
         assert [
@@ -102,6 +105,37 @@ async def test_clarification_keeps_each_user_text_once(settings, via_resume):
             for item in detail["timeline"]
             if item["kind"] == "message" and item["role"] == "user"
         ] == [first, second]
+
+
+@pytest.mark.parametrize("mode", ["new", "implicit", "resume"])
+async def test_messages_and_question_replies_use_the_same_text_limits(agent, mode):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    if mode != "new":
+        model.enqueue(clarify())
+        await run(client, thread, "帮我写个任务")
+    pending = (await thread_detail(client, thread))["pendingInterrupt"]
+
+    async def submit(text):
+        if mode == "resume":
+            entry = {"interruptId": pending["interruptId"], "status": "resolved", "payload": text}
+            return await run(client, thread, resume=[entry])
+        return await run(client, thread, text)
+
+    boundary = '甲"\\\n' * 2_000
+    for invalid in (" \n\t", boundary + "乙"):
+        response, _ = await submit(invalid)
+        assert response.status_code == 400
+        assert response.json()["code"] == "VALIDATION_FAILED"
+    assert (await thread_detail(client, thread))["pendingInterrupt"] == pending
+    response, events = await submit(boundary)
+    assert response.status_code == 200, response.text
+    assert events[-1]["outcome"]["type"] == "success"
+    detail = await thread_detail(client, thread)
+    assert detail["pendingInterrupt"] is None
+    assert [item["content"] for item in detail["timeline"] if item.get("role") == "user"][
+        -1
+    ] == boundary
 
 
 async def test_ask_user_cold_start_pending_interrupt_resumes_with_form_reply(settings):
@@ -479,6 +513,9 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
         _, first = await run(client, thread, "帮我看看附近任务")
         assert first[-1]["outcome"]["type"] == "success"
 
+        memories = app.state.services.memories
+        memories.recall = AsyncMock(return_value={})
+        memories.schedule = Mock()
         action = {
             "name": "select_task",
             "surfaceId": "tasks",
@@ -496,6 +533,8 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
         )
         assert response.status_code == 200, response.text
         assert events[-1]["outcome"]["type"] == "success", events
+        memories.recall.assert_not_awaited()
+        memories.schedule.assert_not_called()
         last_model_input = str(model.calls[-1])
         assert (
             '"name": "select_task"' in last_model_input
@@ -596,6 +635,9 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert detail["lastMessagePreview"] == "帮我接 69 号任务"
         assert detail["pendingInterrupt"]["interruptId"] == interrupt["id"]
 
+        memories = app.state.services.memories
+        memories.recall = AsyncMock(return_value={})
+        memories.schedule = Mock()
         _, approved = await run(
             client,
             thread,
@@ -608,6 +650,9 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
             ],
         )
         assert approved[-1]["outcome"]["type"] == "success", approved
+
+        memories.recall.assert_not_awaited()
+        memories.schedule.assert_not_called()
 
         model.enqueue(
             tool_call(

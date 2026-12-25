@@ -9,10 +9,12 @@ from scripted import (
     ScriptedModel,
     app_with_model,
     approval,
+    clarify,
     create_thread,
     http_client,
     run,
     task_fields,
+    thread_detail,
     tool_call,
 )
 from sqlalchemy import select
@@ -134,6 +136,13 @@ async def test_approval_locks_parameters_retries_401_with_new_bearer_and_replays
     ]
     _, duplicate = await run(client, thread, resume=approved, headers=refreshed)
     assert duplicate[-1]["result"]["status"] == "OPEN", duplicate
+    model.enqueue(clarify())
+    await run(client, thread, "再帮我写个任务", headers=refreshed)
+    pending = (await thread_detail(client, thread))["pendingInterrupt"]
+    assert pending["reason"] == "ask_user"
+    _, duplicate = await run(client, thread, resume=approved, headers=refreshed)
+    assert duplicate[-1]["result"]["status"] == "OPEN"
+    assert (await thread_detail(client, thread))["pendingInterrupt"] == pending
     assert len(stub.publish_requests) == 2
 
 

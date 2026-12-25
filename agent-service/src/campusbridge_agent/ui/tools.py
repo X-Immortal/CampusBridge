@@ -9,9 +9,9 @@ from pydantic import Field, JsonValue
 
 from campusbridge_agent.harness.state import InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.catalog import AgentComponents
-from campusbridge_agent.ui.components import Identifier, Pointer
+from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
     compact_surface,
     patch_operation,

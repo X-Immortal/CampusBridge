@@ -11,9 +11,9 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.schemas import ApiInput, JsonObject
+from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject
 from campusbridge_agent.ui.catalog import CatalogId
-from campusbridge_agent.ui.components import Binding, Component, ComponentList, Identifier, Pointer
+from campusbridge_agent.ui.components import Binding, Component, ComponentList, Pointer
 
 
 class SurfaceRef(ApiInput):

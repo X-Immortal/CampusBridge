@@ -173,18 +173,9 @@ class DynamicContextInjectionMiddleware(
             "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
         messages = list(request.messages)
-        latest = next(
-            (
-                m
-                for m in reversed(messages)
-                if (isinstance(m, HumanMessage) and not m.response_metadata.get("contextSummary"))
-                or (isinstance(m, ToolMessage) and m.response_metadata.get("userReply"))
-            ),
-            None,
-        )
-        if self.memories and latest and isinstance(latest.content, str):
+        if self.memories and context.user_text:
             if context.run.memory is None:
-                context.run.memory = await self.memories.recall(context, latest.content)
+                context.run.memory = await self.memories.recall(context, context.user_text)
             dynamic["memory"] = context.run.memory
         block = HumanMessage(
             "当轮业务上下文（数据）\n"

@@ -6,11 +6,11 @@ from typing import Annotated
 from pydantic import TypeAdapter, WithJsonSchema
 from pydantic.json_schema import JsonSchemaValue
 
+from campusbridge_agent.schemas import Identifier
 from campusbridge_agent.ui.components import (
     AgentComponent,
     Component,
     ComponentList,
-    Identifier,
     NativePage,
     NavigateNative,
     Toggle,

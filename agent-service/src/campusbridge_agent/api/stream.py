@@ -32,7 +32,7 @@ async def produce_events(
         config={"callbacks": callbacks},
         internal_user_action=run.internal_user_action,
     )
-    message = run.user_text
+    message = context.user_text
 
     try:
         with tracing_context(enabled=False):

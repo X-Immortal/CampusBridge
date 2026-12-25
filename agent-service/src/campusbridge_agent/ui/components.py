@@ -16,10 +16,9 @@ from pydantic import (
 from campusbridge_agent.clients.drafts import BusinessDraftFields
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.views import Applicant, ReviewStats, TaskFields
-from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject, PositiveId
+from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject, PositiveId
 from campusbridge_agent.ui.records import LatestProof, TaskListItem
 
-Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
 
 

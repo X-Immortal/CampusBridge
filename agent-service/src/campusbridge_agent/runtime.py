@@ -25,6 +25,7 @@ class AgentRuntimeContext:
     trace_id: str
     thread_id: str | None = None
     run_id: str | None = None
+    user_text: str | None = field(default=None, repr=False)
     approved_id: str | None = None
     write_retry_count: int = 0
     approved_draft: SkipJsonSchema[InstanceOf[TaskDraftView] | None] = field(
