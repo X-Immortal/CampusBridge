@@ -36,11 +36,13 @@ PRIVATE_CONTEXT = re.compile(
     r"取件码|提货码|门牌|门禁|宿舍号|route.?hint|凭证|举证|证据|bearer|credential|\[private\]"
 )
 COUNT = r"[\d零〇一二两三四五六七八九十百千万]+"
+LIVE_METRIC = r"(?:积分|待办(?:任务|事项)?)(?:数(?:量)?)?"
 MEMORY_EXCLUSIONS = re.compile(
     r"(?i)余额|积分账户|冻结积分|信用分|信用档位|签到|未读|审批号|任务状态|"
     r"履约状态|申请状态|争议状态|PENDING_CONFIRMATION|IN_PROGRESS|DISPUTED|"
-    rf"(?:还有|现有|持有|剩下?|剩余|可用|我有)\s*{COUNT}\s*(?:[个点]?积分|[条件项个]?待办)|"
-    rf"(?:积分|待办(?:任务)?)(?:数量?)?\s*(?:还有|还剩|剩余|有|为|是|[:：])?\s*{COUNT}|"
+    rf"(?:(?:我|用户|目前|现在|当前|还|只|共|现|持|拥)有|剩下?|剩余|可用)\s*{COUNT}\s*(?:[个点]?积分|[条件项个]?待办)|"
+    rf"{LIVE_METRIC}\s*(?:还有|还剩|剩余|有|为|是|[:：])\s*{COUNT}|"
+    rf"(?:^|当前|目前|现在|可用|剩余|我的|用户的?){LIVE_METRIC}\s*\d+|"
     r"今天|今日|昨天|明天|后天|这次|刚才|本次|今晚"
 )
 CLAUSE_BOUNDARY = re.compile(r"(?<=[，。；！？,;!?\n])")

@@ -335,23 +335,31 @@ async def test_profile_and_memory_extraction_reject_live_facts(app):
         "积分还有 80",
         "我有 4 条待办任务",
         "待办还有两项",
+        "我现在有 80 积分",
+        "我目前有三条待办任务",
+        "当前积分 80",
+        "用户还剩 20 个积分",
     ]
-    preference = "我喜欢报酬在 10 积分以上的任务"
+    preferences = [
+        "我喜欢报酬在 10 积分以上的任务",
+        "我偏好积分一般但距离较近的任务",
+        "我偏好积分 20 以上的任务",
+    ]
     async with http_client(app) as client:
-        for text in [*facts, preference]:
+        for text in [*facts, *preferences]:
             staged.changes[str(uuid4())] = entry(text)
             response = await client.patch(
                 f"{PREFIX}/memories/profile",
                 headers=auth_headers(user_id),
                 json={"rewardPreference": text},
             )
-            assert response.status_code == (200 if text == preference else 400), text
+            assert response.status_code == (200 if text in preferences else 400), text
         await memories.commit_extraction(staged)
         data = (await client.get(f"{PREFIX}/memories", headers=auth_headers(user_id))).json()[
             "data"
         ]
-        assert data["profile"]["rewardPreference"] == preference
-        assert [m["content"] for m in data["items"]] == [preference]
+        assert data["profile"]["rewardPreference"] == preferences[-1]
+        assert sorted(m["content"] for m in data["items"]) == sorted(preferences)
 
 
 def test_memory_extraction_requires_numeric_confidence():
