@@ -155,7 +155,7 @@ export struct Recruitment {
   @Builder
   matching() {
     Action({ label: '私信', secondary: true, action: () => this.app.signedIn(() => {
-      this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName, index: this.task.id })
+      this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName, taskId: this.task.id })
     }) }).layoutWeight(1)
     if (this.model.relatedError) {
       Action({ label: '刷新申请状态', action: () => this.model.load(this.app, this.task.id ?? 0) }).layoutWeight(2)

@@ -132,6 +132,7 @@ export struct Attachments {
 export struct PrivatePhoto {
   @Require @Param app: Campus
   @Require @Param read: () => Promise<ArrayBuffer>
+  @Param wide: boolean = false
   @Local picture: image.PixelMap | undefined = undefined
   @Local error: string = ''
   private disposed: boolean = false
@@ -160,14 +161,14 @@ export struct PrivatePhoto {
   build() {
     Stack() {
       if (this.picture) {
-        Image(this.picture).width('100%').height('100%').objectFit(ImageFit.Cover)
+        Image(this.picture).width('100%').height('100%').objectFit(this.wide ? ImageFit.Contain : ImageFit.Cover)
           .onClick(() => this.app.open(Page.Images, { read: this.read }))
       } else if (this.error) {
         Text('重新加载').fontColor(Ink.brand).fontSize(13).onClick(() => this.load())
       } else {
         LoadingProgress().width(24).height(24).color(Ink.brand)
       }
-    }.width(94).height(94).borderRadius(10).backgroundColor(Ink.faint).clip(true)
+    }.width(this.wide ? 172 : 94).height(this.wide ? 136 : 94).borderRadius(10).backgroundColor(Ink.faint).clip(true)
   }
 }
 

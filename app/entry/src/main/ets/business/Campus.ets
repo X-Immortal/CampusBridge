@@ -40,6 +40,7 @@ export interface Route {
   postId?: number
   compose?: boolean
   conversationId?: number
+  taskId?: number
   applicationId?: number
   negotiationId?: number
   proofId?: number
@@ -63,7 +64,7 @@ export class Campus {
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
   readonly drafts: Map<number, string> = new Map()
-  readonly live: LiveChannels = new LiveChannels(this.api, (chat: boolean): void => {
+  @Trace live: LiveChannels = new LiveChannels(this.api, (chat: boolean): void => {
     if (!this.userId) return
     if (chat) this.chatVersion++
     else this.alertVersion++

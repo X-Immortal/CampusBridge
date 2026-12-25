@@ -62,7 +62,7 @@ export struct TaskProgress {
             SymbolGlyph($r('sys.symbol.message')).fontColor([Ink.brand]).fontSize(14)
             Text('私信').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
           }.height(30).responseRegion({ y: -7, height: 44, width: 52 })
-            .onClick(() => this.app.open(Page.Conversation, { id: this.peerId(), text: this.peer(), index: this.task.id }))
+            .onClick(() => this.app.open(Page.Conversation, { id: this.peerId(), text: this.peer(), taskId: this.task.id }))
           Divider().vertical(true).height(14).color(Ink.line)
           Text(reward(this.task.rewardType, this.task.rewardAmount)).fontColor(Ink.secondary).fontSize(14)
         }.width('100%')
