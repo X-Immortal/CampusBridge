@@ -26,6 +26,7 @@ export enum Page {
   Post = 'post',
   Profile = 'profile',
   Images = 'images',
+  Preferences = 'preferences',
   Sample = 'sample'
 }
 

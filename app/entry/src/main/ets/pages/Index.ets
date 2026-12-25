@@ -24,6 +24,7 @@ import { Profile } from '../account/Profile'
 import { PostEditor } from '../community/PostEditor'
 import { PostDetail } from '../community/PostDetail'
 import { Conversation } from '../messages/Conversation'
+import { PreferencesPage } from '../agent/PreferencesPage'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -121,6 +122,8 @@ struct Index {
         PostDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Conversation) {
         Conversation({ app: this.app, route: param as Route })
+      } else if (name === Page.Preferences) {
+        PreferencesPage({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }

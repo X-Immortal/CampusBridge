@@ -5,6 +5,7 @@ export struct ChoiceGroup {
   @Require @Param title: string
   @Require @Param options: string[]
   @Param selected: number = -1
+  @Param checked: string[] | undefined = undefined
   @Event choose: (index: number) => void = () => {}
 
   build() {
@@ -14,7 +15,8 @@ export struct ChoiceGroup {
       }
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.options, (name: string, i: number) => {
-          Chip({ label: name, active: i === this.selected, action: () => this.choose(i) })
+          Chip({ label: name, active: this.checked ? this.checked.includes(name) : i === this.selected,
+            action: () => this.choose(i) })
             .margin({ right: 8, bottom: 8 })
         }, (name: string) => name)
       }.width('100%')

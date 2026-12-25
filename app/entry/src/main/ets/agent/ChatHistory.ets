@@ -93,6 +93,10 @@ export struct ChatHistory {
           }
         }.width('100%').layoutWeight(1).onReachEnd(() => this.load(false))
       }
+      MenuRow({ title: '偏好管理', icon: $r('sys.symbol.slider_horizontal_2'), action: () => {
+        const app = this.app
+        this.dismiss(() => app.open(Page.Preferences))
+      } })
       if (DEBUG) {
         MenuRow({ title: '本地示例', icon: $r('sys.symbol.wand_and_stars'), action: () => {
           const app = this.app
