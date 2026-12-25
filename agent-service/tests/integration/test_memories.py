@@ -290,3 +290,35 @@ async def test_embedding_wait_does_not_block_profiles_or_resurrect_deleted_memor
             release.set()
             await commit
         assert await store.aget(namespace, key) is None
+
+
+async def test_extraction_adds_distinct_preferences_across_turns(app):
+    database = app.state.services.database
+    model = ScriptedModel()
+    memories = MemoryService(database.store, model, index=database.index)
+    preferences = ["我偏好在图书馆附近接单", "我喜欢用站内私聊沟通", "我倾向晚上接单"]
+    for index, text in enumerate(preferences):
+        model.enqueue(
+            tool_call("LongTermMemoryEntry", entry(text)["content"], f"preference-{index}")
+        )
+        await memories.extract(811, text)
+
+    items = await database.store.asearch(user_namespace(811, "memories"))
+    assert sorted(item.value["content"]["content"] for item in items) == sorted(preferences)
+
+
+async def test_privacy_preference_requires_json_boolean(app):
+    async with http_client(app) as client:
+        url = f"{PREFIX}/memories/profile"
+        headers = auth_headers(812)
+        for value in ["yes", "0", 1]:
+            response = await client.patch(
+                url,
+                headers=headers,
+                json={"privacyPreferences": {"avoidPreciseDormInPublicText": value}},
+            )
+            assert response.status_code == 400
+        profile = (await client.get(f"{PREFIX}/memories", headers=headers)).json()["data"][
+            "profile"
+        ]
+        assert not profile

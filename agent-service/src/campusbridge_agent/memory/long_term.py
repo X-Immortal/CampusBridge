@@ -14,7 +14,7 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import HumanMessage
 from langgraph.store.base import BaseStore, GetOp, Item, Op, PutOp, Result, SearchItem, SearchOp
 from langmem import create_memory_store_manager
-from pydantic import Field, JsonValue, StringConstraints, ValidationError
+from pydantic import Field, JsonValue, StrictBool, StringConstraints, ValidationError
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.generated.models.create_task_request_campus import (
@@ -86,7 +86,7 @@ class LongTermMemoryEntry(ApiInput):
 
 
 class PrivacyPreferences(ApiInput):
-    avoid_precise_dorm_in_public_text: bool | None = None
+    avoid_precise_dorm_in_public_text: StrictBool | None = None
 
 
 class ProfilePatch(ApiInput):
@@ -315,7 +315,7 @@ class MemoryService:
             )
             async with asyncio.timeout(25):
                 await manager.ainvoke(
-                    {"messages": [HumanMessage(content)], "max_steps": 2},
+                    {"messages": [HumanMessage(content)], "max_steps": 1},
                     config={"callbacks": self.callbacks(trace_id, thread_id, user_id)},
                 )
                 await self.commit_extraction(staged)
