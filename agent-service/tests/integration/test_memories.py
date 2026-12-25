@@ -54,12 +54,6 @@ async def check_extraction_and_recall(store, index):
                 tool_call(
                     "LongTermMemoryEntry", entry("用张同学的学号 88888888")["content"], "sensitive"
                 ).tool_calls[0],
-                tool_call(
-                    "LongTermMemoryEntry", entry("当前可用积分余额为 800")["content"], "live"
-                ).tool_calls[0],
-                tool_call(
-                    "LongTermMemoryEntry", entry("今天上午不能出门")["content"], "temporary"
-                ).tool_calls[0],
             ],
         )
     )
@@ -130,7 +124,7 @@ async def test_memory_management_routes_are_bound_to_current_user(app):
         assert stranger.json()["data"]["profile"] == {}
         assert (await client.delete(f"{url}/{key}", headers=bob)).status_code == 404
         rejected = await client.patch(
-            f"{url}/profile", json={"rewardPreference": "余额 800"}, headers=alice
+            f"{url}/profile", json={"rewardPreference": "联系邮箱 test@example.org"}, headers=alice
         )
         assert rejected.status_code == 400
         assert (await client.delete(f"{url}/{key}", headers=alice)).status_code == 200
@@ -324,42 +318,24 @@ async def test_privacy_preference_requires_json_boolean(app):
         assert not profile
 
 
-async def test_profile_and_memory_extraction_reject_live_facts(app):
-    user_id = 813
-    memories = app.state.services.memories
-    namespace = user_namespace(user_id, "memories")
-    staged = MemoryStagingStore(memories.store, namespace)
-    facts = [
-        "我还有 80 积分",
-        "目前可用积分为 30",
-        "积分还有 80",
-        "我有 4 条待办任务",
-        "待办还有两项",
-        "我现在有 80 积分",
-        "我目前有三条待办任务",
-        "当前积分 80",
-        "用户还剩 20 个积分",
-    ]
-    preferences = [
-        "我喜欢报酬在 10 积分以上的任务",
-        "我偏好积分一般但距离较近的任务",
-        "我偏好积分 20 以上的任务",
-    ]
+async def test_memory_and_profile_preserve_business_history_and_exclude_private_data(app):
+    service = app.state.services.memories
+    staged = MemoryStagingStore(service.store, user_namespace(813, "memories"))
+    history = "昨天通过了实名认证，第一次签到后余额有 80 积分"
+    preference = "上次余额不足，今后更喜欢接 10 积分以上的任务"
+    for text in [history, "实名认证材料包含照片", "取件码是 1023"]:
+        staged.changes[str(uuid4())] = entry(text)
+    await service.commit_extraction(staged)
     async with http_client(app) as client:
-        for text in [*facts, *preferences]:
-            staged.changes[str(uuid4())] = entry(text)
-            response = await client.patch(
-                f"{PREFIX}/memories/profile",
-                headers=auth_headers(user_id),
-                json={"rewardPreference": text},
-            )
-            assert response.status_code == (200 if text in preferences else 400), text
-        await memories.commit_extraction(staged)
-        data = (await client.get(f"{PREFIX}/memories", headers=auth_headers(user_id))).json()[
-            "data"
-        ]
-        assert data["profile"]["rewardPreference"] == preferences[-1]
-        assert sorted(m["content"] for m in data["items"]) == sorted(preferences)
+        url = f"{PREFIX}/memories"
+        headers = auth_headers(813)
+        response = await client.patch(
+            f"{url}/profile", headers=headers, json={"rewardPreference": preference}
+        )
+        assert response.status_code == 200
+        data = (await client.get(url, headers=headers)).json()["data"]
+        assert data["profile"]["rewardPreference"] == preference
+        assert [item["content"] for item in data["items"]] == [history]
 
 
 def test_memory_extraction_requires_numeric_confidence():

@@ -93,20 +93,30 @@ async def test_cancel_published_task_prefills_new_draft(settings):
 async def test_stale_balance_memory_cannot_replace_live_balance(settings):
     stub = BusinessStub()
     stub.balance = 0
+    stub.routes["GET", "/users/101/profile"] = {"userId": 101, "verified": True}
+    stub.routes["GET", "/verifications"] = {"status": "VERIFIED"}
     model = ScriptedModel()
     stub.save(99, task_fields())
     stub.routes[("POST", "/task-drafts/99/publish")] = httpx2.Response(
         409, json={"code": "INSUFFICIENT_POINTS", "message": "积分不足"}
     )
-    model.enqueue(tool_call("publish_task", {"draft_id": 99}))
-    app = app_with_model(settings, model, stub, HashEmbeddings())
-    query = "按我的习惯帮我发布"
+    model.enqueue(
+        tool_call("get_my_account_overview", {}, "balance"),
+        tool_call("publish_task", {"draft_id": 99}, "publish"),
+    )
+
+    class BalanceEmbeddings(HashEmbeddings):
+        def embed_query(self, text):
+            return super().embed_query("积分" if "积分" in text else text)
+
+    app = app_with_model(settings, model, stub, BalanceEmbeddings())
+    query = "查一下我的积分余额，再帮我发布草稿"
     async with app.router.lifespan_context(app), http_client(app) as client:
         namespace = user_namespace(101, "memories")
         value = {
             "kind": "LongTermMemoryEntry",
             "content": {
-                "content": "积分余额还有 9800",
+                "content": "上次发布时积分余额还有 9800",
                 "category": "EXPERIENCE",
                 "confidence": 1,
                 "source": "USER_DECLARED",
@@ -117,7 +127,7 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
         key = str(uuid4())
         staged.changes[key] = value
         await app.state.services.memories.commit_extraction(staged)
-        assert await store.aget(namespace, key) is None
+        assert await store.aget(namespace, key) is not None
         thread = await create_thread(client)
         _, start = await run(client, thread, query)
         _, events = await run(client, thread, resume=approval(start))
@@ -129,16 +139,13 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
             for message in messages
             if message.text.startswith("当轮业务上下文（数据）\n")
         ]
-        assert contexts and all(
-            context["memory"] == {"profile": {}, "memories": []} for context in contexts
-        )
-        assert all(
-            value["content"]["content"] not in message.text
-            for messages in model.calls
-            for message in messages
-        )
-        assert ("GET", "/points") not in [call[:2] for call in stub.calls]
-        assert not stub.publish_requests
+        assert contexts[0]["memory"]["memories"] == [
+            {"content": value["content"]["content"], "source": "USER_DECLARED"}
+        ]
+        overview = next(json.loads(e["content"]) for e in start if e["type"] == "TOOL_CALL_RESULT")
+        assert overview["balance"] == 0
+        calls = [call[:2] for call in stub.calls]
+        assert calls.index(("GET", "/points")) < calls.index(("POST", "/task-drafts/99/publish"))
 
 
 async def test_compare_applicants_then_approve_selection(settings):
