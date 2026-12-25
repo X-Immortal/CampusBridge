@@ -322,3 +322,45 @@ async def test_privacy_preference_requires_json_boolean(app):
             "profile"
         ]
         assert not profile
+
+
+async def test_profile_and_memory_extraction_reject_live_facts(app):
+    user_id = 813
+    memories = app.state.services.memories
+    namespace = user_namespace(user_id, "memories")
+    staged = MemoryStagingStore(memories.store, namespace)
+    facts = [
+        "我还有 80 积分",
+        "目前可用积分为 30",
+        "积分还有 80",
+        "我有 4 条待办任务",
+        "待办还有两项",
+    ]
+    preference = "我喜欢报酬在 10 积分以上的任务"
+    async with http_client(app) as client:
+        for text in [*facts, preference]:
+            staged.changes[str(uuid4())] = entry(text)
+            response = await client.patch(
+                f"{PREFIX}/memories/profile",
+                headers=auth_headers(user_id),
+                json={"rewardPreference": text},
+            )
+            assert response.status_code == (200 if text == preference else 400), text
+        await memories.commit_extraction(staged)
+        data = (await client.get(f"{PREFIX}/memories", headers=auth_headers(user_id))).json()[
+            "data"
+        ]
+        assert data["profile"]["rewardPreference"] == preference
+        assert [m["content"] for m in data["items"]] == [preference]
+
+
+def test_memory_extraction_requires_numeric_confidence():
+    from campusbridge_agent.memory.long_term import safe_entry
+
+    proposal = entry("喜欢下午接单", "AGENT_INFERRED")
+    for value in [True, False, "0.9"]:
+        proposal["content"]["confidence"] = value
+        assert safe_entry(proposal) is None
+    for value in [0, 0.9, 1]:
+        proposal["content"]["confidence"] = value
+        assert safe_entry(proposal).confidence == value

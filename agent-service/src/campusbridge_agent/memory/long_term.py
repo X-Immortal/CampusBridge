@@ -34,9 +34,12 @@ PRIVATE_CONTEXT = re.compile(
     r"(?i)邮箱|学号|姓名|身份证|实名|证明材料|私聊原文|微信号|手机号|"
     r"取件码|提货码|门牌|门禁|宿舍号|route.?hint|凭证|举证|证据|bearer|credential|\[private\]"
 )
-WRITE_EXCLUSIONS = re.compile(
+COUNT = r"[\d零〇一二两三四五六七八九十百千万]+"
+MEMORY_EXCLUSIONS = re.compile(
     r"(?i)余额|积分账户|冻结积分|信用分|信用档位|签到|未读|审批号|任务状态|"
     r"履约状态|申请状态|争议状态|PENDING_CONFIRMATION|IN_PROGRESS|DISPUTED|"
+    rf"(?:还有|现有|持有|剩下?|剩余|可用|我有)\s*{COUNT}\s*(?:[个点]?积分|[条件项个]?待办)|"
+    rf"(?:积分|待办(?:任务)?)(?:数量?)?\s*(?:还有|还剩|剩余|有|为|是|[:：])?\s*{COUNT}|"
     r"今天|今日|昨天|明天|后天|这次|刚才|本次|今晚"
 )
 CLAUSE_BOUNDARY = re.compile(r"(?<=[，。；！？,;!?\n])")
@@ -62,7 +65,7 @@ def private_text(value: str, bearer: str = "") -> bool:
 
 
 def admissible_text(value: str, bearer: str = "") -> bool:
-    return WRITE_EXCLUSIONS.search(value) is None and not private_text(value, bearer)
+    return MEMORY_EXCLUSIONS.search(value) is None and not private_text(value, bearer)
 
 
 class MemoryCategory(StrEnum):
@@ -80,7 +83,7 @@ class LongTermMemoryEntry(ApiInput):
     category: MemoryCategory
     content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=200)]
     source: MemorySource
-    confidence: float = Field(ge=0, le=1)
+    confidence: float = Field(strict=True, ge=0, le=1)
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
@@ -121,7 +124,7 @@ def safe_entry(value: Mapping[str, Any]) -> LongTermMemoryEntry | None:
         entry = LongTermMemoryEntry.model_validate(value["content"])
     except (ValidationError, KeyError):
         return None
-    return entry if not private_text(entry.content) else None
+    return entry if admissible_text(entry.content) else None
 
 
 class MemoryStagingStore(BaseStore):
@@ -157,11 +160,7 @@ class MemoryStagingStore(BaseStore):
     def candidates(self) -> dict[str, LongTermMemoryEntry]:
         candidates: dict[str, LongTermMemoryEntry] = {}
         for key, value in self.changes.items():
-            if (
-                not value
-                or not (entry := safe_entry(value))
-                or WRITE_EXCLUSIONS.search(entry.content)
-            ):
+            if not value or not (entry := safe_entry(value)):
                 continue
             try:
                 memory_id = str(UUID(key))
