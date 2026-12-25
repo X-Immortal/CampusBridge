@@ -21,11 +21,11 @@ export struct Field {
         TextArea({ text: this.value ?? '', placeholder: this.placeholder }).maxLength(this.limit)
           .constraintSize({ minHeight: 88 }).maxLines(this.lines)
           .fontSize(15).fontColor(Ink.text).placeholderColor(Ink.muted)
-          .backgroundColor(Ink.faint).borderRadius(12).padding(13).onChange(this.update)
+          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).padding(13).onChange(this.update)
       } else {
         TextInput({ text: this.value ?? '', placeholder: this.placeholder })
           .height(46).type(this.kind).maxLength(this.limit).fontColor(Ink.text).fontSize(15)
-          .backgroundColor(Ink.faint).borderRadius(12).placeholderColor(Ink.muted).onChange(this.update)
+          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).placeholderColor(Ink.muted).onChange(this.update)
       }
     }.width('100%').alignItems(HorizontalAlign.Start)
   }

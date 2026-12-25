@@ -6,6 +6,13 @@ import { ServiceError, Services } from './session'
 export enum Page {
   Auth = 'auth',
   Search = 'search',
+  ProfileEdit = 'profileEdit',
+  Relations = 'relations',
+  Security = 'security',
+  Points = 'points',
+  Posts = 'posts',
+  Reports = 'reports',
+  Blocked = 'blocked',
   Verification = 'verification',
   Conversation = 'conversation',
   Report = 'report',
@@ -44,6 +51,12 @@ export class Campus {
   @Trace taskVersion: number = 0
   @Trace userId: number = 0
   @Trace profile?: UserProfileView
+  @Trace email: string = ''
+  @Trace relationsVersion: number = 0
+  @Trace following: Map<number, boolean> = new Map()
+  @Trace pendingFollows: Set<number> = new Set()
+  @Trace recentSearches: string[] = []
+  @Trace avatarVersion: number = 0
   @Trace tasks: number = 0
   @Trace chats: number = 0
   @Trace alerts: number = 0
@@ -79,6 +92,7 @@ export class Campus {
       if (!user?.id || user.role !== 'USER') throw new ServiceError(401, 'INVALID_USER', '请重新登录')
       const profile = (await this.api.profile.getMyProfile()).data.data
       this.epoch++
+      this.email = user.email ?? ''
       this.profile = profile
       this.userId = user.id
       this.notice = ''
@@ -87,6 +101,14 @@ export class Campus {
       await this.api.tokens.logout().catch(() => {})
       throw error as Error
     }
+  }
+
+  async refreshProfile(renew: boolean = false): Promise<void> {
+    if (!this.userId) return
+    const epoch = this.epoch
+    if (renew) await this.api.tokens.refresh(await this.api.tokens.access())
+    const profile = (await this.api.profile.getMyProfile()).data.data
+    if (epoch === this.epoch) this.profile = profile
   }
 
   async logout(): Promise<void> {
@@ -102,7 +124,12 @@ export class Campus {
   private clear(): void {
     this.epoch++
     this.userId = 0
+    this.email = ''
     this.profile = undefined
+    this.avatarVersion = 0
+    this.following.clear()
+    this.pendingFollows.clear()
+    this.recentSearches = []
     this.tasks = 0
     this.chats = 0
     this.alerts = 0
@@ -134,6 +161,21 @@ export class Campus {
       if (this.profile?.verified) done()
       else this.open(Page.Verification, { done })
     })
+  }
+
+  async follow(id: number, active: boolean): Promise<void> {
+    if (!id || id === this.userId || this.pendingFollows.has(id)) return
+    const owner = this.userId
+    this.pendingFollows.add(id)
+    try {
+      if (active) await this.api.follows.follow(id)
+      else await this.api.follows.unfollow(id)
+      if (owner !== this.userId) return
+      this.following.set(id, active)
+      this.relationsVersion++
+    } finally {
+      this.pendingFollows.delete(id)
+    }
   }
 
   taskChanged(): void {

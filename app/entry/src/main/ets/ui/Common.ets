@@ -8,6 +8,8 @@ export class Ink {
   static readonly muted: string = '#626B7D'
   static readonly faint: string = '#F5F6F9'
   static readonly line: string = '#E2E6EF'
+  static readonly brandLine: string = '#D4B4DE'
+  static readonly secondary: string = '#465166'
   static readonly paper: string = '#FFFFFF'
   static readonly gold: string = '#A96314'
   static readonly red: string = '#B42B3F'
@@ -70,10 +72,11 @@ export struct Action {
   @Event action: () => void = () => {}
 
   build() {
-    Button(this.busy ? '请稍候…' : this.label, { type: ButtonType.Capsule })
-      .width('100%').height(46).fontSize(16).fontWeight(FontWeight.Medium)
-      .backgroundColor(this.secondary ? Ink.soft : (this.danger ? Ink.red : Ink.brand))
-      .fontColor(this.secondary ? Ink.brand : Ink.paper)
+    Button(this.busy ? '请稍候…' : this.label, { type: ButtonType.Normal })
+      .border({ radius: 9, width: this.secondary ? 0.8 : 0, color: Ink.line })
+      .width('100%').height(44).fontSize(15).fontWeight(FontWeight.Medium)
+      .backgroundColor(this.secondary ? Ink.paper : (this.danger ? Ink.red : Ink.brand))
+      .fontColor(this.secondary ? Ink.text : Ink.paper)
       .enabled(!this.busy && !this.disabled).onClick(this.action)
   }
 }
@@ -128,11 +131,12 @@ export struct Avatar {
         Image(apiOrigin + this.url).width(this.diameter).height(this.diameter).objectFit(ImageFit.Cover)
           .onError(() => { this.failed = true })
       } else if (this.name) {
-        Text(this.name.slice(0, 1)).fontColor(Ink.brand).fontSize(this.diameter * 0.46).fontWeight(FontWeight.Medium)
+        Text(this.name.slice(0, 1).toUpperCase()).fontColor(Ink.secondary).fontSize(this.diameter * 0.39).fontWeight(FontWeight.Medium)
       } else {
         SymbolGlyph($r('sys.symbol.person_fill')).fontColor([Ink.brand]).fontSize(this.diameter * 0.54)
       }
-    }.width(this.diameter).height(this.diameter).backgroundColor(Ink.soft).borderRadius(this.diameter / 2).clip(true)
+    }.width(this.diameter).height(this.diameter).backgroundColor(Ink.faint)
+      .border({ color: Ink.line, width: this.url && !this.failed ? 0 : 0.8 }).borderRadius(this.diameter / 2).clip(true)
   }
 }
 
@@ -210,8 +214,9 @@ export struct Chip {
       if (this.close) {
         SymbolGlyph($r('sys.symbol.xmark')).fontSize(11).fontColor([Ink.brand])
       }
-    }.padding({ left: 13, right: 13 }).height(34).borderRadius(18)
-      .backgroundColor(this.active ? Ink.soft : Ink.faint)
+    }.padding({ left: 11, right: 11 }).height(33).borderRadius(17)
+      .border({ color: this.active ? Ink.brandLine : Ink.line, width: 0.8 })
+      .backgroundColor(this.active ? Ink.soft : Ink.paper)
       .onClick(this.action)
   }
 }
@@ -223,7 +228,7 @@ export struct Photos {
   @Param limit: number = 9
 
   build() {
-    GridRow({ columns: this.images.length === 2 ? 2 : 3, gutter: 5 }) {
+    GridRow({ columns: 3, gutter: 7 }) {
       ForEach(this.images.slice(0, this.limit), (path: string, i: number) => {
         GridCol({ span: this.images.length === 1 ? 2 : 1 }) {
           Stack() {

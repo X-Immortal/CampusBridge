@@ -127,19 +127,24 @@ export struct Auth {
 
   @Builder
   field(label: string, value: string, type: InputType, update: (text: string) => void) {
-    TextInput({ text: value, placeholder: label }).type(type).height(50)
-      .backgroundColor(Ink.faint).borderRadius(12).fontColor(Ink.text).fontSize(16)
-      .placeholderColor(Ink.muted).onChange(update).onSubmit(() => this.submit())
+    Column({ space: 8 }) {
+      Text(label).fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Medium)
+      TextInput({ text: value }).type(type).height(46)
+        .backgroundColor(Ink.paper).border({ width: 1, color: Ink.line, radius: 8 }).fontColor(Ink.text).fontSize(16)
+        .onChange(update).onSubmit(() => this.submit())
+    }.alignItems(HorizontalAlign.Start).width('100%')
   }
 
   build() {
     Column() {
-      Header({ app: this.app, title: '', back: () => { if (!this.busy) this.app.back() } })
+      Header({ app: this.app, title: this.mode === Mode.Login ? '' : this.mode === Mode.Register ? '注册' : '找回密码',
+        back: () => { if (!this.busy) this.app.back() } })
       Scroll() {
-        Column({ space: 16 }) {
-          Image($r('app.media.app_icon')).width(62).height(62).margin({ top: 16 })
-          Text(this.mode === Mode.Login ? '登录 CampusBridge' : this.mode === Mode.Register ? '注册账号' : '找回密码')
-            .fontSize(25).fontWeight(FontWeight.Bold).fontColor(Ink.text).margin({ bottom: 12 })
+        Column({ space: 17 }) {
+          Row({ space: 9 }) {
+            Image($r('app.media.app_icon')).width(42).height(42).borderRadius(10)
+            Image($r('app.media.wordmark')).width(176).height(32).objectFit(ImageFit.Contain)
+          }.margin({ top: 54, bottom: 19 }).accessibilityText('CampusBridge')
           if (this.proof) {
             Row() {
               Text(this.email).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
@@ -160,30 +165,36 @@ export struct Auth {
               this.field('确认密码', this.again, InputType.Password, (v: string) => { this.again = v })
             }
           } else {
-            Row({ space: 8 }) {
-              TextInput({ text: this.code, placeholder: '六位验证码' }).type(InputType.Number).height(50)
-                .maxLength(6).layoutWeight(1).backgroundColor(Ink.faint).borderRadius(12)
-                .onChange((v: string) => { this.code = v }).onSubmit(() => this.submit())
-              Button(this.sendAt > this.now ? Math.ceil((this.sendAt - this.now) / 1000) + ' 秒后重发' : '获取验证码')
-                .backgroundColor(Ink.soft).fontColor(Ink.brand).height(46).fontSize(14)
-                .enabled(this.now >= this.sendAt).onClick(() => this.send())
-            }
+            Column({ space: 8 }) {
+              Text('邮箱验证码').fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Medium)
+              Row({ space: 9 }) {
+                TextInput({ text: this.code }).type(InputType.Number).height(46)
+                  .maxLength(6).layoutWeight(1).backgroundColor(Ink.paper).border({ color: Ink.line, width: 1, radius: 8 })
+                  .onChange((v: string) => { this.code = v }).onSubmit(() => this.submit())
+                Button(this.sendAt > this.now ? Math.ceil((this.sendAt - this.now) / 1000) + ' 秒后重发' : '发送验证码',
+                  { type: ButtonType.Normal })
+                  .backgroundColor(Ink.paper).border({ radius: 8, width: 1, color: Ink.line })
+                  .fontColor(Ink.text).height(46).fontSize(14)
+                  .enabled(this.now >= this.sendAt).onClick(() => this.send())
+              }
+            }.width('100%').alignItems(HorizontalAlign.Start)
+          }
+          if (this.mode === Mode.Login) {
+            Text('忘记密码？').fontColor(Ink.secondary).fontSize(14).height(38).margin({ top: -14, bottom: -10 })
+              .width('100%').textAlign(TextAlign.End).onClick(() => this.switchTo(Mode.Reset))
           }
           if (this.error || this.hint) {
             Text(this.error || this.hint).fontSize(14).fontColor(this.error ? Ink.red : Ink.green).width('100%')
           }
           Action({ label: this.submitLabel(), busy: this.busy,
             disabled: this.mode === Mode.Login && this.now < this.loginAt, action: () => this.submit() })
-            .margin({ top: 6 })
-          if (this.mode === Mode.Login) {
-            Row() {
-              Text('注册账号').fontColor(Ink.brand).fontSize(15).height(44).onClick(() => this.switchTo(Mode.Register))
-              Blank()
-              Text('忘记密码？').fontColor(Ink.muted).fontSize(15).height(44).onClick(() => this.switchTo(Mode.Reset))
-            }.width('100%')
-          } else {
-            Text('返回登录').fontColor(Ink.brand).fontSize(15).height(44).onClick(() => this.switchTo(Mode.Login))
-          }
+          Row({ space: 6 }) {
+            Text(this.mode === Mode.Login ? '还没有账号？' : this.mode === Mode.Register ? '已有账号？' : '想起密码了？')
+              .fontColor(Ink.secondary).fontSize(14)
+            Text(this.mode === Mode.Login ? '注册' : this.mode === Mode.Register ? '登录' : '返回登录')
+              .fontColor(Ink.brand).fontSize(15).fontWeight(FontWeight.Medium).height(42)
+              .onClick(() => this.switchTo(this.mode === Mode.Login ? Mode.Register : Mode.Login))
+          }.margin({ top: -9 })
         }.padding({ left: 26, right: 26, bottom: 32 }).width('100%').constraintSize({ maxWidth: 480 }).enabled(!this.busy)
       }.layoutWeight(1).align(Alignment.Top)
     }.height('100%')

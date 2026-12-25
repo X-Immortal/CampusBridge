@@ -1,13 +1,15 @@
 import { DEBUG } from 'BuildProfile'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
-import { Avatar, Header, Ink, MenuRow, Notice } from '../ui/Common'
+import { Header, Ink, Notice } from '../ui/Common'
+import { Personal } from '../account/Personal'
 import { Auth } from '../account/Auth'
 import { Discovery } from '../discovery/Discovery'
 import { ImagePreview } from '../ui/ImagePreview'
 import { TaskEdit } from '../tasks/TaskEdit'
 import { TaskBoard } from '../tasks/TaskBoard'
 import { TaskDetail } from '../tasks/TaskDetail'
+import { Verification } from '../account/Verification'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -47,6 +49,8 @@ struct Index {
         TaskBoard({ app: this.app, drafts: true })
       } else if (name === Page.Task) {
         TaskDetail({ app: this.app, route: param as Route })
+      } else if (name === Page.Verification) {
+        Verification({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
@@ -106,26 +110,6 @@ struct Index {
     }.height('100%')
   }
 
-  @Builder
-  personal() {
-    Column() {
-      Header({ title: '我的' })
-      Column({ space: 10 }) {
-        Avatar({ diameter: 74, name: this.app.profile?.nickname ?? '', url: this.app.profile?.avatarUrl })
-        if (this.app.userId) {
-          Text(this.app.profile?.nickname ?? '校园用户').fontColor(Ink.text).fontSize(22).fontWeight(FontWeight.Bold)
-          Text(this.app.profile?.verified ? '已校园实名' : '未校园实名').fontColor(Ink.muted).fontSize(14)
-          MenuRow({ title: '退出登录', action: () => this.app.logout() })
-        } else {
-          Button('登录').fontColor(Ink.paper).fontSize(16).backgroundColor(Ink.brand).width(152).height(44)
-            .margin({ top: 12 }).onClick(() => this.app.open(Page.Auth))
-          Text('注册账号').fontColor(Ink.brand).fontSize(15).height(44)
-            .onClick(() => this.app.open(Page.Auth, { text: 'register' }))
-        }
-      }.padding(24).width('100%')
-    }.height('100%')
-  }
-
   build() {
     Navigation(this.app.paths) {
       if (!apiOrigin) {
@@ -165,7 +149,7 @@ struct Index {
               }.height('100%')
             }.tabBar(this.nav(3))
             TabContent() {
-              this.personal()
+              Personal({ app: this.app })
             }.tabBar(this.nav(4))
           }.layoutWeight(1).barHeight(62).scrollable(false).animationDuration(0)
             .divider({ strokeWidth: 0.5, color: Ink.line })
