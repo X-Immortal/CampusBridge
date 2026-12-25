@@ -725,21 +725,25 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
             {
                 "surface_id": "compare",
                 "components": [
+                    {"id": "root", "component": "Column", "children": ["date", "list"]},
+                    {"id": "date", "component": "Text", "text": {"path": "/people/0/createdAt"}},
                     {
-                        "id": "root",
+                        "id": "list",
                         "component": "ApplicantComparison",
                         "taskId": 69,
                         "applicants": {"path": "/people"},
-                    }
+                    },
                 ],
-                "data_model": {"people": [{"application_id": 7, "nickname": "小桥"}]},
+                "data_model": {
+                    "people": [{"application_id": 7, "created_at": "2026-05-07T12:00:00Z"}]
+                },
             },
         )
     )
     _, events = await run(client, thread, "查看候选人")
     ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
     assert ops[-1]["updateDataModel"]["value"] == {
-        "people": [{"applicationId": 7, "nickname": "小桥"}]
+        "people": [{"applicationId": 7, "createdAt": "2026-05-07T12:00:00Z"}]
     }
 
     model.enqueue(

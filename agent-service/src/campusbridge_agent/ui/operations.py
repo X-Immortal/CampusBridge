@@ -77,32 +77,33 @@ def surface_operations(
     return snapshot_operations(update, deepcopy(data_model))
 
 
-def resolve_bindings(component: Component, data: JsonObject) -> JsonObject:
-    """Check bound values against the same model as literals and serialize them into the snapshot."""
-    paths = {key: value.path for key, value in component if isinstance(value, Binding)}
-    if not paths:
-        return data
-    props = component.model_dump(exclude_unset=True)
-    try:
-        for key, path in paths.items():
-            props[key] = resolve_pointer(data, path)
-    except JsonPointerException as exc:
-        raise ValueError("Unresolved data-model binding") from exc
-    resolved = type(component).model_validate(props)
-    normalized = resolved.model_dump(mode="json", by_alias=True, exclude_unset=True)
-    for key, path in paths.items():
+def resolve_bindings(components: Sequence[Component], data: JsonObject) -> JsonObject:
+    """Serialize parent values first so descendants see the keys sent to the client."""
+    bindings = [
+        (value.path, component, key)
+        for component in components
+        for key, value in component
+        if isinstance(value, Binding)
+    ]
+    for path, component, key in sorted(bindings, key=lambda item: item[0].count("/")):
+        try:
+            value = resolve_pointer(data, path)
+        except JsonPointerException as exc:
+            raise ValueError("Unresolved data-model binding") from exc
+        resolved = type(component).model_validate({**dict(component), key: value})
         if isinstance(getattr(resolved, key), Binding):
             raise ValueError("A binding must resolve to a value")
-        alias = type(component).model_fields[key].serialization_alias or key
-        data = set_pointer(data, path, normalized[alias])
+        (normalized,) = resolved.model_dump(
+            mode="json", by_alias=True, include={key}, exclude_unset=True
+        ).values()
+        data = set_pointer(data, path, normalized, inplace=bool(path))
     return data
 
 
 def snapshot_operations(update: ComponentUpdate, data_model: JsonObject) -> list[JsonObject]:
     """Validate the bindings and the component tree against the final data."""
     surface_id = update.surface_id
-    for component in update.components:
-        data_model = resolve_bindings(component, data_model)
+    data_model = resolve_bindings(update.components, data_model)
     adjacency = {component.id: component.child_ids() for component in update.components}
     if "root" not in adjacency or any(
         child not in adjacency for children in adjacency.values() for child in children

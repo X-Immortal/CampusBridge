@@ -258,6 +258,40 @@ def test_typed_business_data_accepts_task_and_candidate_projections():
         surface_operations("tasks", [{"id": "root", **component}], {})
 
 
+@pytest.mark.parametrize("text_first", [True, False])
+def test_shared_bindings_resolve_against_the_serialized_list(text_first):
+    root = {"id": "root", "component": "Column", "children": ["label", "list"]}
+    path = "/items/0/rewardDescription"
+    label = {"id": "label", "component": "Text", "text": {"path": path}}
+    tasks = {"id": "list", "component": "TaskList", "items": {"path": "/items"}}
+    components = [root, label, tasks] if text_first else [root, tasks, label]
+    data = {"items": [{"task_id": 69, "title": "取件", "reward_description": "奶茶"}]}
+
+    ops = surface_operations("tasks", components, data)
+    assert ops[1]["updateComponents"]["components"] == components
+    assert ops[-1]["updateDataModel"]["value"]["items"] == [
+        {"taskId": 69, "title": "取件", "rewardDescription": "奶茶"}
+    ]
+    updated = compact_surface("tasks", [*ops, patch_operation("tasks", path, "咖啡")])
+    assert updated[-1]["updateDataModel"]["value"]["items"][0]["rewardDescription"] == "咖啡"
+    assert data["items"][0]["reward_description"] == "奶茶"
+
+    label["text"] = {"path": "/items/0/reward_description"}
+    with pytest.raises(ValueError, match="Unresolved"):
+        surface_operations("tasks", components, data)
+
+
+def test_root_binding_normalizes_only_model_fields_and_preserves_pointer_escapes():
+    root = {"id": "root", "component": "TaskDraftEditor", "draftId": 1, "fields": {"path": ""}}
+    ops = surface_operations("edit", [root], {"requires_proof": False})
+    assert ops[-1]["updateDataModel"]["value"] == {"requiresProof": False}
+
+    text = {"id": "root", "component": "Text", "text": {"path": "/a~1b/~0note_text"}}
+    free_form = {"a/b": {"~note_text": "备注"}}
+    ops = surface_operations("note", [text], free_form)
+    assert ops[-1]["updateDataModel"]["value"] == free_form
+
+
 def test_candidate_bindings_use_canonical_fields_and_preserve_unbound_data():
     component = {
         "id": "root",
