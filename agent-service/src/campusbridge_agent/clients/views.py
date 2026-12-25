@@ -115,6 +115,9 @@ class TaskFields[Binding](ApiInput):
     campus: TaskDetailViewCampus | Binding | None = None
     location: str | Binding | None = None
     deadline: str | Binding | None = None
+
+
+class TaskProgress[Binding](ApiInput):
     status: TaskDetailViewStatus | Binding | None = None
     delivery_deadline: str | Binding | None = None
 
@@ -122,22 +125,32 @@ class TaskFields[Binding](ApiInput):
 type TaskRecord = TaskListItemView | TaskDetailView | AppliedTaskView | TaskView
 
 
-class TaskBrief(TaskFields[None], BusinessView[TaskRecord]):
+class TaskHeader(TaskProgress[None], BusinessView[TaskRecord]):
     id: PositiveId | None = None
     title: str
+
+
+class TaskParticipants(ApiInput):
+    requester_id: PositiveId | None = None
+    provider_id: PositiveId | None = None
+
+
+class FulfillmentSummary(TaskHeader, TaskParticipants):
+    accepted_at: str | None = None
+
+
+class TaskBrief(TaskHeader, TaskFields[None]):
     delivery_location: str | None = None
     requires_proof: StrictBool | None = None
 
 
-class TaskSummary(TaskBrief):
+class TaskSummary(TaskBrief, TaskParticipants):
     candidate_count: StrictInt | None = None
     rejection_reason: str | None = None
     cancellation_reason: TaskDetailViewCancellationReason | None = None
     description: str | None = None
     completion_standard: str | None = None
-    requester_id: PositiveId | None = None
     requester_name: str | None = None
-    provider_id: PositiveId | None = None
     provider_name: str | None = None
     created_at: str | None = None
 

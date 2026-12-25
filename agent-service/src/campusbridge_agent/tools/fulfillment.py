@@ -36,7 +36,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
-from campusbridge_agent.clients.views import ProofSummary
+from campusbridge_agent.clients.views import FulfillmentSummary, ProofSummary
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Reason, Size
 from campusbridge_agent.tools.common import (
@@ -173,22 +173,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client, role=role or UNSET, status=status, page=page, size=size
             ),
         )
-        return tool_result(
-            runtime,
-            paged(
-                response,
-                lambda row: json_fields(
-                    id=row.id,
-                    title=row.title,
-                    provider_id=row.provider_id,
-                    requester_id=row.requester_id,
-                    accepted_at=row.accepted_at,
-                    delivery_deadline=row.delivery_deadline,
-                    status=row.status,
-                ),
-                size=size,
-            ),
-        )
+        return tool_result(runtime, paged(response, FulfillmentSummary.project, size=size))
 
     @tool
     async def get_fulfillment_detail(

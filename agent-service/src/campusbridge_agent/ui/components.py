@@ -18,9 +18,11 @@ from campusbridge_agent.clients.drafts import BusinessDraftFields
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.views import (
     Applicant,
+    FulfillmentSummary,
     ProofSummary,
     ReviewStats,
     TaskFields,
+    TaskProgress,
     TaskSummary,
 )
 from campusbridge_agent.schemas import (
@@ -229,15 +231,14 @@ class TaskDraftEditor(Node):
     missing_required_fields: list[str] | Binding | None = None
 
 
-class TaskCard(Node, TaskFields[Binding]):
+class TaskCard(Node, TaskProgress[Binding], TaskFields[Binding]):
     component: Literal["TaskCard"]
     task_id: PositiveId | Binding
     title: str | Binding
 
 
-class TaskListItem(TaskSummary):
+class TaskListItem(TaskSummary, FulfillmentSummary):
     task_id: PositiveId | None = None
-    accepted_at: str | None = None
 
     @model_validator(mode="after")
     def task_reference(self) -> Self:
