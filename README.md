@@ -9,7 +9,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
 - **2.0 Agent 服务（`agent-service/`）**：Python 3.13、FastAPI、LangGraph、PostgreSQL（pgvector），基于 AG-UI 1.0 SSE 与 A2UI v0.9 提供对话式任务协助、长期记忆与行为评测。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
-- **鸿蒙客户端（`app/`）**：ArkTS、ArkUI 和 State Management V2，使用 FluidMarkdown 与 AGenUI 展示助手回复和交互卡片。
+- **鸿蒙客户端（`app/`）**：当前为 ArkTS 与 ArkUI 基础工程，处于兼容性验证阶段。默认入口用本地样例展示流式文本、任务卡片和按钮交互。真机网络、认证与渲染性能仍待验证，详见[客户端说明](app/README.md)。
 
 ## 仓库结构
 
