@@ -38,6 +38,7 @@ from campusbridge_agent.clients.generated.models.task_list_item_view import Task
 from campusbridge_agent.clients.generated.models.task_view import TaskView
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.clients.views import TaskBrief, TaskSummary
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
@@ -63,41 +64,11 @@ from campusbridge_agent.tools.state import (
 
 
 def task_card(task: TaskListItemView | TaskDetailView | AppliedTaskView | TaskView) -> ToolData:
-    return json_fields(
-        id=task.id,
-        title=task.title,
-        category=task.category,
-        matching_mode=task.matching_mode,
-        reward_type=task.reward_type,
-        reward_amount=task.reward_amount,
-        reward_description=task.reward_description,
-        campus=task.campus,
-        location=task.location,
-        delivery_location=task.delivery_location,
-        terms_version=task.terms_version,
-        requires_proof=task.requires_proof,
-        deadline=task.deadline,
-        delivery_deadline=task.delivery_deadline,
-        status=task.status,
-    )
+    return TaskBrief.project(task)
 
 
 def task_summary(task: TaskListItemView | TaskDetailView) -> ToolData:
-    return {
-        **task_card(task),
-        **json_fields(
-            candidate_count=task.candidate_count,
-            rejection_reason=task.rejection_reason,
-            cancellation_reason=task.cancellation_reason,
-            description=task.description,
-            completion_standard=task.completion_standard,
-            requester_id=task.requester_id,
-            requester_name=task.requester_name,
-            provider_id=task.provider_id,
-            provider_name=task.provider_name,
-            created_at=task.created_at,
-        ),
-    }
+    return TaskSummary.project(task)
 
 
 def cancellation_state(task: TaskDetailView) -> ToolData:

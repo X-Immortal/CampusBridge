@@ -35,6 +35,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_status import 
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.clients.views import Applicant
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
@@ -71,20 +72,7 @@ def application_view(application: TaskApplicationView) -> ToolData:
 
 
 def candidate_view(candidate: TaskCandidateView) -> ToolData:
-    return json_fields(
-        application_id=candidate.application_id,
-        applicant_id=candidate.applicant_id,
-        message=candidate.message,
-        status=candidate.status,
-        created_at=candidate.created_at,
-        nickname=candidate.nickname,
-        campus=candidate.campus,
-        avatar_url=candidate.avatar_url,
-        verified=candidate.verified,
-        completed_count=candidate.completed_count,
-        positive_rate=candidate.positive_rate,
-        review_count=candidate.review_count,
-    )
+    return Applicant.project(candidate)
 
 
 def matching_tools(business: BusinessApi) -> list[BusinessTool]:

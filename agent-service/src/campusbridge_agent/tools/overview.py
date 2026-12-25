@@ -20,6 +20,7 @@ from campusbridge_agent.clients.generated.models.public_review_view import Publi
 from campusbridge_agent.clients.generated.models.review_view import ReviewView
 from campusbridge_agent.clients.generated.models.user_homepage_view import UserHomepageView
 from campusbridge_agent.clients.generated.models.user_search_view import UserSearchView
+from campusbridge_agent.clients.views import ReviewStats
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import BusinessTool, ToolData, json_fields, paged, tool_result
 from campusbridge_agent.tools.state import (
@@ -39,20 +40,7 @@ def public_profile(user: UserHomepageView | UserSearchView) -> ToolData:
 
 
 def reputation(user: UserHomepageView) -> ToolData:
-    summary = user.review_summary
-    if not summary:
-        return {}
-    return json_fields(
-        average_rating=summary.average_rating,
-        provider_review_count=summary.provider_review_count,
-        provider_breach_count=summary.provider_breach_count,
-        requester_review_count=summary.requester_review_count,
-        requester_breach_count=summary.requester_breach_count,
-        requester_completed_count=summary.requester_completed_count,
-        requester_positive_rate=summary.requester_positive_rate,
-        provider_completed_count=summary.provider_completed_count,
-        provider_positive_rate=summary.provider_positive_rate,
-    )
+    return ReviewStats[None].project(user.review_summary) if user.review_summary else {}
 
 
 def review_summary(review: PublicReviewView | ReviewView) -> ToolData:

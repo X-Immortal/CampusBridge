@@ -37,6 +37,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.clients.views import ProofSummary
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Reason, Size
 from campusbridge_agent.tools.common import (
@@ -60,14 +61,7 @@ from campusbridge_agent.tools.tasks import task_projection, task_reference, task
 
 
 def proof_summary(proof: CompletionProofView) -> ToolData:
-    return json_fields(
-        id=proof.id,
-        task_id=proof.task_id,
-        delivery_deadline=proof.delivery_deadline,
-        submitted_at=proof.submitted_at,
-        rejected_at=proof.rejected_at,
-        reject_reason=proof.reject_reason,
-    )
+    return ProofSummary.project(proof)
 
 
 class CompletionAction(StrEnum):
