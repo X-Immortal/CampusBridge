@@ -203,6 +203,24 @@ def test_component_types_apply_to_literals_and_bindings(component, key, invalid)
             surface_operations("invalid", [{"id": "root", **component, key: value}], data)
 
 
+@pytest.mark.parametrize(
+    "context",
+    [
+        {"taskId": "69"},
+        {"draftVersion": 3},
+        {"proofId": 7},
+        {"taskId": 69, "task_id": 70},
+        {"filters": {"campus": object()}},
+    ],
+)
+def test_invalid_event_context_fails_before_display(context):
+    event = {"event": {"name": "select", "context": context}}
+    component = {"id": "root", "component": "TaskList", "items": []}
+    for actions, data in [([event], {}), ({"path": "/actions"}, {"actions": [event]})]:
+        with pytest.raises(ValueError):
+            surface_operations("tasks", [{**component, "actions": actions}], data)
+
+
 def test_task_list_updates_reuse_card_constraints_and_preserve_previous_data():
     rows = [{"taskId": 69, "title": "取件", "rewardAmount": 0}, {"id": 70, "title": "借书"}]
     operations = surface_operations(

@@ -81,18 +81,14 @@ def thread_context(context: AgentRuntimeContext, snapshot: StateSnapshot) -> Age
 def read_action(
     action: UserAction, context: AgentRuntimeContext
 ) -> tuple[UserMessage, AgentRuntimeContext]:
-    try:
-        refs = ViewedRecords.model_validate(action.context)
-    except ValidationError as exc:
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "无效的 A2UI 动作") from exc
-    content = action.model_dump_json(by_alias=True)
+    content = action.model_dump_json(by_alias=True, exclude_unset=True)
     if len(content) > INPUT_LIMIT:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "A2UI 动作数据过长")
     message = UserMessage(
         id=f"action_{uuid4().hex}",
         content="界面操作数据\n" + strip_credentials(content, context.bearer_token),
     )
-    return message, context.select(refs)
+    return message, context.select(action.context)
 
 
 def read_text(value: object, context: AgentRuntimeContext) -> str:

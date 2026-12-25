@@ -508,13 +508,20 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
+        extra = {"filters": {"campus_name": "仙林", "types": ["取件", None]}}
+        event = {"name": "select_task", "context": {"task_id": 69, **extra}}
         model.enqueue(
             tool_call(
                 "show_ui",
                 {
                     "surface_id": "tasks",
                     "components": [
-                        {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
+                        {
+                            "id": "root",
+                            "component": "TaskList",
+                            "items": {"path": "/items"},
+                            "actions": [{"event": event}],
+                        }
                     ],
                     "data_model": {"items": [{"taskId": 69, "title": "代取快递"}], "total": 1},
                 },
@@ -526,12 +533,15 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
         memories = app.state.services.memories
         memories.recall = AsyncMock(return_value={})
         memories.schedule = Mock()
+        snapshot = next(e for e in first if e["type"] == "ACTIVITY_SNAPSHOT")
+        update = snapshot["content"]["a2ui_operations"][1]["updateComponents"]
+        (component,) = update["components"]
         action = {
-            "name": "select_task",
-            "surfaceId": "tasks",
-            "sourceComponentId": "root",
-            "context": {"taskId": 69},
+            **component["actions"][0]["event"],
+            "surfaceId": update["surfaceId"],
+            "sourceComponentId": component["id"],
         }
+        assert action["context"] == {"taskId": 69, **extra}
         response, events = await run(
             client,
             thread,
@@ -545,13 +555,11 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
         assert events[-1]["outcome"]["type"] == "success", events
         memories.recall.assert_not_awaited()
         memories.schedule.assert_not_called()
-        last_model_input = str(model.calls[-1])
-        assert (
-            '"name": "select_task"' in last_model_input
-            or '"name":"select_task"' in last_model_input
-        )
+        action_message = model.calls[-1][-1].content
+        assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
         detail = await thread_detail(client, thread)
+        assert detail["activeTaskContext"] == {"taskId": 69}
         assert detail["lastMessagePreview"] == "帮我看看附近任务"
         assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
             "user",

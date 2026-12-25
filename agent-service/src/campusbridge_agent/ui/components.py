@@ -23,7 +23,14 @@ from campusbridge_agent.clients.views import (
     TaskFields,
     TaskSummary,
 )
-from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject, PositiveId
+from campusbridge_agent.schemas import (
+    ApiInput,
+    ApiModel,
+    Identifier,
+    JsonObject,
+    PositiveId,
+    ViewedRecords,
+)
 
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
 
@@ -32,9 +39,22 @@ class Binding(ApiInput):
     path: Pointer
 
 
+class EventContext(ViewedRecords, extra="allow"):
+    """Business references and component-specific JSON sent back with the action."""
+
+    __pydantic_extra__: dict[str, JsonValue] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride]
+
+    @model_validator(mode="after")
+    def unique_references(self) -> Self:
+        # An alias and its Python name together would leave the latter in the extra data.
+        if self.model_extra and self.model_extra.keys() & type(self).model_fields.keys():
+            raise ValueError("Duplicate action reference")
+        return self
+
+
 class Event(ApiInput):
     name: Identifier
-    context: JsonObject = Field(default_factory=dict)
+    context: EventContext = Field(default_factory=EventContext)
 
 
 class EventAction(ApiInput):
