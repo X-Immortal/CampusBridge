@@ -1,7 +1,8 @@
 import { ContentItemView } from '../business/api'
 import { Follow } from '../account/Follow'
+import { canInteract, postStatus } from '../community/posts'
 import { Campus, Page } from '../business/Campus'
-import { category, mode, place, relative, remaining, reward } from '../business/format'
+import { category, mode, place, relative, remaining, reward, taskState } from '../business/format'
 import { Avatar, Ink, Photos } from '../ui/Common'
 import { highlight, Match } from './query'
 import { PostActions } from '../community/PostActions'
@@ -12,6 +13,7 @@ export struct FeedCard {
   @Require @Param item: ContentItemView
   @Param keyword: string = ''
   @Param source: string = '发现'
+  @Param status: string = ''
   @Param hideAuthor: boolean = false
   @Event selectTag: (tag: string) => void = () => {}
 
@@ -34,6 +36,10 @@ export struct FeedCard {
               .onClick(() => this.app.open(Page.Profile, { id: this.item.authorId }))
           }
           if (this.item.itemType === 'TASK') {
+            if (this.status) {
+              Text(taskState(this.status)).fontSize(13).fontWeight(FontWeight.Medium)
+                .fontColor(this.status === 'OPEN' ? Ink.green : Ink.secondary)
+            }
             Text(category(this.item.category)).fontColor(Ink.brand).fontSize(11).fontWeight(FontWeight.Medium)
               .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(12).backgroundColor(Ink.soft)
           }
@@ -54,11 +60,13 @@ export struct FeedCard {
   @Builder
   task() {
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-      Row({ space: 5 }) {
-        SymbolGlyph($r('sys.symbol.clock')).fontColor([Ink.gold]).fontSize(13)
-        Text(remaining(this.item.deadline)).fontSize(13).fontColor(Ink.gold)
-          .fontWeight(FontWeight.Medium)
-      }.margin({ right: 13, top: 8 })
+      if (this.item.deadline) {
+        Row({ space: 5 }) {
+          SymbolGlyph($r('sys.symbol.clock')).fontColor([Ink.gold]).fontSize(13)
+          Text(remaining(this.item.deadline)).fontSize(13).fontColor(Ink.gold)
+            .fontWeight(FontWeight.Medium)
+        }.margin({ right: 13, top: 8 })
+      }
       if (place(this.item)) {
         Row({ space: 4 }) {
           SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontColor([Ink.muted]).fontSize(13)
@@ -83,11 +91,17 @@ export struct FeedCard {
       Photos({ app: this.app, images: this.item.images ?? [] }).margin({ top: 12 })
     }
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-      PostActions({ app: this.app, postId: this.item.sourceId ?? 0, likes: this.item.likeCount ?? 0,
-        replies: this.item.replyCount ?? 0, marks: this.item.markCount ?? 0, liked: this.item.viewerLiked ?? false,
-        marked: this.item.viewerMarked ?? false, discuss: () => {
-          this.app.open(Page.Post, { id: this.item.sourceId, text: 'discussion' })
-        } })
+      if (!this.status || canInteract(this.status)) {
+        PostActions({ app: this.app, postId: this.item.sourceId ?? 0, likes: this.item.likeCount ?? 0,
+          replies: this.item.replyCount ?? 0, marks: this.item.markCount ?? 0, liked: this.item.viewerLiked,
+          marked: this.item.viewerMarked, discuss: () => {
+            this.app.open(Page.Post, { id: this.item.sourceId, text: 'discussion' })
+          } })
+      }
+      if (this.status && this.status !== 'PUBLISHED') {
+        Text(postStatus(this.status)).fontSize(12).fontColor(Ink.secondary).backgroundColor(Ink.faint)
+          .padding({ top: 4, bottom: 4, left: 7, right: 7 }).borderRadius(5).margin({ right: 10, top: 4, bottom: 6 })
+      }
       ForEach(this.item.tags ?? [], (tag: string) => {
         Text('#' + tag).fontColor(Ink.muted).fontSize(12).height(30).margin({ right: 11 })
           .onClick(() => this.selectTag(tag))
@@ -110,7 +124,7 @@ export struct FeedCard {
         if (this.hideAuthor && this.item.itemType === 'POST') {
           Text(relative(this.item.createdAt)).fontColor(Ink.muted).fontSize(12)
         }
-      }.width('100%').margin({ top: this.hideAuthor ? 0 : 8 })
+      }.width('100%').margin({ top: this.hideAuthor && this.item.itemType === 'POST' ? 0 : 8 })
       if (this.item.itemType === 'TASK') {
         this.task()
       }
@@ -120,7 +134,7 @@ export struct FeedCard {
             Span(part.text).fontColor(part.hit ? Ink.brand : Ink.secondary)
           })
         }.fontSize(14).lineHeight(22).fontColor(Ink.secondary)
-          .maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis }).margin({ top: 8 })
+          .maxLines(this.hideAuthor && this.item.itemType === 'TASK' ? 2 : 3).textOverflow({ overflow: TextOverflow.Ellipsis }).margin({ top: 8 })
       }
       if (this.item.itemType === 'POST') {
         this.post()

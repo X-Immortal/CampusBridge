@@ -8,32 +8,64 @@ export struct PostActions {
   @Param likes: number = 0
   @Param marks: number = 0
   @Param replies: number = 0
-  @Param liked: boolean = false
-  @Param marked: boolean = false
+  @Param liked: boolean | undefined = undefined
+  @Param marked: boolean | undefined = undefined
   @Event discuss: () => void = () => {}
   @Local saving: boolean = false
-  @Local likeChange: number = 0
-  @Local markChange: number = 0
+  @Local isLiked: boolean | undefined = undefined
+  @Local isMarked: boolean | undefined = undefined
+  @Local likeCount: number = 0
+  @Local markCount: number = 0
 
-  @Monitor('liked', 'marked', 'postId', 'app.userId')
-  reset(): void {
-    this.likeChange = 0
-    this.markChange = 0
+  aboutToAppear(): void {
+    this.reset()
   }
 
-  private async toggle(like: boolean, active: boolean): Promise<void> {
-    if (this.saving) return
-    if (!this.app.userId) {
+  @Monitor('liked', 'marked', 'likes', 'marks', 'postId', 'app.userId')
+  reset(): void {
+    this.isLiked = this.liked
+    this.isMarked = this.marked
+    this.likeCount = this.likes
+    this.markCount = this.marks
+  }
+
+  @Monitor('app.reaction')
+  sync(): void {
+    const change = this.app.reaction
+    if (!change || change.postId !== this.postId) return
+    if (change.like) {
+      this.isLiked = change.active
+      this.likeCount = change.count
+    } else {
+      this.isMarked = change.active
+      this.markCount = change.count
+    }
+  }
+
+  private async toggle(like: boolean): Promise<void> {
+    if (this.saving || !this.postId) return
+    const owner = this.app.userId
+    const postId = this.postId
+    if (!owner) {
       this.app.open(Page.Auth)
       return
     }
     this.saving = true
     try {
       const api = this.app.api.posts
-      if (active) await api.cancelInteraction(this.postId, like ? 'LIKE' : 'MARK')
-      else await api.createInteraction(this.postId, { type: like ? 'LIKE' : 'MARK' })
-      if (like) this.likeChange += active ? -1 : 1
-      else this.markChange += active ? -1 : 1
+      if ((like ? this.isLiked : this.isMarked) === undefined) {
+        const detail = (await api.getPostDetail(postId)).data.data
+        if (!detail || postId !== this.postId || owner !== this.app.userId) return
+        this.isLiked = !!detail.likedByCurrentUser
+        this.isMarked = !!detail.markedByCurrentUser
+        this.likeCount = detail.post?.likeCount ?? 0
+        this.markCount = detail.post?.markCount ?? 0
+      }
+      const active = !(like ? this.isLiked : this.isMarked)
+      const count = Math.max(0, (like ? this.likeCount : this.markCount) + (active ? 1 : -1))
+      if (active) await api.createInteraction(postId, { type: like ? 'LIKE' : 'MARK' })
+      else await api.cancelInteraction(postId, like ? 'LIKE' : 'MARK')
+      if (owner === this.app.userId) this.app.reaction = { postId, like, active, count }
     } catch (error) {
       toast(this.getUIContext(), issue(error as Error))
     } finally {
@@ -43,12 +75,10 @@ export struct PostActions {
 
   build() {
     Row({ space: 2 }) {
-      Metric({ icon: this.liked !== (this.likeChange !== 0) ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'),
-        label: '点赞', count: this.likes + this.likeChange, selected: this.liked !== (this.likeChange !== 0),
-        action: () => this.toggle(true, this.liked !== (this.likeChange !== 0)) })
-      Metric({ icon: this.marked !== (this.markChange !== 0) ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'),
-        label: '收藏', count: this.marks + this.markChange, selected: this.marked !== (this.markChange !== 0),
-        action: () => this.toggle(false, this.marked !== (this.markChange !== 0)) })
+      Metric({ icon: this.isLiked ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'),
+        label: '点赞', count: this.likeCount, selected: !!this.isLiked, action: () => this.toggle(true) })
+      Metric({ icon: this.isMarked ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'),
+        label: '收藏', count: this.markCount, selected: !!this.isMarked, action: () => this.toggle(false) })
       Metric({ icon: $r('sys.symbol.message'), label: '评论', count: this.replies, action: this.discuss })
     }
   }

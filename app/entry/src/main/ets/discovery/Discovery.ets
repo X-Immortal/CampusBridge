@@ -7,6 +7,7 @@ import { Result, Rows, Tail } from '../ui/Rows'
 import { Feed, Query } from './query'
 import { Filters } from './Filters'
 import { Follow } from '../account/Follow'
+import { updateReaction } from '../community/posts'
 import { FeedCard } from './FeedCard'
 
 enum DiscoveryPanel { Filters, Topics, Publish }
@@ -49,6 +50,12 @@ export struct Discovery {
   @Monitor('app.relationsVersion')
   relationChanged(): void {
     if (this.query.following) this.load(true, true)
+  }
+
+  @Monitor('app.reaction')
+  react(): void {
+    const change = this.app.reaction
+    if (change) this.rows.items.forEach((item: ContentItemView) => updateReaction(item, change))
   }
 
   @Monitor('app.feedVersion')

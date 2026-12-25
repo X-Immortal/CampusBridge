@@ -6,6 +6,7 @@ export struct Follow {
   @Require @Param app: Campus
   @Require @Param userId: number
   @Param followed: boolean = false
+  @Param mutual: boolean = false
   @Param compact: boolean = false
 
   private active(): boolean {
@@ -25,8 +26,8 @@ export struct Follow {
   }
 
   build() {
-    if (this.userId && this.userId !== this.app.userId && (!this.compact || !this.active())) {
-      Text(this.active() ? '已关注' : '＋ 关注').fontSize(this.compact ? 13 : 14)
+    if (this.userId && this.userId !== this.app.userId && !this.app.blocked.get(this.userId) && (!this.compact || !this.active())) {
+      Text(this.active() ? this.mutual ? '互相关注' : '已关注' : '＋ 关注').fontSize(this.compact ? 13 : 14)
         .fontColor(this.active() ? Ink.muted : Ink.brand).fontWeight(FontWeight.Medium)
         .height(this.compact ? 19 : 34).padding({ left: this.compact ? 0 : 10, right: this.compact ? 0 : 10 })
         .border({ color: this.active() ? Ink.line : Ink.brandLine, width: this.compact ? 0 : 0.8, radius: 8 })

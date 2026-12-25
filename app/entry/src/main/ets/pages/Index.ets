@@ -15,6 +15,8 @@ import { ProfileEdit } from '../account/ProfileEdit'
 import { Security } from '../account/Security'
 import { Report } from '../moderation/Report'
 import { Decision, Reports } from '../moderation/Reports'
+import { Relations } from '../account/Relations'
+import { Profile } from '../account/Profile'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -68,6 +70,14 @@ struct Index {
         Reports({ app: this.app })
       } else if (name === Page.Decision) {
         Decision({ app: this.app, route: param as Route })
+      } else if (name === Page.Blocked) {
+        Relations({ app: this.app, route: param as Route, blacklist: true })
+      } else if (name === Page.Relations) {
+        Relations({ app: this.app, route: param as Route })
+      } else if (name === Page.Posts) {
+        Profile({ app: this.app, route: param as Route, records: true })
+      } else if (name === Page.Profile) {
+        Profile({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }

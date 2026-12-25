@@ -1,3 +1,4 @@
+import { Reaction } from '../community/posts'
 import { Query } from '../discovery/query'
 import { CreateReportTargetTypeEnum, UserProfileView } from './api'
 import { apiOrigin, services } from './Platform'
@@ -31,6 +32,7 @@ export interface Route {
   id?: number
   target?: CreateReportTargetTypeEnum
   proofId?: number
+  replyId?: number
   text?: string
   index?: number
   images?: string[]
@@ -50,6 +52,7 @@ export class Campus {
   readonly api: Services = services()
   @Trace ready: boolean = false
   @Trace tab: number = 0
+  @Trace reaction?: Reaction
   @Trace feedVersion: number = 0
   @Trace pointsVersion: number = 0
   @Trace taskVersion: number = 0
@@ -58,6 +61,7 @@ export class Campus {
   @Trace email: string = ''
   @Trace reportVersion: number = 0
   @Trace relationsVersion: number = 0
+  @Trace blocked: Map<number, boolean> = new Map()
   @Trace following: Map<number, boolean> = new Map()
   @Trace pendingFollows: Set<number> = new Set()
   @Trace recentSearches: string[] = []
@@ -132,7 +136,9 @@ export class Campus {
     this.email = ''
     this.profile = undefined
     this.avatarVersion = 0
+    this.reaction = undefined
     this.following.clear()
+    this.blocked.clear()
     this.pendingFollows.clear()
     this.recentSearches = []
     this.tasks = 0
