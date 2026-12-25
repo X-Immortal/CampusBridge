@@ -17,7 +17,7 @@ const statuses: string[] = ['全部状态'].concat(postFilters.map((s: string) =
 
 @ObservedV2
 class Timeline {
-  @Trace rows: Rows<Publication> = new Rows<Publication>()
+  @Trace rows: Rows<Publication> = new Rows<Publication>(12, (row: Publication) => row.id)
   @Trace input: string = ''
   @Trace keyword: string = ''
   @Trace tag: string = ''
@@ -88,8 +88,8 @@ export struct Profile {
     const pane = this.pane
     const tab = this.tab
     pane.stale = false
-    pane.rows.load((page: number): Promise<Result<Publication>> =>
-      publications(this.app.api, this.userId(), this.self(), tab, page, pane.keyword, pane.tag, pane.filter), reset, keep)
+    pane.rows.load((page: number, size: number): Promise<Result<Publication>> =>
+      publications(this.app.api, this.userId(), this.self(), tab, page, pane.keyword, pane.tag, pane.filter, size), reset, keep)
   }
 
   @Monitor('app.feedVersion')

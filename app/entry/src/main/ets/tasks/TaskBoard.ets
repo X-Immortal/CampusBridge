@@ -14,7 +14,7 @@ export struct TaskBoard {
   @Require @Param app: Campus
   @Param drafts: boolean = false
   @Local board: Board = Board.Pending
-  @Local rows: Rows<TaskRecord> = new Rows<TaskRecord>()
+  @Local rows: Rows<TaskRecord> = new Rows<TaskRecord>(15, (row: TaskRecord) => row.applicationId ?? row.id)
   @Local keyword: string = ''
   @Local term: string = ''
   @Local sort: number = 0
@@ -38,8 +38,8 @@ export struct TaskBoard {
 
   private load(reset: boolean, keep: boolean = false): void {
     if (!this.app.userId || (this.board === Board.Drafts && !this.app.profile?.verified)) return
-    this.rows.load((page: number): Promise<Result<TaskRecord>> => records(this.app.api, this.board, this.term,
-      this.stateIndex, this.sort, page), reset, keep)
+    this.rows.load((page: number, size: number): Promise<Result<TaskRecord>> => records(this.app.api, this.board, this.term,
+      this.stateIndex, this.sort, page, size), reset, keep)
   }
 
   private switchTo(board: Board): void {

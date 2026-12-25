@@ -45,7 +45,7 @@ export struct Relations {
   @Require @Param route: Route
   @Param blacklist: boolean = false
   @Local followers: boolean = false
-  @Local rows: Rows<Person> = new Rows<Person>()
+  @Local rows: Rows<Person> = new Rows<Person>(16, (person: Person) => person.userId)
 
   aboutToAppear(): void {
     this.followers = this.route.index === 1
@@ -57,7 +57,7 @@ export struct Relations {
     this.load(true, true)
   }
 
-  private async fetch(page: number): Promise<Result<Person>> {
+  private async fetch(page: number, size: number): Promise<Result<Person>> {
     const id = this.route.id ?? this.app.userId
     if (this.blacklist) {
       const list = (await this.app.api.chat.getBlockedUsers()).data.data ?? []
@@ -68,7 +68,7 @@ export struct Relations {
     }
     const api = this.app.api.follows
     const data: PagedResultUserFollowView | undefined = this.followers ?
-      (await api.followers(id, page, 16)).data.data : (await api.following(id, page, 16)).data.data
+      (await api.followers(id, page, size)).data.data : (await api.following(id, page, size)).data.data
     return {
       items: data?.items?.map((v: UserFollowView): Person => ({ userId: v.userId ?? 0, name: v.nickname || '校园用户',
         avatar: v.avatarUrl, verified: v.verified, time: v.followedAt, mutual: v.mutualFollow })), total: data?.total
@@ -76,7 +76,7 @@ export struct Relations {
   }
 
   private load(reset: boolean, keep: boolean = false): void {
-    this.rows.load((page: number): Promise<Result<Person>> => this.fetch(page), reset, keep)
+    this.rows.load((page: number, size: number): Promise<Result<Person>> => this.fetch(page, size), reset, keep)
   }
 
   @Builder

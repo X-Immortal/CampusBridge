@@ -41,8 +41,7 @@ export interface PageData {
 }
 
 export async function publications(api: Services, id: number, self: boolean, tab: ProfileTab, page: number,
-  query = '', topic = '', filter = 0): Promise<PageData> {
-  const size = 12
+  query = '', topic = '', filter = 0, size = 12): Promise<PageData> {
   const tag = topic || undefined
   const keyword = query.trim() || undefined
   if (tab === ProfileTab.Tasks) {

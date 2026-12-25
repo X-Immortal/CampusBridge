@@ -75,7 +75,7 @@ export struct Decision {
 @ComponentV2
 export struct Reports {
   @Require @Param app: Campus
-  @Local rows: Rows<MyReport> = new Rows<MyReport>()
+  @Local rows: Rows<MyReport> = new Rows<MyReport>(15, (report: MyReport) => report.id ?? 0)
   @Local filter: number = 0
   @Local expanded: number = 0
 
@@ -89,8 +89,8 @@ export struct Reports {
   }
 
   private load(reset: boolean, keep: boolean = false): void {
-    this.rows.load(async (page: number) =>
-      (await this.app.api.reports.mine(statuses[this.filter - 1], page, 15)).data.data, reset, keep)
+    this.rows.load(async (page: number, size: number) =>
+      (await this.app.api.reports.mine(statuses[this.filter - 1], page, size)).data.data, reset, keep)
   }
 
   private original(item: MyReport): void {

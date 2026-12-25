@@ -16,6 +16,7 @@ export interface TaskRecord {
   note?: string
   due?: boolean
   proofId?: number
+  applicationId?: number
   version?: number
   unavailable?: boolean
 }
@@ -111,6 +112,7 @@ function application(item: MyTaskApplicationView): TaskRecord {
   const record = item.application
   return {
     id: item.task?.id ?? 0,
+    applicationId: record?.id,
     title: item.task?.title || '任务已不可见',
     status: record?.status ? applications[record.status] : '',
     context: record?.message ?? '',
@@ -121,8 +123,7 @@ function application(item: MyTaskApplicationView): TaskRecord {
 }
 
 export async function records(api: Services, board: Board, keyword: string, status: number, sort: number,
-  page: number): Promise<{ items: TaskRecord[], total: number }> {
-  const size = 15
+  page: number, size = 15): Promise<{ items: TaskRecord[], total: number }> {
   const text = keyword.trim() || undefined
   const order = sort === 1 ? 'OLDEST' : 'NEWEST'
   if (board === Board.Pending) {

@@ -12,7 +12,7 @@ export struct Points {
   @Local account: PointAccountView | undefined = undefined
   @Local error: string = ''
   @Local frozen: boolean = false
-  @Local rows: Rows<LedgerEntry> = new Rows<LedgerEntry>()
+  @Local rows: Rows<LedgerEntry> = new Rows<LedgerEntry>(20, (row: LedgerEntry) => row.id)
   private request: number = 0
   private scroller: Scroller = new Scroller()
 
@@ -37,9 +37,9 @@ export struct Points {
     }
   }
 
-  private async entries(page: number): Promise<Result<LedgerEntry>> {
+  private async entries(page: number, size: number, rows: LedgerEntry[]): Promise<Result<LedgerEntry>> {
     if (this.frozen) {
-      const data = (await this.app.api.profile.frozenTasks(page, 15)).data.data
+      const data = (await this.app.api.profile.frozenTasks(page, size)).data.data
       return {
         total: data?.total, items: data?.items?.map((v: FrozenTaskView): LedgerEntry => ({
           id: v.taskId ?? 0, taskId: v.taskId, title: v.title ?? '', amount: v.amount + ' 积分',
@@ -47,14 +47,15 @@ export struct Points {
         }))
       }
     }
-    const loaded = page === 1 ? 0 : this.rows.items.length
-    const before = loaded ? this.rows.items[loaded - 1].id : undefined
-    const data = (await this.app.api.points.transactions(before, undefined, 20)).data.data
+    const loaded = rows.length
+    const before = loaded ? rows[loaded - 1].id : undefined
+    const data = (await this.app.api.points.transactions(before, undefined, size)).data.data
     return { total: loaded + (data?.total ?? 0), items: data?.items?.map(transaction) }
   }
 
   private load(reset: boolean, keep: boolean = false): void {
-    this.rows.load((page: number): Promise<Result<LedgerEntry>> => this.entries(page), reset, keep)
+    this.rows.load((page: number, size: number, rows: LedgerEntry[]): Promise<Result<LedgerEntry>> =>
+      this.entries(page, size, rows), reset, keep)
   }
 
   private change(i: number): void {

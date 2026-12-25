@@ -80,8 +80,8 @@ export struct Inbox {
 @ComponentV2
 struct Conversations {
   @Require @Param app: Campus
-  @Local entries: Rows<ConversationView> = new Rows<ConversationView>()
-  @Local users: Rows<UserSearchView> = new Rows<UserSearchView>()
+  @Local entries: Rows<ConversationView> = new Rows<ConversationView>(20, (row: ConversationView) => row.id ?? 0)
+  @Local users: Rows<UserSearchView> = new Rows<UserSearchView>(20)
   @Local query: string = ''
   @Local busy: boolean = false
   private timer: number = -1
@@ -100,14 +100,14 @@ struct Conversations {
   }
 
   private load(reset: boolean, keep: boolean = false): void {
-    this.entries.load(async (page: number) => (await this.app.api.chat.listConversations(page, 20)).data.data, reset, keep)
+    this.entries.load(async (page: number, size: number) => (await this.app.api.chat.listConversations(page, size)).data.data, reset, keep)
   }
 
   private search(input: string): void {
     clearTimeout(this.timer)
     this.query = input
     if (!input.trim()) return
-    this.users = new Rows<UserSearchView>()
+    this.users = new Rows<UserSearchView>(20)
     this.users.busy = true
     this.timer = setTimeout(() => this.find(), 220)
   }

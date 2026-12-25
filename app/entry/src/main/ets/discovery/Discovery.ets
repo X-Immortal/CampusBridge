@@ -26,8 +26,9 @@ export struct Discovery {
   @Local topics: string[] = []
   @Local panel: DiscoveryPanel = DiscoveryPanel.Filters
   @Local sheet: boolean = false
-  @Local rows: Rows<ContentItemView> = new Rows<ContentItemView>()
-  @Local people: Rows<UserSearchView> = new Rows<UserSearchView>()
+  @Local rows: Rows<ContentItemView> = new Rows<ContentItemView>(15,
+    (row: ContentItemView) => row.itemType + ':' + row.sourceId)
+  @Local people: Rows<UserSearchView> = new Rows<UserSearchView>(15, (user: UserSearchView) => user.userId ?? 0)
   private beforePeople: Query = new Query()
   private scroller: Scroller = new Scroller()
 
@@ -85,14 +86,15 @@ export struct Discovery {
     if (this.search && !this.keyword && !this.query.tag) return
     if (this.query.section === Feed.People) {
       if (!this.app.userId) return
-      this.people.load(async (page: number) =>
-        (await this.app.api.profile.searchUsers(this.keyword, page, 15)).data.data, reset, keep)
+      this.people.load(async (page: number, size: number) =>
+        (await this.app.api.profile.searchUsers(this.keyword, page, size)).data.data, reset, keep)
     } else {
       if (reset && this.preview()) {
         this.people.load(async (page: number) =>
           (await this.app.api.profile.searchUsers(this.keyword, page, 5)).data.data, true, keep)
       }
-      this.rows.load((page: number): Promise<Result<ContentItemView> | undefined> => this.query.fetch(this.app.api.discovery, this.keyword, page), reset, keep)
+      this.rows.load((page: number, size: number): Promise<Result<ContentItemView> | undefined> =>
+        this.query.fetch(this.app.api.discovery, this.keyword, page, size), reset, keep)
     }
   }
 
