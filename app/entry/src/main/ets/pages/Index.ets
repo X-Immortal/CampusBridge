@@ -1,69 +1,161 @@
-import { common } from '@kit.AbilityKit'
-import { AGenUIContainer } from '@agenui/agenui'
-import { EMarkdownMode, Markdown } from 'fluid-markdown'
-import { ChatModel, Line } from '../ui/ChatModel'
+import { DEBUG } from 'BuildProfile'
+import { Campus, Page, Route } from '../business/Campus'
+import { apiOrigin } from '../business/Platform'
+import { Avatar, Header, Ink, MenuRow, Notice } from '../ui/Common'
+import { Auth } from '../account/Auth'
+import { Sample } from './Sample'
 
-@ComponentV2
-struct MessageRow {
-  @Require @Param line: Line
-
-  build() {
-    Column() {
-      if (this.line.role === 'surface') {
-        AGenUIContainer({ surfaceId: this.line.id, instanceId: this.line.instance }).width('100%')
-      } else if (this.line.role === 'assistant') {
-        Markdown({ content: this.line.content, mode: EMarkdownMode.Typing }).width('100%')
-      } else {
-        Text(this.line.content).padding(12).backgroundColor('#E5F5EF').borderRadius(14)
-      }
-    }.width('100%').alignItems(HorizontalAlign.End)
-  }
-}
+const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
+const icons: Resource[] = [$r('sys.symbol.discover'), $r('sys.symbol.doc_text'), $r('sys.symbol.wand_and_stars'),
+  $r('sys.symbol.message'), $r('sys.symbol.person')]
 
 @Entry
 @ComponentV2
 struct Index {
-  private paths: NavPathStack = new NavPathStack()
-  @Local chat: ChatModel = new ChatModel()
-  @Local draft: string = ''
+  @Local app: Campus = new Campus()
+  @Local question: string = ''
 
   aboutToAppear(): void {
-    this.chat.open(this.getUIContext().getHostContext() as common.UIAbilityContext)
+    this.app.start()
   }
 
   aboutToDisappear(): void {
-    this.chat.close()
+    this.app.api.tokens.onExpired = undefined
+  }
+
+  onPageShow(): void {
+    this.app.refreshCounts()
+  }
+
+  @Builder
+  destination(name: string, param: object) {
+    NavDestination() {
+      if (name === Page.Auth) {
+        Auth({ app: this.app, route: param as Route })
+      } else if (name === Page.Sample) {
+        Sample({ app: this.app })
+      }
+    }.hideTitleBar(true).backgroundColor(Ink.paper)
+  }
+
+  private badge(index: number): number {
+    if (!this.app.userId) return 0
+    return index === 1 ? this.app.tasks : index === 3 ? this.app.chats + this.app.alerts : 0
+  }
+
+  @Builder
+  nav(index: number) {
+    Column({ space: 4 }) {
+      Stack({ alignContent: Alignment.TopEnd }) {
+        SymbolGlyph(icons[index]).fontColor([this.app.tab === index ? Ink.brand : Ink.muted])
+          .fontSize(23).fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
+        if (this.badge(index) > 0) {
+          Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).fontColor(Ink.paper)
+            .backgroundColor(Ink.red).padding({ left: 4, right: 4 }).height(16).borderRadius(8)
+            .translate({ x: 10, y: -5 })
+        }
+      }
+      Text(labels[index]).fontSize(11).fontColor(this.app.tab === index ? Ink.brand : Ink.muted)
+        .fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
+    }.width('100%').height(60).justifyContent(FlexAlign.Center)
+  }
+
+  @Builder
+  assistant() {
+    Column() {
+      Header({ title: '校园助手' })
+      Scroll() {
+        Column({ space: 14 }) {
+          SymbolGlyph($r('sys.symbol.wand_and_stars')).fontColor([Ink.brand]).fontSize(48).margin({ top: 42 })
+          Text('今天需要什么帮助？').fontSize(23).fontColor(Ink.text).fontWeight(FontWeight.Bold).margin({ bottom: 16 })
+          ForEach(['帮我找找附近的互助任务', '我想发一个取快递的任务', '我有哪些任务要处理？'], (q: string) => {
+            Row() {
+              Text(q).layoutWeight(1).fontColor(Ink.text).fontSize(15)
+              SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([Ink.muted])
+            }.padding(17).backgroundColor(Ink.faint).borderRadius(16).width('100%')
+              .onClick(() => this.app.signedIn(() => { this.question = q }))
+          })
+          if (this.question && this.app.userId) {
+            TextInput({ text: this.question }).onChange((value: string) => { this.question = value })
+          }
+          if (this.app.userId) {
+            Text('在线助手暂未开放').fontSize(14).fontColor(Ink.muted).margin({ top: 10 })
+          }
+          if (DEBUG) {
+            Button('体验本地示例').backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(15)
+              .onClick(() => this.app.open(Page.Sample))
+          }
+        }.padding(20).width('100%')
+      }.layoutWeight(1).align(Alignment.Top)
+    }.height('100%')
+  }
+
+  @Builder
+  personal() {
+    Column() {
+      Header({ title: '我的' })
+      Column({ space: 10 }) {
+        Avatar({ diameter: 74, name: this.app.profile?.nickname ?? '', url: this.app.profile?.avatarUrl })
+        if (this.app.userId) {
+          Text(this.app.profile?.nickname ?? '校园用户').fontColor(Ink.text).fontSize(22).fontWeight(FontWeight.Bold)
+          Text(this.app.profile?.verified ? '已校园实名' : '未校园实名').fontColor(Ink.muted).fontSize(14)
+          MenuRow({ title: '退出登录', action: () => this.app.logout() })
+        } else {
+          Button('登录').fontColor(Ink.paper).fontSize(16).backgroundColor(Ink.brand).width(152).height(44)
+            .margin({ top: 12 }).onClick(() => this.app.open(Page.Auth))
+          Text('注册账号').fontColor(Ink.brand).fontSize(15).height(44)
+            .onClick(() => this.app.open(Page.Auth, { text: 'register' }))
+        }
+      }.padding(24).width('100%')
+    }.height('100%')
   }
 
   build() {
-    Navigation(this.paths) {
-      Column({ space: 12 }) {
-        List({ space: 16 }) {
-          ForEach(this.chat.lines, (line: Line) => {
-            ListItem() {
-              MessageRow({ line: line })
-            }
-          }, (line: Line) => line.id)
-        }.layoutWeight(1).width('100%')
-        if (this.chat.notice) {
-          Text(this.chat.notice).fontColor('#9D352B')
-        }
-        Row({ space: 8 }) {
-          TextInput({ text: this.draft, placeholder: '输入示例消息' })
-            .onChange((value: string) => { this.draft = value })
-            .layoutWeight(1)
-          Button(this.chat.busy ? '停止' : '发送')
-            .backgroundColor('#12594F')
-            .onClick(() => {
-              if (this.chat.busy) {
-                this.chat.cancel()
-              } else {
-                this.chat.send(this.draft)
-                this.draft = ''
-              }
+    Navigation(this.app.paths) {
+      if (!apiOrigin) {
+        Notice({ title: '未配置校园服务地址', body: '请使用配置了服务地址的安装包' })
+      } else if (!this.app.ready) {
+        LoadingProgress().width(34).height(34).color(Ink.brand)
+      } else {
+        Column() {
+          if (this.app.notice) {
+            Text(this.app.notice + '   ×').width('100%').fontSize(14).backgroundColor(Ink.soft)
+              .fontColor(Ink.brand).padding(12).onClick(() => { this.app.notice = '' })
+          }
+          Tabs({ index: this.app.tab, barPosition: BarPosition.End }) {
+            TabContent() {
+              Header({ title: '发现' })
+            }.tabBar(this.nav(0))
+            TabContent() {
+              Column() {
+                Header({ title: '任务' })
+                Notice({ title: '我的任务', icon: icons[1], body: '在这里查看待办、我发布的任务和参与记录。',
+                  label: this.app.userId ? '' : '登录查看我的任务', action: () => this.app.open(Page.Auth) })
+                  .layoutWeight(1)
+              }.height('100%')
+            }.tabBar(this.nav(1))
+            TabContent() {
+              this.assistant()
+            }.tabBar(this.nav(2))
+            TabContent() {
+              Column() {
+                Header({ title: '消息' })
+                Notice({ title: '私信与通知', icon: icons[3], body: '与同学沟通任务细节，及时查看任务进展和社区互动。',
+                  label: this.app.userId ? '' : '登录查看消息', action: () => this.app.open(Page.Auth) })
+                  .layoutWeight(1)
+              }.height('100%')
+            }.tabBar(this.nav(3))
+            TabContent() {
+              this.personal()
+            }.tabBar(this.nav(4))
+          }.layoutWeight(1).barHeight(62).scrollable(false).animationDuration(0)
+            .divider({ strokeWidth: 0.5, color: Ink.line })
+            .onChange((i: number) => {
+              this.app.tab = i
+              this.app.refreshCounts()
             })
-        }
-      }.padding(16).height('100%')
-    }.title('校园互助 · 本地示例').titleMode(NavigationTitleMode.Mini)
+        }.height('100%').width('100%')
+      }
+    }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
   }
 }

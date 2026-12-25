@@ -1,3 +1,4 @@
+import { Ink } from './Common'
 import { A2UIComponent, A2UIComponentProps, AGenUI, CustomView } from '@agenui/agenui'
 
 @ObservedV2
@@ -12,13 +13,13 @@ struct TaskCard {
 
   build() {
     Column({ space: 6 }) {
-      Text('互助任务 · ' + this.task.id).fontSize(13).fontColor('#176558')
+      Text('互助任务 · ' + this.task.id).fontSize(13).fontColor(Ink.brand)
       Text(this.task.title).fontSize(18).fontWeight(FontWeight.Medium)
     }
     .alignItems(HorizontalAlign.Start)
     .padding(16)
     .width('100%')
-    .backgroundColor('#E5F5EF')
+    .backgroundColor(Ink.soft)
     .borderRadius(12)
   }
 }

@@ -1,0 +1,36 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { emailError, nicknameError, passwordError } from '../../entry/src/main/ets/account/validation'
+import { clock, place, relative, remaining, reward, timestamp } from '../../entry/src/main/ets/business/format'
+
+test('注册和重置密码校验与 Web 一致，昵称按 Unicode 码点计数', () => {
+  assert.equal(emailError('sample@example.invalid'), '')
+  assert.ok(emailError('a@b'))
+  assert.ok(emailError('a'.repeat(110) + '@example.invalid'))
+  assert.ok(passwordError('password', 'password'))
+  assert.ok(passwordError('12345678', '12345678'))
+  assert.ok(passwordError('Welcome1', 'Welcome2'))
+  assert.equal(passwordError('Welcome1!', 'Welcome1!'), '')
+  assert.equal(nicknameError('🌱'.repeat(20)), '')
+  assert.ok(nicknameError('🌱'.repeat(21)))
+  assert.ok(nicknameError(' 同学'))
+})
+
+test('校园时间按东八区解析，跨日和截止边界一致', () => {
+  const now = Date.parse('2026-12-25T16:00:00Z')
+  assert.equal(timestamp('2026-12-26T00:00:00'), now)
+  assert.equal(timestamp('2026-12-26T00:00:00+08:00'), now)
+  assert.equal(relative('2026-12-25T23:20:00', now), '40 分钟前')
+  assert.equal(remaining('2026-12-26T00:00:01', now), '剩 1 分钟')
+  assert.equal(remaining('2026-12-26T00:00:00', now), '已截止')
+  assert.equal(clock('2026-12-26T00:00:00'), '2026-12-26 00:00')
+  assert.equal(remaining(undefined), '')
+})
+
+test('列表与任务详情共用地点及报酬格式', () => {
+  assert.equal(place({ campus: '鼓楼', location: '图书馆', deliveryLocation: '北门' }), '鼓楼 · 图书馆 → 北门')
+  assert.equal(place({ campus: '仙林' }), '仙林')
+  assert.equal(reward('ONLINE', 5.5), '¥5.5')
+  assert.equal(reward('OFFLINE', 0), '线下协商')
+  assert.equal(reward('FREE'), '无偿互助')
+})

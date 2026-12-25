@@ -1,4 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
-  <rect width="128" height="128" fill="#12594F"/>
-  <path d="M24 90V65Q64 14 104 65V90M22 73H106M48 74V90M80 74V90" fill="none" stroke="#F5FFEA" stroke-width="9" stroke-linecap="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96">
+  <title>映湖</title>
+  <defs>
+    <linearGradient id="dusk" x1=".24" y1="0" x2=".74" y2="1">
+      <stop stop-color="#943795"/><stop offset=".66" stop-color="#6C237F"/><stop offset="1" stop-color="#48165D"/>
+    </linearGradient>
+    <clipPath id="banks">
+      <path d="M48 2C71 2 82 2 89 13C94 20 94 30 94 48C94 71 94 82 83 89C76 94 66 94 48 94C25 94 14 94 7 83C2 76 2 66 2 48C2 25 2 14 13 7C20 2 30 2 48 2Z"/>
+    </clipPath>
+  </defs>
+  <g clip-path="url(#banks)">
+    <rect width="96" height="96" fill="url(#dusk)"/>
+    <circle cx="70" cy="21" r="9.25" fill="#FFCC61"/>
+    <path fill="#ECC1EA" d="M1 52.2C21.5 52.2 28 24 48 24C68 24 74.5 52.2 95 52.2V56C73.5 56 66 28.5 48 28.5C30 28.5 22.5 56 1 56Z"/>
+    <path fill="#FFFBF4" d="M1 60C23.5 60 31 33 48 33C65 33 72.5 60 95 60V67H65A17 17 0 0 0 31 67H1Z"/>
+    <path fill="#ECC1EA" d="M19 72.5H55Q57 72.5 57 74.5T55 76.5H27ZM40 80H67L59 83.5H40Q38.25 83.5 38.25 81.75T40 80Z"/>
+    <rect x="62" y="72.5" width="14" height="4" rx="2" fill="#FFCE6D"/>
+  </g>
 </svg>

@@ -159,6 +159,14 @@ export class Services {
     })
   }
 
+  counts(): Promise<Array<number | undefined>> {
+    return Promise.all([
+      this.tasks.pendingTaskCount().then(r => r.data.data),
+      this.chat.getUnreadSummary().then(r => r.data.data?.unreadCount),
+      this.notifications.unreadCount().then(r => r.data.data?.unreadCount)
+    ].map(request => request.catch(() => undefined)))
+  }
+
   async thread<T>(id: string): Promise<T> {
     const response = await this.http.get<Envelope<T>>('/api/agent/v1/threads/' + encodeURIComponent(id))
     return response.data.data
