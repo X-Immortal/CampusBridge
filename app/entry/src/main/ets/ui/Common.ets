@@ -228,21 +228,27 @@ export struct Photos {
   @Param limit: number = 9
 
   build() {
-    GridRow({ columns: 3, gutter: 7 }) {
-      ForEach(this.images.slice(0, this.limit), (path: string, i: number) => {
-        GridCol({ span: this.images.length === 1 ? 2 : 1 }) {
-          Stack() {
-            Image(apiOrigin + path).width('100%').aspectRatio(this.images.length === 1 ? 1.44 : 1)
-              .objectFit(ImageFit.Cover).backgroundColor(Ink.faint)
-            if (i === this.limit - 1 && this.images.length > this.limit) {
-              Text('+' + (this.images.length - this.limit)).fontSize(20).fontColor(Ink.paper)
-                .backgroundColor('#66000000').width('100%').height('100%').textAlign(TextAlign.Center)
-            }
-          }.borderRadius(10).clip(true).accessibilityText('查看第 ' + (i + 1) + ' 张图片')
-            .onClick(() => this.app.open(Page.Images, { images: this.images, index: i }))
-        }
-      }, (path: string) => path)
-    }.width('100%')
+    if (this.images.length === 1) {
+      Image(apiOrigin + this.images[0]).fitOriginalSize(true).objectFit(ImageFit.Contain)
+        .constraintSize({ maxWidth: '100%', minHeight: 80, maxHeight: 338 }).backgroundColor(Ink.faint)
+        .border({ radius: 10, width: 0.6, color: Ink.line }).clip(true)
+        .accessibilityText('查看图片').onClick(() => this.app.open(Page.Images, { images: this.images, index: 0 }))
+    } else {
+      GridRow({ columns: 3, gutter: 7 }) {
+        ForEach(this.images.slice(0, this.limit), (path: string, i: number) => {
+          GridCol() {
+            Stack() {
+              Image(apiOrigin + path).width('100%').aspectRatio(4 / 3).objectFit(ImageFit.Cover).backgroundColor(Ink.faint)
+              if (i === this.limit - 1 && this.images.length > this.limit) {
+                Text('+' + (this.images.length - this.limit)).fontSize(20).fontColor(Ink.paper)
+                  .backgroundColor('#66000000').width('100%').height('100%').textAlign(TextAlign.Center)
+              }
+            }.borderRadius(10).clip(true).accessibilityText('查看第 ' + (i + 1) + ' 张图片')
+              .onClick(() => this.app.open(Page.Images, { images: this.images, index: i }))
+          }
+        }, (path: string, i: number) => path + ':' + i)
+      }.width('100%')
+    }
   }
 }
 

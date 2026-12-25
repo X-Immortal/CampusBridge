@@ -53,10 +53,11 @@ export function relative(value?: string, now = Date.now()): string {
 export function remaining(value?: string, now = Date.now()): string {
   const minutes = Math.ceil((timestamp(value) - now) / 60000)
   if (!Number.isFinite(minutes)) return ''
-  if (minutes <= 0) return '已截止'
-  if (minutes < 60) return '剩 ' + minutes + ' 分钟'
-  if (minutes < 1440) return '剩 ' + Math.floor(minutes / 60) + ' 小时'
-  return '剩 ' + Math.floor(minutes / 1440) + ' 天'
+  if (minutes <= 0) return '招募已截止'
+  if (minutes < 60) return '招募还剩 ' + minutes + ' 分钟'
+  if (minutes < 1440) return '招募还剩 ' + Math.floor(minutes / 60) + ' 小时'
+  if (minutes < 11520) return '招募还剩 ' + Math.floor(minutes / 1440) + ' 天'
+  return clock(value).slice(5) + ' 招募截止'
 }
 
 export function localTime(instant: number): string {
@@ -65,4 +66,13 @@ export function localTime(instant: number): string {
 
 export function pickerTime(value: Date): string {
   return new Date(value.getTime() - value.getTimezoneOffset() * 60000).toISOString().slice(0, 16) + ':00'
+}
+
+export function moment(value?: string, now = Date.now()): string {
+  if (!value) return ''
+  const date = value.slice(0, 10)
+  const time = value.slice(11, 16)
+  if (date === localTime(now).slice(0, 10)) return '今天 ' + time
+  if (date === localTime(now + 86400000).slice(0, 10)) return '明天 ' + time
+  return date.slice(5).replace('-', '/') + ' ' + time
 }

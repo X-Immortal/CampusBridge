@@ -1,4 +1,4 @@
-import { Feed, Query } from '../../entry/src/main/ets/discovery/query'
+import { Feed, highlight, Query } from '../../entry/src/main/ets/discovery/query'
 import type { DiscoveryApi } from '../../entry/src/main/ets/business/api'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -23,8 +23,8 @@ test('校园时间按东八区解析，跨日和截止边界一致', () => {
   assert.equal(timestamp('2026-12-26T00:00:00'), now)
   assert.equal(timestamp('2026-12-26T00:00:00+08:00'), now)
   assert.equal(relative('2026-12-25T23:20:00', now), '40 分钟前')
-  assert.equal(remaining('2026-12-26T00:00:01', now), '剩 1 分钟')
-  assert.equal(remaining('2026-12-26T00:00:00', now), '已截止')
+  assert.equal(remaining('2026-12-26T00:00:01', now), '招募还剩 1 分钟')
+  assert.equal(remaining('2026-12-26T00:00:00', now), '招募已截止')
   assert.equal(clock('2026-12-26T00:00:00'), '2026-12-26 00:00')
   assert.equal(remaining(undefined), '')
 })
@@ -60,4 +60,12 @@ test('切换搜索范围时保留来源，任务筛选和帖子话题互斥', as
   assert.equal(posts.select(Feed.Tasks).tag, '')
   assert.equal(posts.select(Feed.People).following, false)
   assert.equal(filters.campus, '仙林')
+})
+
+test('搜索结果保留命中词大小写，并从靠近命中处的句子开始展示摘要', () => {
+  assert.deepEqual(highlight('学校'.repeat(19) + '。AI 或 ai', 'ai', true), [
+    { text: 'AI', hit: true }, { text: ' 或 ', hit: false }, { text: 'ai', hit: true }
+  ])
+  assert.equal(highlight('🌱'.repeat(35) + 'C++', 'C++', true)[0].text, '…' + '🌱'.repeat(15))
+  assert.deepEqual(highlight('音乐节', ''), [{ text: '音乐节', hit: false }])
 })

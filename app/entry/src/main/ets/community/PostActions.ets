@@ -42,14 +42,14 @@ export struct PostActions {
   }
 
   build() {
-    Row({ space: 14 }) {
-      Metric({ icon: $r('sys.symbol.message'), label: '评论', count: this.replies, action: this.discuss })
-      Metric({ icon: this.liked !== (this.likeChange !== 0) ? $r('sys.symbol.heart_fill') : $r('sys.symbol.heart'),
+    Row({ space: 2 }) {
+      Metric({ icon: this.liked !== (this.likeChange !== 0) ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'),
         label: '点赞', count: this.likes + this.likeChange, selected: this.liked !== (this.likeChange !== 0),
         action: () => this.toggle(true, this.liked !== (this.likeChange !== 0)) })
-      Metric({ icon: this.marked !== (this.markChange !== 0) ? $r('sys.symbol.bookmark_fill') : $r('sys.symbol.bookmark'),
+      Metric({ icon: this.marked !== (this.markChange !== 0) ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'),
         label: '收藏', count: this.marks + this.markChange, selected: this.marked !== (this.markChange !== 0),
         action: () => this.toggle(false, this.marked !== (this.markChange !== 0)) })
+      Metric({ icon: $r('sys.symbol.message'), label: '评论', count: this.replies, action: this.discuss })
     }
   }
 }
@@ -64,8 +64,8 @@ struct Metric {
 
   build() {
     Row({ space: 6 }) {
-      SymbolGlyph(this.icon).fontSize(17).fontColor([this.selected ? Ink.brand : Ink.muted])
+      SymbolGlyph(this.icon).fontSize(15).fontColor([this.selected ? Ink.brand : Ink.muted])
       Text(String(Math.max(0, this.count))).fontSize(13).fontColor(this.selected ? Ink.brand : Ink.muted)
-    }.height(37).constraintSize({ minWidth: 56 }).accessibilityText(this.label + ' ' + this.count).onClick(this.action)
+    }.height(34).constraintSize({ minWidth: 45 }).accessibilityText(this.label + ' ' + this.count).onClick(this.action)
   }
 }
