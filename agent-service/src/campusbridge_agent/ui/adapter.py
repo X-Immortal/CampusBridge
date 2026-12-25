@@ -6,6 +6,7 @@ from typing import Any
 from ag_ui.core import (
     BaseEvent,
     EventType,
+    ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
     RunFinishedEvent,
@@ -13,11 +14,12 @@ from ag_ui.core import (
     StateDeltaEvent,
     StateSnapshotEvent,
 )
+from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
 from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import StateSnapshot
+from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalView, graph_config, public_task
@@ -59,6 +61,12 @@ class CampusUiAgent(LangGraphAgent):
                 if self.internal_user_action:
                     message.response_metadata["internalUserAction"] = True
         return messages
+
+    def _build_command_from_agui_resume(
+        self, entries: list[ResumeEntry], *, open_interrupts: list[UiInterrupt] | None = None
+    ) -> Command[str]:
+        # Key even empty replies by ID so LangGraph can target the interrupted task.
+        return Command(resume={entry.interrupt_id: entry.payload for entry in entries})
 
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)

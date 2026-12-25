@@ -71,34 +71,37 @@ def restore_selection(raw: Interrupt, context: AgentRuntimeContext) -> AgentRunt
     return context.select(ViewedRecords.model_validate(raw.value["selection"]))
 
 
+def question_reply(entry: ResumeEntry, context: AgentRuntimeContext) -> ResumeEntry:
+    payload = None if entry.status == "cancelled" else entry.payload
+    encoded = json.dumps(payload, ensure_ascii=False)
+    if len(encoded) > 8_000:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单回复过长")
+    return entry.model_copy(
+        update={
+            "status": "resolved",
+            "payload": json.loads(strip_credentials(encoded, context.bearer_token)),
+        }
+    )
+
+
 async def prepare_resume(
     approvals: ApprovalResolver,
     resume: list[ResumeEntry],
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
 ) -> tuple[list[ResumeEntry], AgentRuntimeContext, JsonObject | None]:
-    if len(resume) != 1:
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次恢复只接受一条中断回复")
+    pending = {item.id: item for item in snapshot.interrupts}
     entry = resume[0]
-    raw = next((item for item in snapshot.interrupts if item.id == entry.interrupt_id), None)
-    if raw and is_question(raw, snapshot):
+    raw = pending.get(entry.interrupt_id)
+    if raw and all(is_question(item, snapshot) for item in snapshot.interrupts):
+        ids = {item.interrupt_id for item in resume}
+        if len(ids) != len(resume) or not ids <= pending.keys():
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单中断编号重复或无效")
         context = restore_selection(raw, context)
-        payload = None if entry.status == "cancelled" else entry.payload
-        encoded = json.dumps(payload, ensure_ascii=False)
-        if len(encoded) > 8_000:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单回复过长")
-        return (
-            [
-                entry.model_copy(
-                    update={
-                        "status": "resolved",
-                        "payload": json.loads(strip_credentials(encoded, context.bearer_token)),
-                    }
-                )
-            ],
-            context,
-            None,
-        )
+        return [question_reply(item, context) for item in resume], context, None
+
+    if len(resume) != 1:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     try:
         answer = ApprovalReply.model_validate(entry.payload)
     except ValidationError as exc:
@@ -108,7 +111,7 @@ async def prepare_resume(
     if replay is not None:
         return [], context, replay
     resolved = entry.model_copy(
-        update={"status": "resolved", "payload": {"decisions": [{"type": decision}]}}
+        update={"status": "resolved", "payload": {"decisions": [{"type": decision.value}]}}
     )
     return [resolved], context, None
 

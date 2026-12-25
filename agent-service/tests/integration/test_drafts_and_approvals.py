@@ -155,12 +155,15 @@ async def test_cancel_and_prefill_creates_new_draft_only_after_approval(agent):
     assert not {"deadline", "deliveryDeadline", "routeHint"} & stub.drafts[100].keys()
 
 
-async def test_reject_approval_produces_no_write(agent):
+async def test_reject_approval_produces_no_write(agent, caplog):
     client, model, stub = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("cancel_task", {"task_id": 69}))
     _, events = await run(client, thread, "取消任务")
+    blocked, _ = await run(client, thread, resume=approval(events) * 2)
+    assert blocked.status_code == 400
     _, completed = await run(client, thread, resume=approval(events, decision="reject"))
+    assert "Blocked deserialization" not in caplog.text
     assert completed[-1]["outcome"]["type"] == "success", completed
     assert stub.task["status"] == "OPEN"
     state = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
