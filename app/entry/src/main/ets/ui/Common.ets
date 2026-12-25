@@ -56,13 +56,13 @@ export struct Header {
   @Param icon: Resource | undefined = undefined
   @Param busy: boolean = false
   @Event action: () => void = () => {}
-  @Event back?: () => void
+  @Event back: () => void = () => { this.app?.back() }
 
   build() {
     Row() {
       if (this.app) {
         IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回',
-          action: () => { if (this.back) this.back(); else this.app?.back() } })
+          action: this.back })
       }
       Text(this.title).fontColor(Ink.text).fontSize(this.app ? 18 : 23).fontWeight(FontWeight.Bold)
         .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
