@@ -4,7 +4,9 @@ import { category, reward } from '../business/format'
 import { Avatar, Chip, IconButton, Ink, MenuRow, Notice, Sections, SectionTitle } from '../ui/Common'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { Result, Rows, Tail } from '../ui/Rows'
-import { Feed, Query } from './query'
+import { Feed, highlight, Match, Query } from './query'
+import { SuggestionsView } from './SuggestionsView'
+import { exactPerson } from './suggestions'
 import { Filters } from './Filters'
 import { Follow } from '../account/Follow'
 import { updateReaction } from '../community/posts'
@@ -133,11 +135,13 @@ export struct Discovery {
   @Builder
   panelContents() {
     if (this.panel === DiscoveryPanel.Filters) {
-      Filters({ query: this.query, apply: (query: Query) => this.change(query) })
+      Filters({ query: this.query, showSort: this.search, apply: (query: Query) => this.change(query) })
     } else if (this.panel === DiscoveryPanel.Topics) {
       Column({ space: 12 }) {
         SectionTitle({ title: '推荐话题', more: this.query.tag ? '清除话题' : '', action: () => this.tag('') })
         this.topicsList()
+        SuggestionsView({ app: this.app, query: this.query, exclude: this.rows.items.slice(0, 3),
+          beforeOpen: () => { this.sheet = false }, allTasks: () => this.switchTo(Feed.Tasks) })
       }.padding({ left: 20, right: 20, top: 12, bottom: 30 })
     } else {
       Column() {
@@ -166,7 +170,13 @@ export struct Discovery {
         IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回', action: () => this.app.back() })
         Search({ value: this.input, placeholder: '搜索任务、帖子和同学' })
           .height(39).layoutWeight(1).defaultFocus(!this.route.text && !this.query.tag).backgroundColor(Ink.faint)
-          .onChange((v: string) => { this.input = v; if (!v) this.keyword = '' })
+          .onChange((v: string) => {
+            this.input = v
+            if (!v && this.keyword) {
+              this.keyword = ''
+              if (this.query.tag) this.load(true)
+            }
+          })
           .onSubmit(() => this.submit())
         Button('搜索').fontSize(15).backgroundColor(Color.Transparent).fontColor(Ink.brand)
           .onClick(() => this.submit())
@@ -193,8 +203,27 @@ export struct Discovery {
   @Builder
   tabs() {
     if (this.search) {
-      Sections({ labels: ['综合', '任务', '帖子', '同学'], selected: this.query.section,
-        change: (i: number) => this.switchTo(i) })
+      Row({ space: 5 }) {
+        Sections({ labels: this.app.userId ? ['综合', '任务', '帖子', '同学'] : ['综合', '任务', '帖子'], selected: this.query.section,
+          change: (i: number) => this.switchTo(i) }).layoutWeight(1)
+        if (this.query.section !== Feed.People) {
+          Row({ space: 2 }) {
+            if (this.app.userId) {
+              Text('只看关注').fontSize(12).fontColor(Ink.secondary).onClick(() => this.following(!this.query.following))
+              Toggle({ type: ToggleType.Switch, isOn: this.query.following }).width(38).height(24).selectedColor(Ink.brand)
+                .accessibilityText('只看关注').onChange((checked: boolean) => this.following(checked))
+            }
+            if (this.query.section === Feed.Tasks || this.query.section === Feed.Posts) {
+              IconButton({ icon: $r('sys.symbol.slider_horizontal_2'), diameter: 18,
+                tint: this.query.filtered || this.query.latest ? Ink.brand : Ink.secondary,
+                label: this.query.section === Feed.Tasks ? '筛选任务' : '话题',
+                action: () => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics) })
+            }
+          }.width(145).justifyContent(FlexAlign.End)
+        } else {
+          Blank().width(145)
+        }
+      }.width('100%').padding({ left: 4, right: 10 })
       Divider().color(Ink.line).strokeWidth(0.6)
     } else {
       Row({ space: 5 }) {
@@ -219,6 +248,13 @@ export struct Discovery {
     this.change(base.section === i ? base : base.select(i))
   }
 
+  private following(active: boolean): void {
+    if (active === this.query.following) return
+    const next = new Query(this.query)
+    next.following = active
+    this.change(next)
+  }
+
   private order(latest: boolean): void {
     if (latest === this.query.latest) return
     const next = new Query(this.query)
@@ -228,16 +264,11 @@ export struct Discovery {
 
   @Builder
   filterBar() {
-    if (this.query.section !== Feed.People && (!this.search || this.keyword || this.query.scoped)) {
+    if (!this.search) {
       Row({ space: 6 }) {
         if (this.app.userId) {
           ForEach(['全站', '关注的人'], (label: string, i: number) => {
-            Chip({ label: label, active: this.query.following === (i === 1), action: () => {
-              if (this.query.following === (i === 1)) return
-              const next = new Query(this.query)
-              next.following = i === 1
-              this.change(next)
-            } })
+            Chip({ label: label, active: this.query.following === (i === 1), action: () => this.following(i === 1) })
           })
         }
         Blank()
@@ -256,42 +287,54 @@ export struct Discovery {
           .onClick(() => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics))
       }.width('100%').height(49).padding({ left: 14, right: 14 })
     }
-    if (this.query.campus || this.query.reward || this.query.category || this.query.tag) {
-      Scroll() {
-        Row({ space: 7 }) {
-          if (this.query.tag) {
-            Chip({ label: '#' + this.query.tag, active: true, close: true, action: () => this.tag('') })
+    if (this.query.filtered || (this.search && this.query.scoped && this.query.section !== Feed.People)) {
+      Row({ space: 7 }) {
+        Scroll() {
+          Row({ space: 7 }) {
+            if (this.search && this.query.section === Feed.Tasks && this.query.latest) {
+              Chip({ label: '最新发布', active: true, close: true, action: () => this.order(false) })
+            }
+            if (this.query.tag) {
+              Chip({ label: '#' + this.query.tag, active: true, close: true, action: () => this.tag('') })
+            }
+            if (this.query.campus) {
+              Chip({ label: this.query.campus, active: true, close: true, action: () => {
+                const next = new Query(this.query)
+                next.campus = ''
+                this.change(next)
+              } })
+            }
+            if (this.query.category) {
+              Chip({ label: category(this.query.category), active: true, close: true, action: () => {
+                const next = new Query(this.query)
+                next.category = ''
+                this.change(next)
+              } })
+            }
+            if (this.query.reward) {
+              Chip({ label: reward(this.query.reward), active: true, close: true, action: () => {
+                const next = new Query(this.query)
+                next.reward = ''
+                this.change(next)
+              } })
+            }
+            if (!this.rows.busy && !this.rows.error && (!this.search || this.keyword || this.query.tag)) {
+              Text('共 ' + this.rows.total + ' 条').fontSize(13).fontColor(Ink.muted)
+            }
+            if (this.search && !this.keyword && !this.query.tag && !this.query.campus && !this.query.category &&
+              !this.query.reward && !this.query.latest) {
+              Text(this.query.section === Feed.Tasks ? '在任务中搜索' : this.query.section === Feed.Posts ?
+                '在帖子中搜索' : '在关注的同学中搜索').fontSize(13).fontColor(Ink.muted)
+            }
           }
-          if (this.query.campus) {
-            Chip({ label: this.query.campus, active: true, close: true, action: () => {
-              const next = new Query(this.query)
-              next.campus = ''
-              this.change(next)
-            } })
-          }
-          if (this.query.category) {
-            Chip({ label: category(this.query.category), active: true, close: true, action: () => {
-              const next = new Query(this.query)
-              next.category = ''
-              this.change(next)
-            } })
-          }
-          if (this.query.reward) {
-            Chip({ label: reward(this.query.reward), active: true, close: true, action: () => {
-              const next = new Query(this.query)
-              next.reward = ''
-              this.change(next)
-            } })
-          }
-          if (!this.rows.busy && (!this.search || this.keyword)) {
-            Text(this.rows.total + ' 条').fontSize(13).fontColor(Ink.muted)
-          }
+        }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.Start).layoutWeight(1)
+        if (this.search) {
+          Text('切换到全站搜索').fontSize(13).fontColor(Ink.brand).height(42).onClick(() => this.change(new Query()))
+        } else {
+          Text('重置筛选').fontSize(13).fontColor(Ink.brand).height(42)
+            .onClick(() => this.change(this.query.clearFilters()))
         }
-      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.Start)
-        .width('100%').height(44).padding({ left: 14, right: 14 })
-    }
-    if (this.search && this.query.scoped) {
-      Text('切换到全站搜索').fontSize(14).fontColor(Ink.brand).height(38).onClick(() => this.change(new Query()))
+      }.width('100%').height(44).padding({ left: 14, right: 14 })
     }
   }
 
@@ -299,25 +342,45 @@ export struct Discovery {
     return this.search && !!this.app.userId && !!this.keyword && !this.query.scoped
   }
 
+  private matchedUser(): number {
+    if (!this.preview() || this.rows.busy || this.rows.error || this.rows.items.length) return 0
+    return exactPerson(this.people.items, this.people.total, this.keyword)
+  }
+
   @Builder
   person(user: UserSearchView) {
-    Row({ space: 12 }) {
-      Avatar({ name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
-      Column({ space: 5 }) {
-        Row({ space: 7 }) {
-          Text(user.nickname).fontSize(15).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+    Column({ space: 4 }) {
+      Row({ space: 11 }) {
+        Avatar({ name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
+        Row({ space: 6 }) {
+          Text() {
+            ForEach(highlight(user.nickname || '同学', this.keyword), (part: Match) => {
+              Span(part.text).fontColor(part.hit ? Ink.brand : Ink.text)
+            })
+          }.fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
             .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
           if (user.verified) {
             Text('已实名').fontSize(12).fontColor(Ink.brand)
           }
+        }.layoutWeight(1)
+        if (user.userId && user.userId !== this.app.userId) {
+          Row({ space: 3 }) {
+            Follow({ app: this.app, userId: user.userId, followed: user.followedByCurrentUser ?? false })
+            IconButton({ icon: $r('sys.symbol.message'), label: '私信', diameter: 20, tint: Ink.secondary,
+              action: () => this.app.open(Page.Conversation, { id: user.userId, text: user.nickname }) })
+          }
         }
-        if (user.bio || user.college || user.campus) {
-          Text(user.bio || [user.campus, user.college].filter(Boolean).join(' · ')).fontColor(Ink.muted).fontSize(14)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-        }
-      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      Follow({ app: this.app, userId: user.userId ?? 0, followed: user.followedByCurrentUser ?? false })
-    }.padding({ top: 12, bottom: 12, left: 16, right: 16 }).width('100%')
+      }.width('100%')
+      if (user.college || user.campus) {
+        Text([user.campus ? user.campus + '校区' : '', user.college].filter(Boolean).join(' · '))
+          .fontColor(Ink.muted).fontSize(13).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+          .padding({ left: 53 })
+      }
+      if (user.bio) {
+        Text(user.bio).fontColor(Ink.secondary).fontSize(14).maxLines(2)
+          .textOverflow({ overflow: TextOverflow.Ellipsis }).padding({ left: 53 })
+      }
+    }.padding({ top: 12, bottom: 12, left: 16, right: 16 }).width('100%').alignItems(HorizontalAlign.Start)
       .onClick(() => this.app.open(Page.Profile, { id: user.userId }))
   }
 
@@ -327,6 +390,9 @@ export struct Discovery {
       ForEach(this.people.items.slice(0, this.expanded ? 5 : 2), (user: UserSearchView) => {
         this.person(user)
       }, (user: UserSearchView) => this.people.revision + ':' + user.userId)
+      if (this.matchedUser()) {
+        SuggestionsView({ app: this.app, userId: this.matchedUser() }).padding({ left: 16, right: 16, bottom: 6 })
+      }
       if (this.people.items.length > 2) {
         Row({ space: 16 }) {
           Text(this.expanded ? '收起' : '再看 ' + (this.people.items.length - 2) + ' 位同学')
@@ -347,7 +413,8 @@ export struct Discovery {
         action: () => this.app.open(Page.Auth) })
     } else if (this.people.items.length === 0) {
       Notice({ title: this.people.error || '没有找到相关同学', busy: this.people.busy,
-        label: this.people.error ? '重新加载' : '', action: () => this.load(true) })
+        label: this.people.error ? '重新加载' : '查看相关内容',
+        action: () => { if (this.people.error) this.load(true); else this.switchTo(Feed.All) } }).layoutWeight(1)
     } else {
       List() {
         ForEach(this.people.items, (user: UserSearchView) => {
@@ -367,8 +434,10 @@ export struct Discovery {
   contents() {
     if (!this.rows.items.length && !(this.preview() && this.people.items.length)) {
       Notice({ title: this.rows.error || (this.query.following ? '关注的同学还没有发布相关内容' : '没有符合条件的内容'),
-        busy: this.rows.busy, label: this.rows.error ? '重新加载' : this.query.scoped ? '清除筛选' : '刷新',
-        action: () => { if (this.rows.error) this.load(true); else this.change(new Query()) } })
+        busy: this.rows.busy || (this.preview() && this.people.busy),
+        label: this.rows.error ? '重新加载' : this.query.filtered ? '清除筛选' : '刷新',
+        action: () => { if (this.rows.error || !this.query.filtered) this.load(true); else this.change(this.query.clearFilters()) } })
+        .layoutWeight(1)
     } else {
       Refresh({ refreshing: $$this.rows.refreshing }) {
         List({ scroller: this.scroller }) {
@@ -391,9 +460,11 @@ export struct Discovery {
                 selectTag: (tag: string) => this.tag(tag) })
             }
           }, (item: ContentItemView, i: number) => this.rows.revision + ':' + item.itemType + ':' + item.sourceId + ':' + i)
-          ListItem() {
-            Tail({ busy: this.rows.busy, more: this.rows.items.length < this.rows.total,
-              error: this.rows.error, next: () => this.load(false) })
+          if (this.rows.items.length || this.rows.error || this.rows.busy) {
+            ListItem() {
+              Tail({ busy: this.rows.busy, more: this.rows.items.length < this.rows.total,
+                error: this.rows.error, next: () => this.load(this.rows.items.length === 0) })
+            }
           }
         }.width('100%').height('100%').cachedCount(3).onReachEnd(() => this.load(false))
           .divider({ strokeWidth: 0.6, color: Ink.line, startMargin: 17, endMargin: 17 })
@@ -407,19 +478,28 @@ export struct Discovery {
       this.tabs()
       this.filterBar()
       if (this.search && !this.keyword && !this.query.tag) {
-        Column({ space: 12 }) {
-          if (this.app.recentSearches.length > 0) {
-            SectionTitle({ title: '最近搜索', more: '清空', action: () => { this.app.recentSearches = [] } })
-            ChoiceGroup({ title: '', options: this.app.recentSearches, selected: -1, choose: (i: number) => {
-              this.input = this.app.recentSearches[i]
-              this.submit()
-            } })
-          }
-          if (this.query.section !== Feed.People) {
-            SectionTitle({ title: '推荐话题' })
-            this.topicsList()
-          }
-        }.padding(18)
+        Scroll() {
+          Column({ space: 12 }) {
+            if (this.app.recentSearches.length > 0) {
+              SectionTitle({ title: '最近搜索', more: '清空', action: () => { this.app.recentSearches = [] } })
+              ChoiceGroup({ title: '', options: this.app.recentSearches, selected: -1, choose: (i: number) => {
+                this.input = this.app.recentSearches[i]
+                this.submit()
+              } })
+            }
+            if (this.query.section === Feed.All || this.query.section === Feed.Posts) {
+              SectionTitle({ title: '推荐话题' })
+              this.topicsList()
+            }
+            if (this.query.section !== Feed.People) {
+              SuggestionsView({ app: this.app, query: this.query, beforeOpen: () => {
+                this.getUIContext().getFocusController().clearFocus()
+              } })
+            } else if (!this.app.recentSearches.length) {
+              Text('输入昵称查找同学').fontSize(15).fontColor(Ink.muted).margin({ top: 30 })
+            }
+          }.width('100%').padding(18)
+        }.layoutWeight(1).align(Alignment.Top)
       } else if (this.query.section === Feed.People) {
         this.peopleList()
       } else {

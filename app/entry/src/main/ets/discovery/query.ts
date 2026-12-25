@@ -27,7 +27,18 @@ export class Query {
     return this.section !== Feed.All || this.following
   }
 
-  async fetch(api: DiscoveryApi, keyword: string, page: number) {
+  get filtered(): boolean {
+    return !!(this.following || this.tag || this.campus || this.category || this.reward)
+  }
+
+  clearFilters(): Query {
+    const next = this.select(this.section)
+    next.following = false
+    next.latest = this.latest
+    return next
+  }
+
+  async fetch(api: DiscoveryApi, keyword: string, page: number, size = 15) {
     const task = this.section === Feed.Tasks
     const post = this.section === Feed.Posts
     const types: ('TASK' | 'POST')[] | undefined = task ? ['TASK'] : post ? ['POST'] : undefined
@@ -36,7 +47,7 @@ export class Query {
       task ? categories.find(x => x === this.category) : undefined,
       task ? campuses.find(x => x === this.campus) : undefined,
       task ? rewardTypes.find(x => x === this.reward) : undefined,
-      task && !this.latest ? 'DEADLINE' : 'CREATED_AT', page, 15)
+      task && !this.latest ? 'DEADLINE' : 'CREATED_AT', page, size)
     return result.data.data
   }
 }
