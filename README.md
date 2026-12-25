@@ -9,7 +9,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
 - **2.0 Agent 服务（`agent-service/`）**：Python 3.13、FastAPI、LangGraph、PostgreSQL（pgvector），基于 AG-UI 1.0 SSE 与 A2UI v0.9 提供对话式任务协助、长期记忆与行为评测。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
-- **鸿蒙客户端**：架构与技术选型已冻结于 [鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)，将在 PoC 验证后重建。
+- **鸿蒙客户端（`app/`）**：ArkTS、ArkUI 和 State Management V2，使用 FluidMarkdown 与 AGenUI 展示助手回复和交互卡片。
 
 ## 仓库结构
 
@@ -18,6 +18,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 | `core-service/` | Spring Boot 1.0 业务服务，源码根包为 `com.campusbridge`，按业务模块组织 |
 | `agent-service/` | Python 2.0 Agent 服务、领域技能及单元/集成/行为评测 |
 | `frontend/` | Vue 3 + Vite Web 客户端 |
+| `app/` | HarmonyOS 原生客户端与接口代码生成工具 |
 | `deploy/` | 演示数据脚本及 Docker Compose（`dev` / `test` / `prod` / `database`）配置 |
 | `docs/` | 1.0 核心文档、2.0 Agent 与鸿蒙架构文档、工程评审、课程材料和历史归档 |
 | `evidence/` | 课程阶段联调与答辩留存证据 |
@@ -38,7 +39,9 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 
 [OpenAPI](docs/openapi.yaml) 与 [Flyway 迁移脚本](core-service/src/main/resources/db/migration/) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
-2.0 需求与架构见 [2.0 需求规格](docs/agent/srs.md)、[2.0 总体架构](docs/agent/architecture.md) 与 [鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
+2.0 业务场景与系统分工见 [2.0 需求规格](docs/agent/srs.md)和 [2.0 总体架构](docs/agent/architecture.md)。鸿蒙端页面与交互见[鸿蒙客户端产品设计](docs/agent/harmonyos-product-design.md)，实现方案见[鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。
+
+M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
 ## Docker 环境
 

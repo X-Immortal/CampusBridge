@@ -11,14 +11,15 @@
 | [开发与运行](core/development.md) | 配置、启动、数据库迁移及验证命令 |
 | [待决事项](core/open-questions.md) | 密钥轮换、材料留存、词库维护、草稿管理与扩容运维 |
 
-## 2.0 Agent 需求与总体架构
+## 2.0 Agent 与鸿蒙客户端
 
 2.0 围绕独立 Python Agent Service 与生成式客户端交互建设，在 1.0 确定性业务契约之上演进。
 
-| Agent 核心文档 | 内容 |
+| 2.0 核心文档 | 内容 |
 | --- | --- |
 | [2.0 需求规格](agent/srs.md) | 2.0 产品定位、校园互助场景、Agent 核心能力、生成式 UI 与安全边界 |
 | [2.0 总体架构](agent/architecture.md) | 双后端拓扑、三端边界、核心选型、跨端核心契约、单向分层与 ADR |
+| [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 手机主导航、业务页面布局、校园助手与业务页面的衔接、共享组件和宽窄屏适配 |
 | [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、`HarmonyAgent` 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
 | [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对、鸿蒙端第三方库兼容性验证项及非首阶段演进边界 |
 
