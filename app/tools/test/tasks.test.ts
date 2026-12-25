@@ -49,8 +49,21 @@ test('正式发布校验余额、报酬和时间边界，重发清空原期限',
 test('待办条目区分答复、交付、补交、验收和选人截止时间', () => {
   const actions = ['RESPOND', 'SUBMIT', 'RESUBMIT', 'CONFIRM', 'SELECT_PROVIDER'] as const
   assert.deepEqual(actions.map(nextAction => todo({ nextAction, dueAt: input.deadline }).time.split(' ').at(-1)),
-    ['前答复', '前交付', '前补交', '自动验收', '前选人'])
+    ['前答复', '前交付', '前补交', '自动验收', '停止招募'])
   assert.equal(todo({ nextAction: 'SELECT_PROVIDER', candidateCount: 2 }).context, '2 人待选')
   assert.equal(sortLabels(Board.Applications)[0], '最新申请')
   assert.ok(statusLabels(Board.Published).includes('待验收'))
+})
+
+test('任务列表按状态同时保留提交或交付时间及当前操作期限', () => {
+  const deliveryDeadline = '2026-12-26T01:00:00'
+  const dueAt = '2026-12-27T02:00:00'
+  const confirming = todo({ nextAction: 'CONFIRM', submittedAt: deliveryDeadline, dueAt, proofId: 12 }, now)
+  assert.equal(confirming.note, '今天 01:00 提交')
+  assert.equal(confirming.time, '明天 02:00 自动验收')
+  assert.equal(confirming.proofId, 12)
+  const reply = todo({ nextAction: 'RESPOND', deliveryDeadline, dueAt }, now)
+  assert.equal(reply.note, '今天 01:00 前交付')
+  assert.equal(reply.time, '明天 02:00 前答复')
+  assert.equal(todo({ nextAction: 'RESUBMIT', deliveryDeadline, dueAt: deliveryDeadline }, now).note, '上次提交已退回')
 })

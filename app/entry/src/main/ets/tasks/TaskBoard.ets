@@ -70,13 +70,13 @@ export struct TaskBoard {
   private read(row: TaskRecord): void {
     if (row.unavailable) toast(this.getUIContext(), '任务已不可见')
     else if (this.board === Board.Drafts) this.app.open(Page.TaskEdit, { id: row.id, text: 'draft' })
-    else this.app.open(Page.Task, { id: row.id })
+    else this.app.open(Page.Task, { id: row.id, text: '我的任务', proofId: row.proofId })
   }
 
   @Builder
   filters() {
     Column({ space: 8 }) {
-      Search({ value: this.keyword, placeholder: this.board === Board.Drafts ? '搜索草稿' : '搜索当前记录' })
+      Search({ value: this.keyword, placeholder: this.board === Board.Drafts ? '搜索草稿' : '搜索任务' })
         .height(40).fontColor(Ink.text).backgroundColor(Ink.faint)
         .onChange((value: string) => {
           this.keyword = value
@@ -115,28 +115,55 @@ export struct TaskBoard {
 
   @Builder
   record(row: TaskRecord) {
-    Column({ space: 8 }) {
-      Row() {
-        Text(row.status).fontColor(Ink.brand).fontSize(14).fontWeight(FontWeight.Medium)
-        Blank()
-        Text(row.reward).fontColor(Ink.gold).fontSize(16).fontWeight(FontWeight.Bold)
-      }.width('100%')
-      Text(row.title).fontWeight(FontWeight.Bold).fontSize(18).fontColor(Ink.text)
-        .maxLines(2).lineHeight(24).textOverflow({ overflow: TextOverflow.Ellipsis })
-      if (row.context) {
-        Text(row.context).fontColor(Ink.muted).fontSize(14).lineHeight(21).maxLines(2)
-          .textOverflow({ overflow: TextOverflow.Ellipsis })
-      }
-      Row() {
-        Text(row.time).fontColor(this.board === Board.Pending ? Ink.gold : Ink.muted).fontSize(13).layoutWeight(1)
+    Column({ space: 6 }) {
+      Row({ space: 8 }) {
+        Text(row.title).fontWeight(FontWeight.Bold).fontSize(16).fontColor(Ink.text)
+          .maxLines(2).lineHeight(24).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         if (this.board === Board.Drafts) {
-          IconButton({ icon: $r('sys.symbol.trash'), label: '删除草稿', diameter: 18, tint: Ink.muted,
-            action: () => this.remove(row) })
-        } else if (!row.unavailable) {
-          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([Ink.muted])
+          IconButton({ icon: $r('sys.symbol.trash'), label: '删除草稿', diameter: 17, tint: Ink.muted,
+            action: () => this.remove(row) }).height(25)
         }
       }.width('100%')
-    }.width('100%').alignItems(HorizontalAlign.Start).padding(17).onClick(() => this.read(row))
+      if (this.board === Board.Drafts) {
+        if (row.note) {
+          Text(row.note).fontColor(Ink.secondary).fontSize(14).lineHeight(21)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        Row({ space: 10 }) {
+          Text(row.context).fontSize(13).fontColor(Ink.secondary)
+          Text(row.time).fontSize(13).fontColor(Ink.muted).layoutWeight(1).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+          Text('继续编辑').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
+        }.width('100%').height(24)
+      } else {
+        Row({ space: 9 }) {
+          if (row.context) {
+            Text(row.context).fontSize(14).fontColor(Ink.secondary).maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+          }
+          if (row.reward && row.context) {
+            Divider().vertical(true).height(13).color(Ink.line)
+          }
+          if (row.reward) {
+            Text(row.reward).fontColor(Ink.secondary).fontSize(14)
+          }
+        }.width('100%').constraintSize({ minHeight: 19 })
+        if (row.note) {
+          Text(row.note).fontSize(14).fontColor(row.note.startsWith('上次') || row.note.startsWith('已过') ?
+            Ink.gold : Ink.secondary).lineHeight(21).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        }
+        Row({ space: 6 }) {
+          SymbolGlyph(row.status === '已完成' ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.clock'))
+            .fontSize(14).fontColor([this.board === Board.Pending ? Ink.brand :
+              row.status === '已完成' ? Ink.green : Ink.muted])
+          Text(row.status).fontWeight(FontWeight.Medium).fontColor(this.board === Board.Pending ? Ink.brand :
+            row.status === '已完成' ? Ink.green : Ink.secondary).fontSize(14)
+          Text(row.time).fontColor(row.due ? Ink.gold : Ink.muted).fontSize(13)
+            .layoutWeight(1).textAlign(TextAlign.End)
+        }.width('100%').margin({ top: 8 })
+      }
+    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 15, bottom: 16, left: 17, right: 17 })
+      .onClick(() => this.read(row))
   }
 
   @Builder
@@ -168,10 +195,10 @@ export struct TaskBoard {
 
   build() {
     Column() {
-      Header({ title: this.drafts ? '草稿箱' : '任务', app: this.drafts ? this.app : undefined, label: '发任务',
+      Header({ title: this.drafts ? '草稿箱' : '我的任务', app: this.drafts ? this.app : undefined, label: '发任务',
         icon: $r('sys.symbol.square_and_pencil'), action: () => this.app.verified(() => this.app.open(Page.TaskEdit)) })
       if (!this.drafts) {
-        Sections({ labels: ['待我处理', '我发布的', '我参与的', '草稿箱'],
+        Sections({ labels: ['待我处理' + (this.app.tasks ? ' ' + this.app.tasks : ''), '我发布的', '我参与的', '草稿箱'],
           selected: this.board === Board.Applications ? Board.Accepted : this.board,
           change: (i: number) => this.switchTo(i) })
         Divider().color(Ink.line)

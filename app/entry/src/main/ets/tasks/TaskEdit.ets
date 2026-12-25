@@ -23,6 +23,8 @@ export struct TaskEdit {
   @Local busy: boolean = false
   @Local failure: string = ''
   @Local error: string = ''
+  @Local showHint: boolean = false
+  @Local showExtra: boolean = false
   @Local checking: boolean = false
   private baseline: string = ''
   private scroller: Scroller = new Scroller()
@@ -69,6 +71,8 @@ export struct TaskEdit {
           this.original = task
         }
         this.form = fromTask(task, !this.original)
+        this.showHint = !!this.form.routeHint
+        this.showExtra = !!this.form.rewardDescription
       }
       this.baseline = JSON.stringify(draft(this.form))
       this.conflict = false
@@ -91,6 +95,8 @@ export struct TaskEdit {
   private useDraft(value: TaskDraftView): void {
     this.saved = value
     this.form = fromTask(value)
+    this.showHint = !!this.form.routeHint
+    this.showExtra = !!this.form.rewardDescription
     this.baseline = JSON.stringify(draft(this.form))
     this.conflict = false
     this.latest = undefined
@@ -204,7 +210,7 @@ export struct TaskEdit {
         Paragraph({ title: '报酬说明', body: this.form.rewardDescription })
         Paragraph({ title: '任务说明', body: this.form.description })
         Paragraph({ title: this.form.requiresProof ? '验收要求 · 建议附图' : '验收要求', body: this.form.completionStandard })
-        Paragraph({ title: '私密交付提示', body: this.form.routeHint })
+        Paragraph({ title: '给接单人的备注', body: this.form.routeHint })
         Row({ space: 10 }) {
           Action({ label: '继续编辑', secondary: true, disabled: this.busy,
             action: () => { this.checking = false } }).layoutWeight(1)
@@ -264,18 +270,35 @@ export struct TaskEdit {
         .onChange((value: boolean) => this.change({ requiresProof: value }))
     }.width('100%')
     Divider().color(Ink.line)
-    ChoiceGroup({ title: '校区', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
+    ChoiceGroup({ title: '公开地点', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
       choose: (i: number) => this.change({ campus: campuses[i] }) })
-    Field({ label: '地点', value: this.form.location, placeholder: '公开地点',
+    Field({ label: this.form.category === 'ERRAND' ? '取件地点' : '任务地点', value: this.form.location,
       update: (v: string) => this.change({ location: v }) })
     Field({ label: '交付地点（选填）', value: this.form.deliveryLocation,
       update: (v: string) => this.change({ deliveryLocation: v }) })
-    Field({ label: '私密交付提示（选填）', value: this.form.routeHint, placeholder: '仅接单后对双方可见',
-      limit: 300, update: (v: string) => this.change({ routeHint: v }) })
+    Row({ space: 6 }) {
+      SymbolGlyph($r('sys.symbol.lock')).fontColor([Ink.brand]).fontSize(15)
+      Text(this.showHint || this.form.routeHint ? '给接单人的备注' : '添加备注').fontSize(14).fontColor(Ink.brand)
+      SymbolGlyph(this.showHint ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+        .fontSize(12).fontColor([Ink.brand])
+      Text('接单后可见，可留联系方式').fontSize(13).fontColor(Ink.muted).layoutWeight(1).textAlign(TextAlign.End)
+    }.width('100%').constraintSize({ minHeight: 36 }).onClick(() => { this.showHint = !this.showHint })
+    if (this.showHint) {
+      Field({ value: this.form.routeHint, multiline: true, limit: 300, update: (v: string) => this.change({ routeHint: v }) })
+    }
     Divider().color(Ink.line)
-    ChoiceGroup({ title: '接单方式', options: ['直接接单', '需申请'],
+    ChoiceGroup({ title: '接单方式', options: ['直接接单', '由我选人'],
       selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
       choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
+    if (this.form.matchingMode) {
+      Text(this.form.matchingMode === 'APPLICATION' ? '选定一位申请人后任务才开始。' : '谁先接单就由谁完成。')
+        .width('100%').fontSize(13).fontColor(Ink.muted)
+    }
+    Row() {
+      Text('招募与交付').fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+      Blank()
+      Text('北京时间').fontSize(13).fontColor(Ink.muted)
+    }.width('100%')
     Column({ space: 6 }) {
       DateField({ label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
       ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
@@ -295,18 +318,30 @@ export struct TaskEdit {
         InfoRow({ label: '报酬说明', value: this.form.rewardDescription })
       }
     } else {
-      ChoiceGroup({ title: '报酬方式', options: rewardTypes.map((key: string) => reward(key)),
+      ChoiceGroup({ title: '任务报酬', options: rewardTypes.map((key: string) => reward(key)),
         selected: rewardTypes.findIndex(v => v === this.form.rewardType),
         choose: (i: number) => this.change({ rewardType: rewardTypes[i] }) })
       if (this.form.rewardType === 'ONLINE') {
         Field({ label: '金额（元）', value: this.form.rewardAmount, kind: InputType.Number, limit: 10,
           placeholder: '正整数', update: (v: string) => this.change({ rewardAmount: v }) })
         if (this.available !== undefined) {
-          Text('当前可用 ' + this.available + ' 积分').fontSize(14).fontColor(Ink.muted).width('100%')
+          Text(Number(this.form.rewardAmount) > this.available ? '可用积分不足，当前可用 ' + this.available + ' 积分' :
+            Number(this.form.rewardAmount) > 0 ? '将冻结 ' + this.form.rewardAmount + ' 积分，剩余可用 ' +
+              (this.available - Number(this.form.rewardAmount)) + ' 积分' : '当前可用 ' + this.available + ' 积分')
+            .fontSize(14).fontColor(Number(this.form.rewardAmount) > this.available ? Ink.red : Ink.muted).width('100%')
         }
       }
-      Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬说明' : '报酬说明（选填）',
-        value: this.form.rewardDescription, limit: 200, update: (v: string) => this.change({ rewardDescription: v }) })
+      if (this.form.rewardType && this.form.rewardType !== 'OFFLINE') {
+        Row({ space: 5 }) {
+          SymbolGlyph(this.showExtra ? $r('sys.symbol.chevron_up') : $r('sys.symbol.plus')).fontColor([Ink.brand]).fontSize(14)
+          Text('补充说明').fontColor(Ink.brand).fontSize(14)
+        }.height(38).width('100%').onClick(() => { this.showExtra = !this.showExtra })
+      }
+      if (this.form.rewardType === 'OFFLINE' || this.showExtra) {
+        Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : '',
+          value: this.form.rewardDescription, multiline: true, limit: 200,
+          update: (v: string) => this.change({ rewardDescription: v }) })
+      }
     }
   }
 

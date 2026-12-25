@@ -2,7 +2,7 @@ import type { Services } from '../business/session'
 import type {
   MyTaskApplicationView, TaskDraftView, TaskListItemView, TaskOverviewItem
 } from '../business/api'
-import { category, clock, relative, reward, taskState } from '../business/format'
+import { category, moment, relative, reward, taskState, timestamp } from '../business/format'
 
 export enum Board { Pending, Published, Accepted, Drafts, Applications }
 
@@ -13,6 +13,9 @@ export interface TaskRecord {
   context: string
   reward: string
   time: string
+  note?: string
+  due?: boolean
+  proofId?: number
   version?: number
   unavailable?: boolean
 }
@@ -26,7 +29,7 @@ const pending = {
   SELECT_PROVIDER: '待我选人', SUBMIT: '待我完成', RESUBMIT: '待我补交', CONFIRM: '待我验收', RESPOND: '待处理取消申请'
 }
 const timing = {
-  SELECT_PROVIDER: '前选人', SUBMIT: '前交付', RESUBMIT: '前补交', CONFIRM: '自动验收', RESPOND: '前答复'
+  SELECT_PROVIDER: '停止招募', SUBMIT: '前交付', RESUBMIT: '前补交', CONFIRM: '自动验收', RESPOND: '前答复'
 }
 const sortKeys = ['CREATED_AT_DESC', 'OLDEST', 'DEADLINE_ASC', 'DEADLINE_DESC'] as const
 
@@ -39,39 +42,55 @@ export function statusLabels(board: Board): string[] {
 export function sortLabels(board: Board): string[] {
   switch (board) {
     case Board.Pending: return []
-    case Board.Drafts: return ['最近保存', '最早保存']
+    case Board.Drafts: return ['最近编辑', '最早编辑']
     case Board.Accepted: return ['最新接单', '最早接单']
     case Board.Applications: return ['最新申请', '最早申请']
     default: return ['最新发布', '最早发布', '截止时间最近', '截止时间最远']
   }
 }
 
-export function todo(item: TaskOverviewItem): TaskRecord {
+export function todo(item: TaskOverviewItem, now = Date.now()): TaskRecord {
   const action = item.nextAction
-  const peer = item.peerName ? (item.myRole === 'REQUESTER' ? '接单人 ' : '发布人 ') + item.peerName : '我发布的'
+  const peer = item.peerName ? (item.myRole === 'REQUESTER' ? '接单人 ' : '发布人 ') + item.peerName : ''
+  const due = action === 'SELECT_PROVIDER' ? item.deadline ?? item.dueAt : item.dueAt
+  const overdue = timestamp(item.deliveryDeadline) < now && item.cancellationAt
+  let note = ''
+  let time = action && due ? moment(due, now) + ' ' + timing[action] : ''
+  if (action === 'CONFIRM' && item.submittedAt) note = moment(item.submittedAt, now) + ' 提交'
+  if (action === 'SUBMIT' || action === 'RESUBMIT' || action === 'RESPOND') {
+    if (overdue) {
+      const expiry = moment(overdue, now) + ' 自动取消'
+      note = '已过交付时间' + (action === 'RESPOND' ? '，' + expiry : '')
+      if (action !== 'RESPOND') time = expiry
+      if (timestamp(overdue) <= now) time = '交付逾期已满 24 小时'
+    } else if (action === 'RESUBMIT') note = '上次提交已退回'
+    else if (action === 'RESPOND' && item.deliveryDeadline) note = moment(item.deliveryDeadline, now) + ' 前交付'
+  }
   return {
     id: item.taskId ?? 0,
     title: item.title ?? '',
     status: action ? pending[action] : taskState(item.taskStatus),
     context: action === 'SELECT_PROVIDER' ? (item.candidateCount ?? 0) + ' 人待选' : peer,
     reward: reward(item.rewardType, item.rewardAmount),
-    time: action && item.dueAt ? clock(item.dueAt) + ' ' + timing[action] : ''
+    time, note, due: true, proofId: item.proofId
   }
 }
 
 function task(item: TaskListItemView, provider: boolean): TaskRecord {
   const peer = provider ? item.requesterName : item.providerName
-  const who = peer ? (provider ? '发布人 ' : '接单人 ') + peer : category(item.category)
-  let time = clock(item.updatedAt) + ' 更新'
-  if (item.status === 'OPEN') time = clock(item.deadline) + ' 招募截止'
-  if (item.status === 'IN_PROGRESS') time = clock(item.deliveryDeadline) + ' 交付截止'
+  const who = peer ? (provider ? '发布人 ' : '接单人 ') + peer : ''
+  const expired = item.status === 'OPEN' && timestamp(item.deadline) <= Date.now()
+  let time = provider ? relative(item.acceptedAt) + ' 接单' : relative(item.createdAt) + ' 发布'
+  if (item.status === 'OPEN' && !expired) time = moment(item.deadline) + ' 停止招募'
+  if (item.status === 'IN_PROGRESS') time = moment(item.deliveryDeadline) + ' 前交付'
   return {
     id: item.id ?? 0,
     title: item.title ?? '',
-    status: taskState(item.status),
-    context: item.rejectionReason || (item.candidateCount ? item.candidateCount + ' 人待选' : who),
+    status: expired ? '招募已截止' : taskState(item.status),
+    context: item.candidateCount && item.status === 'OPEN' ? item.candidateCount + ' 人待选' : who,
+    note: item.rejectionReason,
     reward: reward(item.rewardType, item.rewardAmount),
-    time
+    time, due: item.status === 'IN_PROGRESS' || (item.status === 'OPEN' && !expired)
   }
 }
 
@@ -80,9 +99,10 @@ function draft(item: TaskDraftView): TaskRecord {
     id: item.id ?? 0,
     title: item.title || '未命名草稿',
     status: '草稿',
-    context: item.description || '继续完善任务约定',
-    reward: reward(item.rewardType, item.rewardAmount),
-    time: relative(item.updatedAt) + '保存',
+    context: [category(item.category) || '未选品类', item.campus].filter(Boolean).join('  '),
+    note: item.description,
+    reward: '',
+    time: relative(item.updatedAt) + ' 编辑',
     version: item.draftVersion
   }
 }
@@ -95,7 +115,7 @@ function application(item: MyTaskApplicationView): TaskRecord {
     status: record?.status ? applications[record.status] : '',
     context: record?.message ?? '',
     reward: reward(item.task?.rewardType, item.task?.rewardAmount),
-    time: clock(record?.createdAt) + ' 申请',
+    time: relative(record?.createdAt) + ' 申请',
     unavailable: !item.task?.id
   }
 }
@@ -107,7 +127,7 @@ export async function records(api: Services, board: Board, keyword: string, stat
   const order = sort === 1 ? 'OLDEST' : 'NEWEST'
   if (board === Board.Pending) {
     const data = (await api.tasks.taskOverview(page, size)).data.data
-    return { items: data?.items?.map(todo) ?? [], total: data?.total ?? 0 }
+    return { items: data?.items?.map(item => todo(item)) ?? [], total: data?.total ?? 0 }
   }
   if (board === Board.Drafts) {
     const data = (await api.tasks.pageTaskDrafts(text, order, page, size)).data.data
