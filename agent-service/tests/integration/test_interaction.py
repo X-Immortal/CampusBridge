@@ -375,7 +375,7 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
                     "components": [
                         {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
                     ],
-                    "data_model": {"items": ["old"], "total": 1},
+                    "data_model": {"items": [{"taskId": 69, "title": "old"}], "total": 1},
                 },
             )
         )
@@ -383,7 +383,7 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
         model.enqueue(
             tool_call(
                 "update_ui",
-                {"surface_id": "tasks", "data_path": "/items/0", "value": "new"},
+                {"surface_id": "tasks", "data_path": "/items/0/title", "value": "new"},
                 "refresh",
             )
         )
@@ -408,7 +408,7 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
         ops = whole[1]["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
-            "items": ["new"],
+            "items": [{"taskId": 69, "title": "new"}],
             "total": 1,
         }
         assert "old" not in str(ops)

@@ -19,6 +19,7 @@ from pydantic import (
 )
 
 from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId
+from campusbridge_agent.ui.records import APPLICANTS, TASK_ENUMS, DraftEditorFields
 
 
 class CatalogId(StrEnum):
@@ -87,25 +88,33 @@ def check_property(component: str, name: str, value: JsonValue) -> None:
     elif type(value) not in PROPERTY_TYPES[schema["types"][name]]:
         raise ValueError("Component property has the wrong type")
 
-    if name == "missingRequiredFields":
+    if component in {"TaskCard", "FulfillmentTracker"} and name in TASK_ENUMS:
+        TASK_ENUMS[name](value)
+    elif name == "missingRequiredFields":
         FIELD_NAMES.validate_python(value)
+    elif name == "fields":
+        DraftEditorFields.model_validate(value)
+    elif name == "applicants":
+        APPLICANTS.validate_python(value)
+    elif name == "actions" and isinstance(value, list):
+        for action in value:
+            check_action(action)
     elif name == "items" and isinstance(value, list):
         for row in value:
-            if isinstance(row, str):
-                continue
-            if not isinstance(row, dict):
-                raise ValueError("Invalid task list item")
-            # Task tools return id, while a projected TaskCard uses taskId.
-            if "id" in row:
-                POSITIVE_ID.validate_python(row["id"])
-            for field in row.keys() & CATALOG["components"]["TaskCard"]["types"].keys():
-                check_property("TaskCard", field, row[field])
-    elif name == "applicants" and isinstance(value, list):
-        for row in value:
-            if not isinstance(row, dict):
-                raise ValueError("Invalid applicant")
-            for field in row.keys() & {"applicationId", "applicantId"}:
-                POSITIVE_ID.validate_python(row[field])
+            check_task_row(row)
+
+
+def check_task_row(row: JsonValue) -> None:
+    if not isinstance(row, dict):
+        raise ValueError("Invalid task list item")
+    # Task tools return id, while a projected TaskCard uses taskId.
+    if "id" in row:
+        task_id = POSITIVE_ID.validate_python(row["id"])
+        if "taskId" in row and row["taskId"] != task_id:
+            raise ValueError("Inconsistent task list identifiers")
+        row = {"taskId": task_id, **row}
+    for field in CATALOG["components"]["TaskCard"]["properties"]:
+        check_property("TaskCard", field, row.get(field))
 
 
 class Component(BaseModel):

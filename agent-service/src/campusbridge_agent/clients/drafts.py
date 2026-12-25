@@ -29,9 +29,11 @@ from campusbridge_agent.errors import AgentErrorCode, BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiInput, Deadline, JsonObject
 
+BUSINESS_ZONE = ZoneInfo("Asia/Shanghai")
+
 
 def business_time(value: datetime) -> datetime:
-    return value.astimezone(ZoneInfo("Asia/Shanghai")).replace(tzinfo=None, microsecond=0)
+    return value.astimezone(BUSINESS_ZONE).replace(tzinfo=None, microsecond=0)
 
 
 class DraftFields(ApiInput):

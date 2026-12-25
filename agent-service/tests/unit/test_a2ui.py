@@ -43,11 +43,15 @@ def test_surface_updates_remain_bounded_and_replaced_or_retired():
     operations = surface_operations(
         "cards",
         [{"id": "root", "component": "TaskList", "items": {"path": "/items"}}],
-        {"items": ["old"]},
+        {"items": [{"taskId": 69, "title": "old"}]},
     )
-    updated = compact_surface("cards", [*operations, patch_operation("cards", "/items/0", "new")])
-    assert len(updated) == 3 and updated[-1]["updateDataModel"]["value"] == {"items": ["new"]}
-    assert operations[-1]["updateDataModel"]["value"] == {"items": ["old"]}
+    updated = compact_surface(
+        "cards", [*operations, patch_operation("cards", "/items/0/title", "new")]
+    )
+    assert len(updated) == 3 and updated[-1]["updateDataModel"]["value"] == {
+        "items": [{"taskId": 69, "title": "new"}]
+    }
+    assert operations[-1]["updateDataModel"]["value"] == {"items": [{"taskId": 69, "title": "old"}]}
     surfaces = merge_surfaces({}, {str(i): operations for i in range(14)})
     assert len(surfaces) == 12 and "0" not in surfaces
     assert merge_surfaces(surfaces, {"13": []}).keys() == surfaces.keys() - {"13"}
@@ -121,6 +125,37 @@ def test_catalog_declares_types_for_every_property():
         ({"component": "TaskList"}, "items", [{"taskId": "not an id"}]),
         ({"component": "TaskList"}, "items", [{"id": 69, "title": False}]),
         ({"component": "TaskList", "items": []}, "actions", 123),
+        ({"component": "TaskList", "items": []}, "actions", [False, 42]),
+        (
+            {"component": "TaskList", "items": []},
+            "actions",
+            [{"functionCall": {"call": "unknown"}}],
+        ),
+        ({"component": "TaskList"}, "items", [{}]),
+        ({"component": "TaskList"}, "items", ["text"]),
+        ({"component": "TaskList"}, "items", [{"id": 1, "taskId": 2, "title": "取件"}]),
+        ({"component": "TaskList"}, "items", [{"id": 1, "title": "取件", "status": "UNKNOWN"}]),
+        ({"component": "TaskCard", "taskId": 1, "title": "取件"}, "status", "NOT_A_STATUS"),
+        ({"component": "TaskCard", "taskId": 1, "title": "取件"}, "rewardType", "CASH_ONLY"),
+        ({"component": "FulfillmentTracker", "taskId": 1}, "status", "UNKNOWN"),
+        ({"component": "TaskDraftEditor", "draftId": 7}, "fields", {"requiresProof": "no"}),
+        ({"component": "TaskDraftEditor", "draftId": 7}, "fields", {"rewardAmount": "ten"}),
+        ({"component": "TaskDraftEditor", "draftId": 7}, "fields", {"category": "unknown"}),
+        (
+            {"component": "ApplicantComparison", "taskId": 1},
+            "applicants",
+            [{"applicationId": 7, "verified": "no"}],
+        ),
+        (
+            {"component": "ApplicantComparison", "taskId": 1},
+            "applicants",
+            [{"applicationId": 7, "nickname": False}],
+        ),
+        (
+            {"component": "ApplicantComparison", "taskId": 1},
+            "applicants",
+            [{"applicationId": 7, "status": "UNKNOWN"}],
+        ),
         ({"component": "ApplicantComparison", "taskId": 69}, "applicants", [{"applicationId": 0}]),
         ({"component": "UserCreditBadge", "nickname": "小桥", "userId": 1}, "mutualFollow", 0),
         ({"component": "FulfillmentTracker", "taskId": 69, "status": "OPEN"}, "proofId", 2**63),
@@ -145,3 +180,43 @@ def test_task_list_updates_reuse_card_constraints_and_preserve_previous_data():
                 "cards", [*operations, patch_operation("cards", f"/items/0/{key}", invalid)]
             )
     assert operations[-1]["updateDataModel"]["value"]["items"] == rows
+
+
+def test_typed_business_data_accepts_task_and_candidate_projections():
+    action = {"event": {"name": "select", "context": {"taskId": 69}}}
+    for component in [
+        {
+            "component": "TaskDraftEditor",
+            "draftId": 7,
+            "fields": {
+                "rewardAmount": 10,
+                "requiresProof": False,
+                "category": "ERRAND",
+                "deadline": "2026-09-30T10:30:00",
+            },
+        },
+        {
+            "component": "TaskList",
+            "items": [
+                {
+                    "id": 69,
+                    "title": "取件",
+                    "status": "OPEN",
+                    "rewardType": "ONLINE",
+                    "campus": "仙林",
+                    "matchingMode": "DIRECT_ACCEPT",
+                    "description": "取件后送达北门",
+                }
+            ],
+            "actions": [action],
+        },
+        {
+            "component": "ApplicantComparison",
+            "taskId": 69,
+            "applicants": [
+                {"applicationId": 7, "nickname": "小桥", "verified": False, "status": "PENDING"}
+            ],
+            "actions": [action],
+        },
+    ]:
+        surface_operations("tasks", [{"id": "root", **component}], {})
