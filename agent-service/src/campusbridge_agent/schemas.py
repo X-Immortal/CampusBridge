@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    StringConstraints,
     model_validator,
 )
 from pydantic.alias_generators import to_camel
@@ -17,11 +18,20 @@ class ApiModel(BaseModel):
     model_config = ConfigDict(alias_generator=to_camel, populate_by_name=True)
 
 
+class PageResult[T](ApiModel):
+    items: list[T]
+    page: int
+    size: int
+    has_more: bool
+
+
 class ApiInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
 
 
 PositiveId = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
+Reason = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
+
 Page = Annotated[int, Field(ge=1, le=100_000, strict=True)]
 Size = Annotated[int, Field(ge=1, le=10, strict=True)]
 
@@ -60,7 +70,8 @@ class ViewedRecords(ThreadReferences):
     negotiation_id: PositiveId | None = None
 
 
-type ApprovalParams = dict[str, JsonValue]
+type JsonObject = dict[str, JsonValue]
+type ApprovalParams = JsonObject
 
 
 class PendingApproval(TypedDict):

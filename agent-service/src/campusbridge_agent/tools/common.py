@@ -1,19 +1,22 @@
 import json
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
-from typing import Any, Protocol, Unpack
+from datetime import datetime
+from enum import StrEnum
+from typing import Concatenate, Protocol, Unpack
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 from langgraph.types import Command
+from pydantic import JsonValue
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.schemas import ApprovalParams
+from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.schemas import ApprovalParams, JsonObject
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
@@ -37,21 +40,44 @@ PRIVATE_KEYS = {
 }
 
 
-class WireModel(Protocol):
-    def to_dict(self) -> dict[str, Any]: ...
+type ToolData = JsonObject
 
 
-class PageView[T](WireModel, Protocol):
+class PageView[T](Protocol):
     @property
     def items(self) -> list[T] | Unset: ...
 
+    @property
+    def page(self) -> int | Unset: ...
 
-def project(value: WireModel | Unset | None, *keys: str) -> dict[str, Any]:
-    data = value.to_dict() if value is not None and not isinstance(value, Unset) else {}
-    return {key: data[key] for key in keys if key in data}
+    @property
+    def size(self) -> int | Unset: ...
+
+    @property
+    def total(self) -> int | Unset: ...
 
 
-def clipped(value: Any) -> Any:
+def json_fields(
+    **values: str | int | float | bool | datetime | list[str] | Unset | None,
+) -> ToolData:
+    """Project explicitly selected client fields without serializing the rest of the response."""
+    result: ToolData = {}
+    for name, value in values.items():
+        if isinstance(value, Unset):
+            continue
+        key = to_camel(name)
+        if isinstance(value, datetime):
+            result[key] = value.isoformat()
+        elif isinstance(value, StrEnum):
+            result[key] = value.value
+        elif isinstance(value, list):
+            result[key] = [*value]
+        else:
+            result[key] = value
+    return result
+
+
+def clipped(value: JsonValue) -> JsonValue:
     if isinstance(value, dict):
         return {
             key: clipped(item)
@@ -65,14 +91,14 @@ def clipped(value: Any) -> Any:
     return value
 
 
-def model_output(value: Any) -> str:
+def model_output(value: JsonValue) -> str:
     """Keep structured business results compact for the model."""
     value = clipped(value)
 
-    def encode(data: Any) -> str:
+    def encode(data: JsonValue) -> str:
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
 
-    def shorten(data: Any, limit: int) -> Any:
+    def shorten(data: JsonValue, limit: int) -> JsonValue:
         if isinstance(data, str):
             return data if len(data) <= limit else data[:limit] + "…"
         if isinstance(data, list):
@@ -90,7 +116,9 @@ def model_output(value: Any) -> str:
     return payload
 
 
-def tool_result(runtime: BusinessRuntime, data: Any, **updates: Unpack[ToolUpdates]) -> Command:
+def tool_result(
+    runtime: BusinessRuntime, data: ToolData, **updates: Unpack[ToolUpdates]
+) -> Command[str]:
     assert runtime.tool_call_id is not None
     return Command(
         update={
@@ -111,13 +139,9 @@ class PreparedWrite:
     locked_params: ApprovalParams
     risk_summary: str
 
-    @classmethod
-    def from_args(cls, title: str, args: dict[str, Any], risk: str) -> "PreparedWrite":
-        return cls(title, {to_camel(k): v for k, v in args.items()}, risk)
-
 
 type Preflight = Callable[
-    [AgentRuntimeContext, ToolState, dict[str, Any]], Awaitable[PreparedWrite]
+    Concatenate[AgentRuntimeContext, ToolState, ...], Awaitable[PreparedWrite]
 ]
 
 
@@ -134,22 +158,39 @@ class BusinessTool:
     restore: RestoreApproval | None = None
 
 
-def paged[T](
-    data: PageView[T], project_item: Callable[[T], dict[str, Any]], *, size: int = 10
-) -> dict[str, Any]:
-    meta = project(data, "total", "page", "size")
-    if {"total", "page", "size"} <= meta.keys():
-        meta["hasMore"] = meta["page"] * meta["size"] < meta["total"]
-    return clipped(
-        {
-            **meta,
-            "items": [project_item(item) for item in or_else(data.items, [])[:size]],
-        }
-    )
+def paged[T](data: PageView[T], project_item: Callable[[T], ToolData], *, size: int) -> ToolData:
+    result = json_fields(total=data.total, page=data.page, size=data.size)
+    if (
+        not isinstance(data.total, Unset)
+        and not isinstance(data.page, Unset)
+        and not isinstance(data.size, Unset)
+    ):
+        result["hasMore"] = data.page * data.size < data.total
+    result["items"] = [project_item(item) for item in or_else(data.items, [])[:size]]
+    return result
+
+
+def task_page[T](
+    task_id: int, rows: list[T], page: int, size: int, project_item: Callable[[T], ToolData]
+) -> ToolData:
+    start = (page - 1) * size
+    return {
+        "taskId": task_id,
+        "page": page,
+        "size": size,
+        "total": len(rows),
+        "hasMore": start + size < len(rows),
+        "items": [project_item(row) for row in rows[start : start + size]],
+    }
 
 
 def invalid(message: str) -> BusinessApiError:
     return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
+
+
+def check_selected_task(context: AgentRuntimeContext, task_id: int | None) -> None:
+    if task_id is not None and context.selection.task_id not in (None, task_id):
+        raise invalid("请按用户选中的任务操作")
 
 
 def require_verified(context: AgentRuntimeContext) -> None:
@@ -161,8 +202,10 @@ def require_verified(context: AgentRuntimeContext) -> None:
 
 def confirm(title: str, risk: str) -> Preflight:
     async def prepare(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext, state: ToolState, **args: JsonValue
     ) -> PreparedWrite:
-        return PreparedWrite.from_args(title, args, risk)
+        return PreparedWrite(
+            title, {to_camel(k): v for k, v in args.items() if v is not None}, risk
+        )
 
     return prepare

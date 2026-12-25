@@ -1,3 +1,5 @@
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import uuid4
 
@@ -5,9 +7,9 @@ from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.memory.schema import ThreadStatus, threads
-from campusbridge_agent.schemas import ApiModel
+from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.schemas import ApiModel, PageResult
 
 
 class ThreadView(ApiModel):
@@ -30,9 +32,11 @@ class Threads:
             threads.c.status == ThreadStatus.ACTIVE,
         )
 
+    @asynccontextmanager
     async def create(
         self, context: AgentRuntimeContext, title: str | None, draft_id: int | None = None
-    ) -> ThreadView:
+    ) -> AsyncIterator[ThreadView]:
+        """Commit the directory entry only after its initial checkpoint is ready."""
         statement = (
             insert(threads)
             .values(
@@ -45,9 +49,11 @@ class Threads:
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(statement)).mappings().one()
-        return ThreadView.model_validate(row)
+            yield ThreadView.model_validate(row)
 
-    async def list(self, context: AgentRuntimeContext, page: int, size: int) -> dict:
+    async def list(
+        self, context: AgentRuntimeContext, page: int, size: int
+    ) -> PageResult[ThreadView]:
         statement = (
             select(threads)
             .where(*self._owned(context))
@@ -60,12 +66,12 @@ class Threads:
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(statement)).mappings().all()
-        return {
-            "items": [ThreadView.model_validate(row) for row in rows[:size]],
-            "page": page,
-            "size": size,
-            "hasMore": len(rows) > size,
-        }
+        return PageResult[ThreadView](
+            items=[ThreadView.model_validate(row) for row in rows[:size]],
+            page=page,
+            size=size,
+            has_more=len(rows) > size,
+        )
 
     async def get(self, context: AgentRuntimeContext) -> ThreadView | None:
         statement = select(threads).where(

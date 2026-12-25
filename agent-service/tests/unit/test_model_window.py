@@ -6,9 +6,9 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langchain_core.outputs import ChatGeneration, ChatResult
 from pydantic import PrivateAttr
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import CLEARED_TOOL_PLACEHOLDER, ModelWindow
+from campusbridge_agent.runtime import AgentRuntimeContext
 
 
 class RecordingSummaryModel(BaseChatModel):

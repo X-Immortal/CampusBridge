@@ -1,6 +1,10 @@
 from types import SimpleNamespace
+from unittest.mock import Mock
 
-from campusbridge_agent.observability.tracing import mask_payload, mask_spans
+from langchain_core.messages import HumanMessage
+from langfuse.langchain import CallbackHandler
+
+from campusbridge_agent.observability.tracing import ScopedCallback, mask_payload, mask_spans
 
 
 def test_trace_export_keeps_usage_and_correlation_without_raw_inputs():
@@ -26,3 +30,40 @@ def test_trace_export_keeps_usage_and_correlation_without_raw_inputs():
         "langfuse.observation.metadata.email",
     }
     assert mask_payload(data={"email": "private@example.test"}) == "[redacted]"
+
+
+def test_scoped_callbacks_exclude_raw_tool_arguments_messages_and_failures(monkeypatch):
+    monkeypatch.setattr(CallbackHandler, "__init__", lambda self, **kwargs: None)
+    correlation = {"trace_id": "trace-test", "thread_id": "th_test"}
+    callback = ScopedCallback(None, "0" * 32, correlation)
+    recorder = Mock()
+    for name in (
+        "on_chain_start",
+        "on_chain_end",
+        "on_chain_error",
+        "on_tool_error",
+        "on_chat_model_start",
+        "on_tool_start",
+        "on_tool_end",
+        "on_llm_error",
+    ):
+        monkeypatch.setattr(CallbackHandler, name, getattr(recorder, name))
+
+    callback.on_chain_start(None, {"private": 123}, metadata={"token": "private"})
+    callback.on_chain_end({"private": 123}, inputs={"private": 123})
+    callback.on_chain_error(ValueError("private"))
+    callback.on_tool_error(ValueError("private"))
+    callback.on_chat_model_start(
+        None, [[HumanMessage("private")]], metadata={"ls_model_name": "test", "token": "private"}
+    )
+    callback.on_tool_start({}, "private", inputs={"text": "private"}, metadata={"token": "private"})
+    callback.on_tool_end({"private": 123})
+    callback.on_llm_error(RuntimeError("private"))
+    assert "private" not in str(recorder.mock_calls)
+    assert recorder.on_chat_model_start.call_args.kwargs["metadata"] == {
+        **correlation,
+        "ls_model_name": "test",
+    }
+    assert recorder.on_tool_start.call_args.kwargs["metadata"] == correlation
+    assert recorder.on_tool_start.call_args.kwargs["inputs"] is None
+    assert str(recorder.on_llm_error.call_args.args[0]) == "RuntimeError"

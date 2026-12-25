@@ -1,13 +1,11 @@
 from dataclasses import replace
-from typing import Any
+from functools import partial
 
 import attrs
 from langchain.tools import tool
-from langchain_core.messages import AIMessage
 from langgraph.types import Command
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
     DraftFields,
@@ -15,15 +13,15 @@ from campusbridge_agent.clients.drafts import (
     draft_lock,
     editable_fields,
     load_draft,
-)
-from campusbridge_agent.clients.generated.api.tasks import (
-    create_task_draft,
-    page_task_drafts,
-    publish_task_draft,
-    update_task_draft,
+    save_draft,
 )
 from campusbridge_agent.clients.generated.api.tasks import delete_task_draft as delete_draft_api
+from campusbridge_agent.clients.generated.api.tasks import (
+    page_task_drafts,
+    publish_task_draft,
+)
 from campusbridge_agent.clients.generated.models.create_task_request import CreateTaskRequest
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.clients.generated.models.page_task_drafts_sort_by import (
     PageTaskDraftsSortBy,
 )
@@ -34,23 +32,26 @@ from campusbridge_agent.clients.generated.models.task_draft_view_reward_type imp
 )
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
+    ToolData,
     invalid,
+    json_fields,
     paged,
-    project,
     tool_result,
 )
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
     locked_reference,
+    parallel_calls,
 )
 
 
-def require_publish_fields(fields: dict) -> None:
+def require_publish_fields(fields: ToolData) -> None:
     required_keys = [
         to_camel(field.name)
         for field in attrs.fields(CreateTaskRequest)
@@ -77,18 +78,10 @@ def draft_target(
 
 
 def parallel_drafts(runtime: BusinessRuntime) -> bool:
-    message = runtime.state["messages"][-1]
-    return (
-        isinstance(message, AIMessage)
-        and sum(
-            call["name"] in {"get_task_draft", "save_task_draft", "copy_task_to_draft"}
-            for call in message.tool_calls
-        )
-        > 1
-    )
+    return parallel_calls(runtime, {"get_task_draft", "save_task_draft", "copy_task_to_draft"})
 
 
-def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: dict[str, Any]) -> Command:
+def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolData) -> Command[str]:
     return tool_result(
         runtime,
         result,
@@ -99,9 +92,9 @@ def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: dict[st
 
 def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_draft(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any], *, publish: bool
+        context: AgentRuntimeContext, state: ToolState, *, publish: bool, draft_id: int | None
     ) -> PreparedWrite:
-        draft_id = draft_target(context, args.get("draft_id"), state.get("active_draft_id"))
+        draft_id = draft_target(context, draft_id, state.get("active_draft_id"))
         if draft_id is None:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         draft = await load_draft(business, context, draft_id)
@@ -138,16 +131,6 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             return None
         return replace(context, approved_draft=draft)
 
-    async def prep_publish(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
-    ) -> PreparedWrite:
-        return await prepare_draft(context, state, args, publish=True)
-
-    async def prep_delete(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
-    ) -> PreparedWrite:
-        return await prepare_draft(context, state, args, publish=False)
-
     @tool
     async def list_my_task_drafts(
         runtime: BusinessRuntime,
@@ -155,7 +138,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         sort_by: PageTaskDraftsSortBy | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command[str]:
         """按关键词分页查询本人草稿摘要和版本。"""
         drafts = await business.call(
             runtime.context,
@@ -167,22 +150,30 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return paged(
-            drafts,
-            lambda draft: {
-                "draftId": required(draft.id),
-                **project(draft, "title", "category", "updatedAt", "draftVersion"),
-            },
-            size=size,
+        return tool_result(
+            runtime,
+            paged(
+                drafts,
+                lambda draft: {
+                    "draftId": required(draft.id),
+                    **json_fields(
+                        title=draft.title,
+                        category=draft.category,
+                        updated_at=draft.updated_at,
+                        draft_version=draft.draft_version,
+                    ),
+                },
+                size=size,
+            ),
         )
 
     @tool
-    async def get_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def get_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """读取本人草稿箱中的最新草稿并选中它。"""
         draft = await load_draft(business, runtime.context, draft_id)
         return show_draft(runtime, draft)
 
-    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command:
+    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command[str]:
         data = {
             **draft_lock(draft),
             **editable_fields(draft),
@@ -191,9 +182,10 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         viewed = runtime.context.viewed
         if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
             data.update(
-                code="RESOURCE_CONFLICT", message="草稿已更新，请核对最新内容后决定是否继续修改"
+                code=ErrorResponseCode.RESOURCE_CONFLICT,
+                message="草稿已更新，请核对最新内容后决定是否继续修改",
             )
-        if parallel_drafts(runtime):
+        if parallel_drafts(runtime) or runtime.context.selection.draft_id not in (None, draft.id):
             return tool_result(runtime, data)
         return select_draft(runtime, draft, data)
 
@@ -202,7 +194,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         fields: DraftFields,
         runtime: BusinessRuntime,
         draft_id: PositiveId | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
@@ -220,45 +212,42 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             if version != draft.draft_version:
                 return show_draft(runtime, draft)
             values = editable_fields(draft)
-            values.update(project(draft, "routeHint"))
+            values.update(
+                json_fields(
+                    route_hint=draft.route_hint,
+                )
+            )
         values.update(fields.patch())
         body = SaveTaskDraftRequest.from_dict({k: v for k, v in values.items() if v is not None})
-        if draft is None:
-            saved = await business.call(
-                runtime.context,
-                create_task_draft.asyncio_detailed(client=business.client, body=body),
-            )
-        else:
-            try:
-                saved = await business.call(
-                    runtime.context,
-                    update_task_draft.asyncio_detailed(
-                        client=business.client,
-                        draft_id=required(draft.id),
-                        draft_version=draft.draft_version,
-                        body=body,
-                    ),
-                )
-            except BusinessApiError as exc:
-                if exc.http_status != 409:
-                    raise
-                latest = await load_draft(business, runtime.context, required(draft.id))
-                return show_draft(runtime, latest)
+        try:
+            saved = await save_draft(business, runtime.context, body, draft)
+        except BusinessApiError as exc:
+            if draft is None or exc.code != ErrorResponseCode.RESOURCE_CONFLICT:
+                raise
+            latest = await load_draft(business, runtime.context, required(draft.id))
+            return show_draft(runtime, latest)
         return select_draft(runtime, saved, draft_lock(saved))
 
-    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: dict) -> Command:
+    def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command[str]:
         if runtime.state.get("active_draft_id") == draft_id:
             return tool_result(runtime, result, active_draft_id=None, active_draft_version=None)
         return tool_result(runtime, result)
 
     @tool
-    async def publish_task(runtime: BusinessRuntime, draft_id: PositiveId | None = None) -> Command:
+    async def publish_task(
+        runtime: BusinessRuntime, draft_id: PositiveId | None = None
+    ) -> Command[str]:
         """审批后发布选定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
         draft_id = required(draft.id)
         body = CreateTaskRequest.from_dict(
-            {**editable_fields(draft), **project(draft, "routeHint")}
+            {
+                **editable_fields(draft),
+                **json_fields(
+                    route_hint=draft.route_hint,
+                ),
+            }
         )
         published = await business.call(
             runtime.context,
@@ -272,19 +261,18 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         return finish_draft(
             runtime,
             draft_id,
-            project(
-                published,
-                "id",
-                "status",
-                "title",
-                "termsVersion",
-                "rewardType",
-                "rewardAmount",
+            json_fields(
+                id=published.id,
+                status=published.status,
+                title=published.title,
+                terms_version=published.terms_version,
+                reward_type=published.reward_type,
+                reward_amount=published.reward_amount,
             ),
         )
 
     @tool
-    async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command:
+    async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """在用户审批后删除本人草稿箱中的指定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
@@ -303,6 +291,16 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         BusinessTool(list_my_task_drafts, verified_only=True),
         BusinessTool(get_task_draft, verified_only=True),
         BusinessTool(save_task_draft, verified_only=True),
-        BusinessTool(delete_task_draft, prep_delete, verified_only=True, restore=restore_draft),
-        BusinessTool(publish_task, prep_publish, verified_only=True, restore=restore_draft),
+        BusinessTool(
+            delete_task_draft,
+            partial(prepare_draft, publish=False),
+            verified_only=True,
+            restore=restore_draft,
+        ),
+        BusinessTool(
+            publish_task,
+            partial(prepare_draft, publish=True),
+            verified_only=True,
+            restore=restore_draft,
+        ),
     ]

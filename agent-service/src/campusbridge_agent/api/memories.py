@@ -1,40 +1,42 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Query, Request
-from fastapi.responses import JSONResponse
+from fastapi import APIRouter, Path, Query, Request
 
-from campusbridge_agent.api.dependencies import Runtime
-from campusbridge_agent.api.responses import reply
+from campusbridge_agent.api.dependencies import Runtime, Services
+from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.memory.long_term import ProfilePatch
+from campusbridge_agent.memory.long_term import MemoryPage, ProfilePatch, ProfileView
 
 router = APIRouter(prefix="/memories", tags=["memories"])
 
 
-@router.get("")
+@router.get("", response_model_exclude_unset=True)
 async def list_memories(
     request: Request,
+    services: Services,
     context: Runtime,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     size: Annotated[int, Query(ge=1, le=50)] = 20,
-) -> JSONResponse:
-    return reply(request, await request.app.state.memories.list(context, page, size))
+) -> ApiResponse[MemoryPage]:
+    return reply(request, await services.memories.list(context, page, size))
 
 
-@router.patch("/profile")
-async def update_profile(request: Request, context: Runtime, patch: ProfilePatch) -> JSONResponse:
-    try:
-        profile = await request.app.state.memories.update_profile(context, patch)
-    except ValueError as exc:
-        raise ApiError(
-            AgentErrorCode.VALIDATION_FAILED, "画像包含不可长期保存的实时信息或隐私"
-        ) from exc
-    return reply(request, profile.model_dump(mode="json", by_alias=True, exclude_unset=True))
+@router.patch("/profile", response_model_exclude_unset=True)
+async def update_profile(
+    request: Request, services: Services, context: Runtime, patch: ProfilePatch
+) -> ApiResponse[ProfileView]:
+    profile = await services.memories.update_profile(context, patch)
+    return reply(request, profile)
 
 
 @router.delete("/{memoryId}")
-async def delete_memory(request: Request, context: Runtime, memoryId: UUID) -> JSONResponse:
-    if not await request.app.state.memories.delete(context, memoryId):
+async def delete_memory(
+    request: Request,
+    services: Services,
+    context: Runtime,
+    memory_id: Annotated[UUID, Path(alias="memoryId")],
+) -> ApiResponse[None]:
+    if not await services.memories.delete(context, memory_id):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "记忆不存在")
-    return reply(request)
+    return reply(request, None)

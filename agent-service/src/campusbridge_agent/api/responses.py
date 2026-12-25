@@ -1,41 +1,57 @@
 import logging
 import re
+from typing import Literal
 from uuid import uuid4
 
 from fastapi import FastAPI, Request
-from fastapi.encoders import jsonable_encoder
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from campusbridge_agent.errors import AgentError, AgentErrorCode, ApiError
+from campusbridge_agent.errors import AgentError, AgentErrorCode, ApiError, BusinessCode, FieldIssue
+from campusbridge_agent.schemas import ApiModel
 
 logger = logging.getLogger(__name__)
 TRACE_PATTERN = re.compile(r"[A-Za-z0-9._:-]{1,128}")
 
 
-def reply(request: Request, data: object = None, status: int = 200) -> JSONResponse:
-    return envelope(request, status, {"code": "SUCCESS", "message": "ok", "data": data})
+class ResponseMeta(ApiModel):
+    request_id: str
 
 
-def envelope(request: Request, status: int, body: dict[str, object]) -> JSONResponse:
-    trace_id = request.state.trace_id
-    body["meta"] = {"requestId": trace_id}
-    return JSONResponse(jsonable_encoder(body), status, headers={"X-Trace-Id": trace_id})
+class ApiResponse[T](ApiModel):
+    code: Literal["SUCCESS"]
+    message: Literal["ok"]
+    data: T
+    meta: ResponseMeta
+
+
+class ErrorResponse(ApiModel):
+    code: AgentErrorCode | BusinessCode
+    message: str
+    errors: list[FieldIssue]
+    meta: ResponseMeta
+
+
+def reply[T](request: Request, data: T) -> ApiResponse[T]:
+    return ApiResponse(
+        code="SUCCESS",
+        message="ok",
+        data=data,
+        meta=ResponseMeta(request_id=request.state.trace_id),
+    )
 
 
 def error_reply(request: Request, error: AgentError) -> JSONResponse:
-    return envelope(
-        request,
-        error.http_status,
-        {
-            "code": error.code,
-            "message": error.message,
-            "errors": error.errors,
-        },
+    body = ErrorResponse(
+        code=error.code,
+        message=error.message,
+        errors=error.errors,
+        meta=ResponseMeta(request_id=request.state.trace_id),
     )
+    return JSONResponse(body.model_dump(mode="json", by_alias=True), status_code=error.http_status)
 
 
 def install_responses(app: FastAPI) -> None:
@@ -51,7 +67,7 @@ def install_responses(app: FastAPI) -> None:
                 request.state.trace_id,
                 type(exc).__name__,
             )
-            return error_reply(
+            response = error_reply(
                 request, ApiError(AgentErrorCode.INTERNAL_ERROR, "服务暂时无法完成请求")
             )
         response.headers["X-Trace-Id"] = request.state.trace_id
@@ -63,7 +79,7 @@ def install_responses(app: FastAPI) -> None:
 
     @app.exception_handler(RequestValidationError)
     async def handle_validation(request: Request, error: RequestValidationError) -> JSONResponse:
-        fields = [
+        fields: list[FieldIssue] = [
             {"field": ".".join(map(str, field["loc"])), "message": field["type"]}
             for field in error.errors()
         ]

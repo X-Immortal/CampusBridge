@@ -14,7 +14,7 @@ EXPECTED_SKILLS = frozenset(
 
 
 class SkillCatalog:
-    def __init__(self, root: Path):
+    def __init__(self, root: Path) -> None:
         root = root.resolve()
         if not root.is_dir():
             raise ValueError(f"Skills directory does not exist: {root}")

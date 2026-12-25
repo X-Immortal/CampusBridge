@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
+from ...responses import response_fields
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
@@ -68,7 +69,7 @@ class ApiResponseListReviewView:
         from ..models.response_meta import ResponseMeta
         from ..models.review_view import ReviewView
 
-        d = dict(src_dict)
+        d = response_fields(src_dict)
         code = d.pop("code", UNSET)
 
         _data = d.pop("data", UNSET)

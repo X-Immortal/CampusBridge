@@ -1,13 +1,12 @@
 import asyncio
 from enum import StrEnum
-from typing import Annotated, Any
+from typing import Annotated
 
 from langchain.tools import tool
 from langgraph.types import Command
 from pydantic import AfterValidator, Field, StringConstraints
 
-from campusbridge_agent.auth import AgentRuntimeContext
-from campusbridge_agent.clients.business_api import BusinessApi, or_else
+from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
 from campusbridge_agent.clients.generated.api.community import (
     create_post_with_images,
     create_reply,
@@ -19,16 +18,18 @@ from campusbridge_agent.clients.generated.api.community import (
 from campusbridge_agent.clients.generated.models.create_post_request import CreatePostRequest
 from campusbridge_agent.clients.generated.models.create_reply_request import CreateReplyRequest
 from campusbridge_agent.clients.generated.models.list_posts_status import ListPostsStatus
+from campusbridge_agent.clients.generated.models.post_view import PostView
 from campusbridge_agent.clients.generated.models.reply_view import ReplyView
 from campusbridge_agent.clients.generated.types import UNSET, Unset
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
-    clipped,
+    ToolData,
     invalid,
+    json_fields,
     paged,
-    project,
     tool_result,
 )
 from campusbridge_agent.tools.state import (
@@ -42,32 +43,37 @@ TopicTags = Annotated[
     list[TopicTag], Field(max_length=5), AfterValidator(lambda values: list(dict.fromkeys(values)))
 ]
 
-POST_FIELDS = (
-    "id",
-    "title",
-    "content",
-    "tags",
-    "status",
-    "authorName",
-    "authorId",
-    "replyCount",
-    "likeCount",
-    "pinnedReplyId",
-    "createdAt",
-)
-REPLY_FIELDS = (
-    "id",
-    "postId",
-    "rootReplyId",
-    "parentReplyId",
-    "content",
-    "authorName",
-    "parentAuthorName",
-    "authorId",
-    "createdAt",
-    "childCount",
-    "likeCount",
-)
+
+def post_summary(post: PostView) -> ToolData:
+    return json_fields(
+        id=post.id,
+        title=post.title,
+        content=post.content,
+        tags=post.tags,
+        status=post.status,
+        author_name=post.author_name,
+        author_id=post.author_id,
+        reply_count=post.reply_count,
+        like_count=post.like_count,
+        pinned_reply_id=post.pinned_reply_id,
+        created_at=post.created_at,
+    )
+
+
+def reply_summary(reply: ReplyView) -> ToolData:
+    return json_fields(
+        id=reply.id,
+        post_id=reply.post_id,
+        root_reply_id=reply.root_reply_id,
+        parent_reply_id=reply.parent_reply_id,
+        content=reply.content,
+        author_name=reply.author_name,
+        parent_author_name=reply.parent_author_name,
+        author_id=reply.author_id,
+        created_at=reply.created_at,
+        child_count=reply.child_count,
+        like_count=reply.like_count,
+    )
 
 
 class PostReadMode(StrEnum):
@@ -81,12 +87,10 @@ class PostWriteMode(StrEnum):
     REPLY = "reply"
 
 
-def reply_view(reply: ReplyView) -> dict[str, Any]:
+def reply_view(reply: ReplyView) -> ToolData:
     return {
-        **project(reply, *REPLY_FIELDS),
-        "childPreview": [
-            project(item, *REPLY_FIELDS) for item in or_else(reply.child_preview, [])[:3]
-        ],
+        **reply_summary(reply),
+        "childPreview": [reply_summary(item) for item in or_else(reply.child_preview, [])[:3]],
     }
 
 
@@ -94,23 +98,34 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
     call = business.call
 
     async def prepare_community_write(
-        context: AgentRuntimeContext, state: ToolState, args: dict[str, Any]
+        context: AgentRuntimeContext,
+        state: ToolState,
+        *,
+        mode: PostWriteMode,
+        content: str,
+        title: str | None,
+        tags: list[str] | None,
+        post_id: int | None,
+        parent_reply_id: int | None,
     ) -> PreparedWrite:
-        if args["mode"] == PostWriteMode.POST:
-            if not args.get("title"):
+        if mode == PostWriteMode.POST:
+            if not title:
                 raise invalid("请填写帖子标题")
-            if args.get("post_id") or args.get("parent_reply_id"):
+            if post_id or parent_reply_id:
                 raise invalid("请明确要发新帖还是回复已有帖子")
-            return PreparedWrite.from_args(
+            return PreparedWrite(
                 "发布社区帖子",
-                {**args, "tags": args.get("tags") or []},
+                json_fields(mode=mode, title=title, content=content, tags=tags or []),
                 "提交后按内容检查结果公开或送审。",
             )
-        if args.get("tags") or args.get("title") or len(args["content"]) > 2000:
+        if tags or title or len(content) > 2000:
             raise invalid("回复只填写正文，最多 2000 字")
-        if not args.get("post_id"):
+        if not post_id:
             raise invalid("请指定帖子编号")
-        return PreparedWrite.from_args("回复社区帖子", args, "回复将公开展示。")
+        locked = json_fields(mode=mode, content=content, post_id=post_id)
+        if parent_reply_id:
+            locked["parentReplyId"] = parent_reply_id
+        return PreparedWrite("回复社区帖子", locked, "回复将公开展示。")
 
     @tool
     async def search_community_posts(
@@ -122,7 +137,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
         root_reply_id: PositiveId | None = None,
         page: Page = 1,
         size: Size = 5,
-    ) -> dict[str, Any]:
+    ) -> Command[str]:
         """按关键词或标签查帖子，读取详情、置顶回复与楼中楼。"""
         context = runtime.context
         if mode == PostReadMode.SEARCH:
@@ -137,7 +152,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                     size=size,
                 ),
             )
-            return paged(result, lambda item: project(item, *POST_FIELDS), size=size)
+            return tool_result(runtime, paged(result, post_summary, size=size))
         if post_id is None:
             raise invalid("请指定帖子编号")
         if mode == PostReadMode.REPLY_CHILDREN:
@@ -153,7 +168,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                     size=size,
                 ),
             )
-            return paged(result, reply_view, size=size)
+            return tool_result(runtime, paged(result, reply_view, size=size))
         detail, replies = await asyncio.gather(
             call(
                 context, get_post_detail.asyncio_detailed(client=business.client, post_id=post_id)
@@ -165,14 +180,15 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                 ),
             ),
         )
-        return clipped(
+        return tool_result(
+            runtime,
             {
-                "post": project(detail.post, *POST_FIELDS),
+                "post": post_summary(required(detail.post)),
                 "pinnedReply": reply_view(detail.pinned_reply)
                 if not isinstance(detail.pinned_reply, Unset)
                 else None,
                 "replies": paged(replies, reply_view, size=size),
-            }
+            },
         )
 
     @tool
@@ -184,7 +200,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
         tags: TopicTags | None = None,
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
-    ) -> Command:
+    ) -> Command[str]:
         """审批后发布校园社区帖子或回复，支持两级楼中楼。"""
         if mode == PostWriteMode.POST:
             assert title is not None
@@ -199,7 +215,12 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                     ),
                 ),
             )
-            data = project(result, "id", "title", "status", "tags")
+            data = json_fields(
+                id=result.id,
+                title=result.title,
+                status=result.status,
+                tags=result.tags,
+            )
         else:
             assert post_id is not None
             result = await call(
@@ -212,7 +233,13 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
                     ),
                 ),
             )
-            data = project(result, "id", "postId", "parentReplyId", "rootReplyId", "status")
+            data = json_fields(
+                id=result.id,
+                post_id=result.post_id,
+                parent_reply_id=result.parent_reply_id,
+                root_reply_id=result.root_reply_id,
+                status=result.status,
+            )
         return tool_result(runtime, data)
 
     return [

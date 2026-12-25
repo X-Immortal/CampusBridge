@@ -187,3 +187,32 @@ async def test_profile_reuses_homepage_summary_and_fetches_only_recent_reviews(a
     result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
     assert result["reviewSummary"] == summary
     assert result["recentReviews"][0]["comment"] == "准时"
+
+
+async def test_own_overview_reuses_profile_reputation_without_extra_queries(agent):
+    client, model, stub = agent
+    stub.routes["GET", "/users/101/profile"] = {
+        "userId": 101,
+        "nickname": "同学甲",
+        "campus": "仙林",
+        "verified": True,
+        "reviewSummary": {
+            "requesterCompletedCount": 3,
+            "providerReviewCount": 4,
+            "internalNote": "private",
+        },
+    }
+    stub.routes["GET", "/verifications"] = {"status": "VERIFIED", "studentNumber": "private"}
+    thread = await create_thread(client)
+    model.enqueue(tool_call("get_my_account_overview", {}))
+    _, events = await run(client, thread, "我的信用和积分")
+    assert sorted(call[1] for call in stub.calls) == [
+        "/points",
+        "/users/101/profile",
+        "/verifications",
+    ]
+    result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert result["reviewSummary"] == {"requesterCompletedCount": 3, "providerReviewCount": 4}
+    assert result["verification"] == {"status": "VERIFIED"}
+    assert result["nickname"] == "同学甲"
+    assert "private" not in str(result)

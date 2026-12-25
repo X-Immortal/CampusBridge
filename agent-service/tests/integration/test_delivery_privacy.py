@@ -33,7 +33,7 @@ async def test_authorized_delivery_hint_is_only_reported_as_available(settings):
         _, events = await run(client, thread, "查看这次履约的交付方式")
         assert "routeHintAvailable" in str(events)
         cold = await client.get(f"/api/agent/v1/threads/{thread}", headers=auth_headers())
-        state = await app.state.graph.aget_state({"configurable": {"thread_id": thread}})
+        state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         for hint in (secret, stub.task["routeHint"]):
             assert all(
                 hint not in str(value) for value in (events, cold.text, model.calls, state.values)

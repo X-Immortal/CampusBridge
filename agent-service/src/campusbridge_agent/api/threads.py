@@ -1,17 +1,18 @@
-from typing import Annotated, Any
+from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Request
-from fastapi.responses import JSONResponse
 from pydantic import Field
 
-from campusbridge_agent.api.dependencies import OwnedThread, Runtime
-from campusbridge_agent.api.responses import reply
+from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services, ThreadRuntime
+from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
-from campusbridge_agent.schemas import ApiInput, ThreadReferences
-from campusbridge_agent.ui.timeline import thread_timeline
+from campusbridge_agent.memory.threads import ThreadView
+from campusbridge_agent.schemas import ApiInput, PageResult, ThreadReferences
+from campusbridge_agent.tools.state import reference_updates
+from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
 
 router = APIRouter(prefix="/threads", tags=["threads"])
 
@@ -22,57 +23,48 @@ class CreateThread(ThreadReferences, ApiInput):
 
 @router.post("")
 async def create_thread(
-    request: Request, context: Runtime, body: CreateThread | None = None
-) -> JSONResponse:
-    state = request.app.state
+    request: Request, services: Services, context: Runtime, body: CreateThread | None = None
+) -> ApiResponse[ThreadView]:
     draft_id = body.draft_id if body else None
-    updates: dict[str, Any] = {}
+    updates = reference_updates(body) if body else {}
     if body and draft_id is not None:
-        draft = await load_draft(state.business, context, draft_id)
-        updates["active_draft_id"] = draft_id
+        draft = await load_draft(services.business, context, draft_id)
         updates["active_draft_version"] = body.draft_version or draft.draft_version
-    if body and body.task_id:
-        task = body.model_dump(include={"task_id", "terms_version", "proof_id"}, exclude_none=True)
-        if body.proof_id:
-            task["native_proof_id"] = body.proof_id
-        updates["active_task_context"] = task
-    thread = await state.threads.create(context, body.title if body else None, draft_id)
-    if updates:
-        await state.graph.aupdate_state(
-            graph_config(thread.thread_id), updates, as_node="__start__"
-        )
+    async with services.threads.create(context, body.title if body else None, draft_id) as thread:
+        if updates:
+            await services.graph.aupdate_state(
+                graph_config(thread.thread_id), updates, as_node="__start__"
+            )
     return reply(request, thread)
 
 
 @router.get("")
 async def list_threads(
     request: Request,
+    services: Services,
     context: Runtime,
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
-) -> JSONResponse:
-    return reply(request, await request.app.state.threads.list(context, page, size))
+) -> ApiResponse[PageResult[ThreadView]]:
+    return reply(request, await services.threads.list(context, page, size))
 
 
-@router.get("/{threadId}")
+@router.get("/{threadId}", response_model_exclude_unset=True)
 async def get_thread(
     request: Request,
+    services: Services,
     thread: OwnedThread,
     before: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
-) -> JSONResponse:
-    snapshot = await request.app.state.graph.aget_state(graph_config(thread.thread_id))
-    return reply(
-        request,
-        {
-            **thread.model_dump(mode="json", by_alias=True),
-            **thread_timeline(snapshot, thread.created_at, before, limit),
-        },
-    )
+) -> ApiResponse[ThreadDetail]:
+    snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
+    return reply(request, thread_detail(snapshot, thread, before, limit))
 
 
 @router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])
-async def archive_thread(request: Request, context: Runtime) -> JSONResponse:
-    if not await request.app.state.threads.archive(context):
+async def archive_thread(
+    request: Request, services: Services, context: ThreadRuntime
+) -> ApiResponse[None]:
+    if not await services.threads.archive(context):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
-    return reply(request)
+    return reply(request, None)

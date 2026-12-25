@@ -10,13 +10,13 @@ from campusbridge_agent.clients.generated.models.user_view_role import UserViewR
 
 def test_valid_jwt_creates_immutable_runtime_context():
     token = access_token(verified=False)
-    context = authenticate(f"Bearer {token}", JWT_SECRET, "trace-test", "th_test")
+    context = authenticate(token, JWT_SECRET, "trace-test")
     assert context.role is UserViewRole.USER
     assert (context.user_id, context.verified) == (101, False)
     assert (context.session_id, context.trace_id, context.thread_id) == (
         "test-session",
         "trace-test",
-        "th_test",
+        None,
     )
     assert token not in repr(context)
     with pytest.raises(FrozenInstanceError):
@@ -34,4 +34,4 @@ def test_valid_jwt_creates_immutable_runtime_context():
 )
 def test_rejects_invalid_jwt(token, error):
     with pytest.raises(error):
-        authenticate(f"Bearer {token}", JWT_SECRET, "trace-test")
+        authenticate(token, JWT_SECRET, "trace-test")

@@ -1,0 +1,43 @@
+import re
+
+from campusbridge_agent.main import create_app
+
+
+def test_openapi_describes_agent_responses_and_stream():
+    schema = create_app().openapi()
+    definitions = schema["components"]["schemas"]
+    for path, methods in schema["paths"].items():
+        for operation in methods.values():
+            responses = operation["responses"]
+            assert "422" not in responses
+            assert responses["4XX"]["content"]["application/json"]["schema"]["$ref"].endswith(
+                "/ErrorResponse"
+            )
+            content = responses["200"]["content"]
+            if path.endswith("/stream"):
+                assert set(content) == {"text/event-stream"}
+                continue
+            model = definitions[content["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]]
+            assert set(model["required"]) == {"code", "message", "data", "meta"}
+            assert model["properties"]["data"].keys() & {"$ref", "type"}
+    timeline = definitions["ThreadDetail"]["properties"]["timeline"]["items"]
+    assert set(timeline["discriminator"]["mapping"]) == {"message", "form_reply", "surface"}
+
+
+def test_openapi_declares_route_parameters_and_bearer_authentication():
+    schema = create_app().openapi()
+    schemes = schema["components"]["securitySchemes"]
+    for path, methods in schema["paths"].items():
+        names = set(re.findall(r"{(\w+)}", path))
+        for operation in methods.values():
+            params = [item for item in operation.get("parameters", []) if item["in"] == "path"]
+            assert {item["name"] for item in params} == names, path
+            assert all(item["required"] for item in params)
+            if path.endswith("/health"):
+                assert not operation.get("security")
+                continue
+            [requirement] = operation["security"]
+            [scheme] = requirement
+            assert schemes[scheme]["scheme"] == "bearer"
+            assert schemes[scheme]["bearerFormat"] == "JWT"
+    assert "pattern" in schema["components"]["schemas"]["StreamInput"]["properties"]["runId"]

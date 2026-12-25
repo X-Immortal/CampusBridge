@@ -3,10 +3,10 @@ from types import SimpleNamespace
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import DynamicContextInjectionMiddleware
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.tools.registry import ToolRegistry
 
 
@@ -39,7 +39,10 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
     ]
     request = SimpleNamespace(
         runtime=runtime,
-        state={"active_draft_id": 3},
+        state={
+            "active_draft_id": 3,
+            "active_task_context": {"task_id": 42, "native_proof_id": 22, "proof_id": 22},
+        },
         messages=messages,
         override=lambda **changes: changes,
     )
@@ -51,6 +54,8 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
     assert payload["system"] == "静态提示词"
     assert "activeDraftId" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)
+    assert '"taskId": 42' in str(payload["messages"][-1]["content"])
+    assert "native_proof_id" not in str(payload)
 
 
 async def test_unverified_users_can_access_community_but_not_drafts_or_recruitment():

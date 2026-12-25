@@ -5,15 +5,14 @@ from typing import Any
 from langchain_core.messages import AIMessage
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Interrupt, StateSnapshot
-from pydantic import JsonValue
 
-from campusbridge_agent.auth import AgentRuntimeContext
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentError, AgentErrorCode
-from campusbridge_agent.harness.approval import param_digest
+from campusbridge_agent.harness.approval import matches_proposal
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
-from campusbridge_agent.schemas import PendingApproval
+from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.schemas import JsonObject, PendingApproval
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -27,14 +26,8 @@ def check_proposal(snapshot: StateSnapshot, pending: PendingApproval) -> None:
     last = next(
         (m for m in reversed(snapshot.values["messages"]) if isinstance(m, AIMessage)), None
     )
-    if last is not None:
-        for call in last.tool_calls:
-            if (
-                call["id"] == pending["tool_call_id"]
-                and call["name"] == pending["action_name"]
-                and param_digest(call["args"], pending["locked_params"]) == pending["param_digest"]
-            ):
-                return
+    if last is not None and any(matches_proposal(call, pending) for call in last.tool_calls):
+        return
     raise stale()
 
 
@@ -51,7 +44,7 @@ class ApprovalResolver:
         interrupt: Interrupt | None,
         approval_id: str,
         decision: ApprovalDecision,
-    ) -> tuple[AgentRuntimeContext, dict[str, JsonValue] | None]:
+    ) -> tuple[AgentRuntimeContext, JsonObject | None]:
         pending: PendingApproval | None = snapshot.values.get("pending_approval")
         if not pending or pending["approval_id"] != approval_id or interrupt is None:
             return context, await self._replay(context, approval_id, decision)
@@ -88,14 +81,14 @@ class ApprovalResolver:
 
     async def _replay(
         self, context: AgentRuntimeContext, approval_id: str, decision: ApprovalDecision
-    ) -> dict[str, JsonValue]:
+    ) -> JsonObject:
         saved = await self.executions.get(context, approval_id)
-        if saved and saved["status"] == ExecutionStatus.PENDING:
+        if saved and saved.status == ExecutionStatus.PENDING:
             raise AgentError(AgentErrorCode.WRITE_ALREADY_ATTEMPTED, UNCERTAIN_WRITE_NOTICE)
         if (
             saved
-            and saved["status"] == ExecutionStatus.SUCCEEDED
+            and saved.status == ExecutionStatus.SUCCEEDED
             and decision == ApprovalDecision.APPROVE
         ):
-            return saved["result_summary"]["result"]
+            return saved.result_summary
         raise stale()
