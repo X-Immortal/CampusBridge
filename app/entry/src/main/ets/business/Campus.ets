@@ -38,7 +38,11 @@ export interface Route {
   target?: CreateReportTargetTypeEnum
   postId?: number
   compose?: boolean
+  conversationId?: number
+  applicationId?: number
+  negotiationId?: number
   proofId?: number
+  focus?: string
   replyId?: number
   text?: string
   index?: number
@@ -68,6 +72,8 @@ export class Campus {
   @Trace profile?: UserProfileView
   @Trace email: string = ''
   @Trace reportVersion: number = 0
+  @Trace chatVersion: number = 0
+  @Trace alertVersion: number = 0
   @Trace relationsVersion: number = 0
   @Trace blocked: Map<number, boolean> = new Map()
   @Trace following: Map<number, boolean> = new Map()

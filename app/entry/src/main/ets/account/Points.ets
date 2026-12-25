@@ -112,7 +112,7 @@ export struct Points {
         }
       }.alignItems(HorizontalAlign.End).constraintSize({ maxWidth: '56%' })
     }.width('100%').padding(16).onClick(() => {
-      if (entry.taskId) this.app.open(Page.Task, { id: entry.taskId, text: '积分账户' })
+      if (entry.taskId) this.app.open(Page.Task, { id: entry.taskId })
     })
   }
 

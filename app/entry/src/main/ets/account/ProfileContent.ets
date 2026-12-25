@@ -20,7 +20,7 @@ export struct ReplyHistory {
   }
 
   private open(replyId?: number): void {
-    this.app.open(Page.Post, { id: this.group.post?.id, text: '我的评论', replyId })
+    this.app.open(Page.Post, { id: this.group.post?.id, replyId })
   }
 
   @Builder
@@ -147,7 +147,7 @@ export struct ReviewRow {
           Span(' · ' + this.review.taskTitle).fontColor(Ink.brand)
         }
       }.fontSize(13).lineHeight(21).onClick(() => {
-        if (this.review.taskId) this.app.open(Page.Task, { id: this.review.taskId, text: '合作评价' })
+        if (this.review.taskId) this.app.open(Page.Task, { id: this.review.taskId })
       })
     }.width('100%').padding(16).alignItems(HorizontalAlign.Start)
   }

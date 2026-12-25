@@ -294,7 +294,7 @@ export struct Profile {
   content(item: Publication) {
     if (item.card) {
       FeedCard({ app: this.app, item: item.card as ContentItemView, status: item.status ?? '', keyword: this.pane.keyword,
-        source: this.records ? titles[this.tab] : '个人主页', hideAuthor: this.tab !== ProfileTab.Bookmarks,
+        hideAuthor: this.tab !== ProfileTab.Bookmarks,
         selectTag: (tag: string) => this.topic(tag) })
     } else if (item.comments) {
       ReplyHistory({ app: this.app, group: item.comments, keyword: this.pane.keyword })

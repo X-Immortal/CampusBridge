@@ -70,7 +70,7 @@ export struct TaskBoard {
   private read(row: TaskRecord): void {
     if (row.unavailable) toast(this.getUIContext(), '任务已不可见')
     else if (this.board === Board.Drafts) this.app.open(Page.TaskEdit, { id: row.id, text: 'draft' })
-    else this.app.open(Page.Task, { id: row.id, text: '我的任务', proofId: row.proofId })
+    else this.app.open(Page.Task, { id: row.id, proofId: row.proofId })
   }
 
   @Builder

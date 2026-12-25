@@ -3,6 +3,7 @@ import { DEBUG } from 'BuildProfile'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
 import { Header, Ink, Notice } from '../ui/Common'
+import { Inbox } from '../messages/Inbox'
 import { Personal } from '../account/Personal'
 import { Auth } from '../account/Auth'
 import { Discovery } from '../discovery/Discovery'
@@ -179,12 +180,15 @@ struct Index {
               this.assistant()
             }.tabBar(this.nav(2))
             TabContent() {
-              Column() {
-                Header({ title: '消息' })
-                Notice({ title: '私信与通知', icon: icons[3], body: '与同学沟通任务细节，及时查看任务进展和社区互动。',
-                  label: this.app.userId ? '' : '登录查看消息', action: () => this.app.open(Page.Auth) })
-                  .layoutWeight(1)
-              }.height('100%')
+              if (this.app.userId) {
+                Inbox({ app: this.app })
+              } else {
+                Column() {
+                  Header({ title: '消息' })
+                  Notice({ title: '私信与通知', icon: icons[3], body: '与同学沟通任务细节，及时查看任务进展和社区互动。',
+                    label: '登录查看消息', action: () => this.app.open(Page.Auth) }).layoutWeight(1)
+                }.height('100%')
+              }
             }.tabBar(this.nav(3))
             TabContent() {
               Personal({ app: this.app })

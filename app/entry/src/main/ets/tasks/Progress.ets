@@ -22,6 +22,9 @@ export struct TaskProgress {
     if (this.route.proofId && this.task.submissions?.some(v => v.proof?.id === this.route.proofId) &&
       (this.task.status !== 'PENDING_CONFIRMATION' || this.task.submissions[0]?.proof?.id !== this.route.proofId)) {
       this.panel = TaskSection.Proofs
+    } else if (this.route.negotiationId && this.task.negotiations?.some((n: NegotiationView) =>
+      n.id === this.route.negotiationId && n.status !== 'PENDING')) {
+      this.panel = TaskSection.History
     }
   }
 
@@ -93,7 +96,8 @@ export struct TaskProgress {
         Text(clock(entry.proof?.rejectedAt) + ' 退回').fontSize(13).fontColor(Ink.muted)
       }
     }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(current ? Ink.paper : Ink.faint)
-      .borderRadius(10).padding(current ? 0 : 14)
+      .borderRadius(10).padding(current ? 0 : 14).id('proof-' + entry.proof?.id)
+      .border({ color: Ink.brandLine, width: this.route.proofId === entry.proof?.id && !!this.route.proofId ? 1 : 0 })
   }
 
   @Builder
@@ -107,6 +111,7 @@ export struct TaskProgress {
         Text('拒绝理由 · ' + item.rejectionReason).fontSize(14).fontColor(Ink.muted)
       }
     }.width('100%').alignItems(HorizontalAlign.Start).padding(14).backgroundColor(Ink.soft).borderRadius(14)
+      .id('negotiation-' + item.id)
   }
 
   @Builder
@@ -185,7 +190,7 @@ export struct TaskProgress {
             }, (entry: CompletionSubmissionView) => entry.proof?.id + ':' + entry.proof?.rejectedAt)
         }
       }
-      if (this.task.history?.length) {
+      if (this.task.history?.length || this.task.negotiations?.length) {
         this.toggle('任务进度', TaskSection.History)
         if (this.panel === TaskSection.History) {
           this.history()
@@ -259,14 +264,18 @@ export struct TaskProgress {
         Text(settlement(this.task)).fontColor(Ink.text).fontSize(15)
       }
       if (this.task.dispute) {
-        this.dispute()
+        Column({ space: 12 }) {
+          this.dispute()
+        }.width('100%').alignItems(HorizontalAlign.Start).id('dispute-' + this.task.id)
       }
       if (this.task.status === 'IN_PROGRESS') {
         this.working()
       } else if (this.task.status === 'PENDING_CONFIRMATION') {
         this.checking()
       } else if (this.task.status === 'COMPLETED') {
-        this.reviews()
+        Column({ space: 12 }) {
+          this.reviews()
+        }.width('100%').alignItems(HorizontalAlign.Start).id('reviews-' + this.task.id)
       }
       if (this.model.relatedError) {
         Text(this.model.relatedError + '，点击重试').fontColor(Ink.red).fontSize(14)

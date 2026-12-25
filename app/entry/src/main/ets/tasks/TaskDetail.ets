@@ -1,6 +1,6 @@
 import { Campus, Page, Route } from '../business/Campus'
 import { category, mode, moment, relative, reward, taskState, timestamp } from '../business/format'
-import { Avatar, Header, InfoRow, Ink, MenuRow, Notice, Paragraph, SectionTitle } from '../ui/Common'
+import { Avatar, Header, InfoRow, Ink, MenuRow, NextFrame, Notice, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement } from './Agreement'
 import { Fulfillment } from './Fulfillment'
 import { TaskProgress } from './Progress'
@@ -35,6 +35,25 @@ export struct TaskDetail {
     await this.model.load(this.app, this.route.id ?? 0)
     if (previous && this.model.task && this.model.task.status !== previous) this.scroller.scrollEdge(Edge.Top)
     this.refreshing = false
+    if (!previous && this.model.task) this.focusRecord()
+  }
+
+  private focusRecord(): void {
+    const r = this.route
+    const key = r.proofId ? 'proof-' + r.proofId : r.applicationId ? 'application-' + r.applicationId :
+      r.negotiationId ? 'negotiation-' + r.negotiationId : r.focus ? r.focus + '-' + r.id : ''
+    if (!key) return
+    const ui = this.getUIContext()
+    ui.postFrameCallback(new NextFrame((): void => {
+      try {
+        const util = ui.getComponentUtils()
+        const top = util.getRectangleById('task-body-' + r.id).windowOffset.y
+        const target = util.getRectangleById(key).windowOffset.y
+        this.scroller.scrollBy(0, ui.px2vp(target - top) - 14)
+      } catch (error) {
+        // 通知关联的申请可能已撤回，仍展示任务现状。
+      }
+    }))
   }
 
   private working(): boolean {
@@ -110,7 +129,7 @@ export struct TaskDetail {
     this.summary()
     if (this.model.task?.status === 'OPEN' && this.model.task?.matchingMode === 'APPLICATION' &&
       this.app.userId === this.model.task?.requesterId) {
-      Candidates({ app: this.app, model: this.model, task: this.model.task! })
+      Candidates({ app: this.app, model: this.model, task: this.model.task!, selected: this.route.applicationId })
     } else if (this.model.application?.status === 'PENDING') {
       Paragraph({ title: '等待发布人选定', body: this.model.application?.message })
     }
@@ -155,7 +174,7 @@ export struct TaskDetail {
             this.recruitment()
           }
         }.width('100%').padding({ left: 17, right: 17, top: 12, bottom: 26 })
-      }.height('100%').align(Alignment.Top)
+      }.height('100%').align(Alignment.Top).id('task-body-' + this.route.id)
     }.layoutWeight(1).onRefreshing(() => this.refresh())
     if (this.working()) {
       Fulfillment({ app: this.app, model: this.model, task: this.model.task!, now: this.now })
@@ -169,8 +188,8 @@ export struct TaskDetail {
 
   build() {
     Column() {
-      Header({ title: this.route.text || '任务详情', app: this.app, label: this.working() ? '刷新' : '更多操作',
-        icon: this.working() ? $r('sys.symbol.arrow_clockwise') : $r('sys.symbol.more'),
+      Header({ title: this.working() ? '履约详情' : '任务详情', app: this.app, label: this.working() ? '刷新' : '更多操作',
+        icon: this.working() ? $r('sys.symbol.arrow_clockwise') : $r('sys.symbol.ellipsis_circle'),
         action: () => { if (this.working()) this.refresh(); else this.showMore = true },
         busy: this.model.busy || this.model.saving })
       if (this.model.task) {

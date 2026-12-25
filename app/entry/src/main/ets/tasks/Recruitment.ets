@@ -9,6 +9,7 @@ export struct Candidates {
   @Require @Param app: Campus
   @Require @Param model: TaskModel
   @Require @Param task: TaskDetailView
+  @Param selected: number | undefined = undefined
 
   private async choose(person: TaskCandidateView): Promise<void> {
     const version = this.task.termsVersion
@@ -39,14 +40,16 @@ export struct Candidates {
                 (person.reviewCount ? Math.round((person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
                 .fontSize(13).fontColor(Ink.muted)
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-            IconButton({ label: '举报申请人', icon: $r('sys.symbol.more'), tint: Ink.muted, diameter: 17,
+            IconButton({ label: '举报申请人', icon: $r('sys.symbol.flag'), tint: Ink.muted, diameter: 17,
               action: () => this.app.report('USER', person.applicantId, person.nickname) })
             Button('选定').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)
               .enabled(!this.model.saving && timestamp(this.task.deadline) > Date.now()).onClick(() => this.choose(person))
           }.width('100%').onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
           Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23)
           Text(clock(person.createdAt)).fontSize(12).fontColor(Ink.muted)
-        }.alignItems(HorizontalAlign.Start).width('100%').padding(14).backgroundColor(Ink.faint).borderRadius(14)
+        }.alignItems(HorizontalAlign.Start).width('100%').padding(14)
+          .backgroundColor(this.selected && this.selected === person.applicationId ? Ink.soft : Ink.faint)
+          .borderRadius(14).id('application-' + person.applicationId)
       }, (person: TaskCandidateView) => String(person.applicationId))
     }.width('100%').alignItems(HorizontalAlign.Start)
   }

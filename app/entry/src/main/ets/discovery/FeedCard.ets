@@ -13,13 +13,12 @@ export struct FeedCard {
   @Require @Param app: Campus
   @Require @Param item: ContentItemView
   @Param keyword: string = ''
-  @Param source: string = '发现'
   @Param status: string = ''
   @Param hideAuthor: boolean = false
   @Event selectTag: (tag: string) => void = () => {}
 
   private read(): void {
-    this.app.open(this.item.itemType === 'TASK' ? Page.Task : Page.Post, { id: this.item.sourceId, text: this.source })
+    this.app.open(this.item.itemType === 'TASK' ? Page.Task : Page.Post, { id: this.item.sourceId })
   }
 
   @Builder

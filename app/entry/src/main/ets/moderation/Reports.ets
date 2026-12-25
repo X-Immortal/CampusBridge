@@ -96,7 +96,7 @@ export struct Reports {
   private original(item: MyReport): void {
     if (!source(item)) return
     this.app.open(item.targetType === 'POST' ? Page.Post : item.targetType === 'TASK' ? Page.Task : Page.Profile,
-      { id: item.targetId, text: '我的举报' })
+      { id: item.targetId })
   }
 
   @Builder

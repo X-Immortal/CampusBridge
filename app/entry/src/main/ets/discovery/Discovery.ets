@@ -387,7 +387,7 @@ export struct Discovery {
           }
           ForEach(this.rows.items, (item: ContentItemView) => {
             ListItem() {
-              FeedCard({ app: this.app, item: item, keyword: this.keyword, source: this.search ? '搜索' : '发现',
+              FeedCard({ app: this.app, item: item, keyword: this.keyword,
                 selectTag: (tag: string) => this.tag(tag) })
             }
           }, (item: ContentItemView, i: number) => this.rows.revision + ':' + item.itemType + ':' + item.sourceId + ':' + i)
