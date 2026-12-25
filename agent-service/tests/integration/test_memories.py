@@ -364,3 +364,78 @@ def test_memory_extraction_requires_numeric_confidence():
     for value in [0, 0.9, 1]:
         proposal["content"]["confidence"] = value
         assert safe_entry(proposal).confidence == value
+
+
+async def test_repeated_extraction_reuses_memory_and_delete_removes_recall(app):
+    database = app.state.services.database
+    model = ScriptedModel()
+    memories = MemoryService(database.store, model, index=database.index)
+    text = "我通常喜欢傍晚在图书馆附近接单"
+    namespace = user_namespace(814, "memories")
+    context = AgentRuntimeContext(814, "test", UserViewRole.USER, True, "test-token", "trace")
+    original = None
+    for i, source in enumerate(["AGENT_INFERRED", "USER_DECLARED", "AGENT_INFERRED"]):
+        model.enqueue(
+            tool_call("LongTermMemoryEntry", entry(text, source)["content"], f"insert-{i}")
+        )
+        await memories.extract(814, text)
+        (item,) = await database.store.asearch(namespace)
+        original = original or item
+        assert item.key == original.key
+        assert item.value["content"]["created_at"] == original.value["content"]["created_at"]
+    assert (await memories.recall(context, text))["memories"] == [
+        {"content": text, "source": "USER_DECLARED"}
+    ]
+    async with http_client(app) as client:
+        response = await client.delete(
+            f"{PREFIX}/memories/{original.key}", headers=auth_headers(814)
+        )
+        assert response.status_code == 200
+    assert not (await memories.recall(context, text))["memories"]
+
+
+async def test_memory_deduplication_is_scoped_and_handles_concurrent_batches(app):
+    service = app.state.services.memories
+
+    async def insert(user_id):
+        staged = MemoryStagingStore(service.store, user_namespace(user_id, "memories"))
+        for source in ["AGENT_INFERRED", "USER_DECLARED"]:
+            staged.changes[str(uuid4())] = entry("习惯在北门交接", source)
+        await service.commit_extraction(staged)
+
+    await asyncio.gather(insert(815), insert(815), insert(816))
+    for user_id in [815, 816]:
+        (row,) = await service.store.asearch(user_namespace(user_id, "memories"))
+        assert row.value["content"]["source"] == "USER_DECLARED"
+
+
+async def test_repeated_insert_cannot_restore_memory_deleted_during_extraction(app):
+    service = app.state.services.memories
+    namespace = user_namespace(817, "memories")
+    proposal = entry("通常在西门交接")
+    initial = MemoryStagingStore(service.store, namespace)
+    initial.changes[str(uuid4())] = proposal
+    await service.commit_extraction(initial)
+    staged = MemoryStagingStore(service.store, namespace)
+    (old,) = await staged.asearch(namespace)
+    staged.changes[str(uuid4())] = proposal
+    await service.store.adelete(namespace, old.key)
+    await service.commit_extraction(staged)
+    assert not await service.store.asearch(namespace)
+
+
+async def test_updating_memory_to_an_existing_preference_merges_the_entries(app):
+    service = app.state.services.memories
+    namespace = user_namespace(818, "memories")
+    initial = MemoryStagingStore(service.store, namespace)
+    first, second = str(uuid4()), str(uuid4())
+    initial.changes[first] = entry("上午接单")
+    initial.changes[second] = entry("下午接单", "AGENT_INFERRED")
+    await service.commit_extraction(initial)
+    staged = MemoryStagingStore(service.store, namespace)
+    await staged.asearch(namespace)
+    staged.changes[first] = entry("下午接单")
+    await service.commit_extraction(staged)
+    (row,) = await service.store.asearch(namespace)
+    assert row.key == second
+    assert row.value["content"]["source"] == "USER_DECLARED"

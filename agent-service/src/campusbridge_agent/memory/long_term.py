@@ -5,6 +5,7 @@ from collections.abc import Callable, Iterable, Mapping
 from contextlib import nullcontext
 from datetime import UTC, datetime
 from enum import StrEnum
+from hashlib import sha256
 from typing import Annotated, Any, Literal, cast
 from uuid import UUID
 from weakref import WeakValueDictionary
@@ -87,6 +88,10 @@ class LongTermMemoryEntry(ApiInput):
     created_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
     updated_at: datetime = Field(default_factory=lambda: datetime.now(UTC))
 
+    @property
+    def content_key(self) -> str:
+        return sha256(self.content.encode()).hexdigest()
+
 
 class PrivacyPreferences(ApiInput):
     avoid_precise_dorm_in_public_text: StrictBool | None = None
@@ -137,6 +142,7 @@ class MemoryStagingStore(BaseStore):
         self.store = store
         self.namespace = namespace
         self.seen: dict[str, datetime] = {}
+        self.seen_by_text: dict[str, str] = {}
         self.changes: dict[str, Mapping[str, Any] | None] = {}
 
     def batch(self, ops: Iterable[Op]) -> list[Result]:
@@ -147,8 +153,12 @@ class MemoryStagingStore(BaseStore):
         for op in ops:
             if isinstance(op, SearchOp) and op.namespace_prefix == self.namespace:
                 items = await search(self.store, op, self.index)
-                accepted = [item for item in items if safe_entry(item.value)]
-                self.seen.update({item.key: item.updated_at for item in accepted})
+                accepted = []
+                for item in items:
+                    if entry := safe_entry(item.value):
+                        self.seen[item.key] = item.updated_at
+                        self.seen_by_text[entry.content] = item.key
+                        accepted.append(item)
                 results.append(accepted)
             elif isinstance(op, PutOp) and op.namespace == self.namespace:
                 self.changes[op.key] = op.value
@@ -158,7 +168,7 @@ class MemoryStagingStore(BaseStore):
         return results
 
     def candidates(self) -> dict[str, LongTermMemoryEntry]:
-        candidates: dict[str, LongTermMemoryEntry] = {}
+        by_text: dict[str, tuple[str, LongTermMemoryEntry]] = {}
         for key, value in self.changes.items():
             if not value or not (entry := safe_entry(value)):
                 continue
@@ -166,8 +176,13 @@ class MemoryStagingStore(BaseStore):
                 memory_id = str(UUID(key))
             except ValueError:
                 continue
-            candidates[memory_id] = entry
-        return candidates
+            # A repeated insert must respect deletion or edits since the extraction read.
+            if memory_id not in self.seen:
+                memory_id = self.seen_by_text.get(entry.content, memory_id)
+            previous = by_text.get(entry.content)
+            if previous is None or entry.source == MemorySource.USER_DECLARED:
+                by_text[entry.content] = (memory_id, entry)
+        return dict(by_text.values())
 
 
 async def search(store: BaseStore, op: SearchOp, index: MemoryIndex | None) -> list[SearchItem]:
@@ -321,6 +336,17 @@ class MemoryService:
         except Exception as exc:
             logger.warning("Memory extraction failed error_type=%s", type(exc).__name__)
 
+    async def _matching_memories(
+        self, namespace: tuple[str, ...], entries: Iterable[LongTermMemoryEntry]
+    ) -> dict[str, SearchItem]:
+        # LangMem may propose a new ID for text that another extraction already saved.
+        queries = [
+            SearchOp(namespace, filter={"content_key": entry.content_key}, limit=1)
+            for entry in entries
+        ]
+        results = cast(list[list[SearchItem]], await self.store.abatch(queries))
+        return {row.value["content_key"]: row for rows in results for row in rows}
+
     async def commit_extraction(self, staged: MemoryStagingStore) -> None:
         candidates = staged.candidates()
         if not candidates or not self.index:
@@ -331,6 +357,7 @@ class MemoryService:
         async with self.index.prepare(texts), self._lock(namespace):
             # Read versions after embedding. Never restore a record concurrently deleted by its owner.
             current = await self.store.abatch([GetOp(namespace, key) for key in candidates])
+            matches = await self._matching_memories(namespace, candidates.values())
             writes: list[PutOp] = []
             for (key, entry), existing in zip(candidates.items(), current, strict=True):
                 assert existing is None or isinstance(existing, Item)
@@ -343,12 +370,28 @@ class MemoryService:
                     and entry.source != MemorySource.USER_DECLARED
                 ):
                     continue
+                match = matches.get(entry.content_key)
+                if match and match.key not in candidates:
+                    if existing:
+                        writes.append(PutOp(namespace, key, None))
+                    key = match.key
+                    old = safe_entry(match.value)
+                if (
+                    old
+                    and old.content == entry.content
+                    and (old.source == MemorySource.USER_DECLARED or entry.source == old.source)
+                ):
+                    continue
                 now = datetime.now(UTC)
                 entry.created_at = old.created_at if old else now
                 entry.updated_at = now
                 if entry.source == MemorySource.USER_DECLARED:
                     entry.confidence = 1.0
-                value = {"kind": "LongTermMemoryEntry", "content": entry.model_dump(mode="json")}
+                value = {
+                    "kind": "LongTermMemoryEntry",
+                    "content_key": entry.content_key,
+                    "content": entry.model_dump(mode="json"),
+                }
                 writes.append(PutOp(namespace, key, value, index=["content.content"]))
             if writes:
                 # abatch keeps the prepared vectors in the current task's context.
