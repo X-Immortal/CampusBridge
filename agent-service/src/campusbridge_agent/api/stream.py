@@ -32,21 +32,13 @@ async def produce_events(
         config={"callbacks": callbacks},
         internal_user_action=run.internal_user_action,
     )
-    content = (
-        input.messages[-1].content if input.messages and not run.internal_user_action else None
-    )
-    message = content if isinstance(content, str) else None
+    message = run.user_text
 
     try:
         with tracing_context(enabled=False):
             async for event in agent.events(input, run.snapshot):
                 await outgoing.send(encoder.encode(event))
-                if (
-                    message is not None
-                    and isinstance(event, RunFinishedEvent)
-                    and event.outcome
-                    and event.outcome.type == "success"
-                ):
+                if message and isinstance(event, RunFinishedEvent):
                     services.memories.schedule(context, message)
     except asyncio.CancelledError:
         raise

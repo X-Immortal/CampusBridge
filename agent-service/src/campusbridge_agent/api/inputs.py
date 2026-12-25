@@ -22,6 +22,21 @@ class PreparedRun:
     replay: JsonObject | None = None
     internal_user_action: bool = False
 
+    @property
+    def user_text(self) -> str | None:
+        if self.internal_user_action:
+            return None
+        if self.input.messages:
+            content = self.input.messages[-1].content
+            return content if isinstance(content, str) else None
+        # Only free-text answers represent user speech. Form data and approvals stay structured.
+        return (
+            "\n".join(
+                item.payload for item in self.input.resume or [] if isinstance(item.payload, str)
+            )
+            or None
+        )
+
 
 class UserAction(ApiInput):
     name: str = Field(min_length=1, max_length=80)

@@ -1,7 +1,7 @@
 import asyncio
 import json
 from contextlib import suppress
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
@@ -65,6 +65,43 @@ async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settin
             for i in after_detail["timeline"]
         )
         assert any("图书馆东门" in str(message.content) for message in model.calls[-1])
+
+
+@pytest.mark.parametrize("via_resume", [False, True])
+async def test_clarification_keeps_each_user_text_once(settings, via_resume):
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        schedule = Mock()
+        app.state.services.memories.schedule = schedule
+        thread = await create_thread(client)
+        model.enqueue(clarify(), clarify("followup"))
+        first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
+        _, events = await run(client, thread, first)
+        if via_resume:
+            key = events[-1]["outcome"]["interrupts"][0]["id"]
+            _, events = await run(
+                client,
+                thread,
+                resume=[{"interruptId": key, "status": "resolved", "payload": second}],
+            )
+        else:
+            _, events = await run(client, thread, second)
+        key = events[-1]["outcome"]["interrupts"][0]["id"]
+        _, events = await run(
+            client,
+            thread,
+            resume=[{"interruptId": key, "status": "resolved", "payload": {"choice": "上午"}}],
+        )
+        assert events[-1]["outcome"]["type"] == "success"
+        assert [call.args[1] for call in schedule.call_args_list] == [first, second]
+        detail = await thread_detail(client, thread)
+        assert detail["lastMessagePreview"] == second
+        assert [
+            item["content"]
+            for item in detail["timeline"]
+            if item["kind"] == "message" and item["role"] == "user"
+        ] == [first, second]
 
 
 async def test_ask_user_cold_start_pending_interrupt_resumes_with_form_reply(settings):
