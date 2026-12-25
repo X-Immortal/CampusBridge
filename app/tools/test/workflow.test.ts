@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TaskDetailView } from '../../entry/src/main/ets/business/api'
 import { upload, maxFileSize } from '../../entry/src/main/ets/business/images'
-import { Operation, checkResponse, execute, operations, warning } from '../../entry/src/main/ets/tasks/workflow'
+import { Operation, checkResponse, execute, operations, primary, settlement, stage, timing, warning } from '../../entry/src/main/ets/tasks/workflow'
 import type { Services } from '../../entry/src/main/ets/business/session'
 
 const now = Date.parse('2026-12-26T00:00:00Z')
@@ -58,4 +58,33 @@ test('图片上传按文件内容设置媒体类型，限制体积', () => {
   assert.equal(upload(png.buffer, 1).type, 'image/png')
   assert.throws(() => upload(new ArrayBuffer(2), 1), /PNG/)
   assert.throws(() => upload(new ArrayBuffer(maxFileSize + 1), 1), /5 MB/)
+})
+
+test('等待验收时按角色分配主操作，争议入口始终放在更多里', () => {
+  const waiting: TaskDetailView = { ...task, status: 'PENDING_CONFIRMATION',
+    autoConfirmAt: '2026-12-27T08:00:00', submissions: [{ proof: { id: 8, submittedAt: '2026-12-26T07:03:00' } }] }
+  assert.equal(stage(waiting, 2, now), '待我验收')
+  assert.equal(timing(waiting, 2, now), '今天 07:03 提交')
+  assert.deepEqual(primary(operations(waiting, 2, false, now)), [Operation.Reject, Operation.Confirm])
+  const other: TaskDetailView = { ...waiting, myRole: 'PROVIDER' }
+  assert.equal(stage(other, 3, now), '等待对方确认')
+  assert.deepEqual(operations(other, 3, false, now), [Operation.Dispute])
+  assert.deepEqual(primary([Operation.Dispute]), [])
+  assert.deepEqual(primary(operations(waiting, 2, false, now + 86400000)), [])
+  assert.equal(stage(waiting, 2, now + 86400000), '正在自动验收')
+})
+
+test('取消协商优先显示答复期限，已结算任务按收支方向提示', () => {
+  const negotiation: TaskDetailView = { ...task, negotiations: [
+    { status: 'PENDING', initiatorId: 3, expiresAt: '2026-12-27T11:00:00' }
+  ] }
+  assert.equal(stage(negotiation, 2, now), '待处理取消申请')
+  assert.equal(timing(negotiation, 2, now), '明天 07:00 前答复')
+  assert.deepEqual(primary(operations(negotiation, 2, false, now)), [Operation.Decline, Operation.Agree])
+  assert.equal(timing(task, 2, now), '明天 07:00 自动取消')
+  const paid: TaskDetailView = { ...task, rewardType: 'ONLINE', rewardAmount: 8, escrowStatus: 'SETTLED' }
+  assert.equal(settlement(paid), '已向接单人支付 8 积分')
+  assert.equal(settlement({ ...paid, myRole: 'PROVIDER' }), '已收到 8 积分')
+  assert.equal(settlement({ ...paid, escrowStatus: 'REFUNDED' }), '8 积分已退回你的账户')
+  assert.equal(settlement({ ...paid, myRole: undefined }), '')
 })

@@ -1,5 +1,5 @@
 import { Query } from '../discovery/query'
-import { UserProfileView } from './api'
+import { CreateReportTargetTypeEnum, UserProfileView } from './api'
 import { apiOrigin, services } from './Platform'
 import { ServiceError, Services } from './session'
 
@@ -28,6 +28,8 @@ export enum Page {
 
 export interface Route {
   id?: number
+  target?: CreateReportTargetTypeEnum
+  proofId?: number
   text?: string
   index?: number
   images?: string[]
@@ -150,6 +152,10 @@ export class Campus {
 
   open(page: Page, route: Route = {}): void {
     this.paths.pushPath({ name: page, param: route })
+  }
+
+  report(target: CreateReportTargetTypeEnum, id?: number, text?: string): void {
+    if (id) this.signedIn(() => this.open(Page.Report, { id, text, target }))
   }
 
   back(): void {

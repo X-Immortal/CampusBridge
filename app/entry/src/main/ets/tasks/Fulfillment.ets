@@ -4,7 +4,7 @@ import { Action, Ink, MenuRow, SectionTitle } from '../ui/Common'
 import { Attachments, readUploads } from '../ui/Attachments'
 import { DateField, Field } from '../ui/Fields'
 import { TaskModel } from './TaskModel'
-import { checkResponse, execute, Operation, operations, reasonLimit, ResponseFields, warning, withFiles } from './workflow'
+import { checkResponse, execute, Operation, operations, primary, reasonLimit, ResponseFields, warning, withFiles } from './workflow'
 
 @ComponentV2
 export struct Fulfillment {
@@ -19,16 +19,13 @@ export struct Fulfillment {
   @Local rating: number = 0
   @Local uris: string[] = []
   @Local error: string = ''
-  @Local now: number = Date.now()
-  private timer: number = -1
+  @Require @Param now: number
   private snapshot: TaskDetailView | undefined = undefined
 
-  aboutToAppear(): void {
-    this.timer = setInterval(() => { this.now = Date.now() }, 15000)
-  }
-
-  aboutToDisappear(): void {
-    clearInterval(this.timer)
+  private secondary(): Operation[] {
+    const options = this.options()
+    const main = primary(options)
+    return options.filter(item => !main.includes(item))
   }
 
   private options(): Operation[] {
@@ -133,14 +130,26 @@ export struct Fulfillment {
   menu() {
     Column() {
       SectionTitle({ title: '任务操作' })
-      ForEach(this.options(), (item: Operation) => {
+      ForEach(this.secondary(), (item: Operation) => {
         MenuRow({ title: this.label(item), action: () => this.begin(item) })
       }, (item: Operation) => item)
-      if (this.task.status === 'COMPLETED' && this.task.myRole === 'REQUESTER') {
+      MenuRow({ title: '举报对方', action: () => {
+        this.show = false
+        const owner = this.task.myRole === 'REQUESTER'
+        this.app.report('USER', owner ? this.task.providerId : this.task.requesterId,
+          owner ? this.task.providerName : this.task.requesterName)
+      } })
+      if (this.task.myRole === 'PROVIDER') {
+        MenuRow({ title: '举报任务', action: () => {
+          this.show = false
+          this.app.report('TASK', this.task.id, this.task.title)
+        } })
+      }
+      if ((this.task.status === 'COMPLETED' || this.task.status === 'CANCELLED') && this.task.myRole === 'REQUESTER') {
         MenuRow({ title: '重新发布', action: () => {
           this.more = false
           this.show = false
-          this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' })
+          this.app.verified(() => this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' }))
         } })
       }
     }.padding({ left: 20, right: 20, top: 12, bottom: 22 }).width('100%')
@@ -155,28 +164,28 @@ export struct Fulfillment {
     }
   }
 
-  private contact(): void {
-    const owner = this.task.myRole === 'REQUESTER'
-    this.app.open(Page.Conversation, { id: owner ? this.task.providerId : this.task.requesterId,
-      text: owner ? this.task.providerName : this.task.requesterName, index: this.task.id })
-  }
-
   build() {
-    Row({ space: 10 }) {
-      Action({ label: '私信', secondary: true, action: () => this.contact() }).layoutWeight(1)
-      if (this.options().length > 1 || (this.task.status === 'COMPLETED' && this.task.myRole === 'REQUESTER')) {
-        Action({ label: '更多', secondary: true, action: () => {
+    Column() {
+      Divider().color(Ink.line)
+      Row({ space: 10 }) {
+        Row({ space: 4 }) {
+          SymbolGlyph($r('sys.symbol.more')).fontSize(18).fontColor([Ink.secondary])
+          Text('更多').fontColor(Ink.secondary).fontSize(14)
+        }.height(44).padding({ left: 4, right: 8 }).onClick(() => {
           this.more = true
           this.show = true
-        } }).layoutWeight(1)
-      }
-      if (this.options().length > 0) {
-        Action({ label: this.label(this.options()[0]), secondary: this.options()[0] === Operation.Dispute,
-          action: () => this.begin(this.options()[0]) })
-          .layoutWeight(2.1)
-      }
-    }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
-      .enabled(!this.model.saving && !this.model.busy)
+        })
+        if (!primary(this.options()).length) {
+          Blank()
+        }
+        ForEach(primary(this.options()), (item: Operation) => {
+          Action({ label: item === Operation.Deliver && this.task.submissions?.length ? '补交完成说明' : item,
+            secondary: item === Operation.Reject || item === Operation.Decline || item === Operation.Agree,
+            action: () => this.begin(item) }).layoutWeight(1)
+        }, (item: Operation) => item)
+      }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
+        .enabled(!this.model.saving && !this.model.busy)
+    }.width('100%')
       .bindSheet($$this.show, this.sheet(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper, showClose: false })
   }
 }

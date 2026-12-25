@@ -1,24 +1,84 @@
 import { CompletionSubmissionView, Evidence, FileView, NegotiationView, ReviewView, TaskDetailView, TaskHistoryView } from '../business/api'
-import { Campus, Page } from '../business/Campus'
-import { clock } from '../business/format'
+import { Campus, Page, Route } from '../business/Campus'
+import { category, clock, mode, moment, reward, timestamp } from '../business/format'
 import { PrivatePhoto } from '../ui/Attachments'
-import { InfoRow, Ink, MenuRow, Paragraph, SectionTitle } from '../ui/Common'
+import { Avatar, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
+import { Agreement, Standard } from './Agreement'
 import { TaskModel } from './TaskModel'
-import { eventName, outcome } from './workflow'
+import { eventName, outcome, pending, settlement, stage, timing } from './workflow'
+
+enum TaskSection { None, Agreement, Proofs, History }
 
 @ComponentV2
 export struct TaskProgress {
   @Require @Param app: Campus
   @Require @Param task: TaskDetailView
   @Require @Param model: TaskModel
-  @Local expanded: boolean = false
+  @Require @Param now: number
+  @Require @Param route: Route
+  @Local panel: TaskSection = TaskSection.None
+
+  aboutToAppear(): void {
+    if (this.route.proofId && this.task.submissions?.some(v => v.proof?.id === this.route.proofId) &&
+      (this.task.status !== 'PENDING_CONFIRMATION' || this.task.submissions[0]?.proof?.id !== this.route.proofId)) {
+      this.panel = TaskSection.Proofs
+    }
+  }
+
+  @Monitor('task')
+  closeDetails(): void {
+    this.panel = TaskSection.None
+  }
+
+  private peerId(): number {
+    const id = this.task.myRole === 'REQUESTER' ? this.task.providerId : this.task.requesterId
+    return id ?? 0
+  }
+
+  private peer(): string {
+    return (this.task.myRole === 'REQUESTER' ? this.task.providerName : this.task.requesterName) ?? ''
+  }
+
+  private active(): boolean {
+    return this.task.status === 'IN_PROGRESS' && !pending(this.task, this.now) && !this.task.submissions?.[0]?.proof?.rejectedAt
+  }
 
   @Builder
-  proof(entry: CompletionSubmissionView, i: number) {
-    Column({ space: 8 }) {
-      SectionTitle({ title: i === 0 ? '本轮完成说明' : '历史完成说明' })
-      Text(entry.proof?.description).fontColor(Ink.text).lineHeight(23).fontSize(15)
-      Text(clock(entry.proof?.submittedAt) + ' 提交').fontSize(13).fontColor(Ink.muted)
+  collaboration() {
+    Row({ space: 11 }) {
+      Avatar({ name: this.peer(), url: '/api/v1/users/' + this.peerId() + '/avatar', diameter: 42 })
+        .onClick(() => this.app.open(Page.Profile, { id: this.peerId() }))
+      Column({ space: 5 }) {
+        Text(this.task.title).fontSize(19).fontColor(Ink.text).fontWeight(FontWeight.Bold).lineHeight(26)
+          .copyOption(CopyOptions.LocalDevice)
+        Row({ space: 11 }) {
+          Text((this.task.myRole === 'REQUESTER' ? '接单人 ' : '发布人 ') + this.peer())
+            .fontColor(Ink.secondary).fontSize(14).flexShrink(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+            .onClick(() => this.app.open(Page.Profile, { id: this.peerId() }))
+          Row({ space: 4 }) {
+            SymbolGlyph($r('sys.symbol.message')).fontColor([Ink.brand]).fontSize(14)
+            Text('私信').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
+          }.height(30).responseRegion({ y: -7, height: 44, width: 52 })
+            .onClick(() => this.app.open(Page.Conversation, { id: this.peerId(), text: this.peer(), index: this.task.id }))
+          Divider().vertical(true).height(14).color(Ink.line)
+          Text(reward(this.task.rewardType, this.task.rewardAmount)).fontColor(Ink.secondary).fontSize(14)
+        }.width('100%')
+      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+    }.width('100%').alignItems(VerticalAlign.Top)
+    Row({ space: 11 }) {
+      Text(stage(this.task, this.app.userId, this.now)).fontSize(15).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
+      Text(timing(this.task, this.app.userId, this.now)).fontSize(14).fontColor(Ink.secondary)
+        .layoutWeight(1).textAlign(TextAlign.End)
+    }.width('100%')
+  }
+
+  @Builder
+  proof(entry: CompletionSubmissionView, current: boolean) {
+    Column({ space: 9 }) {
+      Text(current ? '完成说明' : clock(entry.proof?.submittedAt) + ' 提交')
+        .fontWeight(FontWeight.Bold).fontSize(15).fontColor(Ink.text)
+      Text(entry.proof?.description).fontColor(Ink.text).lineHeight(24).fontSize(15)
+        .copyOption(CopyOptions.LocalDevice)
       if (entry.attachments?.length) {
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(entry.attachments, (file: FileView) => {
@@ -32,7 +92,8 @@ export struct TaskProgress {
         Text('退回原因 · ' + entry.proof?.rejectReason).fontSize(15).lineHeight(23).fontColor(Ink.red)
         Text(clock(entry.proof?.rejectedAt) + ' 退回').fontSize(13).fontColor(Ink.muted)
       }
-    }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(Ink.faint).borderRadius(14).padding(14)
+    }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(current ? Ink.paper : Ink.faint)
+      .borderRadius(10).padding(current ? 0 : 14)
   }
 
   @Builder
@@ -74,71 +135,144 @@ export struct TaskProgress {
   }
 
   @Builder
-  timeline() {
-    MenuRow({ title: '履约记录', detail: this.expanded ? '收起' : '展开', link: false,
-      action: () => { this.expanded = !this.expanded } })
-    if (this.expanded) {
-      ForEach(this.task.history ?? [], (entry: TaskHistoryView) => {
-        Column({ space: 5 }) {
-          Text(eventName(entry.eventType) + ' · ' + clock(entry.createdAt)).fontColor(Ink.text).fontSize(14)
-          if (entry.note) {
-            Text(entry.note).fontColor(Ink.muted).fontSize(14)
-          }
-          if (entry.newDeadline) {
-            Text(clock(entry.originalDeadline) + ' → ' + clock(entry.newDeadline)).fontColor(Ink.muted).fontSize(13)
-          }
-        }.alignItems(HorizontalAlign.Start).width('100%')
-      }, (entry: TaskHistoryView) => String(entry.id))
-      ForEach(this.task.negotiations?.filter((v: NegotiationView) => v.status !== 'PENDING') ?? [], (item: NegotiationView) => {
-        this.negotiation(item)
-      }, (item: NegotiationView) => item.id + ':' + item.status)
-      ForEach(this.task.submissions?.slice(1) ?? [], (entry: CompletionSubmissionView, i: number) => {
-        this.proof(entry, i + 1)
-      }, (entry: CompletionSubmissionView) => String(entry.proof?.id))
+  toggle(label: string, panel: TaskSection) {
+    Row({ space: 8 }) {
+      SymbolGlyph(panel === TaskSection.Proofs ? $r('sys.symbol.doc_text') :
+        panel === TaskSection.Agreement ? $r('sys.symbol.doc') : $r('sys.symbol.clock')).fontColor([Ink.muted]).fontSize(16)
+      Text(label).fontColor(this.panel === panel ? Ink.brand : Ink.secondary).fontSize(15).layoutWeight(1)
+      SymbolGlyph(this.panel === panel ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+        .fontSize(14).fontColor([Ink.muted])
+    }.width('100%').height(45).onClick(() => { this.panel = this.panel === panel ? TaskSection.None : panel })
+  }
+
+  @Builder
+  history() {
+    ForEach(this.task.history ?? [], (entry: TaskHistoryView) => {
+      Column({ space: 5 }) {
+        Text(eventName(entry.eventType) + ' · ' + clock(entry.createdAt)).fontColor(Ink.text).fontSize(14)
+        if (entry.note) {
+          Text(entry.note).fontColor(Ink.muted).fontSize(14)
+        }
+        if (entry.newDeadline) {
+          Text(clock(entry.originalDeadline) + ' → ' + clock(entry.newDeadline)).fontColor(Ink.muted).fontSize(13)
+        }
+      }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 8, bottom: 10 })
+    }, (entry: TaskHistoryView) => String(entry.id))
+    ForEach(this.task.negotiations?.filter((v: NegotiationView) => v.status !== 'PENDING') ?? [], (item: NegotiationView) => {
+      this.negotiation(item)
+    }, (item: NegotiationView) => item.id + ':' + item.status)
+  }
+
+  @Builder
+  details() {
+    Column({ space: 3 }) {
+      Divider().color(Ink.line)
+      if (!this.active()) {
+        this.toggle('原任务约定', TaskSection.Agreement)
+        if (this.panel === TaskSection.Agreement) {
+          InfoRow({ label: '任务类型', value: category(this.task.category) + ' · ' + mode(this.task.matchingMode) })
+          InfoRow({ label: '招募截止', value: clock(this.task.deadline) })
+          InfoRow({ label: '任务报酬', value: this.task.rewardDescription })
+          Agreement({ task: this.task, history: true }).margin({ top: 10, bottom: 14 })
+        }
+      }
+      if ((this.task.submissions?.length ?? 0) > (this.task.status === 'PENDING_CONFIRMATION' ? 1 : 0)) {
+        this.toggle('提交记录', TaskSection.Proofs)
+        if (this.panel === TaskSection.Proofs) {
+          ForEach(this.task.submissions?.slice(this.task.status === 'PENDING_CONFIRMATION' ? 1 : 0) ?? [],
+            (entry: CompletionSubmissionView) => {
+              this.proof(entry, false)
+            }, (entry: CompletionSubmissionView) => entry.proof?.id + ':' + entry.proof?.rejectedAt)
+        }
+      }
+      if (this.task.history?.length) {
+        this.toggle('任务进度', TaskSection.History)
+        if (this.panel === TaskSection.History) {
+          this.history()
+        }
+      }
+    }.width('100%')
+  }
+
+  @Builder
+  working() {
+    if (timestamp(this.task.deliveryDeadline) < this.now && timestamp(this.task.cancellationAt) > this.now) {
+      Text('已过交付时间，仍可在 ' + clock(this.task.cancellationAt) + ' 前提交，超时将自动取消。')
+        .fontColor(Ink.gold).fontSize(14).lineHeight(22)
+    }
+    ForEach(this.task.negotiations?.filter((v: NegotiationView) => v.status === 'PENDING' &&
+      timestamp(v.expiresAt) > this.now) ?? [], (n: NegotiationView) => {
+        this.negotiation(n)
+      }, (n: NegotiationView) => String(n.id))
+    if (this.task.submissions?.[0]?.proof?.rejectedAt) {
+      Paragraph({ title: '退回原因', body: this.task.submissions[0].proof?.rejectReason })
+    }
+    if (this.active()) {
+      Agreement({ task: this.task, deadline: false })
+    } else {
+      Standard({ task: this.task, showDeadline: true })
     }
   }
 
+  @Builder
+  checking() {
+    ForEach(this.task.submissions?.slice(0, 1) ?? [], (entry: CompletionSubmissionView) => {
+      this.proof(entry, true)
+    }, (entry: CompletionSubmissionView) => String(entry.proof?.id))
+    Standard({ task: this.task, showDeadline: true })
+    Text(timestamp(this.task.autoConfirmAt) <= this.now ? '已到自动验收时间，等待系统处理。' :
+      clock(this.task.autoConfirmAt) + ' 自动验收').fontColor(Ink.text).fontSize(15)
+    if (this.task.myRole === 'REQUESTER' && (this.task.submissions?.length ?? 0) >= 3) {
+      Text('已用完两次退回机会。').fontSize(14).fontColor(Ink.gold)
+    }
+  }
+
+  @Builder
+  reviews() {
+    SectionTitle({ title: '合作评价' })
+    if (!this.model.busy && !this.model.reviews.length && !this.model.relatedError) {
+      Text('暂无评价').fontSize(14).fontColor(Ink.muted)
+    }
+    ForEach(this.model.reviews, (review: ReviewView) => {
+      Column({ space: 8 }) {
+        Row({ space: 9 }) {
+          Text(review.reviewerId === this.app.userId ? '我给对方' : '对方给我').fontColor(Ink.text).fontSize(14)
+          Text('★'.repeat(review.rating ?? 0)).fontColor(Ink.gold).fontSize(17)
+            .accessibilityText(review.rating + ' 星')
+          Text(moment(review.createdAt, this.now)).fontColor(Ink.muted).fontSize(13).textAlign(TextAlign.End)
+            .layoutWeight(1)
+        }.width('100%')
+        if (review.comment) {
+          Text(review.comment).fontSize(15).lineHeight(23).fontColor(Ink.secondary)
+        }
+      }.alignItems(HorizontalAlign.Start).width('100%')
+    }, (review: ReviewView) => String(review.id))
+  }
+
   build() {
-    Column({ space: 8 }) {
-      if (this.task.providerId) {
-        MenuRow({ title: this.task.myRole === 'REQUESTER' ? '接单人' : '发布人',
-          detail: this.task.myRole === 'REQUESTER' ? this.task.providerName : this.task.requesterName,
-          action: () => this.app.open(Page.Profile, {
-            id: this.task.myRole === 'REQUESTER' ? this.task.providerId : this.task.requesterId
-          }) })
-      }
+    Column({ space: 16 }) {
+      this.collaboration()
       if (this.task.cancellationReason) {
         InfoRow({ label: '取消原因', value: outcome(this.task.cancellationReason) })
       }
-      if (this.task.escrowStatus) {
-        InfoRow({ label: '积分状态', value: outcome(this.task.escrowStatus), tint: Ink.gold })
+      if (settlement(this.task)) {
+        Text(settlement(this.task)).fontColor(Ink.text).fontSize(15)
       }
-      if (this.task.status === 'IN_PROGRESS') {
-        InfoRow({ label: '交付截止', value: clock(this.task.deliveryDeadline) })
-        InfoRow({ label: '自动取消', value: clock(this.task.cancellationAt), tint: Ink.gold })
-      } else if (this.task.status === 'PENDING_CONFIRMATION') {
-        InfoRow({ label: '自动验收', value: clock(this.task.autoConfirmAt), tint: Ink.gold })
-      }
-      ForEach(this.task.negotiations?.filter((v: NegotiationView) => v.status === 'PENDING') ?? [], (n: NegotiationView) => {
-        this.negotiation(n)
-      }, (n: NegotiationView) => String(n.id))
       if (this.task.dispute) {
         this.dispute()
       }
-      ForEach(this.task.submissions?.slice(0, 1) ?? [], (entry: CompletionSubmissionView) => {
-        this.proof(entry, 0)
-      }, (entry: CompletionSubmissionView) => entry.proof?.id + ':' + entry.proof?.rejectedAt)
+      if (this.task.status === 'IN_PROGRESS') {
+        this.working()
+      } else if (this.task.status === 'PENDING_CONFIRMATION') {
+        this.checking()
+      } else if (this.task.status === 'COMPLETED') {
+        this.reviews()
+      }
       if (this.model.relatedError) {
         Text(this.model.relatedError + '，点击重试').fontColor(Ink.red).fontSize(14)
           .onClick(() => this.model.load(this.app, this.task.id ?? 0))
       }
-      ForEach(this.model.reviews, (review: ReviewView) => {
-        Paragraph({ title: (review.reviewerId === this.app.userId ? '我的评价' : '对方的评价') +
-          ' · ' + review.rating + ' 星', body: review.comment || clock(review.createdAt) })
-      }, (review: ReviewView) => String(review.id))
-      if (this.task.history?.length) {
-        this.timeline()
-      }
+      this.details()
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 }

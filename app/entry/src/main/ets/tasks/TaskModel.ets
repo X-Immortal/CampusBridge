@@ -24,6 +24,8 @@ export class TaskModel {
     this.relatedError = ''
     this.application = undefined
     this.candidates = []
+    this.reviews = []
+    this.evidence = []
     try {
       const task = (await app.api.tasks.getTaskDetail(id)).data.data
       if (request !== this.request) return

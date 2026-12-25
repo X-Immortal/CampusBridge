@@ -1,7 +1,7 @@
 import { Campus, Page } from '../business/Campus'
 import { TaskCandidateView, TaskDetailView } from '../business/api'
 import { clock, timestamp } from '../business/format'
-import { Action, Avatar, confirmAction, Ink, SectionTitle } from '../ui/Common'
+import { Action, Avatar, confirmAction, IconButton, Ink, SectionTitle } from '../ui/Common'
 import { TaskModel } from './TaskModel'
 
 @ComponentV2
@@ -39,6 +39,8 @@ export struct Candidates {
                 (person.reviewCount ? Math.round((person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
                 .fontSize(13).fontColor(Ink.muted)
             }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            IconButton({ label: '举报申请人', icon: $r('sys.symbol.more'), tint: Ink.muted, diameter: 17,
+              action: () => this.app.report('USER', person.applicantId, person.nickname) })
             Button('选定').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)
               .enabled(!this.model.saving && timestamp(this.task.deadline) > Date.now()).onClick(() => this.choose(person))
           }.width('100%').onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))

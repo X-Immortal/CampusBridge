@@ -1,5 +1,5 @@
 import type { NegotiationView, TaskDetailView } from '../business/api'
-import { clock, localTime, timestamp } from '../business/format'
+import { clock, localTime, moment, taskState, timestamp } from '../business/format'
 import type { UploadFile } from '../business/multipart'
 import type { Services } from '../business/session'
 
@@ -169,4 +169,52 @@ export function eventName(type = ''): string {
 
 export function outcome(code = ''): string {
   return outcomes[code] ?? ''
+}
+
+export function primary(ops: Operation[]): Operation[] {
+  if (ops.includes(Operation.Agree)) return [Operation.Decline, Operation.Agree]
+  if (ops.includes(Operation.Confirm)) return ops.includes(Operation.Reject)
+    ? [Operation.Reject, Operation.Confirm] : [Operation.Confirm]
+  return ops.filter(op => op === Operation.Deliver || op === Operation.Review || op === Operation.Evidence)
+}
+
+export function stage(task: TaskDetailView, user: number, now: number): string {
+  const owner = task.myRole === 'REQUESTER'
+  const negotiation = pending(task, now)
+  if (task.status === 'IN_PROGRESS') {
+    if (timestamp(task.cancellationAt) <= now) return '正在取消'
+    if (negotiation) return negotiation.initiatorId === user ? '等待对方答复' : '待处理取消申请'
+    if (task.submissions?.[0]?.proof?.rejectedAt) return owner ? '等对方补交' : '待我补交'
+    return owner ? '等待对方提交' : '待我完成'
+  }
+  if (task.status === 'PENDING_CONFIRMATION') {
+    if (timestamp(task.autoConfirmAt) <= now) return '正在自动验收'
+    return owner ? '待我验收' : '等待对方确认'
+  }
+  if (task.cancellationReason === 'DELIVERY_TIMEOUT') return '超时取消'
+  return taskState(task.status)
+}
+
+export function timing(task: TaskDetailView, user: number, now: number): string {
+  const latest = task.submissions?.[0]?.proof
+  if (task.status === 'IN_PROGRESS') {
+    if (timestamp(task.cancellationAt) <= now) return '交付逾期已满 24 小时'
+    const negotiation = pending(task, now)
+    if (negotiation) {
+      const due = timestamp(task.cancellationAt) < timestamp(negotiation.expiresAt) ? task.cancellationAt : negotiation.expiresAt
+      return moment(due, now) + (negotiation.initiatorId === user ? ' 取消申请到期' : ' 前答复')
+    }
+    if (timestamp(task.deliveryDeadline) < now) return moment(task.cancellationAt, now) + ' 自动取消'
+    return moment(task.deliveryDeadline, now) + (latest?.rejectedAt ? ' 前补交' : ' 前交付')
+  }
+  if (task.status === 'PENDING_CONFIRMATION' && latest?.submittedAt) return moment(latest.submittedAt, now) + ' 提交'
+  return moment(task.completedAt ?? task.cancelledAt ?? task.dispute?.createdAt, now)
+}
+
+export function settlement(task: TaskDetailView): string {
+  if (task.rewardType !== 'ONLINE' || task.rewardAmount == null || !task.myRole) return ''
+  const amount = task.rewardAmount + ' 积分'
+  if (task.escrowStatus === 'SETTLED') return task.myRole === 'PROVIDER' ? '已收到 ' + amount : '已向接单人支付 ' + amount
+  if (task.escrowStatus === 'REFUNDED') return amount + (task.myRole === 'REQUESTER' ? '已退回你的账户' : '已退回发布人')
+  return ''
 }
