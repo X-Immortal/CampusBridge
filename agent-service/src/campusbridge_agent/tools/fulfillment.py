@@ -14,7 +14,6 @@ from campusbridge_agent.clients.generated.api.tasks import (
     reject_completion,
     submit_completion_with_images,
 )
-from campusbridge_agent.clients.generated.models.completion_proof_view import CompletionProofView
 from campusbridge_agent.clients.generated.models.completion_reason_request import (
     CompletionReasonRequest,
 )
@@ -43,7 +42,6 @@ from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Reas
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
-    ToolData,
     confirm,
     invalid,
     json_fields,
@@ -57,10 +55,6 @@ from campusbridge_agent.tools.state import (
     approved_reference,
 )
 from campusbridge_agent.tools.tasks import task_projection, task_reference, task_result
-
-
-def proof_summary(proof: CompletionProofView) -> ToolData:
-    return ProofSummary.project(proof)
 
 
 class CompletionReference(ApprovalReference):
@@ -212,11 +206,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             {
                 **task_projection(task),
                 "submissions": [
-                    {
-                        **proof_summary(required(item.proof)),
-                        "attachmentCount": len(or_else(item.attachments, [])),
-                    }
-                    for item in or_else(task.submissions, [])
+                    ProofSummary.from_submission(item) for item in or_else(task.submissions, [])
                 ],
                 "dispute": json_fields(
                     id=task.dispute.id,
@@ -287,7 +277,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=SubmitCompletionRequest(description=description),
             ),
         )
-        return tool_result(runtime, proof_summary(result))
+        return tool_result(runtime, ProofSummary.project(result))
 
     @tool
     async def handle_completion_proof(

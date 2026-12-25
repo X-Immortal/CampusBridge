@@ -18,7 +18,6 @@ from campusbridge_agent.clients.generated.api.tasks import list_my_tasks as my_t
 from campusbridge_agent.clients.generated.api.tasks import (
     list_tasks,
 )
-from campusbridge_agent.clients.generated.models.applied_task_view import AppliedTaskView
 from campusbridge_agent.clients.generated.models.edit_task_request import EditTaskRequest
 from campusbridge_agent.clients.generated.models.list_my_tasks_category import ListMyTasksCategory
 from campusbridge_agent.clients.generated.models.list_my_tasks_role import ListMyTasksRole
@@ -35,11 +34,9 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
-from campusbridge_agent.clients.generated.models.task_list_item_view import TaskListItemView
-from campusbridge_agent.clients.generated.models.task_view import TaskView
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
-from campusbridge_agent.clients.views import TaskBrief, TaskSummary
+from campusbridge_agent.clients.views import TaskBrief, TaskDetails, TaskSummary
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Size
@@ -49,7 +46,6 @@ from campusbridge_agent.tools.common import (
     ToolData,
     check_selected_task,
     invalid,
-    json_fields,
     paged,
     require_verified,
     tool_result,
@@ -62,14 +58,6 @@ from campusbridge_agent.tools.state import (
     approved_reference,
     parallel_calls,
 )
-
-
-def task_card(task: TaskListItemView | TaskDetailView | AppliedTaskView | TaskView) -> ToolData:
-    return TaskBrief.project(task)
-
-
-def task_summary(task: TaskListItemView | TaskDetailView) -> ToolData:
-    return TaskSummary.project(task)
 
 
 class TaskTerms(ApprovalReference):
@@ -106,29 +94,7 @@ def cancellation_state(task: TaskDetailView) -> CancellationState:
 
 
 def task_projection(task: TaskDetailView) -> ToolData:
-    data = task_summary(task)
-    data.update(
-        json_fields(
-            escrow_status=task.escrow_status,
-            auto_confirm_at=task.auto_confirm_at,
-            cancellation_at=task.cancellation_at,
-            my_role=task.my_role,
-        )
-    )
-    data["routeHintAvailable"] = bool(task.route_hint)
-    for key, reputation in (
-        ("requesterReputation", task.requester_reputation),
-        ("providerReputation", task.provider_reputation),
-    ):
-        if reputation:
-            data[key] = json_fields(
-                user_id=reputation.user_id,
-                verified=reputation.verified,
-                completed_count=reputation.completed_count,
-                positive_rate=reputation.positive_rate,
-                review_count=reputation.review_count,
-            )
-    return data
+    return {**TaskDetails.project(task), "routeHintAvailable": bool(task.route_hint)}
 
 
 def task_reference(task: TaskDetailView) -> ActiveTaskContext:
@@ -181,7 +147,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return tool_result(runtime, paged(response, task_card, size=size))
+        return tool_result(runtime, paged(response, TaskBrief.project, size=size))
 
     @tool
     async def get_task_detail(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
@@ -214,7 +180,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
                 size=size,
             ),
         )
-        return tool_result(runtime, paged(result, task_summary, size=size))
+        return tool_result(runtime, paged(result, TaskSummary.project, size=size))
 
     async def owned_task(context: AgentRuntimeContext, task_id: int) -> TaskDetailView:
         task = await load_task(business, context, task_id)
@@ -272,7 +238,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         )
         return tool_result(
             runtime,
-            task_card(result),
+            TaskBrief.project(result),
             active_task_context={
                 "task_id": task_id,
                 "terms_version": required(result.terms_version),

@@ -4,12 +4,23 @@ from datetime import datetime
 
 from pydantic import StrictBool, StrictFloat, StrictInt, field_validator
 
+from campusbridge_agent.clients.business_api import or_else, required
+from campusbridge_agent.clients.generated.models.applied_task_view import AppliedTaskView
+from campusbridge_agent.clients.generated.models.completion_proof_view import CompletionProofView
+from campusbridge_agent.clients.generated.models.completion_submission_view import (
+    CompletionSubmissionView,
+)
+from campusbridge_agent.clients.generated.models.review_summary import (
+    ReviewSummary as ReviewSummaryRecord,
+)
+from campusbridge_agent.clients.generated.models.task_candidate_view import TaskCandidateView
 from campusbridge_agent.clients.generated.models.task_candidate_view_campus import (
     TaskCandidateViewCampus,
 )
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
+from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_detail_view_campus import TaskDetailViewCampus
 from campusbridge_agent.clients.generated.models.task_detail_view_cancellation_reason import (
     TaskDetailViewCancellationReason,
@@ -17,23 +28,34 @@ from campusbridge_agent.clients.generated.models.task_detail_view_cancellation_r
 from campusbridge_agent.clients.generated.models.task_detail_view_category import (
     TaskDetailViewCategory,
 )
+from campusbridge_agent.clients.generated.models.task_detail_view_escrow_status import (
+    TaskDetailViewEscrowStatus,
+)
 from campusbridge_agent.clients.generated.models.task_detail_view_matching_mode import (
     TaskDetailViewMatchingMode,
+)
+from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
+    TaskDetailViewMyRole,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_reward_type import (
     TaskDetailViewRewardType,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
+from campusbridge_agent.clients.generated.models.task_list_item_view import TaskListItemView
+from campusbridge_agent.clients.generated.models.task_reputation import TaskReputation
+from campusbridge_agent.clients.generated.models.task_view import TaskView
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId
 
 
-class BusinessView(ApiInput):
+class BusinessView[Record](ApiInput):
     @classmethod
-    def project(cls, record: object) -> JsonObject:
+    def project(cls, record: Record) -> JsonObject:
         """Read only declared attributes from a generated client record."""
-        view = cls.model_validate(record, from_attributes=True)
-        return view.model_dump(mode="json", by_alias=True, exclude_none=True)
+        return cls.model_validate(record, from_attributes=True).payload()
+
+    def payload(self) -> JsonObject:
+        return self.model_dump(mode="json", by_alias=True, exclude_none=True)
 
     @field_validator("*", mode="before")
     @classmethod
@@ -43,7 +65,18 @@ class BusinessView(ApiInput):
         return value.isoformat() if isinstance(value, datetime) else value
 
 
-class Applicant(BusinessView):
+class ReputationFields(ApiInput):
+    verified: StrictBool | None = None
+    completed_count: StrictInt | None = None
+    positive_rate: StrictFloat | None = None
+    review_count: StrictInt | None = None
+
+
+class ParticipantReputation(ReputationFields, BusinessView[TaskReputation]):
+    user_id: PositiveId | None = None
+
+
+class Applicant(ReputationFields, BusinessView[TaskCandidateView]):
     application_id: PositiveId
     applicant_id: PositiveId | None = None
     message: str | None = None
@@ -52,19 +85,22 @@ class Applicant(BusinessView):
     nickname: str | None = None
     campus: TaskCandidateViewCampus | None = None
     avatar_url: str | None = None
-    verified: StrictBool | None = None
-    completed_count: StrictInt | None = None
-    positive_rate: StrictFloat | None = None
-    review_count: StrictInt | None = None
 
 
-class ProofSummary(BusinessView):
+class ProofSummary(BusinessView[CompletionProofView]):
     id: PositiveId
     task_id: PositiveId | None = None
     delivery_deadline: str | None = None
     submitted_at: str | None = None
     rejected_at: str | None = None
     reject_reason: str | None = None
+    attachment_count: StrictInt | None = None
+
+    @classmethod
+    def from_submission(cls, submission: CompletionSubmissionView) -> JsonObject:
+        summary = cls.model_validate(required(submission.proof), from_attributes=True)
+        summary.attachment_count = len(or_else(submission.attachments, []))
+        return summary.payload()
 
 
 class TaskFields[Binding](ApiInput):
@@ -83,7 +119,10 @@ class TaskFields[Binding](ApiInput):
     delivery_deadline: str | Binding | None = None
 
 
-class TaskBrief(TaskFields[None], BusinessView):
+type TaskRecord = TaskListItemView | TaskDetailView | AppliedTaskView | TaskView
+
+
+class TaskBrief(TaskFields[None], BusinessView[TaskRecord]):
     id: PositiveId | None = None
     title: str
     delivery_location: str | None = None
@@ -103,6 +142,15 @@ class TaskSummary(TaskBrief):
     created_at: str | None = None
 
 
+class TaskDetails(TaskSummary):
+    escrow_status: TaskDetailViewEscrowStatus | None = None
+    auto_confirm_at: str | None = None
+    cancellation_at: str | None = None
+    my_role: TaskDetailViewMyRole | None = None
+    requester_reputation: ParticipantReputation | None = None
+    provider_reputation: ParticipantReputation | None = None
+
+
 class ReviewStats[Binding](ApiInput):
     requester_breach_count: StrictInt | Binding | None = None
     provider_breach_count: StrictInt | Binding | None = None
@@ -115,5 +163,5 @@ class ReviewStats[Binding](ApiInput):
     provider_positive_rate: StrictFloat | Binding | None = None
 
 
-class ReviewSummary(ReviewStats[None], BusinessView):
+class ReviewSummary(ReviewStats[None], BusinessView[ReviewSummaryRecord]):
     """Public review statistics returned by the account and user tools."""

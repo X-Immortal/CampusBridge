@@ -1,7 +1,7 @@
 """A2UI components and the allowed client actions."""
 
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, Self
 
 from pydantic import (
     Field,
@@ -11,13 +11,19 @@ from pydantic import (
     StrictInt,
     StringConstraints,
     field_validator,
+    model_validator,
 )
 
 from campusbridge_agent.clients.drafts import BusinessDraftFields
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
-from campusbridge_agent.clients.views import Applicant, ReviewStats, TaskFields
+from campusbridge_agent.clients.views import (
+    Applicant,
+    ProofSummary,
+    ReviewStats,
+    TaskFields,
+    TaskSummary,
+)
 from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject, PositiveId
-from campusbridge_agent.ui.records import LatestProof, TaskListItem
 
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
 
@@ -209,6 +215,20 @@ class TaskCard(Node, TaskFields[Binding]):
     title: str | Binding
 
 
+class TaskListItem(TaskSummary):
+    task_id: PositiveId | None = None
+    accepted_at: str | None = None
+
+    @model_validator(mode="after")
+    def task_reference(self) -> Self:
+        # Business list results use id and component rows may use taskId.
+        if self.id is None and self.task_id is None:
+            raise ValueError("Missing task list identifier")
+        if self.id is not None and self.task_id not in (None, self.id):
+            raise ValueError("Inconsistent task list identifiers")
+        return self
+
+
 class TaskList(Node):
     component: Literal["TaskList"]
     items: list[TaskListItem] | Binding
@@ -243,7 +263,7 @@ class FulfillmentTracker(Node):
     auto_confirm_at: str | Binding | None = None
     route_hint_available: StrictBool | Binding | None = None
     proof_id: PositiveId | Binding | None = None
-    latest_proof: LatestProof | Binding | None = None
+    latest_proof: ProofSummary | Binding | None = None
     reject_reason: str | Binding | None = None
     actions: list[Action] | Binding | None = None
 

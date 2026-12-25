@@ -24,7 +24,6 @@ from campusbridge_agent.clients.generated.models.page_my_applications_status imp
     PageMyApplicationsStatus,
 )
 from campusbridge_agent.clients.generated.models.task_application_view import TaskApplicationView
-from campusbridge_agent.clients.generated.models.task_candidate_view import TaskCandidateView
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
@@ -35,7 +34,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_status import 
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
-from campusbridge_agent.clients.views import Applicant
+from campusbridge_agent.clients.views import Applicant, TaskBrief
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
@@ -54,7 +53,7 @@ from campusbridge_agent.tools.state import (
     ToolState,
     approved_reference,
 )
-from campusbridge_agent.tools.tasks import TaskTerms, task_card, terms_notice
+from campusbridge_agent.tools.tasks import TaskTerms, terms_notice
 
 
 def application_view(application: TaskApplicationView) -> ToolData:
@@ -68,10 +67,6 @@ def application_view(application: TaskApplicationView) -> ToolData:
         status=application.status,
         created_at=application.created_at,
     )
-
-
-def candidate_view(candidate: TaskCandidateView) -> ToolData:
-    return Applicant.project(candidate)
 
 
 def matching_tools(business: BusinessApi) -> list[BusinessTool]:
@@ -166,7 +161,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 result,
                 lambda row: {
                     "application": application_view(required(row.application)),
-                    "task": task_card(required(row.task)),
+                    "task": TaskBrief.project(required(row.task)),
                 },
                 size=size,
             ),
@@ -241,7 +236,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         candidates = await call(
             context, list_applications.asyncio_detailed(client=business.client, task_id=task_id)
         )
-        return tool_result(runtime, task_page(task_id, candidates, page, size, candidate_view))
+        return tool_result(runtime, task_page(task_id, candidates, page, size, Applicant.project))
 
     @tool
     async def select_task_applicant(
