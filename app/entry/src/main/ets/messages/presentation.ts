@@ -26,6 +26,10 @@ export function divider(value?: string, previous?: string, now = Date.now()): st
   return messageTime(instant, true, now)
 }
 
+export function preferredChannel(chats: number, alerts: number): number {
+  return chats === 0 && alerts > 0 ? 1 : 0
+}
+
 export const categories = ['TASK', 'SOCIAL', 'SYSTEM'] as const
 const activity: Record<string, string> = {
   USER_FOLLOWED: '关注了你', REPLY_PINNED: '置顶了你的评论',

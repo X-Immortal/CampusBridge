@@ -4,6 +4,7 @@ import { relative } from '../business/format'
 import { Avatar, Header, Ink, Notice, toast } from '../ui/Common'
 import { Rows, Tail } from '../ui/Rows'
 import { Alerts } from './Alerts'
+import { preferredChannel } from './presentation'
 
 @ComponentV2
 struct Count {
@@ -21,7 +22,34 @@ struct Count {
 @ComponentV2
 export struct Inbox {
   @Require @Param app: Campus
-  @Local channel: number = 0
+  @Local channel: number = -1
+  @Local entry: number = 0
+  private check: number = 0
+
+  aboutToAppear(): void {
+    this.enter()
+  }
+
+  aboutToDisappear(): void {
+    this.check++
+  }
+
+  @Monitor('app.tab')
+  async enter(): Promise<void> {
+    const check = ++this.check
+    if (this.app.tab !== 3 || !this.app.userId) return
+    await this.app.refreshCounts()
+    if (check !== this.check || !this.app.userId || this.app.tab !== 3) return
+    this.channel = preferredChannel(this.app.chats, this.app.alerts)
+    this.entry++
+  }
+
+  private choose(channel: number): void {
+    this.check++
+    if (channel === this.channel) return
+    this.channel = channel
+    this.entry++
+  }
 
   build() {
     Column() {
@@ -35,13 +63,15 @@ export struct Inbox {
               Count({ value: i === 0 ? this.app.chats : this.app.alerts })
             }.height(28)
             Row().height(3).width(31).backgroundColor(this.channel === i ? Ink.brand : Color.Transparent).borderRadius(2)
-          }.height(43).onClick(() => { this.channel = i })
+          }.height(43).onClick(() => this.choose(i))
         })
       }.width('100%').padding({ left: 17, right: 17 })
-      if (this.channel === 0) {
+      if (this.channel < 0) {
+        Notice({ busy: true }).layoutWeight(1)
+      } else if (this.channel === 0) {
         Conversations({ app: this.app }).layoutWeight(1)
       } else {
-        Alerts({ app: this.app }).layoutWeight(1)
+        Alerts({ app: this.app, entry: this.entry }).layoutWeight(1)
       }
     }.width('100%').height('100%')
   }

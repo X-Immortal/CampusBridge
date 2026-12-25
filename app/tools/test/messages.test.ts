@@ -1,7 +1,7 @@
 import { NoticeStream, mergeMessages, missingTitles, parseFrame } from '../../entry/src/main/ets/messages/chat'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { addVisitMarks, divider, highlighted, needsRead, noticeLine } from '../../entry/src/main/ets/messages/presentation'
+import { addVisitMarks, divider, highlighted, needsRead, noticeLine, preferredChannel } from '../../entry/src/main/ets/messages/presentation'
 
 test('进入通知后保留未查看圆点，服务端已读和本次查看相互独立', () => {
   const marks = new Map<number, boolean>()
@@ -70,4 +70,11 @@ test('批量查询引用标题区分任务和同编号帖子，已查和正在�
   const links = missingTitles(messages.concat(messages), { type: 'TASK', id: 7 }, new Map(), new Set(['TASK:9']))
   assert.deepEqual(links, [{ type: 'TASK', id: 7 }, { type: 'POST', id: 7 }])
   assert.deepEqual(missingTitles(messages, undefined, new Map([['POST:7', '']]), new Set(['TASK:9'])), [])
+})
+
+test('进入消息时仅通知有未读才默认打开通知，其余情况先看私信', () => {
+  assert.equal(preferredChannel(0, 1), 1)
+  assert.equal(preferredChannel(0, 0), 0)
+  assert.equal(preferredChannel(3, 4), 0)
+  assert.equal(preferredChannel(4, 0), 0)
 })

@@ -91,6 +91,7 @@ struct AlertItem {
 @ComponentV2
 export struct Alerts {
   @Require @Param app: Campus
+  @Require @Param entry: number
   @Local category: number = 0
   @Local input: string = ''
   @Local query: string = ''
@@ -117,12 +118,12 @@ export struct Alerts {
     this.request++
   }
 
-  @Monitor('app.tab')
+  @Monitor('entry')
   enter(): void {
     if (this.app.tab !== 3 || !this.app.userId) return
     this.marks = new Map()
     this.readExisting(++this.visit)
-    this.load(1, true)
+    this.load(this.page)
   }
 
   private async readExisting(visit: number): Promise<void> {

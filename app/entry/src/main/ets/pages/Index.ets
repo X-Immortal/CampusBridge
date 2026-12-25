@@ -209,7 +209,7 @@ struct Index {
             .divider({ strokeWidth: 0.5, color: Ink.line })
             .onChange((i: number) => {
               this.app.tab = i
-              this.app.refreshCounts()
+              if (i !== 3) this.app.refreshCounts()
             })
         }.height('100%').width('100%')
       }
