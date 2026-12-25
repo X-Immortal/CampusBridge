@@ -1,6 +1,13 @@
 import pytest
 
-from campusbridge_agent.ui.catalog import Operations, surface_operations
+from campusbridge_agent.ui.catalog import (
+    CATALOG,
+    PROPERTY_TYPES,
+    Operations,
+    compact_surface,
+    patch_operation,
+    surface_operations,
+)
 
 
 def test_catalog_validates_v09_wire_operations():
@@ -32,7 +39,6 @@ def test_unregistered_components_and_invalid_bindings_are_rejected(component):
 
 def test_surface_updates_remain_bounded_and_replaced_or_retired():
     from campusbridge_agent.harness.state import merge_surfaces
-    from campusbridge_agent.ui.catalog import compact_surface, patch_operation
 
     operations = surface_operations(
         "cards",
@@ -84,7 +90,6 @@ def test_invalid_properties_fail_before_rendering(component, data):
 
 
 def test_surface_update_validates_bound_property_against_final_data():
-    from campusbridge_agent.ui.catalog import compact_surface, patch_operation
 
     components = [
         {"id": "root", "component": "TaskCard", "taskId": {"path": "/id"}, "title": "取件"}
@@ -93,3 +98,50 @@ def test_surface_update_validates_bound_property_against_final_data():
     with pytest.raises(ValueError):
         compact_surface("cards", [*surface, patch_operation("cards", "/id", "70")])
     assert surface[-1]["updateDataModel"]["value"] == {"id": 69}
+
+
+def test_catalog_declares_types_for_every_property():
+    for name, schema in CATALOG["components"].items():
+        assert set(schema["properties"]) == schema["types"].keys(), name
+        assert set(schema.get("required", [])) <= schema["types"].keys(), name
+        assert set(schema["types"].values()) <= PROPERTY_TYPES.keys(), name
+
+
+@pytest.mark.parametrize(
+    ("component", "key", "invalid"),
+    [
+        ({"component": "Markdown"}, "text", False),
+        ({"component": "CheckBox"}, "value", "no"),
+        ({"component": "Slider"}, "value", True),
+        ({"component": "DateTimeInput"}, "enableTime", 1),
+        ({"component": "TaskCard", "title": "取件"}, "taskId", 0),
+        ({"component": "TaskCard", "title": "取件", "taskId": 69}, "status", []),
+        ({"component": "TaskDraftEditor", "draftId": 9}, "draftVersion", -1),
+        ({"component": "TaskDraftEditor", "draftId": 9}, "missingRequiredFields", [1]),
+        ({"component": "TaskList"}, "items", [{"taskId": "not an id"}]),
+        ({"component": "TaskList"}, "items", [{"id": 69, "title": False}]),
+        ({"component": "TaskList", "items": []}, "actions", 123),
+        ({"component": "ApplicantComparison", "taskId": 69}, "applicants", [{"applicationId": 0}]),
+        ({"component": "UserCreditBadge", "nickname": "小桥", "userId": 1}, "mutualFollow", 0),
+        ({"component": "FulfillmentTracker", "taskId": 69, "status": "OPEN"}, "proofId", 2**63),
+    ],
+)
+def test_component_types_apply_to_literals_and_bindings(component, key, invalid):
+    for value, data in [(invalid, {}), ({"path": "/field"}, {"field": invalid})]:
+        with pytest.raises(ValueError):
+            surface_operations("invalid", [{"id": "root", **component, key: value}], data)
+
+
+def test_task_list_updates_reuse_card_constraints_and_preserve_previous_data():
+    rows = [{"taskId": 69, "title": "取件", "rewardAmount": 0}, {"id": 70, "title": "借书"}]
+    operations = surface_operations(
+        "cards",
+        [{"id": "root", "component": "TaskList", "items": {"path": "/items"}, "actions": []}],
+        {"items": rows},
+    )
+    for key, invalid in [("status", False), ("taskId", -1)]:
+        with pytest.raises(ValueError):
+            compact_surface(
+                "cards", [*operations, patch_operation("cards", f"/items/0/{key}", invalid)]
+            )
+    assert operations[-1]["updateDataModel"]["value"]["items"] == rows

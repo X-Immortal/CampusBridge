@@ -18,7 +18,7 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.schemas import ApiInput, JsonObject
+from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId
 
 
 class CatalogId(StrEnum):
@@ -29,6 +29,9 @@ CATALOG_ID = CatalogId.CAMPUS
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
 IDENTIFIER = TypeAdapter(Identifier)
 CHILDREN = TypeAdapter(list[Identifier])
+POSITIVE_ID = TypeAdapter(PositiveId)
+FIELD_NAMES = TypeAdapter(list[str])
+REFERENCE_FIELDS = {"taskId", "termsVersion", "draftId", "draftVersion", "proofId", "userId"}
 POINTER = re.compile(r"^(?:/(?:[^~]|~[01])*)?$")
 PROPERTY_TYPES = {
     "integer": (int,),
@@ -73,6 +76,38 @@ def check_action(action: JsonValue) -> None:
         raise ValueError("A2UI action is outside the supported catalog")
 
 
+def check_property(component: str, name: str, value: JsonValue) -> None:
+    schema = CATALOG["components"][component]
+    if value is None:
+        if name in schema.get("required", []):
+            raise ValueError("A required component property cannot be null")
+        return
+    if name in REFERENCE_FIELDS:
+        POSITIVE_ID.validate_python(value)
+    elif type(value) not in PROPERTY_TYPES[schema["types"][name]]:
+        raise ValueError("Component property has the wrong type")
+
+    if name == "missingRequiredFields":
+        FIELD_NAMES.validate_python(value)
+    elif name == "items" and isinstance(value, list):
+        for row in value:
+            if isinstance(row, str):
+                continue
+            if not isinstance(row, dict):
+                raise ValueError("Invalid task list item")
+            # Task tools return id, while a projected TaskCard uses taskId.
+            if "id" in row:
+                POSITIVE_ID.validate_python(row["id"])
+            for field in row.keys() & CATALOG["components"]["TaskCard"]["types"].keys():
+                check_property("TaskCard", field, row[field])
+    elif name == "applicants" and isinstance(value, list):
+        for row in value:
+            if not isinstance(row, dict):
+                raise ValueError("Invalid applicant")
+            for field in row.keys() & {"applicationId", "applicantId"}:
+                POSITIVE_ID.validate_python(row[field])
+
+
 class Component(BaseModel):
     model_config = ConfigDict(extra="allow")
     __pydantic_extra__: dict[str, JsonValue] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride]
@@ -104,20 +139,10 @@ class Component(BaseModel):
                 ):
                     raise ValueError("Invalid data-model binding")
             else:
-                self.check_value(name, value)
+                check_property(self.component, name, value)
         if self.component == "Button":
             check_action(props["action"])
         return self
-
-    def check_value(self, name: str, value: JsonValue) -> None:
-        schema = CATALOG["components"][self.component]
-        if value is None:
-            if name in schema.get("required", []):
-                raise ValueError("A required component property cannot be null")
-            return
-        kind = schema.get("types", {}).get(name)
-        if kind and type(value) not in PROPERTY_TYPES[kind]:
-            raise ValueError("Component property has the wrong type")
 
     def validate_bindings(self, data_model: JsonObject) -> None:
         for name, value in (self.model_extra or {}).items():
@@ -126,7 +151,7 @@ class Component(BaseModel):
                     bound = resolve_pointer(data_model, value["path"])
                 except JsonPointerException as exc:
                     raise ValueError("Unresolved data-model binding") from exc
-                self.check_value(name, bound)
+                check_property(self.component, name, bound)
 
 
 class SurfaceRef(ApiInput):
