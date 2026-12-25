@@ -3,6 +3,9 @@ import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
 import { Avatar, Header, Ink, MenuRow, Notice } from '../ui/Common'
 import { Auth } from '../account/Auth'
+import { Discovery } from '../discovery/Discovery'
+import { ImagePreview } from '../ui/ImagePreview'
+import { TaskDetail } from '../tasks/TaskDetail'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -32,6 +35,12 @@ struct Index {
     NavDestination() {
       if (name === Page.Auth) {
         Auth({ app: this.app, route: param as Route })
+      } else if (name === Page.Search) {
+        Discovery({ app: this.app, search: true, route: param as Route })
+      } else if (name === Page.Images) {
+        ImagePreview({ app: this.app, route: param as Route })
+      } else if (name === Page.Task) {
+        TaskDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
@@ -124,7 +133,7 @@ struct Index {
           }
           Tabs({ index: this.app.tab, barPosition: BarPosition.End }) {
             TabContent() {
-              Header({ title: '发现' })
+              Discovery({ app: this.app })
             }.tabBar(this.nav(0))
             TabContent() {
               Column() {

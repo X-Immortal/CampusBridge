@@ -1,0 +1,189 @@
+import { Campus, Page } from '../business/Campus'
+import { TaskCandidateView, TaskDetailView } from '../business/api'
+import { clock, timestamp } from '../business/format'
+import { Action, Avatar, confirmAction, Ink, SectionTitle } from '../ui/Common'
+import { TaskModel } from './TaskModel'
+
+@ComponentV2
+export struct Candidates {
+  @Require @Param app: Campus
+  @Require @Param model: TaskModel
+  @Require @Param task: TaskDetailView
+
+  private async choose(person: TaskCandidateView): Promise<void> {
+    const version = this.task.termsVersion
+    const id = this.task.id
+    const applicant = person.applicationId
+    if (!id || !version || !applicant || this.model.saving) return
+    if (!await confirmAction(this.getUIContext(), '选定' + person.nickname + '接单？',
+      '确认后任务立即开始，其余申请将结束。交付截止时间为 ' + clock(this.task.deliveryDeadline) + '。', '确认选定')) return
+    if (version !== this.task.termsVersion) return
+    await this.model.perform(this.app, this.getUIContext(), async () => {
+      await this.app.api.applications.acceptApplication(id, applicant, { termsVersion: version })
+    }, '已选定接单人')
+  }
+
+  build() {
+    Column({ space: 13 }) {
+      SectionTitle({ title: '接单申请（' + this.model.candidates.length + '）' })
+      if (!this.model.candidates.length) {
+        Text(this.model.relatedError || '暂时还没有同学申请').fontColor(Ink.muted).fontSize(15)
+      }
+      ForEach(this.model.candidates, (person: TaskCandidateView) => {
+        Column({ space: 9 }) {
+          Row({ space: 10 }) {
+            Avatar({ name: person.nickname ?? '', url: person.avatarUrl })
+            Column({ space: 4 }) {
+              Text(person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
+              Text('已完成 ' + (person.completedCount ?? 0) + ' 单 · ' +
+                (person.reviewCount ? Math.round((person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
+                .fontSize(13).fontColor(Ink.muted)
+            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            Button('选定').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)
+              .enabled(!this.model.saving && timestamp(this.task.deadline) > Date.now()).onClick(() => this.choose(person))
+          }.width('100%').onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
+          Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23)
+          Text(clock(person.createdAt)).fontSize(12).fontColor(Ink.muted)
+        }.alignItems(HorizontalAlign.Start).width('100%').padding(14).backgroundColor(Ink.faint).borderRadius(14)
+      }, (person: TaskCandidateView) => String(person.applicationId))
+    }.width('100%').alignItems(HorizontalAlign.Start)
+  }
+}
+
+@ComponentV2
+export struct Recruitment {
+  @Require @Param app: Campus
+  @Require @Param model: TaskModel
+  @Require @Param task: TaskDetailView
+  @Local applying: boolean = false
+  @Local message: string = ''
+  @Local warning: string = ''
+
+  private async accept(): Promise<void> {
+    const id = this.task.id
+    const termsVersion = this.task.termsVersion
+    if (!id || !termsVersion) return
+    if (!await confirmAction(this.getUIContext(), '确认直接接单？',
+      '请在 ' + clock(this.task.deliveryDeadline) + ' 前交付。接单后任务立即开始，取消任务需要双方同意。', '立即接单')) return
+    if (this.task.termsVersion !== termsVersion || this.task.status !== 'OPEN') return
+    await this.model.perform(this.app, this.getUIContext(), async () => {
+      await this.app.api.tasks.acceptDirect(id, { termsVersion })
+    }, '已接单')
+  }
+
+  private async apply(): Promise<void> {
+    const id = this.task.id
+    const termsVersion = this.task.termsVersion
+    if (!id || !termsVersion) return
+    const message = this.message.trim()
+    if (!message || message.length > 300) {
+      this.warning = '请输入 1～300 字申请留言'
+      return
+    }
+    const ok = await this.model.perform(this.app, this.getUIContext(), async () => {
+      await this.app.api.applications.createApplication(id, { message, termsVersion })
+    }, '申请已提交')
+    if (ok) {
+      this.applying = false
+      this.message = ''
+    } else {
+      this.warning = this.model.actionError
+      if (this.model.task?.termsVersion !== termsVersion) this.applying = false
+    }
+  }
+
+  private async withdraw(): Promise<void> {
+    const id = this.model.application?.id
+    if (!id || !await confirmAction(this.getUIContext(), '撤回接单申请？', '撤回后发布人将无法再选中这份申请。', '撤回申请')) return
+    await this.model.perform(this.app, this.getUIContext(), async () => {
+      await this.app.api.applications.withdrawApplication(id)
+    }, '已撤回申请')
+  }
+
+  private async cancel(rewrite: boolean): Promise<void> {
+    const id = this.task.id
+    const reviewing = this.task.status === 'PENDING_REVIEW'
+    const label = reviewing ? '撤回待审任务' : '取消招募'
+    if (!id || !await confirmAction(this.getUIContext(), label + '？',
+      '当前任务将结束，已有申请会一并取消，冻结的积分将退回。', label, '保留任务', true)) return
+    const ok = await this.model.perform(this.app, this.getUIContext(), async () => {
+      await this.app.api.tasks.cancelTask(id)
+    }, '任务已取消')
+    if (ok && rewrite) this.app.open(Page.TaskEdit, { id, text: 'repost' })
+  }
+
+  @Builder
+  application() {
+    Column({ space: 14 }) {
+      SectionTitle({ title: '申请接单' })
+      Text('请在 ' + clock(this.task.deliveryDeadline) + ' 前交付。发布人选中你后任务立即开始，取消任务需要双方同意。')
+        .fontSize(14).fontColor(Ink.muted).lineHeight(22).width('100%')
+      TextArea({ text: this.message, placeholder: '写下你的时间安排和相关经验' })
+        .height(128).maxLength(300).backgroundColor(Ink.faint).borderRadius(12)
+        .onChange((v: string) => { this.message = v; this.warning = '' })
+      if (this.warning) {
+        Text(this.warning).width('100%').fontSize(14).fontColor(Ink.red)
+      }
+      Action({ label: '提交申请', busy: this.model.saving, action: () => this.apply() })
+    }.padding({ left: 20, right: 20, top: 6, bottom: 22 })
+  }
+
+  @Builder
+  owner() {
+    if (this.task.status === 'OPEN' || this.task.status === 'PENDING_REVIEW') {
+      Action({ label: this.task.status === 'OPEN' ? '取消招募' : '撤回任务', secondary: true,
+        action: () => this.cancel(false) }).layoutWeight(1)
+      if (this.task.status === 'PENDING_REVIEW') {
+        Action({ label: '撤回并重新编辑', action: () => this.cancel(true) }).layoutWeight(1.6)
+      } else if (!this.model.candidates.length && !this.model.relatedError && this.task.candidateCount === 0 &&
+        timestamp(this.task.deadline) > Date.now()) {
+        Action({ label: '编辑任务', action: () => this.app.open(Page.TaskEdit, { id: this.task.id, text: 'edit' }) })
+          .layoutWeight(1)
+      }
+    } else {
+      Action({ label: '重新发布', action: () => this.app.verified(() => {
+        this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' })
+      }) }).layoutWeight(1)
+    }
+  }
+
+  @Builder
+  matching() {
+    Action({ label: '私信', secondary: true, action: () => this.app.signedIn(() => {
+      this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName, index: this.task.id })
+    }) }).layoutWeight(1)
+    if (this.model.relatedError) {
+      Action({ label: '刷新申请状态', action: () => this.model.load(this.app, this.task.id ?? 0) }).layoutWeight(2)
+    } else if (this.model.application?.status === 'PENDING') {
+      Action({ label: '撤回申请', action: () => this.withdraw() }).layoutWeight(2)
+    } else {
+      Action({ label: (!this.app.userId ? '登录后' : !this.app.profile?.verified ? '实名后' : '') +
+        (this.task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : '申请接单'),
+        action: () => {
+          if (!this.app.userId || !this.app.profile?.verified) {
+            this.app.verified(() => this.model.load(this.app, this.task.id ?? 0))
+          } else if (this.task.matchingMode === 'DIRECT_ACCEPT') {
+            this.accept()
+          } else {
+            this.warning = ''
+            this.applying = true
+          }
+        } }).layoutWeight(2)
+    }
+  }
+
+  build() {
+    Row({ space: 12 }) {
+      if (this.task.requesterId === this.app.userId) {
+        this.owner()
+      } else if (timestamp(this.task.deadline) <= Date.now()) {
+        Text('招募已截止').fontSize(16).fontColor(Ink.muted).height(46)
+      } else {
+        this.matching()
+      }
+    }.width('100%').padding({ left: 17, right: 17, top: 10, bottom: 12 })
+      .enabled(!this.model.saving && !this.model.busy).justifyContent(FlexAlign.Center)
+      .bindSheet($$this.applying, this.application(), { height: SheetSize.FIT_CONTENT, showClose: false,
+        backgroundColor: Ink.paper })
+  }
+}

@@ -240,3 +240,53 @@ export struct Photos {
     }.width('100%')
   }
 }
+
+export async function confirmAction(ui: UIContext, title: string, message: string, label: string,
+  cancel: string = '取消', danger: boolean = false): Promise<boolean> {
+  try {
+    const result = await ui.getPromptAction().showDialog({ title, message,
+      buttons: [{ text: cancel, color: Ink.muted }, { text: label, color: danger ? Ink.red : Ink.brand }] })
+    return result.index === 1
+  } catch (error) {
+    return false
+  }
+}
+
+@ComponentV2
+export struct InfoRow {
+  @Require @Param label: string
+  @Param value: string = ''
+  @Param tint: string = Ink.text
+
+  build() {
+    if (this.value) {
+      Row({ space: 12 }) {
+        Text(this.label).fontSize(14).lineHeight(22).fontColor(Ink.muted).width(78)
+        Text(this.value).fontSize(15).lineHeight(22).fontColor(this.tint).layoutWeight(1)
+      }.width('100%').alignItems(VerticalAlign.Top).padding({ top: 6, bottom: 6 })
+    }
+  }
+}
+
+@ComponentV2
+export struct Paragraph {
+  @Require @Param title: string
+  @Param body: string | undefined = undefined
+
+  build() {
+    if (this.body) {
+      Column({ space: 5 }) {
+        SectionTitle({ title: this.title })
+        Text(this.body).fontSize(16).fontColor(Ink.text).lineHeight(25).copyOption(CopyOptions.LocalDevice)
+      }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 9, bottom: 7 })
+    }
+  }
+}
+
+export function toast(ui: UIContext, message: string): void {
+  try {
+    ui.getPromptAction().showToast({ message })
+  } catch (error) {
+    console.warn('当前窗口无法显示操作提示')
+  }
+}

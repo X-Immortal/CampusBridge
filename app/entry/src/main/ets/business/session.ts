@@ -1,6 +1,6 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from '@ohos/axios'
 import {
-  ApplicationsApi, AuthApi, ChatApi, DiscoveryApi, NotificationsApi, PostsApi,
+  ApplicationsApi, AuthApi, ChatApi, DiscoveryApi, FollowsApi, NotificationsApi, PostsApi, PublicReviewsApi,
   ProfileApi, TasksApi, type TokenLoginView
 } from './api'
 import type { MultipartFactory } from './multipart'
@@ -116,6 +116,8 @@ export class Services {
   readonly auth: AuthApi
   readonly discovery: DiscoveryApi
   readonly posts: PostsApi
+  readonly follows: FollowsApi
+  readonly publicReviews: PublicReviewsApi
   readonly profile: ProfileApi
   readonly tasks: TasksApi
   readonly applications: ApplicationsApi
@@ -127,6 +129,8 @@ export class Services {
     this.tokens = new TokenSession(this.auth, store)
     this.discovery = new DiscoveryApi(http, forms)
     this.posts = new PostsApi(http, forms)
+    this.follows = new FollowsApi(http, forms)
+    this.publicReviews = new PublicReviewsApi(http, forms)
     this.profile = new ProfileApi(http, forms)
     this.tasks = new TasksApi(http, forms)
     this.applications = new ApplicationsApi(http, forms)

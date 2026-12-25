@@ -1,3 +1,4 @@
+import { Query } from '../discovery/query'
 import { UserProfileView } from './api'
 import { apiOrigin, services } from './Platform'
 import { ServiceError, Services } from './session'
@@ -5,6 +6,12 @@ import { ServiceError, Services } from './session'
 export enum Page {
   Auth = 'auth',
   Search = 'search',
+  Verification = 'verification',
+  Conversation = 'conversation',
+  Report = 'report',
+  TaskEdit = 'taskEdit',
+  PostEdit = 'postEdit',
+  Drafts = 'drafts',
   Task = 'task',
   Post = 'post',
   Profile = 'profile',
@@ -17,6 +24,7 @@ export interface Route {
   text?: string
   index?: number
   images?: string[]
+  query?: Query
   done?: () => void
 }
 
@@ -30,6 +38,8 @@ export class Campus {
   readonly api: Services = services()
   @Trace ready: boolean = false
   @Trace tab: number = 0
+  @Trace feedVersion: number = 0
+  @Trace taskVersion: number = 0
   @Trace userId: number = 0
   @Trace profile?: UserProfileView
   @Trace tasks: number = 0
@@ -114,6 +124,19 @@ export class Campus {
 
   back(): void {
     this.paths.pop()
+  }
+
+  verified(done: () => void): void {
+    this.signedIn(() => {
+      if (this.profile?.verified) done()
+      else this.open(Page.Verification, { done })
+    })
+  }
+
+  taskChanged(): void {
+    this.taskVersion++
+    this.feedVersion++
+    this.refreshCounts()
   }
 
   signedIn(done: () => void): void {

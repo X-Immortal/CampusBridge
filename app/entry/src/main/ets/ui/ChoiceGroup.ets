@@ -1,0 +1,23 @@
+import { Chip, Ink } from './Common'
+
+@ComponentV2
+export struct ChoiceGroup {
+  @Require @Param title: string
+  @Require @Param options: string[]
+  @Param selected: number = -1
+  @Event choose: (index: number) => void = () => {}
+
+  build() {
+    Column({ space: 9 }) {
+      if (this.title) {
+        Text(this.title).fontSize(15).fontWeight(FontWeight.Medium).fontColor(Ink.text)
+      }
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.options, (name: string, i: number) => {
+          Chip({ label: name, active: i === this.selected, action: () => this.choose(i) })
+            .margin({ right: 8, bottom: 8 })
+        }, (name: string) => name)
+      }.width('100%')
+    }.alignItems(HorizontalAlign.Start).width('100%')
+  }
+}

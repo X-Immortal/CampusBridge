@@ -1,3 +1,5 @@
+import { Feed, Query } from '../../entry/src/main/ets/discovery/query'
+import type { DiscoveryApi } from '../../entry/src/main/ets/business/api'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emailError, nicknameError, passwordError } from '../../entry/src/main/ets/account/validation'
@@ -33,4 +35,29 @@ test('列表与任务详情共用地点及报酬格式', () => {
   assert.equal(reward('ONLINE', 5.5), '¥5.5')
   assert.equal(reward('OFFLINE', 0), '线下协商')
   assert.equal(reward('FREE'), '无偿互助')
+})
+
+test('切换搜索范围时保留来源，任务筛选和帖子话题互斥', async () => {
+  const filters = new Query().select(Feed.Tasks)
+  filters.category = 'TUTORING'
+  filters.campus = '仙林'
+  filters.reward = 'ONLINE'
+  filters.following = true
+  const calls: Parameters<DiscoveryApi['listContent']>[] = []
+  const api = {
+    async listContent(...params: Parameters<DiscoveryApi['listContent']>) {
+      calls.push(params)
+      return { data: { data: { items: [], total: 0 } } }
+    }
+  } as unknown as DiscoveryApi
+  const search = new Query(filters)
+  await search.fetch(api, ' PID ', 1)
+  assert.deepEqual(calls[0], ['PID', undefined, ['TASK'], true, 'TUTORING', '仙林', 'ONLINE', 'DEADLINE', 1, 15])
+  const posts = search.select(Feed.Posts)
+  posts.tag = '闲置'
+  await posts.fetch(api, '', 2)
+  assert.deepEqual(calls[1], [undefined, '闲置', ['POST'], true, undefined, undefined, undefined, 'CREATED_AT', 2, 15])
+  assert.equal(posts.select(Feed.Tasks).tag, '')
+  assert.equal(posts.select(Feed.People).following, false)
+  assert.equal(filters.campus, '仙林')
 })
