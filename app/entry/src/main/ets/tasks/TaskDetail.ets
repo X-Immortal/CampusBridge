@@ -4,7 +4,7 @@ import { Avatar, Header, InfoRow, Ink, MenuRow, NextFrame, Notice, Paragraph, Se
 import { Agreement } from './Agreement'
 import { Fulfillment } from './Fulfillment'
 import { TaskProgress } from './Progress'
-import { Candidates, Recruitment } from './Recruitment'
+import { Candidates, CooperationStats, Recruitment } from './Recruitment'
 import { TaskModel } from './TaskModel'
 import { outcome, settlement } from './workflow'
 
@@ -115,10 +115,11 @@ export struct TaskDetail {
           }
           Text('发布人').fontSize(13).fontColor(Ink.muted)
         }
-        Text('发布的任务中有 ' + (this.model.task?.requesterReputation?.completedCount ?? 0) + ' 项已完成  ' +
-          (this.model.task?.requesterReputation?.reviewCount ?
-            Math.round((this.model.task?.requesterReputation?.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
-          .fontColor(Ink.muted).fontSize(13).lineHeight(20)
+        if (this.model.task?.requesterReputation) {
+          CooperationStats({ publisher: true, completed: this.model.task.requesterReputation.completedCount ?? 0,
+            count: this.model.task.requesterReputation.reviewCount ?? 0,
+            rate: this.model.task.requesterReputation.positiveRate ?? 0 })
+        }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(15).fontColor([Ink.muted])
     }.width('100%').onClick(() => this.app.open(Page.Profile, { id: this.model.task?.requesterId }))

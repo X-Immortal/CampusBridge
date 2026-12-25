@@ -1,8 +1,25 @@
 import { Campus, Page } from '../business/Campus'
 import { TaskCandidateView, TaskDetailView } from '../business/api'
-import { clock, timestamp } from '../business/format'
+import { clock, relative, timestamp } from '../business/format'
 import { Action, Avatar, confirmAction, IconButton, Ink, SectionTitle } from '../ui/Common'
 import { TaskModel } from './TaskModel'
+
+@ComponentV2
+export struct CooperationStats {
+  @Param completed: number = 0
+  @Param count: number = 0
+  @Param rate: number = 0
+  @Param publisher: boolean = false
+
+  build() {
+    Flex({ wrap: FlexWrap.Wrap }) {
+      Text(this.publisher ? '发布的任务中有 ' + this.completed + ' 项已完成' : '已完成 ' + this.completed + ' 项任务')
+        .fontSize(13).fontColor(Ink.muted).lineHeight(19).margin({ right: 9 })
+      Text(this.count ? Math.round(this.rate * 100) + '% 好评（' + this.count + ' 条评价）' : '暂无评价')
+        .fontSize(13).fontColor(Ink.muted).lineHeight(19)
+    }.width('100%')
+  }
+}
 
 @ComponentV2
 export struct CandidateIdentity {
@@ -12,10 +29,15 @@ export struct CandidateIdentity {
     Row({ space: 10 }) {
       Avatar({ name: this.person.nickname ?? '', url: this.person.avatarUrl })
       Column({ space: 4 }) {
-        Text(this.person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
-        Text('已完成 ' + (this.person.completedCount ?? 0) + ' 单 · ' +
-          (this.person.reviewCount ? Math.round((this.person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
-          .fontSize(13).fontColor(Ink.muted)
+        Row({ space: 5 }) {
+          Text(this.person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
+            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+          if (this.person.verified) {
+            SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(15).fontColor([Ink.green]).accessibilityText('已实名')
+          }
+        }
+        CooperationStats({ completed: this.person.completedCount ?? 0, count: this.person.reviewCount ?? 0,
+          rate: this.person.positiveRate ?? 0 })
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
     }.width('100%')
   }
@@ -34,7 +56,8 @@ export struct Candidates {
     const applicant = person.applicationId
     if (!id || !version || !applicant || this.model.saving) return
     if (!await confirmAction(this.getUIContext(), '选定' + person.nickname + '接单？',
-      '确认后任务立即开始，其余申请将结束。交付截止时间为 ' + clock(this.task.deliveryDeadline) + '。', '确认选定')) return
+      '确认后任务立即开始，其他申请将结束。之后取消任务需要双方同意。交付截止时间为 ' +
+      clock(this.task.deliveryDeadline) + '。', '选定并开始任务')) return
     if (version !== this.task.termsVersion) return
     await this.model.perform(this.app, this.getUIContext(), async () => {
       await this.app.api.applications.acceptApplication(id, applicant, { termsVersion: version })
@@ -47,17 +70,28 @@ export struct Candidates {
       if (!this.model.candidates.length) {
         Text(this.model.relatedError || '暂时还没有同学申请').fontColor(Ink.muted).fontSize(15)
       }
-      ForEach(this.model.candidates, (person: TaskCandidateView) => {
+      ForEach(this.model.candidates.slice().sort((a: TaskCandidateView, b: TaskCandidateView) =>
+        Number(b.applicationId === this.selected) - Number(a.applicationId === this.selected)), (person: TaskCandidateView) => {
         Column({ space: 9 }) {
-          Row({ space: 10 }) {
+          Row({ space: 4 }) {
             CandidateIdentity({ person: person }).layoutWeight(1)
+              .onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
+            IconButton({ label: '私信申请人', icon: $r('sys.symbol.message'), tint: Ink.brand, diameter: 19,
+              action: () => this.app.open(Page.Conversation, {
+                id: person.applicantId, text: person.nickname, taskId: this.task.id
+              }) })
             IconButton({ label: '举报申请人', icon: $r('sys.symbol.flag'), tint: Ink.muted, diameter: 17,
               action: () => this.app.report('USER', person.applicantId, person.nickname) })
-            Button('选定').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)
-              .enabled(!this.model.saving && timestamp(this.task.deadline) > Date.now()).onClick(() => this.choose(person))
-          }.width('100%').onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
-          Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23)
-          Text(clock(person.createdAt)).fontSize(12).fontColor(Ink.muted)
+          }.width('100%')
+          if (person.message) {
+            Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23)
+          }
+          Row() {
+            Text(relative(person.createdAt) + ' 申请').fontSize(12).fontColor(Ink.muted).layoutWeight(1)
+            Button('选定此人').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)
+              .enabled(!this.model.saving && !!this.task.termsVersion && timestamp(this.task.deadline) > Date.now())
+              .onClick(() => this.choose(person))
+          }.width('100%')
         }.alignItems(HorizontalAlign.Start).width('100%').padding(14)
           .backgroundColor(this.selected && this.selected === person.applicationId ? Ink.soft : Ink.faint)
           .borderRadius(14).id('application-' + person.applicationId)
