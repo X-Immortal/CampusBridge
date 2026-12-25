@@ -4,6 +4,7 @@ import {
   ProfileApi, ReportsApi, ReviewsApi, TasksApi, VerificationApi, type TokenLoginView
 } from './api'
 import type { MultipartFactory } from './multipart'
+import { AssistantApi } from '../agent/assistantApi'
 
 export interface RefreshStore {
   read(): Promise<string | undefined>
@@ -113,6 +114,7 @@ interface Envelope<T> {
 
 export class Services {
   readonly tokens: TokenSession
+  readonly assistant: AssistantApi
   readonly account: AccountApi
   readonly disputes: DisputesApi
   readonly moderation: ModerationApi
@@ -131,7 +133,8 @@ export class Services {
   readonly chat: ChatApi
   readonly notifications: NotificationsApi
 
-  constructor(private http: AxiosInstance, store: RefreshStore, forms: MultipartFactory, trace: () => string) {
+  constructor(http: AxiosInstance, store: RefreshStore, forms: MultipartFactory, trace: () => string) {
+    this.assistant = new AssistantApi(http)
     this.account = new AccountApi(http, forms)
     this.disputes = new DisputesApi(http, forms)
     this.moderation = new ModerationApi(http, forms)
@@ -185,13 +188,7 @@ export class Services {
     ].map(request => request.catch(() => undefined)))
   }
 
-  async thread<T>(id: string): Promise<T> {
-    const response = await this.http.get<Envelope<T>>('/api/agent/v1/threads/' + encodeURIComponent(id))
-    return response.data.data
-  }
-
-  async cancel(threadId: string, runId: string): Promise<void> {
-    await this.http.post('/api/agent/v1/threads/' + encodeURIComponent(threadId) +
-      '/runs/' + encodeURIComponent(runId) + '/cancel')
+  cancel(threadId: string, runId: string): Promise<void> {
+    return this.assistant.cancel(threadId, runId)
   }
 }

@@ -47,7 +47,7 @@ export class ChatModel implements Projection {
     if (origin && threadId) {
       const api = services(origin)
       this.conversation = new Conversation(threadId, network, api, this)
-      this.perform(this.conversation.restore(api))
+      this.perform(api.assistant.thread(threadId).then(thread => this.conversation?.restore(thread)))
     } else {
       this.conversation = sample(network,
         (value: string) => util.TextEncoder.create().encodeInto(value).buffer as ArrayBuffer, this)

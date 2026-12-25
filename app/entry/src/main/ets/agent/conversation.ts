@@ -1,4 +1,3 @@
-import type { Services } from '../business/session'
 import { HarmonyAgent, type AgentServices } from './HarmonyAgent'
 import { Timeline, readAction, type Projection, type Thread } from './projection'
 import type { StreamPort } from './stream'
@@ -8,14 +7,14 @@ export class Conversation {
   private readonly timeline: Timeline
   private readonly subscription: { unsubscribe(): void }
 
-  constructor(private id: string, network: StreamPort, services: AgentServices, view: Projection) {
+  constructor(id: string, network: StreamPort, services: AgentServices, view: Projection) {
     this.agent = new HarmonyAgent(id, network, services)
     this.timeline = new Timeline(view)
     this.subscription = this.timeline.subscribe(this.agent)
   }
 
-  async restore(services: Services): Promise<void> {
-    this.timeline.restore(await services.thread<Thread>(this.id), this.agent)
+  restore(thread: Thread): void {
+    this.timeline.restore(thread, this.agent)
   }
 
   send(text: string): Promise<void> {
