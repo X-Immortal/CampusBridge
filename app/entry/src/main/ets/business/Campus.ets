@@ -50,6 +50,7 @@ export class Campus {
   @Trace ready: boolean = false
   @Trace tab: number = 0
   @Trace feedVersion: number = 0
+  @Trace pointsVersion: number = 0
   @Trace taskVersion: number = 0
   @Trace userId: number = 0
   @Trace profile?: UserProfileView

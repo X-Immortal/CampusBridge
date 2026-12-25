@@ -1,0 +1,47 @@
+import { PointAccountView } from '../business/api'
+import { Campus, issue, Page } from '../business/Campus'
+import { Ink, toast } from '../ui/Common'
+
+@ComponentV2
+export struct Balance {
+  @Require @Param app: Campus
+  @Require @Param points: PointAccountView
+  @Param compact: boolean = false
+  @Local busy: boolean = false
+
+  private async checkIn(): Promise<void> {
+    if (this.busy || this.points.checkedInToday) return
+    this.busy = true
+    const owner = this.app.userId
+    try {
+      await this.app.api.points.checkIn()
+      if (owner === this.app.userId) toast(this.getUIContext(), '签到成功，已领取 5 积分')
+    } catch (error) {
+      toast(this.getUIContext(), issue(error as Error))
+    } finally {
+      if (owner === this.app.userId) this.app.pointsVersion++
+      this.busy = false
+    }
+  }
+
+  build() {
+    Row({ space: 8 }) {
+      Column({ space: 5 }) {
+        Text('可用积分').fontSize(13).fontColor(Ink.muted)
+        Text(String(this.points.balance ?? 0)).fontSize(25).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
+          .maxLines(1).minFontSize(14).maxFontSize(25)
+      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+      Column({ space: 5 }) {
+        Text('冻结积分').fontSize(13).fontColor(Ink.muted)
+        Text(String(this.points.frozenBalance ?? 0)).fontSize(25).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+          .maxLines(1).minFontSize(14).maxFontSize(25)
+      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
+      Button(this.points.checkedInToday ? '已签到' : this.compact ? '签到 +5' : '每日签到 +5', { type: ButtonType.Normal })
+        .fontSize(14).borderRadius(9).height(40)
+        .backgroundColor(this.points.checkedInToday ? Ink.paper : Ink.brand)
+        .fontColor(this.points.checkedInToday ? Ink.brand : Ink.paper).opacity(1)
+        .enabled(!this.busy && !this.points.checkedInToday).onClick(() => this.checkIn())
+    }.width('100%').backgroundColor(Ink.soft).padding(16).borderRadius(14)
+      .onClick(() => { if (this.compact) this.app.open(Page.Points) })
+  }
+}

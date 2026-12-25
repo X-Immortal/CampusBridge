@@ -1,7 +1,8 @@
+import { Balance } from './Balance'
 import { VERSION_NAME } from 'BuildProfile'
 import { PointAccountView, UserHomepageView } from '../business/api'
 import { Campus, issue, Page } from '../business/Campus'
-import { Avatar, confirmAction, Header, Ink, MenuRow, toast } from '../ui/Common'
+import { Avatar, confirmAction, Header, Ink, MenuRow } from '../ui/Common'
 
 @ComponentV2
 export struct Personal {
@@ -17,7 +18,7 @@ export struct Personal {
     this.load()
   }
 
-  @Monitor('app.tab', 'app.profile', 'app.taskVersion', 'app.relationsVersion')
+  @Monitor('app.tab', 'app.profile', 'app.taskVersion', 'app.pointsVersion', 'app.relationsVersion')
   enter(): void {
     if (this.app.tab === 4) this.load()
   }
@@ -42,21 +43,6 @@ export struct Personal {
       if (request === this.request) this.failure = issue(error as Error)
     } finally {
       if (request === this.request) this.refreshing = false
-    }
-  }
-
-  private async checkIn(): Promise<void> {
-    if (this.busy || this.points?.checkedInToday) return
-    this.busy = true
-    try {
-      this.points = (await this.app.api.points.checkIn()).data.data
-      this.request++
-      toast(this.getUIContext(), '签到成功，已领取 5 积分')
-    } catch (error) {
-      toast(this.getUIContext(), issue(error as Error))
-      await this.load()
-    } finally {
-      this.busy = false
     }
   }
 
@@ -91,24 +77,10 @@ export struct Personal {
         .fontColor(this.app.profile?.verified ? Ink.green : Ink.brand).onClick(() => this.app.open(Page.Verification))
     }.width('100%')
     if (this.points) {
-      Row({ space: 8 }) {
-        Column({ space: 5 }) {
-          Text('可用积分').fontSize(13).fontColor(Ink.muted)
-          Text(String(this.points.balance ?? 0)).fontSize(25).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Column({ space: 5 }) {
-          Text('冻结积分').fontSize(13).fontColor(Ink.muted)
-          Text(String(this.points.frozenBalance ?? 0)).fontSize(25).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        Button(this.points.checkedInToday ? '已签到' : '签到 +5').fontSize(14)
-          .backgroundColor(this.points.checkedInToday ? Ink.paper : Ink.brand)
-          .fontColor(this.points.checkedInToday ? Ink.brand : Ink.paper)
-          .enabled(!this.busy && !this.points.checkedInToday).onClick(() => this.checkIn())
-      }.width('100%').backgroundColor(Ink.soft).padding(17).borderRadius(16).margin({ top: 8, bottom: 6 })
-        .onClick(() => this.app.open(Page.Points))
+      Balance({ app: this.app, points: this.points, compact: true }).margin({ top: 8, bottom: 6 })
     }
     if (this.failure) {
-      Text(this.failure + '，点击重试').fontColor(Ink.red).fontSize(14).onClick(() => this.load())
+      Text(this.failure + '，点击重试').fontColor(Ink.red).fontSize(14).height(40).onClick(() => this.load())
     }
     MenuRow({ title: '积分明细', icon: $r('sys.symbol.list_square'),
       detail: this.points ? '近 7 天已签到 ' + (this.points.recentCheckInDates?.length ?? 0) + ' 天' : '',

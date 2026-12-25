@@ -10,6 +10,7 @@ import { TaskEdit } from '../tasks/TaskEdit'
 import { TaskBoard } from '../tasks/TaskBoard'
 import { TaskDetail } from '../tasks/TaskDetail'
 import { Verification } from '../account/Verification'
+import { Points } from '../account/Points'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -51,6 +52,8 @@ struct Index {
         TaskDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Verification) {
         Verification({ app: this.app, route: param as Route })
+      } else if (name === Page.Points) {
+        Points({ app: this.app })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
