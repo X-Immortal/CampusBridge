@@ -1,9 +1,9 @@
+import { catalogItem } from './cards'
 import { activityText, formAnswer } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
 import type { HarmonyAgent, UserAction } from './HarmonyAgent'
 
 export const catalogId = 'https://campusbridge.local/a2ui/v0_9/campus_catalog.json'
-const components = new Set(['TaskCard', 'Column', 'Row', 'Text', 'Button'])
 const identifier = /^[A-Za-z0-9_-]{1,80}$/
 
 export interface Projection {
@@ -117,9 +117,12 @@ export class Timeline {
         this.view.remove(id, JSON.stringify(op))
         return
       } else if (!exists) return this.view.error('尚未创建 Surface')
-      if (op.updateComponents && (!Array.isArray(data.components) ||
-          !data.components.every((item: { component: string }) => components.has(item?.component)))) {
-        return this.view.error('暂不支持这张卡片')
+      if (op.updateComponents) {
+        if (!Array.isArray(data.components)) return this.view.error('卡片内容不完整')
+        const components = data.components.map(catalogItem)
+        if (components.includes(undefined)) return this.view.error('暂不支持这张卡片')
+        chunks.push(JSON.stringify({ version: op.version, updateComponents: { ...data, components } }))
+        continue
       }
       // AGenUI 的根路径使用 /，服务端完整快照使用空 JSON Pointer。
       if (op.updateDataModel && data.path === '') {

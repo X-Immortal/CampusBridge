@@ -11,7 +11,7 @@ import { ThreadSummary } from './assistantApi'
 export struct ChatHistory {
   @Require @Param app: Campus
   @Require @Param space: AssistantSpace
-  @Event dismiss: () => void = () => {}
+  @Event dismiss: (then: () => void) => void = () => {}
   @Local rows: Rows<ThreadSummary> = new Rows<ThreadSummary>(20, (item: ThreadSummary) => item.threadId)
   @Local deleting: string = ''
 
@@ -57,8 +57,8 @@ export struct ChatHistory {
           action: () => {
             if (this.rows.error) this.load(true)
             else {
-              this.space.select('')
-              this.dismiss()
+              const space = this.space
+              this.dismiss(() => space.select(''))
             }
           } }).layoutWeight(1)
       } else {
@@ -77,8 +77,8 @@ export struct ChatHistory {
                     .textOverflow({ overflow: TextOverflow.Ellipsis })
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ top: 12, bottom: 12 })
                   .onClick(() => {
-                    this.space.select(item.threadId)
-                    this.dismiss()
+                    const space = this.space
+                    this.dismiss(() => space.select(item.threadId))
                   })
                 IconButton({ icon: $r('sys.symbol.trash'), label: '删除会话', tint: Ink.muted, diameter: 18,
                   action: () => this.remove(item) }).enabled(!this.deleting)
@@ -95,8 +95,8 @@ export struct ChatHistory {
       }
       if (DEBUG) {
         MenuRow({ title: '本地示例', icon: $r('sys.symbol.wand_and_stars'), action: () => {
-          this.dismiss()
-          this.app.open(Page.Sample)
+          const app = this.app
+          this.dismiss(() => app.open(Page.Sample))
         } })
       }
     }.padding({ left: 16, right: 16, bottom: 8 }).width('100%').height('100%')

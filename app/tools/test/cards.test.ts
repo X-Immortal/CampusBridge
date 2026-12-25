@@ -1,0 +1,37 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { cardData, cardEvent, catalogItem, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
+import { readAction } from '../../entry/src/main/ets/agent/projection'
+
+test('卡片和列表沿用发现页字段，只投影公开任务信息', () => {
+  const task = { taskId: 1, title: '代取图书', rewardType: 'ONLINE', rewardAmount: 5, status: 'OPEN',
+    campus: '仙林', category: 'ERRAND', routeHint: '私密信息', deadline: '2026-12-26T18:00:00' }
+  const list = cardData('TaskList', { items: JSON.stringify([task, task, { id: 3, title: '咨询' }, 'invalid']),
+    matchReasons: ['同校区'], hasMore: true })
+  assert.deepEqual(list.tasks.map(v => v.item.sourceId), [1, 3])
+  assert.equal(list.tasks[0].reason, '同校区')
+  assert.equal(list.tasks[0].item.rewardAmount, 5)
+  assert.equal(list.tasks[0].item.category, 'ERRAND')
+  assert.ok(!JSON.stringify(list).includes('私密'))
+  assert.equal(list.tasks[1].item.matchingMode, undefined)
+  assert.equal(taskBrief({ ...task, status: 'COMPLETED' })?.item.deadline, undefined)
+  assert.equal(taskBrief({ taskId: -1, title: '无效' }), undefined)
+})
+
+test('跳转限定本机业务页面与合法编号，不透传其他命令或私密内容', () => {
+  const action = (args: object) => readAction(cardEvent('s', 'button', 'navigateNative', args))
+  assert.deepEqual(nativeTarget(action({ page: 'privateChat', userId: 7, url: 'https://example.org' })),
+    { page: 'privateChat', userId: 7 })
+  assert.deepEqual(nativeTarget(action({ page: 'fulfillmentDetail', taskId: 9, proofId: 30, approve: true })),
+    { page: 'fulfillmentDetail', taskId: 9, proofId: 30 })
+  for (const args of [{ page: 'userProfile', userId: 1 }, { page: 'taskDetail', taskId: 0 },
+    { page: 'privateChat', userId: '1a' }, { page: 'external' }]) {
+    assert.equal(nativeTarget(action(args)), undefined)
+  }
+  const button = (call: string) => catalogItem({ id: 'root', component: 'Button', child: 'label',
+    action: { functionCall: { call, args: { page: 'taskDrafts' } } } })
+  assert.deepEqual(button('navigateNative')?.action, { event: { name: 'navigateNative', context: { page: 'taskDrafts' } } })
+  assert.equal(button('runScript'), undefined)
+  assert.equal(catalogItem({ component: 'Web' }), undefined)
+  assert.equal(catalogItem({ component: 'RichText' }), undefined)
+})

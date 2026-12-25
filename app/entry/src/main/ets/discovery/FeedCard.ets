@@ -40,14 +40,18 @@ export struct FeedCard {
               Text(taskState(this.status)).fontSize(13).fontWeight(FontWeight.Medium)
                 .fontColor(this.status === 'OPEN' ? Ink.green : Ink.secondary)
             }
-            Text(category(this.item.category)).fontColor(Ink.brand).fontSize(11).fontWeight(FontWeight.Medium)
-              .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(12).backgroundColor(Ink.soft)
+            if (this.item.category) {
+              Text(category(this.item.category)).fontColor(Ink.brand).fontSize(11).fontWeight(FontWeight.Medium)
+                .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(12).backgroundColor(Ink.soft)
+            }
           }
           if (!this.hideAuthor && this.item.authorId && this.item.viewerFollowsAuthor !== undefined) {
             Follow({ app: this.app, userId: this.item.authorId, followed: this.item.viewerFollowsAuthor, compact: true })
           }
         }.width('100%')
-        Text(relative(this.item.createdAt)).fontSize(12).fontColor(Ink.muted)
+        if (this.item.createdAt) {
+          Text(relative(this.item.createdAt)).fontSize(12).fontColor(Ink.muted)
+        }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
       if (this.item.itemType === 'TASK') {
         Text(reward(this.item.rewardType, this.item.rewardAmount))
@@ -78,7 +82,9 @@ export struct FeedCard {
             .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
         }.margin({ right: 13, top: 8 })
       }
-      Text(mode(this.item.matchingMode)).fontColor(Ink.muted).fontSize(13).margin({ right: 13, top: 8 })
+      if (this.item.matchingMode) {
+        Text(mode(this.item.matchingMode)).fontColor(Ink.muted).fontSize(13).margin({ right: 13, top: 8 })
+      }
       if (this.item.rewardDescription) {
         Text(this.item.rewardDescription).fontColor(Ink.muted).fontSize(13).margin({ top: 8 })
       }
@@ -116,7 +122,8 @@ export struct FeedCard {
 
   build() {
     Column() {
-      if (!this.hideAuthor || this.item.itemType === 'TASK') {
+      if (!this.hideAuthor || (this.item.itemType === 'TASK' && (this.status || this.item.category ||
+        this.item.rewardType || this.item.createdAt))) {
         this.byline()
       }
       Row({ space: 8 }) {

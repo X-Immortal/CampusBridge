@@ -5,6 +5,23 @@ import { Action, Avatar, confirmAction, IconButton, Ink, SectionTitle } from '..
 import { TaskModel } from './TaskModel'
 
 @ComponentV2
+export struct CandidateIdentity {
+  @Require @Param person: TaskCandidateView
+
+  build() {
+    Row({ space: 10 }) {
+      Avatar({ name: this.person.nickname ?? '', url: this.person.avatarUrl })
+      Column({ space: 4 }) {
+        Text(this.person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
+        Text('已完成 ' + (this.person.completedCount ?? 0) + ' 单 · ' +
+          (this.person.reviewCount ? Math.round((this.person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
+          .fontSize(13).fontColor(Ink.muted)
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+    }.width('100%')
+  }
+}
+
+@ComponentV2
 export struct Candidates {
   @Require @Param app: Campus
   @Require @Param model: TaskModel
@@ -33,13 +50,7 @@ export struct Candidates {
       ForEach(this.model.candidates, (person: TaskCandidateView) => {
         Column({ space: 9 }) {
           Row({ space: 10 }) {
-            Avatar({ name: person.nickname ?? '', url: person.avatarUrl })
-            Column({ space: 4 }) {
-              Text(person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
-              Text('已完成 ' + (person.completedCount ?? 0) + ' 单 · ' +
-                (person.reviewCount ? Math.round((person.positiveRate ?? 0) * 100) + '% 好评' : '暂无评价'))
-                .fontSize(13).fontColor(Ink.muted)
-            }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+            CandidateIdentity({ person: person }).layoutWeight(1)
             IconButton({ label: '举报申请人', icon: $r('sys.symbol.flag'), tint: Ink.muted, diameter: 17,
               action: () => this.app.report('USER', person.applicantId, person.nickname) })
             Button('选定').fontColor(Ink.paper).fontSize(14).backgroundColor(Ink.brand)

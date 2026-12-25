@@ -1,7 +1,6 @@
 import { KeyCode } from '@kit.InputKit'
 import { LengthMetrics } from '@kit.ArkUI'
-import { AGenUIContainer } from '@agenui/agenui'
-import { Reply } from '../ui/Reply'
+import { AssistantLine } from '../ui/AssistantLine'
 import { Campus, Page } from '../business/Campus'
 import { Action, IconButton, Ink, NextFrame, Notice } from '../ui/Common'
 import { ChatModel, Line } from '../ui/ChatModel'
@@ -29,31 +28,6 @@ struct Welcome {
         })
       }.padding({ left: 18, right: 18, bottom: 24 }).width('100%')
     }.width('100%')
-  }
-}
-
-@ComponentV2
-struct AssistantLine {
-  @Require @Param item: Line
-  @Param typing: boolean = false
-
-  build() {
-    Column() {
-      if (this.item.role === 'surface') {
-        AGenUIContainer({ surfaceId: this.item.id, instanceId: this.item.instance }).width('100%')
-          .constraintSize({ minHeight: 1 }).onAppear(() => {
-            this.getUIContext().postFrameCallback(new NextFrame(() => {
-              this.item.mount?.()
-            }))
-          })
-      } else if (this.item.role === 'assistant') {
-        Reply({ content: this.item.content, typing: this.typing })
-      } else {
-        Text(this.item.content).fontSize(16).lineHeight(24).fontColor(Ink.text).copyOption(CopyOptions.InApp)
-          .padding({ left: 14, right: 14, top: 10, bottom: 10 }).constraintSize({ maxWidth: '88%' })
-          .backgroundColor(Ink.soft).borderRadius({ topLeft: 16, topRight: 5, bottomLeft: 16, bottomRight: 16 })
-      }
-    }.width('100%').alignItems(this.item.role === 'user' ? HorizontalAlign.End : HorizontalAlign.Start)
   }
 }
 
@@ -258,6 +232,7 @@ export struct Assistant {
   @Require @Param space: AssistantSpace
   @Local history: boolean = false
   private shown?: ChatModel
+  private selection?: () => void
 
   aboutToAppear(): void {
     this.syncVisibility()
@@ -278,7 +253,7 @@ export struct Assistant {
       const returning = !chat.visible && shown && this.shown === chat
       chat.visible = shown
       if (shown && chat.threadId) this.space.unread.delete(chat.threadId)
-      if (returning && chat.threadId && !chat.busy) chat.refresh()
+      if (returning && chat.threadId && !chat.busy && !this.selection) chat.refresh()
     }
     this.shown = chat
   }
@@ -292,7 +267,10 @@ export struct Assistant {
 
   @Builder
   sheet() {
-    ChatHistory({ app: this.app, space: this.space, dismiss: () => { this.history = false } })
+    ChatHistory({ app: this.app, space: this.space, dismiss: (then: () => void) => {
+      this.selection = then
+      this.history = false
+    } })
   }
 
   build() {
@@ -327,7 +305,11 @@ export struct Assistant {
         Dialogue({ chat: this.space.current }).layoutWeight(1)
       }
     }.width('100%').height('100%').bindSheet($$this.history, this.sheet(), {
-      height: SheetSize.LARGE, backgroundColor: Ink.paper
+      height: SheetSize.LARGE, backgroundColor: Ink.paper, onDisappear: () => {
+        const selected = this.selection
+        this.selection = undefined
+        if (this.app.userId) selected?.()
+      }
     })
   }
 }

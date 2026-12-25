@@ -5,18 +5,22 @@ import { ThreadDetail, ThreadSource } from '../agent/assistantApi'
 import { Conversation } from '../agent/conversation'
 import { latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
-import { Projection } from '../agent/projection'
+import { Projection, readAction } from '../agent/projection'
+import { nativeTarget } from '../agent/cards'
 import { sample } from '../agent/sample'
-import { Campus } from '../business/Campus'
+import { Campus, Page } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
 import { ServiceError } from '../business/session'
-import { registerTaskCard } from './TaskCard'
+import { attachCards, detachCards } from './BusinessCards'
 
 @ObservedV2
 export class Line {
   @Trace content: string = ''
-  deferred?: string[]
-  mount?: () => void
+  @Trace height: number = 0
+  @Trace ready: boolean = false
+  pending: string[] = []
+  attached: boolean = false
+  attach?: () => void
   id: string
   readonly key: string
   readonly role: string
@@ -73,10 +77,19 @@ export class ChatModel implements Projection {
     this.user = app?.userId ?? 0
     this.source = source
     this.threadId = id
-    registerTaskCard()
     const manager = new SurfaceManager(context)
     this.manager = manager
+    attachCards(manager.getInstanceId(), app, (event: string) => this.action(event))
     const listener: ISurfaceManagerListener = {
+      onCreateSurface: (surface: Surface) => {
+        surface.animationEnabled = false
+        const line = this.byId.get(surface.surfaceId)
+        if (line) line.ready = true
+      },
+      onContentSizeChanged: (id: string, _width: number, height: number) => {
+        const line = this.byId.get(id)
+        if (line?.role === 'surface' && height > 0) line.height = height
+      },
       onReceiveActionEvent: (event: string) => this.action(event),
       onError: (_surface: Surface | null, _code: number, _message: string) => this.error('卡片暂时无法显示')
     }
@@ -131,20 +144,19 @@ export class ChatModel implements Projection {
     const saved = changes.join('\n')
     if (this.restoring && saved && saved === line.content) return
     line.content = saved
-    // 从历史恢复时先创建 Surface，等容器绑定后再交给 AGenUI 测量内容。
-    if (this.restoring && created) {
-      this.render([operations[0]])
-      line.deferred = changes
-      line.mount = () => {
-        if (line.deferred && this.byId.get(id) === line) this.render(line.deferred)
-        line.deferred = undefined
-        line.mount = undefined
+    if (created) {
+      // 先由引擎创建 Surface，等 ArkUI 的宿主收到初始宽度后再构造业务组件。
+      line.attach = () => {
+        if (this.byId.get(id) !== line || line.attached) return
+        line.attached = true
+        this.render(line.pending)
+        line.pending = []
+        line.attach = undefined
       }
-    } else if (line.deferred) {
-      line.deferred.push(...changes)
-    } else {
-      this.render(operations)
+      this.render([operations[0]])
     }
+    if (!line.attached) line.pending.push(...changes)
+    else this.render(changes)
     this.progress = ''
   }
 
@@ -234,7 +246,26 @@ export class ChatModel implements Projection {
   }
 
   private action(event: string): void {
-    this.perform((chat: Conversation) => chat.action(event))
+    try {
+      const action = readAction(event)
+      const app = this.app
+      if (action.name === 'navigateNative') {
+        const target = nativeTarget(action)
+        if (!app || !target) return this.error('暂时无法打开这条记录')
+        if (target.page === 'verification') app.open(Page.Verification)
+        else if (target.page === 'taskDrafts') app.open(Page.Drafts)
+        else if (target.page === 'privateChat') app.open(Page.Conversation, { id: target.userId })
+        else app.open(Page.Task, { id: target.taskId, proofId: target.proofId })
+        return
+      }
+      const pending = this.snapshot?.pendingInterrupt
+      if (pending && (pending.reason !== 'ask_user' || pending.surfaceId !== action.surfaceId)) {
+        return this.error('请先处理当前问题或确认操作')
+      }
+      this.perform((chat: Conversation) => chat.action(event))
+    } catch (error) {
+      this.error('暂时无法处理这张卡片')
+    }
   }
 
   dismiss(): void {
@@ -254,6 +285,7 @@ export class ChatModel implements Projection {
     this.closed = true
     this.finished = undefined
     this.conversation?.dispose().catch(() => {})
+    if (this.manager) detachCards(this.manager.getInstanceId())
     this.manager?.destroy()
     this.manager = undefined
   }
