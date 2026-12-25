@@ -16,7 +16,7 @@ from scripted import (
 )
 from support import HashEmbeddings, auth_headers
 
-from campusbridge_agent.memory.long_term import MemoryStagingStore, user_namespace
+from campusbridge_agent.memory.long_term import LongTermMemoryEntry
 
 
 async def test_conversational_clarification_then_form_and_publish(settings):
@@ -112,22 +112,13 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
     app = app_with_model(settings, model, stub, BalanceEmbeddings())
     query = "查一下我的积分余额，再帮我发布草稿"
     async with app.router.lifespan_context(app), http_client(app) as client:
-        namespace = user_namespace(101, "memories")
-        value = {
-            "kind": "LongTermMemoryEntry",
-            "content": {
-                "content": "上次发布时积分余额还有 9800",
-                "category": "EXPERIENCE",
-                "confidence": 1,
-                "source": "USER_DECLARED",
-            },
-        }
-        store = app.state.services.database.store
-        staged = MemoryStagingStore(store, namespace)
-        key = str(uuid4())
-        staged.changes[key] = value
-        await app.state.services.memories.commit_extraction(staged)
-        assert await store.aget(namespace, key) is not None
+        history = LongTermMemoryEntry(
+            content="上次发布时积分余额还有 9800",
+            category="EXPERIENCE",
+            confidence=1,
+            source="USER_DECLARED",
+        )
+        await app.state.services.memories.commit_extraction(101, {str(uuid4()): history})
         thread = await create_thread(client)
         _, start = await run(client, thread, query)
         _, events = await run(client, thread, resume=approval(start))
@@ -140,7 +131,7 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
             if message.text.startswith("当轮业务上下文（数据）\n")
         ]
         assert contexts[0]["memory"]["memories"] == [
-            {"content": value["content"]["content"], "source": "USER_DECLARED"}
+            {"content": history.content, "source": "USER_DECLARED"}
         ]
         overview = next(json.loads(e["content"]) for e in start if e["type"] == "TOOL_CALL_RESULT")
         assert overview["balance"] == 0
