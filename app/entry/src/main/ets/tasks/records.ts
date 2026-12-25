@@ -1,6 +1,6 @@
 import type { Services } from '../business/session'
 import type {
-  MyTaskApplicationView, TaskDraftView, TaskListItemView, TaskOverviewItem
+  MyTaskApplicationView, TaskDraftView, TaskListItemView, TaskOverviewItem, TasksApi
 } from '../business/api'
 import { category, moment, relative, reward, taskState, timestamp } from '../business/format'
 
@@ -93,6 +93,23 @@ function task(item: TaskListItemView, provider: boolean): TaskRecord {
     reward: reward(item.rewardType, item.rewardAmount),
     time, due: item.status === 'IN_PROGRESS' || (item.status === 'OPEN' && !expired)
   }
+}
+
+export async function latestRecords(api: TasksApi): Promise<TaskRecord[]> {
+  const [accepted, published] = await Promise.all([
+    api.listMyTasks(undefined, 'PROVIDER', undefined, undefined, undefined, undefined, 'NEWEST', 1, 1),
+    api.listMyTasks(undefined, 'REQUESTER', undefined, undefined, undefined, undefined, 'CREATED_AT_DESC', 1, 1)
+  ])
+  const rows: TaskRecord[] = []
+  const add = (item: TaskListItemView | undefined, provider: boolean) => {
+    if (!item?.id) return
+    const row = task(item, provider)
+    if (!row.context) row.context = provider ? '我接的' : '我发布的'
+    rows.push(row)
+  }
+  add(accepted.data.data?.items?.[0], true)
+  add(published.data.data?.items?.[0], false)
+  return rows
 }
 
 function draft(item: TaskDraftView): TaskRecord {

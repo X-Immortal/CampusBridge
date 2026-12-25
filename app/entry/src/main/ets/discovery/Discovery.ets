@@ -50,6 +50,11 @@ export struct Discovery {
     this.load(true, true)
   }
 
+  @Monitor('app.findTasks')
+  findTasks(): void {
+    if (!this.search) this.change(new Query().select(Feed.Tasks))
+  }
+
   @Monitor('app.relationsVersion')
   relationChanged(): void {
     if (this.query.following) this.load(true, true)

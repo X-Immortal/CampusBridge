@@ -77,6 +77,7 @@ export class Campus {
   @Trace commentChange?: CommentChange
   @Trace reaction?: Reaction
   @Trace feedVersion: number = 0
+  @Trace findTasks: number = 0
   @Trace pointsVersion: number = 0
   @Trace taskVersion: number = 0
   @Trace userId: number = 0

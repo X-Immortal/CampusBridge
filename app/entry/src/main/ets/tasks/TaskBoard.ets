@@ -1,7 +1,7 @@
 import { Campus, issue, Page } from '../business/Campus'
 import { Chip, confirmAction, Header, IconButton, Ink, Notice, Sections, toast } from '../ui/Common'
 import { Result, Rows, Tail } from '../ui/Rows'
-import { Board, records, sortLabels, statusLabels, TaskRecord } from './records'
+import { Board, latestRecords, records, sortLabels, statusLabels, TaskRecord } from './records'
 
 const empty: string[] = ['暂时没有待办', '还没有发布任务', '还没有接单', '没有保存的草稿', '还没有申请接单']
 
@@ -15,6 +15,7 @@ export struct TaskBoard {
   @Param drafts: boolean = false
   @Local board: Board = Board.Pending
   @Local rows: Rows<TaskRecord> = new Rows<TaskRecord>(15, (row: TaskRecord) => row.applicationId ?? row.id)
+  @Local recent: Rows<TaskRecord> = new Rows<TaskRecord>(2)
   @Local keyword: string = ''
   @Local term: string = ''
   @Local sort: number = 0
@@ -39,7 +40,14 @@ export struct TaskBoard {
   private load(reset: boolean, keep: boolean = false): void {
     if (!this.app.userId || (this.board === Board.Drafts && !this.app.profile?.verified)) return
     this.rows.load((page: number, size: number): Promise<Result<TaskRecord>> => records(this.app.api, this.board, this.term,
-      this.stateIndex, this.sort, page, size), reset, keep)
+      this.stateIndex, this.sort, page, size), reset, keep).then(() => {
+      if (reset && this.board === Board.Pending && !this.rows.busy && !this.rows.items.length &&
+        !this.rows.error && this.app.userId) this.loadRecent()
+    })
+  }
+
+  private loadRecent(): void {
+    this.recent.load(async (): Promise<Result<TaskRecord>> => ({ items: await latestRecords(this.app.api.tasks) }), true, true)
   }
 
   private switchTo(board: Board): void {
@@ -167,11 +175,57 @@ export struct TaskBoard {
   }
 
   @Builder
+  noPending() {
+    Scroll() {
+      Column({ space: 10 }) {
+        if (!this.recent.items.length && !this.recent.error) {
+          Image($r('app.media.paper_boat')).width(180).height(100).objectFit(ImageFit.Contain)
+        }
+        Text('暂无待处理任务').fontWeight(FontWeight.Bold).fontSize(20).fontColor(Ink.text).margin({ bottom: 10 })
+        if (this.recent.error) {
+          Text(this.recent.error + '，点击重试').fontColor(Ink.red).fontSize(14).height(44)
+            .onClick(() => this.loadRecent())
+        } else if (this.recent.items.length) {
+          Text('最近的接单和发布').fontColor(Ink.muted).fontSize(15).width('100%').padding({ left: 17 })
+          ForEach(this.recent.items, (item: TaskRecord) => {
+            Column() {
+              Divider().color(Ink.line)
+              this.record(item)
+            }
+          }, (item: TaskRecord) => this.recent.revision + ':' + item.id)
+        } else {
+          Button('去找任务').backgroundColor(Ink.brand).fontColor(Ink.paper).height(44).fontSize(15)
+            .onClick(() => {
+              this.app.findTasks++
+              this.app.tab = 0
+            })
+        }
+        if (this.recent.items.length || this.recent.error) {
+          Row({ space: 20 }) {
+            Text('查看接单记录').height(44).fontColor(Ink.brand).fontSize(15).onClick(() => this.switchTo(Board.Accepted))
+            Text('查看发布记录').height(44).fontColor(Ink.brand).fontSize(15).onClick(() => this.switchTo(Board.Published))
+          }
+        }
+      }.width('100%').padding({ top: 28, bottom: 44 })
+    }.width('100%').layoutWeight(1)
+  }
+
+  @Builder
   list() {
-    if (!this.rows.items.length) {
+    if (this.board === Board.Pending && !this.rows.busy && !this.rows.items.length && !this.rows.error && !this.recent.busy) {
+      this.noPending()
+    } else if (!this.rows.items.length) {
       Notice({ title: this.rows.error || (this.term || this.stateIndex ? '没有符合条件的记录' : empty[this.board]),
-        busy: this.rows.busy, icon: $r('sys.symbol.doc_text'), label: this.rows.error ? '重试' : '刷新',
-        action: () => this.load(true) })
+        busy: this.rows.busy || (this.board === Board.Pending && this.recent.busy),
+        icon: $r('sys.symbol.doc_text'), label: this.rows.error ? '重试' : this.term || this.stateIndex ? '清除筛选' : '刷新',
+        action: () => {
+          if (!this.rows.error) {
+            this.keyword = ''
+            this.term = ''
+            this.stateIndex = 0
+          }
+          this.load(true)
+        } }).layoutWeight(1)
     } else {
       Refresh({ refreshing: $$this.rows.refreshing }) {
         List() {

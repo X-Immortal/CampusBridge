@@ -2,7 +2,8 @@ import { localTime } from '../../entry/src/main/ets/business/format'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { draft, edit, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
-import { Board, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
+import type { TasksApi } from '../../entry/src/main/ets/business/api'
+import { Board, latestRecords, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
 
 const now = Date.parse('2026-12-25T16:00:00Z')
 const hour = 3600000
@@ -66,4 +67,19 @@ test('任务列表按状态同时保留提交或交付时间及当前操作期�
   assert.equal(reply.note, '今天 01:00 前交付')
   assert.equal(reply.time, '明天 02:00 前答复')
   assert.equal(todo({ nextAction: 'RESUBMIT', deliveryDeadline, dueAt: deliveryDeadline }, now).note, '上次提交已退回')
+})
+
+test('没有待办时分别按接单和发布时间取最近一条，没有记录时不生成快捷入口', async () => {
+  let available = true
+  const api = {
+    async listMyTasks(...args: Parameters<TasksApi['listMyTasks']>) {
+      const accepted = args[1] === 'PROVIDER'
+      assert.deepEqual(args.slice(6), [accepted ? 'NEWEST' : 'CREATED_AT_DESC', 1, 1])
+      const task = accepted ? { id: 5, title: '借书', requesterName: '同学甲' } : { id: 3, title: '寻找饭卡' }
+      return { data: { data: { items: available ? [task] : [] } } }
+    }
+  } as unknown as TasksApi
+  assert.deepEqual((await latestRecords(api)).map(row => [row.id, row.context]), [[5, '发布人 同学甲'], [3, '我发布的']])
+  available = false
+  assert.deepEqual(await latestRecords(api), [])
 })
