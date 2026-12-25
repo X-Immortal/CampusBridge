@@ -38,10 +38,18 @@ struct Index {
   }
 
   aboutToDisappear(): void {
+    this.app.live.stop()
     this.app.api.tokens.onExpired = undefined
   }
 
+  onPageHide(): void {
+    this.app.foreground = false
+    this.app.live.stop()
+  }
+
   onPageShow(): void {
+    this.app.foreground = true
+    if (this.app.userId) this.app.live.start()
     this.app.refreshCounts()
   }
 
@@ -91,6 +99,7 @@ struct Index {
       }
     }.hideTitleBar(true).backgroundColor(Ink.paper)
       .onShown(() => {
+        this.app.destination = param as Route
         const docked = name === Page.Post || name === Page.PostEdit || name === Page.Conversation
         this.getUIContext().setKeyboardAvoidMode(docked ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
       })
@@ -203,6 +212,7 @@ struct Index {
       }
     }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
       .onNavBarStateChange((visible: boolean) => {
+        if (visible) this.app.destination = undefined
         if (visible) this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET)
       })
   }

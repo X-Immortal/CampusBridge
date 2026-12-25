@@ -1,3 +1,4 @@
+import { NoticeStream, mergeMessages, missingTitles, parseFrame } from '../../entry/src/main/ets/messages/chat'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { addVisitMarks, divider, highlighted, needsRead, noticeLine } from '../../entry/src/main/ets/messages/presentation'
@@ -43,4 +44,30 @@ test('私信相隔五分钟或跨北京时间零点时分段，今天不显示�
   assert.equal(divider('2026-12-24T20:30:00', undefined, now), '星期四 20:30')
   assert.equal(divider('2026-12-19T20:30:00', undefined, now), '12月19日 20:30')
   assert.equal(divider('2025-01-02T03:04:00', undefined, now), '2025年1月2日 03:04')
+})
+
+test('私信归并只接收当前会话内的消息，重连补拉时去重并保留时间顺序', () => {
+  const first = { id: 1, conversationId: 5 }
+  const second = { id: 2, conversationId: 5 }
+  const third = { id: 3, conversationId: 5 }
+  assert.deepEqual(mergeMessages([first, third], [second, third, { id: 4, conversationId: 7 }], 5), [first, second, third])
+  assert.equal(parseFrame('invalid'), undefined)
+  assert.equal(parseFrame(JSON.stringify({ type: 'MESSAGE', conversationId: 4, message: first })), undefined)
+  assert.equal(parseFrame(JSON.stringify({ type: 'MESSAGE', conversationId: 5, message: first }))?.message?.id, 1)
+  assert.equal(parseFrame(JSON.stringify({ type: 'TYPING', conversationId: 5, typing: false }))?.typing, false)
+})
+
+test('通知流允许跨分片的事件和心跳，收到变化后重新读取当前用户可见内容', () => {
+  const events: string[] = []
+  const stream = new NoticeStream(() => events.push('ready'), () => events.push('change'))
+  stream.feed('event: connected\ndata: ok\n\n: heartbeat\n\nevent: noti')
+  stream.feed('fication.created\ndata: {"id":3}\n\nevent: notification.read-all\ndata: {}\n\n')
+  assert.deepEqual(events, ['ready', 'change', 'change'])
+})
+
+test('批量查询引用标题区分任务和同编号帖子，已查和正在查的内容不重复请求', () => {
+  const messages = [{ contextType: 'POST' as const, contextId: 7 }, { contextType: 'TASK' as const, contextId: 9 }]
+  const links = missingTitles(messages.concat(messages), { type: 'TASK', id: 7 }, new Map(), new Set(['TASK:9']))
+  assert.deepEqual(links, [{ type: 'TASK', id: 7 }, { type: 'POST', id: 7 }])
+  assert.deepEqual(missingTitles(messages, undefined, new Map([['POST:7', '']]), new Set(['TASK:9'])), [])
 })

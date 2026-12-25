@@ -1,3 +1,4 @@
+import { LiveChannels } from '../messages/LiveChannels'
 import { Reaction } from '../community/posts'
 import { Query } from '../discovery/query'
 import { CreateReportTargetTypeEnum, UserProfileView } from './api'
@@ -61,6 +62,15 @@ export class Campus {
   readonly leaveChecks: Map<Route, () => boolean> = new Map()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
+  readonly drafts: Map<number, string> = new Map()
+  readonly live: LiveChannels = new LiveChannels(this.api, (chat: boolean): void => {
+    if (!this.userId) return
+    if (chat) this.chatVersion++
+    else this.alertVersion++
+    this.refreshCounts()
+  })
+  @Trace foreground: boolean = true
+  @Trace destination?: Route
   @Trace ready: boolean = false
   @Trace tab: number = 0
   @Trace commentChange?: CommentChange
@@ -118,6 +128,7 @@ export class Campus {
       this.email = user.email ?? ''
       this.profile = profile
       this.userId = user.id
+      if (this.foreground) this.live.start()
       this.notice = ''
       this.refreshCounts()
     } catch (error) {
@@ -145,6 +156,9 @@ export class Campus {
   }
 
   private clear(): void {
+    this.live.stop()
+    this.drafts.clear()
+    this.destination = undefined
     this.epoch++
     this.userId = 0
     this.email = ''
