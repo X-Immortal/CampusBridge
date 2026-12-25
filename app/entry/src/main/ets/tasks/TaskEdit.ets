@@ -1,0 +1,345 @@
+import { Campus, issue, Page, Route } from '../business/Campus'
+import { TaskDetailView, TaskDraftView, TaskView } from '../business/api'
+import { ServiceError } from '../business/session'
+import { campuses, categories, category, clock, mode, reward, rewardTypes } from '../business/format'
+import { Action, confirmAction, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
+import { DateField, Field } from '../ui/Fields'
+import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { draft, edit, Fields, fromTask, localTime, publication, update, validation } from './form'
+
+const hours: number[] = [3, 12, 24, 72]
+
+@ComponentV2
+export struct TaskEdit {
+  @Require @Param app: Campus
+  @Require @Param route: Route
+  @Local form: Fields = {}
+  @Local original: TaskDetailView | undefined = undefined
+  @Local saved: TaskDraftView | undefined = undefined
+  @Local latest: TaskDraftView | undefined = undefined
+  @Local available: number | undefined = undefined
+  @Local conflict: boolean = false
+  @Local loading: boolean = false
+  @Local busy: boolean = false
+  @Local failure: string = ''
+  @Local error: string = ''
+  @Local checking: boolean = false
+  private baseline: string = ''
+  private scroller: Scroller = new Scroller()
+
+  aboutToAppear(): void {
+    this.app.leaveChecks.set(this.route, () => this.intercept())
+    this.load()
+  }
+
+  aboutToDisappear(): void {
+    this.app.leaveChecks.delete(this.route)
+  }
+
+  private intercept(): boolean {
+    if (this.busy) return true
+    if (this.loading || this.failure || this.baseline === JSON.stringify(draft(this.form))) return false
+    this.askDiscard()
+    return true
+  }
+
+  private async askDiscard(): Promise<void> {
+    if (await confirmAction(this.getUIContext(), '放弃未保存的修改？', '离开后，本次修改将丢失。',
+      '放弃修改', '继续编辑', true)) this.app.back()
+  }
+
+  private async load(): Promise<void> {
+    this.loading = true
+    this.failure = ''
+    try {
+      if (this.route.id && this.route.text === 'draft') {
+        const response = (await this.app.api.tasks.getTaskDraft(this.route.id)).data.data
+        if (response) this.useDraft(response)
+      } else if (this.route.id) {
+        const task = (await this.app.api.tasks.getTaskDetail(this.route.id)).data.data
+        if (!task || task.requesterId !== this.app.userId) {
+          this.failure = '无法编辑这项任务'
+          return
+        }
+        if (this.route.text === 'edit') {
+          if (task.status !== 'OPEN' || task.candidateCount !== 0) {
+            this.failure = '该任务已不能修改'
+            return
+          }
+          this.original = task
+        }
+        this.form = fromTask(task, !this.original)
+      }
+      this.baseline = JSON.stringify(draft(this.form))
+      this.conflict = false
+      this.error = ''
+      this.latest = undefined
+    } catch (error) {
+      this.failure = issue(error as Error)
+    } finally {
+      this.loading = false
+    }
+    if (!this.original) {
+      try {
+        this.available = (await this.app.api.points.account()).data.data?.balance
+      } catch (error) {
+        this.available = undefined
+      }
+    }
+  }
+
+  private useDraft(value: TaskDraftView): void {
+    this.saved = value
+    this.form = fromTask(value)
+    this.baseline = JSON.stringify(draft(this.form))
+    this.conflict = false
+    this.latest = undefined
+    this.error = ''
+  }
+
+  private change(patch: Fields): void {
+    this.form = update(this.form, patch)
+    this.error = ''
+  }
+
+  private async handle(error: Error): Promise<void> {
+    this.error = issue(error)
+    this.checking = false
+    if (error instanceof ServiceError && error.status === 409) {
+      if (this.saved?.id) {
+        try {
+          this.latest = (await this.app.api.tasks.getTaskDraft(this.saved.id)).data.data
+          this.conflict = this.latest?.draftVersion !== this.saved.draftVersion
+        } catch (cause) {
+          this.conflict = true
+        }
+      } else if (this.original) this.conflict = true
+    }
+    if (this.conflict) this.scroller.scrollEdge(Edge.Top)
+  }
+
+  private async save(copy: boolean = false): Promise<void> {
+    if (this.busy || this.original) return
+    const data = draft(this.form)
+    this.error = validation(data, true)
+    if (this.error) return
+    this.busy = true
+    try {
+      const api = this.app.api.tasks
+      const saved = !copy && this.saved?.id && this.saved.draftVersion
+        ? (await api.updateTaskDraft(this.saved.id, this.saved.draftVersion, data)).data.data
+        : (await api.createTaskDraft(data)).data.data
+      if (saved) {
+        this.useDraft(saved)
+        this.app.taskVersion++
+        toast(this.getUIContext(), '草稿已保存')
+      }
+    } catch (error) {
+      await this.handle(error as Error)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private check(): void {
+    this.error = validation(draft(this.form), false, this.available, this.original?.createdAt)
+    if (!this.error) {
+      this.getUIContext().getFocusController().clearFocus()
+      this.checking = true
+    }
+  }
+
+  private async publish(): Promise<void> {
+    if (this.busy || this.conflict) return
+    const api = this.app.api.tasks
+    const values = draft(this.form)
+    const data = publication(values)
+    this.error = validation(values, false, this.available, this.original?.createdAt)
+    if (this.error || !data) {
+      this.checking = false
+      return
+    }
+    this.busy = true
+    try {
+      let task: TaskView | undefined
+      if (this.original?.id && this.original.termsVersion) {
+        task = (await api.editTask(this.original.id, edit(data, this.original.termsVersion))).data.data
+      } else if (this.saved?.id && this.saved.draftVersion) {
+        task = (await api.publishTaskDraft(this.saved.id, this.saved.draftVersion, data)).data.data
+      } else {
+        task = (await api.createTask(data)).data.data
+      }
+      this.checking = false
+      this.baseline = JSON.stringify(data)
+      this.app.taskChanged()
+      this.app.leaveChecks.delete(this.route)
+      if (this.original) this.app.back()
+      else if (task?.id) {
+        const target: Route = { id: task.id }
+        this.app.paths.replacePath({ name: Page.Task, param: target })
+      }
+      toast(this.getUIContext(), task?.status === 'PENDING_REVIEW' ? '任务已提交审核' : this.original ? '修改已保存' : '任务已发布')
+    } catch (error) {
+      await this.handle(error as Error)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  @Builder
+  preview() {
+    Scroll() {
+      Column({ space: 8 }) {
+        SectionTitle({ title: this.original ? '核对任务修改' : '核对并发布' })
+        Text(this.form.title).width('100%').fontSize(19).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+        InfoRow({ label: '任务类型', value: category(this.form.category) + ' · ' + mode(this.form.matchingMode) })
+        InfoRow({ label: '任务地点', value: this.form.campus + ' · ' + this.form.location +
+          (this.form.deliveryLocation ? ' → ' + this.form.deliveryLocation : '') })
+        InfoRow({ label: '招募截止', value: clock(this.form.deadline) })
+        InfoRow({ label: '交付截止', value: clock(this.form.deliveryDeadline) })
+        InfoRow({ label: '报酬', value: reward(this.form.rewardType, Number(this.form.rewardAmount)), tint: Ink.gold })
+        if (this.form.rewardType === 'ONLINE' && !this.original) {
+          Text('发布后将冻结 ' + this.form.rewardAmount + ' 积分。').fontColor(Ink.gold).width('100%').fontSize(14)
+        }
+        Paragraph({ title: '报酬说明', body: this.form.rewardDescription })
+        Paragraph({ title: '任务说明', body: this.form.description })
+        Paragraph({ title: this.form.requiresProof ? '验收要求 · 建议附图' : '验收要求', body: this.form.completionStandard })
+        Paragraph({ title: '私密交付提示', body: this.form.routeHint })
+        Row({ space: 10 }) {
+          Action({ label: '继续编辑', secondary: true, disabled: this.busy,
+            action: () => { this.checking = false } }).layoutWeight(1)
+          Action({ label: this.original ? '确认修改' : '发布任务', busy: this.busy,
+            action: () => this.publish() }).layoutWeight(1)
+        }.margin({ top: 16 })
+      }.padding({ left: 20, right: 20, top: 10, bottom: 28 })
+    }.align(Alignment.Top)
+  }
+
+  @Builder
+  handleConflict() {
+    Column({ space: 8 }) {
+      SectionTitle({ title: this.original ? '任务已更新' : '草稿已在其他端修改' })
+      if (this.latest) {
+        Text('最新保存于 ' + clock(this.latest.updatedAt)).fontSize(13).fontColor(Ink.muted)
+        Text(this.latest.title || '未命名草稿').fontSize(16).fontColor(Ink.text)
+        Text(this.latest.description || '').fontSize(14).fontColor(Ink.muted).maxLines(5)
+        InfoRow({ label: '任务地点', value: this.latest.location ?? '' })
+        InfoRow({ label: '招募截止', value: clock(this.latest.deadline) })
+        InfoRow({ label: '交付截止', value: clock(this.latest.deliveryDeadline) })
+        InfoRow({ label: '报酬', value: reward(this.latest.rewardType, this.latest.rewardAmount) })
+        Row({ space: 10 }) {
+          Action({ label: '加载最新稿', secondary: true, action: () => {
+            if (this.latest) this.useDraft(this.latest)
+          } }).layoutWeight(1)
+          Action({ label: '用当前内容保存', action: () => this.saveCurrent() }).layoutWeight(1.4)
+        }
+      } else {
+        Action({ label: '重新加载', secondary: true, action: () => this.load() })
+      }
+    }.alignItems(HorizontalAlign.Start).width('100%').padding(12).backgroundColor(Ink.faint).borderRadius(12)
+  }
+
+  private async saveCurrent(): Promise<void> {
+    if (this.latest && await confirmAction(this.getUIContext(), '覆盖最新稿？',
+      '使用当前表单替换其他端保存的版本。', '确认保存', '继续核对')) {
+      this.saved = this.latest
+      await this.save()
+    }
+  }
+
+  @Builder
+  terms() {
+    ChoiceGroup({ title: '任务类型', options: categories.map((key: string) => category(key)),
+      selected: categories.findIndex(v => v === this.form.category),
+      choose: (i: number) => this.change({ category: categories[i] }) })
+    Field({ label: '标题', value: this.form.title, placeholder: '用一句话说明需要的帮助', limit: 100,
+      update: (v: string) => this.change({ title: v }) })
+    Field({ label: '任务说明', value: this.form.description, placeholder: '具体要做什么，有哪些注意事项？',
+      multiline: true, limit: 2000, lines: 8, update: (v: string) => this.change({ description: v }) })
+    Field({ label: '验收要求', value: this.form.completionStandard, placeholder: '怎样算完成？',
+      multiline: true, limit: 500, update: (v: string) => this.change({ completionStandard: v }) })
+    Row() {
+      Text('建议交付时附图').fontSize(15).fontColor(Ink.text).layoutWeight(1)
+      Toggle({ type: ToggleType.Switch, isOn: this.form.requiresProof ?? false }).selectedColor(Ink.brand)
+        .onChange((value: boolean) => this.change({ requiresProof: value }))
+    }.width('100%')
+    Divider().color(Ink.line)
+    ChoiceGroup({ title: '校区', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
+      choose: (i: number) => this.change({ campus: campuses[i] }) })
+    Field({ label: '地点', value: this.form.location, placeholder: '公开地点',
+      update: (v: string) => this.change({ location: v }) })
+    Field({ label: '交付地点（选填）', value: this.form.deliveryLocation,
+      update: (v: string) => this.change({ deliveryLocation: v }) })
+    Field({ label: '私密交付提示（选填）', value: this.form.routeHint, placeholder: '仅接单后对双方可见',
+      limit: 300, update: (v: string) => this.change({ routeHint: v }) })
+    Divider().color(Ink.line)
+    ChoiceGroup({ title: '接单方式', options: ['直接接单', '需申请'],
+      selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
+      choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
+    Column({ space: 6 }) {
+      DateField({ label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
+      ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
+        choose: (i: number) => this.change({ deadline: localTime(Date.now() + hours[i] * 3600000) }) })
+      DateField({ label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
+        update: (v: string) => this.change({ deliveryDeadline: v }) })
+      Text('须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
+    }
+  }
+
+  @Builder
+  payment() {
+    Divider().color(Ink.line)
+    if (this.original) {
+      InfoRow({ label: '报酬已锁定', value: reward(this.form.rewardType, Number(this.form.rewardAmount)) })
+      if (this.form.rewardDescription) {
+        InfoRow({ label: '报酬说明', value: this.form.rewardDescription })
+      }
+    } else {
+      ChoiceGroup({ title: '报酬方式', options: rewardTypes.map((key: string) => reward(key)),
+        selected: rewardTypes.findIndex(v => v === this.form.rewardType),
+        choose: (i: number) => this.change({ rewardType: rewardTypes[i] }) })
+      if (this.form.rewardType === 'ONLINE') {
+        Field({ label: '金额（元）', value: this.form.rewardAmount, kind: InputType.Number, limit: 10,
+          placeholder: '正整数', update: (v: string) => this.change({ rewardAmount: v }) })
+        if (this.available !== undefined) {
+          Text('当前可用 ' + this.available + ' 积分').fontSize(14).fontColor(Ink.muted).width('100%')
+        }
+      }
+      Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬说明' : '报酬说明（选填）',
+        value: this.form.rewardDescription, limit: 200, update: (v: string) => this.change({ rewardDescription: v }) })
+    }
+  }
+
+  build() {
+    Column() {
+      Header({ app: this.app, title: this.original ? '编辑任务' : this.saved ? '编辑草稿' : '发任务',
+        back: () => { if (!this.intercept()) this.app.back() } })
+      if (this.loading || this.failure) {
+        Notice({ busy: this.loading, title: this.failure, label: '重新加载', action: () => this.load() })
+      } else {
+        Scroll(this.scroller) {
+          Column({ space: 15 }) {
+            if (this.conflict) {
+              this.handleConflict()
+            }
+            this.terms()
+            this.payment()
+          }.padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
+        }.layoutWeight(1)
+        Divider().color(Ink.line)
+        if (this.error) {
+          Text(this.error).fontSize(14).fontColor(Ink.red).margin({ top: 9 })
+        }
+        Row({ space: 10 }) {
+          if (!this.original) {
+            Action({ label: this.conflict ? '另存为新草稿' : '保存草稿', secondary: true, busy: this.busy,
+              action: () => this.save(this.conflict) }).layoutWeight(1)
+          }
+          Action({ label: this.original ? '核对修改' : '核对并发布', disabled: this.busy || this.conflict,
+            action: () => this.check() }).layoutWeight(1.2)
+        }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
+      }
+    }.width('100%').height('100%')
+      .bindSheet($$this.checking, this.preview(), { height: SheetSize.LARGE, backgroundColor: Ink.paper })
+  }
+}

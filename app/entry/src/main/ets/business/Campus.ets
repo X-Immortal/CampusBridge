@@ -34,6 +34,7 @@ export function issue(error: Error): string {
 
 @ObservedV2
 export class Campus {
+  readonly leaveChecks: Map<Route, () => boolean> = new Map()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
   @Trace ready: boolean = false
@@ -104,6 +105,7 @@ export class Campus {
     this.tasks = 0
     this.chats = 0
     this.alerts = 0
+    this.leaveChecks.clear()
     this.paths.clear()
   }
 

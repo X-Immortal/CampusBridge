@@ -5,6 +5,8 @@ import { Avatar, Header, Ink, MenuRow, Notice } from '../ui/Common'
 import { Auth } from '../account/Auth'
 import { Discovery } from '../discovery/Discovery'
 import { ImagePreview } from '../ui/ImagePreview'
+import { TaskEdit } from '../tasks/TaskEdit'
+import { TaskBoard } from '../tasks/TaskBoard'
 import { TaskDetail } from '../tasks/TaskDetail'
 import { Sample } from './Sample'
 
@@ -39,12 +41,17 @@ struct Index {
         Discovery({ app: this.app, search: true, route: param as Route })
       } else if (name === Page.Images) {
         ImagePreview({ app: this.app, route: param as Route })
+      } else if (name === Page.TaskEdit) {
+        TaskEdit({ app: this.app, route: param as Route })
+      } else if (name === Page.Drafts) {
+        TaskBoard({ app: this.app, drafts: true })
       } else if (name === Page.Task) {
         TaskDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
     }.hideTitleBar(true).backgroundColor(Ink.paper)
+      .onBackPressed(() => this.app.leaveChecks.get(param as Route)?.() ?? false)
   }
 
   private badge(index: number): number {
@@ -136,12 +143,15 @@ struct Index {
               Discovery({ app: this.app })
             }.tabBar(this.nav(0))
             TabContent() {
-              Column() {
-                Header({ title: '任务' })
-                Notice({ title: '我的任务', icon: icons[1], body: '在这里查看待办、我发布的任务和参与记录。',
-                  label: this.app.userId ? '' : '登录查看我的任务', action: () => this.app.open(Page.Auth) })
-                  .layoutWeight(1)
-              }.height('100%')
+              if (this.app.userId) {
+                TaskBoard({ app: this.app })
+              } else {
+                Column() {
+                  Header({ title: '任务' })
+                  Notice({ title: '我的任务', icon: icons[1], body: '查看待办、发布和参与记录。',
+                    label: '登录查看我的任务', action: () => this.app.open(Page.Auth) }).layoutWeight(1)
+                }.height('100%')
+              }
             }.tabBar(this.nav(1))
             TabContent() {
               this.assistant()

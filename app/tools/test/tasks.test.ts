@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { draft, edit, fromTask, localTime, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
+import { Board, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
+
+const now = Date.parse('2026-12-25T16:00:00Z')
+const hour = 3600000
+const input = {
+  category: 'TUTORING', title: '  讨论微积分题  ', description: '核对解题思路', completionStandard: '理解推导过程',
+  campus: '仙林', location: '图书馆', rewardType: 'ONLINE', rewardAmount: '12',
+  deadline: localTime(now + 2 * hour), deliveryDeadline: localTime(now + 5 * hour)
+}
+
+test('草稿允许保留不完整内容，发布请求必须补齐必填字段', () => {
+  const partial = draft({ title: '明天讨论' })
+  assert.equal(validation(partial, true), '')
+  assert.equal(publication(partial), undefined)
+  assert.equal(validation(partial, false), '请选择任务类型')
+  const data = publication(draft(input))
+  assert.ok(data)
+  assert.equal(data.title, '讨论微积分题')
+  assert.equal(data.rewardAmount, 12)
+  assert.equal(data.matchingMode, 'APPLICATION')
+  assert.equal(edit(data, 3).termsVersion, 3)
+  assert.equal(update(input, { category: 'ERRAND' }).matchingMode, 'DIRECT_ACCEPT')
+})
+
+test('正式发布校验余额、报酬和时间边界，重发清空原期限', () => {
+  const data = draft(input)
+  const check = (changes: Partial<typeof data>, balance = 12) =>
+    validation({ ...data, ...changes }, false, balance, undefined, now)
+  assert.equal(data.deadline, '2026-12-26T02:00:00')
+  assert.equal(check({}), '')
+  assert.match(check({}, 11), /积分不足/)
+  assert.match(check({ rewardAmount: 0 }), /正整数/)
+  assert.match(check({ rewardType: 'OFFLINE' }), /线下报酬/)
+  assert.match(check({ deadline: localTime(now) }), /未来/)
+  assert.match(check({ deliveryDeadline: data.deadline }), /晚于招募/)
+  assert.equal(check({ deliveryDeadline: localTime(now + 30 * 24 * hour) }), '')
+  assert.match(check({ deliveryDeadline: localTime(now + 30 * 24 * hour + 60000) }), /30 天/)
+  const original = { ...data, rewardDescription: '', rewardAmount: 12 }
+  assert.equal(fromTask(original, true).deadline, '')
+  assert.equal(fromTask(original, true).deliveryDeadline, '')
+  assert.equal(fromTask(original).title, data.title)
+  assert.equal(draft({ ...input, rewardType: 'FREE' }).rewardAmount, undefined)
+})
+
+test('待办条目区分答复、交付、补交、验收和选人截止时间', () => {
+  const actions = ['RESPOND', 'SUBMIT', 'RESUBMIT', 'CONFIRM', 'SELECT_PROVIDER'] as const
+  assert.deepEqual(actions.map(nextAction => todo({ nextAction, dueAt: input.deadline }).time.split(' ').at(-1)),
+    ['前答复', '前交付', '前补交', '自动验收', '前选人'])
+  assert.equal(todo({ nextAction: 'SELECT_PROVIDER', candidateCount: 2 }).context, '2 人待选')
+  assert.equal(sortLabels(Board.Applications)[0], '最新申请')
+  assert.ok(statusLabels(Board.Published).includes('待验收'))
+})

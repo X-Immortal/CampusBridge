@@ -51,7 +51,7 @@ export struct TaskDetail {
       Paragraph({ title: '任务需求', body: this.model.task?.description })
       Paragraph({ title: '验收要求', body: this.model.task?.completionStandard })
       if (this.model.task?.requiresProof) {
-        Text('交付时需要上传图片凭证').fontSize(14).fontColor(Ink.muted).margin({ top: 4 })
+        Text('建议交付时附图').fontSize(14).fontColor(Ink.muted).margin({ top: 4 })
       }
       Divider().color(Ink.line).margin({ top: 15, bottom: 14 })
       SectionTitle({ title: '发布人' })
