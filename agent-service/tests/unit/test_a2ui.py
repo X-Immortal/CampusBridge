@@ -299,6 +299,25 @@ def test_shared_bindings_resolve_against_the_serialized_list(text_first):
         surface_operations("tasks", components, data)
 
 
+@pytest.mark.parametrize("card_first", [True, False])
+def test_shared_numeric_binding_preserves_the_integer_amount_on_replay(card_first):
+    amount = {"path": "/amount"}
+    root = {"id": "root", "component": "Column", "children": ["card", "slider"]}
+    card = {
+        "id": "card",
+        "component": "TaskCard",
+        "taskId": 69,
+        "title": "取件",
+        "rewardAmount": amount,
+    }
+    slider = {"id": "slider", "component": "Slider", "value": amount}
+    components = [root, card, slider] if card_first else [root, slider, card]
+
+    ops = surface_operations("reward", components, {"amount": 10})
+    assert compact_surface("reward", ops) == ops
+    assert isinstance(ops[-1]["updateDataModel"]["value"]["amount"], int)
+
+
 def test_root_binding_normalizes_only_model_fields_and_preserves_pointer_escapes():
     root = {"id": "root", "component": "TaskDraftEditor", "draftId": 1, "fields": {"path": ""}}
     ops = surface_operations("edit", [root], {"requires_proof": False})

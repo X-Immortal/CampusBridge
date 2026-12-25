@@ -93,6 +93,9 @@ def resolve_bindings(components: Sequence[Component], data: JsonObject) -> JsonO
         resolved = type(component).model_validate({**dict(component), key: value})
         if isinstance(getattr(resolved, key), Binding):
             raise ValueError("A binding must resolve to a value")
+        # Only structured data has field aliases. A numeric control may read an integer as a float.
+        if not isinstance(value, (dict, list)):
+            continue
         (normalized,) = resolved.model_dump(
             mode="json", by_alias=True, include={key}, exclude_unset=True
         ).values()
