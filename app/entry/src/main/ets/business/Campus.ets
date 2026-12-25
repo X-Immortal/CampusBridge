@@ -28,9 +28,16 @@ export enum Page {
   Sample = 'sample'
 }
 
+export interface CommentChange {
+  postId: number
+  total: number
+}
+
 export interface Route {
   id?: number
   target?: CreateReportTargetTypeEnum
+  postId?: number
+  compose?: boolean
   proofId?: number
   replyId?: number
   text?: string
@@ -52,6 +59,7 @@ export class Campus {
   readonly api: Services = services()
   @Trace ready: boolean = false
   @Trace tab: number = 0
+  @Trace commentChange?: CommentChange
   @Trace reaction?: Reaction
   @Trace feedVersion: number = 0
   @Trace pointsVersion: number = 0
@@ -136,6 +144,7 @@ export class Campus {
     this.email = ''
     this.profile = undefined
     this.avatarVersion = 0
+    this.commentChange = undefined
     this.reaction = undefined
     this.following.clear()
     this.blocked.clear()

@@ -30,11 +30,32 @@ export async function readUploads(uris: string[]): Promise<UploadFile[]> {
   return result
 }
 
+export async function choosePictures(documents: boolean, count: number): Promise<string[]> {
+  let paths: string[]
+  if (documents) {
+    const options = new picker.DocumentSelectOptions()
+    options.maxSelectNumber = count
+    options.fileSuffixFilters = ['图片|.png,.jpg,.jpeg,.webp']
+    paths = await new picker.DocumentViewPicker().select(options)
+  } else {
+    const options = new photoAccessHelper.PhotoSelectOptions()
+    options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE
+    options.maxSelectNumber = count
+    try {
+      paths = (await new photoAccessHelper.PhotoViewPicker().select(options)).photoUris
+    } catch (error) {
+      throw new Error('选择图片失败，请重试')
+    }
+  }
+  return paths
+}
+
 @ComponentV2
 export struct Attachments {
   @Require @Param app: Campus
   @Require @Param uris: string[]
   @Param limit: number = 9
+  @Param readSaved: ((uri: string) => Promise<ArrayBuffer>) | undefined = undefined
   @Param label: string = '图片'
   @Event update: (uris: string[]) => void = () => {}
   @Local busy: boolean = false
@@ -44,18 +65,7 @@ export struct Attachments {
     this.busy = true
     try {
       const count = this.limit - this.uris.length
-      let paths: string[]
-      if (documents) {
-        const options = new picker.DocumentSelectOptions()
-        options.maxSelectNumber = count
-        options.fileSuffixFilters = ['图片|.png,.jpg,.jpeg,.webp']
-        paths = await new picker.DocumentViewPicker().select(options)
-      } else {
-        const options = new photoAccessHelper.PhotoSelectOptions()
-        options.MIMEType = photoAccessHelper.PhotoViewMIMETypes.IMAGE_TYPE
-        options.maxSelectNumber = count
-        paths = (await new photoAccessHelper.PhotoViewPicker().select(options)).photoUris
-      }
+      const paths = await choosePictures(documents, count)
       if (!paths?.length) return
       const fresh = paths.filter((uri: string) => !this.uris.includes(uri))
       await readUploads(fresh)
@@ -91,11 +101,18 @@ export struct Attachments {
           Row({ space: 10 }) {
             ForEach(this.uris, (uri: string, i: number) => {
               Column() {
-                Image(uri).width(88).height(80).objectFit(ImageFit.Cover).borderRadius(10)
-                  .backgroundColor(Ink.faint)
-                  .onClick(() => this.app.open(Page.Images, { images: this.uris, index: i }))
+                if (this.readSaved && uri.startsWith('/api/v1/')) {
+                  PrivatePhoto({ app: this.app, read: () => this.readSaved!(uri) })
+                } else {
+                  Image(uri).width(94).height(94).objectFit(ImageFit.Cover).borderRadius(10)
+                    .backgroundColor(Ink.faint)
+                    .onClick(() => {
+                      const local = this.uris.filter((path: string) => !path.startsWith('/api/v1/'))
+                      this.app.open(Page.Images, { images: local, index: local.indexOf(uri) })
+                    })
+                }
                 Row() {
-                  if (i > 0) {
+                  if (i > 0 && uri.startsWith('/api/v1/') === this.uris[i - 1].startsWith('/api/v1/')) {
                     IconButton({ icon: $r('sys.symbol.arrow_left'), label: '前移', diameter: 16, action: () => this.move(i) })
                   }
                   IconButton({ icon: $r('sys.symbol.trash'), label: '移除', tint: Ink.red, diameter: 16,

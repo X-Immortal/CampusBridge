@@ -1,3 +1,4 @@
+import { KeyboardAvoidMode } from '@kit.ArkUI'
 import { DEBUG } from 'BuildProfile'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
@@ -17,6 +18,8 @@ import { Report } from '../moderation/Report'
 import { Decision, Reports } from '../moderation/Reports'
 import { Relations } from '../account/Relations'
 import { Profile } from '../account/Profile'
+import { PostEditor } from '../community/PostEditor'
+import { PostDetail } from '../community/PostDetail'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
@@ -78,10 +81,18 @@ struct Index {
         Profile({ app: this.app, route: param as Route, records: true })
       } else if (name === Page.Profile) {
         Profile({ app: this.app, route: param as Route })
+      } else if (name === Page.PostEdit) {
+        PostEditor({ app: this.app, route: param as Route })
+      } else if (name === Page.Post) {
+        PostDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }
     }.hideTitleBar(true).backgroundColor(Ink.paper)
+      .onShown(() => {
+        const docked = name === Page.Post || name === Page.PostEdit || name === Page.Conversation
+        this.getUIContext().setKeyboardAvoidMode(docked ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
+      })
       .onBackPressed(() => this.app.leaveChecks.get(param as Route)?.() ?? false)
   }
 
@@ -187,5 +198,8 @@ struct Index {
         }.height('100%').width('100%')
       }
     }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
+      .onNavBarStateChange((visible: boolean) => {
+        if (visible) this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.OFFSET)
+      })
   }
 }

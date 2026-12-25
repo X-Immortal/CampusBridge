@@ -5,6 +5,7 @@ import { Campus, Page } from '../business/Campus'
 import { category, mode, place, relative, remaining, reward, taskState } from '../business/format'
 import { Avatar, Ink, Photos } from '../ui/Common'
 import { highlight, Match } from './query'
+import { PrivatePhoto } from '../ui/Attachments'
 import { PostActions } from '../community/PostActions'
 
 @ComponentV2
@@ -88,7 +89,12 @@ export struct FeedCard {
   @Builder
   post() {
     if (this.item.images?.length) {
-      Photos({ app: this.app, images: this.item.images ?? [] }).margin({ top: 12 })
+      if (this.status && !canInteract(this.status)) {
+        PrivatePhoto({ app: this.app, read: async () => (await this.app.api.posts.readImage1(
+          this.item.sourceId!, Number(this.item.images![0].split('/').pop()))).data }).margin({ top: 12 })
+      } else {
+        Photos({ app: this.app, images: this.item.images ?? [] }).margin({ top: 12 })
+      }
     }
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
       if (!this.status || canInteract(this.status)) {

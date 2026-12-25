@@ -98,6 +98,21 @@ export struct Profile {
     this.load(true, true)
   }
 
+  @Monitor('app.commentChange')
+  commentsChanged(): void {
+    const change = this.app.commentChange
+    if (!change) return
+    this.timelines.forEach((list: Timeline) => {
+      const item = list.rows.items.find((item: Publication) => item.card?.itemType === 'POST' && item.id === change.postId)
+      if (item?.card) item.card.replyCount = change.total
+    })
+    const comments = this.timelines.get(ProfileTab.Comments)
+    if (comments) {
+      if (this.tab === ProfileTab.Comments) this.load(true, true)
+      else comments.stale = true
+    }
+  }
+
   @Monitor('app.reaction')
   reaction(): void {
     const change = this.app.reaction
@@ -228,7 +243,7 @@ export struct Profile {
             Button('私信', { type: ButtonType.Normal }).height(35).fontSize(14).fontColor(Ink.text)
               .backgroundColor(Ink.paper).border({ radius: 8, color: Ink.line, width: 1 }).onClick(() => this.chat())
           }
-          Text('•••').fontSize(14).fontColor(Ink.text).width(38).height(35).textAlign(TextAlign.Center)
+          Text('…').fontSize(20).fontColor(Ink.text).width(38).height(35).textAlign(TextAlign.Center)
             .border({ radius: 8, color: Ink.line, width: 1 }).accessibilityText('更多')
             .bindMenu([{ value: this.app.blocked.get(this.userId()) ? '解除拉黑' : '拉黑', action: () => this.block() },
               { value: '举报用户', action: () => this.app.report('USER', this.userId(), this.user?.nickname) }])

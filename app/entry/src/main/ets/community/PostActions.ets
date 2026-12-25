@@ -16,6 +16,18 @@ export struct PostActions {
   @Local isMarked: boolean | undefined = undefined
   @Local likeCount: number = 0
   @Local markCount: number = 0
+  @Local replyCount: number = 0
+
+  @Monitor('app.commentChange')
+  commentsChanged(): void {
+    const change = this.app.commentChange
+    if (change?.postId === this.postId) this.replyCount = change.total
+  }
+
+  @Monitor('replies')
+  totalChanged(): void {
+    this.replyCount = this.replies
+  }
 
   aboutToAppear(): void {
     this.reset()
@@ -23,6 +35,7 @@ export struct PostActions {
 
   @Monitor('liked', 'marked', 'likes', 'marks', 'postId', 'app.userId')
   reset(): void {
+    this.replyCount = this.replies
     this.isLiked = this.liked
     this.isMarked = this.marked
     this.likeCount = this.likes
@@ -79,7 +92,7 @@ export struct PostActions {
         label: '点赞', count: this.likeCount, selected: !!this.isLiked, action: () => this.toggle(true) })
       Metric({ icon: this.isMarked ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'),
         label: '收藏', count: this.markCount, selected: !!this.isMarked, action: () => this.toggle(false) })
-      Metric({ icon: $r('sys.symbol.message'), label: '评论', count: this.replies, action: this.discuss })
+      Metric({ icon: $r('sys.symbol.message'), label: '评论', count: this.replyCount, action: this.discuss })
     }
   }
 }

@@ -1,0 +1,195 @@
+import { FileView, PostDetailView, PostView, UserHomepageView } from '../business/api'
+import { Campus, Page } from '../business/Campus'
+import { relative } from '../business/format'
+import { Follow } from '../account/Follow'
+import { Feed, Query } from '../discovery/query'
+import { Avatar, Ink, Photos } from '../ui/Common'
+import { PrivatePhoto } from '../ui/Attachments'
+import { PostActions } from './PostActions'
+import { canInteract, editable, statusMessage } from './posts'
+
+@ComponentV2
+export struct PostArticle {
+  @Require @Param app: Campus
+  @Require @Param data: PostDetailView
+  @Require @Param post: PostView
+  @Param busy: boolean = false
+  @Event discuss: () => void = () => {}
+  @Event refresh: () => void = () => {}
+  @Event close: () => void = () => {}
+  @Event remove: () => void = () => {}
+  @Event imageReady: () => void = () => {}
+  @Local author: UserHomepageView | undefined = undefined
+  @Local reason: string = ''
+  @Local reasonError: boolean = false
+  @Local marked: boolean = false
+
+  aboutToAppear(): void {
+    this.load()
+  }
+
+  @Monitor('data')
+  load(): void {
+    this.marked = !!this.data.markedByCurrentUser
+    this.loadAuthor()
+    this.loadReason()
+  }
+
+  @Monitor('app.reaction')
+  reaction(): void {
+    const change = this.app.reaction
+    if (change && !change.like && change.postId === this.post.id) this.marked = change.active
+  }
+
+  @Monitor('app.relationsVersion')
+  async loadAuthor(): Promise<void> {
+    const id = this.post.authorId
+    if (!id) return
+    try {
+      this.author = (await this.app.api.profile.getUserHomepage(id)).data.data
+    } catch (error) {
+      this.author = undefined
+    }
+  }
+
+  private owner(): boolean {
+    return !!this.app.userId && this.app.userId === this.post.authorId
+  }
+
+  private async loadReason(): Promise<void> {
+    this.reason = ''
+    this.reasonError = false
+    if (this.post.status !== 'REJECTED' || !this.owner() || !this.post.id) return
+    try {
+      const review = (await this.app.api.moderation.getMyContentReview('POST', this.post.id)).data.data
+      if (review?.status === 'REJECTED') this.reason = review.decisionNote ?? ''
+    } catch (error) {
+      this.reasonError = true
+    }
+  }
+
+  private topic(tag: string): void {
+    const query = new Query().select(Feed.Posts)
+    query.tag = tag
+    this.app.open(Page.Search, { query })
+  }
+
+  private edit(): void {
+    this.app.open(Page.PostEdit, { id: this.post.id, done: () => this.refresh() })
+  }
+
+  private options(): MenuElement[] {
+    const menu: MenuElement[] = []
+    if (editable(this.post, this.app.userId)) menu.push({ value: '编辑帖子', action: () => this.edit() })
+    if (this.post.status === 'PUBLISHED') menu.push({ value: '关闭评论', action: () => this.close() })
+    if (this.post.status === 'CLOSED') menu.push({ value: '恢复评论', action: () => this.close() })
+    menu.push({ value: '删除帖子', action: () => this.remove() })
+    return menu
+  }
+
+  @Builder
+  status() {
+    Column({ space: 7 }) {
+      Text(statusMessage(this.post.status)).fontColor(Ink.text).fontSize(14).lineHeight(22)
+      if (this.reason) {
+        Text('驳回原因 · ' + this.reason).fontColor(Ink.red).fontSize(14).lineHeight(21)
+      } else if (this.reasonError) {
+        Text('重新加载审核原因').fontSize(14).fontColor(Ink.brand).onClick(() => this.loadReason())
+      }
+      if (this.owner()) {
+        Text(this.post.status === 'REJECTED' ? '修改帖子' : '查看我的帖子').height(30).fontColor(Ink.brand)
+          .fontSize(14).onClick(() => {
+            if (this.post.status === 'REJECTED') this.edit()
+            else this.app.open(Page.Posts)
+          })
+      }
+    }.width('100%').alignItems(HorizontalAlign.Start).padding(12).backgroundColor(Ink.faint).borderRadius(10)
+  }
+
+  @Builder
+  byline() {
+    Row({ space: 10 }) {
+      Row({ space: 11 }) {
+        Avatar({ name: this.post.authorName || '同学', url: this.post.authorAvatarUrl, diameter: 44 })
+        Column({ space: 5 }) {
+          Row({ space: 6 }) {
+            Text(this.post.authorName || '同学').fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+              .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+            if (this.author?.verified) {
+              SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(15).fontColor([Ink.green]).accessibilityText('已实名')
+            }
+          }
+          Text(relative(this.post.createdAt)).fontSize(12).fontColor(Ink.muted)
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      }.layoutWeight(1).onClick(() => this.app.open(Page.Profile, { id: this.post.authorId }))
+      if (!this.owner() && this.post.authorId && !this.app.blocked.get(this.post.authorId)) {
+        Follow({ app: this.app, userId: this.post.authorId, followed: this.author?.followedByCurrentUser ?? false,
+          mutual: this.author?.mutualFollow ?? false })
+        Button('私信', { type: ButtonType.Normal }).fontSize(14).fontColor(Ink.text).backgroundColor(Ink.paper)
+          .border({ color: Ink.line, width: 1, radius: 8 }).height(35)
+          .onClick(() => this.app.signedIn(() => {
+            if (!this.owner()) this.app.open(Page.Conversation, {
+              id: this.post.authorId, text: this.post.authorName, postId: this.post.id
+            })
+          }))
+      }
+    }.width('100%')
+  }
+
+  @Builder
+  gallery() {
+    if (canInteract(this.post.status)) {
+      Photos({ app: this.app, images: (this.data.images ?? []).map((file: FileView) => file.fileUrl ?? ''),
+        ready: () => this.imageReady() })
+    } else {
+      Flex({ wrap: FlexWrap.Wrap }) {
+        ForEach(this.data.images ?? [], (file: FileView) => {
+          PrivatePhoto({ app: this.app, read: async () =>
+            (await this.app.api.posts.readImage1(this.post.id!, file.id!)).data }).margin({ right: 8, bottom: 8 })
+        }, (file: FileView) => String(file.id))
+      }.width('100%')
+    }
+  }
+
+  build() {
+    Column({ space: 16 }) {
+      if (statusMessage(this.post.status)) {
+        this.status()
+      }
+      this.byline()
+      Text(this.post.title ?? '').fontSize(21).lineHeight(30).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+        .copyOption(CopyOptions.LocalDevice)
+      Text(this.post.content ?? '').fontSize(16).fontColor(Ink.text).lineHeight(27).copyOption(CopyOptions.LocalDevice)
+      if (this.data.images?.length) {
+        this.gallery()
+      }
+      if (this.post.tags?.length) {
+        Flex({ wrap: FlexWrap.Wrap }) {
+          ForEach(this.post.tags, (tag: string) => {
+            Text('#' + tag).fontSize(14).fontColor(Ink.brand).margin({ right: 13 }).height(29)
+              .onClick(() => this.topic(tag))
+          }, (tag: string) => tag)
+        }.width('100%')
+      }
+      Row({ space: 8 }) {
+        if (canInteract(this.post.status)) {
+          PostActions({ app: this.app, postId: this.post.id ?? 0, likes: this.post.likeCount ?? 0,
+            replies: this.post.replyCount ?? 0, marks: this.post.markCount ?? 0,
+            liked: !!this.data.likedByCurrentUser, marked: !!this.data.markedByCurrentUser, discuss: this.discuss })
+          if (this.marked) {
+            Text('我的收藏').fontSize(13).fontColor(Ink.brand).height(38)
+              .onClick(() => this.app.open(Page.Posts, { index: 2 }))
+          }
+        }
+        Blank()
+        if (this.owner()) {
+          Text('…').fontColor(Ink.muted).fontSize(21).textAlign(TextAlign.Center).height(39).width(43)
+            .accessibilityText('帖子操作').enabled(!this.busy).bindMenu(this.options())
+        } else if (canInteract(this.post.status)) {
+          Text('举报').fontSize(14).height(38).fontColor(Ink.muted)
+            .onClick(() => this.app.report('POST', this.post.id, this.post.title))
+        }
+      }.width('100%')
+    }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 13, left: 18, right: 18, bottom: 14 })
+  }
+}

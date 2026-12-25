@@ -1,5 +1,19 @@
+import { FrameCallback } from '@kit.ArkUI'
 import { Campus, Page } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
+
+export class NextFrame extends FrameCallback {
+  private action: () => void
+
+  constructor(action: () => void) {
+    super()
+    this.action = action
+  }
+
+  onFrame(frameTimeInNano: number): void {
+    this.action()
+  }
+}
 
 export class Ink {
   static readonly brand: string = '#7A2887'
@@ -226,15 +240,17 @@ export struct Photos {
   @Require @Param app: Campus
   @Require @Param images: string[]
   @Param limit: number = 9
+  @Event ready: () => void = () => {}
 
   build() {
     if (this.images.length === 1) {
       Image(apiOrigin + this.images[0]).fitOriginalSize(true).objectFit(ImageFit.Contain)
         .constraintSize({ maxWidth: '100%', minHeight: 80, maxHeight: 338 }).backgroundColor(Ink.faint)
         .border({ radius: 10, width: 0.6, color: Ink.line }).clip(true)
+        .onComplete(() => this.ready()).onError(() => this.ready())
         .accessibilityText('查看图片').onClick(() => this.app.open(Page.Images, { images: this.images, index: 0 }))
     } else {
-      GridRow({ columns: 3, gutter: 7 }) {
+      GridRow({ columns: this.images.length === 2 ? 2 : 3, gutter: 7 }) {
         ForEach(this.images.slice(0, this.limit), (path: string, i: number) => {
           GridCol() {
             Stack() {

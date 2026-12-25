@@ -1,4 +1,4 @@
-import type { ContentItemView } from '../business/api'
+import type { ContentItemView, FileView, PostView, UpdatePostRequest } from '../business/api'
 
 export const postFilters = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN'] as const
 const postLabels: Record<string, string> = {
@@ -31,4 +31,53 @@ export function updateReaction(item: ContentItemView | undefined, change: Reacti
     item.markCount = change.count
     item.viewerMarked = change.active
   }
+}
+
+export function editable(post: PostView, owner: number): boolean {
+  return !!owner && post.authorId === owner && (canInteract(post.status) || post.status === 'REJECTED')
+}
+
+export function statusMessage(status?: string): string {
+  if (status === 'PENDING_REVIEW') return '帖子审核中，暂未公开。'
+  if (status === 'REJECTED') return '帖子未通过审核，可修改后重新提交。'
+  if (status === 'HIDDEN') return '帖子已隐藏，其他人无法查看。'
+  return ''
+}
+
+export function topicText(value: string): string {
+  return value.trim().replace(/^#+/, '').trim()
+}
+
+export function topicError(tags: string[], value: string): string {
+  const topic = topicText(value)
+  if (!topic || tags.includes(topic)) return ''
+  if (Array.from(topic).length > 20) return '每个话题最多 20 字'
+  return tags.length >= 5 ? '最多添加 5 个话题' : ''
+}
+
+export function postError(title: string, content: string): string {
+  if (!title.trim() || title.length > 100) return '请填写标题，最多 100 字'
+  if (!content.trim() || content.length > 5000) return '请填写正文，最多 5000 字'
+  return ''
+}
+
+export interface PostSubmission {
+  data: UpdatePostRequest
+  uploads: string[]
+}
+
+export function submission(title: string, content: string, tags: string[], saved: FileView[], paths: string[]): PostSubmission {
+  const data: UpdatePostRequest = { title: title.trim(), content: content.trim(), tags }
+  const original = new Map(saved.map(file => [file.fileUrl, file.id]))
+  const ids: number[] = []
+  const uploads: string[] = []
+  for (const path of paths) {
+    const id = original.get(path)
+    if (id) ids.push(id)
+    else uploads.push(path)
+  }
+  if (saved.length && (ids.length !== saved.length || ids.some((id, index) => saved[index]?.id !== id))) {
+    data.keepFileIds = ids
+  }
+  return { data, uploads }
 }

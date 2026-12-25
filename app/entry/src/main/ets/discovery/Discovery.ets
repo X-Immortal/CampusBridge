@@ -52,6 +52,14 @@ export struct Discovery {
     if (this.query.following) this.load(true, true)
   }
 
+  @Monitor('app.commentChange')
+  commentsChanged(): void {
+    const change = this.app.commentChange
+    if (!change) return
+    const card = this.rows.items.find((item: ContentItemView) => item.itemType === 'POST' && item.sourceId === change.postId)
+    if (card) card.replyCount = change.total
+  }
+
   @Monitor('app.reaction')
   react(): void {
     const change = this.app.reaction
