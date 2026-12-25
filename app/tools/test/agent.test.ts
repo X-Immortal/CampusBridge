@@ -85,7 +85,7 @@ test('冷启动按 timeline 混排，挂起审批只能恢复，动作剔除 tim
     { kind: 'surface', surfaceId, operations },
     { kind: 'form_reply', itemId: 'f', payload: { ok: true }, role: 'user' }
   ], pendingInterrupt: { interruptId: 'i', reason: 'tool_approval', approvalId: 'a', message: '确认', surfaceId } }, agent)
-  assert.deepEqual(calls, ['m:上文', 'task7:createSurface,updateComponents,updateDataModel', 'f:{"ok":true}'])
+  assert.deepEqual(calls, ['m:上文', 'task7:createSurface,updateComponents,updateDataModel', 'f:是'])
   await assert.rejects(agent.submit({ userAction: action }), { code: 'INTERRUPT_PENDING' })
   await agent.submit({ resume: reply })
   await agent.submit({ text: '新消息' })

@@ -1,7 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AxiosInstance, AxiosRequestConfig } from '@ohos/axios'
-import { AssistantApi } from '../../entry/src/main/ets/agent/assistantApi'
+import { Conversation } from '../../entry/src/main/ets/agent/conversation'
+import { formAnswer, latestHistory, olderHistory } from '../../entry/src/main/ets/agent/history'
+import { Wire, send, tokens } from './wire'
+import { AssistantApi, type ThreadDetail } from '../../entry/src/main/ets/agent/assistantApi'
 
 function client(body: unknown = { code: 'SUCCESS', data: null }) {
   const requests: AxiosRequestConfig[] = []
@@ -54,4 +57,72 @@ test('仅启用业务服务时不把站点首页或错误响应当作空会话',
   for (const body of ['<!doctype html>', {}, { code: 'ERROR', data: {} }]) {
     await assert.rejects(client(body).api.threads(), /校园助手暂时不可用/)
   }
+})
+
+function thread(...ids: string[]): ThreadDetail {
+  return {
+    threadId: 't', title: null, activeDraftId: null, status: 'ACTIVE', lastMessagePreview: null,
+    updatedAt: '', createdAt: '', hasMore: true, nextBefore: ids[0], activeDraftVersion: null,
+    activeTaskContext: null, pendingApproval: null, pendingInterrupt: null,
+    timeline: ids.map(id => ({ kind: 'message', itemId: id, role: 'user', content: id }))
+  }
+}
+
+test('刷新最新页保留向前翻阅的位置，移除已答复的问题，旧页不能恢复过期审批', () => {
+  const current = thread('2', '3')
+  current.pendingInterrupt = { reason: 'ask_user', interruptId: 'q', message: '地点？', surfaceId: 'form' }
+  current.timeline.splice(1, 0, { kind: 'surface', surfaceId: 'form', operations: [] })
+  const older = olderHistory(current, { ...thread('1', '2'), hasMore: false, nextBefore: null })
+  assert.equal(older.pendingInterrupt?.interruptId, 'q')
+  const newer = latestHistory(older, thread('3', '4'))
+  assert.deepEqual(newer.timeline, thread('1', '2', '3', '4').timeline)
+  assert.equal(newer.nextBefore, null)
+  assert.equal(newer.pendingInterrupt, null)
+  assert.deepEqual(latestHistory(newer, thread('5', '6')), thread('5', '6'))
+  assert.throws(() => olderHistory(newer, { ...older, threadId: 'another' }))
+  assert.equal(formAnswer({ campus: '仙林', deliveryLocation: '图书馆' }), '校区 · 仙林\n送达地点 · 图书馆')
+})
+
+function dialogue() {
+  const wire = new Wire(({ threadId, runId }, sink) => send(sink, [
+    { type: 'RUN_STARTED', threadId, runId }, { type: 'RUN_FINISHED', threadId, runId, outcome: { type: 'success' } }
+  ]))
+  const chat = new Conversation('t', wire, { tokens, async cancel() {} },
+    { text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) } })
+  return { wire, chat }
+}
+
+test('旧卡片、查看详情和过期问题不能替代本轮补充，取消只恢复当前中断', async () => {
+  const { chat, wire } = dialogue()
+  const pendingInterrupt = { reason: 'ask_user' as const, surfaceId: 'question', interruptId: 'q', message: '地点？' }
+  const event = (surfaceId: string, name = 'answer') => JSON.stringify({ version: 'v0.9',
+    action: { surfaceId, name, sourceComponentId: 'save', context: { campus: '仙林' } } })
+  chat.restore({ timeline: [], pendingInterrupt })
+  await assert.rejects(chat.action(event('other')), /回答当前/)
+  await assert.rejects(chat.action(event('question', 'navigateNative')), /本机/)
+  await assert.rejects(chat.dismissQuestion('earlier'))
+  assert.equal(wire.inputs.length, 0)
+  await chat.action(event('question'))
+  assert.deepEqual(wire.inputs[0].resume, [{ interruptId: 'q', status: 'resolved', payload: { campus: '仙林' } }])
+  chat.restore({ timeline: [], pendingInterrupt })
+  await chat.dismissQuestion('q')
+  assert.deepEqual(wire.inputs[1].resume, [{ interruptId: 'q', status: 'cancelled', payload: null }])
+  await chat.dispose()
+})
+
+test('确认只使用本轮服务端审批标识，普通文字和错误编号不发起写入', async () => {
+  const { chat, wire } = dialogue()
+  chat.restore({ timeline: [], pendingInterrupt: {
+    reason: 'tool_approval', surfaceId: 'panel_a', interruptId: 'i', approvalId: 'a', message: '选定接单人' } })
+  await assert.rejects(chat.send('确认'), { code: 'INTERRUPT_PENDING' })
+  await assert.rejects(chat.decide('j', 'a', true))
+  await assert.rejects(chat.decide('i', 'b', true))
+  await assert.rejects(chat.dismissQuestion('i'))
+  assert.equal(wire.inputs.length, 0)
+  await chat.decide('i', 'a', false)
+  assert.deepEqual(wire.inputs[0].resume, [
+    { interruptId: 'i', status: 'resolved', payload: { approvalId: 'a', decisions: [{ type: 'reject' }] } }
+  ])
+  await assert.rejects(chat.decide('i', 'a', true))
+  await chat.dispose()
 })

@@ -1,3 +1,4 @@
+import { activityText, formAnswer } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
 import type { HarmonyAgent, UserAction } from './HarmonyAgent'
 
@@ -10,11 +11,12 @@ export interface Projection {
   surface(id: string, operations: string[]): void
   remove(id: string, operation: string): void
   error(message: string): void
+  activity?(label: string): void
 }
 
-interface Pending {
+export interface Pending {
   interruptId: string
-  reason: string
+  reason: 'ask_user' | 'tool_approval' | 'CONNECTION_RETRY' | 'AUTHENTICATION_REQUIRED'
   message: string
   surfaceId: string
   approvalId?: string
@@ -55,14 +57,19 @@ export class Timeline {
     for (const item of thread.timeline) {
       if (item.kind === 'surface') this.apply(item.surfaceId, item.operations)
       else this.view.text(item.itemId, item.role,
-        item.kind === 'form_reply' ? JSON.stringify(item.payload) : item.content)
+        item.kind === 'form_reply' ? formAnswer(item.payload) : item.content)
     }
   }
 
   subscribe(agent: HarmonyAgent) {
     let changed: string | undefined
     const observer: AgentSubscriber = {
-      onTextMessageContentEvent({ event }) { changed = event.messageId },
+      onToolCallStartEvent: ({ event }) => { this.view.activity?.(activityText(event.toolCallName)) },
+      onToolCallResultEvent: () => { this.view.activity?.('') },
+      onTextMessageContentEvent: ({ event }) => {
+        changed = event.messageId
+        this.view.activity?.('')
+      },
       onNewMessage: ({ message }) => {
         if (message.role === 'user' && typeof message.content === 'string') {
           this.view.text(message.id, 'user', message.content)
@@ -107,7 +114,7 @@ export class Timeline {
       } else if (!exists) return this.view.error('尚未创建 Surface')
       if (op.updateComponents && (!Array.isArray(data.components) ||
           !data.components.every((item: { component: string }) => components.has(item?.component)))) {
-        return this.view.error('示例页尚未注册此组件')
+        return this.view.error('暂不支持这张卡片')
       }
       chunks.push(JSON.stringify(op))
     }
