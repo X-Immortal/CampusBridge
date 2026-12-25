@@ -219,7 +219,11 @@ async def test_parallel_forms_resume_by_interrupt_id(agent, together):
     interrupts = events[-1]["outcome"]["interrupts"]
     assert len(interrupts) == 2
     assert {item["metadata"]["surfaceId"] for item in interrupts} == {"location", "deadline"}
-    first = (await thread_detail(client, thread))["pendingInterrupt"]
+    initial = await thread_detail(client, thread)
+    first = initial["pendingInterrupt"]
+    remaining = next(
+        item for item in initial["timeline"] if item.get("surfaceId") == first["surfaceId"]
+    )
     first_id = first["interruptId"]
     (other_id,) = [entry["id"] for entry in interrupts if entry["id"] != first_id]
     cancel = {"interruptId": other_id, "status": "cancelled"}
@@ -234,7 +238,13 @@ async def test_parallel_forms_resume_by_interrupt_id(agent, together):
         assert ambiguous.status_code == 409
         _, events = await run(client, thread, resume=[cancel])
         assert [item["id"] for item in events[-1]["outcome"]["interrupts"]] == [first_id]
-        assert (await thread_detail(client, thread))["pendingInterrupt"] == first
+        (retired,) = [event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]
+        (operation,) = retired["content"]["a2ui_operations"]
+        assert operation["deleteSurface"]["surfaceId"] == retired["messageId"]
+        assert retired["messageId"] != first["surfaceId"]
+        middle = await thread_detail(client, thread)
+        assert middle["pendingInterrupt"] == first
+        assert [item for item in middle["timeline"] if item["kind"] == "surface"] == [remaining]
         _, events = await run(client, thread, resume=[answer])
     assert events[-1]["outcome"]["type"] == "success", events
     state = await thread_detail(client, thread)
@@ -422,7 +432,7 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
             )
         )
         _, refresh = await run(client, thread, "更新")
-        snapshot = next(e for e in refresh if e["type"] == "ACTIVITY_SNAPSHOT")
+        (snapshot,) = [e for e in refresh if e["type"] == "ACTIVITY_SNAPSHOT"]
         path = f"{PREFIX}/threads/{thread}"
 
         async def page(**params):
@@ -708,7 +718,7 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
 
 async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
     client, model, _ = agent
-    thread = await create_thread(client)
+    thread = await create_thread(client, taskId=69)
     model.enqueue(
         tool_call(
             "show_ui",
@@ -741,10 +751,12 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
     )
     _, rejected = await run(client, thread, "更新卡片")
     assert rejected[-1]["outcome"]["type"] == "success"
+    assert not any(event["type"] in {"ACTIVITY_SNAPSHOT", "STATE_DELTA"} for event in rejected)
     assert any(
         isinstance(m, ToolMessage) and m.tool_call_id == "conflict" and m.status == "error"
         for m in model.calls[-1]
     )
     detail = await thread_detail(client, thread)
+    assert detail["activeTaskContext"] == {"taskId": 69}
     (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
     assert snapshot["operations"] == ops

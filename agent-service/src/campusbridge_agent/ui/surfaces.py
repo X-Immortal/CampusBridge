@@ -1,3 +1,5 @@
+from dataclasses import dataclass
+
 from ag_ui.core import Interrupt as UiInterrupt
 from langgraph.types import Interrupt, StateSnapshot
 from pydantic import Field
@@ -62,39 +64,40 @@ def approval_operations(approval: PendingApproval, info: PendingInterrupt) -> li
     return surface_operations(info.surface_id, [root], {"approval": properties})
 
 
-def interrupt_surfaces(snapshot: StateSnapshot) -> SurfaceMap:
-    pending: PendingApproval | None = snapshot.values.get("pending_approval")
-    surfaces = {}
-    for raw in snapshot.interrupts:
-        info = describe_interrupt(raw, pending)
-        surfaces[info.surface_id] = (
-            approval_operations(pending, info) if pending else raw.value["operations"]
-        )
-    return surfaces
+@dataclass(frozen=True)
+class SurfaceState:
+    operations: SurfaceMap
+    interrupts: dict[str, PendingInterrupt]
+    approval: PendingApproval | None
 
+    @classmethod
+    def from_checkpoint(cls, snapshot: StateSnapshot) -> "SurfaceState":
+        approval = snapshot.values.get("pending_approval") if snapshot.interrupts else None
+        operations = dict(snapshot.values.get("ui_surfaces", {}))
+        interrupts = {}
+        for raw in snapshot.interrupts:
+            info = describe_interrupt(raw, approval)
+            interrupts[raw.id] = info
+            operations[info.surface_id] = (
+                approval_operations(approval, info) if approval else raw.value["operations"]
+            )
+        return cls(operations, interrupts, approval)
 
-def pending_interrupt(snapshot: StateSnapshot) -> PendingInterrupt | None:
-    if not snapshot.interrupts:
-        return None
-    return describe_interrupt(snapshot.interrupts[0], snapshot.values.get("pending_approval"))
-
-
-def describe_outcome(items: list[UiInterrupt], snapshot: StateSnapshot) -> None:
-    pending: PendingApproval | None = snapshot.values.get("pending_approval")
-    by_id = {raw.id: raw for raw in snapshot.interrupts}
-    for item in items:
-        info = describe_interrupt(by_id[item.id], pending)
-        item.reason = info.reason
-        item.message = info.message
-        if not pending:
-            item.metadata = {"surfaceId": info.surface_id}
-            item.response_schema = None
-            continue
-        item.tool_call_id = pending["tool_call_id"]
-        item.metadata = {
-            "approvalId": pending["approval_id"],
-            "allowedDecisions": list(ApprovalDecision),
-        }
-        schema = ApprovalReply.model_json_schema()
-        schema["properties"]["approvalId"]["const"] = pending["approval_id"]
-        item.response_schema = schema
+    def describe_outcome(self, items: list[UiInterrupt]) -> None:
+        pending = self.approval
+        for item in items:
+            info = self.interrupts[item.id]
+            item.reason = info.reason
+            item.message = info.message
+            if not pending:
+                item.metadata = {"surfaceId": info.surface_id}
+                item.response_schema = None
+                continue
+            item.tool_call_id = pending["tool_call_id"]
+            item.metadata = {
+                "approvalId": pending["approval_id"],
+                "allowedDecisions": list(ApprovalDecision),
+            }
+            schema = ApprovalReply.model_json_schema()
+            schema["properties"]["approvalId"]["const"] = pending["approval_id"]
+            item.response_schema = schema
