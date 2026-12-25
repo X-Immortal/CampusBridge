@@ -1,5 +1,8 @@
 import type { AxiosError, AxiosInstance, InternalAxiosRequestConfig } from '@ohos/axios'
-import { AuthApi, ProfileApi, TasksApi, type TokenLoginView } from './api'
+import {
+  ApplicationsApi, AuthApi, ChatApi, DiscoveryApi, NotificationsApi, PostsApi,
+  ProfileApi, TasksApi, type TokenLoginView
+} from './api'
 import type { MultipartFactory } from './multipart'
 
 export interface RefreshStore {
@@ -9,7 +12,7 @@ export interface RefreshStore {
 }
 
 export class ServiceError extends Error {
-  constructor(readonly status: number, readonly code: string, message: string) {
+  constructor(readonly status: number, readonly code: string, message: string, readonly retryAfter = 0) {
     super(message)
   }
 }
@@ -22,8 +25,13 @@ export interface Credential {
 export class TokenSession {
   private current: Credential = { token: '', session: 0 }
   private flight?: Promise<Credential>
+  onExpired?: () => void
 
   constructor(private auth: AuthApi, private store: RefreshStore) {}
+
+  get active(): boolean {
+    return !!this.current.token
+  }
 
   async login(email: string, password: string): Promise<void> {
     if (this.flight) await this.flight.catch(() => undefined)
@@ -54,17 +62,24 @@ export class TokenSession {
 
   private async rotate(session: number): Promise<Credential> {
     const refreshToken = await this.store.read()
-    if (!refreshToken) throw unauthorized()
     try {
+      if (!refreshToken) throw unauthorized()
       const response = await this.auth.tokenRefresh({ refreshToken })
       return await this.accept(response.data.data, session)
     } catch (error) {
       if (error instanceof ServiceError && error.status === 401) {
-        this.current = { token: '', session: session + 1 }
-        await this.store.clear()
+        await this.expire(session)
       }
       throw error
     }
+  }
+
+  private async expire(session: number): Promise<void> {
+    if (session !== this.current.session) return
+    const active = this.active
+    this.current = { token: '', session: session + 1 }
+    if (active) this.onExpired?.()
+    await this.store.clear()
   }
 
   private async accept(tokens: TokenLoginView | undefined, session: number): Promise<Credential> {
@@ -73,8 +88,7 @@ export class TokenSession {
       await this.store.save(tokens.refreshToken)
     } catch (error) {
       // 旧令牌已被服务端消费，不能在下次启动时重放。
-      this.current = { token: '', session: session + 1 }
-      await this.store.clear()
+      await this.expire(this.current.session)
       throw error
     }
     this.current = { token: tokens.accessToken, session }
@@ -99,21 +113,34 @@ interface Envelope<T> {
 
 export class Services {
   readonly tokens: TokenSession
+  readonly auth: AuthApi
+  readonly discovery: DiscoveryApi
+  readonly posts: PostsApi
   readonly profile: ProfileApi
   readonly tasks: TasksApi
+  readonly applications: ApplicationsApi
+  readonly chat: ChatApi
+  readonly notifications: NotificationsApi
 
   constructor(private http: AxiosInstance, store: RefreshStore, forms: MultipartFactory, trace: () => string) {
-    this.tokens = new TokenSession(new AuthApi(http, forms), store)
+    this.auth = new AuthApi(http, forms)
+    this.tokens = new TokenSession(this.auth, store)
+    this.discovery = new DiscoveryApi(http, forms)
+    this.posts = new PostsApi(http, forms)
     this.profile = new ProfileApi(http, forms)
     this.tasks = new TasksApi(http, forms)
+    this.applications = new ApplicationsApi(http, forms)
+    this.chat = new ChatApi(http, forms)
+    this.notifications = new NotificationsApi(http, forms)
     http.interceptors.request.use(async (request: Request) => {
       request.headers.set('X-Trace-Id', trace())
-      if (!request.url?.startsWith('/api/v1/auth/token/')) {
-        const credential = await this.tokens.access()
-        if (request.credential && request.credential.session !== credential.session) throw unauthorized()
-        request.credential = credential
-        request.headers.set('Authorization', 'Bearer ' + credential.token)
-      }
+      if (request.url?.startsWith('/api/v1/auth/')) return request
+      // 启动时统一恢复会话。游客读取公开内容时不触发续期，权限由业务服务校验。
+      if (!request.credential && !this.tokens.active && request.method?.toUpperCase() === 'GET') return request
+      const credential = await this.tokens.access()
+      if (request.credential && request.credential.session !== credential.session) throw unauthorized()
+      request.credential = credential
+      request.headers.set('Authorization', 'Bearer ' + credential.token)
       return request
     })
     http.interceptors.response.use(undefined, async (error: AxiosError<Envelope<null>>) => {
@@ -126,7 +153,9 @@ export class Services {
         await this.tokens.refresh(request.credential)
         return http.request(request)
       }
-      throw new ServiceError(status, detail?.code ?? 'NETWORK_ERROR', detail?.message ?? '请求失败')
+      const retryAfter = Number(error.response?.headers?.['retry-after'] ?? error.response?.headers?.['Retry-After'])
+      throw new ServiceError(status, detail?.code ?? 'NETWORK_ERROR',
+        detail?.message ?? '暂时无法连接校园服务，请稍后重试', retryAfter > 0 ? retryAfter : 0)
     })
   }
 

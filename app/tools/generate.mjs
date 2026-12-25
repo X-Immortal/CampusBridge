@@ -3,6 +3,11 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, existsSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs'
 import { parse } from 'yaml'
 
+const origin = process.env.CAMPUSBRIDGE_API_ORIGIN?.trim() || ''
+if (origin && (new URL(origin).protocol !== 'https:' || new URL(origin).origin !== origin)) {
+  throw new Error('CAMPUSBRIDGE_API_ORIGIN 请填写 HTTPS 源地址，省略路径和末尾斜杠')
+}
+
 const version = '7.28.0'
 const cache = '../.cache'
 mkdirSync(cache, { recursive: true })
@@ -52,5 +57,6 @@ for (const op of operations) {
   if (!sdk.includes('  ' + op.operationId + '(')) throw new Error('缺少 SDK 方法 ' + op.operationId)
 }
 copyFileSync(output + '/api.ts', target + '/api.ts')
+writeFileSync(target + '/origin.ts', 'export const configuredOrigin: string = ' + JSON.stringify(origin) + '\n')
 console.log(Object.keys(spec.paths).length, '个路径，', operations.length, '个操作，',
   new Set(operations.flatMap(op => op.tags)).size, '个分组')
