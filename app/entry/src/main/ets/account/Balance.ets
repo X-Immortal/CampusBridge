@@ -25,7 +25,8 @@ export struct Balance {
     }
   }
 
-  build() {
+  @Builder
+  balances() {
     Row({ space: 8 }) {
       Column({ space: 5 }) {
         Text('可用积分').fontSize(13).fontColor(Ink.muted)
@@ -43,11 +44,29 @@ export struct Balance {
       }.alignItems(HorizontalAlign.Start).layoutWeight(1).accessibilityGroup(true)
         .accessibilityText('冻结 ' + (this.points.frozenBalance ?? 0) + ' 积分，查看冻结明细')
         .onClick(this.openFrozen)
-      Button(this.points.checkedInToday ? '已签到' : this.compact ? '签到 +5' : '每日签到 +5', { type: ButtonType.Normal })
-        .fontSize(14).maxFontScale(1.25).borderRadius(9).height(40).padding({ left: 10, right: 10 })
+      Button(this.points.checkedInToday ? '已签到' : this.compact ? '签到 +5' : '每日签到 +5')
+        .fontSize(14).maxFontScale(1.25).height(38).padding({ left: 15, right: 15 })
         .backgroundColor(this.points.checkedInToday ? Ink.paper : Ink.brand)
         .fontColor(this.points.checkedInToday ? Ink.brand : Ink.paper).opacity(1)
         .enabled(!this.busy && !this.points.checkedInToday).onClick(() => this.checkIn())
-    }.width('100%').backgroundColor(Ink.soft).padding(16).borderRadius(14)
+    }.width('100%').padding({ left: 16, right: 16, top: 13, bottom: 13 })
+  }
+
+  build() {
+    Column() {
+      this.balances()
+      if (this.compact) {
+        Divider().color('#187A2887')
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.calendar_badge_checkmark')).fontColor([Ink.brand]).fontSize(16)
+          Text('近 7 天签到 ' + (this.points.recentCheckInDates?.length ?? 0) + ' 天').fontSize(13)
+            .fontColor(Ink.secondary).layoutWeight(1)
+          Text('积分明细').fontSize(13).fontColor(Ink.brand)
+          SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(12).fontColor([Ink.brand])
+        }.width('100%').constraintSize({ minHeight: 40 }).padding({ left: 16, right: 14 }).accessibilityGroup(true)
+          .onClick(() => this.app.open(Page.Points))
+      }
+    }.width('100%').borderRadius(16).linearGradient({ direction: GradientDirection.Right,
+      colors: [[Ink.soft, 0], ['#FCF3ED', 1]] })
   }
 }

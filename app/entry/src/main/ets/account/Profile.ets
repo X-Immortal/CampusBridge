@@ -232,7 +232,7 @@ export struct Profile {
     Text(label).fontColor(Ink.muted).fontSize(13).margin({ top: 6, right: 6 })
     ForEach(values, (value: string) => {
       Text(value).fontSize(13).fontColor(accent ? Ink.brand : Ink.secondary)
-        .padding({ left: 7, right: 7, top: 4, bottom: 4 }).borderRadius(5)
+        .padding({ left: 9, right: 9, top: 4, bottom: 4 }).borderRadius(9)
         .backgroundColor(accent ? Ink.soft : Ink.faint).margin({ top: 6, right: 6 })
     })
   }
@@ -241,11 +241,12 @@ export struct Profile {
   bio() {
     Column({ space: 9 }) {
       Stack({ alignContent: Alignment.TopEnd }) {
-        Image($r('app.media.profile_landscape')).width('33%').aspectRatio(2.72).objectFit(ImageFit.Contain)
+        Image($r('app.media.profile_landscape')).width('43%').constraintSize({ maxWidth: 208 }).aspectRatio(2.72).opacity(0.7).objectFit(ImageFit.Contain)
           .margin({ right: -16 }).accessibilityLevel('no')
         Row({ space: 13 }) {
           Avatar({ url: this.user?.avatarUrl && this.self() ?
-            this.user.avatarUrl + '?v=' + this.app.avatarVersion : this.user?.avatarUrl, name: this.user?.nickname ?? '', diameter: 63 })
+            this.user.avatarUrl + '?v=' + this.app.avatarVersion : this.user?.avatarUrl, name: this.user?.nickname ?? '',
+            userId: this.userId(), diameter: 65 })
           Column({ space: 5 }) {
             Row({ space: 6 }) {
               Text(this.user?.nickname || '同学').fontColor(Ink.text).fontSize(20).fontWeight(FontWeight.Bold)
@@ -282,8 +283,8 @@ export struct Profile {
       }
       Row({ space: 11 }) {
         if (this.self()) {
-          Button('编辑资料', { type: ButtonType.Normal }).height(35).fontSize(14).fontColor(Ink.secondary)
-            .backgroundColor(Ink.paper).border({ radius: 8, color: Ink.line, width: 1 })
+          Button('编辑资料').height(35).fontSize(14).fontColor(Ink.secondary)
+            .backgroundColor(Ink.paper).border({ radius: 18, color: Ink.line, width: 1 })
             .onClick(() => this.app.open(Page.ProfileEdit))
         } else {
           Follow({ app: this.app, userId: this.userId(), followed: this.user?.followedByCurrentUser ?? false,
@@ -292,11 +293,11 @@ export struct Profile {
             Button('解除拉黑').fontSize(14).fontColor(Ink.brand).height(35).backgroundColor(Ink.soft)
               .onClick(() => this.block())
           } else {
-            Button('私信', { type: ButtonType.Normal }).height(35).fontSize(14).fontColor(Ink.text)
-              .backgroundColor(Ink.paper).border({ radius: 8, color: Ink.line, width: 1 }).onClick(() => this.chat())
+            Button('私信').height(35).fontSize(14).fontColor(Ink.text)
+              .backgroundColor(Ink.paper).border({ radius: 18, color: Ink.line, width: 1 }).onClick(() => this.chat())
           }
-          Text('…').fontSize(20).fontColor(Ink.text).width(38).height(35).textAlign(TextAlign.Center)
-            .border({ radius: 8, color: Ink.line, width: 1 }).accessibilityText('更多')
+          SymbolGlyph($r('sys.symbol.ellipsis_circle')).fontSize(21).fontColor([Ink.secondary]).padding(9)
+            .accessibilityText('更多')
             .bindMenu([{ value: this.app.blocked.get(this.userId()) ? '解除拉黑' : '拉黑', action: () => this.block() },
               { value: '举报用户', action: () => this.app.report('USER', this.userId(), this.user?.nickname) }])
         }
@@ -321,7 +322,7 @@ export struct Profile {
       Row({ space: 10 }) {
         Search({ value: this.pane.input, placeholder: searchHints[this.tab] }).height(40).layoutWeight(1)
           .fontColor(Ink.text).textFont({ size: 14 }).placeholderFont({ size: 14 }).placeholderColor(Ink.muted)
-          .backgroundColor(Ink.faint).borderRadius(10).maxLength(100).onSubmit(() => this.apply())
+          .backgroundColor(Ink.faint).borderRadius(20).maxLength(100).onSubmit(() => this.apply())
           .onChange((v: string) => {
             this.pane.input = v
             clearTimeout(this.timer)
@@ -330,7 +331,7 @@ export struct Profile {
         if (this.tab === ProfileTab.Posts) {
           Select(statuses.map((label: string): SelectOption => ({ value: label })))
             .selected(this.pane.filter).value(statuses[this.pane.filter]).font({ size: 14 }).fontColor(Ink.text)
-            .backgroundColor(Ink.faint).borderRadius(10).height(40).onSelect((i: number) => {
+            .backgroundColor(Ink.faint).borderRadius(20).height(40).onSelect((i: number) => {
               this.pane.filter = i
               this.apply()
             })
@@ -391,7 +392,7 @@ export struct Profile {
                 }
               }
             }.divider({ color: Ink.line, strokeWidth: 0.6, startMargin: 16, endMargin: 16 })
-          }.sticky(StickyStyle.Header).height('100%').width('100%').onReachEnd(() => this.load(false))
+          }.sticky(StickyStyle.Header).scrollBar(BarState.Off).height('100%').width('100%').onReachEnd(() => this.load(false))
         }.layoutWeight(1).onRefreshing(() => {
           this.loadUser()
           this.load(true, true)

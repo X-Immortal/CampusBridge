@@ -82,7 +82,7 @@ export struct Relations {
   @Builder
   row(person: Person) {
     Row({ space: 12 }) {
-      Avatar({ name: person.name, url: person.avatar, diameter: 46 })
+      Avatar({ name: person.name, userId: person.userId, url: person.avatar, diameter: 46 })
       Column({ space: 6 }) {
         Row({ space: 6 }) {
           Text(person.name).fontColor(Ink.text).fontSize(16).fontWeight(FontWeight.Bold)
@@ -101,8 +101,8 @@ export struct Relations {
           .enabled(!this.app.pendingFollows.has(person.userId))
           .onClick(() => changeBlock(this.getUIContext(), this.app, person.userId, person.name, false))
       } else if (person.userId !== this.app.userId) {
-        Button('私信', { type: ButtonType.Normal }).fontSize(14).height(36).fontColor(Ink.text)
-          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 0.8, radius: 8 })
+        Button('私信').fontSize(14).height(36).fontColor(Ink.text)
+          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 0.8, radius: 18 })
           .onClick(() => this.app.signedIn(() => this.app.open(Page.Conversation, { id: person.userId, text: person.name })))
       }
     }.padding({ top: 15, bottom: 15, left: 17, right: 17 }).width('100%')
