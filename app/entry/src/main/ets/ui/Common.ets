@@ -169,7 +169,8 @@ export struct Avatar {
         Image(apiOrigin + this.url).width(this.diameter).height(this.diameter).objectFit(ImageFit.Cover)
           .onError(() => { this.failed = true })
       } else if (this.name) {
-        Text(this.name.slice(0, 1).toUpperCase()).fontColor(Ink.secondary).fontSize(this.diameter * 0.39).fontWeight(FontWeight.Medium)
+        Text(String.fromCodePoint(this.name.codePointAt(0) ?? 0).toUpperCase()).fontColor(Ink.secondary)
+          .fontSize(this.diameter * 0.39).fontWeight(FontWeight.Medium)
       } else {
         SymbolGlyph($r('sys.symbol.person_fill')).fontColor([Ink.brand]).fontSize(this.diameter * 0.54)
       }

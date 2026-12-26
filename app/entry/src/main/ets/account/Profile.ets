@@ -2,7 +2,7 @@ import { ContentItemView, UserHomepageView } from '../business/api'
 import { Campus, Page, issue, Route } from '../business/Campus'
 import { FeedCard } from '../discovery/FeedCard'
 import { Feed, Query } from '../discovery/query'
-import { Avatar, Chip, Header, Ink, Notice, Sections, toast } from '../ui/Common'
+import { Avatar, Chip, Header, Ink, NextFrame, Notice, Sections, toast } from '../ui/Common'
 import { Result, Rows, Tail } from '../ui/Rows'
 import { Follow } from './Follow'
 import { changeBlock } from './Relations'
@@ -23,6 +23,8 @@ class Timeline {
   @Trace tag: string = ''
   @Trace filter: number = 0
   stale: boolean = true
+  offset: number = 0
+  row: number = -1
 }
 
 @ComponentV2
@@ -37,6 +39,7 @@ export struct Profile {
   private timelines: Map<number, Timeline> = new Map()
   private request: number = 0
   private timer: number = -1
+  private scroller: ListScroller = new ListScroller()
 
   private userId(): number {
     return this.route.id ?? this.app.userId
@@ -54,6 +57,7 @@ export struct Profile {
 
   aboutToDisappear(): void {
     clearTimeout(this.timer)
+    this.timelines.clear()
   }
 
   @Monitor('app.userId')
@@ -135,16 +139,64 @@ export struct Profile {
   }
 
   private select(tab: ProfileTab): void {
+    if (this.timelines.has(tab) && this.tab === tab) return
     clearTimeout(this.timer)
+    const switching = this.timelines.has(this.tab)
+    if (switching) this.remember()
     this.tab = tab
     const pane = this.timelines.get(tab) ?? new Timeline()
     this.pane = pane
     this.timelines.set(tab, pane)
-    if (pane.stale || pane.keyword !== pane.input.trim()) this.apply()
+    if (pane.keyword !== pane.input.trim()) this.apply()
+    else if (pane.stale) this.load(true, !!pane.rows.items.length)
+    if (switching) this.restore(pane)
+  }
+
+  private remember(): void {
+    const pane = this.pane
+    pane.row = -1
+    pane.offset = 0
+    try {
+      const header = this.scroller.getItemRect(0)
+      if (header.height > 0 && header.y + header.height > 0) {
+        pane.offset = Math.max(0, -header.y)
+        return
+      }
+      // 以吸顶栏目下方的第一条可见记录为准，图片加载前后的列表总高度可能不同。
+      const at = this.scroller.getVisibleListContentInfo(20, 54)
+      const row = at.itemIndexInGroup ?? 0
+      pane.offset = this.scroller.getItemRectInGroup(1, row).y
+      pane.row = row
+    } catch (error) {
+      // 列表尚未完成布局，切回时从顶部开始。
+    }
+  }
+
+  private restore(pane: Timeline): void {
+    const ui = this.getUIContext()
+    ui.postFrameCallback(new NextFrame((): void => {
+      if (this.pane !== pane || !this.timelines.size) return
+      if (pane.row < 0) {
+        this.scroller.scrollTo({ xOffset: 0, yOffset: pane.offset, animation: false })
+        return
+      }
+      this.scroller.scrollToItemInGroup(1, pane.row, false, ScrollAlign.START)
+      ui.postFrameCallback(new NextFrame((): void => {
+        if (this.pane !== pane || pane.row < 0 || !this.timelines.size) return
+        try {
+          const rect = this.scroller.getItemRectInGroup(1, pane.row)
+          if (rect.height) this.scroller.scrollBy(0, rect.y - pane.offset)
+        } catch (error) {
+          // 记录被移除时使用列表已定位到的位置。
+        }
+      }))
+    }))
   }
 
   private apply(): void {
     clearTimeout(this.timer)
+    this.pane.row = -1
+    this.pane.offset = 0
     this.pane.keyword = this.pane.input.trim()
     this.load(true)
   }
@@ -315,7 +367,7 @@ export struct Profile {
         Notice({ title: this.error, busy: !this.error, label: '重试', action: () => this.loadUser() }).layoutWeight(1)
       } else {
         Refresh({ refreshing: $$this.pane.rows.refreshing }) {
-          List() {
+          List({ scroller: this.scroller }) {
             if (!this.records) {
               ListItem() { this.bio() }
             }
