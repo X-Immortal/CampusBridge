@@ -58,6 +58,22 @@ export function draft(form: Fields): SaveTaskDraftRequest {
   }
 }
 
+export function draftGaps(data: SaveTaskDraftRequest, now = Date.now()): string[] {
+  const gaps: string[] = []
+  if (!data.category) gaps.push('任务类型')
+  if (!data.title?.trim()) gaps.push('标题')
+  if (!data.description?.trim()) gaps.push('任务说明')
+  if (!data.completionStandard?.trim()) gaps.push('验收要求')
+  if (!data.campus) gaps.push('校区')
+  if (!data.location?.trim()) gaps.push('任务地点')
+  if (!(timestamp(data.deadline) > now)) gaps.push('招募截止')
+  if (!(timestamp(data.deliveryDeadline) > Math.max(now, timestamp(data.deadline) || now)) ||
+    timestamp(data.deliveryDeadline) > now + 30 * 86400000) gaps.push('交付截止')
+  if (!data.rewardType || data.rewardType === 'ONLINE' && !data.rewardAmount ||
+    data.rewardType === 'OFFLINE' && !data.rewardDescription?.trim()) gaps.push('任务报酬')
+  return gaps
+}
+
 export function publication(data: SaveTaskDraftRequest): CreateTaskRequest | undefined {
   const { category, title, description, campus, location, deadline, deliveryDeadline, rewardType, completionStandard } = data
   if (!category || !title || !description || !campus || !location || !deadline || !deliveryDeadline ||

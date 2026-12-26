@@ -6,7 +6,7 @@ import { campuses, categories, category, clock, localTime, mode, reward, rewardT
 import { Action, confirmAction, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
 import { DateField, Field } from '../ui/Fields'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
-import { draft, edit, Fields, fromTask, publication, update, validation } from './form'
+import { draft, draftGaps, edit, Fields, fromTask, publication, update, validation } from './form'
 
 const hours: number[] = [3, 12, 24, 72]
 
@@ -14,6 +14,9 @@ const hours: number[] = [3, 12, 24, 72]
 export struct TaskEdit {
   @Require @Param app: Campus
   @Require @Param route: Route
+  @Param supplement: boolean = false
+  @Event close: () => void = () => { this.app.back() }
+  @Local gaps: string[] = []
   @Local form: Fields = {}
   @Local original: TaskDetailView | undefined = undefined
   @Local saved: TaskDraftView | undefined = undefined
@@ -76,6 +79,7 @@ export struct TaskEdit {
           this.checking = false
           this.latest = value
           this.conflict = true
+          this.gaps = []
           this.scroller.scrollEdge(Edge.Top)
         }
       }
@@ -96,7 +100,7 @@ export struct TaskEdit {
 
   private async askDiscard(): Promise<void> {
     if (await confirmAction(this.getUIContext(), '放弃未保存的修改？', '离开后，本次修改将丢失。',
-      '放弃修改', '继续编辑', true)) this.app.back()
+      '放弃修改', '继续编辑', true)) this.close()
   }
 
   private async load(): Promise<void> {
@@ -144,6 +148,7 @@ export struct TaskEdit {
   private useDraft(value: TaskDraftView): void {
     this.saved = value
     this.form = fromTask(value)
+    this.gaps = this.supplement ? draftGaps(draft(this.form)) : []
     this.showHint = !!this.form.routeHint
     this.showExtra = !!this.form.rewardDescription
     this.baseline = JSON.stringify(draft(this.form))
@@ -170,7 +175,11 @@ export struct TaskEdit {
         }
       } else if (this.original) this.conflict = true
     }
-    if (this.conflict) this.scroller.scrollEdge(Edge.Top)
+    if (this.conflict) {
+      this.gaps = []
+      this.scroller.scrollEdge(Edge.Top)
+      if (this.latest) this.app.taskVersion++
+    }
   }
 
   private async save(copy: boolean = false): Promise<void> {
@@ -187,7 +196,8 @@ export struct TaskEdit {
       if (saved) {
         this.useDraft(saved)
         this.app.taskVersion++
-        toast(this.getUIContext(), '草稿已保存')
+        toast(this.getUIContext(), copy ? '已另存为新草稿' : '草稿已保存')
+        if (this.supplement) this.close()
       }
     } catch (error) {
       await this.handle(error as Error)
@@ -278,7 +288,10 @@ export struct TaskEdit {
         Text('最新保存于 ' + clock(this.latest.updatedAt)).fontSize(13).fontColor(Ink.muted)
         Text(this.latest.title || '未命名草稿').fontSize(16).fontColor(Ink.text)
         Text(this.latest.description || '').fontSize(14).fontColor(Ink.muted).maxLines(5)
-        InfoRow({ label: '任务地点', value: this.latest.location ?? '' })
+        InfoRow({ label: '任务地点', value: [this.latest.campus, this.latest.location, this.latest.deliveryLocation]
+          .filter(Boolean).join(' · ') })
+        InfoRow({ label: '验收要求', value: this.latest.completionStandard ?? '' })
+        InfoRow({ label: '给接单人的备注', value: this.latest.routeHint ?? '' })
         InfoRow({ label: '招募截止', value: clock(this.latest.deadline) })
         InfoRow({ label: '交付截止', value: clock(this.latest.deliveryDeadline) })
         InfoRow({ label: '报酬', value: reward(this.latest.rewardType, this.latest.rewardAmount) })
@@ -302,59 +315,83 @@ export struct TaskEdit {
     }
   }
 
+  private need(name: string): boolean {
+    return !this.gaps.length || this.gaps.includes(name)
+  }
+
   @Builder
   terms() {
-    ChoiceGroup({ title: '任务类型', options: categories.map((key: string) => category(key)),
-      selected: categories.findIndex(v => v === this.form.category),
-      choose: (i: number) => this.change({ category: categories[i] }) })
-    Field({ label: '标题', value: this.form.title, placeholder: '用一句话说明需要的帮助', limit: 100,
-      update: (v: string) => this.change({ title: v }) })
-    Field({ label: '任务说明', value: this.form.description, placeholder: '具体要做什么，有哪些注意事项？',
-      multiline: true, limit: 2000, lines: 8, update: (v: string) => this.change({ description: v }) })
-    Field({ label: '验收要求', value: this.form.completionStandard, placeholder: '怎样算完成？',
-      multiline: true, limit: 500, update: (v: string) => this.change({ completionStandard: v }) })
-    Row() {
-      Text('建议交付时附图').fontSize(15).fontColor(Ink.text).layoutWeight(1)
-      Toggle({ type: ToggleType.Switch, isOn: this.form.requiresProof ?? false }).selectedColor(Ink.brand)
-        .onChange((value: boolean) => this.change({ requiresProof: value }))
-    }.width('100%')
-    Divider().color(Ink.line)
-    ChoiceGroup({ title: '公开地点', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
-      choose: (i: number) => this.change({ campus: campuses[i] }) })
-    Field({ label: this.form.category === 'ERRAND' ? '取件地点' : '任务地点', value: this.form.location,
-      update: (v: string) => this.change({ location: v }) })
-    Field({ label: '交付地点（选填）', value: this.form.deliveryLocation,
-      update: (v: string) => this.change({ deliveryLocation: v }) })
-    Row({ space: 6 }) {
-      SymbolGlyph($r('sys.symbol.lock')).fontColor([Ink.brand]).fontSize(15)
-      Text(this.showHint || this.form.routeHint ? '给接单人的备注' : '添加备注').fontSize(14).fontColor(Ink.brand)
-      SymbolGlyph(this.showHint ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
-        .fontSize(12).fontColor([Ink.brand])
-      Text('接单后可见，可留联系方式').fontSize(13).fontColor(Ink.muted).layoutWeight(1).textAlign(TextAlign.End)
-    }.width('100%').constraintSize({ minHeight: 36 }).onClick(() => { this.showHint = !this.showHint })
-    if (this.showHint) {
-      Field({ value: this.form.routeHint, multiline: true, limit: 300, update: (v: string) => this.change({ routeHint: v }) })
+    if (this.need('任务类型')) {
+      ChoiceGroup({ title: '任务类型', options: categories.map((key: string) => category(key)),
+        selected: categories.findIndex(v => v === this.form.category),
+        choose: (i: number) => this.change({ category: categories[i] }) })
     }
-    Divider().color(Ink.line)
-    ChoiceGroup({ title: '接单方式', options: ['直接接单', '由我选人'],
-      selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
-      choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
-    if (this.form.matchingMode) {
-      Text(this.form.matchingMode === 'APPLICATION' ? '选定一位申请人后任务才开始。' : '谁先接单就由谁完成。')
-        .width('100%').fontSize(13).fontColor(Ink.muted)
+    if (this.need('标题')) {
+      Field({ label: '标题', value: this.form.title, placeholder: '用一句话说明需要的帮助', limit: 100,
+        update: (v: string) => this.change({ title: v }) })
     }
-    Row() {
-      Text('招募与交付').fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-      Blank()
-      Text('北京时间').fontSize(13).fontColor(Ink.muted)
-    }.width('100%')
-    Column({ space: 6 }) {
-      DateField({ label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
-      ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
-        choose: (i: number) => this.change({ deadline: localTime(Date.now() + hours[i] * 3600000) }) })
-      DateField({ label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
-        update: (v: string) => this.change({ deliveryDeadline: v }) })
-      Text('须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
+    if (this.need('任务说明')) {
+      Field({ label: '任务说明', value: this.form.description, placeholder: '具体要做什么，有哪些注意事项？',
+        multiline: true, limit: 2000, lines: 8, update: (v: string) => this.change({ description: v }) })
+    }
+    if (this.need('验收要求')) {
+      Field({ label: '验收要求', value: this.form.completionStandard, placeholder: '怎样算完成？',
+        multiline: true, limit: 500, update: (v: string) => this.change({ completionStandard: v }) })
+    }
+    if (!this.gaps.length) {
+      Row() {
+        Text('建议交付时附图').fontSize(15).fontColor(Ink.text).layoutWeight(1)
+        Toggle({ type: ToggleType.Switch, isOn: this.form.requiresProof ?? false }).selectedColor(Ink.brand)
+          .onChange((value: boolean) => this.change({ requiresProof: value }))
+      }.width('100%')
+      Divider().color(Ink.line)
+    }
+    if (this.need('校区')) {
+      ChoiceGroup({ title: '公开地点', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
+        choose: (i: number) => this.change({ campus: campuses[i] }) })
+    }
+    if (this.need('任务地点')) {
+      Field({ label: this.form.category === 'ERRAND' ? '取件地点' : '任务地点', value: this.form.location,
+        update: (v: string) => this.change({ location: v }) })
+    }
+    if (!this.gaps.length) {
+      Field({ label: '交付地点（选填）', value: this.form.deliveryLocation,
+        update: (v: string) => this.change({ deliveryLocation: v }) })
+      Row({ space: 6 }) {
+        SymbolGlyph($r('sys.symbol.lock')).fontColor([Ink.brand]).fontSize(15)
+        Text(this.showHint || this.form.routeHint ? '给接单人的备注' : '添加备注').fontSize(14).fontColor(Ink.brand)
+        SymbolGlyph(this.showHint ? $r('sys.symbol.chevron_up') : $r('sys.symbol.chevron_down'))
+          .fontSize(12).fontColor([Ink.brand])
+        Text('接单后可见，可留联系方式').fontSize(13).fontColor(Ink.muted).layoutWeight(1).textAlign(TextAlign.End)
+      }.width('100%').constraintSize({ minHeight: 36 }).onClick(() => { this.showHint = !this.showHint })
+      if (this.showHint) {
+        Field({ value: this.form.routeHint, multiline: true, limit: 300, update: (v: string) => this.change({ routeHint: v }) })
+      }
+      Divider().color(Ink.line)
+    }
+    if (this.need('任务类型')) {
+      ChoiceGroup({ title: '接单方式', options: ['直接接单', '由我选人'],
+        selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
+        choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
+      if (this.form.matchingMode) {
+        Text(this.form.matchingMode === 'APPLICATION' ? '选定一位申请人后任务才开始。' : '谁先接单就由谁完成。')
+          .width('100%').fontSize(13).fontColor(Ink.muted)
+      }
+    }
+    if (this.need('招募截止') || this.need('交付截止')) {
+      Row() {
+        Text('招募与交付').fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+        Blank()
+        Text('北京时间').fontSize(13).fontColor(Ink.muted)
+      }.width('100%')
+      Column({ space: 6 }) {
+        DateField({ label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
+        ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
+          choose: (i: number) => this.change({ deadline: localTime(Date.now() + hours[i] * 3600000) }) })
+        DateField({ label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
+          update: (v: string) => this.change({ deliveryDeadline: v }) })
+        Text('须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
+      }
     }
   }
 
@@ -396,9 +433,13 @@ export struct TaskEdit {
 
   build() {
     Column() {
-      Header({ app: this.app, title: this.original ? '编辑任务' : this.saved ? '编辑草稿' : '发任务',
-        label: this.loading || this.failure || this.original || this.conflict ? '' : '让助手完善',
-        busy: this.busy, action: () => this.consult(), back: () => { if (!this.intercept()) this.app.back() } })
+      Header({ app: this.app, title: this.gaps.length ? '补充草稿' : this.original ? '编辑任务' : this.saved ? '编辑草稿' : '发任务',
+        label: this.gaps.length ? '完整表单' :
+          this.supplement || this.loading || this.failure || this.original || this.conflict ? '' : '让助手完善',
+        busy: this.busy, action: () => {
+          if (this.gaps.length) this.gaps = []
+          else this.consult()
+        }, back: () => { if (!this.intercept()) this.close() } })
       if (this.loading || this.failure) {
         Notice({ busy: this.loading, title: this.failure, label: '重新加载', action: () => this.load() })
       } else {
@@ -407,22 +448,29 @@ export struct TaskEdit {
             if (this.conflict) {
               this.handleConflict()
             }
+            if (this.gaps.length && !this.gaps.includes('标题')) {
+              Text(this.saved?.title).fontWeight(FontWeight.Bold).fontSize(16).fontColor(Ink.text).width('100%')
+            }
             this.terms()
-            this.payment()
+            if (this.need('任务报酬')) {
+              this.payment()
+            }
           }.padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
-        }.layoutWeight(1)
+        }.layoutWeight(1).align(Alignment.Top)
         Divider().color(Ink.line)
         if (this.error) {
           Text(this.error).fontSize(14).fontColor(Ink.red).margin({ top: 9 })
         }
         Row({ space: 10 }) {
           if (!this.original) {
-            Action({ label: this.conflict ? '另存为新草稿' : '保存草稿', secondary: true, busy: this.busy,
+            Action({ label: this.conflict ? '另存为新草稿' : '保存草稿', secondary: !this.supplement, busy: this.busy,
               action: () => this.save(this.conflict) }).layoutWeight(1)
           }
-          Action({ label: this.original ? '核对修改' : '核对并发布', disabled: this.busy || this.conflict,
-            action: () => this.check() }).layoutWeight(1.2)
-        }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
+          if (!this.supplement) {
+            Action({ label: this.original ? '核对修改' : '核对并发布', disabled: this.busy || this.conflict,
+              action: () => this.check() }).layoutWeight(1.2)
+          }
+        }.padding({ left: 16, right: 16, top: 10, bottom: this.supplement ? 30 : 12 }).width('100%')
       }
     }.width('100%').height('100%')
       .bindSheet($$this.checking, this.preview(), { height: SheetSize.LARGE, backgroundColor: Ink.paper })

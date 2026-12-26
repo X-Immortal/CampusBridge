@@ -3,6 +3,15 @@ import assert from 'node:assert/strict'
 import { cardData, cardEvent, catalogItem, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
 import { readAction } from '../../entry/src/main/ets/agent/projection'
 
+test('草稿卡只读取编号与引用版本，字段及缺项由当前草稿决定', () => {
+  const card = cardData('TaskDraftEditor', { draftId: '2', draftVersion: '4',
+    fields: { title: '旧标题', routeHint: '私密备注' }, missingRequiredFields: ['unknown'] })
+  assert.equal(card.draftId, 2)
+  assert.equal(card.draftVersion, 4)
+  assert.doesNotMatch(JSON.stringify(card), /旧标题|私密备注|unknown/)
+  assert.equal(cardData('TaskDraftEditor', { draftId: -1 }).draftId, undefined)
+})
+
 test('卡片和列表沿用发现页字段，只投影公开任务信息', () => {
   const task = { taskId: 1, title: '代取图书', rewardType: 'ONLINE', rewardAmount: 5, status: 'OPEN',
     campus: '仙林', category: 'ERRAND', routeHint: '私密信息', deadline: '2026-12-26T18:00:00' }

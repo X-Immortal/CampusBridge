@@ -1,5 +1,6 @@
 import { A2UIComponent, A2UIComponentProps, AGenUI, CustomView } from '@agenui/agenui'
 import { Cooperation } from '../account/ProfileContent'
+import { DraftCard } from '../agent/DraftCard'
 import { CardData, cardData, cardEvent, customCards, TaskBrief, taskBrief } from '../agent/cards'
 import { TaskCandidateView, TaskDetailView, UserHomepageView } from '../business/api'
 import { Campus, issue, Page } from '../business/Campus'
@@ -165,7 +166,9 @@ struct BusinessCard {
 
   build() {
     Column() {
-      if (this.binding.type === 'TaskList') {
+      if (this.binding.type === 'TaskDraftEditor' && this.binding.data.draftId) {
+        DraftCard({ app: this.app, draftId: this.binding.data.draftId, version: this.binding.data.draftVersion })
+      } else if (this.binding.type === 'TaskList') {
         ForEach(this.binding.data.tasks, (brief: TaskBrief, index: number) => {
           if (index > 0) {
             Divider().color(Ink.line)

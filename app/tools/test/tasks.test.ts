@@ -1,7 +1,7 @@
 import { localTime } from '../../entry/src/main/ets/business/format'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draft, edit, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
+import { draft, draftGaps, edit, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
 import type { TasksApi } from '../../entry/src/main/ets/business/api'
 import { Board, latestRecords, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
 
@@ -25,6 +25,17 @@ test('草稿允许保留不完整内容，发布请求必须补齐必填字段',
   assert.equal(data.matchingMode, 'APPLICATION')
   assert.equal(edit(data, 3).termsVersion, 3)
   assert.equal(update(input, { category: 'ERRAND' }).matchingMode, 'DIRECT_ACCEPT')
+})
+
+test('补充草稿按当前内容和北京时间列出缺项，已过期或早于招募的时间也须调整', () => {
+  const data = draft(input)
+  assert.deepEqual(draftGaps(data, now), [])
+  assert.deepEqual(draftGaps(data, now + 6 * hour), ['招募截止', '交付截止'])
+  assert.deepEqual(draftGaps({ ...data, deliveryDeadline: data.deadline, rewardAmount: undefined }, now),
+    ['交付截止', '任务报酬'])
+  assert.deepEqual(draftGaps({ ...data, title: ' ', campus: undefined, rewardType: 'OFFLINE' }, now),
+    ['标题', '校区', '任务报酬'])
+  assert.deepEqual(draftGaps({ ...data, rewardType: 'FREE', routeHint: '本人备注' }, now), [])
 })
 
 test('正式发布校验余额、报酬和时间边界，重发清空原期限', () => {

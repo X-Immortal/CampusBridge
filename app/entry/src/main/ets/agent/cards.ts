@@ -3,7 +3,8 @@ import { campuses, categories, rewardTypes, taskState } from '../business/format
 import type { UserAction } from './HarmonyAgent'
 
 const nativePages = new Set(['verification', 'privateChat', 'taskDrafts', 'taskDetail', 'fulfillmentDetail'])
-export const customCards = ['TaskCard', 'TaskList', 'UserCreditBadge', 'FulfillmentTracker', 'ApplicantComparison']
+export const customCards = ['TaskCard', 'TaskList', 'UserCreditBadge', 'FulfillmentTracker', 'ApplicantComparison',
+  'TaskDraftEditor']
 const basics = new Set(['Column', 'Row', 'Card', 'List', 'Tabs', 'Divider', 'Text', 'Icon', 'Button', 'TextField',
   'CheckBox', 'ChoicePicker', 'DateTimeInput', 'Slider', ...customCards])
 
@@ -101,6 +102,8 @@ export interface CardData {
   taskId?: number
   userId?: number
   proofId?: number
+  draftId?: number
+  draftVersion?: number
   tasks: TaskBrief[]
   hasMore: boolean
   applicationIds: number[]
@@ -119,6 +122,7 @@ export function cardData(type: string, raw: object): CardData {
     .filter((id): id is number => id !== undefined)
   return {
     taskId: identifier(data.taskId), userId: identifier(data.userId), proofId: identifier(data.proofId),
+    draftId: identifier(data.draftId), draftVersion: identifier(data.draftVersion),
     tasks, hasMore: data.hasMore === true, applicationIds
   }
 }
