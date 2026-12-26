@@ -35,6 +35,7 @@ struct Welcome {
 @ComponentV2
 struct Dialogue {
   @Require @Param chat: ChatModel
+  @Param reconnect: (() => void) | undefined = undefined
   @Param prompts: string[] = questions
   @Local private follow: boolean = true
   private scroller: ListScroller = new ListScroller()
@@ -93,8 +94,13 @@ struct Dialogue {
     }))
   }
 
+  @Computed
+  get canSend(): boolean {
+    return !!this.chat.draft.trim() && !this.chat.needsSync && !this.chat.loading && !this.chat.busy
+  }
+
   private send(): void {
-    if (!this.chat.draft.trim() || this.chat.busy || this.chat.loading || this.chat.needsSync) return
+    if (!this.canSend) return
     this.follow = true
     try {
       this.getUIContext().getFocusController().clearFocus()
@@ -210,12 +216,12 @@ struct Dialogue {
             return true
           })
         IconButton({ icon: this.chat.busy ? $r('sys.symbol.stop_circle_fill') : $r('sys.symbol.arrow_up_circle_fill'),
-          label: this.chat.busy ? '停止' : '发送', diameter: 35, tint: Ink.brand,
+          label: this.chat.busy ? '停止' : '发送', diameter: 35,
+          tint: this.chat.busy || this.canSend ? Ink.brand : Ink.brandLine,
           action: () => {
             if (this.chat.busy) this.chat.cancel()
             else this.send()
-          } }).enabled(this.chat.busy ? !this.chat.stopping :
-          !!this.chat.draft.trim() && !this.chat.needsSync && !this.chat.loading)
+          } }).enabled(this.chat.busy ? !this.chat.stopping : this.canSend)
       }.width('100%').alignItems(VerticalAlign.Bottom).padding(4).borderRadius(24).backgroundColor(Ink.faint)
         .border({ width: 0.8, color: Ink.line }).margin({ top: 6, bottom: 10 })
     }
@@ -236,9 +242,11 @@ struct Dialogue {
       if (this.chat.notice && (!this.chat.needsSync || this.chat.lines.length)) {
         Row() {
           Text(this.chat.notice).fontColor(Ink.red).fontSize(14).layoutWeight(1)
-          Button(this.chat.threadId ? '重新查询' : '知道了').fontSize(14).fontColor(Ink.brand)
+          Button(this.chat.threadId ? '重新查询' : this.reconnect ? '重新连接' : '知道了')
+            .fontSize(14).fontColor(Ink.brand)
             .backgroundColor(Color.Transparent).onClick(() => {
               if (this.chat.threadId) this.chat.refresh()
+              else if (this.reconnect) this.reconnect()
               else this.chat.notice = ''
             })
         }.padding({ left: 16, right: 4 }).width('100%')
@@ -290,7 +298,7 @@ export struct Assistant {
   private newChat(q: string = ''): void {
     this.app.signedIn(() => {
       this.space.select('')
-      if (this.space.current) this.space.current.draft = q
+      if (q && this.space.current) this.space.current.draft = q
     })
   }
 
@@ -332,14 +340,7 @@ export struct Assistant {
       } else if (this.space.starting) {
         Notice({ busy: true }).layoutWeight(1)
       } else if (this.space.current) {
-        if (this.space.notice) {
-          Row() {
-            Text(this.space.notice).fontSize(14).fontColor(Ink.muted).layoutWeight(1)
-            Button('重试').fontSize(14).fontColor(Ink.brand).backgroundColor(Color.Transparent)
-              .onClick(() => this.space.start())
-          }.width('100%').padding({ left: 16, right: 4 }).backgroundColor(Ink.faint)
-        }
-        Dialogue({ chat: this.space.current }).layoutWeight(1)
+        Dialogue({ chat: this.space.current, reconnect: () => this.space.start() }).layoutWeight(1)
       }
     }.width('100%').height('100%').constraintSize({ maxWidth: 760 })
   }

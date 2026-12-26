@@ -15,7 +15,6 @@ export class AssistantSpace {
   @Trace historyVersion: number = 0
   @Trace starting: boolean = false
   @Trace keyboard: boolean = false
-  @Trace notice: string = ''
   @Trace unread: Set<string> = new Set()
   private app?: Campus
   private context?: common.UIAbilityContext
@@ -33,7 +32,6 @@ export class AssistantSpace {
     this.generation++
     this.starting = false
     this.keyboard = false
-    this.notice = ''
     this.current?.close()
     this.current = undefined
     this.history = historyRows()
@@ -52,7 +50,6 @@ export class AssistantSpace {
       const data = await app.api.assistant.threads(page, size)
       return { items: data.items, total: (page - 1) * data.size + data.items.length + (data.hasMore ? 1 : 0) }
     }, reset, true)
-    if (!this.history.error) this.notice = ''
   }
 
   async start(): Promise<void> {
@@ -60,15 +57,15 @@ export class AssistantSpace {
     if (!app?.userId || this.starting) return
     const generation = ++this.generation
     this.starting = true
-    this.notice = ''
     await this.loadHistory(true)
     if (generation !== this.generation) return
     this.starting = false
     if (!this.history.error) {
       if (!this.current?.draft && !this.current?.busy) this.select(this.history.items[0]?.threadId ?? '')
+      else if (this.current && !this.current.threadId) this.current.notice = ''
     } else {
       if (!this.current) this.select('')
-      this.notice = '校园助手暂时不可用，请稍后重试'
+      if (this.current) this.current.notice = '校园助手暂时不可用，请稍后重试'
     }
   }
 
@@ -77,7 +74,10 @@ export class AssistantSpace {
     if (this.context && this.app?.userId) {
       chat.open(this.context, this.app, source, id)
       if (source) this.scoped.add(chat)
-      chat.draft = this.drafts.get(id) ?? ''
+      else {
+        chat.draft = this.drafts.get(id) ?? ''
+        this.drafts.delete(id)
+      }
       chat.finished = (model: ChatModel): void => {
         if (model.threadId) this.historyVersion++
         if (model.threadId && !model.visible) this.unread.add(model.threadId)
@@ -95,15 +95,13 @@ export class AssistantSpace {
       this.running.add(chat)
       return
     }
-    if (chat.threadId && chat.draft) this.drafts.set(chat.threadId, chat.draft)
-    else this.drafts.delete(chat.threadId)
+    if (chat.draft && (chat.threadId || !chat.source)) this.drafts.set(chat.threadId, chat.draft)
     chat.close()
   }
 
   select(id: string): void {
     this.generation++
     this.starting = false
-    this.notice = ''
     if (this.current?.threadId === id && id) {
       this.unread.delete(id)
       this.current.refresh()
