@@ -1,5 +1,5 @@
 import { toast } from '../ui/Common'
-import { DisputeMaterial, materials } from './workflow'
+import { DisputeMaterial, materials, Operation } from './workflow'
 import { ReviewView, TaskApplicationView, TaskCandidateView, TaskDetailView } from '../business/api'
 import { Campus, issue } from '../business/Campus'
 import { ServiceError } from '../business/session'
@@ -14,11 +14,17 @@ export class TaskModel {
   @Trace busy: boolean = false
   @Trace saving: boolean = false
   @Trace editing: boolean = false
+  @Trace operation?: Operation
   @Trace error: string = ''
   @Trace actionError: string = ''
   @Trace relatedError: string = ''
   private request: number = 0
   private viewer: number = 0
+
+  openOperation(operation?: Operation): void {
+    this.operation = operation
+    this.editing = true
+  }
 
   async load(app: Campus, id: number): Promise<void> {
     const request = ++this.request

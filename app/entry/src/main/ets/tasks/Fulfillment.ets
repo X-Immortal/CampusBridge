@@ -4,7 +4,8 @@ import { Action, HelpTip, Ink, MenuRow, SectionTitle } from '../ui/Common'
 import { Attachments, readUploads } from '../ui/Attachments'
 import { DateField, Field, FieldLabel } from '../ui/Fields'
 import { TaskModel } from './TaskModel'
-import { checkResponse, execute, Operation, operations, primary, reasonLimit, ResponseFields, warning, withFiles } from './workflow'
+import { canExtend, checkResponse, completion, execute, negotiationActions, Operation, operations, primary, reasonLimit,
+  ResponseFields, warning, withFiles } from './workflow'
 
 const ratings = ['很不满意', '不满意', '一般', '满意', '很满意']
 
@@ -13,8 +14,8 @@ export struct Fulfillment {
   @Require @Param app: Campus
   @Require @Param model: TaskModel
   @Require @Param task: TaskDetailView
-  @Local show: boolean = false
-  @Local more: boolean = false
+  @Event consult: () => void = () => {}
+  @Event refresh: () => void = () => {}
   @Local op: Operation = Operation.Deliver
   @Local text: string = ''
   @Local deadline: string = ''
@@ -24,14 +25,9 @@ export struct Fulfillment {
   @Require @Param now: number
   private snapshot: TaskDetailView | undefined = undefined
 
-  @Monitor('show')
-  onEdit(): void {
-    this.model.editing = this.show
-  }
-
   private secondary(): Operation[] {
     const options = this.options()
-    const main = primary(options)
+    const main = primary(options).concat(negotiationActions(options))
     return options.filter(item => !main.includes(item))
   }
 
@@ -40,13 +36,14 @@ export struct Fulfillment {
     return operations(this.task, this.app.userId, reviewed, this.now)
   }
 
-  private begin(op: Operation): void {
-    this.more = false
+  @Monitor('model.editing', 'model.operation')
+  prepare(): void {
+    const op = this.model.operation
+    if (!this.model.editing || !op) return
     if (this.op !== op) this.reset()
     this.snapshot = this.task
     this.op = op
     this.error = ''
-    this.show = true
   }
 
   private reset(): void {
@@ -73,9 +70,9 @@ export struct Fulfillment {
     const ok = await this.model.perform(this.app, this.getUIContext(), async () => {
       const files = await readUploads(this.uris)
       await execute(this.app.api, task, op, fields, files)
-    }, op === Operation.Deliver ? '已提交，等待对方验收' : op === Operation.Confirm ? '已验收，任务完成' : '操作成功')
+    }, completion[op])
     if (ok) {
-      this.show = false
+      this.model.editing = false
       this.reset()
     } else {
       this.error = this.model.actionError || '请刷新任务后重试'
@@ -143,7 +140,7 @@ export struct Fulfillment {
       }
       Row({ space: 10 }) {
         Action({ label: '返回', secondary: true, disabled: this.model.saving,
-          action: () => { this.show = false } }).layoutWeight(1)
+          action: () => { this.model.editing = false } }).layoutWeight(1)
         Action({ label: this.op === Operation.Review ? '提交评价' : this.label(this.op), busy: this.model.saving,
           danger: this.op === Operation.Agree, action: () => this.submit() }).layoutWeight(1.8)
       }
@@ -155,24 +152,35 @@ export struct Fulfillment {
     Column() {
       SectionTitle({ title: '任务操作' })
       ForEach(this.secondary(), (item: Operation) => {
-        MenuRow({ title: this.label(item), action: () => this.begin(item) })
+        if (item === Operation.Extend && !canExtend(this.task, this.now)) {
+          Text('已达延期上限').fontSize(16).fontColor(Ink.muted).width('100%').height(54)
+        } else {
+          MenuRow({ title: this.label(item), action: () => this.model.openOperation(item) }).enabled(!this.model.error)
+        }
       }, (item: Operation) => item)
+      MenuRow({ title: '咨询助手', icon: $r('sys.symbol.wand_and_stars'), action: () => {
+        this.model.editing = false
+        this.consult()
+      } })
+      MenuRow({ title: '刷新任务', action: () => {
+        this.model.editing = false
+        this.refresh()
+      } })
       MenuRow({ title: '举报对方', action: () => {
-        this.show = false
+        this.model.editing = false
         const owner = this.task.myRole === 'REQUESTER'
         this.app.report('USER', owner ? this.task.providerId : this.task.requesterId,
           owner ? this.task.providerName : this.task.requesterName)
       } })
       if (this.task.myRole === 'PROVIDER') {
         MenuRow({ title: '举报任务', action: () => {
-          this.show = false
+          this.model.editing = false
           this.app.report('TASK', this.task.id, this.task.title)
         } })
       }
       if ((this.task.status === 'COMPLETED' || this.task.status === 'CANCELLED') && this.task.myRole === 'REQUESTER') {
         MenuRow({ title: '再发类似任务', action: () => {
-          this.more = false
-          this.show = false
+          this.model.editing = false
           this.app.verified(() => this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' }))
         } })
       }
@@ -181,7 +189,7 @@ export struct Fulfillment {
 
   @Builder
   sheet() {
-    if (this.more) {
+    if (!this.model.operation) {
       this.menu()
     } else {
       this.editor()
@@ -190,26 +198,18 @@ export struct Fulfillment {
 
   build() {
     Column() {
-      Divider().color(Ink.line)
-      Row({ space: 10 }) {
-        Row({ space: 4 }) {
-          SymbolGlyph($r('sys.symbol.more')).fontSize(18).fontColor([Ink.secondary])
-          Text('更多').fontColor(Ink.secondary).fontSize(14)
-        }.height(44).padding({ left: 4, right: 8 }).onClick(() => {
-          this.more = true
-          this.show = true
-        })
-        if (!primary(this.options()).length) {
-          Blank()
-        }
-        ForEach(primary(this.options()), (item: Operation) => {
-          Action({ label: item === Operation.Deliver && this.task.submissions?.length ? '补交完成说明' : item,
-            secondary: item === Operation.Reject || item === Operation.Decline || item === Operation.Agree,
-            action: () => this.begin(item) }).layoutWeight(1)
-        }, (item: Operation) => item)
-      }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
-        .enabled(!this.model.saving && !this.model.busy && !this.model.error)
+      if (primary(this.options()).length) {
+        Divider().color(Ink.line)
+        Row({ space: 10 }) {
+          ForEach(primary(this.options()), (item: Operation) => {
+            Action({ label: this.label(item),
+              secondary: item === Operation.Reject,
+              action: () => this.model.openOperation(item) }).layoutWeight(1)
+          }, (item: Operation) => item)
+        }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
+          .enabled(!this.model.saving && !this.model.busy && !this.model.error)
+      }
     }.width('100%')
-      .bindSheet($$this.show, this.sheet(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper, showClose: false })
+      .bindSheet($$this.model.editing, this.sheet(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper, showClose: false })
   }
 }

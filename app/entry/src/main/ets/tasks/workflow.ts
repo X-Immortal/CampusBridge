@@ -9,6 +9,20 @@ export enum Operation {
   Dispute = '申请平台介入', Evidence = '补充材料', Review = '评价对方'
 }
 
+export const completion: Record<Operation, string> = {
+  [Operation.Deliver]: '已提交，等待对方验收',
+  [Operation.Confirm]: '已验收，任务完成',
+  [Operation.Reject]: '已退回，等待对方补交',
+  [Operation.Extend]: '已延长交付期限',
+  [Operation.Release]: '已申请取消任务，等待对方答复',
+  [Operation.Agree]: '任务已取消',
+  [Operation.Decline]: '已拒绝取消，任务继续',
+  [Operation.Withdraw]: '已撤回取消申请',
+  [Operation.Dispute]: '已申请平台介入',
+  [Operation.Evidence]: '材料已提交',
+  [Operation.Review]: '评价已提交'
+}
+
 export function pending(task: TaskDetailView, now = Date.now()): NegotiationView | undefined {
   return task.negotiations?.find(n => n.status === 'PENDING' && timestamp(n.expiresAt) > now)
 }
@@ -102,7 +116,8 @@ export function warning(task: TaskDetailView, op: Operation, now = Date.now()): 
       return '还可退回 ' + left + ' 次。补交截止不早于 ' + clock(localTime(end)) + '，以提交时计算为准。'
     }
     case Operation.Extend: return '当前交付截止为 ' + clock(task.deliveryDeadline) + '，最长可延至发单后 30 天。'
-    case Operation.Release: return '对方有 24 小时答复。等待期间仍须按时交付，如涉及物品请先确认返还。'
+    case Operation.Release: return '对方有 24 小时答复，交付截止时间不变。提交完成说明或申请平台介入后，本次申请失效。' +
+      '如涉及物品，请先确认交接。双方同意后，任务将取消，' + (paid ? '冻结积分退还给发布人，' : '') + '双方不能互评。'
     case Operation.Agree: return '请确认已完成物品交接。任务将取消，' + (paid ? '冻结积分将退还给发布人，' : '') + '双方不能互评。'
     case Operation.Decline: return '拒绝后任务按原约定继续。'
     case Operation.Withdraw: return '撤回后任务按原约定继续。'
@@ -120,11 +135,20 @@ export interface ResponseFields {
   pictures: number
 }
 
+function extensionLimit(task: TaskDetailView, now: number): number {
+  return (task.createdAt ? timestamp(task.createdAt) : now) + 30 * 86400000
+}
+
+export function canExtend(task: TaskDetailView, now = Date.now()): boolean {
+  const latestMinute = Math.floor(extensionLimit(task, now) / 60000) * 60000
+  return task.myRole === 'REQUESTER' && Math.max(now, timestamp(task.deliveryDeadline)) < latestMinute
+}
+
 export function checkResponse(task: TaskDetailView, op: Operation, form: ResponseFields, now = Date.now()): string {
   if (op === Operation.Extend) {
     const end = timestamp(form.deadline)
     if (!(end > Math.max(now, timestamp(task.deliveryDeadline)))) return '请选择晚于当前交付期限的新时间'
-    if (end > timestamp(task.createdAt) + 30 * 86400000) return '交付截止不能超过发单后 30 天'
+    if (end > extensionLimit(task, now)) return '交付截止不能超过发单后 30 天'
   }
   if (form.text.trim().length > reasonLimit(op)) return '最多可填写 ' + reasonLimit(op) + ' 字'
   if (op === Operation.Review) {
@@ -194,7 +218,8 @@ const outcomes: Record<string, string> = {
   MUTUAL_RELEASE: '双方同意取消', NO_FAULT_RELEASE: '平台判定双方无过错', BREACH_REFUND: '违约退款',
   REPORT: '举报处理', FAVOR_PROVIDER: '接单人已完成任务', PROVIDER_BREACH: '接单人违约，任务已取消',
   REQUESTER_BREACH_SETTLED: '发布人违约，接单人已完成任务', REQUESTER_BREACH_REFUNDED: '发布人违约，任务已取消',
-  PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', EXPIRED: '已失效', WITHDRAWN: '已撤回'
+  PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', EXPIRED: '已失效', WITHDRAWN: '已撤回',
+  TIMEOUT: '超过答复期限', SUBMITTED: '接单人已提交完成说明', DISPUTED: '平台已介入', CANCELLED: '任务已取消'
 }
 
 export function eventName(type = ''): string {
@@ -205,8 +230,11 @@ export function outcome(code = ''): string {
   return outcomes[code] ?? ''
 }
 
+export function negotiationActions(ops: Operation[]): Operation[] {
+  return [Operation.Withdraw, Operation.Decline, Operation.Agree].filter(op => ops.includes(op))
+}
+
 export function primary(ops: Operation[]): Operation[] {
-  if (ops.includes(Operation.Agree)) return [Operation.Decline, Operation.Agree]
   if (ops.includes(Operation.Confirm)) return ops.includes(Operation.Reject)
     ? [Operation.Reject, Operation.Confirm] : [Operation.Confirm]
   return ops.filter(op => op === Operation.Deliver || op === Operation.Review || op === Operation.Evidence)

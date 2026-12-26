@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TaskDetailView } from '../../entry/src/main/ets/business/api'
 import { upload, maxFileSize } from '../../entry/src/main/ets/business/images'
-import { Operation, checkResponse, disputePause, materials, execute, operations, primary, settlement, stage, timing, warning } from '../../entry/src/main/ets/tasks/workflow'
+import { Operation, canExtend, checkResponse, disputePause, materials, execute, negotiationActions, operations, primary, settlement, stage, timing, warning } from '../../entry/src/main/ets/tasks/workflow'
 import type { Services } from '../../entry/src/main/ets/business/session'
 
 const now = Date.parse('2026-12-26T00:00:00Z')
@@ -25,6 +25,19 @@ test('进入逾期宽限期后仍允许交付，按角色和协商状态区分�
   assert.ok(!actions.includes(Operation.Release) && !actions.includes(Operation.Deliver))
   assert.ok(operations({ ...negotiating, myRole: 'PROVIDER' }, 3, false, now).includes(Operation.Withdraw))
   assert.ok(operations(negotiating, 2, false, now + 3600000).includes(Operation.Release))
+})
+
+test('延期上限按选择器可选的最后一分钟计算，过期后不能选择更早的时间', () => {
+  const latest = '2027-01-24T08:00:00'
+  const owner = { ...task, createdAt: '2026-12-25T08:00:42', deliveryDeadline: '2027-01-24T07:59:59' }
+  assert.equal(canExtend(owner, now), true)
+  assert.equal(canExtend({ ...owner, myRole: 'PROVIDER' }, now), false)
+  assert.equal(canExtend({ ...owner, deliveryDeadline: latest }, now), false)
+  assert.equal(canExtend(owner, Date.parse(latest + '+08:00')), false)
+  assert.equal(checkResponse(owner, Operation.Extend, { ...form, deadline: latest }, now), '')
+  assert.match(checkResponse(owner, Operation.Extend, { ...form, deadline: '2027-01-24T08:01:00' }, now), /30 天/)
+  assert.match(warning({ ...owner, rewardType: 'ONLINE' }, Operation.Release), /冻结积分退还/)
+  assert.doesNotMatch(warning({ ...owner, rewardType: 'FREE' }, Operation.Release), /积分/)
 })
 
 test('验收指向当前凭证，退回两次后不再允许补交', async () => {
@@ -80,7 +93,15 @@ test('取消协商优先显示答复期限，已结算任务按收支方向提�
   ] }
   assert.equal(stage(negotiation, 2, now), '待处理取消申请')
   assert.equal(timing(negotiation, 2, now), '明天 07:00 前答复')
-  assert.deepEqual(primary(operations(negotiation, 2, false, now)), [Operation.Decline, Operation.Agree])
+  const response = operations(negotiation, 2, false, now)
+  assert.deepEqual(negotiationActions(response), [Operation.Decline, Operation.Agree])
+  assert.deepEqual(primary(response), [])
+  const provider = { ...negotiation, myRole: 'PROVIDER' as const }
+  assert.deepEqual(negotiationActions(operations(provider, 3, false, now)), [Operation.Withdraw])
+  const request = { ...provider, negotiations: [{ ...negotiation.negotiations![0], initiatorId: 2 }] }
+  const pendingResponse = operations(request, 3, false, now)
+  assert.deepEqual(negotiationActions(pendingResponse), [Operation.Decline, Operation.Agree])
+  assert.deepEqual(primary(pendingResponse), [Operation.Deliver])
   assert.equal(timing(task, 2, now), '明天 07:00 自动取消')
   const paid: TaskDetailView = { ...task, rewardType: 'ONLINE', rewardAmount: 8, escrowStatus: 'SETTLED' }
   assert.equal(settlement(paid), '已向接单人支付 8 积分')

@@ -166,24 +166,31 @@ export struct TaskDetail {
     }
   }
 
+  private consult(): void {
+    this.showMore = false
+    if (!this.model.task?.id) return
+    const source = taskSource(this.model.task)
+    const focus = this.working() ? 'fulfillment' : 'task'
+    this.app.signedIn(() => this.app.open(Page.Assistant, { source, focus }))
+  }
+
+  private openOptions(): void {
+    if (this.working()) this.model.openOperation()
+    else this.showMore = true
+  }
+
   @Builder
   options() {
     Column() {
       SectionTitle({ title: '任务操作' })
       if (this.model.task?.id) {
-        MenuRow({ title: '咨询助手', icon: $r('sys.symbol.wand_and_stars'), action: () => {
-          this.showMore = false
-          if (!this.model.task?.id) return
-          const source = taskSource(this.model.task)
-          const focus = this.working() ? 'fulfillment' : 'task'
-          this.app.signedIn(() => this.app.open(Page.Assistant, { source, focus }))
-        } })
+        MenuRow({ title: '咨询助手', icon: $r('sys.symbol.wand_and_stars'), action: () => this.consult() })
       }
       MenuRow({ title: '刷新任务', action: () => {
         this.showMore = false
         this.refresh()
       } })
-      if (!this.working() && this.model.task && this.model.task.requesterId !== this.app.userId) {
+      if (this.model.task && this.model.task.requesterId !== this.app.userId) {
         MenuRow({ title: '举报发布人', action: () => {
           this.showMore = false
           this.app.report('USER', this.model.task?.requesterId, this.model.task?.requesterName)
@@ -217,7 +224,8 @@ export struct TaskDetail {
       }.height('100%').align(Alignment.Top).id('task-body-' + this.route.id)
     }.layoutWeight(1).onRefreshing(() => this.refresh())
     if (this.working()) {
-      Fulfillment({ app: this.app, model: this.model, task: this.model.task!, now: this.now })
+      Fulfillment({ app: this.app, model: this.model, task: this.model.task!, now: this.now,
+        consult: () => this.consult(), refresh: () => this.refresh() })
     } else if (this.model.task?.status === 'OPEN' || (this.model.task?.requesterId === this.app.userId &&
       (this.model.task?.status === 'REJECTED' || this.model.task?.status === 'PENDING_REVIEW' ||
         this.model.task?.status === 'CANCELLED'))) {
@@ -229,7 +237,7 @@ export struct TaskDetail {
   build() {
     Column() {
       Header({ title: this.working() ? '履约详情' : '任务详情', app: this.app, label: '更多操作',
-        icon: $r('sys.symbol.ellipsis_circle'), action: () => { this.showMore = true },
+        icon: $r('sys.symbol.ellipsis_circle'), action: () => this.openOptions(),
         busy: this.model.busy || this.model.saving })
       if (this.model.task) {
         this.details()

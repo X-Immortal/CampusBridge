@@ -2,10 +2,11 @@ import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDe
 import { Campus, Page, Route } from '../business/Campus'
 import { category, clock, mode, moment, reward, timestamp } from '../business/format'
 import { PrivatePhoto } from '../ui/Attachments'
-import { Avatar, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
+import { Action, Avatar, HelpTip, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement, Standard } from './Agreement'
 import { TaskModel } from './TaskModel'
-import { DisputeMaterial, disputePause, eventName, outcome, pending, settlement, stage, timing } from './workflow'
+import { DisputeMaterial, disputePause, eventName, negotiationActions, Operation, operations, outcome, pending,
+  settlement, stage, timing } from './workflow'
 
 enum TaskSection { None, Dispute, Agreement, Proofs, History }
 
@@ -108,9 +109,22 @@ export struct TaskProgress {
       SectionTitle({ title: (item.initiatorId === this.app.userId ? '我' : '对方') + '申请取消 · ' + outcome(item.status) })
       Text(item.reason).fontColor(Ink.text).lineHeight(23).fontSize(15)
       if (item.status === 'PENDING') {
-        Text(clock(item.expiresAt) + ' 前答复，等待期间仍须按时交付。').fontColor(Ink.gold).fontSize(14).lineHeight(21)
-      } else if (item.rejectionReason) {
-        Text('拒绝理由 · ' + item.rejectionReason).fontSize(14).fontColor(Ink.muted)
+        Text('等待答复期间，交付期限不变。').fontColor(Ink.gold).fontSize(14).lineHeight(21)
+        Row({ space: 10 }) {
+          ForEach(negotiationActions(operations(this.task, this.app.userId, false, this.now)), (op: Operation) => {
+            Action({ label: op, secondary: true, action: () => this.model.openOperation(op) }).layoutWeight(1)
+          }, (op: Operation) => op)
+        }.width('100%').margin({ top: 6 }).enabled(!this.model.busy && !this.model.saving && !this.model.error)
+      } else {
+        if (item.rejectionReason) {
+          Text('拒绝理由 · ' + item.rejectionReason).fontSize(14).fontColor(Ink.muted)
+        }
+        if (item.expiryReason) {
+          Text(outcome(item.expiryReason)).fontSize(14).fontColor(Ink.muted)
+        }
+        if (item.handledAt) {
+          Text(clock(item.handledAt) + ' 结束').fontSize(13).fontColor(Ink.muted)
+        }
       }
     }.width('100%').alignItems(HorizontalAlign.Start).padding(14).backgroundColor(Ink.soft).borderRadius(14)
       .id('negotiation-' + item.id)
@@ -262,8 +276,11 @@ export struct TaskProgress {
       this.proof(entry, true)
     }, (entry: CompletionSubmissionView) => String(entry.proof?.id))
     Standard({ task: this.task, showDeadline: true })
-    Text(timestamp(this.task.autoConfirmAt) <= this.now ? '已到自动验收时间，等待系统处理。' :
-      clock(this.task.autoConfirmAt) + ' 自动验收').fontColor(Ink.text).fontSize(15)
+    Row() {
+      Text(timestamp(this.task.autoConfirmAt) <= this.now ? '已到自动验收时间，等待系统处理。' :
+        clock(this.task.autoConfirmAt) + ' 自动验收').fontColor(Ink.text).fontSize(15).flexShrink(1)
+      HelpTip({ message: '提交 24 小时后提醒发布人。48 小时内未处理，系统会自动验收。' })
+    }.width('100%')
     if (this.task.myRole === 'REQUESTER' && (this.task.submissions?.length ?? 0) >= 3) {
       Text('已用完两次退回机会。').fontSize(14).fontColor(Ink.gold)
     }
