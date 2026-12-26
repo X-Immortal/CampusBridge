@@ -88,7 +88,8 @@ export struct Action {
   build() {
     Button(this.busy ? '请稍候…' : this.label, { type: ButtonType.Normal })
       .border({ radius: 9, width: this.secondary ? 0.8 : 0, color: Ink.line })
-      .width('100%').height(44).fontSize(15).fontWeight(FontWeight.Medium)
+      .width('100%').constraintSize({ minHeight: 44 }).padding({ left: 7, right: 7, top: 7, bottom: 7 })
+      .labelStyle({ maxLines: 2, minFontSize: '13vp', maxFontSize: 15, font: { weight: FontWeight.Medium } })
       .backgroundColor(this.secondary ? Ink.paper : (this.danger ? Ink.red : Ink.brand))
       .fontColor(this.secondary ? Ink.text : Ink.paper)
       .enabled(!this.busy && !this.disabled).onClick(this.action)
@@ -202,13 +203,15 @@ export struct Sections {
   build() {
     Row() {
       ForEach(this.labels, (label: string, i: number) => {
-        Column({ space: 7 }) {
+        Column({ space: 6 }) {
           Text(label).fontSize(15).fontColor(this.selected === i ? Ink.brand : Ink.muted)
             .fontWeight(this.selected === i ? FontWeight.Bold : FontWeight.Medium)
-            .maxLines(1).minFontSize(12).maxFontSize(15)
+            .maxLines(1).minFontSize('12vp').maxFontSize(15).maxFontScale(1.2)
+            .width('100%').textAlign(TextAlign.Center)
           Row().height(3).width(25).borderRadius(2)
             .backgroundColor(this.selected === i ? Ink.brand : Color.Transparent)
-        }.padding({ top: 11 }).height(44).layoutWeight(1).justifyContent(FlexAlign.End)
+        }.padding({ left: 4, right: 4, top: 6 }).height(44).layoutWeight(Math.max(3, label.length))
+          .justifyContent(FlexAlign.End)
           .onClick(() => this.change(i))
       }, (label: string) => label)
     }.width('100%')

@@ -106,8 +106,8 @@ export struct TaskDetail {
         Text(relative(this.model.task?.createdAt, this.now) + '发布').fontSize(13).fontColor(Ink.muted)
           .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
       }.width('100%')
-      Row({ space: 18 }) {
-        Text(mode(this.model.task?.matchingMode)).fontSize(14).fontColor(Ink.secondary)
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+        Text(mode(this.model.task?.matchingMode)).fontSize(14).fontColor(Ink.secondary).margin({ right: 18 })
         Text(moment(this.model.task?.deadline, this.now) + ' 停止招募').fontSize(14).fontColor(Ink.secondary)
       }.width('100%')
       if (this.model.task?.rewardDescription) {

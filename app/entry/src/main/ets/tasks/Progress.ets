@@ -70,10 +70,10 @@ export struct TaskProgress {
         }.width('100%')
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
     }.width('100%').alignItems(VerticalAlign.Top)
-    Row({ space: 11 }) {
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
       Text(stage(this.task, this.app.userId, this.now)).fontSize(15).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
+        .margin({ right: 12 })
       Text(timing(this.task, this.app.userId, this.now)).fontSize(14).fontColor(Ink.secondary)
-        .layoutWeight(1).textAlign(TextAlign.End)
     }.width('100%')
   }
 

@@ -115,7 +115,7 @@ export struct TaskBoard {
             action: () => this.switchTo(Board.Applications) })
         }
       }
-      Row({ space: 9 }) {
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
         if (this.board !== Board.Drafts) {
           Select(options(statusLabels(this.board))).value(statusLabels(this.board)[this.stateIndex])
             .selected(this.stateIndex).font({ size: 14 }).fontColor(Ink.text)
@@ -125,7 +125,6 @@ export struct TaskBoard {
         Select(options(sortLabels(this.board))).value(sortLabels(this.board)[this.sort]).selected(this.sort)
           .font({ size: 14 }).fontColor(Ink.text).backgroundColor(Ink.paper).selectedOptionFontColor(Ink.brand)
           .onSelect((value: number) => { this.sort = value; this.filter() })
-        Blank()
         Text(this.rows.total + ' 条').fontColor(Ink.muted).fontSize(13)
       }.width('100%')
     }.padding({ left: 16, right: 16, top: 13, bottom: 4 }).alignItems(HorizontalAlign.Start).width('100%')
@@ -179,15 +178,16 @@ export struct TaskBoard {
           Text(row.note).fontSize(14).fontColor(row.note.startsWith('上次') || row.note.startsWith('已过') ?
             Ink.gold : Ink.secondary).lineHeight(21).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
         }
-        Row({ space: 6 }) {
-          SymbolGlyph(row.status === '已完成' ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.clock'))
-            .fontSize(14).fontColor([this.board === Board.Pending ? Ink.brand :
-              row.status === '已完成' ? Ink.green : Ink.muted])
-          Text(row.status).fontWeight(FontWeight.Medium).fontColor(this.board === Board.Pending ? Ink.brand :
-            row.status === '已完成' ? Ink.green : Ink.secondary).fontSize(14)
-          Text(row.time).fontColor(row.due ? Ink.gold : Ink.muted).fontSize(13)
-            .layoutWeight(1).textAlign(TextAlign.End)
-        }.width('100%').margin({ top: 8 })
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+          Row({ space: 6 }) {
+            SymbolGlyph(row.status === '已完成' ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.clock'))
+              .fontSize(14).fontColor([this.board === Board.Pending ? Ink.brand :
+                row.status === '已完成' ? Ink.green : Ink.muted])
+            Text(row.status).fontWeight(FontWeight.Medium).fontColor(this.board === Board.Pending ? Ink.brand :
+              row.status === '已完成' ? Ink.green : Ink.secondary).fontSize(14)
+          }.margin({ right: 10, top: 5 })
+          Text(row.time).fontColor(row.due ? Ink.gold : Ink.muted).fontSize(13).margin({ top: 5 })
+        }.width('100%').margin({ top: 3 })
       }
     }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 15, bottom: 16, left: 17, right: 17 })
       .backgroundColor(this.app.split && this.app.selection?.id === row.id ? Ink.soft : Ink.paper)

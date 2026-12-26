@@ -29,15 +29,15 @@ export struct Balance {
       Column({ space: 5 }) {
         Text('可用积分').fontSize(13).fontColor(Ink.muted)
         Text(String(this.points.balance ?? 0)).fontSize(25).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
-          .maxLines(1).minFontSize(14).maxFontSize(25)
+          .maxLines(1).minFontSize('12vp').maxFontSize(25)
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Column({ space: 5 }) {
         Text('冻结积分').fontSize(13).fontColor(Ink.muted)
         Text(String(this.points.frozenBalance ?? 0)).fontSize(25).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-          .maxLines(1).minFontSize(14).maxFontSize(25)
+          .maxLines(1).minFontSize('12vp').maxFontSize(25)
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       Button(this.points.checkedInToday ? '已签到' : this.compact ? '签到 +5' : '每日签到 +5', { type: ButtonType.Normal })
-        .fontSize(14).borderRadius(9).height(40)
+        .fontSize(14).maxFontScale(1.25).borderRadius(9).height(40).padding({ left: 10, right: 10 })
         .backgroundColor(this.points.checkedInToday ? Ink.paper : Ink.brand)
         .fontColor(this.points.checkedInToday ? Ink.brand : Ink.paper).opacity(1)
         .enabled(!this.busy && !this.points.checkedInToday).onClick(() => this.checkIn())

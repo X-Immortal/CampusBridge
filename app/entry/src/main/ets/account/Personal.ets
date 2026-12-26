@@ -67,12 +67,13 @@ export struct Personal {
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       SymbolGlyph($r('sys.symbol.chevron_right')).fontColor([Ink.muted]).fontSize(16)
     }.width('100%').padding({ top: 7, bottom: 12 }).onClick(() => this.app.open(Page.Profile, { id: this.app.userId }))
-    Row({ space: 24 }) {
-      Text((this.me?.followingCount ?? '—') + ' 关注').fontColor(Ink.text).fontSize(15).height(44)
-        .onClick(() => this.app.open(Page.Relations, { id: this.app.userId, index: 0 }))
-      Text((this.me?.followerCount ?? '—') + ' 粉丝').fontColor(Ink.text).fontSize(15).height(44)
-        .onClick(() => this.app.open(Page.Relations, { id: this.app.userId, index: 1 }))
-      Blank()
+    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+      Row({ space: 16 }) {
+        Text((this.me?.followingCount ?? '—') + ' 关注').fontColor(Ink.text).fontSize(15).height(44)
+          .onClick(() => this.app.open(Page.Relations, { id: this.app.userId, index: 0 }))
+        Text((this.me?.followerCount ?? '—') + ' 粉丝').fontColor(Ink.text).fontSize(15).height(44)
+          .onClick(() => this.app.open(Page.Relations, { id: this.app.userId, index: 1 }))
+      }.margin({ right: 12 })
       Text(this.app.profile?.verified ? '已通过校园实名' : '去校园实名').fontSize(14).height(44)
         .fontColor(this.app.profile?.verified ? Ink.green : Ink.brand).onClick(() => this.app.open(Page.Verification))
     }.width('100%')
@@ -83,7 +84,7 @@ export struct Personal {
       Text(this.failure + '，点击重试').fontColor(Ink.red).fontSize(14).height(40).onClick(() => this.load())
     }
     MenuRow({ title: '积分明细', icon: $r('sys.symbol.list_square'),
-      detail: this.points ? '近 7 天已签到 ' + (this.points.recentCheckInDates?.length ?? 0) + ' 天' : '',
+      detail: this.points ? '近7天签到' + (this.points.recentCheckInDates?.length ?? 0) + '天' : '',
       action: () => this.app.open(Page.Points) })
     Divider().color(Ink.line)
     MenuRow({ title: '我的帖子', icon: $r('sys.symbol.doc_text'), action: () => this.app.open(Page.Posts) })

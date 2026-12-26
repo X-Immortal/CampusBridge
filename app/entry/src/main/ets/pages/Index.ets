@@ -172,11 +172,11 @@ struct Index {
     Column({ space: 4 }) {
       Stack({ alignContent: Alignment.TopEnd }) {
         SymbolGlyph(icons[index]).fontColor([this.app.tab === index ? Ink.brand : Ink.muted])
-          .fontSize(23).fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
+          .fontSize('23vp').fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
         if (index === 2 && this.app.userId && this.space.unread.size) {
           Circle().width(8).height(8).fill(Ink.red).translate({ x: 5, y: -2 })
         } else if (this.badge(index) > 0) {
-          Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).fontColor(Ink.paper)
+          Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).maxFontScale(1.15).fontColor(Ink.paper)
             .backgroundColor(Ink.red).padding({ left: 4, right: 4 }).height(16).borderRadius(8)
             .translate({ x: 10, y: -5 })
         }

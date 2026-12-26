@@ -76,8 +76,9 @@ export struct Points {
           ForEach(calendar(this.account.recentCheckInDates), (day: CheckInDay) => {
             Column({ space: 7 }) {
               Text(day.date.slice(5).replace('-', '/')).fontSize(12).fontColor(Ink.muted)
+                .maxLines(1).minFontSize('10vp').maxFontSize(12).width('84%').textAlign(TextAlign.Center)
               if (day.checked) {
-                SymbolGlyph($r('sys.symbol.checkmark_circle_fill')).fontSize(19).fontColor([Ink.brand])
+                SymbolGlyph($r('sys.symbol.checkmark_circle_fill')).fontSize('19vp').fontColor([Ink.brand])
                   .accessibilityText('已签到')
               } else {
                 Text('—').fontSize(15).fontColor(Ink.muted).height(19).accessibilityText('未签到')
@@ -107,7 +108,7 @@ export struct Points {
       Column({ space: 7 }) {
         Text(entry.amount).fontSize(15).fontColor(entry.income ? Ink.green : Ink.text)
           .fontWeight(FontWeight.Medium).lineHeight(22).textAlign(TextAlign.End)
-          .maxLines(1).minFontSize(12).maxFontSize(15)
+          .maxLines(2).minFontSize('13vp').maxFontSize(15)
         if (entry.after) {
           Text(entry.after).fontSize(13).fontColor(Ink.muted).textAlign(TextAlign.End)
         }
