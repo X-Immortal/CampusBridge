@@ -59,14 +59,63 @@ export function catalogItem(value: unknown): Fields | undefined {
     return { id: item.id, component: 'Text', text: item.text }
   }
   if (!basics.has(type)) return
+  if (type === 'CheckBox' || type === 'Slider' || type === 'DateTimeInput') {
+    const path = fields(item.value).path
+    if (typeof path === 'string' && /^\/(?:[^~]|~[01])+$/.test(path)) {
+      return { ...item, component: 'CampusField', control: type, bindingPath: path,
+        styles: { 'min-height': type === 'Slider' ? '130vp' : '96vp' } }
+    }
+  }
   if (type !== 'Button') return item
+  const button = { ...item, styles: { height: '84vp', 'border-radius': '18vp', 'background-color': '#F5EDF8',
+    'justify-content': 'center', 'align-items': 'center', 'margin-top': '16vp' } }
   const action = fields(item.action)
-  if (action.event) return item
+  if (action.event) return button
   const local = fields(action.functionCall)
-  if (local.call === 'toggle') return item
+  if (local.call === 'toggle') return button
   const args = fields(local.args)
   if (local.call !== 'navigateNative' || !nativePages.has(text(args.page))) return
-  return { ...item, action: { event: { name: 'navigateNative', context: args } } }
+  return { ...button, action: { event: { name: 'navigateNative', context: args } } }
+}
+
+export type FieldValue = string | boolean | number
+
+export interface Control {
+  type: string
+  path: string
+  label: string
+  checked: boolean
+  amount: number
+  min: number
+  max: number
+  step: number
+  date: boolean
+  time: boolean
+  value: string
+}
+
+function numeric(value: unknown, fallback: number): number {
+  return (typeof value === 'number' || text(value)) && Number.isFinite(Number(value)) ? Number(value) : fallback
+}
+
+export function controlState(raw: object): Control {
+  const data = fields(raw)
+  const min = numeric(data.min, 0)
+  const max = Math.max(numeric(data.max, 100), min + 1)
+  const step = numeric(data.step, 1)
+  return {
+    type: text(data.control), path: text(data.bindingPath), label: text(data.label),
+    checked: data.value === true || data.value === 'true',
+    amount: Math.min(max, Math.max(min, numeric(data.value, min))), min, max,
+    step: step > 0 && step <= max - min ? step : 1,
+    date: data.enableDate !== false && data.enableDate !== 'false',
+    time: data.enableTime !== false && data.enableTime !== 'false',
+    value: text(data.value)
+  }
+}
+
+export function fieldUpdate(surfaceId: string, path: string, value: FieldValue): string {
+  return JSON.stringify({ version: 'v0.9', updateDataModel: { surfaceId, path, value } })
 }
 
 export interface TaskBrief {

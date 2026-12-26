@@ -9,7 +9,7 @@ import { Conversation } from '../agent/conversation'
 import { latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
 import { Projection, readAction } from '../agent/projection'
-import { nativeTarget } from '../agent/cards'
+import { fieldUpdate, FieldValue, nativeTarget } from '../agent/cards'
 import { sample } from '../agent/sample'
 import { Campus, Page } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
@@ -98,7 +98,10 @@ export class ChatModel implements Projection {
       this.review = new ReviewSession(app, source, () => this.threadId, () => this.refresh(),
         (value: Proposal, approve: boolean) => this.decide(value, approve))
     }
-    attachCards(manager.getInstanceId(), app, this.review, (event: string) => this.action(event))
+    attachCards(manager.getInstanceId(), app, this.review, (event: string) => this.action(event),
+      (id: string, path: string, value: FieldValue) => {
+        if (this.valid() && this.byId.has(id)) this.render([fieldUpdate(id, path, value)])
+      })
     const listener: ISurfaceManagerListener = {
       onCreateSurface: (surface: Surface) => {
         surface.animationEnabled = false

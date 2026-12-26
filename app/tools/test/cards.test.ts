@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardData, cardEvent, catalogItem, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
+import { cardData, cardEvent, catalogItem, controlState, fieldUpdate, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
 import { readAction } from '../../entry/src/main/ets/agent/projection'
 
 test('草稿卡只读取编号与引用版本，字段及缺项由当前草稿决定', () => {
@@ -43,4 +43,20 @@ test('跳转限定本机业务页面与合法编号，不透传其他命令或�
   assert.equal(button('runScript'), undefined)
   assert.equal(catalogItem({ component: 'Web' }), undefined)
   assert.equal(catalogItem({ component: 'RichText' }), undefined)
+})
+
+test('原生表单控件只写入当前卡片绑定的字段，保留布尔值、数值和时间类型', () => {
+  for (const [type, value] of [['CheckBox', false], ['Slider', 8], ['DateTimeInput', '2026-12-27T18:00:00']] as const) {
+    const input = catalogItem({ id: 'main', component: type, value: { path: '/data/pick' } })
+    assert.equal(input?.component, 'CampusField')
+    assert.equal(input?.control, type)
+    const field = controlState({ ...input, value })
+    const patch = JSON.parse(fieldUpdate('r1', field.path, value))
+    assert.deepEqual(patch, { version: 'v0.9', updateDataModel: { surfaceId: 'r1', path: '/data/pick', value } })
+  }
+  assert.equal(controlState({ value: 'false' }).checked, false)
+  assert.equal(controlState({ value: true }).checked, true)
+  assert.equal(controlState({ value: '0', min: '0', max: 5 }).amount, 0)
+  assert.equal(controlState({ min: 1, max: 5, value: '8' }).amount, 5)
+  assert.equal(catalogItem({ component: 'CampusField', bindingPath: '/other' }), undefined)
 })

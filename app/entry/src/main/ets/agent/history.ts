@@ -1,3 +1,4 @@
+import { clock } from '../business/format'
 import type { ThreadDetail } from './assistantApi'
 import type { Thread } from './projection'
 
@@ -49,7 +50,8 @@ export function activityText(name: string): string {
 const labels: Record<string, string> = {
   campus: '校区', location: '地点', deliveryLocation: '送达地点', deadline: '截止时间',
   deliveryDeadline: '交付期限', reward: '报酬', rewardAmount: '报酬', title: '标题',
-  description: '任务描述', requirement: '验收要求', note: '补充说明', category: '任务类型'
+  description: '任务说明', requirement: '验收要求', completionStandard: '验收要求', note: '补充说明', category: '任务类型',
+  requiresProof: '建议交付时附图', rewardType: '报酬方式', rewardDescription: '报酬说明', matchingMode: '接单方式'
 }
 
 export function formAnswer(value: unknown): string {
@@ -59,6 +61,8 @@ export function formAnswer(value: unknown): string {
   if (Array.isArray(value)) return value.map(formAnswer).join('、')
   return Object.entries(value).map(([key, field]) => {
     const text = formAnswer(field)
-    return labels[key] ? labels[key] + ' · ' + text : text
-  }).join('\n') || '已提交表单'
+    if (!text) return ''
+    const shown = (key === 'deliveryDeadline' || key === 'deadline') && /^\d{4}-\d{2}-\d{2}T/.test(text) ? clock(text) : text
+    return labels[key] ? labels[key] + ' · ' + shown : shown
+  }).filter(Boolean).join('\n') || '已提交表单'
 }

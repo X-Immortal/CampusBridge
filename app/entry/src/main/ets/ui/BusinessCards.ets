@@ -4,7 +4,8 @@ import { matches } from '../agent/approval'
 import { ReviewPanel } from '../agent/ReviewPanel'
 import { ReviewSession } from '../agent/ReviewSession'
 import { DraftCard } from '../agent/DraftCard'
-import { CardData, cardData, cardEvent, customCards, TaskBrief, taskBrief } from '../agent/cards'
+import { AssistantField } from './AssistantField'
+import { CardData, cardData, cardEvent, Control, controlState, customCards, FieldValue, TaskBrief, taskBrief } from '../agent/cards'
 import { TaskCandidateView, TaskDetailView, UserHomepageView } from '../business/api'
 import { Campus, issue, Page } from '../business/Campus'
 import { clock } from '../business/format'
@@ -13,7 +14,10 @@ import { CandidateIdentity } from '../tasks/Recruitment'
 import { stage, timing } from '../tasks/workflow'
 import { Avatar, Ink, SectionTitle } from './Common'
 
+type UpdateField = (id: string, path: string, value: FieldValue) => void
+
 interface Host {
+  update: UpdateField
   app?: Campus
   review?: ReviewSession
   action: (event: string) => void
@@ -23,6 +27,7 @@ const hosts: Map<number, Host> = new Map()
 
 @ObservedV2
 class Binding {
+  @Trace field?: Control
   @Trace data: CardData = { tasks: [], hasMore: false, applicationIds: [] }
   readonly host?: Host
   readonly type: string
@@ -218,7 +223,11 @@ struct CardContent {
   @Require @Param binding: Binding
 
   build() {
-    if (this.binding.host?.app) {
+    if (this.binding.field) {
+      AssistantField({ field: this.binding.field, update: (value: FieldValue) => {
+        if (this.binding.field?.path) this.binding.host?.update(this.binding.surface, this.binding.field.path, value)
+      } })
+    } else if (this.binding.host?.app) {
       BusinessCard({ app: this.binding.host.app, binding: this.binding })
     } else {
       Column({ space: 6 }) {
@@ -235,20 +244,40 @@ function buildCard(view: CustomView) {
   Scroll() {
     CardContent({ binding: (view as CardNode).binding })
       .onAreaChange((_oldArea, area) => {
-        (view as CardNode).reportContentHeight(Number(area.height), Number(area.width))
+        (view as CardNode).measure(Number(area.height), Number(area.width))
       })
   }.width('100%').scrollBar(BarState.Off).enableScrollInteraction(false)
+    .onSizeChange((_old, next) => {
+      if (Number(next.height) === 0) (view as CardNode).remeasure()
+    })
 }
 
 class CardNode extends A2UIComponent {
   readonly binding: Binding
+  private width: number = 0
+  private height: number = 0
 
   constructor(surface: string, id: string, type: string, ptr: bigint, instance: number) {
     super(surface, id, type, ptr, wrapBuilder<[CustomView]>(buildCard), instance)
     this.binding = new Binding(instance, surface, id, type)
   }
 
+  measure(height: number, width: number): void {
+    this.width = width
+    this.height = height
+    this.remeasure()
+  }
+
+  // 更新绑定值时引擎会重置外层尺寸，正文未换行时不会再触发 onAreaChange。
+  remeasure(): void {
+    if (this.width && this.height) this.reportContentHeight(this.height, this.width)
+  }
+
   protected onUpdateProperties(properties: A2UIComponentProps): void {
+    if (this.binding.type === 'CampusField') {
+      this.binding.field = controlState(properties)
+      return
+    }
     const data = cardData(this.binding.type, properties)
     if (JSON.stringify(data) !== JSON.stringify(this.binding.data)) this.binding.data = data
   }
@@ -257,11 +286,12 @@ class CardNode extends A2UIComponent {
 let registered: boolean = false
 
 export function attachCards(instance: number, app: Campus | undefined, review: ReviewSession | undefined,
-  action: (event: string) => void): void {
-  hosts.set(instance, { app, review, action })
+  action: (event: string) => void, update: UpdateField): void {
+  hosts.set(instance, { app, review, action, update })
   if (registered) return
   registered = true
-  customCards.forEach((name: string) => {
+  AGenUI.registerDeepParseProperty('Button', 'action')
+  customCards.concat('CampusField').forEach((name: string) => {
     AGenUI.registerComponent(name, (surface: string, id: string, type: string, ptr: bigint, instance: number) =>
       new CardNode(surface, id, type, ptr, instance))
   })

@@ -81,6 +81,8 @@ test('刷新最新页保留向前翻阅的位置，移除已答复的问题，�
   assert.equal(newer.pendingInterrupt, null)
   assert.deepEqual(latestHistory(newer, thread('5', '6')), thread('5', '6'))
   assert.throws(() => olderHistory(newer, { ...older, threadId: 'another' }))
+  assert.equal(formAnswer({ requiresProof: false, deliveryDeadline: '2026-12-27T20:30:00', description: '' }),
+    '建议交付时附图 · 否\n交付期限 · 2026-12-27 20:30')
   assert.equal(formAnswer({ campus: '仙林', deliveryLocation: '图书馆' }), '校区 · 仙林\n送达地点 · 图书馆')
 })
 
