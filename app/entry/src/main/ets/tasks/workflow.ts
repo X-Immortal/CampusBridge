@@ -1,4 +1,4 @@
-import type { NegotiationView, TaskDetailView } from '../business/api'
+import type { DisputeView, NegotiationView, TaskDetailView } from '../business/api'
 import { clock, localTime, moment, taskState, timestamp } from '../business/format'
 import type { UploadFile } from '../business/multipart'
 import type { Services } from '../business/session'
@@ -58,6 +58,39 @@ export function withFiles(op: Operation): boolean {
   return op === Operation.Deliver || op === Operation.Evidence || op === Operation.Dispute
 }
 
+export interface DisputeMaterial {
+  user?: number
+  time?: string
+  note?: string
+  files: number[]
+}
+
+export function materials(detail: DisputeView): DisputeMaterial[] {
+  const result: DisputeMaterial[] = []
+  for (const event of detail.history ?? []) {
+    if (event.eventType === 'DISPUTE_EVIDENCE_ADDED' && event.note) {
+      result.push({ user: event.operatorId, time: event.createdAt, note: event.note, files: [] })
+    }
+  }
+  // 同一次补证的图片与进度记录共用提交人、提交时间和说明。
+  for (const image of detail.images ?? []) {
+    if (!image.file?.id) continue
+    const note = image.note || undefined
+    const submission = result.find(item => item.user === image.uploaderId &&
+      item.time === image.createdAt && item.note === note)
+    if (submission) submission.files.push(image.file.id)
+    else result.push({ user: image.uploaderId, time: image.createdAt, note, files: [image.file.id] })
+  }
+  return result.sort((a, b) => timestamp(b.time) - timestamp(a.time))
+}
+
+export function disputePause(task: TaskDetailView): string {
+  const latest = task.submissions?.[0]?.proof
+  const reviewing = task.status === 'PENDING_CONFIRMATION' || (task.status === 'DISPUTED' && latest && !latest.rejectedAt)
+  const paused = reviewing ? '自动验收' : '自动取消'
+  return '处理期间暂停' + paused + (task.rewardType === 'ONLINE' ? '和积分结算。' : '。')
+}
+
 export function warning(task: TaskDetailView, op: Operation, now = Date.now()): string {
   const paid = task.rewardType === 'ONLINE'
   switch (op) {
@@ -73,7 +106,8 @@ export function warning(task: TaskDetailView, op: Operation, now = Date.now()): 
     case Operation.Agree: return '请确认已完成物品交接。任务将取消，' + (paid ? '冻结积分将退还给发布人，' : '') + '双方不能互评。'
     case Operation.Decline: return '拒绝后任务按原约定继续。'
     case Operation.Withdraw: return '撤回后任务按原约定继续。'
-    case Operation.Dispute: return '处理期间暂停自动取消、自动验收和积分结算。每项任务只能申请一次平台介入。'
+    case Operation.Dispute: return (pending(task, now) ? '提交后，当前的取消申请将失效。' : '') +
+      disputePause(task) + '每项任务只能申请一次平台介入。'
     case Operation.Evidence: return '补充材料会提交给平台和任务对方。可填写说明或附图。'
     case Operation.Review: return '评价提交后会公开展示，无法修改或删除。1～2 星请填写具体原因。'
   }
@@ -158,8 +192,8 @@ const outcomes: Record<string, string> = {
   FROZEN: '积分已冻结', SETTLED: '积分已结算', REFUNDED: '积分已退回', REQUESTER_CANCELLED: '发布人取消招募',
   REVIEW_WITHDRAWN: '撤回待审任务', RECRUITMENT_TIMEOUT: '招募超时', DELIVERY_TIMEOUT: '交付超时',
   MUTUAL_RELEASE: '双方同意取消', NO_FAULT_RELEASE: '平台判定双方无过错', BREACH_REFUND: '违约退款',
-  REPORT: '举报处理', FAVOR_PROVIDER: '支持接单人', PROVIDER_BREACH: '接单人违约',
-  REQUESTER_BREACH_SETTLED: '发布人违约，结算报酬', REQUESTER_BREACH_REFUNDED: '发布人违约，退还报酬',
+  REPORT: '举报处理', FAVOR_PROVIDER: '接单人已完成任务', PROVIDER_BREACH: '接单人违约，任务已取消',
+  REQUESTER_BREACH_SETTLED: '发布人违约，接单人已完成任务', REQUESTER_BREACH_REFUNDED: '发布人违约，任务已取消',
   PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', EXPIRED: '已失效', WITHDRAWN: '已撤回'
 }
 

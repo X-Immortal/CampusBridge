@@ -1,13 +1,13 @@
-import { CompletionSubmissionView, Evidence, FileView, NegotiationView, ReviewView, TaskDetailView, TaskHistoryView } from '../business/api'
+import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDetailView, TaskHistoryView } from '../business/api'
 import { Campus, Page, Route } from '../business/Campus'
 import { category, clock, mode, moment, reward, timestamp } from '../business/format'
 import { PrivatePhoto } from '../ui/Attachments'
 import { Avatar, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement, Standard } from './Agreement'
 import { TaskModel } from './TaskModel'
-import { eventName, outcome, pending, settlement, stage, timing } from './workflow'
+import { DisputeMaterial, disputePause, eventName, outcome, pending, settlement, stage, timing } from './workflow'
 
-enum TaskSection { None, Agreement, Proofs, History }
+enum TaskSection { None, Dispute, Agreement, Proofs, History }
 
 @ComponentV2
 export struct TaskProgress {
@@ -25,6 +25,8 @@ export struct TaskProgress {
     } else if (this.route.negotiationId && this.task.negotiations?.some((n: NegotiationView) =>
       n.id === this.route.negotiationId && n.status !== 'PENDING')) {
       this.panel = TaskSection.History
+    } else if (this.route.focus === 'dispute' && this.task.dispute?.ruling) {
+      this.panel = TaskSection.Dispute
     }
   }
 
@@ -114,29 +116,56 @@ export struct TaskProgress {
       .id('negotiation-' + item.id)
   }
 
+  private author(user?: number): string {
+    if (user && user === this.task.requesterId) return this.task.requesterName || '发布人'
+    if (user && user === this.task.providerId) return this.task.providerName || '接单人'
+    return '参与者'
+  }
+
+  @Builder
+  materials() {
+    Row({ space: 8 }) {
+      Text('问题描述').fontWeight(FontWeight.Bold).fontSize(15).fontColor(Ink.text)
+      Text(this.author(this.task.dispute?.initiatorId) + ' · ' + clock(this.task.dispute?.createdAt))
+        .fontSize(13).fontColor(Ink.muted).textAlign(TextAlign.End).layoutWeight(1)
+    }.width('100%')
+    Text(this.task.dispute?.reason).fontSize(15).lineHeight(23).fontColor(Ink.text).copyOption(CopyOptions.LocalDevice)
+    Standard({ task: this.task, showDeadline: true })
+    if (this.model.evidence.length) {
+      SectionTitle({ title: '双方材料' })
+      ForEach(this.model.evidence, (item: DisputeMaterial) => {
+        Column({ space: 6 }) {
+          Text(this.author(item.user) + ' · ' + clock(item.time)).fontSize(14).fontColor(Ink.secondary)
+          if (item.note) {
+            Text(item.note).fontSize(15).lineHeight(23).fontColor(Ink.text).copyOption(CopyOptions.LocalDevice)
+          }
+          if (item.files.length) {
+            Flex({ wrap: FlexWrap.Wrap }) {
+              ForEach(item.files, (file: number) => {
+                PrivatePhoto({ app: this.app, read: async (): Promise<ArrayBuffer> =>
+                  (await this.app.api.disputes.image(this.task.dispute!.id!, file)).data })
+                  .margin({ right: 7, bottom: 7 })
+              }, (file: number) => String(file))
+            }.width('100%')
+          }
+        }.alignItems(HorizontalAlign.Start).width('100%')
+      }, (item: DisputeMaterial, i: number) => JSON.stringify(item) + ':' + i)
+    }
+  }
+
   @Builder
   dispute() {
-    Paragraph({ title: this.task.dispute?.status === 'OPEN' ? '平台处理中' : '平台处理结果',
-      body: this.task.dispute?.reason })
     if (this.task.dispute?.ruling) {
-      InfoRow({ label: '处理结果', value: outcome(this.task.dispute?.ruling) })
-      Paragraph({ title: '处理说明', body: this.task.dispute?.rulingNote })
+      SectionTitle({ title: outcome(this.task.dispute.ruling) })
+      if (this.task.dispute.rulingNote) {
+        Text(this.task.dispute.rulingNote).fontSize(15).lineHeight(23).fontColor(Ink.text)
+      }
+      Text(clock(this.task.dispute.handledAt) + ' 平台已处理，' +
+        (this.task.status === 'COMPLETED' ? '双方可以互评。' : '双方不能互评。')).fontSize(14).fontColor(Ink.muted)
     } else {
-      Text('处理期间暂停自动取消、自动验收和结算。').fontSize(14).fontColor(Ink.muted)
+      Text(disputePause(this.task) + '平台作出决定前，双方都可以补充材料。').fontSize(14).lineHeight(22).fontColor(Ink.muted)
+      this.materials()
     }
-    ForEach(this.model.evidence, (item: Evidence) => {
-      Column({ space: 8 }) {
-        Text((item.uploaderId === this.app.userId ? '我' : '对方') + ' · ' + clock(item.createdAt))
-          .fontSize(13).fontColor(Ink.muted)
-        if (item.note) {
-          Text(item.note).fontSize(15).fontColor(Ink.text)
-        }
-        if (item.file?.id) {
-          PrivatePhoto({ app: this.app, read: async (): Promise<ArrayBuffer> =>
-            (await this.app.api.disputes.image(this.task.dispute!.id!, item.file!.id!)).data })
-        }
-      }.alignItems(HorizontalAlign.Start).width('100%')
-    }, (item: Evidence, i: number) => item.createdAt + ':' + i)
   }
 
   @Builder
@@ -172,6 +201,14 @@ export struct TaskProgress {
   details() {
     Column({ space: 3 }) {
       Divider().color(Ink.line)
+      if (this.task.dispute?.ruling) {
+        this.toggle('问题描述与双方材料', TaskSection.Dispute)
+        if (this.panel === TaskSection.Dispute) {
+          Column({ space: 12 }) {
+            this.materials()
+          }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 8, bottom: 14 })
+        }
+      }
       if (!this.active()) {
         this.toggle('原任务约定', TaskSection.Agreement)
         if (this.panel === TaskSection.Agreement) {
@@ -257,7 +294,7 @@ export struct TaskProgress {
   build() {
     Column({ space: 16 }) {
       this.collaboration()
-      if (this.task.cancellationReason) {
+      if (this.task.cancellationReason && !this.task.dispute?.ruling) {
         InfoRow({ label: '取消原因', value: outcome(this.task.cancellationReason) })
       }
       if (settlement(this.task)) {

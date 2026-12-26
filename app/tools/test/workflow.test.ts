@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TaskDetailView } from '../../entry/src/main/ets/business/api'
 import { upload, maxFileSize } from '../../entry/src/main/ets/business/images'
-import { Operation, checkResponse, execute, operations, primary, settlement, stage, timing, warning } from '../../entry/src/main/ets/tasks/workflow'
+import { Operation, checkResponse, disputePause, materials, execute, operations, primary, settlement, stage, timing, warning } from '../../entry/src/main/ets/tasks/workflow'
 import type { Services } from '../../entry/src/main/ets/business/session'
 
 const now = Date.parse('2026-12-26T00:00:00Z')
@@ -87,4 +87,35 @@ test('取消协商优先显示答复期限，已结算任务按收支方向提�
   assert.equal(settlement({ ...paid, myRole: 'PROVIDER' }), '已收到 8 积分')
   assert.equal(settlement({ ...paid, escrowStatus: 'REFUNDED' }), '8 积分已退回你的账户')
   assert.equal(settlement({ ...paid, myRole: undefined }), '')
+})
+
+test('按提交人、时间与说明归并争议材料，分别保留纯文字、同批配图与申请附图', () => {
+  const early = '2026-12-26T07:05:00'
+  const late = '2026-12-26T07:06:00'
+  const items = materials({
+    latestEvidenceId: 9,
+    history: [
+      { toStatus: 'DISPUTED', eventType: 'DISPUTE_OPENED', operatorId: 2, createdAt: early, note: '说明问题' },
+      { toStatus: 'DISPUTED', eventType: 'DISPUTE_EVIDENCE_ADDED', operatorId: 3, createdAt: late, note: '补充说明' },
+      { toStatus: 'DISPUTED', eventType: 'DISPUTE_EVIDENCE_ADDED', operatorId: 2, createdAt: late, note: '补充说明' }
+    ],
+    images: [
+      { uploaderId: 2, createdAt: early, file: { id: 100 } },
+      { uploaderId: 2, createdAt: late, file: { id: 101 }, note: '补充说明' },
+      { uploaderId: 2, createdAt: late, file: { id: 102 }, note: '补充说明' }
+    ]
+  })
+  assert.equal(items.length, 3)
+  assert.deepEqual(items.map(item => [item.user, item.note, item.files]), [
+    [3, '补充说明', []], [2, '补充说明', [101, 102]], [2, undefined, [100]]
+  ])
+})
+
+test('申请介入按当前阶段说明暂停项、待答复的取消申请和积分', () => {
+  assert.match(warning({ ...task, negotiations: [{ status: 'PENDING', expiresAt: task.cancellationAt }] },
+    Operation.Dispute, now), /取消申请将失效。处理期间暂停自动取消。/)
+  assert.equal(disputePause({ ...task, status: 'PENDING_CONFIRMATION', rewardType: 'ONLINE' }), '处理期间暂停自动验收和积分结算。')
+  assert.equal(disputePause({ ...task, status: 'DISPUTED', submissions: [{ proof: { id: 54 } }] }), '处理期间暂停自动验收。')
+  assert.equal(disputePause({ ...task, status: 'DISPUTED', submissions: [{ proof: { rejectedAt: '2026-12-26T07:04:00' } }] }),
+    '处理期间暂停自动取消。')
 })
