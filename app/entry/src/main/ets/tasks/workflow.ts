@@ -203,15 +203,6 @@ export async function execute(api: Services, task: TaskDetailView, op: Operation
   }
 }
 
-const events: Record<string, string> = {
-  CREATED: '发布任务', EDITED: '修改约定', APPROVED: '审核通过', REJECTED: '审核驳回', CANCELLED: '任务取消',
-  EXTENDED: '延长交付期限', DIRECT_ACCEPTED: '直接接单', APPLICATION_ACCEPTED: '确认接单人',
-  PROOF_SUBMITTED: '提交完成说明', COMPLETION_REJECTED: '退回补交', COMPLETION_CONFIRMED: '确认验收',
-  CONFIRMATION_TIMEOUT_COMPLETED: '系统自动验收', NEGOTIATION_REQUESTED: '申请取消任务',
-  NEGOTIATION_ACCEPTED: '同意取消任务', NEGOTIATION_REJECTED: '拒绝取消任务', NEGOTIATION_WITHDRAWN: '撤回取消申请',
-  NEGOTIATION_EXPIRED: '取消申请已失效', DISPUTE_OPENED: '申请平台介入', DISPUTE_EVIDENCE_ADDED: '补充材料',
-  DISPUTE_RESOLVED: '平台已处理'
-}
 const outcomes: Record<string, string> = {
   FROZEN: '积分已冻结', SETTLED: '积分已结算', REFUNDED: '积分已退回', REQUESTER_CANCELLED: '发布人取消招募',
   REVIEW_WITHDRAWN: '撤回待审任务', RECRUITMENT_TIMEOUT: '招募超时', DELIVERY_TIMEOUT: '交付超时',
@@ -220,10 +211,6 @@ const outcomes: Record<string, string> = {
   REQUESTER_BREACH_SETTLED: '发布人违约，接单人已完成任务', REQUESTER_BREACH_REFUNDED: '发布人违约，任务已取消',
   PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', EXPIRED: '已失效', WITHDRAWN: '已撤回',
   TIMEOUT: '超过答复期限', SUBMITTED: '接单人已提交完成说明', DISPUTED: '平台已介入', CANCELLED: '任务已取消'
-}
-
-export function eventName(type = ''): string {
-  return events[type] ?? '任务更新'
 }
 
 export function outcome(code = ''): string {

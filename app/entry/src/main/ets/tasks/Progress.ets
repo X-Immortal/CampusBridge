@@ -1,11 +1,12 @@
-import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDetailView, TaskHistoryView } from '../business/api'
+import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDetailView } from '../business/api'
 import { Campus, Page, Route } from '../business/Campus'
 import { category, clock, mode, moment, reward, timestamp } from '../business/format'
 import { PrivatePhoto } from '../ui/Attachments'
 import { Action, Avatar, HelpTip, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement, Standard } from './Agreement'
 import { TaskModel } from './TaskModel'
-import { DisputeMaterial, disputePause, eventName, negotiationActions, Operation, operations, outcome, pending,
+import { HistoryRow, TaskHistory, taskHistory } from './history'
+import { DisputeMaterial, disputePause, negotiationActions, Operation, operations, outcome, pending,
   settlement, stage, timing } from './workflow'
 
 enum TaskSection { None, Dispute, Agreement, Proofs, History }
@@ -18,6 +19,7 @@ export struct TaskProgress {
   @Require @Param now: number
   @Require @Param route: Route
   @Local panel: TaskSection = TaskSection.None
+  @Local showEarlier: boolean = false
 
   aboutToAppear(): void {
     if (this.route.proofId && this.task.submissions?.some(v => v.proof?.id === this.route.proofId) &&
@@ -31,7 +33,12 @@ export struct TaskProgress {
     }
   }
 
-  @Monitor('task')
+  @Computed
+  get status(): string {
+    return this.task.status ?? ''
+  }
+
+  @Monitor('status')
   closeDetails(): void {
     this.panel = TaskSection.None
   }
@@ -108,24 +115,12 @@ export struct TaskProgress {
     Column({ space: 6 }) {
       SectionTitle({ title: (item.initiatorId === this.app.userId ? '我' : '对方') + '申请取消 · ' + outcome(item.status) })
       Text(item.reason).fontColor(Ink.text).lineHeight(23).fontSize(15)
-      if (item.status === 'PENDING') {
-        Text('等待答复期间，交付期限不变。').fontColor(Ink.gold).fontSize(14).lineHeight(21)
-        Row({ space: 10 }) {
-          ForEach(negotiationActions(operations(this.task, this.app.userId, false, this.now)), (op: Operation) => {
-            Action({ label: op, secondary: true, action: () => this.model.openOperation(op) }).layoutWeight(1)
-          }, (op: Operation) => op)
-        }.width('100%').margin({ top: 6 }).enabled(!this.model.busy && !this.model.saving && !this.model.error)
-      } else {
-        if (item.rejectionReason) {
-          Text('拒绝理由 · ' + item.rejectionReason).fontSize(14).fontColor(Ink.muted)
-        }
-        if (item.expiryReason) {
-          Text(outcome(item.expiryReason)).fontSize(14).fontColor(Ink.muted)
-        }
-        if (item.handledAt) {
-          Text(clock(item.handledAt) + ' 结束').fontSize(13).fontColor(Ink.muted)
-        }
-      }
+      Text('等待答复期间，交付期限不变。').fontColor(Ink.gold).fontSize(14).lineHeight(21)
+      Row({ space: 10 }) {
+        ForEach(negotiationActions(operations(this.task, this.app.userId, false, this.now)), (op: Operation) => {
+          Action({ label: op, secondary: true, action: () => this.model.openOperation(op) }).layoutWeight(1)
+        }, (op: Operation) => op)
+      }.width('100%').margin({ top: 6 }).enabled(!this.model.busy && !this.model.saving && !this.model.error)
     }.width('100%').alignItems(HorizontalAlign.Start).padding(14).backgroundColor(Ink.soft).borderRadius(14)
       .id('negotiation-' + item.id)
   }
@@ -193,22 +188,30 @@ export struct TaskProgress {
     }.width('100%').height(45).onClick(() => { this.panel = this.panel === panel ? TaskSection.None : panel })
   }
 
+  @Computed
+  get progress(): TaskHistory {
+    return taskHistory(this.task, this.showEarlier, this.route.negotiationId)
+  }
+
   @Builder
   history() {
-    ForEach(this.task.history ?? [], (entry: TaskHistoryView) => {
+    if (this.progress.earlier) {
+      Text('查看更早的 ' + this.progress.earlier + ' 条记录').fontSize(14).fontColor(Ink.brand)
+        .height(44).onClick(() => { this.showEarlier = true })
+    }
+    ForEach(this.progress.rows, (entry: HistoryRow) => {
       Column({ space: 5 }) {
-        Text(eventName(entry.eventType) + ' · ' + clock(entry.createdAt)).fontColor(Ink.text).fontSize(14)
-        if (entry.note) {
-          Text(entry.note).fontColor(Ink.muted).fontSize(14)
+        Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+          Text(entry.title).fontColor(Ink.text).fontSize(15).margin({ right: 8 })
+          Text(entry.time).fontColor(Ink.muted).fontSize(13)
+        }.width('100%')
+        if (entry.detail) {
+          Text(entry.detail).fontColor(Ink.secondary).fontSize(14).lineHeight(21).copyOption(CopyOptions.LocalDevice)
         }
-        if (entry.newDeadline) {
-          Text(clock(entry.originalDeadline) + ' → ' + clock(entry.newDeadline)).fontColor(Ink.muted).fontSize(13)
-        }
-      }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 8, bottom: 10 })
-    }, (entry: TaskHistoryView) => String(entry.id))
-    ForEach(this.task.negotiations?.filter((v: NegotiationView) => v.status !== 'PENDING') ?? [], (item: NegotiationView) => {
-      this.negotiation(item)
-    }, (item: NegotiationView) => item.id + ':' + item.status)
+      }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 10, bottom: 10, left: 8, right: 8 })
+        .backgroundColor(entry.negotiationId && entry.negotiationId === this.route.negotiationId ? Ink.soft : Ink.paper)
+        .borderRadius(9).id(entry.negotiationId ? 'negotiation-' + entry.negotiationId : 'event-' + entry.id)
+    }, (entry: HistoryRow) => JSON.stringify(entry))
   }
 
   @Builder

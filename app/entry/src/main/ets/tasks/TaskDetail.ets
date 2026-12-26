@@ -20,6 +20,7 @@ export struct TaskDetail {
   private timer: number = -1
   private deferred: boolean = false
   private seen: boolean = false
+  private located: boolean = false
   private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
@@ -56,30 +57,39 @@ export struct TaskDetail {
     await this.model.load(this.app, this.route.id ?? 0)
     if (previous && this.model.task && this.model.task.status !== previous) this.scroller.scrollEdge(Edge.Top)
     this.refreshing = false
-    if (!previous && this.model.task) {
-      this.focusRecord()
-      if (this.route.proofId && this.model.task.submissions?.[0]?.proof?.id === this.route.proofId &&
-        this.model.task.status === 'PENDING_CONFIRMATION') this.route.done?.()
-    }
   }
 
-  private focusRecord(): void {
+  @Monitor('app.destination', 'model.busy', 'app.foreground')
+  focusRecord(): void {
     const r = this.route
+    if (this.located || this.app.destination !== r || !this.app.foreground || this.model.busy || !this.model.task) return
     const key = r.proofId ? 'proof-' + r.proofId :
-      r.applicationId && this.model.task?.myRole === 'REQUESTER' ? 'application-' + r.applicationId :
+      r.applicationId && this.model.task.myRole === 'REQUESTER' ? 'application-' + r.applicationId :
       r.negotiationId ? 'negotiation-' + r.negotiationId : r.focus ? r.focus + '-' + r.id : ''
     if (!key) return
     const ui = this.getUIContext()
+    // 首帧根据通知展开对应区块，下一帧才能读取区块内记录的位置。
     ui.postFrameCallback(new NextFrame((): void => {
-      try {
-        const util = ui.getComponentUtils()
-        const top = util.getRectangleById('task-body-' + r.id).windowOffset.y
-        const target = util.getRectangleById(key).windowOffset.y
-        this.scroller.scrollBy(0, ui.px2vp(target - top) - 14)
-      } catch (error) {
-        // 通知关联的申请可能已撤回，仍展示任务现状。
-      }
+      ui.postFrameCallback(new NextFrame(() => this.locate(ui, key)))
     }))
+  }
+
+  private locate(ui: UIContext, key: string): void {
+    const r = this.route
+    if (this.located || this.app.destination !== r || !this.app.foreground || this.model.busy) return
+    try {
+      const util = ui.getComponentUtils()
+      const viewport = util.getRectangleById('task-body-' + r.id)
+      const target = util.getRectangleById(key)
+      if (!viewport.size.height || !target.size.height) return
+      this.scroller.scrollBy(0, ui.px2vp(target.windowOffset.y - viewport.windowOffset.y) - 14)
+      this.located = true
+    } catch (error) {
+      // 关联记录已不可见时停留在任务详情。
+      return
+    }
+    if (r.proofId && this.model.task?.submissions?.[0]?.proof?.id === r.proofId &&
+      this.model.task?.status === 'PENDING_CONFIRMATION') r.done?.()
   }
 
   private working(): boolean {
