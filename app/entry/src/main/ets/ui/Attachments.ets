@@ -50,6 +50,14 @@ export async function choosePictures(documents: boolean, count: number): Promise
   return paths
 }
 
+export async function addPictures(current: string[], limit: number, documents: boolean): Promise<string[]> {
+  const paths = await choosePictures(documents, limit - current.length)
+  if (!paths?.length) return current
+  const fresh = paths.filter((uri: string) => !current.includes(uri))
+  await readUploads(fresh)
+  return current.concat(fresh).slice(0, limit)
+}
+
 @ComponentV2
 export struct Attachments {
   @Require @Param app: Campus
@@ -64,24 +72,13 @@ export struct Attachments {
     if (this.busy || this.uris.length >= this.limit) return
     this.busy = true
     try {
-      const count = this.limit - this.uris.length
-      const paths = await choosePictures(documents, count)
-      if (!paths?.length) return
-      const fresh = paths.filter((uri: string) => !this.uris.includes(uri))
-      await readUploads(fresh)
-      this.update(this.uris.concat(fresh).slice(0, this.limit))
+      const values = await addPictures(this.uris, this.limit, documents)
+      if (values !== this.uris) this.update(values)
     } catch (error) {
       toast(this.getUIContext(), (error as Error).message || '选择图片失败')
     } finally {
       this.busy = false
     }
-  }
-
-  private move(index: number): void {
-    const next = this.uris.slice()
-    const uri = next.splice(index, 1)[0]
-    next.splice(index - 1, 0, uri)
-    this.update(next)
   }
 
   build() {
@@ -97,34 +94,53 @@ export struct Attachments {
         }
       }.width('100%').enabled(!this.busy)
       if (this.uris.length) {
-        Scroll() {
-          Row({ space: 10 }) {
-            ForEach(this.uris, (uri: string, i: number) => {
-              Column() {
-                if (this.readSaved && uri.startsWith('/api/v1/')) {
-                  PrivatePhoto({ app: this.app, read: () => this.readSaved!(uri) })
-                } else {
-                  Image(uri).width(94).height(94).objectFit(ImageFit.Cover).borderRadius(10)
-                    .backgroundColor(Ink.faint)
-                    .onClick(() => {
-                      const local = this.uris.filter((path: string) => !path.startsWith('/api/v1/'))
-                      this.app.open(Page.Images, { images: local, index: local.indexOf(uri) })
-                    })
-                }
-                Row() {
-                  if (i > 0 && uri.startsWith('/api/v1/') === this.uris[i - 1].startsWith('/api/v1/')) {
-                    IconButton({ icon: $r('sys.symbol.arrow_left'), label: '前移', diameter: 16, action: () => this.move(i) })
-                  }
-                  IconButton({ icon: $r('sys.symbol.trash'), label: '移除', tint: Ink.red, diameter: 16,
-                    action: () => this.update(this.uris.filter((other: string) => other !== uri)) })
-                }
-              }
-            }, (uri: string, i: number) => i + ':' + uri)
-          }
-        }.width('100%').scrollable(ScrollDirection.Horizontal).align(Alignment.Start).scrollBar(BarState.Off)
+        PhotoStrip({ app: this.app, uris: this.uris, readSaved: this.readSaved, update: this.update }).enabled(!this.busy)
       }
       Text('支持 JPG、PNG 和 WebP，单张不超过 5 MB').fontColor(Ink.muted).fontSize(12)
     }.alignItems(HorizontalAlign.Start).width('100%')
+  }
+}
+
+@ComponentV2
+export struct PhotoStrip {
+  @Require @Param app: Campus
+  @Require @Param uris: string[]
+  @Param readSaved: ((uri: string) => Promise<ArrayBuffer>) | undefined = undefined
+  @Event update: (uris: string[]) => void = () => {}
+
+  private move(index: number): void {
+    const next = this.uris.slice()
+    const uri = next.splice(index, 1)[0]
+    next.splice(index - 1, 0, uri)
+    this.update(next)
+  }
+
+  build() {
+    Scroll() {
+      Row({ space: 10 }) {
+        ForEach(this.uris, (uri: string, i: number) => {
+          Column() {
+            if (this.readSaved && uri.startsWith('/api/v1/')) {
+              PrivatePhoto({ app: this.app, read: () => this.readSaved!(uri) })
+            } else {
+              Image(uri).width(94).height(94).objectFit(ImageFit.Cover).borderRadius(10)
+                .backgroundColor(Ink.faint)
+                .onClick(() => {
+                  const local = this.uris.filter((path: string) => !path.startsWith('/api/v1/'))
+                  this.app.open(Page.Images, { images: local, index: local.indexOf(uri) })
+                })
+            }
+            Row() {
+              if (i > 0 && uri.startsWith('/api/v1/') === this.uris[i - 1].startsWith('/api/v1/')) {
+                IconButton({ icon: $r('sys.symbol.arrow_left'), label: '前移', diameter: 16, action: () => this.move(i) })
+              }
+              IconButton({ icon: $r('sys.symbol.trash'), label: '移除', tint: Ink.red, diameter: 16,
+                action: () => this.update(this.uris.filter((other: string) => other !== uri)) })
+            }
+          }
+        }, (uri: string, i: number) => i + ':' + uri)
+      }
+    }.width('100%').scrollable(ScrollDirection.Horizontal).align(Alignment.Start).scrollBar(BarState.Off)
   }
 }
 

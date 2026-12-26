@@ -1,9 +1,9 @@
 import { FileView, PostView } from '../business/api'
 import { Campus, Page, Route, issue } from '../business/Campus'
-import { Attachments, readUploads } from '../ui/Attachments'
+import { addPictures, PhotoStrip, readUploads } from '../ui/Attachments'
 import { Chip, Header, Ink, NextFrame, Notice, confirmAction, toast } from '../ui/Common'
 import { publicContentHint, WritingArea } from '../ui/Fields'
-import { editable, postError, submission, topicError, topicText } from './posts'
+import { editable, postError, PostIssue, submission, topicError, topicText } from './posts'
 
 @ComponentV2
 export struct PostEditor {
@@ -19,7 +19,8 @@ export struct PostEditor {
   @Local topic: string = ''
   @Local suggestions: string[] = []
   @Local paths: string[] = []
-  @Local pictures: boolean = false
+  @Local picking: boolean = false
+  @Local invalid: PostIssue | undefined = undefined
   @Local topics: boolean = false
   private saved: FileView[] = []
   private initial: string = ''
@@ -70,7 +71,6 @@ export struct PostEditor {
         this.tags = detail.post.tags ?? []
         this.saved = detail.images ?? []
         this.paths = this.saved.map((file: FileView) => file.fileUrl ?? '').filter(Boolean)
-        this.pictures = !!this.paths.length
       } catch (error) {
         this.loadError = issue(error as Error)
         return
@@ -85,18 +85,33 @@ export struct PostEditor {
     const tag = topicText(value)
     this.error = topicError(this.tags, tag)
     if (this.error) {
-      this.topics = true
+      if (this.topics) this.focus('topic')
+      else this.topics = true
       return false
     }
-    if (tag && !this.tags.includes(tag)) this.tags = this.tags.concat([tag])
-    if (typed) this.topic = ''
+    if (tag && !this.tags.includes(tag)) {
+      this.tags = this.tags.concat([tag])
+      this.getUIContext().postFrameCallback(new NextFrame((): void => this.scroller.scrollEdge(Edge.Bottom)))
+    }
+    if (typed) {
+      this.topic = ''
+      if (tag) {
+        this.getUIContext().getFocusController().clearFocus()
+        this.topics = false
+      }
+    }
     return true
   }
 
   private async save(): Promise<void> {
     if (this.saving || !this.add(this.topic, true)) return
-    this.error = postError(this.title, this.body)
-    if (this.error) return
+    this.invalid = postError(this.title, this.body)
+    if (this.invalid) {
+      this.topics = false
+      this.scroller.scrollEdge(Edge.Top)
+      this.focus(this.invalid.field)
+      return
+    }
     this.saving = true
     const owner = this.app.userId
     const ui = this.getUIContext()
@@ -131,56 +146,110 @@ export struct PostEditor {
     }
   }
 
-  private toggle(pictures: boolean): void {
-    if (pictures) this.pictures = !this.pictures
-    else this.topics = !this.topics
-    this.getUIContext().getFocusController().clearFocus()
-    this.getUIContext().postFrameCallback(new NextFrame((): void => this.scroller.scrollEdge(Edge.Bottom)))
+  private fieldId(field: string): string {
+    return 'post-' + this.getUniqueId() + '-' + field
+  }
+
+  private focus(field: string): void {
+    const ui = this.getUIContext()
+    ui.postFrameCallback(new NextFrame((): void => {
+      if (this.app.destination !== this.route || this.saving || this.picking || (field === 'topic' && !this.topics)) return
+      ui.getFocusController().requestFocus(this.fieldId(field))
+    }))
+  }
+
+  private async pictures(documents: boolean): Promise<void> {
+    if (this.picking || this.paths.length >= 9) return
+    this.picking = true
+    const ui = this.getUIContext()
+    ui.getFocusController().clearFocus()
+    try {
+      const paths = await addPictures(this.paths, 9, documents)
+      if (paths === this.paths) return
+      this.paths = paths
+      ui.postFrameCallback(new NextFrame((): void => this.scroller.scrollEdge(Edge.Bottom)))
+    } catch (error) {
+      toast(ui, (error as Error).message || '选择图片失败')
+    } finally {
+      this.picking = false
+    }
   }
 
   @Builder
-  topicSelector() {
+  selectedTags() {
     if (this.tags.length) {
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.tags, (tag: string) => {
           Chip({ label: '#' + tag, active: true, close: true,
-            action: () => { this.tags = this.tags.filter(s => s !== tag) } }).margin({ right: 8, bottom: 7 })
+            action: () => {
+              this.tags = this.tags.filter(s => s !== tag)
+              this.error = ''
+            } }).margin({ right: 8, bottom: 7 })
         }, (tag: string) => tag)
       }.width('100%')
     }
+  }
+
+  @Computed
+  get remaining(): string[] {
+    return this.suggestions.filter(tag => !this.tags.includes(tag))
+  }
+
+  @Builder
+  topicSelector() {
     if (this.topics) {
       Row({ space: 9 }) {
-        TextInput({ text: this.topic, placeholder: '输入话题，回车添加' }).fontSize(15).fontColor(Ink.text)
-          .height(43).maxLength(100).layoutWeight(1).backgroundColor(Ink.faint).borderRadius(10)
-          .onChange((value: string) => { this.topic = value }).onSubmit(() => this.add(this.topic, true))
+        TextInput({ text: this.topic, placeholder: '输入话题，最多 20 字' }).id(this.fieldId('topic'))
+          .fontSize(15).fontColor(Ink.text).height(42).maxLength(100).layoutWeight(1)
+          .backgroundColor(Ink.faint).borderRadius(21).enterKeyType(EnterKeyType.Done)
+          .onAppear(() => this.focus('topic'))
+          .onChange((value: string) => {
+            this.topic = value
+            this.error = ''
+          })
+          .onSubmit(() => this.add(this.topic, true))
         Button('添加').height(40).fontSize(15).backgroundColor(Ink.soft).fontColor(Ink.brand)
           .enabled(!!this.topic.trim()).onClick(() => this.add(this.topic, true))
-      }.width('100%')
-      if (this.tags.length < 5) {
-        Flex({ wrap: FlexWrap.Wrap }) {
-          ForEach(this.suggestions.filter(tag => !this.tags.includes(tag)), (tag: string) => {
-            Chip({ label: '#' + tag, action: () => this.add(tag) }).margin({ right: 8, bottom: 8 })
+      }.width('100%').padding({ left: 16, right: 16, top: 8, bottom: 8 })
+    }
+    if (this.tags.length < 5 && this.remaining.length) {
+      Scroll() {
+        Row({ space: 8 }) {
+          ForEach(this.remaining, (tag: string) => {
+            Chip({ label: '#' + tag, action: () => this.add(tag) })
           }, (tag: string) => tag)
-        }.width('100%')
-      }
+        }.padding({ left: 16, right: 16, top: 4, bottom: 7 })
+      }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).align(Alignment.Start)
+        .width('100%').accessibilityDescription('推荐话题')
     }
   }
 
   @Builder
   postBar() {
-    Row({ space: 17 }) {
+    Row({ space: 8 }) {
       Row({ space: 5 }) {
-        SymbolGlyph($r('sys.symbol.picture')).fontSize(18).fontColor([this.pictures ? Ink.brand : Ink.muted])
+        SymbolGlyph($r('sys.symbol.picture')).fontSize(19).fontColor([Ink.secondary])
         Text('图片' + (this.paths.length ? ' ' + this.paths.length + '/9' : ''))
-          .fontSize(14).fontColor(this.pictures ? Ink.brand : Ink.secondary)
-      }.height(44).onClick(() => this.toggle(true))
-      Text('# 话题' + (this.tags.length ? ' ' + this.tags.length + '/5' : ''))
-        .fontSize(14).fontColor(this.topics ? Ink.brand : Ink.secondary).height(44).onClick(() => this.toggle(false))
+          .fontSize(14).fontColor(Ink.secondary).maxFontScale(1.2).maxLines(1).flexShrink(1)
+      }.height(40).padding({ left: 9, right: 9 }).borderRadius(20).flexShrink(1).backgroundColor(Ink.faint)
+        .accessibilityGroup(true).enabled(this.paths.length < 9).opacity(this.paths.length < 9 ? 1 : 0.6)
+        .bindMenu([{ value: '从相册选择', action: () => this.pictures(false) },
+          { value: '从文件选择', action: () => this.pictures(true) }])
+      Row({ space: 5 }) {
+        SymbolGlyph($r('sys.symbol.hash')).fontSize(17).fontColor([this.topics ? Ink.brand : Ink.secondary])
+        Text('话题' + (this.tags.length ? ' ' + this.tags.length + '/5' : ''))
+          .fontSize(14).fontColor(this.topics ? Ink.brand : Ink.secondary).maxFontScale(1.2).maxLines(1).flexShrink(1)
+      }.height(40).padding({ left: 9, right: 9 }).borderRadius(20).flexShrink(1)
+        .backgroundColor(this.topics ? Ink.soft : Ink.faint).accessibilityGroup(true).accessibilitySelected(this.topics)
+        .onClick(() => {
+          this.topics = !this.topics
+          if (!this.topics) this.getUIContext().getFocusController().clearFocus()
+        })
       Blank()
-      Button(this.saving ? '保存中' : this.route.id ? '保存修改' : '发布', { type: ButtonType.Normal })
-        .height(40).fontSize(15).backgroundColor(Ink.brand).fontColor(Ink.paper).borderRadius(10)
-        .onClick(() => this.save())
-    }.width('100%').padding({ left: 17, right: 17, top: 8, bottom: 8 })
+      Button(this.saving ? '保存中' : this.route.id ? '保存修改' : '发布')
+        .height(42).constraintSize({ minWidth: 82 }).fontSize(15).fontWeight(FontWeight.Medium)
+        .backgroundColor(Ink.brand).fontColor(Ink.paper).onClick(() => this.save())
+    }.width('100%').padding({ left: 15, right: 15, top: 8, bottom: 9 })
   }
 
   build() {
@@ -194,24 +263,37 @@ export struct PostEditor {
       } else {
         Scroll(this.scroller) {
           Column({ space: 12 }) {
-            WritingArea({ value: this.title, placeholder: '帖子标题', heading: true, limit: 100,
-              update: (v: string) => { this.title = v } })
-            WritingArea({ value: this.body, placeholder: '帖子正文', limit: 5000, lines: 16, minimum: 200,
-              update: (v: string) => { this.body = v } })
-            if (this.pictures) {
-              Attachments({ app: this.app, uris: this.paths, update: (values: string[]) => { this.paths = values },
+            WritingArea({ editorId: this.fieldId('title'), nextField: this.fieldId('body'), value: this.title,
+              placeholder: '给帖子起个标题', heading: true, limit: 100, update: (v: string) => {
+                this.title = v
+                if (this.invalid?.field === 'title') this.invalid = undefined
+              } })
+            if (this.invalid?.field === 'title') {
+              Text(this.invalid.message).fontSize(14).fontColor(Ink.red)
+            }
+            if (this.invalid?.field === 'body') {
+              Text(this.invalid.message).fontSize(14).fontColor(Ink.red)
+            }
+            WritingArea({ editorId: this.fieldId('body'), value: this.body, placeholder: '想和同学们分享什么？',
+              limit: 5000, lines: 16, minimum: this.paths.length || this.tags.length ? 76 : 200, update: (v: string) => {
+                this.body = v
+                if (this.invalid?.field === 'body') this.invalid = undefined
+              } })
+            if (this.paths.length) {
+              PhotoStrip({ app: this.app, uris: this.paths, update: (values: string[]) => { this.paths = values },
                 readSaved: async (uri: string) => (await this.app.api.posts.readImage1(this.route.id ?? 0,
                   this.saved.find((file: FileView) => file.fileUrl === uri)?.id ?? 0)).data })
             }
-            this.topicSelector()
+            this.selectedTags()
           }.padding({ left: 17, right: 17, top: 11, bottom: 13 }).width('100%').alignItems(HorizontalAlign.Start)
-        }.layoutWeight(1).align(Alignment.Top).enabled(!this.saving)
+        }.layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off)
         if (this.error) {
           Text(this.error).fontSize(14).fontColor(Ink.red).width('100%').padding(13)
         }
+        this.topicSelector()
         Divider().color(Ink.line)
         this.postBar()
       }
-    }.height('100%').width('100%').enabled(!this.saving)
+    }.height('100%').width('100%').enabled(!this.saving && !this.picking)
   }
 }

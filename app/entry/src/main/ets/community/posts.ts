@@ -56,10 +56,15 @@ export function topicError(tags: string[], value: string): string {
   return tags.length >= 5 ? '最多添加 5 个话题' : ''
 }
 
-export function postError(title: string, content: string): string {
-  if (!title.trim() || title.length > 100) return '请填写标题，最多 100 字'
-  if (!content.trim() || content.length > 5000) return '请填写正文，最多 5000 字'
-  return ''
+export interface PostIssue {
+  field: 'title' | 'body'
+  message: string
+}
+
+export function postError(title: string, content: string): PostIssue | undefined {
+  if (!title.trim() || title.length > 100) return { field: 'title', message: '请填写标题，最多 100 字' }
+  if (!content.trim() || content.length > 5000) return { field: 'body', message: '请填写正文，最多 5000 字' }
+  return
 }
 
 export interface PostSubmission {

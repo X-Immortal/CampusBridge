@@ -439,12 +439,14 @@ export struct TaskEdit {
         .id(this.fieldId('category')).accessibilityDescription('任务类型，必填')
     }
     if (this.need('标题')) {
-      WritingArea({ value: this.form.title, placeholder: '任务标题', heading: true, limit: 100,
+      WritingArea({ editorId: this.fieldId('title-input'), nextField: this.need('任务说明') ? this.fieldId('body-input') : '',
+        value: this.form.title, placeholder: '任务标题', heading: true, limit: 100,
         update: (v: string) => this.change({ title: v }) })
         .id(this.fieldId('title'))
     }
     if (this.need('任务说明')) {
-      WritingArea({ value: this.form.description, placeholder: descriptionHint(this.form.category), minimum: 88,
+      WritingArea({ editorId: this.fieldId('body-input'), value: this.form.description,
+        placeholder: descriptionHint(this.form.category), minimum: 88,
         limit: 2000, update: (v: string) => this.change({ description: v }) })
         .id(this.fieldId('description'))
     }

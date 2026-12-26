@@ -21,6 +21,8 @@ export struct FieldLabel {
 
 @ComponentV2
 export struct WritingArea {
+  @Require @Param editorId: string
+  @Param nextField: string = ''
   @Param value: string | undefined = undefined
   @Require @Param placeholder: string
   @Require @Param limit: number
@@ -32,7 +34,11 @@ export struct WritingArea {
 
   build() {
     Column() {
-      TextArea({ text: this.value ?? '', placeholder: this.placeholder })
+      TextArea({ text: this.value ?? '', placeholder: this.placeholder }).id(this.editorId)
+        .enterKeyType(this.nextField ? EnterKeyType.Next : EnterKeyType.NEW_LINE)
+        .onSubmit(() => {
+          if (this.nextField) this.getUIContext().getFocusController().requestFocus(this.nextField)
+        })
         .placeholderFont({ size: this.heading ? 20 : 16 }).fontSize(this.heading ? 20 : 16)
         .fontWeight(this.heading ? FontWeight.Bold : FontWeight.Regular)
         .lineHeight(this.heading ? 29 : 26).fontColor(Ink.text).placeholderColor(Ink.muted)

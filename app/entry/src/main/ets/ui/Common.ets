@@ -314,7 +314,7 @@ export struct Photos {
         .onComplete(() => this.ready()).onError(() => this.ready())
         .accessibilityText('查看图片').onClick(() => this.app.open(Page.Images, { images: this.images, index: 0 }))
     } else {
-      GridRow({ columns: this.images.length === 2 ? 2 : 3, gutter: 7 }) {
+      GridRow({ columns: this.images.length === 2 || this.images.length === 4 ? 2 : 3, gutter: 6 }) {
         ForEach(this.images.slice(0, this.limit), (path: string, i: number) => {
           GridCol() {
             Stack() {
