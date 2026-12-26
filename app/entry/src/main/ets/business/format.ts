@@ -1,4 +1,4 @@
-import type { ContentItemView, TaskDetailView } from './api'
+import type { ContentItemView, SaveTaskDraftRequest, TaskDetailView } from './api'
 
 export const campuses = ['仙林', '鼓楼', '浦口', '苏州'] as const
 export const categories = ['ERRAND', 'AGENCY', 'TUTORING'] as const
@@ -35,7 +35,7 @@ export function mode(value = ''): string {
   return value === 'DIRECT_ACCEPT' ? '直接接单' : '需申请'
 }
 
-export function place(task: ContentItemView | TaskDetailView): string {
+export function place(task: ContentItemView | TaskDetailView | SaveTaskDraftRequest): string {
   return [task.campus, [task.location, task.deliveryLocation].filter(Boolean).join(' → ')].filter(Boolean).join(' · ')
 }
 

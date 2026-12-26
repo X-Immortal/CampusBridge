@@ -1,4 +1,4 @@
-import { TaskDetailView } from '../business/api'
+import { SaveTaskDraftRequest, TaskDetailView } from '../business/api'
 import { moment, place } from '../business/format'
 import { Ink } from '../ui/Common'
 
@@ -26,8 +26,9 @@ export struct Standard {
 }
 
 @ComponentV2
-export struct Agreement {
-  @Require @Param task: TaskDetailView
+export struct TaskPlaces {
+  @Require @Param task: TaskDetailView | SaveTaskDraftRequest
+
   @Builder
   stopPoint(label: string, location: string, color: string) {
     Row({ space: 10 }) {
@@ -38,19 +39,28 @@ export struct Agreement {
   }
 
   build() {
+    if (this.task.category === 'ERRAND' && this.task.deliveryLocation) {
+      Column({ space: 9 }) {
+        this.stopPoint('取', [this.task.campus, this.task.location].filter(Boolean).join(' · '), Ink.green)
+        this.stopPoint('送', this.task.deliveryLocation, Ink.brand)
+      }.width('100%')
+    } else if (place(this.task)) {
+      Row({ space: 8 }) {
+        SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontSize(17).fontColor([Ink.brand]).accessibilityText('地点')
+        Text(place(this.task)).fontSize(15).lineHeight(23).fontColor(Ink.text).layoutWeight(1)
+          .copyOption(CopyOptions.LocalDevice)
+      }.width('100%')
+    }
+  }
+}
+
+@ComponentV2
+export struct Agreement {
+  @Require @Param task: TaskDetailView
+
+  build() {
     Column({ space: 17 }) {
-      if (this.task.category === 'ERRAND' && this.task.deliveryLocation) {
-        Column({ space: 9 }) {
-          this.stopPoint('取', [this.task.campus, this.task.location].filter(Boolean).join(' · '), Ink.green)
-          this.stopPoint('送', this.task.deliveryLocation, Ink.brand)
-        }.width('100%')
-      } else if (place(this.task)) {
-        Row({ space: 8 }) {
-          SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontSize(17).fontColor([Ink.brand]).accessibilityText('地点')
-          Text(place(this.task)).fontSize(15).lineHeight(23).fontColor(Ink.text).layoutWeight(1)
-            .copyOption(CopyOptions.LocalDevice)
-        }.width('100%')
-      }
+      TaskPlaces({ task: this.task })
       Text(this.task.description).fontSize(16).lineHeight(27).fontColor(Ink.text).copyOption(CopyOptions.LocalDevice)
       if (this.task.routeHint && (this.task.myRole === 'REQUESTER' ||
         (this.task.myRole === 'PROVIDER' && this.task.providerId && this.task.status !== 'CANCELLED'))) {

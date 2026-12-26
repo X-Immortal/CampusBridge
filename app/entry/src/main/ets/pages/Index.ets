@@ -144,7 +144,8 @@ struct Index {
     }.hideTitleBar(true).backgroundColor(Ink.paper)
       .onShown(() => {
         this.app.destination = param as Route
-        const docked = name === Page.Assistant || name === Page.Post || name === Page.PostEdit || name === Page.Conversation
+        const docked = name === Page.Assistant || name === Page.Post || name === Page.PostEdit ||
+          name === Page.Conversation || name === Page.TaskEdit
         this.getUIContext().setKeyboardAvoidMode(docked ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
       })
       .onDisAppear(() => {

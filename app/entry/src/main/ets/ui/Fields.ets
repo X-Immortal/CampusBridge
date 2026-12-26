@@ -95,9 +95,10 @@ export struct Field {
       }
       if (this.multiline) {
         TextArea({ text: this.value ?? '', placeholder: this.placeholder }).maxLength(this.limit)
-          .constraintSize({ minHeight: 88 }).maxLines(this.lines)
+          .constraintSize({ minHeight: 78 }).maxLines(this.lines).lineHeight(22)
           .fontSize(15).fontColor(Ink.text).placeholderColor(Ink.muted)
-          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).padding(13)
+          .backgroundColor(this.focused ? Ink.paper : Ink.faint)
+          .border({ color: this.focused ? Ink.brandLine : Color.Transparent, width: 1, radius: 12 }).padding(13)
           .onFocus(() => { this.focused = true }).onBlur(() => { this.focused = false }).onChange(this.update)
         if (!this.label && this.showCount()) {
           this.counter()
@@ -105,7 +106,8 @@ export struct Field {
       } else {
         TextInput({ text: this.value ?? '', placeholder: this.placeholder })
           .height(46).type(this.kind).maxLength(this.codePoints ? this.limit * 2 : this.limit).fontColor(Ink.text).fontSize(15)
-          .backgroundColor(Ink.paper).border({ color: Ink.line, width: 1 }).borderRadius(8).placeholderColor(Ink.muted)
+          .backgroundColor(this.focused ? Ink.paper : Ink.faint)
+          .border({ color: this.focused ? Ink.brandLine : Color.Transparent, width: 1, radius: 12 }).placeholderColor(Ink.muted)
           .onFocus(() => { this.focused = true }).onBlur(() => { this.focused = false })
           .onWillChange((change: EditableTextChangeValue) => {
             if (!this.codePoints || change.previewText?.value || codePointCount(change.content) <= this.limit) return true
@@ -143,6 +145,7 @@ export struct DateField {
       Text(clock(this.value) || '选择日期和时间').fontColor(this.value ? Ink.brand : Ink.muted)
         .fontSize(14).layoutWeight(1).textAlign(TextAlign.End)
       SymbolGlyph($r('sys.symbol.calendar')).fontSize(18).fontColor([Ink.brand])
-    }.width('100%').height(46).onClick(() => this.choose())
+    }.width('100%').constraintSize({ minHeight: 46 }).padding({ left: 13, right: 13, top: 7, bottom: 7 })
+      .backgroundColor(Ink.faint).borderRadius(12).onClick(() => this.choose())
   }
 }

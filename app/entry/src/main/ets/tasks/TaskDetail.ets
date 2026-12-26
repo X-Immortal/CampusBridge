@@ -6,7 +6,7 @@ import { Agreement } from './Agreement'
 import { Fulfillment } from './Fulfillment'
 import { TaskProgress } from './Progress'
 import { Candidates, CooperationStats, Recruitment } from './Recruitment'
-import { TaskHeading } from './TaskHeading'
+import { TaskDeadlines, TaskHeading } from './TaskHeading'
 import { TaskModel } from './TaskModel'
 import { outcome, settlement } from './workflow'
 
@@ -116,19 +116,6 @@ export struct TaskDetail {
   }
 
   @Builder
-  deadline(icon: Resource, label: string, value: string) {
-    Column({ space: 6 }) {
-      Row({ space: 5 }) {
-        SymbolGlyph(icon).fontSize(14).fontColor([Ink.muted])
-        Text(label).fontSize(13).fontColor(Ink.secondary)
-      }
-      Text(value).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
-        .copyOption(CopyOptions.LocalDevice)
-    }.alignItems(HorizontalAlign.Start).constraintSize({ minWidth: 132 }).flexGrow(1)
-      .padding({ left: 14, right: 8, top: 12, bottom: 12 })
-  }
-
-  @Builder
   summary() {
     Column({ space: 12 }) {
       TaskHeading({ task: this.model.task! })
@@ -141,14 +128,10 @@ export struct TaskDetail {
           .fontSize(13).fontColor(Ink.secondary).margin({ right: 10 }).lineHeight(24)
         Text(relative(this.model.task?.createdAt, this.now) + '发布').fontSize(13).fontColor(Ink.muted).lineHeight(24)
       }.width('100%')
-      Flex({ wrap: FlexWrap.Wrap }) {
-        if (this.model.task?.deadline) {
-          this.deadline($r('sys.symbol.clock'), '招募截止', moment(this.model.task.deadline, this.now))
-        }
-        if (this.model.task?.deliveryDeadline) {
-          this.deadline($r('sys.symbol.flag'), '交付截止', moment(this.model.task.deliveryDeadline, this.now))
-        }
-      }.backgroundColor(Ink.faint).borderRadius(13).width('100%')
+      TaskDeadlines({
+        recruitment: this.model.task?.deadline ? moment(this.model.task.deadline, this.now) : '',
+        delivery: this.model.task?.deliveryDeadline ? moment(this.model.task.deliveryDeadline, this.now) : ''
+      })
       if (this.model.task?.rewardDescription) {
         Text(this.model.task?.rewardDescription).fontColor(Ink.secondary).fontSize(15).lineHeight(22)
       }

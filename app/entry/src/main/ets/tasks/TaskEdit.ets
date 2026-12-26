@@ -4,10 +4,13 @@ import { SaveTaskDraftRequest, TaskDetailView, TaskDraftView, TaskView } from '.
 import { ServiceError } from '../business/session'
 import { campuses, categories, category, clock, localTime, mode, reward, rewardTypes } from '../business/format'
 import { Action, confirmAction, Header, InfoRow, Ink, NextFrame, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
-import { DateField, Field, publicContentHint, WritingArea } from '../ui/Fields'
+import { DateField, Field, FieldLabel, publicContentHint, WritingArea } from '../ui/Fields'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
+import { TaskPlaces } from './Agreement'
+import { TaskDeadlines, TaskHeading } from './TaskHeading'
 import { descriptionHint, draft, draftGaps, edit, editable, Fields, fromTask, publication, update, validation } from './form'
 
+const categoryIcons: Resource[] = [$r('sys.symbol.archivebox'), $r('sys.symbol.doc_text_on_doc_text'), $r('sys.symbol.book')]
 const hours: number[] = [3, 12, 24, 72]
 
 @ComponentV2
@@ -324,36 +327,54 @@ export struct TaskEdit {
     }
   }
 
+  private balanceHint(): string {
+    const amount = Number(this.form.rewardAmount)
+    if (this.available === undefined) return '将冻结 ' + amount + ' 积分'
+    if (amount > this.available) return '可用积分不足，当前可用 ' + this.available + ' 积分'
+    if (amount > 0) return '将冻结 ' + amount + ' 积分，剩余可用 ' + (this.available - amount) + ' 积分'
+    return '当前可用 ' + this.available + ' 积分'
+  }
+
+  @Builder
+  details(task: SaveTaskDraftRequest) {
+    Column({ space: 12 }) {
+      TaskHeading({ task: task })
+      Text(category(task.category) + ' · ' + mode(task.matchingMode)).fontSize(14).fontColor(Ink.secondary)
+      TaskDeadlines({ recruitment: clock(task.deadline), delivery: clock(task.deliveryDeadline) })
+      TaskPlaces({ task: task })
+    }.width('100%').alignItems(HorizontalAlign.Start)
+    Paragraph({ title: '任务说明', body: task.description })
+    Paragraph({ title: task.requiresProof ? '验收要求 · 建议附图' : '验收要求', body: task.completionStandard })
+    Paragraph({ title: '给接单人的备注', body: task.routeHint })
+    Paragraph({ title: '报酬说明', body: task.rewardDescription ?? '' })
+  }
+
   @Builder
   preview() {
-    Scroll() {
-      Column({ space: 8 }) {
-        SectionTitle({ title: this.original ? '核对任务修改' : '核对并发布' })
-        Text(this.form.title).width('100%').fontSize(19).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-        InfoRow({ label: '任务类型', value: category(this.form.category) + ' · ' + mode(this.form.matchingMode) })
-        InfoRow({ label: '任务地点', value: this.form.campus + ' · ' + this.form.location +
-          (this.form.deliveryLocation ? ' → ' + this.form.deliveryLocation : '') })
-        InfoRow({ label: '招募截止', value: clock(this.form.deadline) })
-        InfoRow({ label: '交付截止', value: clock(this.form.deliveryDeadline) })
-        InfoRow({ label: '报酬', value: reward(this.form.rewardType, Number(this.form.rewardAmount)), tint: Ink.gold })
+    Column() {
+      SectionTitle({ title: this.original ? '核对任务修改' : '核对并发布' })
+        .padding({ left: 20, right: 56, top: 18, bottom: 12 })
+      Scroll() {
+        Column() {
+          this.details(draft(this.form))
+        }.padding({ left: 20, right: 20, top: 4, bottom: 12 })
+      }.align(Alignment.Top).layoutWeight(1)
+      Divider().color(Ink.line)
+      Column({ space: 6 }) {
         if (this.form.rewardType === 'ONLINE' && !this.original) {
-          Text('发布后将冻结 ' + this.form.rewardAmount + ' 积分。').fontColor(Ink.gold).width('100%').fontSize(14)
+          Text(this.balanceHint()).fontWeight(FontWeight.Medium).fontColor(Ink.gold).width('100%').fontSize(15)
         }
-        Paragraph({ title: '报酬说明', body: this.form.rewardDescription })
-        Paragraph({ title: '任务说明', body: this.form.description })
-        Paragraph({ title: this.form.requiresProof ? '验收要求 · 建议附图' : '验收要求', body: this.form.completionStandard })
-        Paragraph({ title: '给接单人的备注', body: this.form.routeHint })
         Text(this.original ? (this.original.matchingMode === 'APPLICATION' ? '剩余待选申请会一并取消，' : '') +
           '保存后可能需要重新审核。' : '发布后不能更改报酬方式和金额。')
-          .fontColor(Ink.gold).fontSize(14).lineHeight(21).width('100%')
+          .fontColor(this.original ? Ink.gold : Ink.secondary).fontSize(14).lineHeight(21).width('100%')
         Row({ space: 10 }) {
           Action({ label: '继续编辑', secondary: true, disabled: this.busy,
             action: () => { this.checking = false } }).layoutWeight(1)
           Action({ label: this.original ? '确认修改' : '发布任务', busy: this.busy,
-            action: () => this.publish() }).layoutWeight(1)
-        }.margin({ top: 16 })
-      }.padding({ left: 20, right: 20, top: 10, bottom: 28 })
-    }.align(Alignment.Top)
+            action: () => this.publish() }).layoutWeight(1.2)
+        }.margin({ top: 6 })
+      }.padding({ left: 18, right: 18, top: 12, bottom: 24 })
+    }.width('100%').height('100%')
   }
 
   @Builder
@@ -412,10 +433,10 @@ export struct TaskEdit {
   @Builder
   terms() {
     if (this.need('任务类型')) {
-      ChoiceGroup({ title: '任务类型', mandatory: true, options: categories.map((key: string) => category(key)),
+      ChoiceGroup({ title: '', block: true, icons: categoryIcons, options: categories.map((key: string) => category(key)),
         selected: categories.findIndex(v => v === this.form.category),
         choose: (i: number) => this.change({ category: categories[i] }) })
-        .id(this.fieldId('category'))
+        .id(this.fieldId('category')).accessibilityDescription('任务类型，必填')
     }
     if (this.need('标题')) {
       WritingArea({ value: this.form.title, placeholder: '任务标题', heading: true, limit: 100,
@@ -423,25 +444,32 @@ export struct TaskEdit {
         .id(this.fieldId('title'))
     }
     if (this.need('任务说明')) {
-      WritingArea({ value: this.form.description, placeholder: descriptionHint(this.form.category),
+      WritingArea({ value: this.form.description, placeholder: descriptionHint(this.form.category), minimum: 88,
         limit: 2000, update: (v: string) => this.change({ description: v }) })
         .id(this.fieldId('description'))
     }
     if (this.need('验收要求')) {
-      Field({ label: '验收要求', mandatory: true, value: this.form.completionStandard, placeholder: '怎样算完成？',
-        multiline: true, limit: 500, update: (v: string) => this.change({ completionStandard: v }) })
-        .id(this.fieldId('completionStandard'))
+      Column({ space: 8 }) {
+        Flex({ alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween, wrap: FlexWrap.Wrap }) {
+          FieldLabel({ label: '验收要求', mandatory: true })
+          if (!this.gaps.length) {
+            Row({ space: 6 }) {
+              Text('建议交付时附图').fontSize(13).fontColor(Ink.secondary)
+              Toggle({ type: ToggleType.Switch, isOn: this.form.requiresProof ?? false }).selectedColor(Ink.brand)
+                .accessibilityText('建议交付时附图')
+                .onChange((value: boolean) => this.change({ requiresProof: value }))
+            }
+          }
+        }.width('100%')
+        Field({ value: this.form.completionStandard, placeholder: '怎样算完成？', multiline: true, limit: 500,
+          update: (v: string) => this.change({ completionStandard: v }) })
+      }.width('100%').id(this.fieldId('completionStandard'))
     }
     if (!this.gaps.length) {
-      Row() {
-        Text('建议交付时附图').fontSize(15).fontColor(Ink.text).layoutWeight(1)
-        Toggle({ type: ToggleType.Switch, isOn: this.form.requiresProof ?? false }).selectedColor(Ink.brand)
-          .onChange((value: boolean) => this.change({ requiresProof: value }))
-      }.width('100%')
-      Divider().color(Ink.line)
+      Divider().color(Ink.faint).strokeWidth(5)
     }
     if (this.need('校区')) {
-      ChoiceGroup({ title: '公开地点', mandatory: true, options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
+      ChoiceGroup({ title: '公开地点', mandatory: true, block: true, options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
         choose: (i: number) => this.change({ campus: campuses[i] }) })
         .id(this.fieldId('campus'))
     }
@@ -464,7 +492,7 @@ export struct TaskEdit {
         Field({ value: this.form.routeHint, multiline: true, limit: 300, update: (v: string) => this.change({ routeHint: v }) })
       }
       if (!this.app.wide || this.supplement) {
-        Divider().color(Ink.line)
+        Divider().color(Ink.faint).strokeWidth(5)
       }
     }
   }
@@ -472,7 +500,7 @@ export struct TaskEdit {
   @Builder
   schedule() {
     if (this.need('任务类型')) {
-      ChoiceGroup({ title: '接单方式', mandatory: true, options: ['直接接单', '由我选人'],
+      ChoiceGroup({ title: '接单方式', mandatory: true, block: true, options: ['直接接单', '由我选人'],
         selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
         choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
       if (this.form.matchingMode) {
@@ -489,23 +517,24 @@ export struct TaskEdit {
       Column({ space: 6 }) {
         DateField({ mandatory: true, label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
           .id(this.fieldId('deadline'))
-        ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
+        ChoiceGroup({ title: '', block: true, options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
           choose: (i: number) => this.change({ deadline: localTime(Date.now() + hours[i] * 3600000) }) })
         DateField({ mandatory: true, label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
           update: (v: string) => this.change({ deliveryDeadline: v }) })
           .id(this.fieldId('deliveryDeadline'))
-        Text('须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
+        Text('交付截止须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
+          .lineHeight(20).margin({ top: 3 })
       }
     }
   }
 
   @Builder
   payment() {
-    Divider().color(Ink.line)
+    Divider().color(Ink.faint).strokeWidth(5)
     if (this.original) {
       InfoRow({ label: '报酬已锁定', value: reward(this.form.rewardType, Number(this.form.rewardAmount)) })
     } else {
-      ChoiceGroup({ title: '任务报酬', mandatory: true, options: rewardTypes.map((key: string) => reward(key)),
+      ChoiceGroup({ title: '任务报酬', mandatory: true, block: true, options: rewardTypes.map((key: string) => reward(key)),
         selected: rewardTypes.findIndex(v => v === this.form.rewardType),
         choose: (i: number) => this.change({ rewardType: rewardTypes[i] }) })
         .id(this.fieldId('rewardType'))
@@ -514,9 +543,7 @@ export struct TaskEdit {
           placeholder: '正整数', update: (v: string) => this.change({ rewardAmount: v }) })
           .id(this.fieldId('rewardAmount'))
         if (this.available !== undefined) {
-          Text(Number(this.form.rewardAmount) > this.available ? '可用积分不足，当前可用 ' + this.available + ' 积分' :
-            Number(this.form.rewardAmount) > 0 ? '将冻结 ' + this.form.rewardAmount + ' 积分，剩余可用 ' +
-              (this.available - Number(this.form.rewardAmount)) + ' 积分' : '当前可用 ' + this.available + ' 积分')
+          Text(this.balanceHint())
             .fontSize(14).fontColor(Number(this.form.rewardAmount) > this.available ? Ink.red : Ink.muted).width('100%')
         }
       }
@@ -573,7 +600,7 @@ export struct TaskEdit {
             }.width('100%')
           }.width('100%').constraintSize({ maxWidth: 1080 })
             .padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
-        }.layoutWeight(1).align(Alignment.Top).id(this.fieldId('scroll'))
+        }.layoutWeight(1).align(Alignment.Top).scrollBar(BarState.Off).id(this.fieldId('scroll'))
         Divider().color(Ink.line)
         if (this.error) {
           Text(this.error).fontSize(14).fontColor(Ink.red).margin({ top: 9 })
