@@ -65,7 +65,7 @@ export function issue(error: Error): string {
 
 @ObservedV2
 export class Campus {
-  readonly leaveChecks: Map<Route, () => boolean> = new Map()
+  readonly leaveChecks: Map<Route, (proceed?: () => void) => boolean> = new Map()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
   readonly drafts: Map<number, string> = new Map()
@@ -78,6 +78,7 @@ export class Campus {
   @Trace foreground: boolean = true
   @Trace minute: number = Date.now()
   @Trace destination?: Route
+  @Trace selection?: Route
   @Trace ready: boolean = false
   @Trace wide: boolean = false
   @Trace tab: number = 0
@@ -168,6 +169,7 @@ export class Campus {
     this.live.stop()
     this.drafts.clear()
     this.destination = undefined
+    this.selection = undefined
     this.epoch++
     this.userId = 0
     this.email = ''
@@ -195,6 +197,32 @@ export class Campus {
     this.tasks = counts[0] ?? this.tasks
     this.chats = counts[1] ?? this.chats
     this.alerts = counts[2] ?? this.alerts
+  }
+
+  get split(): boolean {
+    return this.wide && !!this.selection && (!this.destination || this.destination === this.selection)
+  }
+
+  selectDetail(page: Page, route: Route): void {
+    if (this.split && this.selection) {
+      if (this.selection.id === route.id) return
+      const replace = (): void => {
+        this.selection = route
+        this.destination = route
+        this.paths.replacePath({ name: page, param: route }, false)
+      }
+      if (!this.leaveChecks.get(this.selection)?.(replace)) replace()
+    } else if (!this.paths.size()) {
+      this.selection = route
+      this.paths.pushPath({ name: page, param: route }, !this.wide)
+    } else this.open(page, route)
+  }
+
+  closeDetail(): void {
+    if (!this.split) return
+    this.selection = undefined
+    this.destination = undefined
+    this.paths.pop(false)
   }
 
   open(page: Page, route: Route = {}): void {

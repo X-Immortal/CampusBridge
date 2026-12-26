@@ -18,7 +18,12 @@ export struct ChatComposer {
   @Event sent: (message: MessageView) => void = () => {}
   @Local input: string = ''
   @Local uri: string = ''
-  @Local busy: boolean = false
+  @Local sending: boolean = false
+  @Local selecting: boolean = false
+
+  private get busy(): boolean {
+    return this.sending || this.selecting
+  }
   private file?: UploadFile
   private typing: boolean = false
   private timer: number = -1
@@ -29,7 +34,7 @@ export struct ChatComposer {
   aboutToAppear(): void {
     this.disposed = false
     this.input = this.app.drafts.get(this.conversationId) ?? ''
-    this.app.leaveChecks.set(this.route, () => this.intercept())
+    this.app.leaveChecks.set(this.route, (proceed?: () => void) => this.intercept(proceed))
   }
 
   aboutToDisappear(): void {
@@ -38,14 +43,17 @@ export struct ChatComposer {
     this.app.leaveChecks.delete(this.route)
   }
 
-  private intercept(): boolean {
+  private intercept(proceed?: () => void): boolean {
     if (this.busy || this.checking) return true
     if (!this.uri) return false
     this.checking = true
     confirmAction(this.getUIContext(), '离开会话？', '图片尚未发送，离开后只保留文字草稿。', '离开', '继续编辑', true)
       .then((leave: boolean) => {
         this.checking = false
-        if (leave && !this.disposed && this.app.destination === this.route) this.app.back()
+        if (leave && !this.disposed && this.app.destination === this.route) {
+          if (proceed) proceed()
+          else this.app.back()
+        }
       })
     return true
   }
@@ -83,7 +91,7 @@ export struct ChatComposer {
 
   private async attach(documents: boolean): Promise<void> {
     if (this.uri || this.busy) return
-    this.busy = true
+    this.selecting = true
     try {
       const uris = await choosePictures(documents, 1)
       if (!uris?.length || this.disposed) return
@@ -92,7 +100,7 @@ export struct ChatComposer {
     } catch (error) {
       if (!this.disposed) toast(this.getUIContext(), (error as Error).message || '选择图片失败')
     } finally {
-      this.busy = false
+      this.selecting = false
     }
   }
 
@@ -110,7 +118,7 @@ export struct ChatComposer {
     const owner = this.app.userId
     const content = this.input
     this.finishTyping()
-    this.busy = true
+    this.sending = true
     try {
       await deliver(this.app.api.chat, this.conversationId, content, this.file, this.title === '' ? undefined : this.quote,
         (message: MessageView, image: boolean): boolean => {
@@ -124,7 +132,7 @@ export struct ChatComposer {
     } catch (error) {
       if (!this.disposed) toast(this.getUIContext(), issue(error as Error))
     } finally {
-      this.busy = false
+      this.sending = false
     }
   }
 
@@ -171,7 +179,7 @@ export struct ChatComposer {
               this.send()
               return true
             })
-          Button(this.busy ? '发送中' : '发送', { type: ButtonType.Normal }).fontSize(15).height(37).borderRadius(9)
+          Button(this.sending ? '发送中' : '发送', { type: ButtonType.Normal }).fontSize(15).height(37).borderRadius(9)
             .fontColor(Ink.paper).backgroundColor(Ink.brand).enabled(this.canSend()).onClick(() => this.send())
         }.width('100%')
       }

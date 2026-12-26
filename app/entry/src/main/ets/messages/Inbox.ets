@@ -47,8 +47,13 @@ export struct Inbox {
   private choose(channel: number): void {
     this.check++
     if (channel === this.channel) return
-    this.channel = channel
-    this.entry++
+    const change = (): void => {
+      this.app.closeDetail()
+      this.channel = channel
+      this.entry++
+    }
+    if (this.app.split && this.app.selection && this.app.leaveChecks.get(this.app.selection)?.(change)) return
+    change()
   }
 
   build() {
@@ -160,7 +165,7 @@ struct Conversations {
       Text('私信').fontSize(14).fontColor(Ink.brand).height(40)
     }.width('100%').padding({ left: 17, right: 20, top: 13, bottom: 13 }).onClick(() => {
       this.query = ''
-      this.app.open(Page.Conversation, { id: user.userId, text: user.nickname })
+      this.app.selectDetail(Page.Conversation, { id: user.userId, text: user.nickname })
     })
   }
 
@@ -196,7 +201,8 @@ struct Conversations {
         }.width('100%')
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
     }.width('100%').padding({ top: 14, bottom: 14, left: 17, right: 17 })
-      .onClick(() => this.app.open(Page.Conversation, { id: chat.peerUserId, text: chat.peerNickname, conversationId: chat.id }))
+      .backgroundColor(this.app.split && this.app.selection?.id === chat.peerUserId ? Ink.soft : Ink.paper)
+      .onClick(() => this.app.selectDetail(Page.Conversation, { id: chat.peerUserId, text: chat.peerNickname, conversationId: chat.id }))
   }
 
   build() {

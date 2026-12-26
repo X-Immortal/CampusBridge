@@ -37,7 +37,7 @@ export struct TaskBoard {
   resume(): void {
     const top = this.app.paths.getAllPathName().slice(-1)[0]
     const visible = this.drafts ? top === Page.Drafts : this.initial !== undefined ? top === Page.Records :
-      this.app.tab === 1 && !this.app.destination
+      this.app.tab === 1 && (!this.app.destination || this.app.split)
     if (visible && this.app.foreground && !this.rows.busy && !this.deleting) this.refresh()
   }
 
@@ -60,6 +60,11 @@ export struct TaskBoard {
     this.sort = 0
     this.keyword = ''
     this.term = ''
+    this.filter()
+  }
+
+  private filter(): void {
+    if (this.initial === undefined && !this.drafts) this.app.closeDetail()
     this.load(true)
   }
 
@@ -82,6 +87,7 @@ export struct TaskBoard {
   private read(row: TaskRecord): void {
     if (row.unavailable) toast(this.getUIContext(), '任务已不可见')
     else if (this.board === Board.Drafts) this.app.open(Page.TaskEdit, { id: row.id, text: 'draft' })
+    else if (this.initial === undefined) this.app.selectDetail(Page.Task, { id: row.id, proofId: row.proofId })
     else this.app.open(Page.Task, { id: row.id, proofId: row.proofId })
   }
 
@@ -94,13 +100,13 @@ export struct TaskBoard {
           this.keyword = value
           if (!value && this.term) {
             this.term = ''
-            this.load(true)
+            this.filter()
           }
         })
         .onSubmit(() => {
           this.getUIContext().getFocusController().clearFocus()
           this.term = this.keyword.trim()
-          this.load(true)
+          this.filter()
         })
       if (this.board === Board.Accepted || this.board === Board.Applications) {
         Row({ space: 10 }) {
@@ -114,11 +120,11 @@ export struct TaskBoard {
           Select(options(statusLabels(this.board))).value(statusLabels(this.board)[this.stateIndex])
             .selected(this.stateIndex).font({ size: 14 }).fontColor(Ink.text)
             .backgroundColor(Ink.paper).selectedOptionFontColor(Ink.brand)
-            .onSelect((value: number) => { this.stateIndex = value; this.load(true) })
+            .onSelect((value: number) => { this.stateIndex = value; this.filter() })
         }
         Select(options(sortLabels(this.board))).value(sortLabels(this.board)[this.sort]).selected(this.sort)
           .font({ size: 14 }).fontColor(Ink.text).backgroundColor(Ink.paper).selectedOptionFontColor(Ink.brand)
-          .onSelect((value: number) => { this.sort = value; this.load(true) })
+          .onSelect((value: number) => { this.sort = value; this.filter() })
         Blank()
         Text(this.rows.total + ' 条').fontColor(Ink.muted).fontSize(13)
       }.width('100%')
@@ -184,6 +190,7 @@ export struct TaskBoard {
         }.width('100%').margin({ top: 8 })
       }
     }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 15, bottom: 16, left: 17, right: 17 })
+      .backgroundColor(this.app.split && this.app.selection?.id === row.id ? Ink.soft : Ink.paper)
       .onClick(() => this.read(row))
   }
 

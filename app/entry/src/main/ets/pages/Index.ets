@@ -145,7 +145,21 @@ struct Index {
         const docked = name === Page.Assistant || name === Page.Post || name === Page.PostEdit || name === Page.Conversation
         this.getUIContext().setKeyboardAvoidMode(docked ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
       })
-      .onBackPressed(() => this.app.leaveChecks.get(param as Route)?.() ?? false)
+      .onDisAppear(() => {
+        if (!this.app.paths.size()) this.rootVisible()
+      })
+      .onBackPressed(() => {
+        if (this.app.leaveChecks.get(param as Route)?.()) return true
+        if (!this.app.split || this.app.selection !== param) return false
+        this.app.closeDetail()
+        return true
+      })
+  }
+
+  private rootVisible(): void {
+    this.app.selection = undefined
+    this.app.destination = undefined
+    this.getUIContext().setKeyboardAvoidMode(this.app.tab === 2 ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
   }
 
   private badge(index: number): number {
@@ -218,19 +232,27 @@ struct Index {
             }.tabBar(this.nav(4))
           }.layoutWeight(1).barHeight(this.app.tab === 2 && !this.app.destination && this.space.keyboard ? 0 : 62).scrollable(false).animationDuration(0)
             .divider({ strokeWidth: 0.5, color: Ink.line })
+            .onContentWillChange((current: number, next: number) => {
+              if (current === next || !this.app.split || !this.app.selection) return true
+              return !this.app.leaveChecks.get(this.app.selection)?.(() => {
+                this.app.closeDetail()
+                this.app.tab = next
+              })
+            })
             .onChange((i: number) => {
+              this.app.closeDetail()
               this.app.tab = i
               this.getUIContext().setKeyboardAvoidMode(i === 2 ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
               if (i !== 3) this.app.refreshCounts()
             })
         }.height('100%').width('100%')
       }
-    }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
+    }.mode(this.app.split ? NavigationMode.Split : NavigationMode.Stack)
+      .navBarWidth('46%').navBarWidthRange([340, 460]).minContentWidth(350).enableModeChangeAnimation(false)
+      .hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
       .onSizeChange((_old, size) => { this.app.wide = Number(size.width) >= 700 })
       .onNavBarStateChange((visible: boolean) => {
-        if (visible) this.app.destination = undefined
-        if (visible) this.getUIContext().setKeyboardAvoidMode(this.app.tab === 2 ?
-          KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
+        if (visible && !this.app.paths.size()) this.rootVisible()
       })
   }
 }

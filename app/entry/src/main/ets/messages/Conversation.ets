@@ -159,7 +159,6 @@ export struct Conversation {
       this.error = issue(error as Error)
     } finally {
       this.loading = false
-      if (this.active() && this.ready) this.bottom()
     }
   }
 
@@ -293,7 +292,7 @@ export struct Conversation {
   @Builder
   logView() {
     Stack({ alignContent: Alignment.Bottom }) {
-      List({ scroller: this.scroller, space: 16 }) {
+      List({ scroller: this.scroller, space: 16, initialIndex: this.lines.length }) {
         ListItem() {
           if (this.more) {
             Button(this.earlier ? '正在加载…' : '加载更早的消息').fontSize(13).fontColor(Ink.brand)
@@ -316,6 +315,7 @@ export struct Conversation {
           }
         }, (line: ChatLine) => line.message.id + ':' + line.time)
       }.width('100%').height('100%').padding({ left: 12, right: 12, bottom: 18 })
+        .onAppear(() => this.bottom())
         .onScrollIndex((_first: number, last: number) => {
           this.atEnd = last >= this.lines.length
           if (this.atEnd) this.unseen = false
