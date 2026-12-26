@@ -21,12 +21,13 @@ struct AlertItem {
   @Builder
   badge() {
     if (this.line.notice.actor) {
-      Avatar({ name: this.line.notice.actor.nickname || '同学', url: this.line.notice.actor.avatarUrl, diameter: 38 })
+      Avatar({ name: this.line.notice.actor.nickname || '同学', userId: this.line.notice.actor.id ?? 0,
+        url: this.line.notice.actor.avatarUrl, diameter: 42 })
     } else {
       Stack() {
         SymbolGlyph(this.line.notice.relatedType === 'TASK' || this.line.notice.relatedType === 'DISPUTE' ?
           $r('sys.symbol.doc_text') : $r('sys.symbol.bell')).fontColor([Ink.brand]).fontSize(19)
-      }.height(38).width(38).backgroundColor(Ink.soft).borderRadius(19)
+      }.height(42).width(42).backgroundColor(Ink.soft).borderRadius(21)
     }
   }
 
@@ -36,8 +37,8 @@ struct AlertItem {
       if (this.following()) {
         Text(this.line.notice.actor.followsYou ? '互相关注' : '已关注').fontSize(13).fontColor(Ink.muted).height(36)
       } else if (this.line.notice.actor.canFollow && !this.app.blocked.get(this.line.notice.actor.id ?? 0)) {
-        Button(this.line.notice.actor.followsYou ? '＋ 回关' : '＋ 关注', { type: ButtonType.Normal })
-          .height(34).fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft).borderRadius(8)
+        Button(this.line.notice.actor.followsYou ? '＋ 回关' : '＋ 关注')
+          .height(33).fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft)
           .onClick(this.follow)
       }
     } else if (this.line.notice.reply?.thumbnailUrl) {
@@ -48,11 +49,11 @@ struct AlertItem {
 
   build() {
     Row({ space: 9 }) {
-      Stack({ alignContent: Alignment.TopStart }) {
+      Stack({ alignContent: Alignment.TopEnd }) {
         this.badge()
         if (this.dot) {
-          Circle().width(9).height(9).fill(Ink.brand).stroke(Ink.paper).strokeWidth(1)
-            .translate({ x: -4, y: 0 }).accessibilityText('未查看')
+          Circle().width(9).height(9).fill(Ink.red).stroke(Ink.paper).strokeWidth(1)
+            .translate({ x: 0, y: 1 }).accessibilityText('未查看')
         }
       }
       Column({ space: 5 }) {
@@ -78,7 +79,8 @@ struct AlertItem {
             Text(this.line.link).height(34).fontColor(Ink.brand).fontSize(13)
               .onClick(() => this.open(!!this.line.notice.reply?.canReply))
           }
-          Text('…').fontSize(18).fontColor(Ink.muted).width(38).height(34).textAlign(TextAlign.Center)
+          Blank()
+          Text('···').fontSize(18).fontWeight(FontWeight.Bold).fontColor(Ink.muted).width(38).height(34).textAlign(TextAlign.End)
             .accessibilityText('更多操作').bindMenu([{ value: '删除通知', action: () => this.remove() }])
         }.width('100%')
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
@@ -244,24 +246,24 @@ export struct Alerts {
 
   @Builder
   filters() {
-    Row({ space: 10 }) {
-      ForEach(['全部', '任务', '互动', '系统'], (label: string, i: number) => {
-        Text(label).textAlign(TextAlign.Center).fontColor(this.category === i ? Ink.brand : Ink.secondary)
-          .fontSize(14).fontWeight(this.category === i ? FontWeight.Bold : FontWeight.Regular)
-          .layoutWeight(1).height(36).borderRadius(8).backgroundColor(this.category === i ? Ink.soft : Ink.paper)
-          .onClick(() => {
-            if (i !== this.category) this.filter(i)
-          })
-      })
-    }.padding({ top: 9, left: 15, right: 15 }).width('100%')
     Search({ value: this.input, placeholder: '搜索通知' }).height(39).textFont({ size: 14 }).placeholderFont({ size: 14 })
-      .fontColor(Ink.text).placeholderColor(Ink.muted).backgroundColor(Ink.faint).borderRadius(9)
-      .margin({ left: 15, top: 12, right: 15, bottom: 10 })
+      .fontColor(Ink.text).placeholderColor(Ink.muted).backgroundColor(Ink.faint).borderRadius(20)
+      .margin({ left: 16, top: 6, right: 16, bottom: 6 })
       .onChange((v: string) => {
         this.input = v
         clearTimeout(this.timer)
         if (v.trim() !== this.query) this.timer = setTimeout(() => this.filter(this.category), 300)
       }).onSubmit(() => this.filter(this.category))
+    Row({ space: 10 }) {
+      ForEach(['全部', '任务', '互动', '系统'], (label: string, i: number) => {
+        Text(label).textAlign(TextAlign.Center).fontColor(this.category === i ? Ink.brand : Ink.secondary)
+          .fontSize(14).fontWeight(this.category === i ? FontWeight.Bold : FontWeight.Regular)
+          .layoutWeight(1).height(32).borderRadius(17).backgroundColor(this.category === i ? Ink.soft : Ink.paper)
+          .accessibilitySelected(this.category === i).onClick(() => {
+            if (i !== this.category) this.filter(i)
+          })
+      })
+    }.padding({ top: 4, left: 16, right: 16, bottom: 9 }).width('100%')
   }
 
   build() {
@@ -284,7 +286,8 @@ export struct Alerts {
                   remove: () => this.remove(line.notice.id) })
               }
             }, (line: NoticeLine) => this.revision + ':' + line.notice.id)
-          }.width('100%').height('100%').divider({ color: Ink.line, strokeWidth: 0.6, startMargin: 62, endMargin: 15 })
+          }.width('100%').height('100%').scrollBar(BarState.Off)
+            .divider({ color: Ink.line, strokeWidth: 0.5, startMargin: 68, endMargin: 16 })
         }.layoutWeight(1).onRefreshing(() => this.load(this.page))
         if (this.pages > 1) {
           Row({ space: 15 }) {

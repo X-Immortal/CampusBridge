@@ -71,7 +71,7 @@ export class Campus {
   readonly codeResend: CodeResend = new CodeResend()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
-  readonly drafts: Map<number, string> = new Map()
+  @Trace drafts: Map<number, string> = new Map()
   @Trace live: LiveChannels = new LiveChannels(this.api, (chat: boolean): void => {
     if (!this.userId) return
     if (chat) this.chatVersion++

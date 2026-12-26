@@ -278,7 +278,7 @@ export struct Conversation {
       }
       Blank()
       if (this.chat) {
-        Text('…').fontSize(22).fontColor(Ink.secondary).width(44).height(44).textAlign(TextAlign.Center)
+        SymbolGlyph($r('sys.symbol.ellipsis_circle')).fontSize(21).fontColor([Ink.text]).padding(11)
           .accessibilityText('更多会话操作')
           .bindMenu([{ value: '查看主页', action: () => this.profile() },
             { value: '标为已读', action: () => this.markRead() },
@@ -305,8 +305,7 @@ export struct Conversation {
           ListItem() {
             Column({ space: 16 }) {
               if (line.time) {
-                Text(line.time).fontSize(12).fontColor(Ink.muted).backgroundColor('#E2E6EF')
-                  .borderRadius(15).padding({ left: 9, right: 9, top: 4, bottom: 4 })
+                Text(line.time).fontSize(12).fontColor(Ink.muted).lineHeight(20)
               }
               ChatBubble({ app: this.app, message: line.message, name: this.name(), avatar: this.chat?.peerAvatarUrl,
                 read: this.readThrough >= (line.message.id ?? 0),
@@ -314,7 +313,7 @@ export struct Conversation {
             }.width('100%')
           }
         }, (line: ChatLine) => line.message.id + ':' + line.time)
-      }.width('100%').height('100%').padding({ left: 12, right: 12, bottom: 18 })
+      }.width('100%').height('100%').padding({ left: 12, right: 12, bottom: 18 }).scrollBar(BarState.Off)
         .onAppear(() => this.bottom())
         .onScrollIndex((_first: number, last: number) => {
           this.atEnd = last >= this.lines.length
@@ -324,7 +323,7 @@ export struct Conversation {
         Button('查看新消息').fontSize(14).fontColor(Ink.brand).backgroundColor(Ink.paper)
           .margin({ bottom: 10 }).onClick(() => this.bottom())
       }
-    }.layoutWeight(1).width('100%').backgroundColor('#F0F1F6')
+    }.layoutWeight(1).width('100%').backgroundColor('#F4F5F8')
   }
 
   build() {

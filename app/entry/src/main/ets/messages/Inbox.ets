@@ -1,7 +1,7 @@
 import { Campus, issue, Page } from '../business/Campus'
 import { ConversationView, UserSearchView } from '../business/api'
 import { relative } from '../business/format'
-import { Avatar, Header, Ink, Notice, toast } from '../ui/Common'
+import { Avatar, Ink, Notice, toast } from '../ui/Common'
 import { Rows, Tail } from '../ui/Rows'
 import { Alerts } from './Alerts'
 import { preferredChannel } from './presentation'
@@ -14,7 +14,7 @@ struct Count {
     if (this.value > 0) {
       Text(this.value > 99 ? '99+' : String(this.value)).fontColor(Ink.paper).fontSize(11)
         .textAlign(TextAlign.Center).height(18).constraintSize({ minWidth: 18 }).padding({ left: 5, right: 5 })
-        .borderRadius(9).backgroundColor(Ink.brand)
+        .borderRadius(9).backgroundColor(Ink.red).maxFontScale(1.15)
     }
   }
 }
@@ -23,6 +23,7 @@ struct Count {
 export struct Inbox {
   @Require @Param app: Campus
   @Local channel: number = -1
+  @Local marking: boolean = false
   @Local entry: number = 0
   private check: number = 0
 
@@ -56,21 +57,40 @@ export struct Inbox {
     change()
   }
 
+  private async readAll(): Promise<void> {
+    if (this.marking) return
+    this.marking = true
+    try {
+      await this.app.api.chat.markAllConversationsRead()
+      this.app.chatVersion++
+      this.app.refreshCounts()
+      toast(this.getUIContext(), '全部私信已标为已读')
+    } catch (error) {
+      toast(this.getUIContext(), issue(error as Error))
+    } finally {
+      this.marking = false
+    }
+  }
+
   build() {
     Column() {
-      Header({ title: '消息' })
-      Row({ space: 25 }) {
+      Row({ space: 23 }) {
         ForEach(['私信', '通知'], (label: string, i: number) => {
-          Column({ space: 7 }) {
-            Row({ space: 5 }) {
-              Text(label).fontSize(16).fontColor(this.channel === i ? Ink.brand : Ink.secondary)
-                .fontWeight(this.channel === i ? FontWeight.Bold : FontWeight.Medium)
-              Count({ value: i === 0 ? this.app.chats : this.app.alerts })
-            }.height(28)
-            Row().height(3).width(31).backgroundColor(this.channel === i ? Ink.brand : Color.Transparent).borderRadius(2)
-          }.height(43).onClick(() => this.choose(i))
+          Row({ space: 6 }) {
+            Text(label).fontSize(this.channel === i ? 22 : 18).fontColor(this.channel === i ? Ink.text : Ink.muted)
+              .fontWeight(this.channel === i ? FontWeight.Bold : FontWeight.Medium)
+              .maxFontScale(1.35).animation({ duration: 150, curve: Curve.EaseOut })
+            Count({ value: i === 0 ? this.app.chats : this.app.alerts })
+          }.height(48).accessibilityGroup(true).accessibilitySelected(this.channel === i).onClick(() => this.choose(i))
         })
-      }.width('100%').padding({ left: 17, right: 17 })
+        Blank()
+        if (this.channel === 0) {
+          SymbolGlyph($r('sys.symbol.ellipsis_circle')).fontColor([Ink.text]).fontSize(21).padding(11)
+            .accessibilityText('更多私信操作').enabled(!this.marking)
+            .bindMenu([{ value: '全部私信标为已读', action: () => this.readAll() },
+              { value: '黑名单', action: () => this.app.open(Page.Blocked) }])
+        }
+      }.width('100%').height(54).padding({ left: 18, right: 6 })
       if (this.channel < 0) {
         Notice({ busy: true }).layoutWeight(1)
       } else if (this.channel === 0) {
@@ -88,7 +108,6 @@ struct Conversations {
   @Local entries: Rows<ConversationView> = new Rows<ConversationView>(20, (row: ConversationView) => row.id ?? 0)
   @Local users: Rows<UserSearchView> = new Rows<UserSearchView>(20)
   @Local query: string = ''
-  @Local busy: boolean = false
   private timer: number = -1
 
   aboutToAppear(): void {
@@ -123,38 +142,18 @@ struct Conversations {
     this.users.load(async () => (await this.app.api.profile.searchUsers(this.query.trim(), 1, 20)).data.data, true)
   }
 
-  private async readAll(): Promise<void> {
-    if (this.busy) return
-    this.busy = true
-    try {
-      await this.app.api.chat.markAllConversationsRead()
-      this.load(true, true)
-      this.app.refreshCounts()
-      toast(this.getUIContext(), '全部私信已标为已读')
-    } catch (error) {
-      toast(this.getUIContext(), issue(error as Error))
-    } finally {
-      this.busy = false
-    }
-  }
-
   @Builder
   bar() {
-    Row({ space: 7 }) {
-      Search({ value: this.query, placeholder: '搜索同学昵称' }).fontColor(Ink.text)
-        .placeholderFont({ size: 14 }).textFont({ size: 14 }).height(39).layoutWeight(1).borderRadius(9)
-        .backgroundColor(Ink.faint).onChange((v: string) => this.search(v)).onSubmit(() => this.find())
-      Text('…').fontSize(22).height(42).width(37).textAlign(TextAlign.Center).fontColor(Ink.muted)
-        .accessibilityText('更多私信操作').enabled(!this.busy)
-        .bindMenu([{ value: '全部私信标为已读', action: () => this.readAll() },
-          { value: '黑名单', action: () => this.app.open(Page.Blocked) }])
-    }.padding({ left: 15, right: 8, top: 8, bottom: 10 }).width('100%')
+    Search({ value: this.query, placeholder: '搜索同学昵称' }).fontColor(Ink.text).placeholderColor(Ink.muted)
+      .placeholderFont({ size: 14 }).textFont({ size: 14 }).height(39).borderRadius(20)
+      .backgroundColor(Ink.faint).margin({ left: 16, right: 16, top: 6, bottom: 6 })
+      .onChange((v: string) => this.search(v)).onSubmit(() => this.find())
   }
 
   @Builder
   person(user: UserSearchView) {
     Row({ space: 12 }) {
-      Avatar({ name: user.nickname ?? '同学', url: user.avatarUrl, diameter: 46 })
+      Avatar({ name: user.nickname ?? '同学', userId: user.userId ?? 0, url: user.avatarUrl, diameter: 48 })
         .onClick(() => this.app.open(Page.Profile, { id: user.userId }))
       Column({ space: 6 }) {
         Text(user.nickname || '同学').fontColor(Ink.text).fontSize(16).fontWeight(FontWeight.Bold)
@@ -186,21 +185,28 @@ struct Conversations {
   @Builder
   preview(chat: ConversationView) {
     Row({ space: 12 }) {
-      Avatar({ name: chat.peerNickname || '同学', url: chat.peerAvatarUrl, diameter: 46 })
+      Avatar({ name: chat.peerNickname || '同学', userId: chat.peerUserId ?? 0, url: chat.peerAvatarUrl, diameter: 48 })
         .onClick(() => this.app.open(Page.Profile, { id: chat.peerUserId }))
       Column({ space: 8 }) {
         Row({ space: 9 }) {
           Text(chat.peerNickname || '同学').fontColor(Ink.text).fontSize(16).fontWeight(FontWeight.Bold)
             .layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-          Text(relative(chat.lastMessageAt)).fontSize(12).fontColor(Ink.muted)
+          Text(relative(chat.lastMessageAt, this.app.minute)).fontSize(12).fontColor(Ink.muted)
         }.width('100%')
         Row({ space: 10 }) {
-          Text(chat.lastMessagePreview || '').fontColor(Ink.muted).fontSize(14).maxLines(1)
+          Text() {
+            if (this.app.drafts.get(chat.id ?? 0)?.trim()) {
+              Span('[草稿] ').fontColor(Ink.red)
+              Span(this.app.drafts.get(chat.id ?? 0)?.trim() || '')
+            } else {
+              Span(chat.lastMessagePreview || '')
+            }
+          }.fontColor(Ink.muted).fontSize(14).maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
           Count({ value: chat.unreadCount ?? 0 })
         }.width('100%')
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-    }.width('100%').padding({ top: 14, bottom: 14, left: 17, right: 17 })
+    }.width('100%').padding({ top: 13, bottom: 13, left: 17, right: 17 })
       .backgroundColor(this.app.split && this.app.selection?.id === chat.peerUserId ? Ink.soft : Ink.paper)
       .onClick(() => this.app.selectDetail(Page.Conversation, { id: chat.peerUserId, text: chat.peerNickname, conversationId: chat.id }))
   }
@@ -220,7 +226,8 @@ struct Conversations {
               Tail({ busy: this.entries.busy, more: this.entries.items.length < this.entries.total,
                 error: this.entries.error, next: () => this.load(false) })
             }
-          }.width('100%').height('100%').onReachEnd(() => this.load(false))
+          }.width('100%').height('100%').scrollBar(BarState.Off)
+            .divider({ color: Ink.line, strokeWidth: 0.5, startMargin: 77, endMargin: 17 }).onReachEnd(() => this.load(false))
         }.layoutWeight(1).onRefreshing(() => this.load(true, true))
       } else {
         Notice({ title: this.entries.error || '还没有私信', busy: this.entries.busy, icon: $r('sys.symbol.message'),

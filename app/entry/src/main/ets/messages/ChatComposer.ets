@@ -156,9 +156,9 @@ export struct ChatComposer {
   sources() {
     Column() {
       SectionTitle({ title: '添加图片' })
-      MenuRow({ title: '相册', action: () => this.attach(() => pickPhoto(false)) })
+      MenuRow({ title: '相册', icon: $r('sys.symbol.picture'), action: () => this.attach(() => pickPhoto(false)) })
       Divider().color(Ink.line)
-      MenuRow({ title: '文件', action: () => this.attach(() => pickPhoto(true)) })
+      MenuRow({ title: '文件', icon: $r('sys.symbol.folder'), action: () => this.attach(() => pickPhoto(true)) })
       Divider().color(Ink.line).margin({ bottom: 12 })
       PasteButton({ icon: PasteIconStyle.LINES, text: PasteDescription.PASTE, buttonType: ButtonType.Normal })
         .width('100%').height(44).fontSize(16).fontColor(Ink.text).iconColor(Ink.text)
@@ -176,12 +176,14 @@ export struct ChatComposer {
         Text('你已将对方拉黑，解除拉黑后可继续沟通').fontColor(Ink.muted).fontSize(14).padding(14)
       } else {
         if (this.quote) {
-          Row() {
+          Row({ space: 6 }) {
+            SymbolGlyph(this.quote.type === 'POST' ? $r('sys.symbol.doc_text') : $r('sys.symbol.doc'))
+              .fontSize(16).fontColor([Ink.brand])
             Text(this.sourceLabel()).fontColor(this.title === '' ? Ink.gold : Ink.brand).fontSize(13).maxLines(2)
-              .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
             IconButton({ icon: $r('sys.symbol.xmark'), diameter: 13, label: '取消引用', tint: Ink.muted, action: this.clearQuote })
               .enabled(!this.busy)
-          }.padding({ left: 10 }).width('100%')
+          }.padding({ left: 12 }).width('100%')
         }
         if (this.photo) {
           Row() {
@@ -196,8 +198,8 @@ export struct ChatComposer {
           }.width(42).height(44).accessibilityText('选择图片').enabled(!this.busy && !this.photo)
             .onClick(() => { this.menu = true })
           TextArea({ text: this.input, placeholder: '发消息…' }).layoutWeight(1).maxLength(2000).maxLines(5)
-            .fontSize(16).fontColor(Ink.text).backgroundColor(Ink.paper).borderRadius(8)
-            .padding({ top: 10, bottom: 10, left: 4, right: 4 })
+            .fontSize(16).fontColor(Ink.text).backgroundColor(Ink.faint).borderRadius(19)
+            .padding({ top: 10, bottom: 10, left: 14, right: 14 }).margin({ right: 5 })
             .onChange((v: string, preview: PreviewText) => {
               this.previewing = !!preview?.value
               this.type(v)
@@ -210,12 +212,12 @@ export struct ChatComposer {
               this.send()
               return true
             })
-          Button(this.sending ? '发送中' : '发送', { type: ButtonType.Normal }).fontSize(15).height(37).borderRadius(9)
+          Button(this.sending ? '发送中' : '发送').fontSize(15).height(39)
             .fontColor(Ink.paper).backgroundColor(Ink.brand).enabled(this.canSend()).onClick(() => this.send())
         }.width('100%')
       }
     }.width('100%').alignItems(HorizontalAlign.Start).backgroundColor(Ink.paper)
-      .padding({ top: 5, bottom: 7, left: 6, right: 14 })
+      .padding({ top: 8, bottom: 9, left: 5, right: 13 })
       .bindSheet($$this.menu, this.sources(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper })
       .allowDrop(this.blocked || this.busy || this.photo ? [] : pictureTypes)
       .onDrop((event: DragEvent) => this.attach(() => droppedPhoto(event)))
