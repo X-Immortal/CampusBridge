@@ -2,6 +2,7 @@ import { common } from '@kit.AbilityKit'
 import { util } from '@kit.ArkTS'
 import { ISurfaceManagerListener, Surface, SurfaceManager } from '@agenui/agenui'
 import { ThreadDetail, ThreadSource } from '../agent/assistantApi'
+import { draftSource, stillRelevant, taskSource } from '../agent/context'
 import { Conversation } from '../agent/conversation'
 import { latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
@@ -187,6 +188,7 @@ export class ChatModel implements Projection {
   }
 
   private restore(detail: ThreadDetail): void {
+    if (this.source && !stillRelevant(this.source, detail)) this.source = undefined
     this.snapshot = detail
     const restored: Line[] = []
     this.restoring = restored
@@ -206,7 +208,31 @@ export class ChatModel implements Projection {
   private async sync(): Promise<void> {
     if (!this.threadId || !this.app || !this.valid()) return
     const detail = await this.app.api.assistant.thread(this.threadId)
-    if (this.valid()) this.restore(latestHistory(this.snapshot, detail))
+    if (!this.valid()) return
+    const previous = this.snapshot
+    const oldId = previous ? previous.activeDraftId : this.source?.draftId
+    const oldVersion = previous ? previous.activeDraftVersion : this.source?.draftVersion
+    this.restore(latestHistory(previous, detail))
+    if ((this.busy || previous) && ((oldId ?? null) !== detail.activeDraftId ||
+        (oldVersion ?? null) !== detail.activeDraftVersion)) this.app.taskVersion++
+    await this.refreshSource(detail)
+  }
+
+  private async refreshSource(detail: ThreadDetail): Promise<void> {
+    if (!this.app || !this.valid()) return
+    const draftId = detail.activeDraftId
+    const taskId = detail.activeTaskContext?.taskId
+    try {
+      if (draftId && (!taskId || this.source?.draftId)) {
+        const saved = (await this.app.api.tasks.getTaskDraft(draftId)).data.data
+        if (this.valid()) this.source = saved ? draftSource(saved) : undefined
+      } else if (taskId && (!draftId || this.source?.taskId)) {
+        const task = (await this.app.api.tasks.getTaskDetail(taskId)).data.data
+        if (this.valid()) this.source = task ? taskSource(task) : undefined
+      }
+    } catch (error) {
+      this.source = undefined
+    }
   }
 
   async refresh(): Promise<void> {

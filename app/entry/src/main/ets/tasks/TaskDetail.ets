@@ -1,3 +1,4 @@
+import { taskSource } from '../agent/context'
 import { Campus, Page, Route } from '../business/Campus'
 import { category, mode, moment, relative, reward, taskState, timestamp } from '../business/format'
 import { Avatar, Header, InfoRow, Ink, MenuRow, NextFrame, Notice, Paragraph, SectionTitle } from '../ui/Common'
@@ -144,6 +145,15 @@ export struct TaskDetail {
   options() {
     Column() {
       SectionTitle({ title: '任务操作' })
+      if (this.model.task?.id) {
+        MenuRow({ title: '咨询助手', icon: $r('sys.symbol.wand_and_stars'), action: () => {
+          this.showMore = false
+          if (!this.model.task?.id) return
+          const source = taskSource(this.model.task)
+          const focus = this.working() ? 'fulfillment' : 'task'
+          this.app.signedIn(() => this.app.open(Page.Assistant, { source, focus }))
+        } })
+      }
       MenuRow({ title: '刷新任务', action: () => {
         this.showMore = false
         this.refresh()
@@ -189,9 +199,8 @@ export struct TaskDetail {
 
   build() {
     Column() {
-      Header({ title: this.working() ? '履约详情' : '任务详情', app: this.app, label: this.working() ? '刷新' : '更多操作',
-        icon: this.working() ? $r('sys.symbol.arrow_clockwise') : $r('sys.symbol.ellipsis_circle'),
-        action: () => { if (this.working()) this.refresh(); else this.showMore = true },
+      Header({ title: this.working() ? '履约详情' : '任务详情', app: this.app, label: '更多操作',
+        icon: $r('sys.symbol.ellipsis_circle'), action: () => { this.showMore = true },
         busy: this.model.busy || this.model.saving })
       if (this.model.task) {
         this.details()

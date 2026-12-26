@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AxiosInstance, AxiosRequestConfig } from '@ohos/axios'
+import { draftSource, stillRelevant, taskSource } from '../../entry/src/main/ets/agent/context'
 import { Conversation } from '../../entry/src/main/ets/agent/conversation'
 import { formAnswer, latestHistory, olderHistory } from '../../entry/src/main/ets/agent/history'
 import { Wire, send, tokens } from './wire'
@@ -81,6 +82,21 @@ test('刷新最新页保留向前翻阅的位置，移除已答复的问题，�
   assert.deepEqual(latestHistory(newer, thread('5', '6')), thread('5', '6'))
   assert.throws(() => olderHistory(newer, { ...older, threadId: 'another' }))
   assert.equal(formAnswer({ campus: '仙林', deliveryLocation: '图书馆' }), '校区 · 仙林\n送达地点 · 图书馆')
+})
+
+test('从业务页咨询只带当前版本和本轮凭证编号，切换对象后撤掉原引用', () => {
+  const task = { id: 91, termsVersion: 5, title: '帮取图书', routeHint: '门牌', myRole: 'REQUESTER' as const,
+    submissions: [{ proof: { id: 704, description: '说明' }, attachments: [{ id: 1 }] }, { proof: { id: 703 } }] }
+  const source = taskSource({ ...task, status: 'PENDING_CONFIRMATION' })
+  assert.deepEqual(source, { title: task.title, taskId: 91, termsVersion: 5, proofId: 704 })
+  assert.equal(taskSource({ ...task, status: 'IN_PROGRESS' }).proofId, undefined)
+  assert.equal(taskSource({ ...task, status: 'PENDING_CONFIRMATION', myRole: undefined }).proofId, undefined)
+  const saved = draftSource({ title: '', id: 4, draftVersion: 2, routeHint: '门牌' })
+  assert.deepEqual(saved, { title: '未命名草稿', draftId: 4, draftVersion: 2 })
+  const current = { ...thread(), activeDraftId: 4, activeDraftVersion: 3 }
+  assert.equal(stillRelevant(saved, current), true)
+  assert.equal(stillRelevant(source, current), false)
+  assert.equal(stillRelevant(saved, { ...current, activeDraftId: 8 }), false)
 })
 
 function dialogue() {

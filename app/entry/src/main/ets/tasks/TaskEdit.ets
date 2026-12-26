@@ -1,3 +1,4 @@
+import { draftSource } from '../agent/context'
 import { Campus, issue, Page, Route } from '../business/Campus'
 import { TaskDetailView, TaskDraftView, TaskView } from '../business/api'
 import { ServiceError } from '../business/session'
@@ -27,6 +28,7 @@ export struct TaskEdit {
   @Local showExtra: boolean = false
   @Local checking: boolean = false
   private baseline: string = ''
+  private consulting: boolean = false
   private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
@@ -36,6 +38,53 @@ export struct TaskEdit {
 
   aboutToDisappear(): void {
     this.app.leaveChecks.delete(this.route)
+  }
+
+  private async consult(): Promise<void> {
+    if (this.busy || this.original || this.conflict) return
+    if (!this.saved || this.baseline !== JSON.stringify(draft(this.form))) {
+      if (!await confirmAction(this.getUIContext(), '保存草稿后让助手完善？',
+        '助手将根据这份草稿整理需求，正式发布前还需要你确认。', '保存并继续', '继续编辑')) return
+      await this.save()
+      if (this.conflict || this.error) return
+    }
+    if (!this.saved?.id || !this.saved.draftVersion) return
+    this.consulting = true
+    this.app.open(Page.Assistant, { source: draftSource(this.saved), focus: 'draft' })
+  }
+
+  @Monitor('app.taskVersion')
+  changed(): void {
+    if (this.saved?.id && !this.busy && !this.loading) {
+      this.consulting = true
+      this.resume()
+    }
+  }
+
+  @Monitor('app.destination')
+  async resume(): Promise<void> {
+    if (this.app.destination !== this.route || !this.consulting || !this.saved?.id) return
+    this.consulting = false
+    this.busy = true
+    try {
+      const value = (await this.app.api.tasks.getTaskDraft(this.saved.id)).data.data
+      if (value && value.draftVersion !== this.saved.draftVersion) {
+        if (this.baseline === JSON.stringify(draft(this.form)) && !this.checking) {
+          this.useDraft(value)
+          toast(this.getUIContext(), '已载入最新草稿')
+        } else {
+          this.checking = false
+          this.latest = value
+          this.conflict = true
+          this.scroller.scrollEdge(Edge.Top)
+        }
+      }
+    } catch (error) {
+      this.conflict = true
+      this.error = issue(error as Error)
+    } finally {
+      this.busy = false
+    }
   }
 
   private intercept(): boolean {
@@ -224,7 +273,7 @@ export struct TaskEdit {
   @Builder
   handleConflict() {
     Column({ space: 8 }) {
-      SectionTitle({ title: this.original ? '任务已更新' : '草稿已在其他端修改' })
+      SectionTitle({ title: this.original ? '任务已更新' : this.latest ? '草稿已更新' : '请重新核对草稿' })
       if (this.latest) {
         Text('最新保存于 ' + clock(this.latest.updatedAt)).fontSize(13).fontColor(Ink.muted)
         Text(this.latest.title || '未命名草稿').fontSize(16).fontColor(Ink.text)
@@ -348,7 +397,8 @@ export struct TaskEdit {
   build() {
     Column() {
       Header({ app: this.app, title: this.original ? '编辑任务' : this.saved ? '编辑草稿' : '发任务',
-        back: () => { if (!this.intercept()) this.app.back() } })
+        label: this.loading || this.failure || this.original || this.conflict ? '' : '让助手完善',
+        busy: this.busy, action: () => this.consult(), back: () => { if (!this.intercept()) this.app.back() } })
       if (this.loading || this.failure) {
         Notice({ busy: this.loading, title: this.failure, label: '重新加载', action: () => this.load() })
       } else {

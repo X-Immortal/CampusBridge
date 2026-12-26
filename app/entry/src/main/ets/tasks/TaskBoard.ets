@@ -141,8 +141,17 @@ export struct TaskBoard {
           Text(row.context).fontSize(13).fontColor(Ink.secondary)
           Text(row.time).fontSize(13).fontColor(Ink.muted).layoutWeight(1).maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.width('100%')
+        Row({ space: 20 }) {
+          Blank()
+          if (row.version) {
+            Text('让助手完善').fontColor(Ink.secondary).fontSize(14).height(36)
+              .onClick(() => this.app.open(Page.Assistant, {
+                source: { draftId: row.id, draftVersion: row.version, title: row.title }, focus: 'draft'
+              }))
+          }
           Text('继续编辑').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
-        }.width('100%').height(24)
+        }.width('100%').height(36)
       } else {
         Row({ space: 9 }) {
           if (row.context) {

@@ -1,6 +1,6 @@
 import { KeyboardAvoidMode } from '@kit.ArkUI'
 import { common } from '@kit.AbilityKit'
-import { Assistant } from '../agent/Assistant'
+import { Assistant, TaskAssistant } from '../agent/Assistant'
 import { AssistantSpace } from '../agent/AssistantSpace'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
@@ -122,6 +122,8 @@ struct Index {
         PostDetail({ app: this.app, route: param as Route })
       } else if (name === Page.Conversation) {
         Conversation({ app: this.app, route: param as Route })
+      } else if (name === Page.Assistant) {
+        TaskAssistant({ app: this.app, space: this.space, route: param as Route })
       } else if (name === Page.Preferences) {
         PreferencesPage({ app: this.app, route: param as Route })
       } else if (name === Page.Sample) {
@@ -130,7 +132,7 @@ struct Index {
     }.hideTitleBar(true).backgroundColor(Ink.paper)
       .onShown(() => {
         this.app.destination = param as Route
-        const docked = name === Page.Post || name === Page.PostEdit || name === Page.Conversation
+        const docked = name === Page.Assistant || name === Page.Post || name === Page.PostEdit || name === Page.Conversation
         this.getUIContext().setKeyboardAvoidMode(docked ? KeyboardAvoidMode.RESIZE : KeyboardAvoidMode.OFFSET)
       })
       .onBackPressed(() => this.app.leaveChecks.get(param as Route)?.() ?? false)

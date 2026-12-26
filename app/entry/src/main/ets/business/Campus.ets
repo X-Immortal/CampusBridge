@@ -1,3 +1,4 @@
+import { ThreadSource } from '../agent/assistantApi'
 import { LiveChannels } from '../messages/LiveChannels'
 import { Reaction } from '../community/posts'
 import { Query } from '../discovery/query'
@@ -26,6 +27,7 @@ export enum Page {
   Post = 'post',
   Profile = 'profile',
   Images = 'images',
+  Assistant = 'assistant',
   Preferences = 'preferences',
   Sample = 'sample'
 }
@@ -36,6 +38,7 @@ export interface CommentChange {
 }
 
 export interface Route {
+  source?: ThreadSource
   id?: number
   target?: CreateReportTargetTypeEnum
   postId?: number

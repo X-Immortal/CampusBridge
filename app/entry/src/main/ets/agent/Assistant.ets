@@ -1,10 +1,11 @@
 import { KeyCode } from '@kit.InputKit'
 import { LengthMetrics } from '@kit.ArkUI'
 import { AssistantLine } from '../ui/AssistantLine'
-import { Campus, Page } from '../business/Campus'
-import { Action, IconButton, Ink, NextFrame, Notice } from '../ui/Common'
+import { Campus, Page, Route } from '../business/Campus'
+import { Action, Header, IconButton, Ink, NextFrame, Notice } from '../ui/Common'
 import { ChatModel, Line } from '../ui/ChatModel'
 import { AssistantSpace } from './AssistantSpace'
+import { sourcePrompts } from './context'
 import { ChatHistory } from './ChatHistory'
 
 const questions: string[] = ['帮我找找附近的互助任务', '帮我起草一个取快递的需求', '我有哪些任务要处理？']
@@ -311,5 +312,44 @@ export struct Assistant {
         if (this.app.userId) selected?.()
       }
     })
+  }
+}
+
+@ComponentV2
+export struct TaskAssistant {
+  @Require @Param app: Campus
+  @Require @Param space: AssistantSpace
+  @Require @Param route: Route
+  @Local chat?: ChatModel
+
+  aboutToAppear(): void {
+    this.chat = this.space.create(this.route.source)
+    this.syncVisibility()
+  }
+
+  aboutToDisappear(): void {
+    if (this.chat) this.space.release(this.chat)
+  }
+
+  @Monitor('app.destination', 'app.foreground')
+  syncVisibility(): void {
+    const chat = this.chat
+    if (!chat) return
+    const shown = this.app.foreground && this.app.destination === this.route
+    const returning = !chat.visible && shown
+    chat.visible = shown
+    if (returning && chat.threadId) {
+      this.space.unread.delete(chat.threadId)
+      chat.refresh()
+    }
+  }
+
+  build() {
+    Column() {
+      Header({ app: this.app, title: '校园助手' })
+      if (this.chat) {
+        Dialogue({ chat: this.chat, prompts: sourcePrompts(this.route.focus) }).layoutWeight(1)
+      }
+    }.width('100%').height('100%')
   }
 }

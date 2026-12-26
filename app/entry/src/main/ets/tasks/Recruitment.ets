@@ -1,3 +1,4 @@
+import { taskSource } from '../agent/context'
 import { Campus, Page } from '../business/Campus'
 import { TaskCandidateView, TaskDetailView } from '../business/api'
 import { clock, relative, timestamp } from '../business/format'
@@ -66,7 +67,9 @@ export struct Candidates {
 
   build() {
     Column({ space: 13 }) {
-      SectionTitle({ title: '接单申请（' + this.model.candidates.length + '）' })
+      SectionTitle({ title: '接单申请（' + this.model.candidates.length + '）',
+        more: this.model.candidates.length > 1 ? '帮我比较' : '',
+        action: () => this.app.open(Page.Assistant, { source: taskSource(this.task), focus: 'applicants' }) })
       if (!this.model.candidates.length) {
         Text(this.model.relatedError || '暂时还没有同学申请').fontColor(Ink.muted).fontSize(15)
       }

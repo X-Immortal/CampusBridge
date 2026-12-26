@@ -14,6 +14,7 @@ export class AssistantSpace {
   private context?: common.UIAbilityContext
   private generation: number = 0
   private running: Set<ChatModel> = new Set()
+  private scoped: Set<ChatModel> = new Set()
   private drafts: Map<string, string> = new Map()
 
   initialize(app: Campus, context: common.UIAbilityContext): void {
@@ -30,6 +31,8 @@ export class AssistantSpace {
     this.current = undefined
     this.running.forEach((chat: ChatModel) => chat.close())
     this.running.clear()
+    this.scoped.forEach((chat: ChatModel) => chat.close())
+    this.scoped.clear()
     this.unread.clear()
     this.drafts.clear()
   }
@@ -57,6 +60,7 @@ export class AssistantSpace {
     const chat = new ChatModel()
     if (this.context && this.app?.userId) {
       chat.open(this.context, this.app, source, id)
+      if (source) this.scoped.add(chat)
       chat.draft = this.drafts.get(id) ?? ''
       chat.finished = (model: ChatModel): void => {
         if (model.threadId && !model.visible) this.unread.add(model.threadId)
@@ -67,6 +71,8 @@ export class AssistantSpace {
   }
 
   release(chat: ChatModel): void {
+    if (!this.app?.userId) return
+    this.scoped.delete(chat)
     chat.visible = false
     if (chat.busy) {
       this.running.add(chat)
