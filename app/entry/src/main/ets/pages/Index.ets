@@ -226,6 +226,7 @@ struct Index {
         }.height('100%').width('100%')
       }
     }.mode(NavigationMode.Stack).hideTitleBar(true).navDestination(this.destination).backgroundColor(Ink.paper)
+      .onSizeChange((_old, size) => { this.app.wide = Number(size.width) >= 700 })
       .onNavBarStateChange((visible: boolean) => {
         if (visible) this.app.destination = undefined
         if (visible) this.getUIContext().setKeyboardAvoidMode(this.app.tab === 2 ?

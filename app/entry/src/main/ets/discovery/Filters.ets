@@ -14,6 +14,11 @@ export struct Filters {
   @Local rewardIndex: number = -1
 
   aboutToAppear(): void {
+    this.sync()
+  }
+
+  @Monitor('query')
+  sync(): void {
     this.latest = this.query.latest
     this.campus = campuses.findIndex(x => x === this.query.campus)
     this.categoryIndex = categories.findIndex(x => x === this.query.category)
@@ -35,6 +40,7 @@ export struct Filters {
         choose: (i: number) => { this.rewardIndex = this.rewardIndex === i ? -1 : i } })
       Row({ space: 12 }) {
         Action({ label: '重置', secondary: true, action: () => {
+          if (this.showSort) this.latest = false
           this.campus = -1
           this.categoryIndex = -1
           this.rewardIndex = -1

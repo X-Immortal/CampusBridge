@@ -220,7 +220,7 @@ export struct Discovery {
               Toggle({ type: ToggleType.Switch, isOn: this.query.following }).width(38).height(24).selectedColor(Ink.brand)
                 .accessibilityText('只看关注').onChange((checked: boolean) => this.following(checked))
             }
-            if (this.query.section === Feed.Tasks || this.query.section === Feed.Posts) {
+            if (!this.sideVisible() && (this.query.section === Feed.Tasks || this.query.section === Feed.Posts)) {
               IconButton({ icon: $r('sys.symbol.slider_horizontal_2'), diameter: 18,
                 tint: this.query.filtered || this.query.latest ? Ink.brand : Ink.secondary,
                 label: this.query.section === Feed.Tasks ? '筛选任务' : '话题',
@@ -269,9 +269,13 @@ export struct Discovery {
     this.change(next)
   }
 
+  private sideVisible(): boolean {
+    return this.app.wide && this.query.section !== Feed.People && (!this.search || !!this.keyword || !!this.query.tag)
+  }
+
   @Builder
   filterBar() {
-    if (!this.search) {
+    if (!this.search && (this.app.userId || !this.sideVisible())) {
       Row({ space: 6 }) {
         if (this.app.userId) {
           ForEach(['全站', '关注的人'], (label: string, i: number) => {
@@ -279,7 +283,7 @@ export struct Discovery {
           })
         }
         Blank()
-        if (this.query.section === Feed.Tasks) {
+        if (!this.sideVisible() && this.query.section === Feed.Tasks) {
           Row({ space: 4 }) {
             Text(this.query.latest ? '最新发布' : '最早截止').fontSize(13).fontColor(Ink.brand)
             SymbolGlyph($r('sys.symbol.chevron_down')).fontSize(11).fontColor([Ink.brand])
@@ -287,11 +291,13 @@ export struct Discovery {
             .bindMenu([{ value: '最早截止', action: () => this.order(false) },
               { value: '最新发布', action: () => this.order(true) }])
         }
-        Row({ space: 4 }) {
-          SymbolGlyph($r('sys.symbol.slider_horizontal_2')).fontSize(14).fontColor([Ink.secondary])
-          Text(this.query.section === Feed.Tasks ? '筛选' : '话题').fontColor(Ink.secondary).fontSize(13)
-        }.height(33).padding({ left: 9, right: 9 }).border({ color: Ink.line, width: 0.8 }).borderRadius(17)
-          .onClick(() => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics))
+        if (!this.sideVisible()) {
+          Row({ space: 4 }) {
+            SymbolGlyph($r('sys.symbol.slider_horizontal_2')).fontSize(14).fontColor([Ink.secondary])
+            Text(this.query.section === Feed.Tasks ? '筛选' : '话题').fontColor(Ink.secondary).fontSize(13)
+          }.height(33).padding({ left: 9, right: 9 }).border({ color: Ink.line, width: 0.8 }).borderRadius(17)
+            .onClick(() => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics))
+        }
       }.width('100%').height(49).padding({ left: 14, right: 14 })
     }
     if (this.query.filtered || (this.search && this.query.scoped && this.query.section !== Feed.People)) {
@@ -479,9 +485,9 @@ export struct Discovery {
     }
   }
 
-  build() {
+  @Builder
+  mainList() {
     Column() {
-      this.top()
       this.tabs()
       this.filterBar()
       if (this.search && !this.keyword && !this.query.tag) {
@@ -512,7 +518,41 @@ export struct Discovery {
       } else {
         this.contents()
       }
-    }.width('100%').height('100%').alignItems(HorizontalAlign.Center)
+    }.layoutWeight(1).height('100%')
+  }
+
+  @Builder
+  sidebar() {
+    Scroll() {
+      Column({ space: 12 }) {
+        if (this.query.section === Feed.Tasks) {
+          Filters({ query: this.query, showSort: true, apply: (q: Query) => this.change(q) })
+        } else {
+          Column({ space: 14 }) {
+            SectionTitle({ title: '推荐话题', more: this.query.tag ? '清除话题' : '', action: () => this.tag('') })
+            this.topicsList()
+          }.width('100%').padding({ left: 18, right: 12, top: 10 })
+        }
+        if (this.rows.items.length) {
+          Divider().color(Ink.line)
+          SuggestionsView({ app: this.app, query: this.query, exclude: this.rows.items.slice(0, 3),
+            allTasks: () => this.switchTo(Feed.Tasks) }).padding({ left: 18, right: 16 })
+        }
+      }.width('100%').padding({ bottom: 20 })
+    }.width('34%').constraintSize({ minWidth: 244, maxWidth: 316 }).height('100%').align(Alignment.Top)
+  }
+
+  build() {
+    Column() {
+      this.top()
+      Row() {
+        this.mainList()
+        if (this.sideVisible()) {
+          Divider().vertical(true).color(Ink.line).height('100%')
+          this.sidebar()
+        }
+      }.width('100%').layoutWeight(1)
+    }.width('100%').height('100%').constraintSize({ maxWidth: 1080 })
       .bindSheet($$this.sheet, this.panelContents(), { height: SheetSize.FIT_CONTENT, showClose: false,
         backgroundColor: Ink.paper })
   }

@@ -435,8 +435,14 @@ export struct TaskEdit {
       if (this.showHint) {
         Field({ value: this.form.routeHint, multiline: true, limit: 300, update: (v: string) => this.change({ routeHint: v }) })
       }
-      Divider().color(Ink.line)
+      if (!this.app.wide || this.supplement) {
+        Divider().color(Ink.line)
+      }
     }
+  }
+
+  @Builder
+  schedule() {
     if (this.need('任务类型')) {
       ChoiceGroup({ title: '接单方式', options: ['直接接单', '由我选人'],
         selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
@@ -517,11 +523,23 @@ export struct TaskEdit {
             if (this.gaps.length && !this.gaps.includes('标题')) {
               Text(this.saved?.title).fontWeight(FontWeight.Bold).fontSize(16).fontColor(Ink.text).width('100%')
             }
-            this.terms()
-            if (this.need('任务报酬')) {
-              this.payment()
-            }
-          }.padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
+            GridRow({ columns: this.app.wide && !this.supplement ? 2 : 1, gutter: { x: 28, y: 15 } }) {
+              GridCol() {
+                Column({ space: 15 }) {
+                  this.terms()
+                }.width('100%')
+              }
+              GridCol() {
+                Column({ space: 15 }) {
+                  this.schedule()
+                  if (this.need('任务报酬')) {
+                    this.payment()
+                  }
+                }.width('100%')
+              }
+            }.width('100%')
+          }.width('100%').constraintSize({ maxWidth: 1080 })
+            .padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
         }.layoutWeight(1).align(Alignment.Top)
         Divider().color(Ink.line)
         if (this.error) {
@@ -537,6 +555,7 @@ export struct TaskEdit {
               action: () => this.check() }).layoutWeight(1.2)
           }
         }.padding({ left: 16, right: 16, top: 10, bottom: this.supplement ? 30 : 12 }).width('100%')
+          .constraintSize({ maxWidth: 540 })
       }
     }.width('100%').height('100%')
       .bindSheet($$this.checking, this.preview(), { height: SheetSize.LARGE, backgroundColor: Ink.paper })

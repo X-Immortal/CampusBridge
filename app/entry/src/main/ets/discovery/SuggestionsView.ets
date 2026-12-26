@@ -65,7 +65,8 @@ export struct SuggestionsView {
           Text(item.title).fontSize(15).fontColor(Ink.text).maxLines(this.userId ? 1 : 2)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
           if (!this.userId && item.info) {
-            Text(item.info).fontSize(13).fontColor(Ink.muted)
+            Text(item.info).fontSize(13).lineHeight(19).fontColor(Ink.muted)
+              .lineBreakStrategy(LineBreakStrategy.BALANCED)
           }
         }.layoutWeight(1).alignItems(HorizontalAlign.Start)
         if (this.userId) {

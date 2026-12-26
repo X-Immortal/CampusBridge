@@ -79,6 +79,7 @@ export class Campus {
   @Trace minute: number = Date.now()
   @Trace destination?: Route
   @Trace ready: boolean = false
+  @Trace wide: boolean = false
   @Trace tab: number = 0
   @Trace commentChange?: CommentChange
   @Trace reaction?: Reaction
