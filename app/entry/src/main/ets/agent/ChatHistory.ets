@@ -29,7 +29,12 @@ export struct ChatHistory {
     }
   }
 
-  @Monitor('space.current.threadId')
+  @Computed
+  get selectedId(): string {
+    return this.space.current?.threadId ?? ''
+  }
+
+  @Monitor('selectedId')
   created(): void {
     if (this.space.current?.busy) this.refresh()
   }
@@ -95,7 +100,7 @@ export struct ChatHistory {
                 IconButton({ icon: $r('sys.symbol.trash'), label: '删除会话', tint: Ink.muted, diameter: 18,
                   action: () => this.remove(item) }).enabled(!this.deleting)
               }.width('100%').padding({ left: 12 }).borderRadius(12)
-                .backgroundColor(this.space.current?.threadId === item.threadId ? Ink.soft : Ink.paper)
+                .backgroundColor(this.selectedId === item.threadId ? Ink.soft : Ink.paper)
             }
           }, (item: ThreadSummary) => item.threadId + ':' + item.updatedAt)
           if (this.rows.items.length < this.rows.total || this.rows.error) {
