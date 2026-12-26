@@ -8,33 +8,47 @@ import { AssistantSpace } from './AssistantSpace'
 import { sourcePrompts } from './context'
 import { ChatHistory } from './ChatHistory'
 
+const promptIcons: Resource[] = [$r('sys.symbol.magnifyingglass'), $r('sys.symbol.doc_plaintext_and_pencil'),
+  $r('sys.symbol.checkmark_clipboard')]
+const promptColors: string[] = [Ink.brand, Ink.gold, Ink.green]
 const questions: string[] = ['帮我找找附近的互助任务', '帮我起草一个取快递的需求', '我有哪些任务要处理？']
 
 @ComponentV2
 struct Welcome {
   @Param prompts: string[] = questions
+  @Param compact: boolean = false
+  @Param related: boolean = false
   @Event choose: (q: string) => void = () => {}
 
   build() {
     Scroll() {
-      Column({ space: 12 }) {
-        SymbolGlyph($r('sys.symbol.wand_and_stars')).fontColor([Ink.brand]).fontSize(46).margin({ top: 28 })
-        Text('今天需要什么帮助？').fontSize(23).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-          .margin({ top: 4, bottom: 18 })
-        ForEach(this.prompts, (q: string) => {
-          Row() {
-            Text(q).fontSize(15).fontColor(Ink.text).layoutWeight(1)
-            SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(14).fontColor([Ink.muted])
-          }.width('100%').padding(17).backgroundColor(Ink.faint).borderRadius(14).onClick(() => this.choose(q))
-        })
-      }.padding({ left: 18, right: 18, bottom: 24 }).width('100%')
-    }.width('100%')
+      Column({ space: 11 }) {
+        if (!this.compact) {
+          Image($r('app.media.assistant_welcome')).width(205).aspectRatio(238 / 124).objectFit(ImageFit.Contain)
+            .accessibilityLevel('no')
+          Text(this.related ? '想先了解什么？' : '今天需要什么帮助？').fontSize(23).fontColor(Ink.text)
+            .fontWeight(FontWeight.Bold).margin({ bottom: 20 })
+        }
+        ForEach(this.prompts, (q: string, i: number) => {
+          Row({ space: 12 }) {
+            if (!this.related && i < promptIcons.length) {
+              SymbolGlyph(promptIcons[i]).fontSize(20).fontColor([promptColors[i]])
+            }
+            Text(q).fontSize(15).fontColor(Ink.text).lineHeight(22).layoutWeight(1)
+            SymbolGlyph($r('sys.symbol.arrow_up_left')).fontSize(15).fontColor([Ink.muted])
+          }.width('100%').padding({ left: 16, right: 14, top: 14, bottom: 14 }).borderRadius(16)
+            .backgroundColor(Ink.faint).accessibilityGroup(true).accessibilityText('填入问题 ' + q).onClick(() => this.choose(q))
+        }, (q: string) => q)
+      }.width('100%').constraintSize({ maxWidth: 470 })
+        .padding({ left: 22, right: 22, top: this.compact ? 10 : 20, bottom: this.compact ? 18 : 74 })
+    }.width('100%').height('100%').align(Alignment.Center).scrollBar(BarState.Off)
   }
 }
 
 @ComponentV2
 struct Dialogue {
   @Require @Param chat: ChatModel
+  @Param keyboard: boolean = false
   @Param reconnect: (() => void) | undefined = undefined
   @Param prompts: string[] = questions
   @Local private follow: boolean = true
@@ -91,6 +105,15 @@ struct Dialogue {
     this.getUIContext().postFrameCallback(new NextFrame(() => {
       if (this.mounted && this.chat === chat) this.scroller.scrollToIndex(index + 1, false, ScrollAlign.START,
         { extraOffset: LengthMetrics.vp(-offset) })
+    }))
+  }
+
+  private choose(q: string): void {
+    const chat = this.chat
+    chat.draft = q
+    this.getUIContext().postFrameCallback(new NextFrame((): void => {
+      if (!this.mounted || chat !== this.chat || !chat.visible || chat.busy || chat.draft !== q) return
+      this.getUIContext().getFocusController().requestFocus('assistantInput-' + this.getUniqueId())
     }))
   }
 
@@ -202,7 +225,9 @@ struct Dialogue {
     if (this.chat.busy || !this.chat.snapshot?.pendingInterrupt ||
         this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user') {
       Row({ space: 6 }) {
-        TextArea({ text: this.chat.draft, placeholder: this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user' ? '补充信息…' : '问问校园助手…' })
+        TextArea({ text: this.chat.draft,
+          placeholder: this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user' ? '补充信息…' : '问问校园助手…' })
+          .id('assistantInput-' + this.getUniqueId())
           .fontSize(16).fontColor(Ink.text).maxLines(5).maxLength(8000).backgroundColor(Color.Transparent)
           .padding({ left: 12, right: 4, top: 11, bottom: 11 }).layoutWeight(1)
           .onChange((text: string, preview: PreviewText) => {
@@ -222,8 +247,9 @@ struct Dialogue {
             if (this.chat.busy) this.chat.cancel()
             else this.send()
           } }).enabled(this.chat.busy ? !this.chat.stopping : this.canSend)
-      }.width('100%').alignItems(VerticalAlign.Bottom).padding(4).borderRadius(24).backgroundColor(Ink.faint)
-        .border({ width: 0.8, color: Ink.line }).margin({ top: 6, bottom: 10 })
+      }.width('100%').alignItems(VerticalAlign.Bottom).padding(5).borderRadius(26).backgroundColor(Ink.paper)
+        .border({ width: 1, color: this.keyboard ? Ink.brandLine : Ink.line })
+        .shadow({ radius: 14, color: '#0D472754', offsetY: 3 }).margin({ top: 6, bottom: 11 })
     }
   }
 
@@ -235,13 +261,14 @@ struct Dialogue {
         Notice({ busy: this.chat.loading, title: '无法读取对话', body: this.chat.notice, label: '重新查询',
           action: () => this.chat.refresh() }).layoutWeight(1)
       } else {
-        Welcome({ prompts: this.prompts, choose: (q: string) => {
-          this.chat.draft = q
-        } }).layoutWeight(1)
+        Welcome({ prompts: this.prompts, compact: this.keyboard, related: !!this.chat.source,
+          choose: (q: string) => this.choose(q) }).layoutWeight(1)
       }
       if (this.chat.notice && (!this.chat.needsSync || this.chat.lines.length)) {
-        Row() {
-          Text(this.chat.notice).fontColor(Ink.red).fontSize(14).layoutWeight(1)
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.exclamationmark_circle')).fontSize(15).fontColor([Ink.muted])
+          Text(this.chat.notice).fontColor(this.chat.lines.length ? Ink.red : Ink.secondary).fontSize(13).lineHeight(20)
+            .layoutWeight(1)
           Button(this.chat.threadId ? '重新查询' : this.reconnect ? '重新连接' : '知道了')
             .fontSize(14).fontColor(Ink.brand)
             .backgroundColor(Color.Transparent).onClick(() => {
@@ -249,7 +276,7 @@ struct Dialogue {
               else if (this.reconnect) this.reconnect()
               else this.chat.notice = ''
             })
-        }.padding({ left: 16, right: 4 }).width('100%')
+        }.padding({ left: 19, right: 4 }).width('100%')
       }
       Column() {
         this.input()
@@ -321,7 +348,7 @@ export struct Assistant {
       Row({ space: 6 }) {
         if (!this.app.wide || !this.app.userId) {
           Stack({ alignContent: Alignment.TopEnd }) {
-            IconButton({ icon: $r('sys.symbol.list_bullet'), label: '历史会话',
+            IconButton({ icon: $r('sys.symbol.line_3_horizontal'), label: '历史会话',
               action: () => this.app.signedIn(() => { this.history = true }) })
             if (this.space.unread.size) {
               Circle().width(7).height(7).fill(Ink.red).margin({ right: 4, top: 6 })
@@ -340,7 +367,7 @@ export struct Assistant {
       } else if (this.space.starting) {
         Notice({ busy: true }).layoutWeight(1)
       } else if (this.space.current) {
-        Dialogue({ chat: this.space.current, reconnect: () => this.space.start() }).layoutWeight(1)
+        Dialogue({ chat: this.space.current, keyboard: this.space.keyboard, reconnect: () => this.space.start() }).layoutWeight(1)
       }
     }.width('100%').height('100%').constraintSize({ maxWidth: 760 })
   }
@@ -406,7 +433,7 @@ export struct TaskAssistant {
     Column() {
       Header({ app: this.app, title: '校园助手' })
       if (this.chat) {
-        Dialogue({ chat: this.chat, prompts: sourcePrompts(this.route.focus) }).layoutWeight(1)
+        Dialogue({ chat: this.chat, keyboard: this.space.keyboard, prompts: sourcePrompts(this.route.focus) }).layoutWeight(1)
           .constraintSize({ maxWidth: 760 })
       }
     }.width('100%').height('100%')
