@@ -1,9 +1,11 @@
 import type { TaskDetailView, TaskDraftView } from '../business/api'
 import type { ThreadDetail, ThreadSource } from './assistantApi'
 
-export function taskSource(task: TaskDetailView): ThreadSource {
-  const proof = task.myRole && task.status === 'PENDING_CONFIRMATION' ? task.submissions?.[0]?.proof : undefined
-  return { title: task.title, taskId: task.id, termsVersion: task.termsVersion, proofId: proof?.id }
+export function taskSource(task: TaskDetailView, displayed?: ReadonlySet<number>): ThreadSource {
+  const submission = task.myRole && task.status === 'PENDING_CONFIRMATION' ? task.submissions?.[0] : undefined
+  const ready = !submission?.attachments?.some(file => !file.id || !displayed?.has(file.id))
+  return { title: task.title, taskId: task.id, termsVersion: task.termsVersion,
+    proofId: ready ? submission?.proof?.id : undefined }
 }
 
 export function draftSource(item: TaskDraftView): ThreadSource {

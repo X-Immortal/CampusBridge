@@ -133,6 +133,7 @@ export struct PrivatePhoto {
   @Require @Param app: Campus
   @Require @Param read: () => Promise<ArrayBuffer>
   @Param wide: boolean = false
+  @Event ready: () => void = () => {}
   @Local picture: image.PixelMap | undefined = undefined
   @Local error: string = ''
   private disposed: boolean = false
@@ -152,7 +153,8 @@ export struct PrivatePhoto {
     try {
       const bytes = await this.read()
       if (owner !== this.app.userId || this.disposed) return
-      this.picture = await decodePhoto(bytes, 512)
+      const picture = await decodePhoto(bytes, 512)
+      if (owner === this.app.userId && !this.disposed) this.picture = picture
     } catch (error) {
       this.error = issue(error as Error)
     }
@@ -162,6 +164,7 @@ export struct PrivatePhoto {
     Stack() {
       if (this.picture) {
         Image(this.picture).width('100%').height('100%').objectFit(this.wide ? ImageFit.Contain : ImageFit.Cover)
+          .onComplete(() => this.ready())
           .onClick(() => this.app.open(Page.Images, { read: this.read }))
       } else if (this.error) {
         Text('重新加载').fontColor(Ink.brand).fontSize(13).onClick(() => this.load())

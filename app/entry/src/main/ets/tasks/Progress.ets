@@ -18,6 +18,7 @@ export struct TaskProgress {
   @Require @Param model: TaskModel
   @Require @Param now: number
   @Require @Param route: Route
+  @Event photoReady: (id: number) => void = () => {}
   @Local panel: TaskSection = TaskSection.None
   @Local showEarlier: boolean = false
 
@@ -96,7 +97,8 @@ export struct TaskProgress {
         Flex({ wrap: FlexWrap.Wrap }) {
           ForEach(entry.attachments, (file: FileView) => {
             PrivatePhoto({ app: this.app, read: async (): Promise<ArrayBuffer> =>
-              (await this.app.api.tasks.readCompletionImage(this.task.id!, entry.proof!.id!, file.id!)).data })
+              (await this.app.api.tasks.readCompletionImage(this.task.id!, entry.proof!.id!, file.id!)).data,
+              ready: () => { if (current && file.id) this.photoReady(file.id) } })
               .margin({ right: 7, bottom: 7 })
           }, (file: FileView) => String(file.id))
         }.width('100%')
@@ -106,7 +108,7 @@ export struct TaskProgress {
         Text(clock(entry.proof?.rejectedAt) + ' 退回').fontSize(13).fontColor(Ink.muted)
       }
     }.alignItems(HorizontalAlign.Start).width('100%').backgroundColor(current ? Ink.paper : Ink.faint)
-      .borderRadius(10).padding(current ? 0 : 14).id('proof-' + entry.proof?.id)
+      .borderRadius(10).padding(current && this.route.proofId !== entry.proof?.id ? 0 : 14).id('proof-' + entry.proof?.id)
       .border({ color: Ink.brandLine, width: this.route.proofId === entry.proof?.id && !!this.route.proofId ? 1 : 0 })
   }
 

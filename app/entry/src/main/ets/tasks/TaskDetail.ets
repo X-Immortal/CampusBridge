@@ -21,6 +21,8 @@ export struct TaskDetail {
   private deferred: boolean = false
   private seen: boolean = false
   private located: boolean = false
+  private displayed: Set<number> = new Set()
+  private reported: boolean = false
   private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
@@ -62,7 +64,11 @@ export struct TaskDetail {
   @Monitor('app.destination', 'model.busy', 'app.foreground')
   focusRecord(): void {
     const r = this.route
-    if (this.located || this.app.destination !== r || !this.app.foreground || this.model.busy || !this.model.task) return
+    if (this.app.destination !== r || !this.app.foreground || this.model.busy || !this.model.task) return
+    if (this.located) {
+      this.reportProof()
+      return
+    }
     const key = r.proofId ? 'proof-' + r.proofId :
       r.applicationId && this.model.task.myRole === 'REQUESTER' ? 'application-' + r.applicationId :
       r.negotiationId ? 'negotiation-' + r.negotiationId : r.focus ? r.focus + '-' + r.id : ''
@@ -82,14 +88,26 @@ export struct TaskDetail {
       const viewport = util.getRectangleById('task-body-' + r.id)
       const target = util.getRectangleById(key)
       if (!viewport.size.height || !target.size.height) return
-      this.scroller.scrollBy(0, ui.px2vp(target.windowOffset.y - viewport.windowOffset.y) - 14)
+      const offset = target.windowOffset.y - viewport.windowOffset.y
+      if (offset < 0 || offset + target.size.height > viewport.size.height) {
+        this.scroller.scrollBy(0, ui.px2vp(offset) - 14)
+      }
       this.located = true
     } catch (error) {
       // 关联记录已不可见时停留在任务详情。
       return
     }
-    if (r.proofId && this.model.task?.submissions?.[0]?.proof?.id === r.proofId &&
-      this.model.task?.status === 'PENDING_CONFIRMATION') r.done?.()
+    this.reportProof()
+  }
+
+  private reportProof(): void {
+    const r = this.route
+    if (!r.proofId || !r.done || this.reported || !this.located || !this.model.task || this.model.busy ||
+      this.app.destination !== r || !this.app.foreground) return
+    if (taskSource(this.model.task, this.displayed).proofId === r.proofId) {
+      this.reported = true
+      r.done()
+    }
   }
 
   private working(): boolean {
@@ -179,7 +197,7 @@ export struct TaskDetail {
   private consult(): void {
     this.showMore = false
     if (!this.model.task?.id) return
-    const source = taskSource(this.model.task)
+    const source = taskSource(this.model.task, this.displayed)
     const focus = this.working() ? 'fulfillment' : 'task'
     this.app.signedIn(() => this.app.open(Page.Assistant, { source, focus }))
   }
@@ -226,7 +244,11 @@ export struct TaskDetail {
             Text(this.model.actionError).fontSize(14).fontColor(Ink.red).width('100%')
           }
           if (this.working()) {
-            TaskProgress({ app: this.app, task: this.model.task!, model: this.model, now: this.now, route: this.route })
+            TaskProgress({ app: this.app, task: this.model.task!, model: this.model, now: this.now, route: this.route,
+              photoReady: (id: number) => {
+                this.displayed.add(id)
+                this.reportProof()
+              } })
           } else {
             this.recruitment()
           }
