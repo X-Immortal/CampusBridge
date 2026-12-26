@@ -38,6 +38,8 @@ const selectedIcons: Resource[] = [$r('sys.symbol.compass_circle_fill'), $r('sys
 struct Index {
   @Local app: Campus = new Campus()
   @Local space: AssistantSpace = new AssistantSpace()
+  @Local feedScrolled: boolean = false
+  private feed: Scroller = new Scroller()
   private timer: number = -1
   private keyboardHeight = (height: number): void => {
     this.space.keyboard = height > 0
@@ -170,6 +172,10 @@ struct Index {
     return index === 1 ? this.app.tasks : index === 3 ? this.app.chats + this.app.alerts : 0
   }
 
+  private backToTop(index: number): boolean {
+    return index === 0 && this.app.tab === 0 && this.feedScrolled
+  }
+
   @Builder
   nav(index: number) {
     Column({ space: 3 }) {
@@ -178,7 +184,8 @@ struct Index {
           Image(this.app.tab === index ? $r('app.media.assistant') : $r('app.media.assistant_outline'))
             .height(25).width(25).objectFit(ImageFit.Contain)
         } else {
-          SymbolGlyph(this.app.tab === index ? selectedIcons[index] : icons[index])
+          SymbolGlyph(this.backToTop(index) ? $r('sys.symbol.arrow_up_circle_fill') :
+            this.app.tab === index ? selectedIcons[index] : icons[index])
             .fontColor([this.app.tab === index ? Ink.brand : Ink.muted]).fontSize('23vp')
             .width(25).height(25)
         }
@@ -191,7 +198,8 @@ struct Index {
             .translate({ x: 12, y: -5 })
         }
       }
-      Text(labels[index]).fontSize(11).fontColor(this.app.tab === index ? Ink.brand : Ink.muted)
+      Text(this.backToTop(index) ? '回顶部' : labels[index]).fontSize(11)
+        .fontColor(this.app.tab === index ? Ink.brand : Ink.muted)
         .fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
     }.width('100%').height(56).justifyContent(FlexAlign.Center)
   }
@@ -231,7 +239,7 @@ struct Index {
           }
           Tabs({ index: this.app.tab, barPosition: BarPosition.End }) {
             TabContent() {
-              Discovery({ app: this.app })
+              Discovery({ app: this.app, scroller: this.feed, showTop: (visible: boolean) => { this.feedScrolled = visible } })
             }.tabBar(this.nav(0))
             TabContent() {
               if (this.app.userId) {
@@ -255,6 +263,9 @@ struct Index {
             }.tabBar(this.nav(4))
           }.layoutWeight(1).barHeight(this.app.tab === 2 && !this.app.destination && this.space.keyboard ? 0 : 58).scrollable(false).animationDuration(0)
             .divider({ strokeWidth: 0.5, color: Ink.line })
+            .onTabBarClick((i: number) => {
+              if (this.backToTop(i)) this.feed.scrollToIndex(0, true, ScrollAlign.START)
+            })
             .onContentWillChange((current: number, next: number) => {
               if (current === next || !this.app.split || !this.app.selection) return true
               return !this.app.leaveChecks.get(this.app.selection)?.(() => {

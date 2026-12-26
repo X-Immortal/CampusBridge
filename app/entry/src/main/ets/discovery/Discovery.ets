@@ -19,6 +19,8 @@ export struct Discovery {
   @Require @Param app: Campus
   @Param search: boolean = false
   @Param route: Route = {}
+  @Param scroller: Scroller = new Scroller()
+  @Event showTop: (visible: boolean) => void = () => {}
   @Local query: Query = new Query()
   @Local input: string = ''
   @Local expanded: boolean = false
@@ -31,7 +33,6 @@ export struct Discovery {
     (row: ContentItemView) => row.itemType + ':' + row.sourceId)
   @Local people: Rows<UserSearchView> = new Rows<UserSearchView>(15, (user: UserSearchView) => user.userId ?? 0)
   private beforePeople: Query = new Query()
-  private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
     this.query = new Query(this.route.query)
@@ -489,6 +490,7 @@ export struct Discovery {
             }
           }
         }.width('100%').height('100%').cachedCount(3).onReachEnd(() => this.load(false))
+          .onScrollIndex((first: number) => this.showTop(first >= 3)).onDisAppear(() => this.showTop(false))
           .scrollBar(BarState.Off)
       }.layoutWeight(1).onRefreshing(() => this.load(true, true))
     }
