@@ -25,6 +25,8 @@ export class Ink {
   static readonly brandLine: string = '#D4B4DE'
   static readonly secondary: string = '#465166'
   static readonly paper: string = '#FFFFFF'
+  static readonly goldSoft: string = '#FDF6E7'
+  static readonly greenSoft: string = '#EBF8F2'
   static readonly gold: string = '#A96314'
   static readonly red: string = '#B42B3F'
   static readonly green: string = '#197454'
@@ -110,11 +112,11 @@ export struct Action {
 
   build() {
     Button(this.busy ? '请稍候…' : this.label, { type: ButtonType.Normal })
-      .border({ radius: 9, width: this.secondary ? 0.8 : 0, color: Ink.line })
+      .border({ radius: 23, width: this.secondary ? 1 : 0, color: this.danger ? Ink.red : Ink.brandLine })
       .width('100%').constraintSize({ minHeight: 44 }).padding({ left: 7, right: 7, top: 7, bottom: 7 })
       .labelStyle({ maxLines: 2, minFontSize: '13vp', maxFontSize: 15, font: { weight: FontWeight.Medium } })
       .backgroundColor(this.secondary ? Ink.paper : (this.danger ? Ink.red : Ink.brand))
-      .fontColor(this.secondary ? Ink.text : Ink.paper)
+      .fontColor(this.secondary ? (this.danger ? Ink.red : Ink.brand) : Ink.paper)
       .enabled(!this.busy && !this.disabled).onClick(this.action)
   }
 }
@@ -151,10 +153,15 @@ export struct Notice {
   }
 }
 
+// 沿用 Web 私信的头像配色，缺少照片时按用户区分底色。
+const avatarTints: string[] = ['#FDE1D3', '#D9E5FF', '#CCE6E2', '#F6E6B8']
+const avatarInks: string[] = ['#924C26', '#3D5486', '#27655E', '#794D10']
+
 @ComponentV2
 export struct Avatar {
   @Param name: string = ''
   @Param url: string | undefined = undefined
+  @Param userId: number = 0
   @Param diameter: number = 36
   @Local failed: boolean = false
 
@@ -169,13 +176,15 @@ export struct Avatar {
         Image(apiOrigin + this.url).width(this.diameter).height(this.diameter).objectFit(ImageFit.Cover)
           .onError(() => { this.failed = true })
       } else if (this.name) {
-        Text(String.fromCodePoint(this.name.codePointAt(0) ?? 0).toUpperCase()).fontColor(Ink.secondary)
+        Text(String.fromCodePoint(this.name.codePointAt(0) ?? 0).toUpperCase())
+          .fontColor(this.userId ? avatarInks[this.userId % 4] : Ink.brand).maxFontScale(1.35)
           .fontSize(this.diameter * 0.39).fontWeight(FontWeight.Medium)
       } else {
         SymbolGlyph($r('sys.symbol.person_fill')).fontColor([Ink.brand]).fontSize(this.diameter * 0.54)
       }
-    }.width(this.diameter).height(this.diameter).backgroundColor(Ink.faint)
-      .border({ color: Ink.line, width: this.url && !this.failed ? 0 : 0.8 }).borderRadius(this.diameter / 2).clip(true)
+    }.width(this.diameter).height(this.diameter)
+      .backgroundColor(this.url && !this.failed ? Ink.faint : this.userId ? avatarTints[this.userId % 4] : Ink.soft)
+      .borderRadius(this.diameter / 2).clip(true)
   }
 }
 
@@ -221,21 +230,23 @@ export struct MenuRow {
 @ComponentV2
 export struct Sections {
   @Require @Param labels: string[]
+  @Param prominent: boolean = false
   @Param selected: number = 0
   @Event change: (index: number) => void = () => {}
 
   build() {
     Row() {
       ForEach(this.labels, (label: string, i: number) => {
-        Column({ space: 6 }) {
-          Text(label).fontSize(15).fontColor(this.selected === i ? Ink.brand : Ink.muted)
+        Column({ space: 7 }) {
+          Text(label).fontSize(this.prominent ? 17 : 15).fontColor(this.selected === i ? Ink.brand : Ink.secondary)
             .fontWeight(this.selected === i ? FontWeight.Bold : FontWeight.Medium)
-            .maxLines(1).minFontSize('12vp').maxFontSize(15).maxFontScale(1.2)
+            .maxLines(1).minFontSize('12vp').maxFontSize(this.prominent ? 17 : 15).maxFontScale(1.2)
             .width('100%').textAlign(TextAlign.Center)
-          Row().height(3).width(25).borderRadius(2)
-            .backgroundColor(this.selected === i ? Ink.brand : Color.Transparent)
-        }.padding({ left: 4, right: 4, top: 6 }).height(44).layoutWeight(Math.max(3, label.length))
-          .justifyContent(FlexAlign.End)
+          Row().height(3).width(this.selected === i ? 23 : 0).borderRadius(2).backgroundColor(Ink.brand)
+            .animation({ duration: 160, curve: Curve.EaseOut })
+        }.padding({ left: 2, right: 2 }).height(44).layoutWeight(Math.max(2.35, label.length))
+          .justifyContent(FlexAlign.Center).accessibilityGroup(true).accessibilityText(label)
+          .accessibilitySelected(this.selected === i)
           .onClick(() => {
             if (i !== this.selected) this.change(i)
           })
@@ -257,9 +268,9 @@ export struct Chip {
       if (this.close) {
         SymbolGlyph($r('sys.symbol.xmark')).fontSize(11).fontColor([Ink.brand])
       }
-    }.padding({ left: 11, right: 11 }).height(33).borderRadius(17)
-      .border({ color: this.active ? Ink.brandLine : Ink.line, width: 0.8 })
-      .backgroundColor(this.active ? Ink.soft : Ink.paper)
+    }.padding({ left: 11, right: 11 }).height(35).borderRadius(10)
+      .border({ color: this.active ? Ink.brandLine : Color.Transparent, width: 0.8 })
+      .backgroundColor(this.active ? Ink.soft : Ink.faint).accessibilitySelected(this.active)
       .onClick(this.action)
   }
 }

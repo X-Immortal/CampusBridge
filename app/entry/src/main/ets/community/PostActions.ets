@@ -87,7 +87,7 @@ export struct PostActions {
   }
 
   build() {
-    Row({ space: 2 }) {
+    Row({ space: 7 }) {
       Metric({ icon: this.isLiked ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'),
         label: '点赞', count: this.likeCount, selected: !!this.isLiked, action: () => this.toggle(true) })
       Metric({ icon: this.isMarked ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'),
@@ -106,9 +106,11 @@ struct Metric {
   @Event action: () => void = () => {}
 
   build() {
-    Row({ space: 6 }) {
-      SymbolGlyph(this.icon).fontSize(15).fontColor([this.selected ? Ink.brand : Ink.muted])
+    Row({ space: 5 }) {
+      SymbolGlyph(this.icon).fontSize(17).fontColor([this.selected ? Ink.brand : Ink.muted])
+        .scale({ x: this.selected ? 1.12 : 1, y: this.selected ? 1.12 : 1 })
+        .animation({ duration: 200, curve: Curve.FastOutSlowIn })
       Text(String(Math.max(0, this.count))).fontSize(13).fontColor(this.selected ? Ink.brand : Ink.muted)
-    }.height(34).constraintSize({ minWidth: 45 }).accessibilityText(this.label + ' ' + this.count).onClick(this.action)
+    }.justifyContent(FlexAlign.Center).height(40).constraintSize({ minWidth: 44 }).accessibilityText(this.label + ' ' + this.count).onClick(this.action)
   }
 }

@@ -24,6 +24,7 @@ export struct Discovery {
   @Local expanded: boolean = false
   @Local keyword: string = ''
   @Local topics: string[] = []
+  @Local loadingTopics: boolean = true
   @Local panel: DiscoveryPanel = DiscoveryPanel.Filters
   @Local sheet: boolean = false
   @Local rows: Rows<ContentItemView> = new Rows<ContentItemView>(15,
@@ -80,10 +81,13 @@ export struct Discovery {
   }
 
   private async loadTopics(): Promise<void> {
+    this.loadingTopics = true
     try {
       this.topics = (await this.app.api.posts.recommendedTags()).data.data ?? []
     } catch (error) {
       this.topics = []
+    } finally {
+      this.loadingTopics = false
     }
   }
 
@@ -151,18 +155,31 @@ export struct Discovery {
           beforeOpen: () => { this.sheet = false }, allTasks: () => this.switchTo(Feed.Tasks) })
       }.padding({ left: 20, right: 20, top: 12, bottom: 30 })
     } else {
-      Column() {
-        SectionTitle({ title: '发布' })
-        MenuRow({ title: '发任务', icon: $r('sys.symbol.doc_text'), action: () => this.publish(Page.TaskEdit) })
-        MenuRow({ title: '发帖子', icon: $r('sys.symbol.square_and_pencil'), action: () => this.publish(Page.PostEdit) })
+      Column({ space: 14 }) {
+        Row({ space: 14 }) {
+          this.publishChoice('发任务', $r('sys.symbol.checkmark_clipboard_fill'), Page.TaskEdit)
+          this.publishChoice('发帖子', $r('sys.symbol.square_and_pencil_fill'), Page.PostEdit)
+        }.width('100%')
         MenuRow({ title: '继续写任务草稿', icon: $r('sys.symbol.doc'), action: () => this.publish(Page.Drafts) })
-      }.padding({ left: 20, right: 20, top: 12, bottom: 30 })
+      }.padding({ left: 20, right: 20, top: 16, bottom: 20 })
     }
   }
 
   @Builder
+  publishChoice(label: string, icon: Resource, page: Page) {
+    Column({ space: 10 }) {
+      SymbolGlyph(icon).fontSize(30).fontColor([page === Page.TaskEdit ? Ink.brand : Ink.gold])
+      Text(label).fontSize(16).fontWeight(FontWeight.Medium).fontColor(Ink.text)
+    }.layoutWeight(1).padding({ top: 19, bottom: 18 }).borderRadius(16)
+      .backgroundColor(page === Page.TaskEdit ? Ink.soft : Ink.goldSoft)
+      .accessibilityGroup(true).onClick(() => this.publish(page))
+  }
+
+  @Builder
   topicsList() {
-    if (this.topics.length) {
+    if (this.loadingTopics) {
+      LoadingProgress().height(36).width(36).color(Ink.brand)
+    } else if (this.topics.length) {
       ChoiceGroup({ title: '', options: this.topics, selected: this.topics.indexOf(this.query.tag),
         choose: (i: number) => this.tag(this.topics[i]) })
     } else {
@@ -193,62 +210,66 @@ export struct Discovery {
         if (this.route.query) {
           IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回', action: () => this.app.back() })
         } else {
-          Image($r('app.media.app_icon')).width(36).height(36).borderRadius(8).accessibilityText('CampusBridge')
+          Image($r('app.media.app_icon')).width(32).height(32).borderRadius(9).accessibilityText('CampusBridge')
         }
         Row({ space: 8 }) {
           SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(16).fontColor([Ink.muted])
           Text(this.query.section === Feed.Tasks ? '搜任务或地点' : this.query.section === Feed.Posts ?
             '搜帖子或话题' : '搜任务、帖子或同学').fontSize(14).fontColor(Ink.muted).maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-        }.padding({ left: 12, right: 8 }).layoutWeight(1).height(38).borderRadius(9)
-          .border({ color: Ink.line, width: 0.8 }).onClick(() => {
+        }.padding({ left: 12, right: 8 }).layoutWeight(1).height(37).borderRadius(20)
+          .backgroundColor(Ink.faint).accessibilityGroup(true).onClick(() => {
             this.app.open(Page.Search, { query: new Query(this.query) })
           })
-        Button('发布', { type: ButtonType.Normal }).fontColor(Ink.brand).fontSize(15).fontWeight(FontWeight.Medium)
-          .backgroundColor(Ink.paper).border({ width: 0.8, color: Ink.brandLine, radius: 9 })
-          .height(38).padding({ left: 13, right: 13 }).onClick(() => this.show(DiscoveryPanel.Publish))
-      }.padding({ left: 16, right: 16 }).height(57).width('100%')
+        Button() {
+          Row({ space: 3 }) {
+            SymbolGlyph($r('sys.symbol.plus')).fontSize(14).fontWeight(FontWeight.Bold).fontColor([Ink.paper])
+            Text('发布').fontColor(Ink.paper).fontSize(14).maxFontScale(1.25).fontWeight(FontWeight.Medium)
+          }
+        }.height(34).padding({ left: 11, right: 12 }).backgroundColor(Ink.brand)
+          .accessibilityText('发布').onClick(() => this.show(DiscoveryPanel.Publish))
+      }.padding({ left: this.route.query ? 2 : 16, right: 16 }).height(54).width('100%')
     }
   }
 
   @Builder
   tabs() {
-    if (this.search) {
+    Row({ space: 6 }) {
+      if (this.search) {
+        Sections({ labels: this.app.userId ? ['综合', '任务', '帖子', '同学'] : ['综合', '任务', '帖子'],
+          selected: this.query.section, change: (i: number) => this.switchTo(i) }).layoutWeight(1)
+      } else {
+        Sections({ labels: ['全部', '找任务', '看帖子'], selected: this.query.section, prominent: true,
+          change: (i: number) => this.switchTo(i) }).layoutWeight(1).constraintSize({ maxWidth: 236 })
+      }
       Row({ space: 5 }) {
-        Sections({ labels: this.app.userId ? ['综合', '任务', '帖子', '同学'] : ['综合', '任务', '帖子'], selected: this.query.section,
-          change: (i: number) => this.switchTo(i) }).layoutWeight(1)
-        if (this.query.section !== Feed.People) {
-          Row({ space: 2 }) {
-            if (this.app.userId) {
-              Text('只看关注').fontSize(12).fontColor(Ink.secondary).onClick(() => this.following(!this.query.following))
-              Toggle({ type: ToggleType.Switch, isOn: this.query.following }).width(38).height(24).selectedColor(Ink.brand)
-                .accessibilityText('只看关注').onChange((checked: boolean) => this.following(checked))
-            }
-            if (!this.sideVisible() && (this.query.section === Feed.Tasks || this.query.section === Feed.Posts)) {
-              IconButton({ icon: $r('sys.symbol.slider_horizontal_2'), diameter: 18,
-                tint: this.query.filtered || this.query.latest ? Ink.brand : Ink.secondary,
-                label: this.query.section === Feed.Tasks ? '筛选任务' : '话题',
-                action: () => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics) })
-            }
-          }.width(145).justifyContent(FlexAlign.End)
-        } else {
-          Blank().width(145)
+        if (this.app.userId && this.query.section !== Feed.People) {
+          Row({ space: 4 }) {
+            SymbolGlyph(this.query.following ? $r('sys.symbol.checkmark_circle_fill') : $r('sys.symbol.circle'))
+              .fontSize('15vp').fontColor([this.query.following ? Ink.brand : Ink.muted])
+            Text('只看关注').fontSize(12).maxFontScale(1.12)
+              .fontColor(this.query.following ? Ink.brand : Ink.muted)
+          }.height(44).padding({ left: 4, right: 4, bottom: 6 })
+            .accessibilityGroup(true).accessibilityChecked(this.query.following)
+            .onClick(() => this.following(!this.query.following))
         }
-      }.width('100%').padding({ left: 4, right: 10 })
+        if (!this.sideVisible() && (this.search ? (this.query.section === Feed.Tasks || this.query.section === Feed.Posts) : this.query.section !== Feed.Tasks)) {
+          Row({ space: 3 }) {
+            if (this.query.section === Feed.Tasks) {
+              SymbolGlyph($r('sys.symbol.slider_horizontal_2')).fontSize(15).fontColor([Ink.secondary])
+            } else {
+              Text('#').fontSize(16).fontWeight(FontWeight.Bold).fontColor(Ink.secondary)
+            }
+            Text(this.query.section === Feed.Tasks ? '筛选' : '话题').fontSize(13)
+              .fontColor(Ink.secondary).maxFontScale(1.12)
+          }.height(44).padding({ left: 4, right: 4, bottom: 6 })
+            .accessibilityGroup(true).onClick(() => this.show(
+              this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics))
+        }
+      }.justifyContent(FlexAlign.End).constraintSize({ minWidth: this.app.userId ? 133 : 52 })
+    }.padding({ left: 8, right: 12 }).width('100%').justifyContent(FlexAlign.SpaceBetween)
+    if (this.search) {
       Divider().color(Ink.line).strokeWidth(0.6)
-    } else {
-      Row({ space: 5 }) {
-        ForEach(['全部', '找任务', '看帖子'], (label: string, i: number) => {
-          Row({ space: 5 }) {
-            SymbolGlyph(i === 0 ? $r('sys.symbol.flame') : i === 1 ?
-              $r('sys.symbol.pencil_line') : $r('sys.symbol.message'))
-              .fontColor([i === this.query.section ? Ink.brand : Ink.secondary]).fontSize(15)
-            Text(label).fontColor(i === this.query.section ? Ink.brand : Ink.secondary).fontSize(14)
-              .fontWeight(i === this.query.section ? FontWeight.Bold : FontWeight.Medium)
-          }.justifyContent(FlexAlign.Center).layoutWeight(1).height(38).borderRadius(9)
-            .backgroundColor(i === this.query.section ? Ink.soft : Ink.paper).onClick(() => this.switchTo(i))
-        })
-      }.padding({ left: 14, right: 14 }).width('100%')
     }
   }
 
@@ -279,30 +300,19 @@ export struct Discovery {
 
   @Builder
   filterBar() {
-    if (!this.search && (this.app.userId || !this.sideVisible())) {
-      Row({ space: 6 }) {
-        if (this.app.userId) {
-          ForEach(['全站', '关注的人'], (label: string, i: number) => {
-            Chip({ label: label, active: this.query.following === (i === 1), action: () => this.following(i === 1) })
-          })
-        }
+    if (!this.search && !this.sideVisible() && this.query.section === Feed.Tasks) {
+      Row({ space: 18 }) {
+        ForEach(['最早截止', '最新发布'], (label: string, i: number) => {
+          Text(label).fontSize(13).fontWeight(this.query.latest === (i === 1) ? FontWeight.Medium : FontWeight.Regular)
+            .fontColor(this.query.latest === (i === 1) ? Ink.brand : Ink.secondary).height(38)
+            .accessibilitySelected(this.query.latest === (i === 1)).onClick(() => this.order(i === 1))
+        })
         Blank()
-        if (!this.sideVisible() && this.query.section === Feed.Tasks) {
-          Row({ space: 4 }) {
-            Text(this.query.latest ? '最新发布' : '最早截止').fontSize(13).fontColor(Ink.brand)
-            SymbolGlyph($r('sys.symbol.chevron_down')).fontSize(11).fontColor([Ink.brand])
-          }.height(33).padding({ left: 9, right: 9 }).border({ color: Ink.line, width: 0.8 }).borderRadius(17)
-            .bindMenu([{ value: '最早截止', action: () => this.order(false) },
-              { value: '最新发布', action: () => this.order(true) }])
-        }
-        if (!this.sideVisible()) {
-          Row({ space: 4 }) {
-            SymbolGlyph($r('sys.symbol.slider_horizontal_2')).fontSize(14).fontColor([Ink.secondary])
-            Text(this.query.section === Feed.Tasks ? '筛选' : '话题').fontColor(Ink.secondary).fontSize(13)
-          }.height(33).padding({ left: 9, right: 9 }).border({ color: Ink.line, width: 0.8 }).borderRadius(17)
-            .onClick(() => this.show(this.query.section === Feed.Tasks ? DiscoveryPanel.Filters : DiscoveryPanel.Topics))
-        }
-      }.width('100%').height(49).padding({ left: 14, right: 14 })
+        Row({ space: 5 }) {
+          SymbolGlyph($r('sys.symbol.slider_horizontal_2')).fontSize(14).fontColor([Ink.secondary])
+          Text('筛选').fontColor(Ink.secondary).fontSize(13)
+        }.height(38).accessibilityGroup(true).onClick(() => this.show(DiscoveryPanel.Filters))
+      }.width('100%').padding({ left: 17, right: 16 }).backgroundColor(Ink.faint)
     }
     if (this.query.filtered || (this.search && this.query.scoped && this.query.section !== Feed.People)) {
       Row({ space: 7 }) {
@@ -368,7 +378,7 @@ export struct Discovery {
   person(user: UserSearchView) {
     Column({ space: 4 }) {
       Row({ space: 11 }) {
-        Avatar({ name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
+        Avatar({ userId: user.userId ?? 0, name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
         Row({ space: 6 }) {
           Text() {
             ForEach(highlight(user.nickname || '同学', this.keyword), (part: Match) => {
@@ -468,13 +478,14 @@ export struct Discovery {
               Stack({ alignContent: Alignment.Start }) {
                 Image($r('app.media.campus_banner')).width('100%').aspectRatio(1000 / 206).borderRadius(11)
                 Text('校园动态').fontSize(17).fontWeight(FontWeight.Bold).fontColor('#4D2A5E').margin({ left: '5.8%' })
-              }.padding({ left: 16, right: 16, top: 3, bottom: 5 })
+              }.padding({ left: 16, right: 16, top: 3, bottom: 2 })
             }
           }
           ForEach(this.rows.items, (item: ContentItemView) => {
             ListItem() {
               FeedCard({ app: this.app, item: item, keyword: this.keyword,
                 selectTag: (tag: string) => this.tag(tag) })
+                .border({ width: { bottom: 7 }, color: Ink.faint })
             }
           }, (item: ContentItemView, i: number) => this.rows.revision + ':' + item.itemType + ':' + item.sourceId + ':' + i)
           if (this.rows.items.length || this.rows.error || this.rows.busy) {
@@ -484,7 +495,7 @@ export struct Discovery {
             }
           }
         }.width('100%').height('100%').cachedCount(3).onReachEnd(() => this.load(false))
-          .divider({ strokeWidth: 0.6, color: Ink.line, startMargin: 17, endMargin: 17 })
+          .scrollBar(BarState.Off)
       }.layoutWeight(1).onRefreshing(() => this.load(true, true))
     }
   }

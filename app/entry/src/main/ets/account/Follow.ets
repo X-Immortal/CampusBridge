@@ -27,11 +27,16 @@ export struct Follow {
 
   build() {
     if (this.userId && this.userId !== this.app.userId && !this.app.blocked.get(this.userId) && (!this.compact || !this.active())) {
-      Text(this.active() ? this.mutual ? '互相关注' : '已关注' : '＋ 关注').fontSize(this.compact ? 13 : 14)
-        .fontColor(this.active() ? Ink.muted : Ink.brand).fontWeight(FontWeight.Medium)
-        .height(this.compact ? 19 : 34).padding({ left: this.compact ? 0 : 10, right: this.compact ? 0 : 10 })
-        .border({ color: this.active() ? Ink.line : Ink.brandLine, width: this.compact ? 0 : 0.8, radius: 8 })
-        .responseRegion({ x: -2, y: this.compact ? -10 : -4, width: '105%', height: 42 })
+      Row({ space: 3 }) {
+        if (!this.active()) {
+          SymbolGlyph($r('sys.symbol.plus')).fontColor([Ink.brand]).fontSize(12).fontWeight(FontWeight.Medium)
+        }
+        Text(this.active() ? this.mutual ? '互相关注' : '已关注' : '关注')
+          .fontSize(this.compact ? 13 : 14).maxFontScale(1.25)
+          .fontColor(this.active() ? Ink.muted : Ink.brand).fontWeight(FontWeight.Medium)
+      }.height(this.compact ? 29 : 34).padding({ left: 12, right: 12 })
+        .borderRadius(18).backgroundColor(this.active() ? Ink.faint : Ink.soft).accessibilityGroup(true)
+        .responseRegion({ x: 0, y: this.compact ? -7 : -5, width: '100%', height: 44 })
         .enabled(!this.app.pendingFollows.has(this.userId)).onClick(() => this.app.signedIn(() => this.toggle()))
     }
   }

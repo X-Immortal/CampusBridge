@@ -25,13 +25,13 @@ export struct FeedCard {
   byline() {
     Row({ space: 10 }) {
       if (!this.hideAuthor) {
-        Avatar({ name: this.item.authorName ?? '', url: this.item.authorAvatarUrl, diameter: 38 })
+        Avatar({ userId: this.item.authorId ?? 0, name: this.item.authorName ?? '', url: this.item.authorAvatarUrl, diameter: 38 })
           .onClick(() => this.app.open(Page.Profile, { id: this.item.authorId }))
       }
       Column({ space: 3 }) {
         Row({ space: 7 }) {
           if (!this.hideAuthor) {
-            Text(this.item.authorName || '同学').fontColor(Ink.text).fontSize(14).fontWeight(FontWeight.Bold)
+            Text(this.item.authorName || '同学').fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Bold)
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
               .onClick(() => this.app.open(Page.Profile, { id: this.item.authorId }))
           }
@@ -45,50 +45,49 @@ export struct FeedCard {
                 .padding({ left: 7, right: 7, top: 3, bottom: 3 }).borderRadius(12).backgroundColor(Ink.soft)
             }
           }
-          if (!this.hideAuthor && this.item.authorId && this.item.viewerFollowsAuthor !== undefined) {
-            Follow({ app: this.app, userId: this.item.authorId, followed: this.item.viewerFollowsAuthor, compact: true })
-          }
         }.width('100%')
         if (this.item.createdAt) {
-          Text(relative(this.item.createdAt)).fontSize(12).fontColor(Ink.muted)
+          Text(relative(this.item.createdAt, this.app.minute)).fontSize(12).fontColor(Ink.muted)
         }
       }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      if (this.item.itemType === 'TASK') {
-        Text(reward(this.item.rewardType, this.item.rewardAmount))
-          .fontColor(this.item.rewardType === 'ONLINE' ? Ink.brand : this.item.rewardType === 'FREE' ? Ink.green : Ink.gold)
-          .fontSize(15).fontWeight(FontWeight.Bold)
+      if (!this.hideAuthor && this.item.authorId && this.item.viewerFollowsAuthor !== undefined) {
+        Follow({ app: this.app, userId: this.item.authorId, followed: this.item.viewerFollowsAuthor, compact: true })
       }
     }.width('100%')
   }
 
   @Builder
   task() {
-    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-      if (this.item.deadline) {
-        Row({ space: 5 }) {
-          SymbolGlyph($r('sys.symbol.clock')).fontColor([Ink.gold]).fontSize(13)
-          Text(remaining(this.item.deadline)).fontSize(13).fontColor(Ink.gold)
-            .fontWeight(FontWeight.Medium)
-        }.margin({ right: 13, top: 8 })
-      }
+    Column({ space: 6 }) {
       if (place(this.item)) {
-        Row({ space: 4 }) {
-          SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontColor([Ink.muted]).fontSize(13)
+        Row({ space: 6 }) {
+          SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontColor([Ink.muted]).fontSize(14)
           Text() {
             ForEach(highlight(place(this.item), this.keyword), (part: Match) => {
-              Span(part.text).fontColor(part.hit ? Ink.brand : Ink.muted)
+              Span(part.text).fontColor(part.hit ? Ink.brand : Ink.secondary)
             })
-          }.fontColor(Ink.muted).fontSize(13).maxLines(2)
-            .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-        }.margin({ right: 13, top: 8 })
-      }
-      if (this.item.matchingMode) {
-        Text(mode(this.item.matchingMode)).fontColor(Ink.muted).fontSize(13).margin({ right: 13, top: 8 })
+          }.fontColor(Ink.secondary).fontSize(13).maxLines(2)
+            .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        }.width('100%')
       }
       if (this.item.rewardDescription) {
-        Text(this.item.rewardDescription).fontColor(Ink.muted).fontSize(13).margin({ top: 8 })
+        Text(this.item.rewardDescription).fontColor(Ink.secondary).fontSize(13).lineHeight(20)
       }
-    }.width('100%')
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
+        if (this.item.deadline) {
+          Row({ space: 5 }) {
+            SymbolGlyph($r('sys.symbol.clock')).fontColor([Ink.gold]).fontSize(13)
+            Text(remaining(this.item.deadline, this.app.minute)).fontSize(13).fontColor(Ink.gold)
+          }.padding({ left: 8, right: 8, top: 5, bottom: 5 }).borderRadius(6).backgroundColor(Ink.goldSoft)
+        }
+        if (this.item.matchingMode) {
+          Row({ space: 3 }) {
+            Text(mode(this.item.matchingMode)).fontColor(Ink.secondary).fontSize(13)
+            SymbolGlyph($r('sys.symbol.chevron_right')).fontColor([Ink.muted]).fontSize(12)
+          }.constraintSize({ minHeight: 26 })
+        }
+      }.width('100%')
+    }.width('100%').alignItems(HorizontalAlign.Start).margin({ top: 10 })
   }
 
   @Builder
@@ -101,7 +100,17 @@ export struct FeedCard {
         Photos({ app: this.app, images: this.item.images ?? [] }).margin({ top: 12 })
       }
     }
-    Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+    Row({ space: 4 }) {
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+        if (this.status && this.status !== 'PUBLISHED') {
+          Text(postStatus(this.status)).fontSize(12).fontColor(Ink.secondary).backgroundColor(Ink.faint)
+            .padding({ top: 4, bottom: 4, left: 7, right: 7 }).borderRadius(5).margin({ right: 10, top: 4, bottom: 6 })
+        }
+        ForEach(this.item.tags ?? [], (tag: string) => {
+          Text('#' + tag).fontColor(Ink.brand).fontSize(13).constraintSize({ minHeight: 34 }).margin({ right: 9 })
+            .onClick(() => this.selectTag(tag))
+        }, (tag: string) => tag)
+      }.layoutWeight(1)
       if (!this.status || canInteract(this.status)) {
         PostActions({ app: this.app, postId: this.item.sourceId ?? 0, likes: this.item.likeCount ?? 0,
           replies: this.item.replyCount ?? 0, marks: this.item.markCount ?? 0, liked: this.item.viewerLiked,
@@ -109,15 +118,7 @@ export struct FeedCard {
             this.app.open(Page.Post, { id: this.item.sourceId, text: 'discussion' })
           } })
       }
-      if (this.status && this.status !== 'PUBLISHED') {
-        Text(postStatus(this.status)).fontSize(12).fontColor(Ink.secondary).backgroundColor(Ink.faint)
-          .padding({ top: 4, bottom: 4, left: 7, right: 7 }).borderRadius(5).margin({ right: 10, top: 4, bottom: 6 })
-      }
-      ForEach(this.item.tags ?? [], (tag: string) => {
-        Text('#' + tag).fontColor(Ink.muted).fontSize(12).height(30).margin({ right: 11 })
-          .onClick(() => this.selectTag(tag))
-      }, (tag: string) => tag)
-    }.width('100%').margin({ top: 6 })
+    }.width('100%').margin({ top: 5 })
   }
 
   build() {
@@ -131,27 +132,31 @@ export struct FeedCard {
           ForEach(highlight(this.item.title, this.keyword), (part: Match) => {
             Span(part.text).fontColor(part.hit ? Ink.brand : Ink.text)
           })
-        }.fontSize(16).fontColor(Ink.text).lineHeight(23).fontWeight(FontWeight.Bold)
+        }.fontSize(17).fontColor(Ink.text).lineHeight(25).fontWeight(FontWeight.Bold)
           .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        if (this.item.itemType === 'TASK') {
+          Text(reward(this.item.rewardType, this.item.rewardAmount)).fontWeight(FontWeight.Bold)
+            .fontSize(this.item.rewardType === 'ONLINE' ? 19 : 15).maxFontScale(1.3)
+            .fontColor(this.item.rewardType === 'ONLINE' ? Ink.brand : this.item.rewardType === 'FREE' ? Ink.green : Ink.gold)
+        }
         if (this.hideAuthor && this.item.itemType === 'POST') {
           Text(relative(this.item.createdAt)).fontColor(Ink.muted).fontSize(12)
         }
       }.width('100%').margin({ top: this.hideAuthor && this.item.itemType === 'POST' ? 0 : 8 })
-      if (this.item.itemType === 'TASK') {
-        this.task()
-      }
       if (this.item.summary) {
         Text() {
           ForEach(highlight(this.item.summary?.replace(/\s+/g, ' '), this.keyword, true), (part: Match) => {
             Span(part.text).fontColor(part.hit ? Ink.brand : Ink.secondary)
           })
-        }.fontSize(14).lineHeight(22).fontColor(Ink.secondary)
-          .maxLines(this.hideAuthor && this.item.itemType === 'TASK' ? 2 : 3).textOverflow({ overflow: TextOverflow.Ellipsis }).margin({ top: 8 })
+        }.fontSize(15).lineHeight(23).fontColor(Ink.secondary)
+          .maxLines(this.hideAuthor && this.item.itemType === 'TASK' ? 2 : 3).textOverflow({ overflow: TextOverflow.Ellipsis }).margin({ top: 5 })
       }
-      if (this.item.itemType === 'POST') {
+      if (this.item.itemType === 'TASK') {
+        this.task()
+      } else {
         this.post()
       }
     }.alignItems(HorizontalAlign.Start).padding({ left: 16, right: 16, top: 15,
-      bottom: this.item.itemType === 'TASK' ? 14 : 6 }).width('100%').onClick(() => this.read())
+      bottom: this.item.itemType === 'TASK' ? 15 : 5 }).width('100%').onClick(() => this.read())
   }
 }

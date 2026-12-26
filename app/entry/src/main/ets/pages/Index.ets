@@ -28,8 +28,10 @@ import { PreferencesPage } from '../agent/PreferencesPage'
 import { Sample } from './Sample'
 
 const labels: string[] = ['发现', '任务', '助手', '消息', '我的']
-const icons: Resource[] = [$r('sys.symbol.discover'), $r('sys.symbol.doc_text'), $r('sys.symbol.wand_and_stars'),
+const icons: Resource[] = [$r('sys.symbol.compass_circle'), $r('sys.symbol.checkmark_clipboard'), $r('sys.symbol.wand_and_stars'),
   $r('sys.symbol.message'), $r('sys.symbol.person')]
+const selectedIcons: Resource[] = [$r('sys.symbol.compass_circle_fill'), $r('sys.symbol.checkmark_clipboard_fill'),
+  $r('sys.symbol.wand_and_stars_fill'), $r('sys.symbol.message_fill'), $r('sys.symbol.person_fill')]
 
 @Entry
 @ComponentV2
@@ -169,21 +171,28 @@ struct Index {
 
   @Builder
   nav(index: number) {
-    Column({ space: 4 }) {
+    Column({ space: 3 }) {
       Stack({ alignContent: Alignment.TopEnd }) {
-        SymbolGlyph(icons[index]).fontColor([this.app.tab === index ? Ink.brand : Ink.muted])
-          .fontSize('23vp').fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
+        if (index === 2) {
+          Image(this.app.tab === index ? $r('app.media.assistant') : $r('app.media.assistant_outline'))
+            .height(25).width(25).objectFit(ImageFit.Contain)
+        } else {
+          SymbolGlyph(this.app.tab === index ? selectedIcons[index] : icons[index])
+            .fontColor([this.app.tab === index ? Ink.brand : Ink.muted]).fontSize('23vp')
+            .width(25).height(25)
+        }
         if (index === 2 && this.app.userId && this.space.unread.size) {
           Circle().width(8).height(8).fill(Ink.red).translate({ x: 5, y: -2 })
         } else if (this.badge(index) > 0) {
-          Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).maxFontScale(1.15).fontColor(Ink.paper)
-            .backgroundColor(Ink.red).padding({ left: 4, right: 4 }).height(16).borderRadius(8)
-            .translate({ x: 10, y: -5 })
+          Text(this.badge(index) > 99 ? '99+' : String(this.badge(index))).fontSize(10).maxFontScale(1.15).fontWeight(FontWeight.Medium).fontColor(Ink.paper)
+            .backgroundColor(Ink.red).padding({ left: 4, right: 4 }).height(18).constraintSize({ minWidth: 18 })
+            .textAlign(TextAlign.Center).border({ width: 1.3, color: Ink.paper, radius: 10 })
+            .translate({ x: 12, y: -5 })
         }
       }
       Text(labels[index]).fontSize(11).fontColor(this.app.tab === index ? Ink.brand : Ink.muted)
         .fontWeight(this.app.tab === index ? FontWeight.Bold : FontWeight.Regular)
-    }.width('100%').height(60).justifyContent(FlexAlign.Center)
+    }.width('100%').height(56).justifyContent(FlexAlign.Center)
   }
 
   build() {
@@ -230,7 +239,7 @@ struct Index {
             TabContent() {
               Personal({ app: this.app })
             }.tabBar(this.nav(4))
-          }.layoutWeight(1).barHeight(this.app.tab === 2 && !this.app.destination && this.space.keyboard ? 0 : 62).scrollable(false).animationDuration(0)
+          }.layoutWeight(1).barHeight(this.app.tab === 2 && !this.app.destination && this.space.keyboard ? 0 : 58).scrollable(false).animationDuration(0)
             .divider({ strokeWidth: 0.5, color: Ink.line })
             .onContentWillChange((current: number, next: number) => {
               if (current === next || !this.app.split || !this.app.selection) return true
