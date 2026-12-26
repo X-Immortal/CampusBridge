@@ -12,24 +12,30 @@ export class TaskModel {
   @Trace candidates: TaskCandidateView[] = []
   @Trace busy: boolean = false
   @Trace saving: boolean = false
+  @Trace editing: boolean = false
   @Trace error: string = ''
   @Trace actionError: string = ''
   @Trace relatedError: string = ''
   private request: number = 0
+  private viewer: number = 0
 
   async load(app: Campus, id: number): Promise<void> {
     const request = ++this.request
     this.busy = true
     this.error = ''
     this.relatedError = ''
-    this.application = undefined
-    this.candidates = []
-    this.reviews = []
-    this.evidence = []
+    if (this.viewer !== app.userId || this.task?.id !== id) {
+      this.viewer = app.userId
+      this.task = undefined
+      this.application = undefined
+      this.candidates = []
+      this.reviews = []
+      this.evidence = []
+    }
     try {
       const task = (await app.api.tasks.getTaskDetail(id)).data.data
       if (request !== this.request) return
-      this.task = task
+      if (JSON.stringify(task) !== JSON.stringify(this.task)) this.task = task
       if (task?.status === 'COMPLETED' && task.myRole) {
         try {
           const reviews = (await app.api.reviews.listReviews(id)).data.data ?? []
@@ -46,7 +52,11 @@ export class TaskModel {
           if (request === this.request) this.relatedError = issue(error as Error)
         }
       }
-      if (!app.userId || task?.matchingMode !== 'APPLICATION' || task.status !== 'OPEN') return
+      if (!app.userId || task?.matchingMode !== 'APPLICATION' || task.status !== 'OPEN') {
+        this.application = undefined
+        this.candidates = []
+        return
+      }
       try {
         if (task.requesterId === app.userId) {
           const data = (await app.api.applications.listApplications(id)).data.data ?? []
@@ -54,16 +64,21 @@ export class TaskModel {
         } else {
           const item = (await app.api.applications.pageMyApplications(undefined, id, undefined, 'NEWEST', 1, 1))
             .data.data?.items?.[0]
-          if (request === this.request && item?.task?.id === id && item.application?.applicantId === app.userId) {
-            this.application = item.application
+          if (request === this.request) {
+            this.application = item?.task?.id === id && item.application?.applicantId === app.userId ?
+              item.application : undefined
           }
         }
       } catch (error) {
-        if (request === this.request) this.relatedError = issue(error as Error)
+        if (request === this.request) {
+          this.application = undefined
+          this.candidates = []
+          this.relatedError = issue(error as Error)
+        }
       }
     } catch (error) {
       if (request === this.request) {
-        this.task = undefined
+        if (error instanceof ServiceError && [401, 403, 404].includes(error.status)) this.task = undefined
         this.error = issue(error as Error)
       }
     } finally {
@@ -72,7 +87,7 @@ export class TaskModel {
   }
 
   async perform(app: Campus, ui: UIContext, action: () => Promise<void>, success: string): Promise<boolean> {
-    if (this.saving || this.busy || !this.task || !app.userId) return false
+    if (this.saving || this.busy || this.error || !this.task || !app.userId) return false
     const owner = app.userId
     this.saving = true
     this.actionError = ''

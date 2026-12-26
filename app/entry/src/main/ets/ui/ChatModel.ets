@@ -265,6 +265,15 @@ export class ChatModel implements Projection {
     }
   }
 
+  recheck(): void {
+    if (!this.visible || this.busy || this.loading || this.needsSync) return
+    if (this.review?.current) {
+      this.refresh()
+    } else if (this.snapshot?.activeDraftId) {
+      this.refreshSource(this.snapshot)
+    }
+  }
+
   async refresh(): Promise<void> {
     if (this.loading || this.busy || !this.threadId || !this.valid()) return
     this.review?.pause()

@@ -18,6 +18,8 @@ export struct TaskDetail {
   @Local showMore: boolean = false
   @Local now: number = Date.now()
   private timer: number = -1
+  private deferred: boolean = false
+  private seen: boolean = false
   private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
@@ -29,8 +31,26 @@ export struct TaskDetail {
     clearInterval(this.timer)
   }
 
-  @Monitor('app.userId', 'app.taskVersion')
+  @Monitor('app.destination', 'app.foreground', 'app.alertVersion', 'app.minute', 'app.taskVersion')
+  recheck(): void {
+    if (this.app.destination !== this.route || !this.app.foreground) return
+    if (!this.seen) {
+      this.seen = true
+      return
+    }
+    this.deferred = true
+    this.resume()
+  }
+
+  @Monitor('model.editing', 'model.saving', 'model.busy')
+  resume(): void {
+    if (this.deferred && this.app.foreground && this.app.destination === this.route &&
+      !this.model.editing && !this.model.busy && !this.model.saving) this.refresh()
+  }
+
+  @Monitor('app.userId')
   async refresh(): Promise<void> {
+    this.deferred = false
     const previous = this.model.task?.status
     this.now = Date.now()
     await this.model.load(this.app, this.route.id ?? 0)
@@ -180,6 +200,10 @@ export struct TaskDetail {
     Refresh({ refreshing: $$this.refreshing }) {
       Scroll(this.scroller) {
         Column({ space: 18 }) {
+          if (this.model.error) {
+            Text('刷新失败，点击重试').fontSize(14).fontColor(Ink.red).width('100%').height(38)
+              .onClick(() => this.refresh())
+          }
           if (this.model.actionError) {
             Text(this.model.actionError).fontSize(14).fontColor(Ink.red).width('100%')
           }
@@ -197,7 +221,7 @@ export struct TaskDetail {
       (this.model.task?.status === 'REJECTED' || this.model.task?.status === 'PENDING_REVIEW' ||
         this.model.task?.status === 'CANCELLED'))) {
       Divider().color(Ink.line)
-      Recruitment({ app: this.app, model: this.model, task: this.model.task! })
+      Recruitment({ app: this.app, model: this.model, task: this.model.task!, now: this.now })
     }
   }
 

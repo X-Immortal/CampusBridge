@@ -76,6 +76,7 @@ export class Campus {
     this.refreshCounts()
   })
   @Trace foreground: boolean = true
+  @Trace minute: number = Date.now()
   @Trace destination?: Route
   @Trace ready: boolean = false
   @Trace tab: number = 0

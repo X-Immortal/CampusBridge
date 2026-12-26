@@ -267,10 +267,9 @@ export struct Assistant {
     this.shown = undefined
   }
 
-  @Monitor('app.taskVersion')
-  refreshDraft(): void {
-    const chat = this.space.current
-    if (chat?.visible && chat.snapshot?.activeDraftId) chat.refresh()
+  @Monitor('app.taskVersion', 'app.alertVersion', 'app.minute')
+  recheck(): void {
+    this.space.current?.recheck()
   }
 
   @Monitor('app.userId', 'app.tab', 'app.destination', 'app.foreground', 'space.current', 'history')
@@ -360,9 +359,9 @@ export struct TaskAssistant {
     if (this.chat) this.space.release(this.chat)
   }
 
-  @Monitor('app.taskVersion')
-  refreshDraft(): void {
-    if (this.chat?.visible && this.chat.snapshot?.activeDraftId) this.chat.refresh()
+  @Monitor('app.taskVersion', 'app.alertVersion', 'app.minute')
+  recheck(): void {
+    this.chat?.recheck()
   }
 
   @Monitor('app.destination', 'app.foreground')

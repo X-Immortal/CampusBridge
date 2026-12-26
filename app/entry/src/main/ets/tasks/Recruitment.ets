@@ -98,7 +98,7 @@ export struct Candidates {
         }.alignItems(HorizontalAlign.Start).width('100%').padding(14)
           .backgroundColor(this.selected && this.selected === person.applicationId ? Ink.soft : Ink.faint)
           .borderRadius(14).id('application-' + person.applicationId)
-      }, (person: TaskCandidateView) => String(person.applicationId))
+      }, (person: TaskCandidateView) => JSON.stringify(person))
     }.width('100%').alignItems(HorizontalAlign.Start)
   }
 }
@@ -108,9 +108,15 @@ export struct Recruitment {
   @Require @Param app: Campus
   @Require @Param model: TaskModel
   @Require @Param task: TaskDetailView
+  @Require @Param now: number
   @Local applying: boolean = false
   @Local message: string = ''
   @Local warning: string = ''
+
+  @Monitor('applying')
+  onEdit(): void {
+    this.model.editing = this.applying
+  }
 
   private async accept(): Promise<void> {
     const id = this.task.id
@@ -229,13 +235,13 @@ export struct Recruitment {
     Row({ space: 12 }) {
       if (this.task.requesterId === this.app.userId) {
         this.owner()
-      } else if (timestamp(this.task.deadline) <= Date.now()) {
+      } else if (timestamp(this.task.deadline) <= this.now) {
         Text('招募已截止').fontSize(16).fontColor(Ink.muted).height(46)
       } else {
         this.matching()
       }
     }.width('100%').padding({ left: 17, right: 17, top: 10, bottom: 12 })
-      .enabled(!this.model.saving && !this.model.busy).justifyContent(FlexAlign.Center)
+      .enabled(!this.model.saving && !this.model.busy && !this.model.error).justifyContent(FlexAlign.Center)
       .bindSheet($$this.applying, this.application(), { height: SheetSize.FIT_CONTENT, showClose: false,
         backgroundColor: Ink.paper })
   }

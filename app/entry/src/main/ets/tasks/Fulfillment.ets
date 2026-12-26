@@ -22,6 +22,11 @@ export struct Fulfillment {
   @Require @Param now: number
   private snapshot: TaskDetailView | undefined = undefined
 
+  @Monitor('show')
+  onEdit(): void {
+    this.model.editing = this.show
+  }
+
   private secondary(): Operation[] {
     const options = this.options()
     const main = primary(options)
@@ -184,7 +189,7 @@ export struct Fulfillment {
             action: () => this.begin(item) }).layoutWeight(1)
         }, (item: Operation) => item)
       }.padding({ left: 16, right: 16, top: 10, bottom: 12 }).width('100%')
-        .enabled(!this.model.saving && !this.model.busy)
+        .enabled(!this.model.saving && !this.model.busy && !this.model.error)
     }.width('100%')
       .bindSheet($$this.show, this.sheet(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper, showClose: false })
   }

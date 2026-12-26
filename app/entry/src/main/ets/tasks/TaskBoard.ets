@@ -33,9 +33,12 @@ export struct TaskBoard {
     this.load(true, true)
   }
 
-  @Monitor('app.tab')
+  @Monitor('app.tab', 'app.foreground', 'app.alertVersion', 'app.minute', 'app.destination')
   resume(): void {
-    if (this.app.tab === 1 && !this.drafts && !this.rows.busy) this.refresh()
+    const top = this.app.paths.getAllPathName().slice(-1)[0]
+    const visible = this.drafts ? top === Page.Drafts : this.initial !== undefined ? top === Page.Records :
+      this.app.tab === 1 && !this.app.destination
+    if (visible && this.app.foreground && !this.rows.busy && !this.deleting) this.refresh()
   }
 
   private load(reset: boolean, keep: boolean = false): void {

@@ -36,6 +36,7 @@ const icons: Resource[] = [$r('sys.symbol.discover'), $r('sys.symbol.doc_text'),
 struct Index {
   @Local app: Campus = new Campus()
   @Local space: AssistantSpace = new AssistantSpace()
+  private timer: number = -1
   private keyboardHeight = (height: number): void => {
     this.space.keyboard = height > 0
   }
@@ -54,9 +55,16 @@ struct Index {
       this.space.keyboard = false
     }
     this.app.start()
+    // 截止时间到达时不一定产生通知，前台按分钟核对待办。
+    this.timer = setInterval(() => {
+      if (!this.app.foreground || !this.app.ready) return
+      this.app.minute = Date.now()
+      this.app.refreshCounts()
+    }, 60000)
   }
 
   aboutToDisappear(): void {
+    clearInterval(this.timer)
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext
     try {
       context.windowStage.getMainWindowSync().off('keyboardHeightChange', this.keyboardHeight)
