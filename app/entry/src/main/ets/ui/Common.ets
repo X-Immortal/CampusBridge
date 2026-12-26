@@ -236,7 +236,9 @@ export struct Sections {
             .backgroundColor(this.selected === i ? Ink.brand : Color.Transparent)
         }.padding({ left: 4, right: 4, top: 6 }).height(44).layoutWeight(Math.max(3, label.length))
           .justifyContent(FlexAlign.End)
-          .onClick(() => this.change(i))
+          .onClick(() => {
+            if (i !== this.selected) this.change(i)
+          })
       }, (label: string) => label)
     }.width('100%')
   }

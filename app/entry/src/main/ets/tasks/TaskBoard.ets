@@ -56,6 +56,7 @@ export struct TaskBoard {
   }
 
   private switchTo(board: Board): void {
+    if (this.board === board) return
     this.board = board
     this.stateIndex = 0
     this.sort = 0
@@ -151,11 +152,19 @@ export struct TaskBoard {
           Select(options(statusLabels(this.board))).value(statusLabels(this.board)[this.stateIndex])
             .selected(this.stateIndex).font({ size: 14 }).fontColor(Ink.text)
             .backgroundColor(Ink.paper).selectedOptionFontColor(Ink.brand)
-            .onSelect((value: number) => { this.stateIndex = value; this.filter() })
+            .onSelect((value: number) => {
+              if (value === this.stateIndex) return
+              this.stateIndex = value
+              this.filter()
+            })
         }
         Select(options(sortLabels(this.board))).value(sortLabels(this.board)[this.sort]).selected(this.sort)
           .font({ size: 14 }).fontColor(Ink.text).backgroundColor(Ink.paper).selectedOptionFontColor(Ink.brand)
-          .onSelect((value: number) => { this.sort = value; this.filter() })
+          .onSelect((value: number) => {
+            if (value === this.sort) return
+            this.sort = value
+            this.filter()
+          })
         Text(this.rows.total + ' 条').fontColor(Ink.muted).fontSize(13)
       }.width('100%')
     }.padding({ left: 16, right: 16, top: 13, bottom: 4 }).alignItems(HorizontalAlign.Start).width('100%')

@@ -249,7 +249,9 @@ export struct Alerts {
         Text(label).textAlign(TextAlign.Center).fontColor(this.category === i ? Ink.brand : Ink.secondary)
           .fontSize(14).fontWeight(this.category === i ? FontWeight.Bold : FontWeight.Regular)
           .layoutWeight(1).height(36).borderRadius(8).backgroundColor(this.category === i ? Ink.soft : Ink.paper)
-          .onClick(() => this.filter(i))
+          .onClick(() => {
+            if (i !== this.category) this.filter(i)
+          })
       })
     }.padding({ top: 9, left: 15, right: 15 }).width('100%')
     Search({ value: this.input, placeholder: '搜索通知' }).height(39).textFont({ size: 14 }).placeholderFont({ size: 14 })
