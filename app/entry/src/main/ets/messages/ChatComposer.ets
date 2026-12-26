@@ -14,6 +14,8 @@ export struct ChatComposer {
   @Require @Param route: Route
   @Require @Param conversationId: number
   @Param blocked: boolean = false
+  @Param choosingReport: boolean = false
+  @Event exitReport: () => void = () => {}
   @Param quote: MessageContext | undefined = undefined
   @Param title: string | undefined = undefined
   @Event clearQuote: () => void = () => {}
@@ -48,6 +50,10 @@ export struct ChatComposer {
 
   private intercept(proceed?: () => void): boolean {
     if (this.busy || this.checking) return true
+    if (this.choosingReport && !proceed) {
+      this.exitReport()
+      return true
+    }
     if (!this.photo) return false
     this.checking = true
     confirmAction(this.getUIContext(), '离开会话？', '图片尚未发送，离开后只保留文字草稿。', '离开', '继续编辑', true)
@@ -172,7 +178,12 @@ export struct ChatComposer {
 
   build() {
     Column() {
-      if (this.blocked) {
+      if (this.choosingReport) {
+        Row({ space: 8 }) {
+          Text('点消息左侧的旗标举报').fontColor(Ink.secondary).fontSize(15).layoutWeight(1)
+          Button('取消').height(40).fontSize(15).backgroundColor(Ink.soft).fontColor(Ink.brand).onClick(this.exitReport)
+        }.width('100%').padding({ left: 11 })
+      } else if (this.blocked) {
         Text('你已将对方拉黑，解除拉黑后可继续沟通').fontColor(Ink.muted).fontSize(14).padding(14)
       } else {
         if (this.quote) {
@@ -219,7 +230,7 @@ export struct ChatComposer {
     }.width('100%').alignItems(HorizontalAlign.Start).backgroundColor(Ink.paper)
       .padding({ top: 8, bottom: 9, left: 5, right: 13 })
       .bindSheet($$this.menu, this.sources(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper })
-      .allowDrop(this.blocked || this.busy || this.photo ? [] : pictureTypes)
+      .allowDrop(this.choosingReport || this.blocked || this.busy || this.photo ? [] : pictureTypes)
       .onDrop((event: DragEvent) => this.attach(() => droppedPhoto(event)))
   }
 }

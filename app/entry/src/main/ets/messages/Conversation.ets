@@ -14,6 +14,7 @@ export struct Conversation {
   @Require @Param route: Route
   @Local chat: ConversationView | undefined = undefined
   @Local lines: ChatLine[] = []
+  @Local choosingReport: boolean = false
   @Local loading: boolean = false
   @Local error: string = ''
   @Local syncError: string = ''
@@ -282,6 +283,11 @@ export struct Conversation {
           .accessibilityText('更多会话操作')
           .bindMenu([{ value: '查看主页', action: () => this.profile() },
             { value: '标为已读', action: () => this.markRead() },
+            { value: '举报消息', enabled: this.more || this.lines.some(line => line.message.senderId !== this.app.userId),
+              action: () => {
+                this.getUIContext().getFocusController().clearFocus()
+                this.choosingReport = true
+              } },
             { value: '举报对方', action: () => this.app.report('USER', this.route.id, this.name()) },
             { value: this.blocked() ? '解除拉黑' : '拉黑对方',
               action: () => changeBlock(this.getUIContext(), this.app, this.route.id!, this.name(), !this.blocked()) }])
@@ -309,6 +315,7 @@ export struct Conversation {
               }
               ChatBubble({ app: this.app, message: line.message, name: this.name(), avatar: this.chat?.peerAvatarUrl,
                 read: this.readThrough >= (line.message.id ?? 0),
+                choosingReport: this.choosingReport, exitReport: () => { this.choosingReport = false },
                 title: this.titles.get(sourceKey(line.message.contextType, line.message.contextId)) })
             }.width('100%')
           }
@@ -344,6 +351,7 @@ export struct Conversation {
         this.logView()
         Divider().color(Ink.line)
         ChatComposer({ app: this.app, route: this.route, conversationId: this.chat.id!, blocked: this.blocked(),
+          choosingReport: this.choosingReport, exitReport: () => { this.choosingReport = false },
           quote: this.quote, title: this.titles.get(sourceKey(this.quote?.type, this.quote?.id)),
           clearQuote: () => { this.quote = undefined }, sent: (message: MessageView) => this.sent(message) })
       }

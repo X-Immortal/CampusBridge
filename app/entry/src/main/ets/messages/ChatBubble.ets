@@ -11,6 +11,8 @@ export struct ChatBubble {
   @Param avatar: string | undefined = undefined
   @Param title: string | undefined = undefined
   @Param read: boolean = false
+  @Param choosingReport: boolean = false
+  @Event exitReport: () => void = () => {}
   @Local showActions: boolean = false
 
   private own(): boolean {
@@ -22,6 +24,7 @@ export struct ChatBubble {
   }
 
   private report(): void {
+    this.exitReport()
     this.app.report('MESSAGE', this.message.id,
       this.message.type === 'IMAGE' ? '来自' + this.name + '的图片' : this.message.content)
   }
@@ -79,7 +82,12 @@ export struct ChatBubble {
 
   build() {
     Row({ space: 8 }) {
-      if (!this.own()) {
+      if (this.choosingReport && !this.own()) {
+        Button({ type: ButtonType.Circle }) {
+          SymbolGlyph($r('sys.symbol.flag')).fontSize(18).fontColor([Ink.brand])
+        }.width(36).height(36).backgroundColor(Ink.paper).accessibilityText('举报这条消息')
+          .onClick(() => this.report())
+      } else if (!this.own()) {
         this.portrait()
       } else if (this.read) {
         Text('已读').fontSize(11).fontColor(Ink.muted).alignSelf(ItemAlign.End).padding({ bottom: 2 })
