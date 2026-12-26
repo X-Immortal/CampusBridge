@@ -64,7 +64,10 @@ struct Dialogue {
     this.getUIContext().postFrameCallback(new NextFrame(() => {
       this.scrolling = false
       if (this.mounted && this.chat.visible && this.follow && this.chat.lines.length) {
-        this.scroller.scrollEdge(Edge.Bottom)
+        const pending = this.chat.snapshot?.pendingInterrupt
+        const index = pending?.approvalId ? this.chat.lines.findIndex(line => line.id === pending.surfaceId) : -1
+        if (index >= 0) this.scroller.scrollToIndex(index + 1, false, ScrollAlign.START)
+        else this.scroller.scrollEdge(Edge.Bottom)
       }
     }))
   }
@@ -121,7 +124,13 @@ struct Dialogue {
           }
         }, (item: Line) => item.instance + ':' + item.key)
         ListItem() {
-          if (this.chat.stopped) {
+          if (this.chat.outcome && !this.chat.busy && !this.chat.snapshot?.pendingInterrupt) {
+            Row({ space: 8 }) {
+              Text(this.chat.outcome.text).fontSize(14).fontColor(Ink.secondary).layoutWeight(1)
+              Button(this.chat.outcome.label).backgroundColor(Ink.soft).fontColor(Ink.brand)
+                .fontSize(14).height(38).onClick(() => this.chat.showRecord())
+            }.width('100%').padding({ bottom: 10 })
+          } else if (this.chat.stopped) {
             Text('已停止生成').fontSize(13).fontColor(Ink.muted)
           } else if (this.chat.busy && (!this.chat.streaming || this.chat.progress)) {
             Row({ space: 8 }) {
@@ -140,7 +149,7 @@ struct Dialogue {
         .onDidScroll((offset: number, _state: ScrollState) => {
           if (offset > 0 && this.scroller.isAtEnd()) this.follow = true
         }).onSizeChange(() => this.bottom())
-      if (!this.follow) {
+      if (!this.follow && !this.chat.snapshot?.pendingInterrupt?.approvalId) {
         Button('回到最新').fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.paper)
           .border({ width: 0.8, color: Ink.brandLine, radius: 20 }).margin({ bottom: 8 }).height(36)
           .onClick(() => {
@@ -153,14 +162,28 @@ struct Dialogue {
 
   @Builder
   input() {
-    if (this.chat.source?.title) {
+    if (this.chat.source?.title && !this.chat.snapshot?.pendingInterrupt?.approvalId) {
       Row({ space: 8 }) {
         SymbolGlyph($r('sys.symbol.doc_text')).fontSize(16).fontColor([Ink.brand])
         Text(this.chat.source?.title).fontSize(14).fontColor(Ink.secondary).maxLines(1)
           .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
       }.width('100%').padding({ left: 20, right: 20, top: 6, bottom: 4 })
     }
-    if (this.chat.snapshot?.pendingInterrupt && !this.chat.busy) {
+    if (this.chat.review?.uncertain && !this.chat.review.dismissed && !this.chat.busy) {
+      Row() {
+        Text('结果待核对').fontColor(Ink.gold).fontSize(14).layoutWeight(1)
+        Button('查看记录').backgroundColor(Color.Transparent).fontColor(Ink.brand).fontSize(14)
+          .onClick(() => {
+            if (this.chat.review?.uncertain) this.chat.review.view(this.chat.review.uncertain)
+          })
+        IconButton({ label: '关闭提醒', icon: $r('sys.symbol.xmark'), diameter: 14,
+          action: () => {
+            if (this.chat.review) this.chat.review.dismissed = true
+          } })
+      }.width('100%').padding({ left: 20, right: 6 })
+    }
+    if (this.chat.snapshot?.pendingInterrupt && !this.chat.busy &&
+      (this.chat.snapshot?.pendingInterrupt?.reason !== 'tool_approval' || !this.chat.review?.current)) {
       Row({ space: 12 }) {
         Text(this.chat.snapshot?.pendingInterrupt?.message).fontSize(14).fontColor(Ink.secondary)
           .layoutWeight(1).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })

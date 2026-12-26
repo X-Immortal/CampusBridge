@@ -1,7 +1,7 @@
 import { category, clock, mode, reward, taskState } from '../business/format'
 import { Operation } from '../tasks/workflow'
 import type { Approval, ThreadDetail } from './assistantApi'
-import { identifier } from './cards'
+import { fields, identifier } from './cards'
 
 export interface Proposal {
   interruptId: string
@@ -91,7 +91,7 @@ export function reviewTitle(value: Approval): string {
     if (value.summary.mode === 'reply') return value.summary.parentReplyId ? '回复评论' : '评论帖子'
     return ''
   }
-  return fulfillmentOp(value) ?? (Object.hasOwn(titles, value.actionName) ? titles[value.actionName] : '')
+  return fulfillmentOp(value) ?? (Object.keys(titles).includes(value.actionName) ? titles[value.actionName] : '')
 }
 
 const labels: Record<string, string> = {
@@ -102,7 +102,7 @@ const labels: Record<string, string> = {
 }
 
 export function confirmLabel(value: Approval): string {
-  if (Object.hasOwn(labels, value.actionName)) return labels[value.actionName]
+  if (Object.keys(labels).includes(value.actionName)) return labels[value.actionName]
   if (value.actionName === 'publish_community_post') return value.summary.mode === 'post' ? '确认发布' : '确认发送'
   const op = fulfillmentOp(value)
   if (op === Operation.Confirm) return '确认验收'
@@ -110,6 +110,42 @@ export function confirmLabel(value: Approval): string {
   if (op === Operation.Release) return '确认申请取消'
   if (op === Operation.Dispute || op === Operation.Evidence) return '确认提交'
   return '确认' + reviewTitle(value)
+}
+
+export interface Receipt {
+  text: string
+  label: string
+  target: ReviewTarget
+}
+
+export function receipt(value: Approval, tool: string, content: string): Receipt | undefined {
+  if (tool !== value.actionName) return
+  const result = fields(content)
+  if (result.code || result.error) return
+  const id = identifier(result.id)
+  const taskId = identifier(result.taskId)
+  if (tool === 'publish_task' && id && (result.status === 'OPEN' || result.status === 'PENDING_REVIEW')) {
+    const amount = identifier(result.rewardAmount)
+    const payment = result.rewardType === 'ONLINE' && amount ? ' · 已冻结 ' + amount + ' 积分' : ''
+    return { text: taskState(result.status) + payment, label: '查看任务', target: { taskId: id } }
+  }
+  if (tool === 'publish_community_post' && id) {
+    if (value.summary.mode === 'post' && (result.status === 'PUBLISHED' || result.status === 'PENDING_REVIEW')) {
+      return { text: result.status === 'PUBLISHED' ? '帖子已发布' : '帖子待审核', label: '查看帖子', target: { postId: id } }
+    }
+    const postId = identifier(result.postId)
+    if (value.summary.mode === 'reply' && postId && postId === value.summary.postId) {
+      return { text: '回复已提交', label: '查看回复', target: { postId, replyId: id } }
+    }
+  }
+  if (!taskId || taskId !== value.summary.taskId) return
+  if ((tool === 'select_task_applicant' && id && id === value.summary.applicationId && result.status === 'ACCEPTED') ||
+    (tool === 'accept_task_directly' && result.status === 'IN_PROGRESS')) {
+    return { text: '任务已开始', label: '查看履约详情', target: { taskId } }
+  }
+  if (tool === 'handle_completion_proof' && result.action === value.summary.action) {
+    return { text: result.action === 'confirm' ? '已验收' : '已退回补交', label: '查看履约详情', target: { taskId } }
+  }
 }
 
 export function word(value: unknown): string {
@@ -140,7 +176,11 @@ export function reviewRows(value: Approval): ReviewRow[] {
   put('招募截止', clock(word(data.deadline)))
   put('原交付截止', clock(word(data.originalDeadline)))
   put(data.originalDeadline ? '新交付截止' : '交付截止', clock(word(data.deliveryDeadline)))
-  if (data.rewardType) put('任务报酬', reward(word(data.rewardType), identifier(data.rewardAmount)))
+  if (data.rewardType) {
+    const amount = identifier(data.rewardAmount)
+    put('任务报酬', reward(word(data.rewardType), amount) +
+      (amount && data.rewardType === 'ONLINE' ? '（' + amount + ' 积分）' : ''))
+  }
   put('报酬说明', data.rewardDescription)
   if (data.prefillNewDraft) put('另存草稿', '取消后另存一份新草稿')
   if (proof) put('完成说明', data.description)

@@ -36,7 +36,11 @@ export struct TaskDetail {
     await this.model.load(this.app, this.route.id ?? 0)
     if (previous && this.model.task && this.model.task.status !== previous) this.scroller.scrollEdge(Edge.Top)
     this.refreshing = false
-    if (!previous && this.model.task) this.focusRecord()
+    if (!previous && this.model.task) {
+      this.focusRecord()
+      if (this.route.proofId && this.model.task.submissions?.[0]?.proof?.id === this.route.proofId &&
+        this.model.task.status === 'PENDING_CONFIRMATION') this.route.done?.()
+    }
   }
 
   private focusRecord(): void {

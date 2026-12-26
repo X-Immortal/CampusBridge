@@ -1,5 +1,8 @@
 import { A2UIComponent, A2UIComponentProps, AGenUI, CustomView } from '@agenui/agenui'
 import { Cooperation } from '../account/ProfileContent'
+import { matches } from '../agent/approval'
+import { ReviewPanel } from '../agent/ReviewPanel'
+import { ReviewSession } from '../agent/ReviewSession'
 import { DraftCard } from '../agent/DraftCard'
 import { CardData, cardData, cardEvent, customCards, TaskBrief, taskBrief } from '../agent/cards'
 import { TaskCandidateView, TaskDetailView, UserHomepageView } from '../business/api'
@@ -12,6 +15,7 @@ import { Avatar, Ink, SectionTitle } from './Common'
 
 interface Host {
   app?: Campus
+  review?: ReviewSession
   action: (event: string) => void
 }
 
@@ -166,7 +170,14 @@ struct BusinessCard {
 
   build() {
     Column() {
-      if (this.binding.type === 'TaskDraftEditor' && this.binding.data.draftId) {
+      if (this.binding.type === 'ApprovalConfirmPanel') {
+        if (this.binding.host?.review?.current && matches(this.binding.host.review.current, this.binding.surface,
+          this.binding.data.interruptId, this.binding.data.approvalId)) {
+          ReviewPanel({ session: this.binding.host.review, value: this.binding.host.review.current })
+        } else {
+          Text('正在核对待确认操作…').fontSize(14).fontColor(Ink.muted).padding(14)
+        }
+      } else if (this.binding.type === 'TaskDraftEditor' && this.binding.data.draftId) {
         DraftCard({ app: this.app, draftId: this.binding.data.draftId, version: this.binding.data.draftVersion })
       } else if (this.binding.type === 'TaskList') {
         ForEach(this.binding.data.tasks, (brief: TaskBrief, index: number) => {
@@ -245,8 +256,9 @@ class CardNode extends A2UIComponent {
 
 let registered: boolean = false
 
-export function attachCards(instance: number, app: Campus | undefined, action: (event: string) => void): void {
-  hosts.set(instance, { app, action })
+export function attachCards(instance: number, app: Campus | undefined, review: ReviewSession | undefined,
+  action: (event: string) => void): void {
+  hosts.set(instance, { app, review, action })
   if (registered) return
   registered = true
   customCards.forEach((name: string) => {

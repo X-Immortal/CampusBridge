@@ -4,7 +4,7 @@ import type { UserAction } from './HarmonyAgent'
 
 const nativePages = new Set(['verification', 'privateChat', 'taskDrafts', 'taskDetail', 'fulfillmentDetail'])
 export const customCards = ['TaskCard', 'TaskList', 'UserCreditBadge', 'FulfillmentTracker', 'ApplicantComparison',
-  'TaskDraftEditor']
+  'TaskDraftEditor', 'ApprovalConfirmPanel']
 const basics = new Set(['Column', 'Row', 'Card', 'List', 'Tabs', 'Divider', 'Text', 'Icon', 'Button', 'TextField',
   'CheckBox', 'ChoicePicker', 'DateTimeInput', 'Slider', ...customCards])
 
@@ -104,6 +104,8 @@ export interface CardData {
   proofId?: number
   draftId?: number
   draftVersion?: number
+  interruptId?: string
+  approvalId?: string
   tasks: TaskBrief[]
   hasMore: boolean
   applicationIds: number[]
@@ -123,6 +125,7 @@ export function cardData(type: string, raw: object): CardData {
   return {
     taskId: identifier(data.taskId), userId: identifier(data.userId), proofId: identifier(data.proofId),
     draftId: identifier(data.draftId), draftVersion: identifier(data.draftVersion),
+    interruptId: text(data.interruptId) || undefined, approvalId: text(data.approvalId) || undefined,
     tasks, hasMore: data.hasMore === true, applicationIds
   }
 }

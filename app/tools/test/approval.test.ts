@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import type { TaskDetailView, TaskDraftView } from '../../entry/src/main/ets/business/api'
 import type { Services } from '../../entry/src/main/ets/business/session'
 import type { Approval, ThreadDetail } from '../../entry/src/main/ets/agent/assistantApi'
-import { confirmLabel, matches, proposal, reviewRows, sameProposal } from '../../entry/src/main/ets/agent/approval'
+import { confirmLabel, matches, proposal, receipt, reviewRows, sameProposal } from '../../entry/src/main/ets/agent/approval'
 import { inspectApproval } from '../../entry/src/main/ets/agent/inspection'
 
 const now = Date.parse('2026-12-18T08:00:00+08:00')
@@ -57,6 +57,17 @@ test('中断、审批、卡片和锁定内容必须同时吻合，普通提问�
   assert.ok(!proposal({ ...detail, pendingInterrupt: { ...pendingInterrupt, message: '', reason: 'ask_user' } }))
   assert.ok(!proposal({ ...detail, pendingApproval: { ...locked, approvalId: 'other' } }))
   assert.equal(confirmLabel(locked), '确认发布')
+})
+
+test('写入结果仅使用本轮对应工具的成功返回，错误或其他任务不能产生已办提示', () => {
+  const response = JSON.stringify({ id: 21, status: 'PENDING_REVIEW', rewardType: 'ONLINE', rewardAmount: 12 })
+  assert.deepEqual(receipt(locked, 'publish_task', response),
+    { text: '待审核 · 已冻结 12 积分', label: '查看任务', target: { taskId: 21 } })
+  assert.equal(receipt(locked, 'get_task_detail', response), undefined)
+  assert.equal(receipt(locked, 'publish_task', '{"code":"WRITE_ALREADY_ATTEMPTED"}'), undefined)
+  const picked = approval('select_task_applicant', { applicationId: 6, taskId: 9 })
+  assert.equal(receipt(picked, 'select_task_applicant', '{"id":6,"status":"ACCEPTED","taskId":10}'), undefined)
+  assert.equal(receipt(picked, 'select_task_applicant', '{"id":6,"status":"ACCEPTED","taskId":9}')?.target.taskId, 9)
 })
 
 test('核对发布时拒绝换稿、版本变更、内容不一致或过期，锁定摘要不展示私密备注', async () => {

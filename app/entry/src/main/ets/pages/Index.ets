@@ -90,6 +90,8 @@ struct Index {
         ImagePreview({ app: this.app, route: param as Route })
       } else if (name === Page.TaskEdit) {
         TaskEdit({ app: this.app, route: param as Route })
+      } else if (name === Page.Records) {
+        TaskBoard({ app: this.app, initial: (param as Route).index })
       } else if (name === Page.Drafts) {
         TaskBoard({ app: this.app, drafts: true })
       } else if (name === Page.Task) {

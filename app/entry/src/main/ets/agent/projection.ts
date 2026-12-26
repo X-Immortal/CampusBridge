@@ -12,6 +12,7 @@ export interface Projection {
   remove(id: string, operation: string): void
   error(message: string): void
   activity?(label: string): void
+  result?(name: string, content: string): void
 }
 
 export interface Pending {
@@ -67,9 +68,19 @@ export class Timeline {
 
   subscribe(agent: HarmonyAgent) {
     let changed: string | undefined
+    const calls = new Map<string, string>()
     const observer: AgentSubscriber = {
-      onToolCallStartEvent: ({ event }) => { this.view.activity?.(activityText(event.toolCallName)) },
-      onToolCallResultEvent: () => { this.view.activity?.('') },
+      onRunStartedEvent: () => { calls.clear() },
+      onToolCallStartEvent: ({ event }) => {
+        calls.set(event.toolCallId, event.toolCallName)
+        this.view.activity?.(activityText(event.toolCallName))
+      },
+      onToolCallResultEvent: ({ event }) => {
+        this.view.activity?.('')
+        const name = calls.get(event.toolCallId)
+        calls.delete(event.toolCallId)
+        if (name && typeof event.content === 'string') this.view.result?.(name, event.content)
+      },
       onTextMessageContentEvent: ({ event }) => {
         changed = event.messageId
         this.view.activity?.('')

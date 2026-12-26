@@ -3,6 +3,8 @@ import { util } from '@kit.ArkTS'
 import { ISurfaceManagerListener, Surface, SurfaceManager } from '@agenui/agenui'
 import { ThreadDetail, ThreadSource } from '../agent/assistantApi'
 import { draftSource, stillRelevant, taskSource } from '../agent/context'
+import { Proposal, receipt, Receipt } from '../agent/approval'
+import { ReviewSession } from '../agent/ReviewSession'
 import { Conversation } from '../agent/conversation'
 import { latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
@@ -61,7 +63,19 @@ export class ChatModel implements Projection {
   @Trace needsSync: boolean = false
   @Trace source?: ThreadSource
   @Trace streaming: string = ''
-  visible: boolean = false
+  @Trace review?: ReviewSession
+  @Trace outcome?: Receipt
+  private approving?: Proposal
+  private presented: boolean = false
+
+  get visible(): boolean {
+    return this.presented
+  }
+
+  set visible(value: boolean) {
+    this.presented = value
+    if (!value) this.review?.pause()
+  }
   finished?: (model: ChatModel) => void
   private app?: Campus
   private user: number = 0
@@ -80,7 +94,11 @@ export class ChatModel implements Projection {
     this.threadId = id
     const manager = new SurfaceManager(context)
     this.manager = manager
-    attachCards(manager.getInstanceId(), app, (event: string) => this.action(event))
+    if (app) {
+      this.review = new ReviewSession(app, source, () => this.threadId, () => this.refresh(),
+        (value: Proposal, approve: boolean) => this.decide(value, approve))
+    }
+    attachCards(manager.getInstanceId(), app, this.review, (event: string) => this.action(event))
     const listener: ISurfaceManagerListener = {
       onCreateSurface: (surface: Surface) => {
         surface.animationEnabled = false
@@ -187,6 +205,17 @@ export class ChatModel implements Projection {
     this.progress = label
   }
 
+  result(name: string, content: string): void {
+    if (!this.valid() || !this.approving || this.outcome) return
+    this.outcome = receipt(this.approving.approval, name, content)
+  }
+
+  showRecord(): void {
+    const target = this.outcome?.target
+    if (target?.taskId) this.app?.open(Page.Task, { id: target.taskId })
+    if (target?.postId) this.app?.open(Page.Post, { id: target.postId, replyId: target.replyId })
+  }
+
   private restore(detail: ThreadDetail): void {
     if (this.source && !stillRelevant(this.source, detail)) this.source = undefined
     this.snapshot = detail
@@ -216,6 +245,7 @@ export class ChatModel implements Projection {
     if ((this.busy || previous) && ((oldId ?? null) !== detail.activeDraftId ||
         (oldVersion ?? null) !== detail.activeDraftVersion)) this.app.taskVersion++
     await this.refreshSource(detail)
+    if (this.valid()) await this.review?.restore(detail, this.visible)
   }
 
   private async refreshSource(detail: ThreadDetail): Promise<void> {
@@ -237,6 +267,7 @@ export class ChatModel implements Projection {
 
   async refresh(): Promise<void> {
     if (this.loading || this.busy || !this.threadId || !this.valid()) return
+    this.review?.pause()
     this.loading = true
     this.notice = ''
     try {
@@ -309,6 +340,7 @@ export class ChatModel implements Projection {
 
   close(): void {
     this.closed = true
+    this.review?.pause()
     this.finished = undefined
     this.conversation?.dispose().catch(() => {})
     if (this.manager) detachCards(this.manager.getInstanceId())
@@ -316,9 +348,21 @@ export class ChatModel implements Projection {
     this.manager = undefined
   }
 
-  private async perform(run: (chat: Conversation) => Promise<void>, text: string = ''): Promise<void> {
+  private decide(value: Proposal, approve: boolean): void {
+    if (!this.visible || this.busy || this.loading || this.needsSync || !this.valid()) {
+      this.refresh()
+      return
+    }
+    this.perform((chat: Conversation) => chat.decide(value.interruptId, value.approval.approvalId, approve),
+      '', approve ? value : undefined)
+  }
+
+  private async perform(run: (chat: Conversation) => Promise<void>, text: string = '', write?: Proposal): Promise<void> {
     if (!this.valid() || this.busy || this.loading || this.needsSync) return
     this.busy = true
+    this.approving = write
+    this.outcome = undefined
+    if (write && this.review) this.review.dismissed = false
     this.stopped = false
     this.notice = ''
     this.progress = ''
@@ -338,12 +382,23 @@ export class ChatModel implements Projection {
     } catch (error) {
       if (text && !this.draft && !this.stopping) this.draft = text
       if (!this.stopping) this.notice = assistantIssue(error as Error)
+      if (write && this.review && (!(error instanceof ServiceError) || error.code === 'WRITE_ALREADY_ATTEMPTED' ||
+        error.status >= 500 || !error.status)) this.review.uncertain = write
     } finally {
       this.progress = ''
+      this.approving = undefined
+      if (write && this.valid() && this.app) {
+        if (write.approval.actionName === 'publish_community_post') this.app.feedVersion++
+        else {
+          this.app.pointsVersion++
+          this.app.taskChanged()
+        }
+      }
       try {
         await this.sync()
       } catch (error) {
         this.needsSync = true
+        if (write && this.review) this.review.uncertain = write
         this.notice = '会话进度待核对，请重新查询'
       }
       this.streaming = ''

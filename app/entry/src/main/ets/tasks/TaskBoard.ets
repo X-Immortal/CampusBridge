@@ -13,6 +13,7 @@ function options(names: string[]): SelectOption[] {
 export struct TaskBoard {
   @Require @Param app: Campus
   @Param drafts: boolean = false
+  @Param initial: Board | undefined = undefined
   @Local board: Board = Board.Pending
   @Local rows: Rows<TaskRecord> = new Rows<TaskRecord>(15, (row: TaskRecord) => row.applicationId ?? row.id)
   @Local recent: Rows<TaskRecord> = new Rows<TaskRecord>(2)
@@ -23,7 +24,7 @@ export struct TaskBoard {
   @Local deleting: boolean = false
 
   aboutToAppear(): void {
-    this.board = this.drafts ? Board.Drafts : Board.Pending
+    this.board = this.drafts ? Board.Drafts : this.initial ?? Board.Pending
     this.load(true)
   }
 
@@ -258,7 +259,8 @@ export struct TaskBoard {
 
   build() {
     Column() {
-      Header({ title: this.drafts ? '草稿箱' : '我的任务', app: this.drafts ? this.app : undefined, label: '发任务',
+      Header({ title: this.drafts ? '草稿箱' : '我的任务', app: this.drafts || this.initial !== undefined ? this.app : undefined,
+        label: '发任务',
         icon: $r('sys.symbol.square_and_pencil'), action: () => this.app.verified(() => this.app.open(Page.TaskEdit)) })
       if (!this.drafts) {
         Sections({ labels: ['待我处理' + (this.app.tasks ? ' ' + this.app.tasks : ''), '我发布的', '我参与的', '草稿箱'],

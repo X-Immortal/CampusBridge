@@ -23,6 +23,7 @@ export enum Page {
   TaskEdit = 'taskEdit',
   PostEdit = 'postEdit',
   Drafts = 'drafts',
+  Records = 'records',
   Task = 'task',
   Post = 'post',
   Profile = 'profile',
