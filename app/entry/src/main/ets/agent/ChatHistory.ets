@@ -65,7 +65,7 @@ export struct ChatHistory {
       Text('历史会话').fontSize(20).fontWeight(FontWeight.Bold).fontColor(Ink.text)
         .width('100%').padding({ top: 14, bottom: 12, left: 10 })
       if (!this.rows.items.length) {
-        Notice({ title: this.rows.error ? '无法读取历史会话' : '还没有对话', busy: this.rows.busy,
+        Notice({ title: this.rows.error ? '会话加载失败' : '还没有对话', busy: this.rows.busy,
           icon: $r('sys.symbol.list_bullet'), label: this.rows.error ? '重新加载' : '新建对话',
           action: () => {
             if (this.rows.error) this.space.loadHistory(true)

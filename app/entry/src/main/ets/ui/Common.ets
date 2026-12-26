@@ -171,7 +171,7 @@ export struct Notice {
           }.width(74).height(74).backgroundColor(Ink.soft).borderRadius(37)
         }
         Text(this.title).fontSize(20).fontWeight(FontWeight.Bold).fontColor(Ink.text)
-          .textAlign(TextAlign.Center).margin({ top: this.illustration ? 13 : 22 })
+          .lineBreakStrategy(LineBreakStrategy.BALANCED).textAlign(TextAlign.Center).margin({ top: this.illustration ? 13 : 22 })
         if (this.body) {
           Text(this.body).fontSize(15).lineHeight(24).fontColor(Ink.muted)
             .lineBreakStrategy(LineBreakStrategy.BALANCED).textAlign(TextAlign.Center).margin({ top: 10 })
