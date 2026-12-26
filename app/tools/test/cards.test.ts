@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardData, cardEvent, catalogItem, controlState, fieldUpdate, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
+import { cardData, cardEvent, catalogItem, contentState, controlState, fieldUpdate, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
 import { readAction } from '../../entry/src/main/ets/agent/projection'
 
 test('草稿卡只读取编号与引用版本，字段及缺项由当前草稿决定', () => {
@@ -43,6 +43,30 @@ test('跳转限定本机业务页面与合法编号，不透传其他命令或�
   assert.equal(button('runScript'), undefined)
   assert.equal(catalogItem({ component: 'Web' }), undefined)
   assert.equal(catalogItem({ component: 'RichText' }), undefined)
+})
+
+test('卡片保留提醒标题、标签及 Markdown 的数据绑定', () => {
+  for (const component of ['AlertBanner', 'Badge', 'Markdown']) {
+    const node = catalogItem({ id: 'notice', component, title: '请核对', text: { path: '/text' }, variant: 'warning' })!
+    assert.equal(node.component, 'CampusContent')
+    assert.deepEqual(node.text, { path: '/text' })
+    const content = contentState({ ...node, text: '**请核对交付地点**' })
+    assert.equal(content.body, '**请核对交付地点**')
+    assert.equal(content.title, component === 'AlertBanner' ? '请核对' : '')
+    assert.equal(content.variant, 'warning')
+  }
+})
+
+test('助手图片仅展示公开帖子和头像，其他图片保留替代说明', () => {
+  const image = (url: string) => contentState(catalogItem({ id: 'picture', component: 'Image', url, alt: '配图说明' })!)
+  for (const url of ['/api/v1/posts/4/images/5', '/api/v1/users/3/avatar']) {
+    assert.equal(image(url).image, url)
+  }
+  for (const url of ['https://example.test/photo', 'file:///image', '/api/v1/posts/4/images/5?query=1',
+    '/api/v1/tasks/2/completion/7/images/3', '/api/v1/disputes/3/images/27', '/api/v1/users/2/avatar/../me']) {
+    assert.equal(image(url).image, undefined)
+    assert.equal(image(url).body, '配图说明')
+  }
 })
 
 test('原生表单控件只写入当前卡片绑定的字段，保留布尔值、数值和时间类型', () => {

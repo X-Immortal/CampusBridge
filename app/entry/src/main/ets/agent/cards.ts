@@ -52,11 +52,34 @@ export function nativeTarget(action: UserAction): NativeTarget | undefined {
   return { page }
 }
 
+export interface ContentState {
+  kind: string
+  title: string
+  body: string
+  variant: string
+  image?: string
+  cover: boolean
+}
+
+export function contentState(raw: object): ContentState {
+  const data = fields(raw)
+  const kind = text(data.kind)
+  const path = text(data.url)
+  const picture = kind === 'Image'
+  const publicFile = /^\/api\/v1\/(?:posts\/[1-9]\d*\/images\/[1-9]\d*|users\/[1-9]\d*\/avatar)$/.test(path)
+  return {
+    kind, title: kind === 'AlertBanner' ? text(data.title) : '',
+    body: text(picture ? data.alt : data.text), variant: text(data.variant),
+    image: picture && publicFile ? path : undefined, cover: data.fit === 'cover'
+  }
+}
+
 export function catalogItem(value: unknown): Fields | undefined {
   const item = fields(value)
   const type = text(item.component)
-  if (type === 'Badge' || type === 'AlertBanner' || type === 'Markdown') {
-    return { id: item.id, component: 'Text', text: item.text }
+  if (type === 'Badge' || type === 'AlertBanner' || type === 'Markdown' || type === 'Image') {
+    return { id: item.id, component: 'CampusContent', kind: type, text: item.text, title: item.title,
+      variant: item.variant, url: item.url, alt: item.alt, fit: item.fit }
   }
   if (!basics.has(type)) return
   if (type === 'CheckBox' || type === 'Slider' || type === 'DateTimeInput') {

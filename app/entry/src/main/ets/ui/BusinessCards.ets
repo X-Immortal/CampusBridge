@@ -5,7 +5,9 @@ import { ReviewPanel } from '../agent/ReviewPanel'
 import { ReviewSession } from '../agent/ReviewSession'
 import { DraftCard } from '../agent/DraftCard'
 import { AssistantField } from './AssistantField'
-import { CardData, cardData, cardEvent, Control, controlState, customCards, FieldValue, TaskBrief, taskBrief } from '../agent/cards'
+import { AssistantContent } from './AssistantContent'
+import { CardData, cardData, cardEvent, ContentState, contentState, Control, controlState, customCards,
+  FieldValue, TaskBrief, taskBrief } from '../agent/cards'
 import { TaskCandidateView, TaskDetailView, UserHomepageView } from '../business/api'
 import { Campus, issue, Page } from '../business/Campus'
 import { clock } from '../business/format'
@@ -28,6 +30,7 @@ const hosts: Map<number, Host> = new Map()
 @ObservedV2
 class Binding {
   @Trace field?: Control
+  @Trace content?: ContentState
   @Trace data: CardData = { tasks: [], hasMore: false, applicationIds: [] }
   readonly host?: Host
   readonly type: string
@@ -223,7 +226,9 @@ struct CardContent {
   @Require @Param binding: Binding
 
   build() {
-    if (this.binding.field) {
+    if (this.binding.content) {
+      AssistantContent({ content: this.binding.content, app: this.binding.host?.app })
+    } else if (this.binding.field) {
       AssistantField({ field: this.binding.field, update: (value: FieldValue) => {
         if (this.binding.field?.path) this.binding.host?.update(this.binding.surface, this.binding.field.path, value)
       } })
@@ -275,6 +280,10 @@ class CardNode extends A2UIComponent {
   }
 
   protected onUpdateProperties(properties: A2UIComponentProps): void {
+    if (this.binding.type === 'CampusContent') {
+      this.binding.content = contentState(properties)
+      return
+    }
     if (this.binding.type === 'CampusField') {
       this.binding.field = controlState(properties)
       return
@@ -292,7 +301,7 @@ export function attachCards(instance: number, app: Campus | undefined, review: R
   if (registered) return
   registered = true
   AGenUI.registerDeepParseProperty('Button', 'action')
-  customCards.concat('CampusField').forEach((name: string) => {
+  customCards.concat('CampusField', 'CampusContent').forEach((name: string) => {
     AGenUI.registerComponent(name, (surface: string, id: string, type: string, ptr: bigint, instance: number) =>
       new CardNode(surface, id, type, ptr, instance))
   })

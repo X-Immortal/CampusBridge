@@ -1,6 +1,31 @@
 import { LengthMetrics } from '@kit.ArkUI'
-import { BaseEngine, EMarkdownMode, ETypingMode, Markdown, MarkdownController } from 'fluid-markdown'
+import { AstServicePlugin, BaseEngine, EAstPlugin, EMarkdownMode, ENode, ETypingMode, IAstPluginParse,
+  Image as Picture, ImageServicePlugin, IImageServiceResponse, Markdown, MarkdownController,
+  Node as MarkdownNode } from 'fluid-markdown'
 import { Ink } from './Common'
+
+// 助手图片由原生组件按业务引用读取。Markdown 只排版替代文字，渲染引擎不下载资源。
+class TextImages extends AstServicePlugin<IAstPluginParse> {
+  readonly type: EAstPlugin = EAstPlugin.Parse
+  readonly handler: IAstPluginParse = {
+    didParse: result => this.substitute(result.program.document)
+  }
+
+  private substitute(parent: MarkdownNode): void {
+    for (const child of parent.children) {
+      if (child.type === ENode.Image) {
+        const label = (child as Picture).alt || child.content || child.token?.content || '图片'
+        parent.insert(new MarkdownNode({ type: ENode.Text, layout: child.layout, content: label }), child, true)
+        parent.remove(child)
+      } else this.substitute(child)
+    }
+  }
+}
+
+class NoImageRequests extends ImageServicePlugin {
+  post = async (): Promise<IImageServiceResponse> => ({})
+  load = (): undefined => undefined
+}
 
 @ComponentV2
 export struct Reply {
@@ -14,6 +39,8 @@ export struct Reply {
 
   aboutToAppear(): void {
     this.live = this.typing
+    this.engine.image.add(new NoImageRequests())
+    this.engine.ast.add(new TextImages())
     const body = this.engine.theme.theme.document
     if (body) {
       body.font = { fontColor: Ink.text, fontSize: LengthMetrics.fp(16) }
