@@ -79,6 +79,18 @@ test('待办条目区分答复、交付、补交、验收和选人截止时间',
   assert.ok(statusLabels(Board.Published).includes('待验收'))
 })
 
+test('待办保留实际操作和报酬类型，区分退回提醒和普通的交付备注', () => {
+  const expected = todo({ nextAction: 'RESPOND', rewardType: 'ONLINE', rewardAmount: 18, deliveryDeadline: input.deadline }, now)
+  assert.equal(expected.action, 'RESPOND')
+  assert.equal(expected.rewardType, 'ONLINE')
+  assert.equal(expected.rewardAmount, 18)
+  assert.equal(expected.warning, false)
+  const returned = todo({ nextAction: 'RESUBMIT', rewardType: 'FREE' }, now)
+  assert.equal(returned.rewardType, 'FREE')
+  assert.equal(returned.rewardAmount, undefined)
+  assert.equal(returned.warning, true)
+})
+
 test('任务列表按状态同时保留提交或交付时间及当前操作期限', () => {
   const deliveryDeadline = '2026-12-26T01:00:00'
   const dueAt = '2026-12-27T02:00:00'

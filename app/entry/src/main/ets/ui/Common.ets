@@ -68,6 +68,22 @@ export struct HelpTip {
 }
 
 @ComponentV2
+export struct PublishButton {
+  @Require @Param label: string
+  @Event action: () => void = () => {}
+
+  build() {
+    Button() {
+      Row({ space: 3 }) {
+        SymbolGlyph($r('sys.symbol.plus')).fontSize(14).fontWeight(FontWeight.Bold).fontColor([Ink.paper])
+        Text(this.label).fontColor(Ink.paper).fontSize(14).maxFontScale(1.25).fontWeight(FontWeight.Medium)
+      }
+    }.height(34).padding({ left: 11, right: 12 }).backgroundColor(Ink.brand)
+      .accessibilityText(this.label).onClick(this.action)
+  }
+}
+
+@ComponentV2
 export struct Header {
   @Param help: string = ''
   @Require @Param title: string
@@ -231,6 +247,7 @@ export struct MenuRow {
 export struct Sections {
   @Require @Param labels: string[]
   @Param prominent: boolean = false
+  @Param counts: number[] = []
   @Param selected: number = 0
   @Event change: (index: number) => void = () => {}
 
@@ -238,14 +255,15 @@ export struct Sections {
     Row() {
       ForEach(this.labels, (label: string, i: number) => {
         Column({ space: 7 }) {
-          Text(label).fontSize(this.prominent ? 17 : 15).fontColor(this.selected === i ? Ink.brand : Ink.secondary)
+          Text(label + (this.counts[i] > 99 ? ' 99+' : this.counts[i] ? ' ' + this.counts[i] : ''))
+            .fontSize(this.prominent ? 17 : 15).fontColor(this.selected === i ? Ink.brand : Ink.secondary)
             .fontWeight(this.selected === i ? FontWeight.Bold : FontWeight.Medium)
             .maxLines(1).minFontSize('12vp').maxFontSize(this.prominent ? 17 : 15).maxFontScale(1.2)
             .width('100%').textAlign(TextAlign.Center)
           Row().height(3).width(this.selected === i ? 23 : 0).borderRadius(2).backgroundColor(Ink.brand)
             .animation({ duration: 160, curve: Curve.EaseOut })
-        }.padding({ left: 2, right: 2 }).height(44).layoutWeight(Math.max(2.35, label.length))
-          .justifyContent(FlexAlign.Center).accessibilityGroup(true).accessibilityText(label)
+        }.padding({ left: 2, right: 2 }).height(44).layoutWeight(Math.max(2.35, label.length) + (i < this.counts.length ? 1.45 : 0))
+          .justifyContent(FlexAlign.Center).accessibilityGroup(true).accessibilityText(label + (this.counts[i] ? ' ' + this.counts[i] : ''))
           .accessibilitySelected(this.selected === i)
           .onClick(() => {
             if (i !== this.selected) this.change(i)

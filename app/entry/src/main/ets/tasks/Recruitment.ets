@@ -29,7 +29,7 @@ export struct CandidateIdentity {
 
   build() {
     Row({ space: 10 }) {
-      Avatar({ name: this.person.nickname ?? '', url: this.person.avatarUrl })
+      Avatar({ name: this.person.nickname ?? '', userId: this.person.applicantId ?? 0, url: this.person.avatarUrl })
       Column({ space: 4 }) {
         Row({ space: 5 }) {
           Text(this.person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
@@ -80,7 +80,7 @@ export struct Candidates {
           Row({ space: 4 }) {
             CandidateIdentity({ person: person }).layoutWeight(1)
               .onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
-            IconButton({ label: '私信申请人', icon: $r('sys.symbol.message'), tint: Ink.brand, diameter: 19,
+            IconButton({ label: '私信申请人', icon: $r('sys.symbol.paperplane'), tint: Ink.brand, diameter: 19,
               action: () => this.app.open(Page.Conversation, {
                 id: person.applicantId, text: person.nickname, taskId: this.task.id
               }) })
@@ -88,7 +88,7 @@ export struct Candidates {
               action: () => this.app.report('USER', person.applicantId, person.nickname) })
           }.width('100%')
           if (person.message) {
-            Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23)
+            Text(person.message).fontSize(15).fontColor(Ink.text).lineHeight(23).lineBreakStrategy(LineBreakStrategy.HIGH_QUALITY)
           }
           Row() {
             Text(relative(person.createdAt) + ' 申请').fontSize(12).fontColor(Ink.muted).layoutWeight(1)
@@ -211,9 +211,13 @@ export struct Recruitment {
 
   @Builder
   matching() {
-    Action({ label: '私信', secondary: true, action: () => this.app.signedIn(() => {
-      this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName, taskId: this.task.id })
-    }) }).layoutWeight(1)
+    Column({ space: 3 }) {
+      SymbolGlyph($r('sys.symbol.paperplane')).fontColor([Ink.text]).fontSize(20)
+      Text('私信').fontSize(12).fontColor(Ink.secondary)
+    }.width(54).height(46).justifyContent(FlexAlign.Center).accessibilityGroup(true)
+      .onClick(() => this.app.signedIn(() => {
+        this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName, taskId: this.task.id })
+      }))
     if (this.model.relatedError) {
       Action({ label: '刷新申请状态', action: () => this.model.load(this.app, this.task.id ?? 0) }).layoutWeight(2)
     } else if (this.model.application?.status === 'PENDING') {

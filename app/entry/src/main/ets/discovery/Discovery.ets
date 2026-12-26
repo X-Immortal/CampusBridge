@@ -1,7 +1,7 @@
 import { ContentItemView, UserSearchView } from '../business/api'
 import { Campus, Page, Route } from '../business/Campus'
 import { category, reward } from '../business/format'
-import { Avatar, Chip, IconButton, Ink, MenuRow, Notice, Sections, SectionTitle } from '../ui/Common'
+import { Avatar, Chip, IconButton, Ink, MenuRow, Notice, PublishButton, Sections, SectionTitle } from '../ui/Common'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { Result, Rows, Tail } from '../ui/Rows'
 import { Feed, highlight, Match, Query } from './query'
@@ -221,13 +221,7 @@ export struct Discovery {
           .backgroundColor(Ink.faint).accessibilityGroup(true).onClick(() => {
             this.app.open(Page.Search, { query: new Query(this.query) })
           })
-        Button() {
-          Row({ space: 3 }) {
-            SymbolGlyph($r('sys.symbol.plus')).fontSize(14).fontWeight(FontWeight.Bold).fontColor([Ink.paper])
-            Text('发布').fontColor(Ink.paper).fontSize(14).maxFontScale(1.25).fontWeight(FontWeight.Medium)
-          }
-        }.height(34).padding({ left: 11, right: 12 }).backgroundColor(Ink.brand)
-          .accessibilityText('发布').onClick(() => this.show(DiscoveryPanel.Publish))
+        PublishButton({ label: '发布', action: () => this.show(DiscoveryPanel.Publish) })
       }.padding({ left: this.route.query ? 2 : 16, right: 16 }).height(54).width('100%')
     }
   }

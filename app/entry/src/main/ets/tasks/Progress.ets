@@ -1,9 +1,10 @@
 import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDetailView } from '../business/api'
 import { Campus, Page, Route } from '../business/Campus'
-import { category, clock, mode, moment, reward, timestamp } from '../business/format'
+import { category, clock, mode, moment, timestamp } from '../business/format'
 import { PrivatePhoto } from '../ui/Attachments'
 import { Action, Avatar, HelpTip, InfoRow, Ink, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement, Standard } from './Agreement'
+import { TaskHeading } from './TaskHeading'
 import { TaskModel } from './TaskModel'
 import { HistoryRow, TaskHistory, taskHistory } from './history'
 import { DisputeMaterial, disputePause, negotiationActions, Operation, operations, outcome, pending,
@@ -59,30 +60,30 @@ export struct TaskProgress {
 
   @Builder
   collaboration() {
-    Row({ space: 11 }) {
-      Avatar({ name: this.peer(), url: '/api/v1/users/' + this.peerId() + '/avatar', diameter: 42 })
-        .onClick(() => this.app.open(Page.Profile, { id: this.peerId() }))
-      Column({ space: 5 }) {
-        Text(this.task.title).fontSize(19).fontColor(Ink.text).fontWeight(FontWeight.Bold).lineHeight(26)
-          .copyOption(CopyOptions.LocalDevice)
-        Row({ space: 11 }) {
-          Text((this.task.myRole === 'REQUESTER' ? '接单人 ' : '发布人 ') + this.peer())
-            .fontColor(Ink.secondary).fontSize(14).flexShrink(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-            .onClick(() => this.app.open(Page.Profile, { id: this.peerId() }))
-          Row({ space: 4 }) {
-            SymbolGlyph($r('sys.symbol.message')).fontColor([Ink.brand]).fontSize(14)
-            Text('私信').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
-          }.height(30).responseRegion({ y: -7, height: 44, width: 52 })
-            .onClick(() => this.app.open(Page.Conversation, { id: this.peerId(), text: this.peer(), taskId: this.task.id }))
-          Divider().vertical(true).height(14).color(Ink.line)
-          Text(reward(this.task.rewardType, this.task.rewardAmount)).fontColor(Ink.secondary).fontSize(14)
-        }.width('100%')
-      }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-    }.width('100%').alignItems(VerticalAlign.Top)
     Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
-      Text(stage(this.task, this.app.userId, this.now)).fontSize(15).fontColor(Ink.brand).fontWeight(FontWeight.Bold)
-        .margin({ right: 12 })
-      Text(timing(this.task, this.app.userId, this.now)).fontSize(14).fontColor(Ink.secondary)
+      Row({ space: 7 }) {
+        SymbolGlyph(this.task.status === 'COMPLETED' ? $r('sys.symbol.checkmark_circle_fill') :
+          this.task.status === 'CANCELLED' ? $r('sys.symbol.xmark_circle') : $r('sys.symbol.clock'))
+          .fontSize(18).fontColor([this.task.status === 'COMPLETED' ? Ink.green : Ink.brand])
+        Text(stage(this.task, this.app.userId, this.now)).fontSize(17).lineHeight(27)
+          .fontWeight(FontWeight.Bold).fontColor(this.task.status === 'COMPLETED' ? Ink.green : Ink.brand)
+      }.margin({ right: 10 })
+      Text(timing(this.task, this.app.userId, this.now)).fontSize(14).lineHeight(24).fontColor(Ink.secondary)
+    }.width('100%').borderRadius(13).padding({ left: 14, right: 14, top: 13, bottom: 13 })
+      .backgroundColor(this.task.status === 'COMPLETED' ? Ink.greenSoft : Ink.soft)
+    TaskHeading({ task: this.task })
+    Row({ space: 12 }) {
+      Row({ space: 9 }) {
+        Avatar({ name: this.peer(), userId: this.peerId(), url: '/api/v1/users/' + this.peerId() + '/avatar', diameter: 36 })
+        Text(this.peer()).fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Medium)
+          .flexShrink(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+        Text(this.task.myRole === 'REQUESTER' ? '接单人' : '发布人').fontSize(13).fontColor(Ink.muted)
+      }.layoutWeight(1).onClick(() => this.app.open(Page.Profile, { id: this.peerId() }))
+      Row({ space: 5 }) {
+        SymbolGlyph($r('sys.symbol.paperplane')).fontColor([Ink.brand]).fontSize(17)
+        Text('私信').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
+      }.height(39).padding({ left: 9, right: 4 }).onClick(() => this.app.open(Page.Conversation,
+        { id: this.peerId(), text: this.peer(), taskId: this.task.id }))
     }.width('100%')
   }
 
@@ -234,7 +235,8 @@ export struct TaskProgress {
           InfoRow({ label: '任务类型', value: category(this.task.category) + ' · ' + mode(this.task.matchingMode) })
           InfoRow({ label: '招募截止', value: clock(this.task.deadline) })
           InfoRow({ label: '任务报酬', value: this.task.rewardDescription })
-          Agreement({ task: this.task, history: true }).margin({ top: 10, bottom: 14 })
+          InfoRow({ label: '交付截止', value: clock(this.task.deliveryDeadline) })
+          Agreement({ task: this.task }).margin({ top: 10, bottom: 14 })
         }
       }
       if ((this.task.submissions?.length ?? 0) > (this.task.status === 'PENDING_CONFIRMATION' ? 1 : 0)) {
@@ -269,7 +271,7 @@ export struct TaskProgress {
       Paragraph({ title: '退回原因', body: this.task.submissions[0].proof?.rejectReason })
     }
     if (this.active()) {
-      Agreement({ task: this.task, deadline: false })
+      Agreement({ task: this.task })
     } else {
       Standard({ task: this.task, showDeadline: true })
     }

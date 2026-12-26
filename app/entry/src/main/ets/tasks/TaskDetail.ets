@@ -1,11 +1,12 @@
 import { taskSource } from '../agent/context'
 import { Campus, Page, Route } from '../business/Campus'
-import { category, mode, moment, relative, reward, taskState, timestamp } from '../business/format'
+import { category, mode, moment, relative, taskState, timestamp } from '../business/format'
 import { Avatar, Header, InfoRow, Ink, MenuRow, NextFrame, Notice, Paragraph, SectionTitle } from '../ui/Common'
 import { Agreement } from './Agreement'
 import { Fulfillment } from './Fulfillment'
 import { TaskProgress } from './Progress'
 import { Candidates, CooperationStats, Recruitment } from './Recruitment'
+import { TaskHeading } from './TaskHeading'
 import { TaskModel } from './TaskModel'
 import { outcome, settlement } from './workflow'
 
@@ -115,30 +116,39 @@ export struct TaskDetail {
   }
 
   @Builder
+  deadline(icon: Resource, label: string, value: string) {
+    Column({ space: 6 }) {
+      Row({ space: 5 }) {
+        SymbolGlyph(icon).fontSize(14).fontColor([Ink.muted])
+        Text(label).fontSize(13).fontColor(Ink.secondary)
+      }
+      Text(value).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
+        .copyOption(CopyOptions.LocalDevice)
+    }.alignItems(HorizontalAlign.Start).constraintSize({ minWidth: 132 }).flexGrow(1)
+      .padding({ left: 14, right: 8, top: 12, bottom: 12 })
+  }
+
+  @Builder
   summary() {
     Column({ space: 12 }) {
-      Row({ space: 12 }) {
-        Text(this.model.task?.title).fontSize(21).lineHeight(29).fontWeight(FontWeight.Bold).fontColor(Ink.text)
-          .layoutWeight(1).copyOption(CopyOptions.LocalDevice)
-        Text(reward(this.model.task?.rewardType, this.model.task?.rewardAmount))
-          .fontColor(this.model.task?.rewardType === 'ONLINE' ? Ink.brand :
-            this.model.task?.rewardType === 'FREE' ? Ink.green : Ink.gold)
-          .fontSize(17).fontWeight(FontWeight.Bold).margin({ top: 2 })
-      }.alignItems(VerticalAlign.Top).width('100%')
-      Row({ space: 10 }) {
+      TaskHeading({ task: this.model.task! })
+      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
         Text(this.model.task?.status === 'OPEN' && timestamp(this.model.task?.deadline) <= this.now ?
           '招募已截止' : taskState(this.model.task?.status))
-          .fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft).borderRadius(14)
-          .padding({ left: 10, right: 10, top: 5, bottom: 5 })
-        Text(category(this.model.task?.category)).fontSize(13).fontColor(Ink.secondary).backgroundColor(Ink.faint)
-          .border({ radius: 14, color: Ink.line, width: 0.7 }).padding({ left: 10, right: 10, top: 4, bottom: 4 })
-        Text(relative(this.model.task?.createdAt, this.now) + '发布').fontSize(13).fontColor(Ink.muted)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+          .fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft).borderRadius(6)
+          .padding({ left: 8, right: 8, top: 4, bottom: 4 }).margin({ right: 10 })
+        Text(category(this.model.task?.category) + ' · ' + mode(this.model.task?.matchingMode))
+          .fontSize(13).fontColor(Ink.secondary).margin({ right: 10 }).lineHeight(24)
+        Text(relative(this.model.task?.createdAt, this.now) + '发布').fontSize(13).fontColor(Ink.muted).lineHeight(24)
       }.width('100%')
-      Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
-        Text(mode(this.model.task?.matchingMode)).fontSize(14).fontColor(Ink.secondary).margin({ right: 18 })
-        Text(moment(this.model.task?.deadline, this.now) + ' 停止招募').fontSize(14).fontColor(Ink.secondary)
-      }.width('100%')
+      Flex({ wrap: FlexWrap.Wrap }) {
+        if (this.model.task?.deadline) {
+          this.deadline($r('sys.symbol.clock'), '招募截止', moment(this.model.task.deadline, this.now))
+        }
+        if (this.model.task?.deliveryDeadline) {
+          this.deadline($r('sys.symbol.flag'), '交付截止', moment(this.model.task.deliveryDeadline, this.now))
+        }
+      }.backgroundColor(Ink.faint).borderRadius(13).width('100%')
       if (this.model.task?.rewardDescription) {
         Text(this.model.task?.rewardDescription).fontColor(Ink.secondary).fontSize(15).lineHeight(22)
       }
@@ -158,7 +168,8 @@ export struct TaskDetail {
   publisher() {
     Divider().color(Ink.line)
     Row({ space: 11 }) {
-      Avatar({ name: this.model.task?.requesterName ?? '', url: '/api/v1/users/' + this.model.task?.requesterId +
+      Avatar({ name: this.model.task?.requesterName ?? '', userId: this.model.task?.requesterId ?? 0,
+        url: '/api/v1/users/' + this.model.task?.requesterId +
         '/avatar', diameter: 42 })
       Column({ space: 6 }) {
         Row({ space: 7 }) {

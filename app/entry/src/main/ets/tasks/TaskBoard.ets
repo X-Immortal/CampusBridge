@@ -1,7 +1,8 @@
 import { Campus, issue, Page } from '../business/Campus'
 import { Feed, Query } from '../discovery/query'
-import { Chip, confirmAction, Header, IconButton, Ink, Notice, Sections, toast } from '../ui/Common'
+import { Chip, confirmAction, Header, IconButton, Ink, Notice, PublishButton, Sections, toast } from '../ui/Common'
 import { Result, Rows, Tail } from '../ui/Rows'
+import { TaskReward } from './TaskHeading'
 import { Board, latestRecords, records, sortLabels, statusLabels, TaskRecord } from './records'
 
 const empty: string[] = ['暂时没有待办', '还没有发布任务', '还没有接单', '没有保存的草稿', '还没有申请接单']
@@ -167,20 +168,39 @@ export struct TaskBoard {
           })
         Text(this.rows.total + ' 条').fontColor(Ink.muted).fontSize(13)
       }.width('100%')
-    }.padding({ left: 16, right: 16, top: 13, bottom: 4 }).alignItems(HorizontalAlign.Start).width('100%')
+    }.padding({ left: 16, right: 16, top: 7, bottom: 4 }).alignItems(HorizontalAlign.Start).width('100%')
+  }
+
+  @Builder
+  draftActions(row: TaskRecord) {
+    Row({ space: 16 }) {
+      IconButton({ icon: $r('sys.symbol.trash'), label: '删除草稿', diameter: 17, tint: Ink.muted,
+        action: () => this.remove(row) })
+      Blank()
+      if (row.version) {
+        Row({ space: 5 }) {
+          Image($r('app.media.assistant')).width(17).height(17)
+          Text('让助手完善').fontColor(Ink.secondary).fontSize(14)
+        }.height(40).onClick(() => this.app.open(Page.Assistant, {
+          source: { draftId: row.id, draftVersion: row.version, title: row.title }, focus: 'draft'
+        }))
+      }
+      Button('继续编辑').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium).backgroundColor(Ink.soft)
+        .height(33).onClick(() => this.read(row))
+    }.width('100%').padding({ right: 4 })
   }
 
   @Builder
   record(row: TaskRecord) {
-    Column({ space: 6 }) {
+    Column({ space: 7 }) {
       Row({ space: 8 }) {
         Text(row.title).fontWeight(FontWeight.Bold).fontSize(16).fontColor(Ink.text)
-          .maxLines(2).lineHeight(24).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-        if (this.board === Board.Drafts) {
-          IconButton({ icon: $r('sys.symbol.trash'), label: '删除草稿', diameter: 17, tint: Ink.muted,
-            action: () => this.remove(row) }).height(25)
+          .maxLines(2).lineHeight(24).lineBreakStrategy(LineBreakStrategy.BALANCED)
+          .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        if (row.rewardType) {
+          TaskReward({ kind: row.rewardType, amount: row.rewardAmount }).margin({ top: 2 })
         }
-      }.width('100%')
+      }.width('100%').alignItems(VerticalAlign.Top)
       if (this.board === Board.Drafts) {
         if (row.note) {
           Text(row.note).fontColor(Ink.secondary).fontSize(14).lineHeight(21)
@@ -191,48 +211,43 @@ export struct TaskBoard {
           Text(row.time).fontSize(13).fontColor(Ink.muted).layoutWeight(1).maxLines(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }.width('100%')
-        Row({ space: 20 }) {
-          Blank()
-          if (row.version) {
-            Text('让助手完善').fontColor(Ink.secondary).fontSize(14).height(36)
-              .onClick(() => this.app.open(Page.Assistant, {
-                source: { draftId: row.id, draftVersion: row.version, title: row.title }, focus: 'draft'
-              }))
-          }
-          Text('继续编辑').fontSize(14).fontColor(Ink.brand).fontWeight(FontWeight.Medium)
-        }.width('100%').height(36)
+        this.draftActions(row)
       } else {
-        Row({ space: 9 }) {
-          if (row.context) {
-            Text(row.context).fontSize(14).fontColor(Ink.secondary).maxLines(1)
-              .textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-          }
-          if (row.reward && row.context) {
-            Divider().vertical(true).height(13).color(Ink.line)
-          }
-          if (row.reward) {
-            Text(row.reward).fontColor(Ink.secondary).fontSize(14)
-          }
-        }.width('100%').constraintSize({ minHeight: 19 })
-        if (row.note) {
-          Text(row.note).fontSize(14).fontColor(row.note.startsWith('上次') || row.note.startsWith('已过') ?
-            Ink.gold : Ink.secondary).lineHeight(21).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+        if (row.context || row.note) {
+          Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center }) {
+            if (row.context) {
+              Text(row.context).fontSize(14).fontColor(Ink.secondary).maxLines(1).lineHeight(21)
+                .textOverflow({ overflow: TextOverflow.Ellipsis }).margin({ right: 12 })
+            }
+            if (row.note) {
+              Text(row.note).fontSize(13).fontColor(row.warning ? Ink.gold : Ink.muted).lineHeight(21).maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis })
+            }
+          }.width('100%')
         }
         Flex({ wrap: FlexWrap.Wrap, alignItems: ItemAlign.Center, justifyContent: FlexAlign.SpaceBetween }) {
-          Row({ space: 6 }) {
-            SymbolGlyph(row.status === '已完成' ? $r('sys.symbol.checkmark_circle') : $r('sys.symbol.clock'))
-              .fontSize(14).fontColor([this.board === Board.Pending ? Ink.brand :
-                row.status === '已完成' ? Ink.green : Ink.muted])
-            Text(row.status).fontWeight(FontWeight.Medium).fontColor(this.board === Board.Pending ? Ink.brand :
-              row.status === '已完成' ? Ink.green : Ink.secondary).fontSize(14)
-          }.margin({ right: 10, top: 5 })
-          Text(row.time).fontColor(row.due ? Ink.gold : Ink.muted).fontSize(13).margin({ top: 5 })
-        }.width('100%').margin({ top: 3 })
+          if (row.time) {
+            Row({ space: 5 }) {
+              if (row.due) {
+                SymbolGlyph($r('sys.symbol.clock')).fontSize(14).fontColor([Ink.gold])
+              }
+              Text(row.time).fontColor(row.due ? Ink.gold : Ink.muted).fontSize(13).flexShrink(1)
+            }.margin({ right: 6 })
+          }
+          if (row.action) {
+            Row({ space: 3 }) {
+              Text(row.status).fontWeight(FontWeight.Medium).fontColor(Ink.brand).fontSize(14)
+              SymbolGlyph($r('sys.symbol.chevron_right')).fontSize(12).fontColor([Ink.brand])
+            }.padding({ top: 7, bottom: 7, left: 13, right: 9 }).backgroundColor(Ink.soft).borderRadius(21)
+          } else {
+            Text(row.status).fontSize(14).fontWeight(FontWeight.Medium).fontColor(row.status === '已完成' ?
+              Ink.green : row.due ? Ink.brand : Ink.secondary).lineHeight(24)
+          }
+        }.width('100%').margin({ top: 2 })
       }
-    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 15, bottom: 16, left: 17, right: 17 })
+    }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 14, bottom: 12, left: 15, right: 15 })
       .backgroundColor(this.app.split && this.app.selection?.id === row.id &&
         this.app.selection?.applicationId === row.applicationId ? Ink.soft : Ink.paper)
-      .onClick(() => this.read(row))
+      .borderRadius(15).onClick(() => this.read(row))
   }
 
   @Builder
@@ -279,7 +294,7 @@ export struct TaskBoard {
         action: () => this.emptyAction() }).layoutWeight(1)
     } else {
       Refresh({ refreshing: $$this.rows.refreshing }) {
-        List() {
+        List({ space: 10 }) {
           ForEach(this.rows.items, (item: TaskRecord) => {
             ListItem() {
               this.record(item)
@@ -289,7 +304,8 @@ export struct TaskBoard {
             Tail({ busy: this.rows.busy, more: this.rows.items.length < this.rows.total,
               error: this.rows.error, next: () => this.load(false) })
           }
-        }.divider({ color: Ink.line, strokeWidth: 0.6, startMargin: 17, endMargin: 17 })
+        }.padding({ left: 11, right: 11 }).contentStartOffset(10).scrollBar(BarState.Off)
+          .backgroundColor(Ink.faint)
           .onReachEnd(() => this.load(false)).width('100%').height('100%')
       }.layoutWeight(1).onRefreshing(() => {
         this.refresh()
@@ -300,14 +316,19 @@ export struct TaskBoard {
 
   build() {
     Column() {
-      Header({ title: this.drafts ? '草稿箱' : '我的任务', app: this.drafts || this.initial !== undefined ? this.app : undefined,
-        label: '发任务',
-        icon: $r('sys.symbol.square_and_pencil'), action: () => this.app.verified(() => this.app.open(Page.TaskEdit)) })
+      if (this.drafts || this.initial !== undefined) {
+        Header({ title: this.drafts ? '草稿箱' : '我的任务', app: this.app, label: '发任务',
+          action: () => this.app.verified(() => this.app.open(Page.TaskEdit)) })
+      } else {
+        Row() {
+          Text('我的任务').fontSize(23).fontWeight(FontWeight.Bold).fontColor(Ink.text).layoutWeight(1)
+          PublishButton({ label: '发任务', action: () => this.app.verified(() => this.app.open(Page.TaskEdit)) })
+        }.padding({ left: 18, right: 16 }).height(54).width('100%')
+      }
       if (!this.drafts) {
-        Sections({ labels: ['待我处理' + (this.app.tasks ? ' ' + this.app.tasks : ''), '我发布的', '我参与的', '草稿箱'],
+        Sections({ labels: ['待我处理', '我发布的', '我参与的', '草稿箱'], counts: [this.app.tasks],
           selected: this.board === Board.Applications ? Board.Accepted : this.board,
-          change: (i: number) => this.switchTo(i) })
-        Divider().color(Ink.line)
+          change: (i: number) => this.switchTo(i) }).padding({ left: 4, right: 7 })
       }
       if (this.board === Board.Drafts && !this.app.profile?.verified) {
         Notice({ title: '校园实名后可保存草稿', icon: $r('sys.symbol.checkmark_shield'), label: '去实名',

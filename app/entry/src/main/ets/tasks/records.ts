@@ -2,7 +2,7 @@ import type { Services } from '../business/session'
 import type {
   MyTaskApplicationView, TaskDraftView, TaskListItemView, TaskOverviewItem, TasksApi
 } from '../business/api'
-import { category, moment, relative, reward, taskState, timestamp } from '../business/format'
+import { category, moment, relative, taskState, timestamp } from '../business/format'
 
 export enum Board { Pending, Published, Accepted, Drafts, Applications }
 
@@ -11,10 +11,13 @@ export interface TaskRecord {
   title: string
   status: string
   context: string
-  reward: string
+  rewardType?: string
+  rewardAmount?: number
   time: string
   note?: string
+  warning?: boolean
   due?: boolean
+  action?: TaskOverviewItem['nextAction']
   proofId?: number
   applicationId?: number
   version?: number
@@ -72,8 +75,9 @@ export function todo(item: TaskOverviewItem, now = Date.now()): TaskRecord {
     title: item.title ?? '',
     status: action ? pending[action] : taskState(item.taskStatus),
     context: action === 'SELECT_PROVIDER' ? (item.candidateCount ?? 0) + ' 人待选' : peer,
-    reward: reward(item.rewardType, item.rewardAmount),
-    time, note, due: true, proofId: item.proofId
+    rewardType: item.rewardType, rewardAmount: item.rewardAmount,
+    time, note, action, due: true, proofId: item.proofId,
+    warning: action === 'RESUBMIT' || (!!overdue && (action === 'SUBMIT' || action === 'RESPOND'))
   }
 }
 
@@ -89,8 +93,8 @@ function task(item: TaskListItemView, provider: boolean): TaskRecord {
     title: item.title ?? '',
     status: expired ? '招募已截止' : taskState(item.status),
     context: item.candidateCount && item.status === 'OPEN' ? item.candidateCount + ' 人待选' : who,
-    note: item.rejectionReason,
-    reward: reward(item.rewardType, item.rewardAmount),
+    note: item.rejectionReason, warning: !!item.rejectionReason,
+    rewardType: item.rewardType, rewardAmount: item.rewardAmount,
     time, due: item.status === 'IN_PROGRESS' || (item.status === 'OPEN' && !expired)
   }
 }
@@ -119,7 +123,6 @@ function draft(item: TaskDraftView): TaskRecord {
     status: '草稿',
     context: [category(item.category) || '未选品类', item.campus].filter(Boolean).join('  '),
     note: item.description,
-    reward: '',
     time: relative(item.updatedAt) + ' 编辑',
     version: item.draftVersion
   }
@@ -133,7 +136,7 @@ function application(item: MyTaskApplicationView): TaskRecord {
     title: item.task?.title || '任务已不可见',
     status: record?.status ? applications[record.status] : '',
     context: record?.message ?? '',
-    reward: reward(item.task?.rewardType, item.task?.rewardAmount),
+    rewardType: item.task?.rewardType, rewardAmount: item.task?.rewardAmount,
     time: relative(record?.createdAt) + ' 申请',
     unavailable: !item.task?.id
   }

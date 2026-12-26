@@ -1,5 +1,5 @@
 import { TaskDetailView } from '../business/api'
-import { clock, moment, place } from '../business/format'
+import { moment, place } from '../business/format'
 import { Ink } from '../ui/Common'
 
 @ComponentV2
@@ -28,34 +28,29 @@ export struct Standard {
 @ComponentV2
 export struct Agreement {
   @Require @Param task: TaskDetailView
-  @Param deadline: boolean = true
-  @Param history: boolean = false
-
   @Builder
-  detail(icon: Resource, label: string, value: string) {
-    Column({ space: 5 }) {
-      Row({ space: 5 }) {
-        SymbolGlyph(icon).fontSize(14).fontColor([Ink.muted])
-        Text(label).fontSize(13).fontColor(Ink.muted).fontWeight(FontWeight.Medium)
-      }
-      Text(value).fontSize(15).fontWeight(FontWeight.Medium).lineHeight(23).fontColor(Ink.text)
-        .copyOption(CopyOptions.LocalDevice)
-    }.alignItems(HorizontalAlign.Start)
+  stopPoint(label: string, location: string, color: string) {
+    Row({ space: 10 }) {
+      Text(label).width(21).height(21).textAlign(TextAlign.Center).fontSize(12).fontWeight(FontWeight.Bold)
+        .fontColor(Ink.paper).backgroundColor(color).borderRadius(11).maxFontScale(1.2).margin({ top: 1 })
+      Text(location).fontSize(15).lineHeight(23).fontColor(Ink.text).layoutWeight(1).copyOption(CopyOptions.LocalDevice)
+    }.alignItems(VerticalAlign.Top).width('100%')
   }
 
   build() {
     Column({ space: 17 }) {
-      Row({ space: 12 }) {
-        Column() {
-          if (place(this.task)) {
-            this.detail($r('sys.symbol.mappin_and_rectangle'), this.task.deliveryLocation ? '路线' : '地点', place(this.task))
-          }
-        }.alignItems(HorizontalAlign.Start).layoutWeight(1)
-        if (this.deadline && this.task.deliveryDeadline) {
-          this.detail($r('sys.symbol.clock'), '交付截止',
-            this.history ? clock(this.task.deliveryDeadline) : moment(this.task.deliveryDeadline) + ' 前')
-        }
-      }.width('100%').alignItems(VerticalAlign.Top)
+      if (this.task.category === 'ERRAND' && this.task.deliveryLocation) {
+        Column({ space: 9 }) {
+          this.stopPoint('取', [this.task.campus, this.task.location].filter(Boolean).join(' · '), Ink.green)
+          this.stopPoint('送', this.task.deliveryLocation, Ink.brand)
+        }.width('100%')
+      } else if (place(this.task)) {
+        Row({ space: 8 }) {
+          SymbolGlyph($r('sys.symbol.mappin_and_rectangle')).fontSize(17).fontColor([Ink.brand]).accessibilityText('地点')
+          Text(place(this.task)).fontSize(15).lineHeight(23).fontColor(Ink.text).layoutWeight(1)
+            .copyOption(CopyOptions.LocalDevice)
+        }.width('100%')
+      }
       Text(this.task.description).fontSize(16).lineHeight(27).fontColor(Ink.text).copyOption(CopyOptions.LocalDevice)
       if (this.task.routeHint && (this.task.myRole === 'REQUESTER' ||
         (this.task.myRole === 'PROVIDER' && this.task.providerId && this.task.status !== 'CANCELLED'))) {

@@ -2,10 +2,11 @@ import { ContentItemView } from '../business/api'
 import { Follow } from '../account/Follow'
 import { canInteract, postStatus } from '../community/posts'
 import { Campus, Page } from '../business/Campus'
-import { category, mode, place, relative, remaining, reward, taskState } from '../business/format'
+import { category, mode, place, relative, remaining, taskState } from '../business/format'
 import { Avatar, Ink, Photos } from '../ui/Common'
 import { highlight, Match } from './query'
 import { PrivatePhoto } from '../ui/Attachments'
+import { TaskReward } from '../tasks/TaskHeading'
 import { PostActions } from '../community/PostActions'
 
 @ComponentV2
@@ -135,9 +136,7 @@ export struct FeedCard {
         }.fontSize(17).fontColor(Ink.text).lineHeight(25).fontWeight(FontWeight.Bold)
           .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
         if (this.item.itemType === 'TASK') {
-          Text(reward(this.item.rewardType, this.item.rewardAmount)).fontWeight(FontWeight.Bold)
-            .fontSize(this.item.rewardType === 'ONLINE' ? 19 : 15).maxFontScale(1.3)
-            .fontColor(this.item.rewardType === 'ONLINE' ? Ink.brand : this.item.rewardType === 'FREE' ? Ink.green : Ink.gold)
+          TaskReward({ kind: this.item.rewardType, amount: this.item.rewardAmount })
         }
         if (this.hideAuthor && this.item.itemType === 'POST') {
           Text(relative(this.item.createdAt)).fontColor(Ink.muted).fontSize(12)
