@@ -145,7 +145,7 @@ export struct Points {
           }, (entry: LedgerEntry) => this.rows.revision + ':' + entry.id)
           ListItem() {
             if (!this.rows.items.length && !this.rows.busy && !this.rows.error) {
-              Notice({ title: this.frozen ? '暂无冻结积分' : '暂无积分流水', icon: $r('sys.symbol.list_square') })
+              Notice({ title: this.frozen ? '暂无冻结积分' : '暂无积分流水', illustration: $r('app.media.notebook') })
             } else {
               Tail({ busy: this.rows.busy, more: this.rows.items.length < this.rows.total, error: this.rows.error,
                 next: () => this.load(!this.rows.items.length) })

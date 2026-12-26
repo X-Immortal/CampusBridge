@@ -230,7 +230,8 @@ struct Conversations {
             .divider({ color: Ink.line, strokeWidth: 0.5, startMargin: 77, endMargin: 17 }).onReachEnd(() => this.load(false))
         }.layoutWeight(1).onRefreshing(() => this.load(true, true))
       } else {
-        Notice({ title: this.entries.error || '还没有私信', busy: this.entries.busy, icon: $r('sys.symbol.message'),
+        Notice({ title: this.entries.error || '还没有私信', busy: this.entries.busy,
+          illustration: this.entries.error ? undefined : $r('app.media.letter'),
           label: this.entries.error ? '重试' : '刷新', action: () => this.load(true) }).layoutWeight(1)
       }
     }.height('100%').width('100%')

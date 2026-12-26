@@ -195,6 +195,27 @@ struct Index {
     }.width('100%').height(56).justifyContent(FlexAlign.Center)
   }
 
+  @Builder
+  signInPrompt(tasks: boolean) {
+    Column() {
+      Header({ title: tasks ? '任务' : '消息' })
+      Scroll() {
+        Column() {
+          Notice({ illustration: tasks ? $r('app.media.paper_boat') : $r('app.media.letter'),
+            title: tasks ? '我的任务' : '私信与通知',
+            body: tasks ? '查看待办、发过的任务和接单记录。' : '和同学私聊，接收任务和互动通知。',
+            label: tasks ? '登录查看我的任务' : '登录查看消息', action: () => this.app.open(Page.Auth) })
+          if (tasks) {
+            Text('先去找任务').height(42).fontColor(Ink.brand).fontSize(15).onClick(() => {
+              this.app.findTasks++
+              this.app.tab = 0
+            })
+          }
+        }.width('100%').constraintSize({ maxWidth: 420 }).padding({ bottom: 75 })
+      }.layoutWeight(1).width('100%')
+    }.height('100%').width('100%')
+  }
+
   build() {
     Navigation(this.app.paths) {
       if (!apiOrigin) {
@@ -215,11 +236,7 @@ struct Index {
               if (this.app.userId) {
                 TaskBoard({ app: this.app })
               } else {
-                Column() {
-                  Header({ title: '任务' })
-                  Notice({ title: '我的任务', icon: icons[1], body: '查看待办、发布和参与记录。',
-                    label: '登录查看我的任务', action: () => this.app.open(Page.Auth) }).layoutWeight(1)
-                }.height('100%')
+                this.signInPrompt(true)
               }
             }.tabBar(this.nav(1))
             TabContent() {
@@ -229,11 +246,7 @@ struct Index {
               if (this.app.userId) {
                 Inbox({ app: this.app })
               } else {
-                Column() {
-                  Header({ title: '消息' })
-                  Notice({ title: '私信与通知', icon: icons[3], body: '与同学沟通任务细节，及时查看任务进展和社区互动。',
-                    label: '登录查看消息', action: () => this.app.open(Page.Auth) }).layoutWeight(1)
-                }.height('100%')
+                this.signInPrompt(false)
               }
             }.tabBar(this.nav(3))
             TabContent() {

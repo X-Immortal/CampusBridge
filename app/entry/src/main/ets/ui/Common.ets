@@ -143,6 +143,7 @@ export struct Notice {
   @Param body: string = ''
   @Param label: string = ''
   @Param icon: Resource = $r('sys.symbol.magnifyingglass')
+  @Param illustration: Resource | undefined = undefined
   @Param busy: boolean = false
   @Event action: () => void = () => {}
 
@@ -151,21 +152,26 @@ export struct Notice {
       if (this.busy) {
         LoadingProgress().color(Ink.brand).width(36).height(36)
       } else {
-        Stack() {
-          SymbolGlyph(this.icon).fontColor([Ink.brand]).fontSize(34)
-        }.width(74).height(74).backgroundColor(Ink.soft).borderRadius(37)
+        if (this.illustration) {
+          Image(this.illustration).width(186).aspectRatio(212 / 118).objectFit(ImageFit.Contain).accessibilityLevel('no')
+        } else {
+          Stack() {
+            SymbolGlyph(this.icon).fontColor([Ink.brand]).fontSize(34)
+          }.width(74).height(74).backgroundColor(Ink.soft).borderRadius(37)
+        }
         Text(this.title).fontSize(20).fontWeight(FontWeight.Bold).fontColor(Ink.text)
-          .textAlign(TextAlign.Center).margin({ top: 22 })
+          .textAlign(TextAlign.Center).margin({ top: this.illustration ? 13 : 22 })
         if (this.body) {
           Text(this.body).fontSize(15).lineHeight(24).fontColor(Ink.muted)
-            .textAlign(TextAlign.Center).margin({ top: 10 })
+            .lineBreakStrategy(LineBreakStrategy.BALANCED).textAlign(TextAlign.Center).margin({ top: 10 })
         }
         if (this.label) {
           Button(this.label).fontSize(16).backgroundColor(Ink.brand).fontColor(Ink.paper)
             .padding({ left: 28, right: 28 }).height(46).margin({ top: 28 }).onClick(this.action)
         }
       }
-    }.padding({ left: 38, right: 38, top: 48, bottom: 60 }).width('100%').justifyContent(FlexAlign.Center)
+    }.padding({ left: 32, right: 32, top: this.illustration ? 20 : 48, bottom: this.illustration ? 16 : 60 })
+      .width('100%').justifyContent(FlexAlign.Center)
   }
 }
 

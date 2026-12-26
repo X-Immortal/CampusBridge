@@ -388,7 +388,9 @@ export struct Profile {
                     error: this.pane.rows.error, next: () => this.load(false) })
                 } else {
                   Notice({ title: this.pane.rows.error || this.emptyText(), busy: this.pane.rows.busy,
-                    label: this.pane.rows.error ? '重试' : '', action: () => this.load(true) }).height(240)
+                    illustration: this.pane.rows.error ? undefined : this.tab === ProfileTab.Comments ? $r('app.media.letter') :
+                      this.tab === ProfileTab.Tasks ? $r('app.media.paper_boat') : $r('app.media.notebook'),
+                    label: this.pane.rows.error ? '重试' : '', action: () => this.load(true) }).constraintSize({ minHeight: 218 })
                 }
               }
             }.divider({ color: Ink.line, strokeWidth: 0.6, startMargin: 16, endMargin: 16 })

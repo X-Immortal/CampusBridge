@@ -290,7 +290,7 @@ export struct TaskBoard {
     } else if (!this.rows.items.length) {
       Notice({ title: this.rows.error || (this.term || this.stateIndex ? '没有符合条件的记录' : empty[this.board]),
         busy: this.rows.busy || (this.board === Board.Pending && this.recent.busy),
-        icon: $r('sys.symbol.doc_text'), label: this.emptyLabel(),
+        illustration: this.rows.error ? undefined : $r('app.media.paper_boat'), label: this.emptyLabel(),
         action: () => this.emptyAction() }).layoutWeight(1)
     } else {
       Refresh({ refreshing: $$this.rows.refreshing }) {
@@ -331,7 +331,7 @@ export struct TaskBoard {
           change: (i: number) => this.switchTo(i) }).padding({ left: 4, right: 7 })
       }
       if (this.board === Board.Drafts && !this.app.profile?.verified) {
-        Notice({ title: '校园实名后可保存草稿', icon: $r('sys.symbol.checkmark_shield'), label: '去实名',
+        Notice({ title: '校园实名后可保存草稿', illustration: $r('app.media.campus_pass'), label: '去实名',
           action: () => this.app.open(Page.Verification) })
       } else {
         if (this.board !== Board.Pending) {
