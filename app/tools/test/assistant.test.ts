@@ -28,6 +28,7 @@ test('原生页发起会话只发送业务引用，历史游标原样传给分�
   await api.threads(3)
   const cursor = '2026-12-23T00:01:23+00:00|message:1'
   await api.thread('th/3', cursor)
+  await api.threads(1, 40)
   assert.deepEqual(requests[0], { method: 'POST', url: '/api/agent/v1/threads',
     data: { taskId: 9, title: '归还图书', termsVersion: 2, proofId: 4 } })
   assert.deepEqual(requests[1].data, { draftId: 3, draftVersion: 7 })
@@ -35,6 +36,7 @@ test('原生页发起会话只发送业务引用，历史游标原样传给分�
   assert.deepEqual(requests[3].params, { page: 3, size: 20 })
   assert.deepEqual(requests[4], { method: 'GET', url: '/api/agent/v1/threads/th%2F3',
     params: { before: cursor, limit: 30 } })
+  assert.deepEqual(requests[5].params, { page: 1, size: 40 })
 })
 
 test('停止仅取消当前轮次，删除会话与删除单条记忆使用各自的资源路径', async () => {

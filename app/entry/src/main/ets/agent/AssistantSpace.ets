@@ -1,11 +1,18 @@
 import { common } from '@kit.AbilityKit'
 import { Campus } from '../business/Campus'
-import { assistantIssue, ChatModel } from '../ui/ChatModel'
-import { ThreadSource } from './assistantApi'
+import { ChatModel } from '../ui/ChatModel'
+import { Result, Rows } from '../ui/Rows'
+import { ThreadSource, ThreadSummary } from './assistantApi'
+
+function historyRows(): Rows<ThreadSummary> {
+  return new Rows<ThreadSummary>(20, (item: ThreadSummary) => item.threadId)
+}
 
 @ObservedV2
 export class AssistantSpace {
   @Trace current?: ChatModel
+  @Trace history: Rows<ThreadSummary> = historyRows()
+  @Trace historyVersion: number = 0
   @Trace starting: boolean = false
   @Trace keyboard: boolean = false
   @Trace notice: string = ''
@@ -29,6 +36,7 @@ export class AssistantSpace {
     this.notice = ''
     this.current?.close()
     this.current = undefined
+    this.history = historyRows()
     this.running.forEach((chat: ChatModel) => chat.close())
     this.running.clear()
     this.scoped.forEach((chat: ChatModel) => chat.close())
@@ -37,22 +45,30 @@ export class AssistantSpace {
     this.drafts.clear()
   }
 
+  async loadHistory(reset: boolean): Promise<void> {
+    const app = this.app
+    if (!app?.userId) return
+    await this.history.load(async (page: number, size: number): Promise<Result<ThreadSummary>> => {
+      const data = await app.api.assistant.threads(page, size)
+      return { items: data.items, total: (page - 1) * data.size + data.items.length + (data.hasMore ? 1 : 0) }
+    }, reset, true)
+    if (!this.history.error) this.notice = ''
+  }
+
   async start(): Promise<void> {
     const app = this.app
     if (!app?.userId || this.starting) return
     const generation = ++this.generation
     this.starting = true
     this.notice = ''
-    try {
-      const result = await app.api.assistant.threads()
-      if (generation === this.generation) this.select(result.items[0]?.threadId ?? '')
-    } catch (error) {
-      if (generation === this.generation) {
-        if (!this.current) this.select('')
-        this.notice = assistantIssue(error as Error)
-      }
-    } finally {
-      if (generation === this.generation) this.starting = false
+    await this.loadHistory(true)
+    if (generation !== this.generation) return
+    this.starting = false
+    if (!this.history.error) {
+      if (!this.current?.draft && !this.current?.busy) this.select(this.history.items[0]?.threadId ?? '')
+    } else {
+      if (!this.current) this.select('')
+      this.notice = '校园助手暂时不可用，请稍后重试'
     }
   }
 
@@ -63,6 +79,7 @@ export class AssistantSpace {
       if (source) this.scoped.add(chat)
       chat.draft = this.drafts.get(id) ?? ''
       chat.finished = (model: ChatModel): void => {
+        if (model.threadId) this.historyVersion++
         if (model.threadId && !model.visible) this.unread.add(model.threadId)
         if (this.running.delete(model)) this.release(model)
       }

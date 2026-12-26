@@ -3,7 +3,7 @@ import { Campus, Page } from '../business/Campus'
 import { relative } from '../business/format'
 import { assistantIssue } from '../ui/ChatModel'
 import { confirmAction, IconButton, Ink, MenuRow, Notice, toast } from '../ui/Common'
-import { Result, Rows, Tail } from '../ui/Rows'
+import { Rows, Tail } from '../ui/Rows'
 import { AssistantSpace } from './AssistantSpace'
 import { ThreadSummary } from './assistantApi'
 
@@ -11,19 +11,27 @@ import { ThreadSummary } from './assistantApi'
 export struct ChatHistory {
   @Require @Param app: Campus
   @Require @Param space: AssistantSpace
-  @Event dismiss: (then: () => void) => void = () => {}
-  @Local rows: Rows<ThreadSummary> = new Rows<ThreadSummary>(20, (item: ThreadSummary) => item.threadId)
+  @Event dismiss: (then: () => void) => void = (then: () => void) => then()
   @Local deleting: string = ''
 
-  aboutToAppear(): void {
-    this.load(true)
+  private get rows(): Rows<ThreadSummary> {
+    return this.space.history
   }
 
-  private load(reset: boolean): void {
-    this.rows.load(async (page: number): Promise<Result<ThreadSummary>> => {
-      const data = await this.app.api.assistant.threads(page)
-      return { items: data.items, total: (page - 1) * data.size + data.items.length + (data.hasMore ? 1 : 0) }
-    }, reset)
+  aboutToAppear(): void {
+    this.refresh()
+  }
+
+  @Monitor('app.tab', 'app.foreground', 'space.historyVersion')
+  refresh(): void {
+    if (this.app.tab === 2 && this.app.foreground && this.space.current && !this.space.starting) {
+      this.space.loadHistory(true)
+    }
+  }
+
+  @Monitor('space.current.threadId')
+  created(): void {
+    if (this.space.current?.busy) this.refresh()
   }
 
   private async remove(item: ThreadSummary): Promise<void> {
@@ -39,7 +47,7 @@ export struct ChatHistory {
     try {
       await this.app.api.assistant.archive(id)
       this.space.deleted(id)
-      this.load(true)
+      this.space.loadHistory(true)
     } catch (error) {
       toast(this.getUIContext(), assistantIssue(error as Error))
     } finally {
@@ -55,7 +63,7 @@ export struct ChatHistory {
         Notice({ title: this.rows.error ? '无法读取历史会话' : '还没有对话', busy: this.rows.busy,
           icon: $r('sys.symbol.list_bullet'), label: this.rows.error ? '重新加载' : '新建对话',
           action: () => {
-            if (this.rows.error) this.load(true)
+            if (this.rows.error) this.space.loadHistory(true)
             else {
               const space = this.space
               this.dismiss(() => space.select(''))
@@ -72,9 +80,13 @@ export struct ChatHistory {
                 Column({ space: 6 }) {
                   Text(item.title || item.lastMessagePreview || '新对话').fontSize(16).fontWeight(FontWeight.Medium)
                     .fontColor(Ink.text).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
-                  Text((item.title && item.lastMessagePreview ? item.lastMessagePreview + ' · ' : '') +
-                    relative(item.updatedAt)).fontSize(13).fontColor(Ink.muted).maxLines(1)
-                    .textOverflow({ overflow: TextOverflow.Ellipsis })
+                  Row({ space: 8 }) {
+                    if (item.title && item.lastMessagePreview) {
+                      Text(item.lastMessagePreview).fontSize(13).fontColor(Ink.muted).maxLines(1)
+                        .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+                    }
+                    Text(relative(item.updatedAt)).fontSize(12).fontColor(Ink.muted)
+                  }.width('100%')
                 }.layoutWeight(1).alignItems(HorizontalAlign.Start).padding({ top: 12, bottom: 12 })
                   .onClick(() => {
                     const space = this.space
@@ -85,13 +97,13 @@ export struct ChatHistory {
               }.width('100%').padding({ left: 12 }).borderRadius(12)
                 .backgroundColor(this.space.current?.threadId === item.threadId ? Ink.soft : Ink.paper)
             }
-          }, (item: ThreadSummary) => item.threadId)
+          }, (item: ThreadSummary) => item.threadId + ':' + item.updatedAt)
           if (this.rows.items.length < this.rows.total || this.rows.error) {
             ListItem() {
-              Tail({ busy: this.rows.busy, error: this.rows.error, more: true, next: () => this.load(false) })
+              Tail({ busy: this.rows.busy, error: this.rows.error, more: true, next: () => this.space.loadHistory(false) })
             }
           }
-        }.width('100%').layoutWeight(1).onReachEnd(() => this.load(false))
+        }.width('100%').layoutWeight(1).onReachEnd(() => this.space.loadHistory(false))
       }
       MenuRow({ title: '偏好管理', icon: $r('sys.symbol.slider_horizontal_2'), action: () => {
         const app = this.app

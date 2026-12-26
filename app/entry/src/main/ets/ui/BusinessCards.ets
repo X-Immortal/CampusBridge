@@ -248,7 +248,7 @@ function buildCard(view: CustomView) {
       })
   }.width('100%').scrollBar(BarState.Off).enableScrollInteraction(false)
     .onSizeChange((_old, next) => {
-      if (Number(next.height) === 0) (view as CardNode).remeasure()
+      if (Number(next.height) === 0) (view as CardNode).remeasure(Number(next.width))
     })
 }
 
@@ -263,14 +263,15 @@ class CardNode extends A2UIComponent {
   }
 
   measure(height: number, width: number): void {
+    if (!width || !height || (this.width === width && this.height === height)) return
     this.width = width
     this.height = height
-    this.remeasure()
+    this.reportContentHeight(height, width)
   }
 
-  // 更新绑定值时引擎会重置外层尺寸，正文未换行时不会再触发 onAreaChange。
-  remeasure(): void {
-    if (this.width && this.height) this.reportContentHeight(this.height, this.width)
+  // 引擎重置高度时，仅同宽的容器能复用测量值。折叠换行后由正文上报新的宽高。
+  remeasure(width: number): void {
+    if (this.height && Math.abs(width - this.width) < 0.5) this.reportContentHeight(this.height, this.width)
   }
 
   protected onUpdateProperties(properties: A2UIComponentProps): void {

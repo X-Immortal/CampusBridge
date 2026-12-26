@@ -302,20 +302,28 @@ export struct Assistant {
     } })
   }
 
-  build() {
+  @Monitor('app.wide')
+  resize(): void {
+    if (this.app.wide) this.history = false
+  }
+
+  @Builder
+  content() {
     Column() {
       Row({ space: 6 }) {
-        Stack({ alignContent: Alignment.TopEnd }) {
-          IconButton({ icon: $r('sys.symbol.list_bullet'), label: '历史会话',
-            action: () => this.app.signedIn(() => { this.history = true }) })
-          if (this.space.unread.size) {
-            Circle().width(7).height(7).fill(Ink.red).margin({ right: 4, top: 6 })
+        if (!this.app.wide || !this.app.userId) {
+          Stack({ alignContent: Alignment.TopEnd }) {
+            IconButton({ icon: $r('sys.symbol.list_bullet'), label: '历史会话',
+              action: () => this.app.signedIn(() => { this.history = true }) })
+            if (this.space.unread.size) {
+              Circle().width(7).height(7).fill(Ink.red).margin({ right: 4, top: 6 })
+            }
           }
         }
         Text('校园助手').fontColor(Ink.text).fontSize(20).fontWeight(FontWeight.Bold).layoutWeight(1)
         IconButton({ icon: $r('sys.symbol.square_and_pencil'), label: '新建对话',
           action: () => this.newChat() })
-      }.height(56).width('100%').padding({ left: 8, right: 8 })
+      }.height(56).width('100%').padding({ left: this.app.wide && this.app.userId ? 18 : 8, right: 8 })
       if (!this.app.userId) {
         Welcome({ choose: (q: string) => this.newChat(q) }).layoutWeight(1)
         Column() {
@@ -333,7 +341,23 @@ export struct Assistant {
         }
         Dialogue({ chat: this.space.current }).layoutWeight(1)
       }
-    }.width('100%').height('100%').bindSheet($$this.history, this.sheet(), {
+    }.width('100%').height('100%').constraintSize({ maxWidth: 760 })
+  }
+
+  build() {
+    GridRow({ columns: 3, breakpoints: { value: ['700vp'], reference: BreakpointsReference.ComponentSize } }) {
+      GridCol({ span: { xs: 0, sm: this.app.userId ? 1 : 0 } }) {
+        if (this.app.wide && this.app.userId) {
+          Row() {
+            ChatHistory({ app: this.app, space: this.space }).layoutWeight(1)
+            Divider().vertical(true).height('100%').color(Ink.line)
+          }.height('100%').width('100%')
+        }
+      }.height('100%')
+      GridCol({ span: { xs: 3, sm: this.app.userId ? 2 : 3 } }) {
+        this.content()
+      }.height('100%')
+    }.width('100%').height('100%').constraintSize({ maxWidth: 1140 }).bindSheet($$this.history, this.sheet(), {
       height: SheetSize.LARGE, backgroundColor: Ink.paper, onDisappear: () => {
         const selected = this.selection
         this.selection = undefined
@@ -382,6 +406,7 @@ export struct TaskAssistant {
       Header({ app: this.app, title: '校园助手' })
       if (this.chat) {
         Dialogue({ chat: this.chat, prompts: sourcePrompts(this.route.focus) }).layoutWeight(1)
+          .constraintSize({ maxWidth: 760 })
       }
     }.width('100%').height('100%')
   }

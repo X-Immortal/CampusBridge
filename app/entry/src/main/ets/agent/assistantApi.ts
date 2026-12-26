@@ -96,8 +96,8 @@ export class AssistantApi {
     return response.data.data
   }
 
-  threads(page = 1): Promise<ArchivePage<ThreadSummary>> {
-    return this.request('GET', '/threads', undefined, { page, size: 20 })
+  threads(page = 1, size = 20): Promise<ArchivePage<ThreadSummary>> {
+    return this.request('GET', '/threads', undefined, { page, size })
   }
 
   create(source: ThreadSource = {}): Promise<ThreadSummary> {
