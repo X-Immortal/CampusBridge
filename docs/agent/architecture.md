@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.13 · **更新日期：** 2026-12-26
+**版本：** 1.14 · **更新日期：** 2026-12-26
 
 **用途：** 依据 [2.0 软件需求规格](srs.md) 与 [1.0 系统架构设计](../core/architecture.md)，定义 CampusBridge 2.0 的系统整体拓扑、三端职责边界、核心技术选型、模块分层、跨端核心契约与安全边界以及关键架构决策（ADR）。后端具体实现以 `agent-service/` 源码与 1.0 [OpenAPI 契约](../openapi.yaml) 为准。
 
@@ -83,11 +83,12 @@ flowchart TB
 
 ### 2.2 HarmonyOS 客户端选型概要
 
-完整技术选型、决策分级与 PoC 验证项见 [鸿蒙客户端总体架构与技术选型](harmonyos-client.md)：
+[鸿蒙客户端总体架构与技术选型](harmonyos-client.md)规定以下两条接入路径。[鸿蒙客户端产品设计](harmonyos-product-design.md)规定各入口、业务上下文和返回行为。
 
-- **已确定**：HarmonyOS NEXT 原生 Stage 模型、ArkUI、ArkTS/TS 混编、MVVM + State Management V2、`Navigation + NavPathStack`；共享业务组件与 Design Tokens；复用 1.0 `/api/v1/auth/token/*` 与 Asset Store Kit；`@ohos/axios` + Network Kit 处理 REST 与实时通道，AG-UI 1.0 + A2UI v0.9 + AGenUI 承载生成式 UI。
-- **推荐方案**：OpenAPI Generator（`typescript-axios`）自动生成业务 SDK 并接入 `@ohos/axios`；优先复用 `@ag-ui/client` + `@ag-ui/core`，扩展 `AbstractAgent` 建设 `HarmonyAgent`（Network Kit `requestInStream` + 增量 UTF-8 解码 + `eventsource-parser` + RxJS）；流式文本采用 FluidMarkdown；本地配置用 ArkData Preferences（RelationalStore 按需引入）。
-- **待验证**：进入全量页面开发前通过小型 PoC 验证 `@ag-ui/client` 依赖树与 Polyfill 范围、`typescript-axios` 适配 `@ohos/axios`、`FluidMarkdown` / `AGenUI` 目标 SDK 兼容性与性能，以及 TS/RxJS 到 ArkUI State Management V2 的增量桥接（见 [待决与后续演进事项](open-questions.md#12-鸿蒙客户端第三方库兼容性验证事项)）。
+- 业务页面沿用 Web 用户端的信息组织和操作规则，以 ArkUI、Stage 模型、State Management V2 和 `Navigation + NavPathStack` 实现手机与宽窗布局。客户端通过 1.0 OpenAPI 生成的 SDK 访问业务服务，使用 Network Kit 接收私信和通知。
+- 助手会话与偏好管理复用 `@ohos/axios` 和 1.0 身份。`HarmonyAgent` 扩展 `AbstractAgent`，通过 Network Kit 接收流式响应。`@ag-ui/client` 处理协议事件，FluidMarkdown、AGenUI 和原生业务组件共同展示回复。
+
+两条路径共享令牌管理、业务权限和领域组件。刷新令牌由 Asset Store Kit 保管。设备与依赖的验证要求见[客户端架构第 9.1 节](harmonyos-client.md#91-客户端兼容性与设备验证)。
 
 ## 3. Agent Service 模块划分与单向依赖
 
@@ -169,5 +170,5 @@ flowchart TB
 | **ADR-08** | 任务草稿与跨端编辑 | 1.0 草稿箱是唯一数据源，表单直连 1.0，Agent 按引用和版本操作 | 通过版本校验避免覆盖其他端的修改，排除在 Agent 维护第二份草稿、跨库合并和新增草稿代理接口 |
 | **ADR-09** | 原生端刷新与跨服务验签 | 1.0 提供 `/api/v1/auth/token/*`；Agent Service 本地验签并透传 Bearer；客户端单飞刷新 | 避免鸿蒙端手工模拟 Cookie + CSRF；本地验签零额外跳数，单飞锁防止并发刷新触发重放撤销 |
 | **ADR-10** | 鸿蒙客户端基础架构与双形态融合 | HarmonyOS NEXT 原生 Stage 模型、ArkUI、MVVM + State Management V2、`Navigation + NavPathStack`，双形态共用一端 | 依托官方体系控制复杂度，视觉与业务组件统一；排除第三方路由/状态框架、端侧本地 Agent 与旧 Demo 协议兼容约束 |
-| **ADR-11** | 鸿蒙端双通道接入路线 | 普通 REST 走 OpenAPI（`typescript-axios`）+ `@ohos/axios`；AG-UI 流优先复用 `@ag-ui/client` 并扩展 `AbstractAgent` 建设 `HarmonyAgent` | 业务契约自动化并直连 Network Kit 流式能力，避免模拟完整浏览器 Fetch/ReadableStream；第三方依赖兼容性经小型 PoC 核实 |
+| **ADR-11** | 鸿蒙端双通道接入路线 | 普通 REST 走 OpenAPI（`typescript-axios`）+ `@ohos/axios`；AG-UI 流优先复用 `@ag-ui/client` 并扩展 `AbstractAgent` 建设 `HarmonyAgent` | 从 1.0 契约生成业务 SDK，复用 AG-UI 协议层并由 Network Kit 处理流式传输 |
 | **ADR-12** | 单实例会话互斥与上下文无损压缩 | 首阶段采用进程内 `active_threads` 集合做会话互斥；上下文裁剪/摘要仅作用于模型请求视图不改写 Checkpointer 原始历史 | 避免 SSE 长连接耗尽 PG 连接池，保证持久化对话历史完整可回溯 |

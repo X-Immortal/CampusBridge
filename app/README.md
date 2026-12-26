@@ -1,33 +1,59 @@
 # CampusBridge 鸿蒙客户端
 
-Stage 工程面向 HarmonyOS 26.0.1（API 26），应用标识为 `edu.nju.campusbridge2`。入口页使用 State Management V2 和 `Navigation`。默认由本地样例提供 AG-UI 事件，展示 Markdown、任务卡和按钮操作，可离线使用，无需登录。
+在 DevEco Studio 中打开本目录。应用标识为 `edu.nju.campusbridge2`，采用 Stage 模型、ArkTS、ArkUI 和 State Management V2，目标 SDK 与兼容 SDK 均为 HarmonyOS 26.0.1（API 26），支持手机和平板。
 
-## 构建和测试
+启动后打开“发现”。游客可浏览公开内容，切换“任务、助手、消息、我的”时保留底栏。普通校园用户登录后可发布和处理任务、参与讨论、收发私信、查看通知、维护资料和积分账户。管理后台从 Web 端进入。页面组织和返回规则见[鸿蒙客户端产品设计](../docs/agent/harmonyos-product-design.md)。
 
-在 Windows 中配置 DevEco Studio 的 `DEVECO_SDK_HOME`、`JAVA_HOME`、`ohpm`、`hvigorw` 及 Node.js 24。从 `app/` 运行以下命令。
+## 准备工程
 
-```powershell
+安装 DevEco Studio 和目标 SDK，配置 `DEVECO_SDK_HOME`、`JAVA_HOME`，确认 `java`、Node.js 24、`npm`、`ohpm`、`hvigorw` 和 `hdc` 在终端可用。模拟器选用 ARM64 系统镜像，AGenUI 1.10.0 的 HAR 只包含 ARM64 原生库。
+
+以下命令均从 `app/` 执行。首次安装需要访问 npm、Maven Central 和 OHPM。先生成本地依赖，再让 DevEco Studio 同步工程。
+
+```sh
 npm ci --prefix tools
 ohpm install
 npm test --prefix tools
 hvigorw assembleHap --no-daemon
 ```
 
-首次安装需要访问 npm、Maven Central 和 OHPM。第一步运行 `tools/package.json` 的 `prepare` 脚本，生成四个本地 HAR 和业务 SDK。随后可在 DevEco Studio 打开 `app/`。未配置签名时，产物为 `entry/build/default/outputs/default/entry-default-unsigned.hap`。
+`npm ci` 自动执行 `tools/package.json` 中的 `prepare`。修改网关地址、更新 [1.0 OpenAPI](../docs/openapi.yaml) 或生成模板后，用 `npm run prepare --prefix tools` 重新生成，再执行安装、测试和构建。更新 `tools/package-lock.json` 后从 `npm ci` 开始。
 
-- `docs/openapi.yaml` 更新后，在 `app/` 运行 `npm run prepare --prefix tools`，再执行安装、测试和构建。
-- `tools/generate.mjs` 校验 OpenAPI Generator CLI 7.28.0 的 SHA-256，通过 `typescript-axios` 和 `tools/templates/api.mustache` 生成 `entry/src/main/ets/business/api.ts`。中文 Tag 和带数字后缀的操作名只在生成输入副本中规范化。兼有 JSON 与 multipart 的操作使用可选文件的 multipart 签名。上传通过 `@ohos/axios` 的 FormData 发送 JSON 部件与文件字节。
-- `tools/package-agent.mjs` 从 npm 锁文件对应的依赖生成 ESM 和类型声明，打成 OHPM 可安装的 HAR。OHPM 不接受 npm registry，直接转换整棵树会在 `@protobuf-ts/protoc` 和 `@types/uuid` 失败。使用 HAR 可让 Hvigor 在启用 `useNormalizedOHMUrl` 时解析模块。Agent 与传输层共用 RxJS 和 AG-UI Core。
-- `npm test` 在 `tools/` 中执行严格类型检查和 Node 测试。其中隔离测试从 `entry/oh_modules` 读取 JS 入口，使用注入的编解码函数和 ID 生成函数。网络、令牌存储与原生渲染由测试替身或回调边界隔离。
+## 连接服务
 
-## 对话链路
+| 需要验证的功能 | 服务和通道 |
+| --- | --- |
+| 发现、任务、社区、账号与积分 | [1.0 业务服务](../docs/core/development.md)提供 `/api/v1/` 下的 REST 接口 |
+| 私信、通知与角标更新 | 同一业务服务的 `/api/v1/ws/chat` 支持 WebSocket 升级，`/api/v1/notifications/stream` 使用 SSE |
+| 助手会话、偏好、提问与确认 | 同一网关将 `/api/agent/` 转发至 Agent 服务，保留流式响应。代理规则见[演示环境配置](../deploy/test/nginx/default.conf) |
 
-`ChatModel.open` 默认启动本地示例。联调入口接收同一 HTTPS 网关的源地址和已有的 threadId，调用方通过 `services(origin).tokens.login` 建立会话，或使用 Asset Store Kit 中的刷新令牌。访问令牌只驻留内存。REST 与 SSE 共享令牌轮换，已经收到事件的 Run 遇到认证错误时刷新凭据并报告错误，避免自动重复提交。
+调试包未指定网关时使用 `http://127.0.0.1:8080`。本机服务或网关监听 8080 时，在模拟器启动后执行以下命令。若宿主机监听其他端口，只替换 `rport` 末尾的端口号。连接多台设备时，在 `hdc` 后加 `-t <设备标识>`。
 
-`HarmonyAgent` 使用官方 AbstractAgent 处理消息拼接、中断及状态补丁。每轮提交一条新增用户消息、一个 userAction 或一条 resume。挂起提问的文本答复转成 resume。冷启动按 timeline 顺序投影消息、表单回复与 Surface，并从 pendingInterrupt 恢复中断标识。传输层通过 Network Kit 接收字节，使用 ArkTS util 增量解码和生成 UUID，无需模拟 Fetch 环境。
+```sh
+hdc list targets
+hdc rport tcp:8080 tcp:8080
+hdc fport ls
+hdc install -r entry/build/default/outputs/default/entry-default-unsigned.hap
+hdc shell aa start -a EntryAbility -b edu.nju.campusbridge2
+```
 
-`Timeline` 将 SDK 的消息变更定向投影到稳定 ID 对应的行。文本追加只修改行的 `@Trace content`。AGenUI 通过 SurfaceManager 接收 v0.9 操作，已创建的 Surface 跳过重复创建。示例允许 TaskCard、Column、Row、Text 和 Button。业务卡片通过 `AGenUI.registerComponent` 注册，动作回调只转发服务端接受的字段。
+可用 `hdc fport rm tcp:8080 tcp:8080` 移除上例的映射。设备重新连接后用 `hdc fport ls` 确认端口。只运行 1.0 服务即可独立验证传统业务。助手连接失败时保留未发出的问题，重新连接后由用户发起发送。调试包登录后可从“助手 → 历史会话 → 本地示例”查看本地事件生成的文本、卡片及按钮回调。
 
-## 设备验证
+## 指定 HTTPS 网关与发布构建
 
-优先使用 ARM64 设备。AGenUI 1.10.0 的 HAR 仅包含 ARM64 原生库，x86_64 模拟器需要匹配的原生构建。签名后验证 Network Kit 分片与取消顺序、Asset Store Kit 轮换、真实 multipart 上传、卡片绑定与点击，以及 Markdown 和 Surface 混排时的刷新范围、帧率与滚动稳定性。
+`CAMPUSBRIDGE_API_ORIGIN` 在生成阶段读取。填写 HTTPS 源地址，省略路径和末尾斜杠。下例中的域名需要换成实际网关。
+
+```sh
+CAMPUSBRIDGE_API_ORIGIN=https://campus.example.org npm run prepare --prefix tools
+ohpm install
+hvigorw assembleHap -p buildMode=release --no-daemon
+```
+
+发布包缺少地址时显示配置提示。未配置签名时产物为 `entry/build/default/outputs/default/entry-default-unsigned.hap`。真机安装前在 DevEco Studio 配置签名。切回本机联调时清除该环境变量，重新执行生成、安装和调试构建。
+
+## 工程入口与验证
+
+- [页面与导航](entry/src/main/ets/pages/Index.ets)管理五个主入口、详情栈和宽窗分栏。[业务会话](entry/src/main/ets/business/session.ts)统一处理 REST 和流式请求的凭据轮换。访问令牌驻留内存，刷新令牌按网关源地址存入 Asset Store Kit。
+- [业务 SDK 生成脚本](tools/generate.mjs)校验 OpenAPI Generator CLI 7.28.0 的 SHA-256，在输入副本中规范化中文标签与操作名，通过[模板](tools/templates/api.mustache)生成 `business/api.ts`，同时写入 `business/origin.ts`。带图表单使用 `@ohos/axios` 的 FormData 提交 JSON 部件和文件字节。
+- [依赖打包脚本](tools/package-agent.mjs)将 AG-UI Client、AG-UI Core、RxJS 和 `eventsource-parser` 打成四个本地 HAR。[HarmonyAgent](entry/src/main/ets/agent/HarmonyAgent.ts)接入 Network Kit 流式传输，[ChatModel](entry/src/main/ets/ui/ChatModel.ets)将消息、工具状态与 A2UI 操作交给 FluidMarkdown、AGenUI 和原生业务组件展示。
+- `npm test --prefix tools` 执行严格类型检查和 Node 测试，需先安装 OHPM 依赖。模拟器联调范围、设备限制和待测项见[鸿蒙客户端验证记录](../docs/reviews/harmonyos-2026-12-26.md)。
