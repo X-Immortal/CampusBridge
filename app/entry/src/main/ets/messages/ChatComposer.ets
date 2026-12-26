@@ -1,9 +1,11 @@
+import { image } from '@kit.ImageKit'
 import { KeyCode } from '@kit.InputKit'
 import { Campus, issue, Page, Route } from '../business/Campus'
 import { MessageContext, MessageView } from '../business/api'
 import { UploadFile } from '../business/multipart'
-import { choosePictures, readUploads } from '../ui/Attachments'
-import { confirmAction, IconButton, Ink, toast } from '../ui/Common'
+import { decodePhoto } from '../ui/Attachments'
+import { confirmAction, IconButton, Ink, MenuRow, SectionTitle, toast } from '../ui/Common'
+import { droppedPhoto, inputTypes, pastePhoto, pickPhoto, pictureTypes, textTypes } from './ChatImage'
 import { deliver } from './thread'
 
 @ComponentV2
@@ -17,7 +19,8 @@ export struct ChatComposer {
   @Event clearQuote: () => void = () => {}
   @Event sent: (message: MessageView) => void = () => {}
   @Local input: string = ''
-  @Local uri: string = ''
+  @Local photo: image.PixelMap | undefined = undefined
+  @Local menu: boolean = false
   @Local sending: boolean = false
   @Local selecting: boolean = false
 
@@ -45,7 +48,7 @@ export struct ChatComposer {
 
   private intercept(proceed?: () => void): boolean {
     if (this.busy || this.checking) return true
-    if (!this.uri) return false
+    if (!this.photo) return false
     this.checking = true
     confirmAction(this.getUIContext(), '离开会话？', '图片尚未发送，离开后只保留文字草稿。', '离开', '继续编辑', true)
       .then((leave: boolean) => {
@@ -89,28 +92,31 @@ export struct ChatComposer {
     this.timer = setTimeout(() => this.finishTyping(), 1800)
   }
 
-  private async attach(documents: boolean): Promise<void> {
-    if (this.uri || this.busy) return
+  private async attach(read: () => Promise<UploadFile | undefined>): Promise<void> {
+    this.menu = false
+    if (this.photo || this.busy || this.blocked) return
     this.selecting = true
     try {
-      const uris = await choosePictures(documents, 1)
-      if (!uris?.length || this.disposed) return
-      this.file = (await readUploads(uris))[0]
-      this.uri = uris[0]
+      const file = await read()
+      if (!file || this.disposed) return
+      const preview = await decodePhoto(file.bytes, 256)
+      if (this.disposed || this.blocked) return
+      this.file = file
+      this.photo = preview
     } catch (error) {
-      if (!this.disposed) toast(this.getUIContext(), (error as Error).message || '选择图片失败')
+      if (!this.disposed) toast(this.getUIContext(), error instanceof Error ? error.message : '无法读取图片，请重新选择')
     } finally {
       this.selecting = false
     }
   }
 
   private remove(): void {
-    this.uri = ''
+    this.photo = undefined
     this.file = undefined
   }
 
   private canSend(): boolean {
-    return !this.busy && !this.blocked && (!!this.uri || !!this.input.trim())
+    return !this.busy && !this.blocked && (!!this.photo || !!this.input.trim())
   }
 
   private async send(): Promise<void> {
@@ -141,6 +147,29 @@ export struct ChatComposer {
     return this.title === '' ? name + '暂时无法引用，只会发送你的消息。' : this.title || '引用' + name
   }
 
+  private preview(): void {
+    const file = this.file
+    if (file) this.app.open(Page.Images, { read: async (): Promise<ArrayBuffer> => file.bytes })
+  }
+
+  @Builder
+  sources() {
+    Column() {
+      SectionTitle({ title: '添加图片' })
+      MenuRow({ title: '相册', action: () => this.attach(() => pickPhoto(false)) })
+      Divider().color(Ink.line)
+      MenuRow({ title: '文件', action: () => this.attach(() => pickPhoto(true)) })
+      Divider().color(Ink.line).margin({ bottom: 12 })
+      PasteButton({ icon: PasteIconStyle.LINES, text: PasteDescription.PASTE, buttonType: ButtonType.Normal })
+        .width('100%').height(44).fontSize(16).fontColor(Ink.text).iconColor(Ink.text)
+        .backgroundColor(Ink.faint).borderRadius(10)
+        .onClick((_e: ClickEvent, result: PasteButtonOnClickResult) => {
+          if (result === PasteButtonOnClickResult.SUCCESS) this.attach(pastePhoto)
+          else toast(this.getUIContext(), '未能粘贴图片，请重试或从相册选择')
+        })
+    }.width('100%').padding({ left: 18, right: 18, top: 10, bottom: 22 })
+  }
+
   build() {
     Column() {
       if (this.blocked) {
@@ -154,18 +183,18 @@ export struct ChatComposer {
               .enabled(!this.busy)
           }.padding({ left: 10 }).width('100%')
         }
-        if (this.uri) {
+        if (this.photo) {
           Row() {
-            Image(this.uri).width(74).height(74).borderRadius(9).objectFit(ImageFit.Cover)
-              .onClick(() => this.app.open(Page.Images, { images: [this.uri] }))
+            Image(this.photo).width(74).height(74).borderRadius(9).objectFit(ImageFit.Contain).backgroundColor(Ink.faint)
+              .accessibilityText('预览待发送图片').onClick(() => this.preview())
             IconButton({ icon: $r('sys.symbol.xmark'), diameter: 15, label: '移除图片', tint: Ink.muted, action: () => this.remove() })
           }.enabled(!this.busy).alignItems(VerticalAlign.Top).width('100%').padding({ left: 10, top: 6, bottom: 6 })
         }
         Row({ space: 4 }) {
           Stack() {
             SymbolGlyph($r('sys.symbol.picture')).fontSize(22).fontColor([Ink.secondary])
-          }.width(42).height(44).accessibilityText('选择图片').enabled(!this.busy && !this.uri)
-            .bindMenu([{ value: '相册', action: () => this.attach(false) }, { value: '文件', action: () => this.attach(true) }])
+          }.width(42).height(44).accessibilityText('选择图片').enabled(!this.busy && !this.photo)
+            .onClick(() => { this.menu = true })
           TextArea({ text: this.input, placeholder: '发消息…' }).layoutWeight(1).maxLength(2000).maxLines(5)
             .fontSize(16).fontColor(Ink.text).backgroundColor(Ink.paper).borderRadius(8)
             .padding({ top: 10, bottom: 10, left: 4, right: 4 })
@@ -173,6 +202,8 @@ export struct ChatComposer {
               this.previewing = !!preview?.value
               this.type(v)
             }).onBlur(() => this.finishTyping())
+            .allowDrop(this.busy || this.photo ? textTypes : inputTypes)
+            .onDrop((event: DragEvent) => this.attach(() => droppedPhoto(event)))
             .onKeyPreIme((event: KeyEvent): boolean => {
               if (event.type !== KeyType.Down || event.keyCode !== KeyCode.KEYCODE_ENTER ||
                 this.previewing || event.getModifierKeyState?.(['Shift'])) return false
@@ -185,5 +216,8 @@ export struct ChatComposer {
       }
     }.width('100%').alignItems(HorizontalAlign.Start).backgroundColor(Ink.paper)
       .padding({ top: 5, bottom: 7, left: 6, right: 14 })
+      .bindSheet($$this.menu, this.sources(), { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper })
+      .allowDrop(this.blocked || this.busy || this.photo ? [] : pictureTypes)
+      .onDrop((event: DragEvent) => this.attach(() => droppedPhoto(event)))
   }
 }
