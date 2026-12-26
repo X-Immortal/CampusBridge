@@ -49,7 +49,25 @@ export struct IconButton {
 }
 
 @ComponentV2
+export struct HelpTip {
+  @Require @Param message: string
+  @Local visible: boolean = false
+
+  build() {
+    Button({ type: ButtonType.Circle }) {
+      SymbolGlyph($r('sys.symbol.questionmark_circle')).fontSize(18).fontColor([Ink.muted])
+    }.height(36).width(36).backgroundColor(Color.Transparent)
+      .accessibilityText('查看说明').onClick(() => { this.visible = !this.visible })
+      .bindPopup(this.visible, {
+        message: this.message, placement: Placement.Bottom,
+        onStateChange: (state: PopupStateChangeParam) => { this.visible = state.isVisible }
+      })
+  }
+}
+
+@ComponentV2
 export struct Header {
+  @Param help: string = ''
   @Require @Param title: string
   @Param app: Campus | undefined = undefined
   @Param label: string = ''
@@ -64,8 +82,13 @@ export struct Header {
         IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回',
           action: this.back })
       }
-      Text(this.title).fontColor(Ink.text).fontSize(this.app ? 18 : 23).fontWeight(FontWeight.Bold)
-        .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+      Row() {
+        Text(this.title).fontColor(Ink.text).fontSize(this.app ? 18 : 23).fontWeight(FontWeight.Bold)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+        if (this.help) {
+          HelpTip({ message: this.help })
+        }
+      }.layoutWeight(1)
       if (this.icon) {
         IconButton({ icon: this.icon, label: this.label, action: this.action }).enabled(!this.busy)
       } else if (this.label) {

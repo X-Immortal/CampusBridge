@@ -3,7 +3,7 @@ import type { DiscoveryApi } from '../../entry/src/main/ets/business/api'
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { emailError, nicknameError, passwordError } from '../../entry/src/main/ets/account/validation'
-import { clock, place, relative, remaining, reward, timestamp } from '../../entry/src/main/ets/business/format'
+import { clock, codePointCount, place, relative, remaining, reward, timestamp } from '../../entry/src/main/ets/business/format'
 
 test('注册和重置密码校验与 Web 一致，昵称按 Unicode 码点计数', () => {
   assert.equal(emailError('sample@example.invalid'), '')
@@ -13,6 +13,7 @@ test('注册和重置密码校验与 Web 一致，昵称按 Unicode 码点计数
   assert.ok(passwordError('12345678', '12345678'))
   assert.ok(passwordError('Welcome1', 'Welcome2'))
   assert.equal(passwordError('Welcome1!', 'Welcome1!'), '')
+  assert.equal(codePointCount('读书🌱𠮷'), 4)
   assert.equal(nicknameError('🌱'.repeat(20)), '')
   assert.ok(nicknameError('🌱'.repeat(21)))
   assert.ok(nicknameError(' 同学'))

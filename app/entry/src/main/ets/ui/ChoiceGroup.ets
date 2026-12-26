@@ -1,7 +1,9 @@
-import { Chip, Ink } from './Common'
+import { Chip } from './Common'
+import { FieldLabel } from './Fields'
 
 @ComponentV2
 export struct ChoiceGroup {
+  @Param mandatory: boolean = false
   @Require @Param title: string
   @Require @Param options: string[]
   @Param selected: number = -1
@@ -11,7 +13,7 @@ export struct ChoiceGroup {
   build() {
     Column({ space: 9 }) {
       if (this.title) {
-        Text(this.title).fontSize(15).fontWeight(FontWeight.Medium).fontColor(Ink.text)
+        FieldLabel({ label: this.title, mandatory: this.mandatory })
       }
       Flex({ wrap: FlexWrap.Wrap }) {
         ForEach(this.options, (name: string, i: number) => {

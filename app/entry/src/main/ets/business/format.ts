@@ -10,6 +10,15 @@ const taskStates: Record<string, string> = {
   CANCELLED: '已取消', PENDING_CONFIRMATION: '待验收', DISPUTED: '平台处理中', REJECTED: '审核驳回'
 }
 
+export function codePointCount(value: string): number {
+  let count = 0
+  for (let i = 0; i < value.length; i++) {
+    if (value.codePointAt(i)! > 0xFFFF) i++
+    count++
+  }
+  return count
+}
+
 export function taskState(value = ''): string {
   return taskStates[value] ?? ''
 }

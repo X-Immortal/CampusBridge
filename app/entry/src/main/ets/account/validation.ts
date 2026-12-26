@@ -1,3 +1,5 @@
+import { codePointCount } from '../business/format'
+
 export const passwordHint = '8～32 位，含英文和数字，可用半角符号'
 
 export function emailError(email: string): string {
@@ -11,6 +13,6 @@ export function passwordError(password: string, again: string): string {
 }
 
 export function nicknameError(name: string): string {
-  return [...name].length > 20 || name.trim() !== name || /\p{Cc}/u.test(name)
+  return codePointCount(name) > 20 || name.trim() !== name || /\p{Cc}/u.test(name)
     ? '昵称最多 20 字，首尾不能有空白' : ''
 }

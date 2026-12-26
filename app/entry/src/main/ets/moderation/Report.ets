@@ -67,7 +67,7 @@ export struct Report {
           ChoiceGroup({ title: '举报原因', options: reasons, selected: this.choice,
             choose: (i: number) => { this.choice = i; this.error = '' } })
           if (this.choice === reasons.length - 1) {
-            Field({ label: '其他原因', value: this.other, limit: 100, update: (v: string) => { this.other = v } })
+            Field({ label: '其他原因', count: true, value: this.other, limit: 100, update: (v: string) => { this.other = v } })
           }
           Field({ label: '具体情况', value: this.description, limit: 1000, lines: 9, multiline: true,
             update: (v: string) => { this.description = v } })

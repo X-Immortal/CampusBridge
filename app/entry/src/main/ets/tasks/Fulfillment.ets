@@ -1,10 +1,12 @@
 import { Campus, Page } from '../business/Campus'
 import { TaskDetailView } from '../business/api'
-import { Action, Ink, MenuRow, SectionTitle } from '../ui/Common'
+import { Action, HelpTip, Ink, MenuRow, SectionTitle } from '../ui/Common'
 import { Attachments, readUploads } from '../ui/Attachments'
-import { DateField, Field } from '../ui/Fields'
+import { DateField, Field, FieldLabel } from '../ui/Fields'
 import { TaskModel } from './TaskModel'
 import { checkResponse, execute, Operation, operations, primary, reasonLimit, ResponseFields, warning, withFiles } from './workflow'
+
+const ratings = ['很不满意', '不满意', '一般', '满意', '很满意']
 
 @ComponentV2
 export struct Fulfillment {
@@ -85,8 +87,12 @@ export struct Fulfillment {
     return op
   }
 
+  private needsReason(): boolean {
+    return this.rating > 0 && this.rating < 3
+  }
+
   private messageLabel(): string {
-    if (this.op === Operation.Review) return '评语'
+    if (this.op === Operation.Review) return this.needsReason() ? '差评原因' : '评语'
     if (this.op === Operation.Deliver) return '完成说明'
     if (this.op === Operation.Evidence) return '材料说明'
     if (this.op === Operation.Decline) return '拒绝理由（选填）'
@@ -97,27 +103,40 @@ export struct Fulfillment {
   editor() {
     Column({ space: 13 }) {
       SectionTitle({ title: this.label(this.op) })
-      Text(warning(this.task, this.op)).width('100%').fontColor(Ink.muted).fontSize(15).lineHeight(23)
+      if (this.op !== Operation.Review) {
+        Text(warning(this.task, this.op)).width('100%').fontColor(Ink.muted).fontSize(15).lineHeight(23)
+      }
       if (this.op === Operation.Extend) {
         DateField({ label: '新交付截止', value: this.deadline, earliest: this.task.deliveryDeadline,
           update: (value: string) => { this.deadline = value } })
       }
       if (this.op === Operation.Review) {
         Row() {
+          FieldLabel({ label: '这次合作怎么样？', mandatory: true })
+          HelpTip({ message: '评价会显示在对方的主页上。请通过私信交换联系方式。' })
+        }.width('100%')
+        Row() {
           ForEach([1, 2, 3, 4, 5], (star: number) => {
             SymbolGlyph(star <= this.rating ? $r('sys.symbol.star_fill') : $r('sys.symbol.star'))
               .fontSize(29).fontColor([Ink.gold]).padding(7).accessibilityText(star + ' 星')
-              .onClick(() => { this.rating = star })
+              .onClick(() => { this.rating = star; this.error = '' })
           })
-        }
+          Text(ratings[this.rating - 1] ?? '').fontSize(14).fontColor(Ink.gold).layoutWeight(1)
+            .margin({ left: 8 })
+        }.width('100%')
       }
       if (reasonLimit(this.op) > 0) {
         Field({ label: this.messageLabel(), multiline: true, value: this.text, limit: reasonLimit(this.op),
+          mandatory: this.op === Operation.Review ? this.needsReason() :
+            this.op !== Operation.Evidence && this.op !== Operation.Decline,
           update: (v: string) => { this.text = v; this.error = '' } })
       }
       if (withFiles(this.op)) {
         Attachments({ app: this.app, uris: this.uris, label: this.op === Operation.Deliver && this.task.requiresProof ?
           '建议附图' : '图片', update: (values: string[]) => { this.uris = values } })
+      }
+      if (this.op === Operation.Review) {
+        Text(warning(this.task, this.op)).fontColor(Ink.gold).fontSize(14).width('100%')
       }
       if (this.error) {
         Text(this.error).fontSize(14).fontColor(Ink.red).width('100%')

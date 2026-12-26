@@ -109,7 +109,7 @@ export function warning(task: TaskDetailView, op: Operation, now = Date.now()): 
     case Operation.Dispute: return (pending(task, now) ? '提交后，当前的取消申请将失效。' : '') +
       disputePause(task) + '每项任务只能申请一次平台介入。'
     case Operation.Evidence: return '补充材料会提交给平台和任务对方。可填写说明或附图。'
-    case Operation.Review: return '评价提交后会公开展示，无法修改或删除。1～2 星请填写具体原因。'
+    case Operation.Review: return '评价提交后无法修改或删除。'
   }
 }
 

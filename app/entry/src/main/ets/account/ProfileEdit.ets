@@ -165,14 +165,16 @@ export struct ProfileEdit {
 
   build() {
     Column() {
-      Header({ app: this.app, title: '编辑资料', back: () => { if (!this.intercept()) this.app.back() } })
+      Header({ app: this.app, title: '编辑资料', help: '这些资料会显示在你的个人主页上。请通过私信交换联系方式。',
+        back: () => { if (!this.intercept()) this.app.back() } })
       if (this.loading || this.failure) {
         Notice({ title: this.failure, busy: this.loading, label: '重新加载', action: () => this.load() })
       } else {
         Scroll() {
           Column({ space: 18 }) {
             this.portrait()
-            Field({ label: '昵称', value: this.nickname, limit: 40, update: (v: string) => { this.nickname = v } })
+            Field({ label: '昵称', mandatory: true, value: this.nickname, limit: 20, codePoints: true,
+              update: (v: string) => { this.nickname = v } })
             Field({ label: '所属院系', value: this.college, limit: 100, update: (v: string) => { this.college = v } })
             ChoiceGroup({ title: '常驻校区', options: campuses.slice(), selected: campuses.findIndex(c => c === this.campus),
               choose: (i: number) => { this.campus = this.campus === campuses[i] ? '' : campuses[i] } })

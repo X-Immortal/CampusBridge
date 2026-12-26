@@ -1,10 +1,10 @@
 import { draftSource } from '../agent/context'
 import { Campus, issue, Page, Route } from '../business/Campus'
-import { TaskDetailView, TaskDraftView, TaskView } from '../business/api'
+import { SaveTaskDraftRequest, TaskDetailView, TaskDraftView, TaskView } from '../business/api'
 import { ServiceError } from '../business/session'
 import { campuses, categories, category, clock, localTime, mode, reward, rewardTypes } from '../business/format'
-import { Action, confirmAction, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
-import { DateField, Field } from '../ui/Fields'
+import { Action, confirmAction, Header, InfoRow, Ink, NextFrame, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
+import { DateField, Field, publicContentHint, WritingArea } from '../ui/Fields'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
 import { descriptionHint, draft, draftGaps, edit, editable, Fields, fromTask, publication, update, validation } from './form'
 
@@ -233,11 +233,35 @@ export struct TaskEdit {
     }
   }
 
+  private fieldId(name: string): string {
+    return 'task-editor-' + this.getUniqueId() + '-' + name
+  }
+
+  private validate(data: SaveTaskDraftRequest, partial: boolean): boolean {
+    const problem = validation(data, partial, this.available, this.original?.createdAt)
+    this.error = problem?.message ?? ''
+    if (!problem) return true
+    const ui = this.getUIContext()
+    const target = this.fieldId(problem.field)
+    ui.postFrameCallback(new NextFrame((): void => {
+      try {
+        const util = ui.getComponentUtils()
+        const viewport = util.getRectangleById(this.fieldId('scroll'))
+        const input = util.getRectangleById(target)
+        if (input.size.height && viewport.size.height) {
+          this.scroller.scrollBy(0, ui.px2vp(input.windowOffset.y - viewport.windowOffset.y) - 18)
+        }
+      } catch (error) {
+        // 编辑页或补充面板已关闭。
+      }
+    }))
+    return false
+  }
+
   private async save(copy: boolean = false, leave: boolean = false): Promise<void> {
     if (this.busy || (this.original && !copy)) return
     const data = draft(this.form)
-    this.error = validation(data, true)
-    if (this.error) return
+    if (!this.validate(data, true)) return
     this.busy = true
     try {
       const api = this.app.api.tasks
@@ -258,8 +282,7 @@ export struct TaskEdit {
   }
 
   private check(): void {
-    this.error = validation(draft(this.form), false, this.available, this.original?.createdAt)
-    if (!this.error) {
+    if (this.validate(draft(this.form), false)) {
       this.getUIContext().getFocusController().clearFocus()
       this.checking = true
     }
@@ -270,8 +293,7 @@ export struct TaskEdit {
     const api = this.app.api.tasks
     const values = draft(this.form)
     const data = publication(values)
-    this.error = validation(values, false, this.available, this.original?.createdAt)
-    if (this.error || !data) {
+    if (!this.validate(values, false) || !data) {
       this.checking = false
       return
     }
@@ -390,21 +412,25 @@ export struct TaskEdit {
   @Builder
   terms() {
     if (this.need('任务类型')) {
-      ChoiceGroup({ title: '任务类型', options: categories.map((key: string) => category(key)),
+      ChoiceGroup({ title: '任务类型', mandatory: true, options: categories.map((key: string) => category(key)),
         selected: categories.findIndex(v => v === this.form.category),
         choose: (i: number) => this.change({ category: categories[i] }) })
+        .id(this.fieldId('category'))
     }
     if (this.need('标题')) {
-      Field({ label: '标题', value: this.form.title, placeholder: '用一句话说明需要的帮助', limit: 100,
+      WritingArea({ value: this.form.title, placeholder: '任务标题', heading: true, limit: 100,
         update: (v: string) => this.change({ title: v }) })
+        .id(this.fieldId('title'))
     }
     if (this.need('任务说明')) {
-      Field({ label: '任务说明', value: this.form.description, placeholder: descriptionHint(this.form.category),
-        multiline: true, limit: 2000, lines: 8, update: (v: string) => this.change({ description: v }) })
+      WritingArea({ value: this.form.description, placeholder: descriptionHint(this.form.category),
+        limit: 2000, update: (v: string) => this.change({ description: v }) })
+        .id(this.fieldId('description'))
     }
     if (this.need('验收要求')) {
-      Field({ label: '验收要求', value: this.form.completionStandard, placeholder: '怎样算完成？',
+      Field({ label: '验收要求', mandatory: true, value: this.form.completionStandard, placeholder: '怎样算完成？',
         multiline: true, limit: 500, update: (v: string) => this.change({ completionStandard: v }) })
+        .id(this.fieldId('completionStandard'))
     }
     if (!this.gaps.length) {
       Row() {
@@ -415,12 +441,14 @@ export struct TaskEdit {
       Divider().color(Ink.line)
     }
     if (this.need('校区')) {
-      ChoiceGroup({ title: '公开地点', options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
+      ChoiceGroup({ title: '公开地点', mandatory: true, options: campuses.slice(), selected: campuses.findIndex(v => v === this.form.campus),
         choose: (i: number) => this.change({ campus: campuses[i] }) })
+        .id(this.fieldId('campus'))
     }
     if (this.need('任务地点')) {
-      Field({ label: this.form.category === 'ERRAND' ? '取件地点' : '任务地点', value: this.form.location,
+      Field({ mandatory: true, label: this.form.category === 'ERRAND' ? '取件地点' : '任务地点', value: this.form.location,
         update: (v: string) => this.change({ location: v }) })
+        .id(this.fieldId('location'))
     }
     if (!this.gaps.length) {
       Field({ label: '交付地点（选填）', value: this.form.deliveryLocation,
@@ -444,7 +472,7 @@ export struct TaskEdit {
   @Builder
   schedule() {
     if (this.need('任务类型')) {
-      ChoiceGroup({ title: '接单方式', options: ['直接接单', '由我选人'],
+      ChoiceGroup({ title: '接单方式', mandatory: true, options: ['直接接单', '由我选人'],
         selected: this.form.matchingMode === 'DIRECT_ACCEPT' ? 0 : this.form.matchingMode === 'APPLICATION' ? 1 : -1,
         choose: (i: number) => this.change({ matchingMode: i === 0 ? 'DIRECT_ACCEPT' : 'APPLICATION' }) })
       if (this.form.matchingMode) {
@@ -459,11 +487,13 @@ export struct TaskEdit {
         Text('北京时间').fontSize(13).fontColor(Ink.muted)
       }.width('100%')
       Column({ space: 6 }) {
-        DateField({ label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
+        DateField({ mandatory: true, label: '招募截止', value: this.form.deadline, update: (v: string) => this.change({ deadline: v }) })
+          .id(this.fieldId('deadline'))
         ChoiceGroup({ title: '', options: ['3 小时后', '12 小时后', '明天此时', '3 天后'],
           choose: (i: number) => this.change({ deadline: localTime(Date.now() + hours[i] * 3600000) }) })
-        DateField({ label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
+        DateField({ mandatory: true, label: '交付截止', value: this.form.deliveryDeadline, earliest: this.form.deadline,
           update: (v: string) => this.change({ deliveryDeadline: v }) })
+          .id(this.fieldId('deliveryDeadline'))
         Text('须晚于招募截止，最迟为发布后 30 天。').width('100%').fontSize(13).fontColor(Ink.muted)
       }
     }
@@ -475,12 +505,14 @@ export struct TaskEdit {
     if (this.original) {
       InfoRow({ label: '报酬已锁定', value: reward(this.form.rewardType, Number(this.form.rewardAmount)) })
     } else {
-      ChoiceGroup({ title: '任务报酬', options: rewardTypes.map((key: string) => reward(key)),
+      ChoiceGroup({ title: '任务报酬', mandatory: true, options: rewardTypes.map((key: string) => reward(key)),
         selected: rewardTypes.findIndex(v => v === this.form.rewardType),
         choose: (i: number) => this.change({ rewardType: rewardTypes[i] }) })
+        .id(this.fieldId('rewardType'))
       if (this.form.rewardType === 'ONLINE') {
-        Field({ label: '金额（元）', value: this.form.rewardAmount, kind: InputType.Number, limit: 10,
+        Field({ label: '金额（元）', mandatory: true, value: this.form.rewardAmount, kind: InputType.Number, limit: 10,
           placeholder: '正整数', update: (v: string) => this.change({ rewardAmount: v }) })
+          .id(this.fieldId('rewardAmount'))
         if (this.available !== undefined) {
           Text(Number(this.form.rewardAmount) > this.available ? '可用积分不足，当前可用 ' + this.available + ' 积分' :
             Number(this.form.rewardAmount) > 0 ? '将冻结 ' + this.form.rewardAmount + ' 积分，剩余可用 ' +
@@ -497,14 +529,15 @@ export struct TaskEdit {
     }
     if (this.form.rewardType === 'OFFLINE' || this.showExtra) {
       Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : '',
-        value: this.form.rewardDescription, multiline: true, limit: 200,
+        mandatory: this.form.rewardType === 'OFFLINE', value: this.form.rewardDescription, multiline: true, limit: 200,
         update: (v: string) => this.change({ rewardDescription: v }) })
+        .id(this.fieldId('rewardDescription'))
     }
   }
 
   build() {
     Column() {
-      Header({ app: this.app, title: this.gaps.length ? '补充草稿' : this.original ? '编辑任务' : this.saved ? '编辑草稿' :
+      Header({ app: this.app, help: publicContentHint, title: this.gaps.length ? '补充草稿' : this.original ? '编辑任务' : this.saved ? '编辑草稿' :
         this.route.text === 'repost' ? '再发类似任务' : '发任务',
         label: this.gaps.length ? '完整表单' :
           this.supplement || this.loading || this.failure || this.original || this.conflict ? '' : '让助手完善',
@@ -540,7 +573,7 @@ export struct TaskEdit {
             }.width('100%')
           }.width('100%').constraintSize({ maxWidth: 1080 })
             .padding({ left: 17, right: 17, top: 12, bottom: 22 }).enabled(!this.busy)
-        }.layoutWeight(1).align(Alignment.Top)
+        }.layoutWeight(1).align(Alignment.Top).id(this.fieldId('scroll'))
         Divider().color(Ink.line)
         if (this.error) {
           Text(this.error).fontSize(14).fontColor(Ink.red).margin({ top: 9 })

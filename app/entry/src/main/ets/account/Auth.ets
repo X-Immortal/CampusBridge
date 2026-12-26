@@ -143,7 +143,7 @@ export struct Auth {
               Text('更换邮箱').fontColor(Ink.brand).fontSize(14).onClick(() => this.switchTo(this.mode))
             }
             if (this.mode === Mode.Register) {
-              Field({ label: '昵称（选填）', value: this.nickname, limit: 40,
+              Field({ label: '昵称（选填）', value: this.nickname, limit: 20, codePoints: true,
                 update: (v: string) => { this.nickname = v }, submit: () => this.submit() })
             }
           } else {
@@ -151,11 +151,11 @@ export struct Auth {
               update: (v: string) => { this.email = v; this.code = '' }, submit: () => this.submit() })
           }
           if (this.mode === Mode.Login || this.proof) {
-            Field({ label: this.mode === Mode.Login ? '密码' : '设置密码', value: this.password,
+            Field({ label: this.mode === Mode.Login ? '密码' : '设置密码', value: this.password, mandatory: !!this.proof,
               kind: InputType.Password, limit: 256, update: (v: string) => { this.password = v }, submit: () => this.submit() })
             if (this.proof) {
               Text(passwordHint).width('100%').fontSize(13).fontColor(Ink.muted)
-              Field({ label: '确认密码', value: this.again, kind: InputType.Password, limit: 256,
+              Field({ label: '确认密码', mandatory: true, value: this.again, kind: InputType.Password, limit: 256,
                 update: (v: string) => { this.again = v }, submit: () => this.submit() })
             }
           } else {

@@ -10,6 +10,8 @@ test('发帖校验与作者编辑范围', () => {
   assert.ok(topicError(['1', '2', '3', '4', '5'], '6'))
   assert.equal(topicError(['1', '2', '3', '4', '5'], '#5'), '')
   assert.ok(topicError([], '课'.repeat(21)))
+  assert.equal(topicError([], '📚'.repeat(20)), '')
+  assert.ok(topicError([], '📚'.repeat(21)))
   assert.ok(postError('  ', '正文'))
   assert.ok(postError('标题', '  '))
   assert.ok(editable({ authorId: 1, status: 'REJECTED', tags: [] }, 1))

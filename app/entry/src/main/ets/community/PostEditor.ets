@@ -2,6 +2,7 @@ import { FileView, PostView } from '../business/api'
 import { Campus, Page, Route, issue } from '../business/Campus'
 import { Attachments, readUploads } from '../ui/Attachments'
 import { Chip, Header, Ink, NextFrame, Notice, confirmAction, toast } from '../ui/Common'
+import { publicContentHint, WritingArea } from '../ui/Fields'
 import { editable, postError, submission, topicError, topicText } from './posts'
 
 @ComponentV2
@@ -184,7 +185,7 @@ export struct PostEditor {
 
   build() {
     Column() {
-      Header({ title: this.route.id ? '编辑帖子' : '发布帖子', app: this.app, back: () => {
+      Header({ title: this.route.id ? '编辑帖子' : '发布帖子', help: publicContentHint, app: this.app, back: () => {
         if (!this.intercept()) this.app.back()
       } })
       Divider().color(Ink.line)
@@ -193,14 +194,10 @@ export struct PostEditor {
       } else {
         Scroll(this.scroller) {
           Column({ space: 12 }) {
-            TextArea({ text: this.title, placeholder: '帖子标题' }).fontSize(20).fontWeight(FontWeight.Bold)
-              .backgroundColor(Ink.paper).padding({ top: 12, bottom: 9 }).fontColor(Ink.text).placeholderColor(Ink.muted)
-              .maxLength(100).maxLines(4).onChange((v: string) => { this.title = v.replace(/[\r\n]/g, '') })
-            Divider().color(Ink.line)
-            TextArea({ text: this.body, placeholder: '帖子正文' }).fontSize(16).lineHeight(26).fontColor(Ink.text)
-              .placeholderColor(Ink.muted).backgroundColor(Ink.paper).padding({ top: 4, bottom: 12 })
-              .maxLength(5000).maxLines(16).constraintSize({ minHeight: 200 })
-              .onChange((v: string) => { this.body = v })
+            WritingArea({ value: this.title, placeholder: '帖子标题', heading: true, limit: 100,
+              update: (v: string) => { this.title = v } })
+            WritingArea({ value: this.body, placeholder: '帖子正文', limit: 5000, lines: 16, minimum: 200,
+              update: (v: string) => { this.body = v } })
             if (this.pictures) {
               Attachments({ app: this.app, uris: this.paths, update: (values: string[]) => { this.paths = values },
                 readSaved: async (uri: string) => (await this.app.api.posts.readImage1(this.route.id ?? 0,

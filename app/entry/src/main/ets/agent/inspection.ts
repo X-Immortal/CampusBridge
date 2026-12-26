@@ -43,7 +43,7 @@ async function draftCheck(api: Services, value: Approval, id: number, user: numb
   if (value.actionName === 'delete_task_draft') return ''
   if (value.actionName !== 'publish_task') return unavailable
   const balance = item.rewardType === 'ONLINE' ? (await api.points.account()).data.data?.balance : undefined
-  return validation(draft(fromTask(item)), false, balance, undefined, now)
+  return validation(draft(fromTask(item)), false, balance, undefined, now)?.message ?? ''
 }
 
 async function withdrawal(api: Services, item: Inspection, user: number): Promise<string> {
@@ -92,7 +92,7 @@ async function recruitment(api: Services, value: Approval, task: TaskDetailView,
     if (!owner || task.status !== 'OPEN' || task.candidateCount !== 0) return '已有申请或招募已结束，暂时无法修改'
     if (data.rewardType !== task.rewardType || (data.rewardAmount ?? null) !== (task.rewardAmount ?? null) ||
       !!data.routeHintAvailable !== !!task.routeHint) return termsChanged
-    return validation(draft(fromTask(data as TaskDetailView)), false, undefined, task.createdAt, now)
+    return validation(draft(fromTask(data as TaskDetailView)), false, undefined, task.createdAt, now)?.message ?? ''
   }
   if (!sameTerms(data, task)) return termsChanged
   if (name === 'cancel_task') {

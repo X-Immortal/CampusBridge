@@ -100,27 +100,31 @@ export function edit(data: CreateTaskRequest, termsVersion: number): EditTaskReq
   return { ...data, termsVersion }
 }
 
+export interface FormIssue {
+  field: keyof Fields
+  message: string
+}
+
 export function validation(data: SaveTaskDraftRequest, partial: boolean, balance?: number, createdAt?: string,
-  now = Date.now()): string {
+  now = Date.now()): FormIssue | undefined {
   if (data.rewardAmount != null && (!Number.isInteger(data.rewardAmount) || data.rewardAmount < 1 ||
-    data.rewardAmount > 2147483647)) return '请输入正整数金额（元）'
-  if (partial) return ''
-  if (!data.category) return '请选择任务类型'
-  if (!data.title) return '请填写标题'
-  if (!data.description) return '请填写任务说明'
-  if (!data.completionStandard) return '请填写验收要求'
-  if (!data.campus) return '请选择校区'
-  if (!data.location) return '请填写地点'
-  if (!(timestamp(data.deadline) > now)) return '请选择未来的招募截止时间'
-  if (!(timestamp(data.deliveryDeadline) > timestamp(data.deadline))) return '交付截止须晚于招募截止'
+    data.rewardAmount > 2147483647)) return { field: 'rewardAmount', message: '请输入正整数金额（元）' }
+  if (partial) return
+  if (!data.category) return { field: 'category', message: '请选择任务类型' }
+  if (!data.title) return { field: 'title', message: '请填写标题' }
+  if (!data.description) return { field: 'description', message: '请填写任务说明' }
+  if (!data.completionStandard) return { field: 'completionStandard', message: '请填写验收要求' }
+  if (!data.campus) return { field: 'campus', message: '请选择校区' }
+  if (!data.location) return { field: 'location', message: '请填写地点' }
+  if (!(timestamp(data.deadline) > now)) return { field: 'deadline', message: '请选择未来的招募截止时间' }
+  if (!(timestamp(data.deliveryDeadline) > timestamp(data.deadline))) return { field: 'deliveryDeadline', message: '交付截止须晚于招募截止' }
   if (timestamp(data.deliveryDeadline) > (timestamp(createdAt) || now) + 30 * 86400000) {
-    return '交付截止不能超过发单后 30 天'
+    return { field: 'deliveryDeadline', message: '交付截止不能超过发单后 30 天' }
   }
-  if (!data.rewardType) return '请选择报酬方式'
+  if (!data.rewardType) return { field: 'rewardType', message: '请选择报酬方式' }
   if (data.rewardType === 'ONLINE') {
-    if (!data.rewardAmount) return '请输入正整数金额（元）'
-    if (!createdAt && balance != null && data.rewardAmount > balance) return '可用积分不足，请调低报酬金额'
+    if (!data.rewardAmount) return { field: 'rewardAmount', message: '请输入正整数金额（元）' }
+    if (!createdAt && balance != null && data.rewardAmount > balance) return { field: 'rewardAmount', message: '可用积分不足，请调低报酬金额' }
   }
-  if (data.rewardType === 'OFFLINE' && !data.rewardDescription) return '请填写线下报酬说明'
-  return ''
+  if (data.rewardType === 'OFFLINE' && !data.rewardDescription) return { field: 'rewardDescription', message: '请填写线下报酬说明' }
 }

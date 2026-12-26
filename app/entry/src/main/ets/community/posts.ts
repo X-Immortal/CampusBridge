@@ -1,3 +1,4 @@
+import { codePointCount } from '../business/format'
 import type { ContentItemView, FileView, PostView, UpdatePostRequest } from '../business/api'
 
 export const postFilters = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN'] as const
@@ -51,7 +52,7 @@ export function topicText(value: string): string {
 export function topicError(tags: string[], value: string): string {
   const topic = topicText(value)
   if (!topic || tags.includes(topic)) return ''
-  if (Array.from(topic).length > 20) return '每个话题最多 20 字'
+  if (codePointCount(topic) > 20) return '每个话题最多 20 字'
   return tags.length >= 5 ? '最多添加 5 个话题' : ''
 }
 

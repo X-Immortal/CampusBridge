@@ -15,9 +15,9 @@ const input = {
 
 test('草稿允许保留不完整内容，发布请求必须补齐必填字段', () => {
   const partial = draft({ title: '明天讨论' })
-  assert.equal(validation(partial, true), '')
+  assert.equal(validation(partial, true), undefined)
   assert.equal(publication(partial), undefined)
-  assert.equal(validation(partial, false), '请选择任务类型')
+  assert.deepEqual(validation(partial, false), { field: 'category', message: '请选择任务类型' })
   const data = publication(draft(input))
   assert.ok(data)
   assert.equal(data.title, '讨论微积分题')
@@ -38,10 +38,22 @@ test('补充草稿按当前内容和北京时间列出缺项，已过期或早�
   assert.deepEqual(draftGaps({ ...data, rewardType: 'FREE', routeHint: '本人备注' }, now), [])
 })
 
+test('核对时指向需要修改的表单项，草稿只提示错误金额', () => {
+  const data = draft(input)
+  const target = (changes: Partial<typeof data>) =>
+    validation({ ...data, ...changes }, false, 12, undefined, now)?.field
+  assert.equal(target({ description: '', campus: undefined }), 'description')
+  assert.equal(target({ campus: undefined }), 'campus')
+  assert.equal(target({ deliveryDeadline: data.deadline }), 'deliveryDeadline')
+  assert.equal(target({ rewardType: 'OFFLINE' }), 'rewardDescription')
+  assert.equal(target({ rewardAmount: 13 }), 'rewardAmount')
+  assert.equal(validation({ ...data, rewardAmount: 0 }, true)?.field, 'rewardAmount')
+})
+
 test('正式发布校验余额、报酬和时间边界，重发清空原期限', () => {
   const data = draft(input)
   const check = (changes: Partial<typeof data>, balance = 12) =>
-    validation({ ...data, ...changes }, false, balance, undefined, now)
+    validation({ ...data, ...changes }, false, balance, undefined, now)?.message ?? ''
   assert.equal(data.deadline, '2026-12-26T02:00:00')
   assert.equal(check({}), '')
   assert.match(check({}, 11), /积分不足/)
