@@ -6,7 +6,7 @@ import { campuses, categories, category, clock, localTime, mode, reward, rewardT
 import { Action, confirmAction, Header, InfoRow, Ink, Notice, Paragraph, SectionTitle, toast } from '../ui/Common'
 import { DateField, Field } from '../ui/Fields'
 import { ChoiceGroup } from '../ui/ChoiceGroup'
-import { draft, draftGaps, edit, Fields, fromTask, publication, update, validation } from './form'
+import { descriptionHint, draft, draftGaps, edit, editable, Fields, fromTask, publication, update, validation } from './form'
 
 const hours: number[] = [3, 12, 24, 72]
 
@@ -19,6 +19,7 @@ export struct TaskEdit {
   @Local gaps: string[] = []
   @Local form: Fields = {}
   @Local original: TaskDetailView | undefined = undefined
+  @Local latestTask: TaskDetailView | undefined = undefined
   @Local saved: TaskDraftView | undefined = undefined
   @Local latest: TaskDraftView | undefined = undefined
   @Local available: number | undefined = undefined
@@ -58,7 +59,7 @@ export struct TaskEdit {
 
   @Monitor('app.taskVersion')
   changed(): void {
-    if (this.saved?.id && !this.busy && !this.loading) {
+    if (this.saved?.id && !this.busy && !this.loading && !this.conflict) {
       this.consulting = true
       this.resume()
     }
@@ -94,13 +95,23 @@ export struct TaskEdit {
   private intercept(): boolean {
     if (this.busy) return true
     if (this.loading || this.failure || this.baseline === JSON.stringify(draft(this.form))) return false
-    this.askDiscard()
+    this.askLeave()
     return true
   }
 
-  private async askDiscard(): Promise<void> {
-    if (await confirmAction(this.getUIContext(), '放弃未保存的修改？', '离开后，本次修改将丢失。',
-      '放弃修改', '继续编辑', true)) this.close()
+  private async askLeave(): Promise<void> {
+    const copy = !!this.original || this.conflict
+    try {
+      const result = await this.getUIContext().getPromptAction().showDialog({
+        title: copy ? '离开前另存为草稿？' : '离开前保存草稿？',
+        buttons: [{ text: '继续编辑', color: Ink.secondary }, { text: '放弃修改', color: Ink.red },
+          { text: copy ? '另存并离开' : '保存并离开', color: Ink.brand }]
+      })
+      if (result.index === 1) this.close()
+      else if (result.index === 2) await this.save(copy, true)
+    } catch (error) {
+      // 关闭对话框后保留当前编辑内容。
+    }
   }
 
   private async load(): Promise<void> {
@@ -117,11 +128,14 @@ export struct TaskEdit {
           return
         }
         if (this.route.text === 'edit') {
-          if (task.status !== 'OPEN' || task.candidateCount !== 0) {
-            this.failure = '该任务已不能修改'
+          if (!editable(task)) {
+            this.failure = '仅招募中且没有有效申请时可以编辑任务'
             return
           }
           this.original = task
+        } else if (!['CANCELLED', 'COMPLETED', 'REJECTED'].includes(task.status ?? '')) {
+          this.failure = '任务结束后可以再发类似任务'
+          return
         }
         this.form = fromTask(task, !this.original)
         this.showHint = !!this.form.routeHint
@@ -146,6 +160,8 @@ export struct TaskEdit {
   }
 
   private useDraft(value: TaskDraftView): void {
+    this.original = undefined
+    this.latestTask = undefined
     this.saved = value
     this.form = fromTask(value)
     this.gaps = this.supplement ? draftGaps(draft(this.form)) : []
@@ -162,28 +178,63 @@ export struct TaskEdit {
     this.error = ''
   }
 
-  private async handle(error: Error): Promise<void> {
-    this.error = issue(error)
-    this.checking = false
-    if (error instanceof ServiceError && error.status === 409) {
-      if (this.saved?.id) {
-        try {
-          this.latest = (await this.app.api.tasks.getTaskDraft(this.saved.id)).data.data
-          this.conflict = this.latest?.draftVersion !== this.saved.draftVersion
-        } catch (cause) {
-          this.conflict = true
-        }
-      } else if (this.original) this.conflict = true
-    }
-    if (this.conflict) {
-      this.gaps = []
-      this.scroller.scrollEdge(Edge.Top)
-      if (this.latest) this.app.taskVersion++
+  private async checkLatest(): Promise<void> {
+    this.busy = true
+    this.latest = undefined
+    this.latestTask = undefined
+    try {
+      if (this.original?.id) {
+        const task = (await this.app.api.tasks.getTaskDetail(this.original.id)).data.data
+        if (task?.requesterId === this.app.userId) this.latestTask = task
+        this.error = this.latestTask ? '' : '无法编辑这项任务'
+      } else if (this.saved?.id) {
+        this.latest = (await this.app.api.tasks.getTaskDraft(this.saved.id)).data.data
+        this.error = this.latest ? '' : '无法获取最新草稿'
+      }
+    } catch (cause) {
+      this.error = issue(cause as Error)
+    } finally {
+      this.busy = false
     }
   }
 
-  private async save(copy: boolean = false): Promise<void> {
-    if (this.busy || this.original) return
+  private async useLatest(): Promise<void> {
+    if (!await confirmAction(this.getUIContext(), '使用最新版本？', '本页未保存的修改将丢失。', '放弃修改并更新',
+      '继续核对', true)) return
+    if (this.latest) this.useDraft(this.latest)
+    else if (this.latestTask && editable(this.latestTask)) {
+      this.original = this.latestTask
+      this.form = fromTask(this.latestTask)
+      this.showHint = !!this.form.routeHint
+      this.showExtra = !!this.form.rewardDescription
+      this.baseline = JSON.stringify(draft(this.form))
+      this.latestTask = undefined
+      this.conflict = false
+      this.error = ''
+    }
+  }
+
+  private async handle(error: Error): Promise<void> {
+    this.error = issue(error)
+    this.checking = false
+    if (!(error instanceof ServiceError)) return
+    if ((this.original && [403, 404, 409].includes(error.status)) ||
+      (this.saved && [404, 409].includes(error.status))) {
+      this.conflict = true
+      this.gaps = []
+      await this.checkLatest()
+      if (this.latest && this.latest.draftVersion === this.saved?.draftVersion) {
+        this.conflict = false
+        this.error = error.message
+        return
+      }
+      this.scroller.scrollEdge(Edge.Top)
+      this.app.taskVersion++
+    }
+  }
+
+  private async save(copy: boolean = false, leave: boolean = false): Promise<void> {
+    if (this.busy || (this.original && !copy)) return
     const data = draft(this.form)
     this.error = validation(data, true)
     if (this.error) return
@@ -197,7 +248,7 @@ export struct TaskEdit {
         this.useDraft(saved)
         this.app.taskVersion++
         toast(this.getUIContext(), copy ? '已另存为新草稿' : '草稿已保存')
-        if (this.supplement) this.close()
+        if (this.supplement || leave) this.close()
       }
     } catch (error) {
       await this.handle(error as Error)
@@ -270,6 +321,9 @@ export struct TaskEdit {
         Paragraph({ title: '任务说明', body: this.form.description })
         Paragraph({ title: this.form.requiresProof ? '验收要求 · 建议附图' : '验收要求', body: this.form.completionStandard })
         Paragraph({ title: '给接单人的备注', body: this.form.routeHint })
+        Text(this.original ? (this.original.matchingMode === 'APPLICATION' ? '剩余待选申请会一并取消，' : '') +
+          '保存后可能需要重新审核。' : '发布后不能更改报酬方式和金额。')
+          .fontColor(Ink.gold).fontSize(14).lineHeight(21).width('100%')
         Row({ space: 10 }) {
           Action({ label: '继续编辑', secondary: true, disabled: this.busy,
             action: () => { this.checking = false } }).layoutWeight(1)
@@ -284,7 +338,23 @@ export struct TaskEdit {
   handleConflict() {
     Column({ space: 8 }) {
       SectionTitle({ title: this.original ? '任务已更新' : this.latest ? '草稿已更新' : '请重新核对草稿' })
-      if (this.latest) {
+      Text('本页输入已保留，请核对最新内容。').fontSize(14).fontColor(Ink.secondary)
+      if (this.original) {
+        if (this.latestTask) {
+          Text(this.latestTask.title).fontSize(16).fontColor(Ink.text)
+          Text(editable(this.latestTask) ? '仍可编辑' : '当前无法编辑').fontSize(14).fontColor(Ink.muted)
+        }
+        Row({ space: 10 }) {
+          Action({ label: '查看最新任务', secondary: true, action: () => {
+            this.app.open(Page.Task, { id: this.original?.id })
+          } }).layoutWeight(1)
+          if (this.latestTask && editable(this.latestTask)) {
+            Action({ label: '使用最新版本', action: () => this.useLatest() }).layoutWeight(1)
+          } else {
+            Action({ label: '重新核对', action: () => this.checkLatest() }).layoutWeight(1)
+          }
+        }
+      } else if (this.latest) {
         Text('最新保存于 ' + clock(this.latest.updatedAt)).fontSize(13).fontColor(Ink.muted)
         Text(this.latest.title || '未命名草稿').fontSize(16).fontColor(Ink.text)
         Text(this.latest.description || '').fontSize(14).fontColor(Ink.muted).maxLines(5)
@@ -296,13 +366,11 @@ export struct TaskEdit {
         InfoRow({ label: '交付截止', value: clock(this.latest.deliveryDeadline) })
         InfoRow({ label: '报酬', value: reward(this.latest.rewardType, this.latest.rewardAmount) })
         Row({ space: 10 }) {
-          Action({ label: '加载最新稿', secondary: true, action: () => {
-            if (this.latest) this.useDraft(this.latest)
-          } }).layoutWeight(1)
+          Action({ label: '加载最新稿', secondary: true, action: () => this.useLatest() }).layoutWeight(1)
           Action({ label: '用当前内容保存', action: () => this.saveCurrent() }).layoutWeight(1.4)
         }
       } else {
-        Action({ label: '重新加载', secondary: true, action: () => this.load() })
+        Action({ label: '重新核对', secondary: true, action: () => this.checkLatest() })
       }
     }.alignItems(HorizontalAlign.Start).width('100%').padding(12).backgroundColor(Ink.faint).borderRadius(12)
   }
@@ -331,7 +399,7 @@ export struct TaskEdit {
         update: (v: string) => this.change({ title: v }) })
     }
     if (this.need('任务说明')) {
-      Field({ label: '任务说明', value: this.form.description, placeholder: '具体要做什么，有哪些注意事项？',
+      Field({ label: '任务说明', value: this.form.description, placeholder: descriptionHint(this.form.category),
         multiline: true, limit: 2000, lines: 8, update: (v: string) => this.change({ description: v }) })
     }
     if (this.need('验收要求')) {
@@ -400,9 +468,6 @@ export struct TaskEdit {
     Divider().color(Ink.line)
     if (this.original) {
       InfoRow({ label: '报酬已锁定', value: reward(this.form.rewardType, Number(this.form.rewardAmount)) })
-      if (this.form.rewardDescription) {
-        InfoRow({ label: '报酬说明', value: this.form.rewardDescription })
-      }
     } else {
       ChoiceGroup({ title: '任务报酬', options: rewardTypes.map((key: string) => reward(key)),
         selected: rewardTypes.findIndex(v => v === this.form.rewardType),
@@ -417,23 +482,24 @@ export struct TaskEdit {
             .fontSize(14).fontColor(Number(this.form.rewardAmount) > this.available ? Ink.red : Ink.muted).width('100%')
         }
       }
-      if (this.form.rewardType && this.form.rewardType !== 'OFFLINE') {
-        Row({ space: 5 }) {
-          SymbolGlyph(this.showExtra ? $r('sys.symbol.chevron_up') : $r('sys.symbol.plus')).fontColor([Ink.brand]).fontSize(14)
-          Text('补充说明').fontColor(Ink.brand).fontSize(14)
-        }.height(38).width('100%').onClick(() => { this.showExtra = !this.showExtra })
-      }
-      if (this.form.rewardType === 'OFFLINE' || this.showExtra) {
-        Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : '',
-          value: this.form.rewardDescription, multiline: true, limit: 200,
-          update: (v: string) => this.change({ rewardDescription: v }) })
-      }
+    }
+    if (this.form.rewardType && this.form.rewardType !== 'OFFLINE') {
+      Row({ space: 5 }) {
+        SymbolGlyph(this.showExtra ? $r('sys.symbol.chevron_up') : $r('sys.symbol.plus')).fontColor([Ink.brand]).fontSize(14)
+        Text('补充说明').fontColor(Ink.brand).fontSize(14)
+      }.height(38).width('100%').onClick(() => { this.showExtra = !this.showExtra })
+    }
+    if (this.form.rewardType === 'OFFLINE' || this.showExtra) {
+      Field({ label: this.form.rewardType === 'OFFLINE' ? '线下报酬和支付方式' : '',
+        value: this.form.rewardDescription, multiline: true, limit: 200,
+        update: (v: string) => this.change({ rewardDescription: v }) })
     }
   }
 
   build() {
     Column() {
-      Header({ app: this.app, title: this.gaps.length ? '补充草稿' : this.original ? '编辑任务' : this.saved ? '编辑草稿' : '发任务',
+      Header({ app: this.app, title: this.gaps.length ? '补充草稿' : this.original ? '编辑任务' : this.saved ? '编辑草稿' :
+        this.route.text === 'repost' ? '再发类似任务' : '发任务',
         label: this.gaps.length ? '完整表单' :
           this.supplement || this.loading || this.failure || this.original || this.conflict ? '' : '让助手完善',
         busy: this.busy, action: () => {
@@ -462,12 +528,12 @@ export struct TaskEdit {
           Text(this.error).fontSize(14).fontColor(Ink.red).margin({ top: 9 })
         }
         Row({ space: 10 }) {
-          if (!this.original) {
+          if (!this.original || this.conflict) {
             Action({ label: this.conflict ? '另存为新草稿' : '保存草稿', secondary: !this.supplement, busy: this.busy,
               action: () => this.save(this.conflict) }).layoutWeight(1)
           }
-          if (!this.supplement) {
-            Action({ label: this.original ? '核对修改' : '核对并发布', disabled: this.busy || this.conflict,
+          if (!this.supplement && !this.conflict) {
+            Action({ label: this.original ? '核对修改' : '核对并发布', disabled: this.busy,
               action: () => this.check() }).layoutWeight(1.2)
           }
         }.padding({ left: 16, right: 16, top: 10, bottom: this.supplement ? 30 : 12 }).width('100%')

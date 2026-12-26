@@ -151,7 +151,7 @@ export struct Fulfillment {
         } })
       }
       if ((this.task.status === 'COMPLETED' || this.task.status === 'CANCELLED') && this.task.myRole === 'REQUESTER') {
-        MenuRow({ title: '重新发布', action: () => {
+        MenuRow({ title: '再发类似任务', action: () => {
           this.more = false
           this.show = false
           this.app.verified(() => this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' }))

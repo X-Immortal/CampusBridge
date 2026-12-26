@@ -1,8 +1,8 @@
 import { localTime } from '../../entry/src/main/ets/business/format'
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { draft, draftGaps, edit, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
-import type { TasksApi } from '../../entry/src/main/ets/business/api'
+import { draft, draftGaps, edit, editable, fromTask, publication, update, validation } from '../../entry/src/main/ets/tasks/form'
+import type { TaskDetailView, TasksApi } from '../../entry/src/main/ets/business/api'
 import { Board, latestRecords, sortLabels, statusLabels, todo } from '../../entry/src/main/ets/tasks/records'
 
 const now = Date.parse('2026-12-25T16:00:00Z')
@@ -93,4 +93,14 @@ test('没有待办时分别按接单和发布时间取最近一条，没有记�
   assert.deepEqual((await latestRecords(api)).map(row => [row.id, row.context]), [[5, '发布人 同学甲'], [3, '我发布的']])
   available = false
   assert.deepEqual(await latestRecords(api), [])
+})
+
+test('招募任务仅发布人可改，收到有效申请、截止或缺少约定版本时停止编辑', () => {
+  const task: TaskDetailView = { myRole: 'REQUESTER', status: 'OPEN', termsVersion: 1, deadline: input.deadline, candidateCount: 0 }
+  assert.equal(editable(task, now), true)
+  assert.equal(editable({ ...task, candidateCount: 1 }, now), false)
+  assert.equal(editable({ ...task, myRole: undefined }, now), false)
+  assert.equal(editable({ ...task, status: 'PENDING_REVIEW' }, now), false)
+  assert.equal(editable({ ...task, termsVersion: undefined }, now), false)
+  assert.equal(editable(task, now + 2 * hour), false)
 })

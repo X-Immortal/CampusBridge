@@ -19,6 +19,20 @@ export interface Fields {
   routeHint?: string
 }
 
+export function editable(task: TaskDetailView, now = Date.now()): boolean {
+  return task.myRole === 'REQUESTER' && task.status === 'OPEN' && task.candidateCount === 0 &&
+    timestamp(task.deadline) > now && !!task.termsVersion
+}
+
+export function descriptionHint(category?: string): string {
+  switch (category) {
+    case 'ERRAND': return '取送物品、数量和时间…'
+    case 'AGENCY': return '代办事项、材料和回执要求…'
+    case 'TUTORING': return '学习主题、难点和时间…'
+    default: return '具体要做什么，有哪些注意事项？'
+  }
+}
+
 export function fromTask(task: TaskDraftView | TaskDetailView, repost = false): Fields {
   return {
     title: task.title ?? '', description: task.description ?? '', category: task.category ?? '',

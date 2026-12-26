@@ -3,6 +3,7 @@ import { Campus, Page } from '../business/Campus'
 import { TaskCandidateView, TaskDetailView } from '../business/api'
 import { clock, relative, timestamp } from '../business/format'
 import { Action, Avatar, confirmAction, IconButton, Ink, SectionTitle } from '../ui/Common'
+import { editable } from './form'
 import { TaskModel } from './TaskModel'
 
 @ComponentV2
@@ -164,7 +165,10 @@ export struct Recruitment {
     const reviewing = this.task.status === 'PENDING_REVIEW'
     const label = reviewing ? '撤回待审任务' : '取消招募'
     if (!id || !await confirmAction(this.getUIContext(), label + '？',
-      '当前任务将结束，已有申请会一并取消，冻结的积分将退回。', label, '保留任务', true)) return
+      '原任务将取消。' + (this.task.escrowStatus === 'FROZEN' ? this.task.rewardAmount + ' 积分将退回你的账户。' : '') +
+        (this.task.candidateCount ? '已有申请会一并取消。' : '') +
+        (rewrite ? '内容会复制到新任务中，退出编辑也无法恢复原任务。' : ''),
+      rewrite ? '撤回并重新编辑' : label, '保留任务', true)) return
     const ok = await this.model.perform(this.app, this.getUIContext(), async () => {
       await this.app.api.tasks.cancelTask(id)
     }, '任务已取消')
@@ -194,13 +198,12 @@ export struct Recruitment {
         action: () => this.cancel(false) }).layoutWeight(1)
       if (this.task.status === 'PENDING_REVIEW') {
         Action({ label: '撤回并重新编辑', action: () => this.cancel(true) }).layoutWeight(1.6)
-      } else if (!this.model.candidates.length && !this.model.relatedError && this.task.candidateCount === 0 &&
-        timestamp(this.task.deadline) > Date.now()) {
+      } else if (!this.model.candidates.length && !this.model.relatedError && editable(this.task, this.now)) {
         Action({ label: '编辑任务', action: () => this.app.open(Page.TaskEdit, { id: this.task.id, text: 'edit' }) })
           .layoutWeight(1)
       }
     } else {
-      Action({ label: '重新发布', action: () => this.app.verified(() => {
+      Action({ label: this.task.status === 'REJECTED' ? '修改后重新发布' : '再发类似任务', action: () => this.app.verified(() => {
         this.app.open(Page.TaskEdit, { id: this.task.id, text: 'repost' })
       }) }).layoutWeight(1)
     }
