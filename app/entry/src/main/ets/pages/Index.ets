@@ -92,8 +92,8 @@ struct Index {
     NavDestination() {
       if (name === Page.Auth) {
         Auth({ app: this.app, route: param as Route })
-      } else if (name === Page.Search) {
-        Discovery({ app: this.app, search: true, route: param as Route })
+      } else if (name === Page.Search || name === Page.Browse) {
+        Discovery({ app: this.app, search: name === Page.Search, route: param as Route })
       } else if (name === Page.Images) {
         ImagePreview({ app: this.app, route: param as Route })
       } else if (name === Page.TaskEdit) {

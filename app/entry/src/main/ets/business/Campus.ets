@@ -9,6 +9,7 @@ import { ServiceError, Services } from './session'
 export enum Page {
   Auth = 'auth',
   Search = 'search',
+  Browse = 'browse',
   ProfileEdit = 'profileEdit',
   Relations = 'relations',
   Security = 'security',
@@ -205,7 +206,7 @@ export class Campus {
 
   selectDetail(page: Page, route: Route): void {
     if (this.split && this.selection) {
-      if (this.selection.id === route.id) return
+      if (this.selection.id === route.id && this.selection.applicationId === route.applicationId) return
       const replace = (): void => {
         this.selection = route
         this.destination = route

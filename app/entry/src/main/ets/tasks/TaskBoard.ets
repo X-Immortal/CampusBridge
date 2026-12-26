@@ -1,4 +1,5 @@
 import { Campus, issue, Page } from '../business/Campus'
+import { Feed, Query } from '../discovery/query'
 import { Chip, confirmAction, Header, IconButton, Ink, Notice, Sections, toast } from '../ui/Common'
 import { Result, Rows, Tail } from '../ui/Rows'
 import { Board, latestRecords, records, sortLabels, statusLabels, TaskRecord } from './records'
@@ -87,14 +88,44 @@ export struct TaskBoard {
   private read(row: TaskRecord): void {
     if (row.unavailable) toast(this.getUIContext(), '任务已不可见')
     else if (this.board === Board.Drafts) this.app.open(Page.TaskEdit, { id: row.id, text: 'draft' })
-    else if (this.initial === undefined) this.app.selectDetail(Page.Task, { id: row.id, proofId: row.proofId })
+    else if (this.initial === undefined) this.app.selectDetail(Page.Task, {
+      id: row.id, proofId: row.proofId, applicationId: row.applicationId
+    })
     else this.app.open(Page.Task, { id: row.id, proofId: row.proofId })
+  }
+
+  private findTasks(): void {
+    if (this.initial !== undefined) {
+      this.app.open(Page.Browse, { query: new Query().select(Feed.Tasks) })
+      return
+    }
+    this.app.findTasks++
+    this.app.tab = 0
+  }
+
+  private emptyLabel(): string {
+    if (this.rows.error) return '重试'
+    if (this.term || this.stateIndex) return '清除筛选'
+    return this.board === Board.Published || this.board === Board.Drafts ? '发布任务' : '去找任务'
+  }
+
+  private emptyAction(): void {
+    if (this.rows.error) this.load(true)
+    else if (this.term || this.stateIndex) {
+      this.keyword = ''
+      this.term = ''
+      this.stateIndex = 0
+      this.filter()
+    } else if (this.board === Board.Published || this.board === Board.Drafts) {
+      this.app.verified(() => this.app.open(Page.TaskEdit))
+    } else this.findTasks()
   }
 
   @Builder
   filters() {
     Column({ space: 8 }) {
-      Search({ value: this.keyword, placeholder: this.board === Board.Drafts ? '搜索草稿' : '搜索任务' })
+      Search({ value: this.keyword, placeholder: this.board === Board.Drafts ? '搜索草稿' :
+        this.board === Board.Applications ? '搜索任务或申请留言' : '搜索任务' })
         .height(40).fontColor(Ink.text).backgroundColor(Ink.faint)
         .onChange((value: string) => {
           this.keyword = value
@@ -190,7 +221,8 @@ export struct TaskBoard {
         }.width('100%').margin({ top: 3 })
       }
     }.width('100%').alignItems(HorizontalAlign.Start).padding({ top: 15, bottom: 16, left: 17, right: 17 })
-      .backgroundColor(this.app.split && this.app.selection?.id === row.id ? Ink.soft : Ink.paper)
+      .backgroundColor(this.app.split && this.app.selection?.id === row.id &&
+        this.app.selection?.applicationId === row.applicationId ? Ink.soft : Ink.paper)
       .onClick(() => this.read(row))
   }
 
@@ -215,10 +247,7 @@ export struct TaskBoard {
           }, (item: TaskRecord) => this.recent.revision + ':' + item.id)
         } else {
           Button('去找任务').backgroundColor(Ink.brand).fontColor(Ink.paper).height(44).fontSize(15)
-            .onClick(() => {
-              this.app.findTasks++
-              this.app.tab = 0
-            })
+            .onClick(() => this.findTasks())
         }
         if (this.recent.items.length || this.recent.error) {
           Row({ space: 20 }) {
@@ -237,15 +266,8 @@ export struct TaskBoard {
     } else if (!this.rows.items.length) {
       Notice({ title: this.rows.error || (this.term || this.stateIndex ? '没有符合条件的记录' : empty[this.board]),
         busy: this.rows.busy || (this.board === Board.Pending && this.recent.busy),
-        icon: $r('sys.symbol.doc_text'), label: this.rows.error ? '重试' : this.term || this.stateIndex ? '清除筛选' : '刷新',
-        action: () => {
-          if (!this.rows.error) {
-            this.keyword = ''
-            this.term = ''
-            this.stateIndex = 0
-          }
-          this.load(true)
-        } }).layoutWeight(1)
+        icon: $r('sys.symbol.doc_text'), label: this.emptyLabel(),
+        action: () => this.emptyAction() }).layoutWeight(1)
     } else {
       Refresh({ refreshing: $$this.rows.refreshing }) {
         List() {

@@ -52,7 +52,7 @@ export struct Discovery {
 
   @Monitor('app.findTasks')
   findTasks(): void {
-    if (!this.search) this.change(new Query().select(Feed.Tasks))
+    if (!this.search && !this.route.query) this.change(new Query().select(Feed.Tasks))
   }
 
   @Monitor('app.relationsVersion')
@@ -190,7 +190,11 @@ export struct Discovery {
       }.width('100%').height(56)
     } else {
       Row({ space: 10 }) {
-        Image($r('app.media.app_icon')).width(36).height(36).borderRadius(8).accessibilityText('CampusBridge')
+        if (this.route.query) {
+          IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回', action: () => this.app.back() })
+        } else {
+          Image($r('app.media.app_icon')).width(36).height(36).borderRadius(8).accessibilityText('CampusBridge')
+        }
         Row({ space: 8 }) {
           SymbolGlyph($r('sys.symbol.magnifyingglass')).fontSize(16).fontColor([Ink.muted])
           Text(this.query.section === Feed.Tasks ? '搜任务或地点' : this.query.section === Feed.Posts ?

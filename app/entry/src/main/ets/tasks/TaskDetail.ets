@@ -65,7 +65,8 @@ export struct TaskDetail {
 
   private focusRecord(): void {
     const r = this.route
-    const key = r.proofId ? 'proof-' + r.proofId : r.applicationId ? 'application-' + r.applicationId :
+    const key = r.proofId ? 'proof-' + r.proofId :
+      r.applicationId && this.model.task?.myRole === 'REQUESTER' ? 'application-' + r.applicationId :
       r.negotiationId ? 'negotiation-' + r.negotiationId : r.focus ? r.focus + '-' + r.id : ''
     if (!key) return
     const ui = this.getUIContext()
