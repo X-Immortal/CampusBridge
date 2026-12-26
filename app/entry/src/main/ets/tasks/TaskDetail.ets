@@ -268,8 +268,8 @@ export struct TaskDetail {
       if (this.model.task) {
         this.details()
       } else {
-        Notice({ busy: this.model.busy, title: this.model.error || '任务已不可见', label: '重新加载',
-          action: () => this.refresh() })
+        Notice({ skeleton: 'article', busy: this.model.busy, title: this.model.error || '任务已不可见', label: '重新加载',
+          action: () => this.refresh() }).layoutWeight(1)
       }
     }.height('100%').width('100%').bindSheet($$this.showMore, this.options(),
       { height: SheetSize.FIT_CONTENT, backgroundColor: Ink.paper, showClose: false })

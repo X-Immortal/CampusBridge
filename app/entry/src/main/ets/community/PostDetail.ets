@@ -405,8 +405,9 @@ export struct PostDetail {
     Column() {
       if (!this.data?.post) {
         Header({ app: this.app, title: '帖子' })
-        Notice({ title: this.error, busy: !this.error, label: '重试', action: () => this.load(1, this.route.replyId,
-          this.route.text === 'discussion' || !!this.route.replyId) }).layoutWeight(1)
+        Notice({ skeleton: 'article', title: this.error, busy: !this.error, label: '重试',
+          action: () => this.load(1, this.route.replyId, this.route.text === 'discussion' || !!this.route.replyId) })
+          .layoutWeight(1)
       } else {
         PostHeader({ app: this.app, post: this.data.post, data: this.data, busy: this.busy,
           back: () => { if (!this.intercept()) this.app.back() }, edit: () => this.edit(),

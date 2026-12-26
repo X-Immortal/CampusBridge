@@ -434,7 +434,7 @@ export struct Discovery {
       Notice({ title: '登录后搜索同学', label: '登录', icon: $r('sys.symbol.person_2'),
         action: () => this.app.open(Page.Auth) })
     } else if (this.people.items.length === 0) {
-      Notice({ title: this.people.error || '没有找到相关同学', busy: this.people.busy,
+      Notice({ skeleton: 'people', title: this.people.error || '没有找到相关同学', busy: this.people.busy,
         label: this.people.error ? '重新加载' : '查看相关内容',
         action: () => { if (this.people.error) this.load(true); else this.switchTo(Feed.All) } }).layoutWeight(1)
     } else {
@@ -455,7 +455,8 @@ export struct Discovery {
   @Builder
   contents() {
     if (!this.rows.items.length && !(this.preview() && this.people.items.length)) {
-      Notice({ title: this.rows.error || (this.query.following ? '关注的同学还没有发布相关内容' : '没有符合条件的内容'),
+      Notice({ skeleton: 'feed',
+        title: this.rows.error || (this.query.following ? '关注的同学还没有发布相关内容' : '没有符合条件的内容'),
         busy: this.rows.busy || (this.preview() && this.people.busy),
         label: this.rows.error ? '重新加载' : this.query.filtered ? '清除筛选' : '刷新',
         action: () => { if (this.rows.error || !this.query.filtered) this.load(true); else this.change(this.query.clearFilters()) } })

@@ -271,7 +271,7 @@ export struct Alerts {
       this.filters()
       Divider().color(Ink.line)
       if (!this.items.length) {
-        Notice({ title: this.error || (this.query ? '没有找到相关通知' : '还没有通知'),
+        Notice({ skeleton: 'people', title: this.error || (this.query ? '没有找到相关通知' : '还没有通知'),
           illustration: this.error ? undefined : $r('app.media.letter'),
           busy: this.loading, label: this.error ? '重试' : '刷新', action: () => this.load(this.page) }).layoutWeight(1)
       } else {

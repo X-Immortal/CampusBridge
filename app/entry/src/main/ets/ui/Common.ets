@@ -1,6 +1,7 @@
 import { FrameCallback } from '@kit.ArkUI'
 import { Campus, Page } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
+import { ContentSkeleton, SkeletonLayout } from './ContentSkeleton'
 
 export class NextFrame extends FrameCallback {
   private action: () => void
@@ -139,6 +140,7 @@ export struct Action {
 
 @ComponentV2
 export struct Notice {
+  @Param skeleton: SkeletonLayout | undefined = undefined
   @Param title: string = ''
   @Param body: string = ''
   @Param label: string = ''
@@ -148,6 +150,15 @@ export struct Notice {
   @Event action: () => void = () => {}
 
   build() {
+    if (this.busy && this.skeleton) {
+      ContentSkeleton({ layout: this.skeleton, tint: Ink.line })
+    } else {
+      this.status()
+    }
+  }
+
+  @Builder
+  status() {
     Column() {
       if (this.busy) {
         LoadingProgress().color(Ink.brand).width(36).height(36)

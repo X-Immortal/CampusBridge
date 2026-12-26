@@ -288,7 +288,8 @@ export struct TaskBoard {
     if (this.board === Board.Pending && !this.rows.busy && !this.rows.items.length && !this.rows.error && !this.recent.busy) {
       this.noPending()
     } else if (!this.rows.items.length) {
-      Notice({ title: this.rows.error || (this.term || this.stateIndex ? '没有符合条件的记录' : empty[this.board]),
+      Notice({ skeleton: 'list',
+        title: this.rows.error || (this.term || this.stateIndex ? '没有符合条件的记录' : empty[this.board]),
         busy: this.rows.busy || (this.board === Board.Pending && this.recent.busy),
         illustration: this.rows.error ? undefined : $r('app.media.paper_boat'), label: this.emptyLabel(),
         action: () => this.emptyAction() }).layoutWeight(1)

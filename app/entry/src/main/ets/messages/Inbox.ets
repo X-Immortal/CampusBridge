@@ -92,7 +92,7 @@ export struct Inbox {
         }
       }.width('100%').height(54).padding({ left: 18, right: 6 })
       if (this.channel < 0) {
-        Notice({ busy: true }).layoutWeight(1)
+        Notice({ skeleton: 'people', busy: true }).layoutWeight(1)
       } else if (this.channel === 0) {
         Conversations({ app: this.app }).layoutWeight(1)
       } else {
@@ -171,8 +171,8 @@ struct Conversations {
   @Builder
   results() {
     if (!this.users.items.some((user: UserSearchView) => user.userId !== this.app.userId)) {
-      Notice({ title: this.users.error || '没有找到相关同学', busy: this.users.busy, label: this.users.error ? '重试' : '',
-        action: () => this.find() }).layoutWeight(1)
+      Notice({ skeleton: 'people', title: this.users.error || '没有找到相关同学', busy: this.users.busy,
+        label: this.users.error ? '重试' : '', action: () => this.find() }).layoutWeight(1)
     } else {
       List() {
         ForEach(this.users.items.filter((user: UserSearchView) => user.userId !== this.app.userId), (user: UserSearchView) => {
@@ -230,7 +230,7 @@ struct Conversations {
             .divider({ color: Ink.line, strokeWidth: 0.5, startMargin: 77, endMargin: 17 }).onReachEnd(() => this.load(false))
         }.layoutWeight(1).onRefreshing(() => this.load(true, true))
       } else {
-        Notice({ title: this.entries.error || '还没有私信', busy: this.entries.busy,
+        Notice({ skeleton: 'people', title: this.entries.error || '还没有私信', busy: this.entries.busy,
           illustration: this.entries.error ? undefined : $r('app.media.letter'),
           label: this.entries.error ? '重试' : '刷新', action: () => this.load(true) }).layoutWeight(1)
       }
