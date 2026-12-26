@@ -1,6 +1,6 @@
 import { PostView, ReplyView } from '../business/api'
 import { Campus, Page } from '../business/Campus'
-import { moment } from '../business/format'
+import { relative } from '../business/format'
 import { Avatar, Ink } from '../ui/Common'
 import { canInteract } from './posts'
 
@@ -31,42 +31,59 @@ export struct CommentRow {
     return menu
   }
 
+  private profile(): void {
+    this.app.open(Page.Profile, { id: this.reply.authorId })
+  }
+
   build() {
-    Column({ space: 6 }) {
-      Row({ space: 7 }) {
-        Avatar({ url: this.reply.authorAvatarUrl, name: this.reply.authorName || '同学', diameter: 27 })
-        Text(this.reply.authorName || '同学').fontSize(14).fontWeight(FontWeight.Bold).fontColor(Ink.text)
-          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-        if (this.post.authorId === this.reply.authorId) {
-          Text('楼主').fontSize(11).fontColor(Ink.secondary).backgroundColor(Ink.faint).padding(4).borderRadius(5)
-        }
-        if (this.pinned) {
-          Text('作者置顶').fontSize(11).fontColor(Ink.brand).backgroundColor(Ink.soft).padding(4).borderRadius(5)
-        }
-        if (this.reply.parentAuthorName && this.reply.parentReplyId !== this.reply.rootReplyId) {
-          Text('回复 @' + this.reply.parentAuthorName).fontSize(13).fontColor(Ink.muted)
-            .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-        }
-      }.onClick(() => this.app.open(Page.Profile, { id: this.reply.authorId }))
-      Text(this.reply.content || '').fontColor(Ink.text).fontSize(15).lineHeight(23).copyOption(CopyOptions.LocalDevice)
-      Row({ space: 14 }) {
-        Text(moment(this.reply.createdAt)).fontSize(12).fontColor(Ink.muted)
-        if (canInteract(this.post.status)) {
-          Row({ space: 4 }) {
-            SymbolGlyph(this.reply.likedByCurrentUser ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'))
-              .fontSize(14).fontColor([this.reply.likedByCurrentUser ? Ink.brand : Ink.muted])
-            Text(this.reply.likeCount ? String(this.reply.likeCount) : '赞').fontSize(13)
-              .fontColor(this.reply.likedByCurrentUser ? Ink.brand : Ink.muted)
-          }.height(33).accessibilityText(this.reply.likedByCurrentUser ? '取消点赞' : '点赞').onClick(this.like)
-          if (this.post.status === 'PUBLISHED') {
-            Text('回复').height(33).fontSize(13).fontColor(Ink.muted).onClick(this.compose)
+    Row({ space: 10 }) {
+      Avatar({ url: this.reply.authorAvatarUrl, name: this.reply.authorName || '同学',
+        userId: this.reply.authorId ?? 0, diameter: this.reply.rootReplyId ? 25 : 34 })
+        .onClick(() => this.profile())
+      Column() {
+        Row({ space: 7 }) {
+          Row({ space: 6 }) {
+            Text(this.reply.authorName || '同学').fontSize(14).fontWeight(FontWeight.Medium).fontColor(Ink.secondary)
+              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+            if (this.post.authorId === this.reply.authorId) {
+              Text('楼主').fontSize(11).fontColor(Ink.brand).backgroundColor(Ink.soft)
+                .padding({ top: 2, bottom: 2, left: 5, right: 5 }).borderRadius(4)
+            }
+            if (this.pinned) {
+              Text('作者置顶').fontSize(11).fontColor(Ink.gold)
+            }
+          }.layoutWeight(1).height(30).onClick(() => this.profile())
+          if (canInteract(this.post.status)) {
+            Row({ space: 5 }) {
+              SymbolGlyph(this.reply.likedByCurrentUser ? $r('sys.symbol.hand_thumbsup_fill') : $r('sys.symbol.hand_thumbsup'))
+                .fontSize(15).fontColor([this.reply.likedByCurrentUser ? Ink.brand : Ink.muted])
+              Text(this.reply.likeCount ? String(this.reply.likeCount) : '赞').fontSize(13)
+                .fontColor(this.reply.likedByCurrentUser ? Ink.brand : Ink.muted)
+            }.height(32).constraintSize({ minWidth: 44 }).justifyContent(FlexAlign.End).enabled(!this.busy)
+              .accessibilityText(this.reply.likedByCurrentUser ? '取消点赞' : '点赞').onClick(this.like)
           }
-          Text('…').height(33).width(38).textAlign(TextAlign.Center).fontSize(19).fontColor(Ink.muted)
-            .bindMenu(this.options()).accessibilityText(this.reply.rootReplyId ? '回复操作' : '评论操作')
-        }
-      }.width('100%').enabled(!this.busy)
-    }.padding({ left: this.reply.rootReplyId ? 49 : 18, right: 18, top: 13, bottom: 4 })
-      .backgroundColor(this.focused ? Ink.soft : Ink.paper).width('100%').alignItems(HorizontalAlign.Start)
-      .border({ width: { top: this.reply.rootReplyId ? 0 : 0.5 }, color: Ink.line })
+        }.width('100%')
+        Text() {
+          if (this.reply.parentAuthorName && this.reply.parentReplyId !== this.reply.rootReplyId) {
+            Span('回复 @' + this.reply.parentAuthorName + ' ').fontColor(Ink.brand)
+          }
+          Span(this.reply.content || '')
+        }.fontColor(Ink.text).fontSize(15).lineHeight(23).copyOption(CopyOptions.LocalDevice)
+        Row({ space: 12 }) {
+          Text(relative(this.reply.createdAt, this.app.minute)).fontSize(12).fontColor(Ink.muted)
+          if (canInteract(this.post.status)) {
+            if (this.post.status === 'PUBLISHED') {
+              Text('回复').height(35).fontSize(13).fontWeight(FontWeight.Medium).fontColor(Ink.secondary)
+                .width(44).textAlign(TextAlign.Center).onClick(this.compose)
+            }
+            Blank()
+            Text('···').height(35).width(44).textAlign(TextAlign.End).fontSize(18).fontWeight(FontWeight.Bold)
+              .fontColor(Ink.muted).bindMenu(this.options()).accessibilityText(this.reply.rootReplyId ? '回复操作' : '评论操作')
+          }
+        }.width('100%').enabled(!this.busy)
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+    }.alignItems(VerticalAlign.Top).padding({ left: this.reply.rootReplyId ? 60 : 16, right: 18,
+      top: this.reply.rootReplyId ? 2 : 12, bottom: 4 })
+      .backgroundColor(this.focused ? Ink.soft : Ink.paper).width('100%')
   }
 }

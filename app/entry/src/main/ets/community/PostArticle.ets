@@ -3,25 +3,21 @@ import { Campus, Page } from '../business/Campus'
 import { relative } from '../business/format'
 import { Follow } from '../account/Follow'
 import { Feed, Query } from '../discovery/query'
-import { Avatar, Ink, Photos } from '../ui/Common'
+import { Avatar, IconButton, Ink, Photos } from '../ui/Common'
 import { PrivatePhoto } from '../ui/Attachments'
-import { PostActions } from './PostActions'
 import { canInteract, editable, statusMessage } from './posts'
 
 @ComponentV2
-export struct PostArticle {
+export struct PostHeader {
   @Require @Param app: Campus
   @Require @Param data: PostDetailView
   @Require @Param post: PostView
   @Param busy: boolean = false
-  @Event discuss: () => void = () => {}
-  @Event refresh: () => void = () => {}
+  @Event back: () => void = () => {}
+  @Event edit: () => void = () => {}
   @Event close: () => void = () => {}
   @Event remove: () => void = () => {}
-  @Event imageReady: () => void = () => {}
   @Local author: UserHomepageView | undefined = undefined
-  @Local reason: string = ''
-  @Local reasonError: boolean = false
   @Local marked: boolean = false
 
   aboutToAppear(): void {
@@ -32,7 +28,6 @@ export struct PostArticle {
   load(): void {
     this.marked = !!this.data.markedByCurrentUser
     this.loadAuthor()
-    this.loadReason()
   }
 
   @Monitor('app.reaction')
@@ -41,7 +36,7 @@ export struct PostArticle {
     if (change && !change.like && change.postId === this.post.id) this.marked = change.active
   }
 
-  @Monitor('app.relationsVersion')
+  @Monitor('app.relationsVersion', 'app.userId')
   async loadAuthor(): Promise<void> {
     const id = this.post.authorId
     if (!id) return
@@ -56,6 +51,74 @@ export struct PostArticle {
     return !!this.app.userId && this.app.userId === this.post.authorId
   }
 
+  private options(): MenuElement[] {
+    const menu: MenuElement[] = []
+    if (this.marked) menu.push({ value: '我的收藏', action: () => this.app.open(Page.Posts, { index: 2 }) })
+    if (this.owner()) {
+      if (editable(this.post, this.app.userId)) menu.push({ value: '编辑帖子', action: () => this.edit() })
+      if (this.post.status === 'PUBLISHED') menu.push({ value: '关闭评论', action: () => this.close() })
+      if (this.post.status === 'CLOSED') menu.push({ value: '恢复评论', action: () => this.close() })
+      menu.push({ value: '删除帖子', action: () => this.remove() })
+    } else if (canInteract(this.post.status)) {
+      menu.push({ value: '举报帖子', action: () => this.app.report('POST', this.post.id, this.post.title) })
+    }
+    return menu
+  }
+
+  build() {
+    Row() {
+      IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回', action: this.back })
+      Row({ space: 8 }) {
+        Avatar({ name: this.post.authorName || '同学', userId: this.post.authorId ?? 0, url: this.post.authorAvatarUrl, diameter: 36 })
+        Column({ space: 2 }) {
+          Row({ space: 4 }) {
+            Text(this.post.authorName || '同学').fontSize(15).fontColor(Ink.text).fontWeight(FontWeight.Bold)
+              .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
+            if (this.author?.verified) {
+              SymbolGlyph($r('sys.symbol.checkmark_circle_fill')).fontSize('13vp').fontColor([Ink.brand]).accessibilityText('已实名')
+            }
+          }.width('100%')
+          Text(relative(this.post.createdAt, this.app.minute)).fontSize(12).fontColor(Ink.muted).maxLines(1)
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+      }.height(52).layoutWeight(1).onClick(() => this.app.open(Page.Profile, { id: this.post.authorId }))
+      if (!this.owner() && this.post.authorId && !this.app.blocked.get(this.post.authorId)) {
+        Follow({ app: this.app, userId: this.post.authorId, followed: this.author?.followedByCurrentUser ?? false,
+          mutual: this.author?.mutualFollow ?? false })
+        IconButton({ icon: $r('sys.symbol.paperplane'), label: '私信作者', diameter: 21, action: () => {
+          this.app.signedIn(() => {
+            if (!this.owner()) this.app.open(Page.Conversation, {
+              id: this.post.authorId, text: this.post.authorName, postId: this.post.id
+            })
+          })
+        } })
+      }
+      if (this.owner() || canInteract(this.post.status)) {
+        SymbolGlyph($r('sys.symbol.ellipsis_circle')).fontColor([Ink.text]).fontSize(21)
+          .padding(10).accessibilityText('帖子操作').enabled(!this.busy).bindMenu(this.options())
+      }
+    }.width('100%').constraintSize({ minHeight: 58 }).padding({ left: 2, right: 6 })
+  }
+}
+
+@ComponentV2
+export struct PostArticle {
+  @Require @Param app: Campus
+  @Require @Param data: PostDetailView
+  @Require @Param post: PostView
+  @Event edit: () => void = () => {}
+  @Event imageReady: () => void = () => {}
+  @Local reason: string = ''
+  @Local reasonError: boolean = false
+
+  aboutToAppear(): void {
+    this.loadReason()
+  }
+
+  private owner(): boolean {
+    return !!this.app.userId && this.app.userId === this.post.authorId
+  }
+
+  @Monitor('data')
   private async loadReason(): Promise<void> {
     this.reason = ''
     this.reasonError = false
@@ -72,19 +135,6 @@ export struct PostArticle {
     const query = new Query().select(Feed.Posts)
     query.tag = tag
     this.app.open(Page.Search, { query })
-  }
-
-  private edit(): void {
-    this.app.open(Page.PostEdit, { id: this.post.id, done: () => this.refresh() })
-  }
-
-  private options(): MenuElement[] {
-    const menu: MenuElement[] = []
-    if (editable(this.post, this.app.userId)) menu.push({ value: '编辑帖子', action: () => this.edit() })
-    if (this.post.status === 'PUBLISHED') menu.push({ value: '关闭评论', action: () => this.close() })
-    if (this.post.status === 'CLOSED') menu.push({ value: '恢复评论', action: () => this.close() })
-    menu.push({ value: '删除帖子', action: () => this.remove() })
-    return menu
   }
 
   @Builder
@@ -107,36 +157,6 @@ export struct PostArticle {
   }
 
   @Builder
-  byline() {
-    Row({ space: 10 }) {
-      Row({ space: 11 }) {
-        Avatar({ name: this.post.authorName || '同学', url: this.post.authorAvatarUrl, diameter: 44 })
-        Column({ space: 5 }) {
-          Row({ space: 6 }) {
-            Text(this.post.authorName || '同学').fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Bold)
-              .maxLines(2).textOverflow({ overflow: TextOverflow.Ellipsis }).flexShrink(1)
-            if (this.author?.verified) {
-              SymbolGlyph($r('sys.symbol.checkmark_circle')).fontSize(15).fontColor([Ink.green]).accessibilityText('已实名')
-            }
-          }
-          Text(relative(this.post.createdAt)).fontSize(12).fontColor(Ink.muted)
-        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
-      }.layoutWeight(1).onClick(() => this.app.open(Page.Profile, { id: this.post.authorId }))
-      if (!this.owner() && this.post.authorId && !this.app.blocked.get(this.post.authorId)) {
-        Follow({ app: this.app, userId: this.post.authorId, followed: this.author?.followedByCurrentUser ?? false,
-          mutual: this.author?.mutualFollow ?? false })
-        Button('私信', { type: ButtonType.Normal }).fontSize(14).fontColor(Ink.text).backgroundColor(Ink.paper)
-          .border({ color: Ink.line, width: 1, radius: 8 }).height(35)
-          .onClick(() => this.app.signedIn(() => {
-            if (!this.owner()) this.app.open(Page.Conversation, {
-              id: this.post.authorId, text: this.post.authorName, postId: this.post.id
-            })
-          }))
-      }
-    }.width('100%')
-  }
-
-  @Builder
   gallery() {
     if (canInteract(this.post.status)) {
       Photos({ app: this.app, images: (this.data.images ?? []).map((file: FileView) => file.fileUrl ?? ''),
@@ -156,7 +176,6 @@ export struct PostArticle {
       if (statusMessage(this.post.status)) {
         this.status()
       }
-      this.byline()
       Text(this.post.title ?? '').fontSize(21).lineHeight(30).fontColor(Ink.text).fontWeight(FontWeight.Bold)
         .copyOption(CopyOptions.LocalDevice)
       Text(this.post.content ?? '').fontSize(16).fontColor(Ink.text).lineHeight(27).copyOption(CopyOptions.LocalDevice)
@@ -171,25 +190,6 @@ export struct PostArticle {
           }, (tag: string) => tag)
         }.width('100%')
       }
-      Row({ space: 8 }) {
-        if (canInteract(this.post.status)) {
-          PostActions({ app: this.app, postId: this.post.id ?? 0, likes: this.post.likeCount ?? 0,
-            replies: this.post.replyCount ?? 0, marks: this.post.markCount ?? 0,
-            liked: !!this.data.likedByCurrentUser, marked: !!this.data.markedByCurrentUser, discuss: this.discuss })
-          if (this.marked) {
-            Text('我的收藏').fontSize(13).fontColor(Ink.brand).height(38)
-              .onClick(() => this.app.open(Page.Posts, { index: 2 }))
-          }
-        }
-        Blank()
-        if (this.owner()) {
-          Text('…').fontColor(Ink.muted).fontSize(21).textAlign(TextAlign.Center).height(39).width(43)
-            .accessibilityText('帖子操作').enabled(!this.busy).bindMenu(this.options())
-        } else if (canInteract(this.post.status)) {
-          Text('举报').fontSize(14).height(38).fontColor(Ink.muted)
-            .onClick(() => this.app.report('POST', this.post.id, this.post.title))
-        }
-      }.width('100%')
-    }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 13, left: 18, right: 18, bottom: 14 })
+    }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 13, left: 18, right: 18, bottom: 19 })
   }
 }

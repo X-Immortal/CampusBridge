@@ -1,8 +1,9 @@
 import { PostDetailView, ReplyView } from '../business/api'
 import { Campus, issue, Page, Route } from '../business/Campus'
 import { ServiceError } from '../business/session'
-import { Avatar, confirmAction, Header, Ink, NextFrame, Notice, toast } from '../ui/Common'
-import { PostArticle } from './PostArticle'
+import { confirmAction, Header, Ink, NextFrame, Notice, toast } from '../ui/Common'
+import { PostArticle, PostHeader } from './PostArticle'
+import { PostActions } from './PostActions'
 import { CommentRow } from './CommentRow'
 import { children, collapsed, discussion, DiscussionRow, likeComment, rows, RowKind, Thread } from './discussion'
 import { canInteract } from './posts'
@@ -163,6 +164,10 @@ export struct PostDetail {
     })
   }
 
+  private edit(): void {
+    this.app.open(Page.PostEdit, { id: this.route.id, done: () => this.load(this.page) })
+  }
+
   private close(): void {
     this.act(async () => {
       const api = this.app.api.posts
@@ -293,25 +298,10 @@ export struct PostDetail {
         Text('评论').fontSize(18).fontWeight(FontWeight.Bold).fontColor(Ink.text)
         Text(String(this.data?.post?.replyCount ?? 0)).fontSize(14).fontColor(Ink.muted)
         Blank()
-        if (this.data?.post?.status === 'CLOSED') {
-          if (this.app.userId === this.data?.post?.authorId) {
-            Text('恢复评论').fontSize(14).fontColor(Ink.brand).height(33).onClick(() => this.close())
-          } else {
-            Text('作者已关闭评论').fontSize(14).fontColor(Ink.muted)
-          }
+        if (this.data?.post?.status === 'CLOSED' && this.app.userId === this.data?.post?.authorId) {
+          Text('恢复评论').fontSize(14).fontColor(Ink.brand).height(33).onClick(() => this.close())
         }
       }.width('100%')
-      if (this.data?.post?.status === 'PUBLISHED' && (!this.editing || this.parent)) {
-        Row({ space: 10 }) {
-          if (this.app.userId) {
-            Avatar({ name: this.app.profile?.nickname ?? '', url: this.app.profile?.avatarUrl, diameter: 34 })
-          }
-          Text(this.app.userId ? this.drafts.get(0)?.text || '写下你的评论…' : '登录后评论')
-            .fontSize(14).fontColor(this.app.userId ? Ink.muted : Ink.brand).maxLines(1)
-            .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1).height(43).backgroundColor(Ink.faint)
-            .borderRadius(9).padding({ left: 12, right: 12 })
-        }.width('100%').onClick(() => this.compose())
-      }
       if (this.loading) {
         LoadingProgress().width(25).height(25).color(Ink.brand)
       } else if (this.replyError) {
@@ -322,8 +312,8 @@ export struct PostDetail {
       } else if (!this.threads.length) {
         Text('还没有评论').fontSize(14).fontColor(Ink.muted).height(50)
       }
-    }.padding({ left: 18, right: 18, top: 17, bottom: 15 }).width('100%')
-      .alignItems(HorizontalAlign.Start).border({ width: { top: 1 }, color: Ink.line })
+    }.padding({ left: 18, right: 18, top: 17, bottom: 6 }).width('100%')
+      .alignItems(HorizontalAlign.Start).border({ width: { top: 7 }, color: Ink.faint })
   }
 
   @Builder
@@ -347,7 +337,7 @@ export struct PostDetail {
             Text('收起回复').height(39).fontColor(Ink.muted).fontSize(13).onClick(() => this.more(row.thread, 0))
           }
         }
-      }.width('100%').padding({ left: 49, right: 18 }).enabled(!this.busy && !this.loading)
+      }.width('100%').padding({ left: 60, right: 18 }).enabled(!this.busy && !this.loading)
     }
   }
 
@@ -363,18 +353,43 @@ export struct PostDetail {
   }
 
   @Builder
+  interactionBar() {
+    Row({ space: 10 }) {
+      if (this.data?.post?.status === 'PUBLISHED') {
+        Row({ space: 7 }) {
+          SymbolGlyph($r('sys.symbol.pencil_line')).fontSize(17).fontColor([Ink.secondary])
+          Text(this.app.userId ? this.drafts.get(0)?.text || '写下你的评论…' : '登录后评论')
+            .fontSize(14).fontColor(Ink.secondary).maxLines(1).layoutWeight(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis })
+        }.height(40).layoutWeight(1).backgroundColor(Ink.faint).borderRadius(22)
+          .padding({ left: 14, right: 12 }).onClick(() => this.compose())
+      } else {
+        Text('作者已关闭评论').fontSize(14).fontColor(Ink.muted).layoutWeight(1)
+      }
+      PostActions({ app: this.app, postId: this.data?.post?.id ?? 0, likes: this.data?.post?.likeCount ?? 0,
+        replies: this.data?.post?.replyCount ?? 0, marks: this.data?.post?.markCount ?? 0,
+        liked: !!this.data?.likedByCurrentUser, marked: !!this.data?.markedByCurrentUser, discuss: () => this.scroll() })
+    }.width('100%').padding({ top: 9, bottom: 9, left: 16, right: 12 })
+      .border({ width: { top: 0.6 }, color: Ink.line }).enabled(!this.busy)
+      .visibility(this.editing ? Visibility.None : Visibility.Visible)
+  }
+
+  @Builder
   composer() {
     Column({ space: 4 }) {
       Row() {
         Text(this.parent ? '回复 @' + (this.parent.authorName || '同学') : '发表评论').fontSize(14)
           .fontColor(Ink.text).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+        if (this.parent) {
+          Text('改为评论').height(34).fontSize(14).fontColor(Ink.brand).margin({ right: 18 }).onClick(() => this.compose())
+        }
         Text('收起').height(34).fontSize(14).fontColor(Ink.muted).onClick(() => this.collapseInput())
       }.width('100%')
       Row({ space: 10 }) {
         TextArea({ text: this.input, placeholder: this.parent ? '写下你的回复…' : '写下你的评论…' })
           .id('commentInput').onAppear(() => this.focusComposer()).layoutWeight(1).maxLength(2000).maxLines(5).fontSize(15).fontColor(Ink.text)
           .backgroundColor(Ink.faint).borderRadius(10).onChange((v: string) => this.type(v))
-        Button('发送', { type: ButtonType.Normal }).height(40).fontSize(15).borderRadius(10)
+        Button('发送').height(40).fontSize(15)
           .backgroundColor(Ink.brand).fontColor(Ink.paper).enabled(!!this.input.trim()).onClick(() => this.send())
       }.width('100%').alignItems(VerticalAlign.Bottom)
     }.width('100%').padding({ top: 5, bottom: 11, left: 15, right: 15 })
@@ -388,20 +403,22 @@ export struct PostDetail {
 
   build() {
     Column() {
-      Header({ app: this.app, title: '帖子', back: () => { if (!this.intercept()) this.app.back() } })
       if (!this.data?.post) {
+        Header({ app: this.app, title: '帖子' })
         Notice({ title: this.error, busy: !this.error, label: '重试', action: () => this.load(1, this.route.replyId,
           this.route.text === 'discussion' || !!this.route.replyId) }).layoutWeight(1)
       } else {
+        PostHeader({ app: this.app, post: this.data.post, data: this.data, busy: this.busy,
+          back: () => { if (!this.intercept()) this.app.back() }, edit: () => this.edit(),
+          close: () => this.close(), remove: () => this.remove() })
         if (this.error) {
           Text(this.error + '，点击重试').width('100%').padding(12).fontColor(Ink.red).fontSize(14)
             .onClick(() => this.load(this.page))
         }
         List({ scroller: this.scroller }) {
           ListItem() {
-            PostArticle({ app: this.app, post: this.data.post, data: this.data, busy: this.busy,
-              discuss: () => this.scroll(), refresh: () => this.load(this.page), close: () => this.close(),
-              remove: () => this.remove(), imageReady: () => this.imageReady() })
+            PostArticle({ app: this.app, post: this.data.post, data: this.data,
+              edit: () => this.edit(), imageReady: () => this.imageReady() })
           }
           if (canInteract(this.data.post.status) || this.data.post.replyCount || this.missing || this.replyError) {
             ListItem() { this.overview() }
@@ -415,6 +432,9 @@ export struct PostDetail {
         }.width('100%').layoutWeight(1).onSizeChange((old: SizeOptions, next: SizeOptions) => {
           if (this.editing && old.height !== next.height) this.scroll(this.focused)
         })
+        if (canInteract(this.data.post.status)) {
+          this.interactionBar()
+        }
         if (this.editing) {
           this.composer()
         }
