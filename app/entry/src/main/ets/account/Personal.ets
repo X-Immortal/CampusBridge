@@ -18,9 +18,10 @@ export struct Personal {
     this.load()
   }
 
-  @Monitor('app.tab', 'app.profile', 'app.taskVersion', 'app.pointsVersion', 'app.relationsVersion')
+  @Monitor('app.tab', 'app.profile', 'app.taskVersion', 'app.pointsVersion', 'app.relationsVersion',
+    'app.destination', 'app.alertVersion', 'app.foreground')
   enter(): void {
-    if (this.app.tab === 4) this.load()
+    if (this.app.tab === 4 && !this.app.destination && this.app.foreground) this.load()
   }
 
   @Monitor('app.userId')

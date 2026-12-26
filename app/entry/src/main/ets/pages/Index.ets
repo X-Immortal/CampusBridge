@@ -107,7 +107,7 @@ struct Index {
       } else if (name === Page.Verification) {
         Verification({ app: this.app, route: param as Route })
       } else if (name === Page.Points) {
-        Points({ app: this.app })
+        Points({ app: this.app, route: param as Route })
       } else if (name === Page.ProfileEdit) {
         ProfileEdit({ app: this.app, route: param as Route })
       } else if (name === Page.Security) {

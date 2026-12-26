@@ -1,5 +1,5 @@
 import { FrozenTaskView, PointAccountView } from '../business/api'
-import { Campus, issue, Page } from '../business/Campus'
+import { Campus, issue, Page, Route } from '../business/Campus'
 import { clock } from '../business/format'
 import { Header, Ink, Notice, Sections } from '../ui/Common'
 import { Result, Rows, Tail } from '../ui/Rows'
@@ -9,6 +9,7 @@ import { calendar, CheckInDay, LedgerEntry, transaction } from './ledger'
 @ComponentV2
 export struct Points {
   @Require @Param app: Campus
+  @Require @Param route: Route
   @Local account: PointAccountView | undefined = undefined
   @Local error: string = ''
   @Local frozen: boolean = false
@@ -17,7 +18,13 @@ export struct Points {
   private scroller: Scroller = new Scroller()
 
   aboutToAppear(): void {
+    this.frozen = this.route.index === 1
     this.reload()
+  }
+
+  @Monitor('app.foreground', 'app.destination', 'app.alertVersion')
+  resume(): void {
+    if (this.app.foreground && this.app.destination === this.route && !this.rows.busy) this.reload()
   }
 
   @Monitor('app.taskVersion', 'app.pointsVersion')
@@ -69,7 +76,7 @@ export struct Points {
   recent() {
     Column({ space: 14 }) {
       if (this.account) {
-        Balance({ app: this.app, points: this.account })
+        Balance({ app: this.app, points: this.account, openFrozen: () => this.change(1) })
         Text('近七天已签到 ' + (this.account.recentCheckInDates?.length ?? 0) + ' 天')
           .fontWeight(FontWeight.Bold).fontSize(15).fontColor(Ink.text)
         Row() {
@@ -126,6 +133,13 @@ export struct Points {
           ListItem() { this.recent() }
           ListItem() { Sections({ labels: ['积分流水', '冻结明细'], selected: this.frozen ? 1 : 0,
             change: (i: number) => this.change(i) }) }
+          if (this.frozen) {
+            ListItem() {
+              Text('发布任务时冻结报酬，完成后转给接单人。审核未通过或任务取消后，积分退回你的账户。')
+                .fontSize(14).fontColor(Ink.secondary).lineHeight(21).width('100%')
+                .padding({ top: 12, bottom: 12, left: 16, right: 16 }).backgroundColor(Ink.faint)
+            }
+          }
           ForEach(this.rows.items, (entry: LedgerEntry) => {
             ListItem() { this.record(entry) }
           }, (entry: LedgerEntry) => this.rows.revision + ':' + entry.id)
