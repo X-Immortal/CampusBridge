@@ -1,3 +1,4 @@
+import { CodeResend } from '../account/codeResend'
 import { ThreadSource } from '../agent/assistantApi'
 import { LiveChannels } from '../messages/LiveChannels'
 import { Reaction } from '../community/posts'
@@ -67,6 +68,7 @@ export function issue(error: Error): string {
 @ObservedV2
 export class Campus {
   readonly leaveChecks: Map<Route, (proceed?: () => void) => boolean> = new Map()
+  readonly codeResend: CodeResend = new CodeResend()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
   readonly drafts: Map<number, string> = new Map()
@@ -168,6 +170,7 @@ export class Campus {
 
   private clear(): void {
     this.live.stop()
+    this.codeResend.clear()
     this.drafts.clear()
     this.destination = undefined
     this.selection = undefined

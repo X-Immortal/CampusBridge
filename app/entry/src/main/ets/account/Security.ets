@@ -1,5 +1,6 @@
 import { Campus, issue, Route } from '../business/Campus'
-import { ServiceError } from '../business/session'
+import { CodePurpose } from './codeResend'
+import { EmailCodeField } from './EmailCodeField'
 import { Action, confirmAction, Header, Ink, SectionTitle, toast } from '../ui/Common'
 import { Field } from '../ui/Fields'
 import { emailError, passwordError, passwordHint } from './validation'
@@ -18,19 +19,14 @@ export struct Security {
   @Local again: string = ''
   @Local busy: boolean = false
   @Local error: string = ''
-  @Local now: number = Date.now()
-  @Local sendAt: number = 0
-  private timer: number = -1
 
   aboutToAppear(): void {
     this.app.leaveChecks.set(this.route, () => this.intercept())
-    this.timer = setInterval(() => { this.now = Date.now() }, 1000)
     this.reloadEmail()
   }
 
   aboutToDisappear(): void {
     this.app.leaveChecks.delete(this.route)
-    clearInterval(this.timer)
   }
 
   private async reloadEmail(): Promise<void> {
@@ -75,24 +71,6 @@ export struct Security {
     this.error = ''
   }
 
-  private async send(): Promise<void> {
-    if (this.busy || this.sendAt > Date.now()) return
-    const email = this.email.trim()
-    this.error = emailError(email)
-    if (this.error) return
-    this.busy = true
-    try {
-      await this.app.api.account.sendEmailChangeCode({ email })
-      this.sendAt = Date.now() + 60000
-      toast(this.getUIContext(), '验证码已发送至新邮箱')
-    } catch (error) {
-      if (error instanceof ServiceError && error.retryAfter) this.sendAt = Date.now() + error.retryAfter * 1000
-      this.error = issue(error as Error)
-    } finally {
-      this.busy = false
-    }
-  }
-
   private async save(): Promise<void> {
     if (this.busy || this.panel === Setting.None) return
     const owner = this.app.userId
@@ -127,13 +105,9 @@ export struct Security {
   emailForm() {
     Field({ label: '新邮箱', value: this.email, kind: InputType.Email,
       update: (v: string) => { this.email = v; this.code = ''; this.error = '' } })
-    Row({ space: 9 }) {
-      Field({ label: '新邮箱验证码', limit: 6, value: this.code, kind: InputType.Number,
-        update: (v: string) => { this.code = v } }).layoutWeight(1)
-      Button(this.sendAt > this.now ? Math.ceil((this.sendAt - this.now) / 1000) + ' 秒后重发' : '发送验证码',
-        { type: ButtonType.Normal }).height(46).fontSize(14).borderRadius(8).backgroundColor(Ink.soft)
-        .fontColor(Ink.brand).enabled(this.now >= this.sendAt).onClick(() => this.send())
-    }.width('100%').alignItems(VerticalAlign.Bottom)
+    EmailCodeField({ app: this.app, purpose: CodePurpose.Change, email: this.email, code: this.code,
+      update: (v: string) => { this.code = v; this.error = '' }, submit: () => this.save(),
+      sending: (v: boolean) => { this.busy = v }, error: (v: string) => { this.error = v } })
     if (this.error) {
       Text(this.error).fontColor(Ink.red).fontSize(14)
     }
@@ -144,11 +118,11 @@ export struct Security {
   passwordForm() {
     Field({ label: '当前密码', kind: InputType.Password, value: this.current, limit: 256,
       update: (v: string) => { this.current = v; this.error = '' } })
-    Field({ label: '新密码', kind: InputType.Password, value: this.password, limit: 32,
-      update: (v: string) => { this.password = v } })
+    Field({ label: '新密码', kind: InputType.Password, value: this.password, limit: 256,
+      update: (v: string) => { this.password = v; this.error = '' } })
     Text(passwordHint).fontColor(Ink.muted).fontSize(13)
-    Field({ label: '确认密码', kind: InputType.Password, value: this.again, limit: 32,
-      update: (v: string) => { this.again = v } })
+    Field({ label: '确认密码', kind: InputType.Password, value: this.again, limit: 256,
+      update: (v: string) => { this.again = v; this.error = '' } })
     Text('修改后，其他设备需要重新登录。').fontColor(Ink.gold).fontSize(14)
     if (this.error) {
       Text(this.error).fontColor(Ink.red).fontSize(14)

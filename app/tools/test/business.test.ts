@@ -2,6 +2,7 @@ import { Feed, highlight, Query } from '../../entry/src/main/ets/discovery/query
 import type { DiscoveryApi } from '../../entry/src/main/ets/business/api'
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { CodePurpose, CodeResend } from '../../entry/src/main/ets/account/codeResend'
 import { emailError, nicknameError, passwordError } from '../../entry/src/main/ets/account/validation'
 import { clock, codePointCount, place, relative, remaining, reward, timestamp } from '../../entry/src/main/ets/business/format'
 
@@ -17,6 +18,22 @@ test('注册和重置密码校验与 Web 一致，昵称按 Unicode 码点计数
   assert.equal(nicknameError('🌱'.repeat(20)), '')
   assert.ok(nicknameError('🌱'.repeat(21)))
   assert.ok(nicknameError(' 同学'))
+})
+
+test('验证码重发按用途和邮箱分别计时，切回同一地址延续剩余时间', () => {
+  const codes = new CodeResend()
+  const address = 'reader@campusbridge.test'
+  const { Register, Reset, Change } = CodePurpose
+  codes.remember(Register, address, 60, 0)
+  assert.equal(codes.remaining(Register, ' Reader@CampusBridge.Test ', 7300), 53)
+  assert.equal(codes.remaining(Register, 'other@campusbridge.test', 7300), 0)
+  assert.equal(codes.remaining(Reset, address, 7300), 0)
+  codes.remember(Change, address, 125, 8000)
+  assert.equal(codes.remaining(Change, address, 9000), 124)
+  assert.equal(codes.remaining(Register, address, 9000), 51)
+  assert.equal(codes.remaining(Register, address, 61000), 0)
+  codes.clear()
+  assert.equal(codes.remaining(Change, address, 62000), 0)
 })
 
 test('校园时间按东八区解析，跨日和截止边界一致', () => {

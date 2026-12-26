@@ -2,6 +2,8 @@ import { Campus, issue, Route } from '../business/Campus'
 import { ServiceError } from '../business/session'
 import { Field } from '../ui/Fields'
 import { Action, Header, Ink } from '../ui/Common'
+import { CodePurpose } from './codeResend'
+import { EmailCodeField } from './EmailCodeField'
 import { emailError, nicknameError, passwordError, passwordHint } from './validation'
 
 enum Mode { Login, Register, Reset }
@@ -20,18 +22,23 @@ export struct Auth {
   @Local error: string = ''
   @Local hint: string = ''
   @Local busy: boolean = false
-  @Local now: number = Date.now()
-  @Local sendAt: number = 0
-  @Local loginAt: number = 0
+  @Local loginWait: number = 0
   private timer: number = -1
 
   aboutToAppear(): void {
+    this.app.leaveChecks.set(this.route, () => this.busy)
     if (this.route.text === 'register') this.mode = Mode.Register
-    this.timer = setInterval(() => { this.now = Date.now() }, 1000)
   }
 
   aboutToDisappear(): void {
-    clearInterval(this.timer)
+    this.app.leaveChecks.delete(this.route)
+    clearTimeout(this.timer)
+  }
+
+  private countdown(until: number): void {
+    clearTimeout(this.timer)
+    this.loginWait = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (this.loginWait) this.timer = setTimeout(() => this.countdown(until), 1000)
   }
 
   private switchTo(mode: Mode): void {
@@ -45,28 +52,8 @@ export struct Auth {
     this.error = ''
   }
 
-  private async send(): Promise<void> {
-    if (this.busy || this.sendAt > Date.now()) return
-    const email = this.email.trim()
-    this.error = emailError(email)
-    if (this.error) return
-    this.busy = true
-    this.hint = ''
-    try {
-      if (this.mode === Mode.Register) await this.app.api.auth.registrationCode({ email })
-      else await this.app.api.auth.resetCode({ email })
-      this.hint = '验证码已发送，请查看邮箱'
-      this.sendAt = Date.now() + 60000
-    } catch (error) {
-      if (error instanceof ServiceError && error.retryAfter) this.sendAt = Date.now() + error.retryAfter * 1000
-      this.error = issue(error as Error)
-    } finally {
-      this.busy = false
-    }
-  }
-
   private async submit(): Promise<void> {
-    if (this.busy || (this.mode === Mode.Login && Date.now() < this.loginAt)) return
+    if (this.busy || (this.mode === Mode.Login && this.loginWait > 0)) return
     const email = this.email.trim()
     this.hint = ''
     this.error = emailError(email)
@@ -96,12 +83,12 @@ export struct Auth {
         this.code = ''
         if (!this.proof) this.error = '请重新验证邮箱'
       } else {
-        this.error = nicknameError(this.nickname) || passwordError(this.password, this.again)
+        this.error = passwordError(this.password, this.again) || nicknameError(this.nickname.trim())
         if (this.error) return
         const registered = this.mode === Mode.Register
         if (registered) {
           await auth.confirmRegistration({ email, registrationToken: this.proof, password: this.password,
-            nickname: this.nickname || undefined })
+            nickname: this.nickname.trim() || undefined })
         } else {
           await auth.confirmPasswordReset({ email, resetToken: this.proof, newPassword: this.password })
         }
@@ -113,7 +100,7 @@ export struct Auth {
         if (error.code === 'INVALID_PASSWORD_RESET_TOKEN' || error.code === 'INVALID_REGISTRATION_TOKEN' ||
           error.code === 'EMAIL_ALREADY_EXISTS') this.switchTo(this.mode)
         if (error.code === 'ADMIN') this.password = ''
-        if (error.retryAfter && this.mode === Mode.Login) this.loginAt = Date.now() + error.retryAfter * 1000
+        if (error.retryAfter && this.mode === Mode.Login) this.countdown(Date.now() + error.retryAfter * 1000)
       }
       this.error = issue(error as Error)
     } finally {
@@ -123,7 +110,7 @@ export struct Auth {
 
   private submitLabel(): string {
     if (this.mode !== Mode.Login) return !this.proof ? '下一步' : this.mode === Mode.Register ? '注册' : '重置密码'
-    return this.now < this.loginAt ? Math.ceil((this.loginAt - this.now) / 1000) + ' 秒后重试' : '登录'
+    return this.loginWait ? this.loginWait + ' 秒后重试' : '登录'
   }
 
   build() {
@@ -138,40 +125,33 @@ export struct Auth {
           }.margin({ top: 54, bottom: 19 }).accessibilityText('CampusBridge')
           if (this.proof) {
             Row() {
-              Text(this.email).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+              Text(this.email).wordBreak(WordBreak.BREAK_ALL).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
                 .layoutWeight(1).fontSize(15).fontColor(Ink.muted)
               Text('更换邮箱').fontColor(Ink.brand).fontSize(14).onClick(() => this.switchTo(this.mode))
             }
-            if (this.mode === Mode.Register) {
-              Field({ label: '昵称（选填）', value: this.nickname, limit: 20, codePoints: true,
-                update: (v: string) => { this.nickname = v }, submit: () => this.submit() })
-            }
           } else {
             Field({ label: '邮箱', value: this.email, kind: InputType.Email,
-              update: (v: string) => { this.email = v; this.code = '' }, submit: () => this.submit() })
+              update: (v: string) => { this.email = v; this.code = ''; this.hint = ''; this.error = '' }, submit: () => this.submit() })
           }
           if (this.mode === Mode.Login || this.proof) {
-            Field({ label: this.mode === Mode.Login ? '密码' : '设置密码', value: this.password, mandatory: !!this.proof,
-              kind: InputType.Password, limit: 256, update: (v: string) => { this.password = v }, submit: () => this.submit() })
+            Field({ label: this.mode === Mode.Reset ? '新密码' : '密码', value: this.password, mandatory: this.mode === Mode.Register,
+              kind: InputType.Password, limit: 256,
+              update: (v: string) => { this.password = v; this.error = '' }, submit: () => this.submit() })
             if (this.proof) {
               Text(passwordHint).width('100%').fontSize(13).fontColor(Ink.muted)
-              Field({ label: '确认密码', mandatory: true, value: this.again, kind: InputType.Password, limit: 256,
-                update: (v: string) => { this.again = v }, submit: () => this.submit() })
+              Field({ label: this.mode === Mode.Reset ? '确认新密码' : '确认密码', mandatory: this.mode === Mode.Register,
+                value: this.again, kind: InputType.Password, limit: 256,
+                update: (v: string) => { this.again = v; this.error = '' }, submit: () => this.submit() })
+              if (this.mode === Mode.Register) {
+                Field({ label: '昵称（选填）', value: this.nickname, limit: 20, codePoints: true,
+                  update: (v: string) => { this.nickname = v; this.error = '' }, submit: () => this.submit() })
+              }
             }
           } else {
-            Column({ space: 8 }) {
-              Text('邮箱验证码').fontColor(Ink.text).fontSize(15).fontWeight(FontWeight.Medium)
-              Row({ space: 9 }) {
-                TextInput({ text: this.code }).type(InputType.Number).height(46)
-                  .maxLength(6).layoutWeight(1).backgroundColor(Ink.paper).border({ color: Ink.line, width: 1, radius: 8 })
-                  .onChange((v: string) => { this.code = v }).onSubmit(() => this.submit())
-                Button(this.sendAt > this.now ? Math.ceil((this.sendAt - this.now) / 1000) + ' 秒后重发' : '发送验证码',
-                  { type: ButtonType.Normal })
-                  .backgroundColor(Ink.paper).border({ radius: 8, width: 1, color: Ink.line })
-                  .fontColor(Ink.text).height(46).fontSize(14)
-                  .enabled(this.now >= this.sendAt).onClick(() => this.send())
-              }
-            }.width('100%').alignItems(HorizontalAlign.Start)
+            EmailCodeField({ app: this.app, purpose: this.mode === Mode.Register ? CodePurpose.Register : CodePurpose.Reset,
+              code: this.code, email: this.email, submit: () => this.submit(),
+              update: (v: string) => { this.code = v; this.error = '' }, error: (v: string) => { this.error = v },
+              sending: (v: boolean) => { this.busy = v } })
           }
           if (this.mode === Mode.Login) {
             Text('忘记密码？').fontColor(Ink.secondary).fontSize(14).height(38).margin({ top: -14, bottom: -10 })
@@ -181,7 +161,7 @@ export struct Auth {
             Text(this.error || this.hint).fontSize(14).fontColor(this.error ? Ink.red : Ink.green).width('100%')
           }
           Action({ label: this.submitLabel(), busy: this.busy,
-            disabled: this.mode === Mode.Login && this.now < this.loginAt, action: () => this.submit() })
+            disabled: this.mode === Mode.Login && this.loginWait > 0, action: () => this.submit() })
           Row({ space: 6 }) {
             Text(this.mode === Mode.Login ? '还没有账号？' : this.mode === Mode.Register ? '已有账号？' : '想起密码了？')
               .fontColor(Ink.secondary).fontSize(14)
