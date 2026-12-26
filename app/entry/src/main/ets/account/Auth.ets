@@ -1,7 +1,7 @@
 import { Campus, issue, Route } from '../business/Campus'
 import { ServiceError } from '../business/session'
 import { Field } from '../ui/Fields'
-import { Action, Header, Ink } from '../ui/Common'
+import { Action, AppBrand, Header, Ink } from '../ui/Common'
 import { CodePurpose } from './codeResend'
 import { EmailCodeField } from './EmailCodeField'
 import { emailError, nicknameError, passwordError, passwordHint } from './validation'
@@ -119,10 +119,7 @@ export struct Auth {
         back: () => { if (!this.busy) this.app.back() } })
       Scroll() {
         Column({ space: 17 }) {
-          Row({ space: 9 }) {
-            Image($r('app.media.app_icon')).width(42).height(42).borderRadius(10)
-            Image($r('app.media.wordmark')).width(176).height(32).objectFit(ImageFit.Contain)
-          }.margin({ top: 54, bottom: 19 }).accessibilityText('CampusBridge')
+          AppBrand().margin({ top: 54, bottom: 19 })
           if (this.proof) {
             Row() {
               Text(this.email).wordBreak(WordBreak.BREAK_ALL).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })

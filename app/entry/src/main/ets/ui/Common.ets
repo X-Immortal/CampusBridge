@@ -85,6 +85,16 @@ export struct PublishButton {
 }
 
 @ComponentV2
+export struct AppBrand {
+  build() {
+    Row({ space: 9 }) {
+      Image($r('app.media.app_icon')).width(42).height(42).borderRadius(10)
+      Image($r('app.media.wordmark')).width(176).height(32).objectFit(ImageFit.Contain)
+    }.accessibilityGroup(true).accessibilityText('CampusBridge')
+  }
+}
+
+@ComponentV2
 export struct Header {
   @Param help: string = ''
   @Require @Param title: string

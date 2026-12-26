@@ -4,7 +4,7 @@ import { Assistant, TaskAssistant } from '../agent/Assistant'
 import { AssistantSpace } from '../agent/AssistantSpace'
 import { Campus, Page, Route } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
-import { Header, Ink, Notice } from '../ui/Common'
+import { AppBrand, Header, Ink, Notice } from '../ui/Common'
 import { Inbox } from '../messages/Inbox'
 import { Personal } from '../account/Personal'
 import { Auth } from '../account/Auth'
@@ -230,7 +230,10 @@ struct Index {
       if (!apiOrigin) {
         Notice({ title: '未配置校园服务地址', body: '请使用配置了服务地址的安装包' })
       } else if (!this.app.ready) {
-        LoadingProgress().width(34).height(34).color(Ink.brand)
+        Column({ space: 35 }) {
+          AppBrand()
+          LoadingProgress().width(24).height(24).color(Ink.brand).accessibilityText('正在恢复登录状态')
+        }.width('100%').height('100%').padding({ bottom: '10%' }).justifyContent(FlexAlign.Center)
       } else {
         Column() {
           if (this.app.notice) {
