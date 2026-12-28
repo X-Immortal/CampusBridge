@@ -13,12 +13,13 @@
 
 ## 2.0 Agent 与鸿蒙客户端
 
-2.0 围绕独立 Python Agent Service 与生成式客户端交互建设，在 1.0 确定性业务契约之上演进。
+2.0 校园助手通过 1.0 业务接口协助用户表达需求、比较方案和办理业务。鸿蒙应用同时提供业务页面和助手对话。
 
 | 2.0 核心文档 | 内容 |
 | --- | --- |
-| [2.0 需求规格](agent/srs.md) | 2.0 产品定位、校园互助场景、Agent 核心能力、生成式 UI 与安全边界 |
-| [2.0 总体架构](agent/architecture.md) | 双后端拓扑、三端边界、核心选型、跨端核心契约、单向分层与 ADR |
+| [2.0 需求规格](agent/srs.md) | 用户目标、协作场景、操作确认设置与验收条件 |
+| [2.0 总体架构](agent/architecture.md) | 双后端与客户端分工、消息与上下文、生成式 UI、工具执行与授权 |
+| [上下文工程设计](agent/design/context-engineering.md) | 长对话分段压缩、滚动摘要、记忆检索与框架能力选择 |
 | [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 手机主导航、业务页面布局、校园助手与业务页面的衔接、共享组件和宽窄屏适配 |
 | [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、`HarmonyAgent` 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
 | [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对、鸿蒙端第三方库兼容性验证项及非首阶段演进边界 |
