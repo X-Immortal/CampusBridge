@@ -68,6 +68,37 @@ def core_url():
         compose("down", "--volumes", "--rmi", "local")
 
 
+async def login(core: httpx.AsyncClient, account: str) -> dict[str, str]:
+    response = await core.post(
+        "/auth/token/login",
+        json={"email": f"{account}@campusbridge.test", "password": "password"},
+    )
+    response.raise_for_status()
+    return {"Authorization": "Bearer " + response.json()["data"]["accessToken"]}
+
+
+def free_task_fields():
+    fields = task_fields()
+    fields["rewardType"] = "FREE"
+    del fields["rewardAmount"]
+    return fields
+
+
+def native_task_fields():
+    fields = {
+        **free_task_fields(),
+        "title": "代取资料" + token_hex(4),
+        "deliveryLocation": "图书馆",
+    }
+    # Native requests use the business service's local wall time.
+    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(microsecond=0, tzinfo=None)
+    fields.update(
+        deadline=(now + timedelta(days=1)).isoformat(),
+        deliveryDeadline=(now + timedelta(days=2)).isoformat(),
+    )
+    return fields
+
+
 @pytest.fixture
 async def services(core_url, settings, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
@@ -79,11 +110,7 @@ async def services(core_url, settings, monkeypatch):
         app.router.lifespan_context(app),
         http_client(app) as agent,
     ):
-        login = await core.post(
-            "/auth/token/login", json={"email": "chenyue@campusbridge.test", "password": "password"}
-        )
-        login.raise_for_status()
-        headers = {"Authorization": "Bearer " + login.json()["data"]["accessToken"]}
+        headers = await login(core, "chenyue")
         core.headers.update(headers)
         yield agent, model, core, headers
 
@@ -114,7 +141,11 @@ async def test_account_and_fulfillments_match_business_api(services):
 async def pending_publish(services):
     client, model, _, headers = services
     thread = await create_thread(client, headers)
-    fields = {**task_fields(), "deliveryLocation": "图书馆东门", "title": "帮忙取件" + token_hex(4)}
+    fields = {
+        **free_task_fields(),
+        "deliveryLocation": "图书馆东门",
+        "title": "帮忙取件" + token_hex(4),
+    }
     model.enqueue(tool_call("save_task_draft", {"fields": fields}, "draft"))
     _, events = await run(client, thread, "帮我起草取件任务", headers=headers)
     draft = result(events)
@@ -198,7 +229,7 @@ async def test_direct_publication_and_account_visibility_against_core(services):
     thread = await create_thread(client, headers)
     title = "代取图书" + token_hex(4)
     fields = {
-        **task_fields(),
+        **free_task_fields(),
         "title": title,
         "deliveryLocation": "图书馆东门",
         "routeHint": "寄存柜口令七四",
@@ -218,11 +249,7 @@ async def test_direct_publication_and_account_visibility_against_core(services):
         model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "owner"))
         _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
         assert result(owner)["routeHint"] == fields["routeHint"]
-        login = await core.post(
-            "/auth/token/login",
-            json={"email": "liangfan@campusbridge.test", "password": "password"},
-        )
-        other = {"Authorization": "Bearer " + login.json()["data"]["accessToken"]}
+        other = await login(core, "liangfan")
         other_thread = await create_thread(client, other)
         model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "visitor"))
         _, visitor = await run(client, other_thread, "查看任务", headers=other)
@@ -250,18 +277,12 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     client, model, core, headers = services
     thread = await create_thread(client, headers)
     fields = {
-        **task_fields(),
-        "title": "代取资料" + token_hex(4),
+        **native_task_fields(),
+        "rewardType": "ONLINE",
+        "rewardAmount": 10,
         "location": "北门",
-        "deliveryLocation": "图书馆",
         "routeHint": "寄存柜口令三六",
     }
-    # Native requests use the business service's local wall time.
-    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(microsecond=0, tzinfo=None)
-    fields.update(
-        deadline=(now + timedelta(days=1)).isoformat(),
-        deliveryDeadline=(now + timedelta(days=2)).isoformat(),
-    )
     response = await core.post("/task-drafts", json=fields)
     assert response.is_success, response.text
     original = response.json()["data"]
@@ -283,10 +304,14 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     model.enqueue(
         tool_call("publish_task", {**args, "draft_version": current["draftVersion"]}, "publish")
     )
+    before = (await core.get("/points")).json()["data"]
     _, waiting = await run(client, thread, "把这份草稿发出去", headers=headers)
     _, published = await run(client, thread, resume=approval(waiting), headers=headers)
     task = result(published)
-    assert task["rewardAmount"] == 15
+    assert task.get("rewardAmount") == 15, task
+    after = (await core.get("/points")).json()["data"]
+    assert after["balance"] == before["balance"] - 15
+    assert after["frozenBalance"] == before["frozenBalance"] + 15
     assert (await core.get(f"/task-drafts/{draft_id}")).status_code == 404
     model.enqueue(tool_call("get_task_detail", {"task_id": task["id"]}, "terms"))
     _, detail = await run(client, thread, "现在的约定呢", headers=headers)
@@ -309,3 +334,82 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     final = (await core.get(f"/tasks/{task['id']}")).json()["data"]
     assert final["location"] == "东门"
     assert all(final[k] == stored[k] for k in fields if k != "location")
+
+
+async def test_new_applicant_does_not_change_pending_selection(services):
+    client, model, core, owner = services
+    thread = await create_thread(client, owner)
+    response = await core.post(
+        "/tasks", json={**native_task_fields(), "matchingMode": "APPLICATION"}
+    )
+    assert response.is_success, response.text
+    task = response.json()["data"]
+    path = f"/tasks/{task['id']}"
+
+    async def apply(account, message):
+        response = await core.post(
+            path + "/applications",
+            headers=await login(core, account),
+            json={"termsVersion": task["termsVersion"], "message": message},
+        )
+        assert response.is_success, response.text
+        return response.json()["data"]
+
+    first = await apply("liangfan", "五点到")
+    args = {
+        "task_id": task["id"],
+        "application_id": first["id"],
+        "terms_version": task["termsVersion"],
+    }
+    model.enqueue(tool_call("select_task_applicant", args, "select"))
+    _, waiting = await run(client, thread, "选说五点到的那位", headers=owner)
+    await apply("sunqi", "四点能到")
+    _, selected = await run(client, thread, resume=approval(waiting), headers=owner)
+    accepted = result(selected)
+    assert accepted["id"] == first["id"] and accepted["status"] == "ACCEPTED"
+    assert (await core.get(path)).json()["data"]["providerId"] == first["applicantId"]
+
+
+async def test_replacement_proof_requires_its_own_call(services):
+    client, model, core, owner = services
+    thread = await create_thread(client, owner)
+    provider = await login(core, "liangfan")
+    response = await core.post("/tasks", json=native_task_fields())
+    assert response.is_success, response.text
+    task = response.json()["data"]
+    path = f"/tasks/{task['id']}"
+    accepted = await core.post(
+        path + "/accept", headers=provider, json={"termsVersion": task["termsVersion"]}
+    )
+    accepted.raise_for_status()
+
+    async def submit(description):
+        response = await core.post(
+            path + "/completion", headers=provider, json={"description": description}
+        )
+        assert response.is_success, response.text
+        return response.json()["data"]["id"]
+
+    original = await submit("已送到")
+    args = {"task_id": task["id"], "proof_id": original, "action": "confirm"}
+    model.enqueue(tool_call("handle_completion_proof", args, "first"))
+    _, waiting = await run(client, thread, "确认这份交付", headers=owner)
+    rejected = await core.post(
+        path + "/completion/reject", json={"proofId": original, "reason": "放在哪里了？"}
+    )
+    rejected.raise_for_status()
+    new = await submit("放在图书馆东门服务台")
+    _, stale = await run(client, thread, resume=approval(waiting), headers=owner)
+    assert result(stale)["code"] == "TASK_STATE_CONFLICT"
+
+    model.enqueue(tool_call("get_fulfillment_detail", {"task_id": task["id"]}, "check"))
+    _, detail = await run(client, thread, "看下补交的说明", headers=owner)
+    current = result(detail)
+    assert current["status"] == "PENDING_CONFIRMATION"
+    proof = next(item for item in current["submissions"] if item["id"] == new)
+    assert proof["description"] == "放在图书馆东门服务台" and proof["submittedAt"]
+    model.enqueue(tool_call("handle_completion_proof", {**args, "proof_id": proof["id"]}, "second"))
+    _, panel = await run(client, thread, "按新说明验收", headers=owner)
+    _, done = await run(client, thread, resume=approval(panel), headers=owner)
+    assert result(done)["proofId"] == new
+    assert (await core.get(path)).json()["data"]["status"] == "COMPLETED"
