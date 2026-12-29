@@ -23,7 +23,7 @@ from starlette.types import Receive, Scope, Send
 from campusbridge_agent.api.dependencies import ActiveRun, AppServices
 from campusbridge_agent.api.inputs import PreparedRun
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.control import finish_stopped_turn
+from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 logger = logging.getLogger(__name__)
@@ -43,13 +43,16 @@ async def produce_events(
     texts = context.run.user_texts
     message_id = None
     tokens: list[str] = []
+    failure = None
 
     try:
         with tracing_context(enabled=False):
             async for event in agent.events(input, run.snapshot):
                 if context.run.stopping:
                     continue
-                if isinstance(event, RunFinishedEvent):
+                if isinstance(event, RunErrorEvent):
+                    failure = event.message
+                if isinstance(event, (RunFinishedEvent, RunErrorEvent)):
                     async with context.run.input_lock:
                         context.run.accepting = False
                 if isinstance(event, TextMessageContentEvent):
@@ -64,6 +67,7 @@ async def produce_events(
         context.run.stopping = True
         raise
     except Exception as exc:
+        failure = "会话执行失败，请重试"
         logger.warning(
             "Agent response failed trace_id=%s error_type=%s",
             context.trace_id,
@@ -73,12 +77,12 @@ async def produce_events(
             encoder.encode(
                 RunErrorEvent(
                     code=AgentErrorCode.AGENT_RUN_FAILED,
-                    message="会话执行失败，请重试",
+                    message=failure,
                 )
             )
         )
     finally:
-        if context.run.stopping:
+        if context.run.stopping or failure:
             async with context.run.input_lock:
                 context.run.accepting = False
                 partial = (
@@ -90,8 +94,8 @@ async def produce_events(
                     if tokens
                     else None
                 )
-                agent.final_state = await finish_stopped_turn(
-                    services.graph, input.thread_id, partial
+                agent.final_state = await close_incomplete_turn(
+                    services.graph, input.thread_id, partial, failure=failure
                 )
         if agent.final_state is not None:
             context.run.acknowledge(agent.final_state.values.get("messages", []))

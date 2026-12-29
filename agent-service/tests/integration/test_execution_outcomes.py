@@ -15,6 +15,7 @@ from scripted import (
     run,
     success,
     task_fields,
+    thread_detail,
     tool_call,
 )
 from sqlalchemy.exc import NoResultFound, SQLAlchemyError
@@ -255,6 +256,12 @@ async def test_approval_response_schema_matches_validation_and_current_id(agent)
     await run(client, thread, resume=approval(events, decision="reject"))
 
 
+def assert_paired_tool_messages(messages):
+    calls = [call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
+    results = [m.tool_call_id for m in messages if isinstance(m, ToolMessage)]
+    assert sorted(calls) == sorted(results)
+
+
 async def test_unapproved_call_reports_authentication_from_status(agent):
     client, model, stub = agent
     thread = await create_thread(client)
@@ -263,6 +270,56 @@ async def test_unapproved_call_reports_authentication_from_status(agent):
     _, events = await run(client, thread, "查看任务")
     assert events[-1]["type"] == "RUN_ERROR"
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+    del stub.routes["GET", "/tasks/69"]
+    model.enqueue(tool_call("get_task_detail", {"task_id": 69}, "new-read"))
+    _, done = await run(
+        client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
+    )
+    assert done[-1]["outcome"]["type"] == "success", done[-1]
+    assert_paired_tool_messages(model.calls[-2])
+    assert any(
+        m.tool_call_id == "new-read" and "69" in m.text
+        for m in model.calls[-1]
+        if isinstance(m, ToolMessage)
+    )
+
+
+@pytest.mark.parametrize("expired", [True, False])
+async def test_delegated_publication_retry_respects_confirmation_setting(agent, expired):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    settings = f"{PREFIX}/settings"
+    path = ("POST", "/task-drafts/100/publish")
+    if expired:
+        stub.expire_publishes = 1
+    else:
+        stub.routes[path] = httpx2.ConnectTimeout("offline")
+    try:
+        await client.patch(
+            settings, headers=auth_headers(), json={"confirmImportantActions": False}
+        )
+        model.enqueue(tool_call("publish_task", {}, "original"))
+        _, events = await run(client, thread, "发布这份草稿")
+        state = await thread_detail(client, thread)
+        assert state["pendingInterrupts"] == [] and state["pendingApproval"] is None
+        if expired:
+            assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+        else:
+            assert "未能连接" in str(events)
+            del stub.routes[path]
+        model.enqueue(tool_call("publish_task", {}, "retry"))
+        _, done = await run(
+            client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
+        )
+        assert done[-1]["outcome"]["type"] == "success", done[-1]
+        assert_paired_tool_messages(model.calls[-2])
+        assert 100 not in stub.drafts and len(stub.publish_requests) == 1 + int(expired)
+        assert not any(
+            i["kind"] == "decision" for i in (await thread_detail(client, thread))["timeline"]
+        )
+    finally:
+        await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": True})
 
 
 async def test_repeated_call_after_approval_and_client_retry_reuse_the_post(agent):

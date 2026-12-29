@@ -17,7 +17,7 @@ from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.stream import RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.control import finish_stopped_turn
+from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.state import InterruptReason, graph_config
 from campusbridge_agent.schemas import ApiModel, Identifier
 from campusbridge_agent.ui.canvas import canvas_edits
@@ -122,5 +122,5 @@ async def cancel_run(
                 for item in snapshot.interrupts
             ):
                 raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行中的会话不存在")
-            await finish_stopped_turn(services.graph, thread.thread_id)
+            await close_incomplete_turn(services.graph, thread.thread_id)
     return reply(request, CancelResult(run_id=run_id, cancelled=True))

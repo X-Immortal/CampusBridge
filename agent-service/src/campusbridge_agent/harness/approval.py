@@ -383,10 +383,7 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
             or exc.http_status == 401
         ):
             await self.executions.release_pending(context, approval["approval_id"])
-            if (
-                exc.code == AgentErrorCode.RUN_CANCELLED
-                or approval["action_name"] in self.registry.direct_writes
-            ):
+            if exc.code == AgentErrorCode.RUN_CANCELLED or not approval["requires_confirmation"]:
                 if exc.http_status == 401:
                     raise exc
                 return self._result(error_message(call_id, exc.code, exc.message))

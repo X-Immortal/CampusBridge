@@ -79,15 +79,20 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         return None
 
 
-async def finish_stopped_turn(
+async def close_incomplete_turn(
     graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any],
     thread_id: str,
     partial: AIMessage | None = None,
+    *,
+    failure: str | None = None,
 ) -> StateSnapshot:
     """Retain completed work and close interrupted tool calls before a fresh inference."""
     config = graph_config(thread_id)
     snapshot = await graph.aget_state(config)
-    if any(item.value["type"] != InterruptReason.ASK_USER for item in snapshot.interrupts):
+    if snapshot.interrupts and (
+        failure
+        or any(item.value["type"] != InterruptReason.ASK_USER for item in snapshot.interrupts)
+    ):
         return snapshot
     questions = {item.value["tool_call_id"]: item.value["question"] for item in snapshot.interrupts}
     if snapshot.next:
@@ -108,7 +113,8 @@ async def finish_stopped_turn(
                 metadata.update(question=question, questionId=question["questionId"])
             extra.append(
                 ToolMessage(
-                    "用户已停止本轮。操作未返回结果，涉及写入时先核对最新业务记录。",
+                    (f"{failure}。" if failure else "用户已停止本轮。")
+                    + "操作未返回结果，涉及写入时先核对最新业务记录。",
                     name=call["name"],
                     tool_call_id=call["id"],
                     status="error",
