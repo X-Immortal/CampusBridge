@@ -10,6 +10,7 @@ import httpx
 import pytest
 from pydantic import AnyHttpUrl
 from scripted import (
+    PREFIX,
     ScriptedModel,
     approval,
     create_thread,
@@ -155,3 +156,42 @@ async def test_native_draft_edit_invalidates_pending_approval(services, pending_
         "/users/me/tasks", params={"role": "REQUESTER", "keyword": fields["title"]}
     )
     assert tasks.json()["data"]["total"] == 0
+
+
+async def test_repeated_save_continue_and_direct_publish_against_core(services):
+    client, model, core, headers = services
+    thread = await create_thread(client, headers)
+    title = "代取图书" + token_hex(4)
+    fields = {**task_fields(), "title": title, "deliveryLocation": "图书馆东门"}
+    model.enqueue(tool_call("save_task_draft", {"fields": fields}, "save"))
+    _, events = await run(client, thread, "保存到草稿箱", runId="save", headers=headers)
+    draft = result(events)
+    for i, body in enumerate(
+        (
+            {"message": "保存到草稿箱", "runId": "save"},
+            {"forwardedProps": {"continue": True}},
+        )
+    ):
+        model.enqueue(tool_call("save_task_draft", {"fields": fields}, f"again{i}"))
+        _, retry = await run(client, thread, headers=headers, **body)
+        assert retry[-1]["outcome"]["type"] == "success"
+    page = await core.get("/task-drafts/page", params={"keyword": title})
+    (stored,) = page.json()["data"]["items"]
+    assert stored["id"] == draft["draftId"]
+    assert stored["draftVersion"] == draft["draftVersion"]
+
+    settings = f"{PREFIX}/settings"
+    try:
+        change = await client.patch(
+            settings, headers=headers, json={"confirmImportantActions": False}
+        )
+        assert change.json()["data"]["confirmImportantActions"] is False
+        model.enqueue(tool_call("publish_task", {"draft_id": draft["draftId"]}, "publish"))
+        _, events = await run(client, thread, "现在发布", headers=headers)
+        published = result(events)
+        tasks = await core.get("/users/me/tasks", params={"role": "REQUESTER", "keyword": title})
+        (task,) = tasks.json()["data"]["items"]
+        assert task["id"] == published["id"]
+        assert (await core.get(f"/task-drafts/{draft['draftId']}")).status_code == 404
+    finally:
+        await client.patch(settings, headers=headers, json={"confirmImportantActions": True})
