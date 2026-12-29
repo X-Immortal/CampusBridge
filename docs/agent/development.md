@@ -4,7 +4,13 @@
 
 ## 1. 环境配置
 
-准备可用的 PostgreSQL 数据库和 `vector` 扩展。仓库的[测试环境 Compose](../../deploy/test/docker-compose.yml) 使用 `pgvector/pgvector:pg16`。本机直连该容器时，默认地址为 `127.0.0.1:5433`，库名为 `campusbridge_agent`。服务首次启动会尝试创建 `vector` 扩展，应用账号权限有限时由数据库管理员预先安装。
+[开发环境](../../deploy/dev/docker-compose.yml)和[测试环境](../../deploy/test/docker-compose.yml)均使用 `pgvector/pgvector:pg16`，数据库名为 `campusbridge_agent`，默认分别监听 `127.0.0.1:5432` 和 `127.0.0.1:5433`。按[开发环境示例](../../deploy/dev/.env.example)配置 `deploy/dev/.env` 后，从仓库根目录启动助手数据库。
+
+```bash
+docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
+```
+
+服务首次启动时创建 `vector` 扩展。应用账号权限有限时，由数据库管理员预先安装。
 
 配置通过环境变量或本地 `agent-service/.env` 提供。凭据仅存于本机或部署平台的密钥配置中。
 
@@ -46,7 +52,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 | 消息、工具结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。提取过程中的原始消息历史只在本次操作期间保留 |
 
-升级使用过 LangMem 的开发库时，原有 Store 数据保留在原表，当前服务只读取 Mem0 集合。切换前先在旧服务处理仍在等待的工具确认和同步提问，避免跨版本恢复旧执行现场。
+[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)在空库中一次创建三张应用表。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库的会话、执行记录和记忆不会自动迁入。
 
 ## 3. 验证与生成文件
 
