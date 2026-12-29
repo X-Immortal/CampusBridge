@@ -34,6 +34,7 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     _, events = await run(client, thread, "帮我看看")
     assert events[-1]["outcome"]["type"] == "success", events[-1]
     assert "东校区取件草稿" not in str(events)
+    assert "history-0 " not in str(events)
     assert len(model.calls) == 4
     assert "history-0 " in str(model.calls[0])
     for call in model.calls[1:]:

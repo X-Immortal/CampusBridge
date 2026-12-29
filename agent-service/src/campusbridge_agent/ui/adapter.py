@@ -16,11 +16,13 @@ from ag_ui.core import (
     StateSnapshotEvent,
     ToolCallArgsEvent,
     ToolCallEndEvent,
+    ToolCallResultEvent,
     ToolCallStartEvent,
 )
 from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
 from ag_ui_langgraph.agent import ProcessedEvents
+from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
@@ -99,10 +101,20 @@ class CampusUiAgent(LangGraphAgent):
         if initial:
             yield initial
 
+    async def get_state_and_messages_snapshots(
+        self, config: RunnableConfig
+    ) -> AsyncGenerator[ProcessedEvents, None]:
+        # History is paginated by the thread API. Avoid translating the entire
+        # checkpoint into a second copy of the conversation for each SSE stream.
+        self.final_state = await self.graph.aget_state(config)
+        yield StateSnapshotEvent(snapshot=self.get_state_snapshot(self.final_state.values))
+
     async def events(
         self, input: RunAgentInput, snapshot: StateSnapshot
     ) -> AsyncIterator[BaseEvent]:
         values = dict(snapshot.values)
+        history_size = len(values.get("messages", []))
+        reported: set[str] = set()
         screen = Interrupts.from_checkpoint(snapshot)
         previous = public_state(values, screen)
         config = graph_config(input.thread_id)
@@ -123,6 +135,8 @@ class CampusUiAgent(LangGraphAgent):
                 ):
                     yield frame
                 continue
+            elif isinstance(event, ToolCallResultEvent):
+                reported.add(event.tool_call_id)
             elif isinstance(event, ToolCallEndEvent):
                 previews.pop(event.tool_call_id, None)
             if event.type == EventType.RUN_STARTED:
@@ -153,13 +167,26 @@ class CampusUiAgent(LangGraphAgent):
                     content=event.value,
                 )
                 continue
-            if event.type == EventType.STATE_DELTA:
+            if event.type in (EventType.STATE_DELTA, EventType.MESSAGES_SNAPSHOT):
                 continue
             if isinstance(event, (StateSnapshotEvent, RunFinishedEvent)):
                 if isinstance(event, RunFinishedEvent):
-                    self.final_state = await self.graph.aget_state(config)
+                    if self.final_state is None:
+                        self.final_state = await self.graph.aget_state(config)
                     values = self.final_state.values
                     screen = Interrupts.from_checkpoint(self.final_state)
+                    # Preflight failures produce ToolMessages without on_tool_end.
+                    for message in values.get("messages", [])[history_size:]:
+                        if (
+                            isinstance(message, ToolMessage)
+                            and message.tool_call_id not in reported
+                        ):
+                            yield ToolCallResultEvent(
+                                tool_call_id=message.tool_call_id,
+                                message_id=message.id or message.tool_call_id,
+                                content=message.text,
+                                role="tool",
+                            )
                 else:
                     values.update(event.snapshot)
                 public = public_state(values, screen)
