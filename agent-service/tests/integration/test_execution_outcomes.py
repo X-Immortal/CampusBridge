@@ -35,6 +35,27 @@ async def execution(app, thread, consent):
     )
 
 
+async def test_approval_replay_uses_the_business_result_independent_of_model_text(
+    agent, monkeypatch
+):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    model.enqueue(tool_call("publish_task", {}, "publish"))
+    _, events = await run(client, thread, "发布这份草稿")
+    consent = approval(events)
+    monkeypatch.setattr("campusbridge_agent.tools.common.model_output", lambda data: "发布成功")
+    _, done = await run(client, thread, resume=consent)
+    assert done[-1]["outcome"]["type"] == "success"
+    result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
+    assert result.text == "发布成功" and result.artifact is None
+
+    _, replay = await run(client, thread, resume=consent)
+    assert replay[-1]["result"]["id"] == 69
+    assert replay[-1]["result"]["status"] == "OPEN"
+    assert len(stub.publish_requests) == 1
+
+
 async def test_published_task_can_be_replayed_when_directory_update_fails(settings, monkeypatch):
     stub = BusinessStub()
     stub.save(100, task_fields())

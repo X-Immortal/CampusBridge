@@ -38,7 +38,7 @@ from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, PendingApproval
-from campusbridge_agent.tools.common import PreparedWrite, ToolData, model_output
+from campusbridge_agent.tools.common import PreparedWrite, ToolData, result_message
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.tools.state import ToolUpdates
 
@@ -81,11 +81,7 @@ def error_message(
         {"field": item["field"], "message": item["message"]} for item in errors or []
     ]
     payload: ToolData = {"code": str(code), "message": message, "errors": issues}
-    return ToolMessage(
-        model_output(payload),
-        tool_call_id=call_id,
-        status="error",
-    )
+    return result_message(call_id, payload, status="error")
 
 
 def previous_result(stored: Execution, call_id: str) -> ToolMessage:
@@ -93,9 +89,9 @@ def previous_result(stored: Execution, call_id: str) -> ToolMessage:
         return error_message(
             call_id, AgentErrorCode.WRITE_ALREADY_ATTEMPTED, UNCERTAIN_WRITE_NOTICE
         )
-    return ToolMessage(
-        model_output(stored.result_summary),
-        tool_call_id=call_id,
+    return result_message(
+        call_id,
+        stored.result_summary,
         status="success" if stored.status == ExecutionStatus.SUCCEEDED else "error",
     )
 
@@ -358,7 +354,9 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
 
         assert isinstance(output, Command) and isinstance(output.update, dict)
         message: ToolMessage = output.update["messages"][0]
-        data = WRITE_RESULT.validate_json(message.text)
+        data = WRITE_RESULT.validate_python(message.artifact)
+        # The execution ledger owns the structured result. Checkpoint only the model view.
+        message.artifact = None
         if data.get("code") == "RESOURCE_CONFLICT":
             await self.executions.release_pending(context, approval["approval_id"])
         else:

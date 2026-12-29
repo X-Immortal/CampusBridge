@@ -3,7 +3,7 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
-from typing import Concatenate, Protocol, Unpack
+from typing import Concatenate, Literal, Protocol, Unpack
 
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
@@ -93,7 +93,6 @@ def clipped(value: JsonValue) -> JsonValue:
 
 def model_output(value: JsonValue) -> str:
     """Keep structured business results compact for the model."""
-    value = clipped(value)
 
     def encode(data: JsonValue) -> str:
         return json.dumps(data, ensure_ascii=False, separators=(",", ":"))
@@ -116,21 +115,30 @@ def model_output(value: JsonValue) -> str:
     return payload
 
 
+def result_message(
+    call_id: str,
+    data: ToolData,
+    *,
+    status: Literal["success", "error"] = "success",
+    include_result: bool = False,
+) -> ToolMessage:
+    safe = clipped(data)
+    return ToolMessage(
+        model_output(safe),
+        tool_call_id=call_id,
+        status=status,
+        artifact=safe if include_result else None,
+    )
+
+
 def tool_result(
     runtime: BusinessRuntime, data: ToolData, **updates: Unpack[ToolUpdates]
 ) -> Command[str]:
-    assert runtime.tool_call_id is not None
-    return Command(
-        update={
-            **updates,
-            "messages": [
-                ToolMessage(
-                    model_output(data),
-                    tool_call_id=runtime.tool_call_id,
-                )
-            ],
-        }
-    )
+    call_id = runtime.tool_call_id
+    assert call_id is not None
+    writing = call_id in runtime.state.get("prepared_writes", {})
+    message = result_message(call_id, data, include_result=writing)
+    return Command(update={**updates, "messages": [message]})
 
 
 @dataclass(frozen=True)
