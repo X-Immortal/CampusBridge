@@ -43,7 +43,7 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
                 run.refs = refs
                 updates.update(reference_updates(refs.selection))
             if "userAction" not in metadata and "questionId" not in metadata:
-                run.preview = message.text[:160]
+                run.add_text(message.text)
         if edits:
             canvases: dict[str, Canvas] = {}
             for key, edit in edits.items():

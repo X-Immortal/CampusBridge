@@ -45,7 +45,7 @@ class RunState:
     stopping: bool = False
     continuing: bool = False
     write_started: bool = False
-    preview: str | None = None
+    user_texts: list[str] = field(default_factory=list, repr=False)
     inline_ids: set[str] = field(default_factory=set)
     canvas_edits: list["CanvasEdit"] = field(default_factory=list)
     canvas_writes: dict[str, "Canvas"] = field(default_factory=dict)
@@ -53,6 +53,10 @@ class RunState:
     questions: dict[str, JsonObject] = field(default_factory=dict)
     draft_write_uncertain: bool = False
     authentication_required: bool = False
+
+    def add_text(self, text: str) -> None:
+        self.user_texts.append(text)
+        self.memory = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,7 +69,6 @@ class AgentRuntimeContext:
     trace_id: str
     thread_id: str | None = None
     run_id: str | None = None
-    user_text: str | None = field(default=None, repr=False)
     approved_id: str | None = None
     decision: Literal["approve", "reject"] | None = None
     write_retry_count: int = 0

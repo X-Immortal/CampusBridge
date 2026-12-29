@@ -1,9 +1,11 @@
 import asyncio
 import json
+from unittest.mock import AsyncMock
 
+import httpx2
 import pytest
 from langchain_core.messages import AIMessage
-from scripted import PREFIX, ScriptedModel, create_thread, http_client, run, tool_call
+from scripted import PREFIX, ScriptedModel, create_thread, http_client, run, success, tool_call
 from support import HashEmbeddings, auth_headers
 
 from campusbridge_agent.main import create_app
@@ -19,14 +21,26 @@ def facts(*items):
     )
 
 
+class CampusEmbeddings(HashEmbeddings):
+    def embed_query(self, text):
+        # Keep two campuses on the same topic when testing in-place corrections.
+        return super().embed_query(text.replace("仙林校区", "校区").replace("鼓楼校区", "校区"))
+
+
 @pytest.fixture
-async def memory_agent(settings):
+def business_route():
+    return AsyncMock()
+
+
+@pytest.fixture
+async def memory_agent(settings, business_route):
     main = ScriptedModel()
     extractor = ScriptedModel()
     app = create_app(
         settings,
+        business_transport=httpx2.MockTransport(business_route),
         models=ModelRegistry(
-            main_agent=main, memory_extraction=extractor, embedding=HashEmbeddings()
+            main_agent=main, memory_extraction=extractor, embedding=CampusEmbeddings()
         ),
     )
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -116,3 +130,54 @@ async def test_disabling_memory_disables_automatic_and_explicit_retrieval(memory
         assert text in (await client.get(MEMORIES, headers=headers)).text
     finally:
         await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
+
+
+@pytest.mark.parametrize("operation", ["update", "delete", "disable"])
+async def test_memory_changes_invalidate_recall_before_next_inference(
+    memory_agent, operation, business_route
+):
+    client, model, extractor, memories = memory_agent
+    uid = {"update": 701, "delete": 702, "disable": 703}[operation]
+    headers = auth_headers(uid)
+    before, after = "我平时在仙林校区取件", "我平时在鼓楼校区取件"
+    extractor.enqueue(facts(before))
+    await memories.extract(uid, before)
+    page = await client.get(MEMORIES, headers=headers)
+    key = page.json()["data"]["items"][0]["memoryId"]
+    path = f"{MEMORIES}/{key}"
+    thread = await create_thread(client, headers=headers)
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def drafts(request):
+        entered.set()
+        await release.wait()
+        return success({"items": [], "page": 1, "size": 5, "total": 0})
+
+    business_route.side_effect = drafts
+    model.enqueue(tool_call("list_my_task_drafts", {}))
+    async with asyncio.timeout(30):
+        running = asyncio.create_task(run(client, thread, before, headers=headers))
+        try:
+            await entered.wait()
+            if operation == "disable":
+                result = await client.patch(
+                    SETTINGS, json={"memoryEnabled": False}, headers=headers
+                )
+            elif operation == "delete":
+                result = await client.delete(path, headers=headers)
+            else:
+                result = await client.patch(path, json={"content": after}, headers=headers)
+            assert result.status_code == 200
+        finally:
+            release.set()
+        _, events = await running
+    assert events[-1]["outcome"]["type"] == "success", events
+
+    def recalled(call):
+        block = next(m for m in call if m.text.startswith("当轮业务上下文"))
+        return json.loads(block.text.split("\n", 1)[1])["memory"].get("memories", [])
+
+    assert before in recalled(model.calls[0])
+    assert before not in recalled(model.calls[-1])
+    if operation == "update":
+        assert after in recalled(model.calls[-1])

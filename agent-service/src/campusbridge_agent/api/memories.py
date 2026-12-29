@@ -28,7 +28,9 @@ async def list_memories(
 async def update_memory(
     request: Request, services: Services, context: Runtime, memory_id: MemoryId, patch: MemoryPatch
 ) -> ApiResponse[MemoryView]:
-    return reply(request, await services.memories.update(context, memory_id, patch.content))
+    item = await services.memories.update(context, memory_id, patch.content)
+    services.invalidate_memory(context.user_id)
+    return reply(request, item)
 
 
 @router.delete("/{memoryId}")
@@ -36,4 +38,5 @@ async def delete_memory(
     request: Request, services: Services, context: Runtime, memory_id: MemoryId
 ) -> ApiResponse[None]:
     await services.memories.delete(context, memory_id)
+    services.invalidate_memory(context.user_id)
     return reply(request, None)

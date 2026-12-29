@@ -150,8 +150,10 @@ class MemoryService:
         if not self.client or not query or not context.settings.memory_enabled:
             return {}
         try:
+            if not (await self.accounts.get(context.user_id)).memory_enabled:
+                return {}
             result = await self.client.search(
-                query[:1000], filters={"user_id": str(context.user_id)}, top_k=5
+                query[-1000:], filters={"user_id": str(context.user_id)}, top_k=5
             )
             return {
                 "memories": [

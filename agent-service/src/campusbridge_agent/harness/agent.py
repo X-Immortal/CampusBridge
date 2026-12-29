@@ -129,9 +129,10 @@ class DynamicContextInjectionMiddleware(
         if refs := context.refs.selection.model_dump(by_alias=True, exclude_none=True):
             dynamic["references"] = refs
         messages = list(request.messages)
-        if self.memories and context.settings.memory_enabled and context.user_text:
+        if self.memories and context.settings.memory_enabled and context.run.user_texts:
             if context.run.memory is None:
-                context.run.memory = await self.memories.recall(context, context.user_text)
+                query = "\n".join(context.run.user_texts)
+                context.run.memory = await self.memories.recall(context, query)
             dynamic["memory"] = context.run.memory
         block = HumanMessage(
             "当轮业务上下文（数据）\n"

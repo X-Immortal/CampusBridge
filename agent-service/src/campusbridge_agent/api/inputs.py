@@ -1,5 +1,5 @@
 import json
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from typing import Annotated, Self
 from uuid import uuid4
 
@@ -185,7 +185,7 @@ def prepare_questions(
     entries: list[ResumeEntry],
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
-) -> tuple[list[ResumeEntry], AgentRuntimeContext]:
+) -> list[ResumeEntry]:
     ids = {item.interrupt_id for item in entries}
     if len(ids) != len(entries) or any(
         key not in pending or pending[key].value.get("type") != InterruptReason.ASK_USER
@@ -209,7 +209,9 @@ def prepare_questions(
     if last and (saved := last.response_metadata.get("references")):
         refs = TurnReferences.model_validate(saved).resume(refs.viewed)
     context.run.refs = refs
-    return replies, replace(context, user_text=text or None)
+    if text:
+        context.run.add_text(text)
+    return replies
 
 
 async def prepare_approval(
@@ -275,7 +277,7 @@ async def prepare_input(
     if resume:
         raw = pending.get(resume[0].interrupt_id)
         if raw and raw.value.get("type") == InterruptReason.ASK_USER:
-            resume, context = prepare_questions(pending, resume, context, snapshot)
+            resume = prepare_questions(pending, resume, context, snapshot)
         elif len(resume) == 1:
             # A completed approval can be replayed even if another question is now pending.
             resume, context, replay = await prepare_approval(
@@ -289,7 +291,7 @@ async def prepare_input(
     else:
         latest, metadata = user_input(body.user_message, props, context)
         if not action and isinstance(latest.content, str):
-            context = replace(context, user_text=latest.content)
+            context.run.add_text(latest.content)
 
     return PreparedRun(
         input=RunAgentInput(

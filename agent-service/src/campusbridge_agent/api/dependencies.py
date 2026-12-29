@@ -42,6 +42,11 @@ class AppServices:
     runs: dict[tuple[int, str, str], ActiveRun] = field(default_factory=dict)
     active_threads: set[tuple[int, str]] = field(default_factory=set)
 
+    def invalidate_memory(self, user_id: int) -> None:
+        for active in self.runs.values():
+            if active.context.user_id == user_id:
+                active.context.run.memory = None
+
 
 def app_services(request: Request) -> AppServices:
     return request.app.state.services

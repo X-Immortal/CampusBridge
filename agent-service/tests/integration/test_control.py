@@ -1,4 +1,5 @@
 import asyncio
+from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
@@ -61,6 +62,9 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
     model.enqueue(AIMessage(content="已查到"), AIMessage(content="只看今晚"))
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        memory = app.state.services.memories
+        memory.recall = AsyncMock(side_effect=[{}, {"memories": ["晚间偏好"]}])
+        memory.schedule = Mock()
         thread = await create_thread(client)
         running = asyncio.create_task(run(client, thread, "找任务", runId="current"))
         await entered.wait()
@@ -83,6 +87,11 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             release.set()
         _, events = await running
         assert events[-1]["outcome"]["type"] == "success", events
+        assert memory.recall.await_count == 2
+        assert memory.recall.await_args.args[1] == "找任务\n只看今晚的\n只看仙林"
+        assert "晚间偏好" in str(model.calls[-1])
+        memory.schedule.assert_called_once()
+        assert memory.schedule.call_args.args[1] == "找任务\n只看今晚的\n只看仙林"
         assert len(model.calls) == 2
         assert (
             sum(e["type"] == "RUN_STARTED" for e in events)

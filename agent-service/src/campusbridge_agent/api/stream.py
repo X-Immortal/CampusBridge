@@ -41,7 +41,7 @@ async def produce_events(
         config={"callbacks": callbacks},
         metadata=run.metadata,
     )
-    message = context.user_text
+    texts = context.run.user_texts
     message_id = None
     tokens: list[str] = []
 
@@ -59,8 +59,8 @@ async def produce_events(
                         tokens.clear()
                     tokens.append(event.delta)
                 await outgoing.send(encoder.encode(event))
-                if message and isinstance(event, RunFinishedEvent):
-                    services.memories.schedule(context, message)
+                if texts and isinstance(event, RunFinishedEvent):
+                    services.memories.schedule(context, "\n".join(texts))
     except asyncio.CancelledError:
         context.run.stopping = True
         raise
@@ -95,7 +95,7 @@ async def produce_events(
                     services.graph, input.thread_id, partial
                 )
         if agent.final_state is not None:
-            preview = context.run.preview or (message[:160] if message is not None else None)
+            preview = texts[-1][:160] if texts else None
             try:
                 await services.threads.touch(
                     context, preview, agent.final_state.values.get("active_draft_id")
