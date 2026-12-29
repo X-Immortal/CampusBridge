@@ -5,7 +5,7 @@ from uuid import uuid4
 
 import httpx
 import httpx2
-from jsonpointer import resolve_pointer
+from a2ui.core.state.data_model import DataModel
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -256,7 +256,7 @@ def first_card_action(events):
     component = update["components"][0]
     actions = component["actions"]
     if isinstance(actions, dict):
-        actions = resolve_pointer(data["updateDataModel"]["value"], actions["path"])
+        actions = DataModel(data["updateDataModel"]["value"]).get(actions["path"])
     return {
         **actions[0]["event"],
         "surfaceId": update["surfaceId"],
