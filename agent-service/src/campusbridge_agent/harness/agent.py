@@ -108,6 +108,8 @@ class DynamicContextInjectionMiddleware(
             "activeDraftVersion": request.state.get("active_draft_version"),
             "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
+        if refs := context.refs.selection.model_dump(by_alias=True, exclude_none=True):
+            dynamic["references"] = refs
         messages = list(request.messages)
         if self.memories and context.settings.memory_enabled and context.user_text:
             if context.run.memory is None:

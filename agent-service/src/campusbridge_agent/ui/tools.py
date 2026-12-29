@@ -1,13 +1,10 @@
-import json
 from datetime import UTC, datetime
-from typing import Annotated
 
 from langchain.tools import ToolRuntime, tool
-from langchain_core.messages import AIMessage, ToolMessage
-from langgraph.types import Command, interrupt
-from pydantic import Field, JsonValue
+from langchain_core.messages import ToolMessage
+from langgraph.types import Command
+from pydantic import JsonValue
 
-from campusbridge_agent.harness.state import InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.catalog import AgentComponents
@@ -73,42 +70,3 @@ async def update_ui(
     change = patch_operation(surface_id, data_path, value)
     snapshot = compact_surface(surface_id, [*existing, change], replacement=components)
     return display_result(runtime, surface_id, snapshot, "界面已更新")
-
-
-@tool
-async def ask_user(
-    surface_id: Identifier,
-    prompt: Annotated[str, Field(min_length=1, max_length=500)],
-    components: AgentComponents,
-    data_model: JsonObject,
-    runtime: ToolRuntime[AgentRuntimeContext],
-) -> Command[str]:
-    """在缺少关键信息时显示澄清表单并等待用户回答。"""
-    validate_agent_surface(surface_id)
-    message = runtime.state["messages"][-1]
-    if isinstance(message, AIMessage) and any(
-        call["id"] != runtime.tool_call_id and call["args"].get("surface_id") == surface_id
-        for call in message.tool_calls
-    ):
-        # The graph task ID stays stable when the interrupted tool is resumed.
-        assert runtime.execution_info is not None
-        surface_id = f"form_{runtime.execution_info.task_id}"
-    operations = surface_operations(surface_id, components, data_model)
-    response = interrupt(
-        {
-            "type": InterruptReason.ASK_USER.value,
-            "message": prompt,
-            "operations": operations,
-            "references": runtime.context.refs.model_dump(exclude_none=True),
-        }
-    )
-    assert runtime.tool_call_id is not None
-    reply = ToolMessage(
-        json.dumps(response, ensure_ascii=False),
-        tool_call_id=runtime.tool_call_id,
-        response_metadata={
-            "createdAt": datetime.now(UTC).isoformat(),
-            "userReply": response is not None,
-        },
-    )
-    return Command(update={"messages": [reply], "ui_surfaces": {surface_id: []}})

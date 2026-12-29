@@ -15,6 +15,7 @@ from campusbridge_agent.harness.state import (
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.ui.operations import Operation, Operations
+from campusbridge_agent.ui.questions import QuestionCard
 from campusbridge_agent.ui.surfaces import PendingInterrupt, SurfaceState
 
 
@@ -27,13 +28,22 @@ class TimelineItem(ApiModel):
         return f"{self.created_at}|{self.item_id}"
 
 
+class QuestionItem(TimelineItem):
+    kind: Literal["question"] = "question"
+    question: QuestionCard
+    status: Literal["pending", "answered", "cancelled"]
+    reply_id: str | None = None
+
+
 class MessageItem(TimelineItem):
+    question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     kind: Literal["message"]
     role: Literal["user", "assistant"]
     content: str
 
 
 class FormReply(TimelineItem):
+    question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     kind: Literal["form_reply"]
     role: Literal["user"]
     payload: JsonValue
@@ -53,7 +63,10 @@ class DecisionItem(TimelineItem):
 
 class ThreadDetail(ThreadView):
     timeline: list[
-        Annotated[MessageItem | FormReply | DecisionItem | SurfaceItem, Field(discriminator="kind")]
+        Annotated[
+            MessageItem | FormReply | DecisionItem | QuestionItem | SurfaceItem,
+            Field(discriminator="kind"),
+        ]
     ]
     has_more: bool
     next_before: str | None
@@ -75,8 +88,11 @@ def conversation_item(
             approval=ApprovalDetail.model_validate(panel),
             decision=message.response_metadata["decision"],
         )
-    if isinstance(message, ToolMessage) and message.response_metadata.get("userReply"):
+    metadata = message.response_metadata
+    reply = metadata.get("userAction", metadata.get("answer"))
+    if isinstance(message, ToolMessage) and metadata.get("userReply"):
         reply = json.loads(message.text)
+    if reply is not None:
         if not isinstance(reply, str):
             return FormReply(
                 item_id=f"form_reply:{message.id}",
@@ -84,6 +100,7 @@ def conversation_item(
                 created_at=created_at,
                 role="user",
                 payload=reply,
+                question_id=metadata.get("questionId"),
             )
         text = reply
     elif isinstance(message, (HumanMessage, AIMessage)) and not message.response_metadata.get(
@@ -100,6 +117,7 @@ def conversation_item(
         created_at=created_at,
         role="assistant" if isinstance(message, AIMessage) else "user",
         content=text,
+        question_id=metadata.get("questionId"),
     )
 
 
@@ -107,21 +125,44 @@ def thread_detail(
     snapshot: StateSnapshot, thread: ThreadView, before: str | None, limit: int
 ) -> ThreadDetail:
     values = snapshot.values
-    items: list[MessageItem | FormReply | DecisionItem | SurfaceItem] = []
+    items: list[MessageItem | FormReply | DecisionItem | QuestionItem | SurfaceItem] = []
     surface_times: dict[str, str] = {}
+    cards: dict[str, QuestionCard] = {}
+    replies: dict[str, str | None] = {}
     for index, message in enumerate(values.get("messages", [])):
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             surface_times[key] = created_at
-        if item := conversation_item(message, created_at):
+        if card := message.response_metadata.get("question"):
+            cards[card["questionId"]] = QuestionCard.model_validate(card)
+        item = conversation_item(message, created_at)
+        if key := message.response_metadata.get("questionId"):
+            replies[key] = item.item_id if item else None
+        if item:
             items.append(item)
 
     screen = SurfaceState.from_checkpoint(snapshot)
     for info in screen.interrupts.values():
-        if info.surface_id:
-            surface_times[info.surface_id] = snapshot.created_at or thread.created_at.isoformat()
+        if info.question:
+            cards[info.question.question_id] = info.question
+    for question_id, question in cards.items():
+        reply_id = replies.get(question_id)
+        items.append(
+            QuestionItem(
+                kind="question",
+                item_id=f"question:{question_id}",
+                created_at=question.created_at,
+                question=question,
+                reply_id=reply_id,
+                status="answered"
+                if reply_id
+                else "cancelled"
+                if question_id in replies
+                else "pending",
+            )
+        )
     for key, operations in screen.operations.items():
         if key in surface_times:
             items.append(

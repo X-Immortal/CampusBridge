@@ -21,7 +21,13 @@ def test_openapi_describes_agent_responses_and_stream():
             assert set(model["required"]) == {"code", "message", "data", "meta"}
             assert model["properties"]["data"].keys() & {"$ref", "type"}
     timeline = definitions["ThreadDetail"]["properties"]["timeline"]["items"]
-    assert set(timeline["discriminator"]["mapping"]) == {"message", "form_reply", "surface"}
+    assert set(timeline["discriminator"]["mapping"]) == {
+        "message",
+        "form_reply",
+        "surface",
+        "decision",
+        "question",
+    }
 
 
 def test_openapi_declares_route_parameters_and_bearer_authentication():

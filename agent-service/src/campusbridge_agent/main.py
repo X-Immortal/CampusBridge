@@ -29,7 +29,8 @@ from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.skills.catalog import knowledge_backend
 from campusbridge_agent.tools.registry import ToolRegistry
-from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
+from campusbridge_agent.ui.questions import ask_user
+from campusbridge_agent.ui.tools import show_ui, update_ui
 
 router = APIRouter(
     prefix="/api/agent/v1",

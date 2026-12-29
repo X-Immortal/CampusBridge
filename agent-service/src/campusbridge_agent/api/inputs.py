@@ -4,8 +4,9 @@ from typing import Annotated, Self
 from uuid import uuid4
 
 from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
+from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
-from pydantic import StringConstraints, TypeAdapter, ValidationError, model_validator
+from pydantic import JsonValue, StringConstraints, TypeAdapter, ValidationError, model_validator
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
@@ -18,8 +19,15 @@ from campusbridge_agent.schemas import (
     Identifier,
     JsonObject,
     ThreadReferences,
+    ViewedRecords,
 )
 from campusbridge_agent.ui.components import UserAction
+from campusbridge_agent.ui.questions import (
+    Answer,
+    QuestionAnswer,
+    QuestionCard,
+    unanswered_questions,
+)
 
 USER_TEXT = TypeAdapter(
     Annotated[str, StringConstraints(strict=True, max_length=INPUT_LIMIT, pattern=r"\S")]
@@ -27,7 +35,8 @@ USER_TEXT = TypeAdapter(
 
 
 class ForwardedProps(ApiModel):
-    user_action: UserAction | None = None
+    user_action: UserAction | QuestionAnswer | None = None
+    references: ViewedRecords | None = None
 
 
 class StreamInput(RunAgentInput):
@@ -35,7 +44,7 @@ class StreamInput(RunAgentInput):
     forwarded_props: ForwardedProps | None = None
 
     @property
-    def user_action(self) -> UserAction | None:
+    def user_action(self) -> UserAction | QuestionAnswer | None:
         return self.forwarded_props.user_action if self.forwarded_props else None
 
     @property
@@ -57,10 +66,10 @@ class PreparedRun:
     context: AgentRuntimeContext
     snapshot: StateSnapshot
     replay: JsonObject | None = None
-    internal_user_action: bool = False
+    metadata: JsonObject | None = None
 
 
-def thread_references(snapshot: StateSnapshot, action: UserAction | None) -> TurnReferences:
+def thread_references(snapshot: StateSnapshot, selected: ViewedRecords | None) -> TurnReferences:
     task = snapshot.values.get("active_task_context") or {}
     viewed = ThreadReferences(
         draft_id=snapshot.values.get("active_draft_id"),
@@ -69,16 +78,9 @@ def thread_references(snapshot: StateSnapshot, action: UserAction | None) -> Tur
         terms_version=task.get("terms_version"),
         proof_id=task.get("proof_id"),
     )
-    if action is None:
+    if selected is None:
         return TurnReferences(viewed=viewed)
-    return TurnReferences(selection=action.context, viewed=action.context.with_fallback(viewed))
-
-
-def read_action(action: UserAction, context: AgentRuntimeContext) -> UserMessage:
-    return UserMessage(
-        id=f"action_{uuid4().hex}",
-        content="界面操作数据\n" + strip_credentials(action.content, context.bearer_token),
-    )
+    return TurnReferences(selection=selected, viewed=selected.with_fallback(viewed))
 
 
 def read_text(value: object, context: AgentRuntimeContext) -> str:
@@ -91,31 +93,82 @@ def read_text(value: object, context: AgentRuntimeContext) -> str:
     return strip_credentials(text, context.bearer_token)
 
 
-def question_reply(entry: ResumeEntry, context: AgentRuntimeContext) -> ResumeEntry:
-    payload = None if entry.status == "cancelled" else entry.payload
-    if isinstance(payload, str):
-        payload = read_text(payload, context)
-    elif payload is not None:
-        encoded = json.dumps(payload, ensure_ascii=False)
-        if len(encoded) > INPUT_LIMIT:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单回复过长")
-        payload = json.loads(strip_credentials(encoded, context.bearer_token))
-    return ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
+def read_answer(card: QuestionCard, value: object, context: AgentRuntimeContext) -> JsonValue:
+    try:
+        answer = TypeAdapter(Answer).validate_python(value)
+        card.check_answer(answer)
+    except ValueError as exc:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "答复与问题不匹配") from exc
+    if isinstance(answer, str):
+        return read_text(answer, context)
+    encoded = json.dumps(answer, ensure_ascii=False)
+    if len(encoded) > INPUT_LIMIT:
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "答复过长")
+    return json.loads(strip_credentials(encoded, context.bearer_token))
+
+
+def user_input(
+    message: UserMessage | None,
+    props: ForwardedProps | None,
+    context: AgentRuntimeContext,
+) -> tuple[UserMessage, JsonObject]:
+    action = props.user_action if props else None
+    metadata: JsonObject = {"references": context.refs.model_dump(exclude_none=True)}
+    if isinstance(action, QuestionAnswer):
+        original = context.run.questions.get(action.question_id)
+        if original is None:
+            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
+        card = QuestionCard.model_validate(original)
+        answer = read_answer(card, action.answer, context)
+        metadata.update(questionId=action.question_id, answer=answer)
+        text = "用户答复\n" + json.dumps(
+            {
+                "questionId": action.question_id,
+                "questions": original["questions"],
+                "answer": answer,
+            },
+            ensure_ascii=False,
+        )
+        context.run.questions.pop(action.question_id)
+    elif action:
+        payload = strip_credentials(action.content, context.bearer_token)
+        metadata["userAction"] = json.loads(payload)
+        text = "界面操作数据\n" + payload
+    else:
+        assert message
+        text = read_text(message.content, context)
+    return UserMessage(id=f"user_{uuid4().hex}", content=text), metadata
 
 
 def prepare_questions(
     pending: dict[str, Interrupt],
     entries: list[ResumeEntry],
     context: AgentRuntimeContext,
+    snapshot: StateSnapshot,
 ) -> tuple[list[ResumeEntry], AgentRuntimeContext]:
     ids = {item.interrupt_id for item in entries}
-    if len(ids) != len(entries) or not ids <= pending.keys():
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "表单中断编号重复或无效")
-    first = pending[entries[0].interrupt_id]
-    saved = TurnReferences.model_validate(first.value["references"])
-    replies = [question_reply(entry, context) for entry in entries]
+    if len(ids) != len(entries) or any(
+        key not in pending or pending[key].value.get("type") != InterruptReason.ASK_USER
+        for key in ids
+    ):
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "提问中断编号重复或无效")
+    replies = []
+    for entry in entries:
+        question = QuestionCard.model_validate(pending[entry.interrupt_id].value["question"])
+        payload = (
+            None if entry.status == "cancelled" else read_answer(question, entry.payload, context)
+        )
+        replies.append(
+            ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
+        )
     text = "\n".join(item.payload for item in replies if isinstance(item.payload, str))
-    return replies, replace(context, refs=saved.resume(context.refs.viewed), user_text=text or None)
+    last = next(
+        (m for m in reversed(snapshot.values["messages"]) if isinstance(m, HumanMessage)), None
+    )
+    refs = context.refs
+    if last and (saved := last.response_metadata.get("references")):
+        refs = TurnReferences.model_validate(saved).resume(refs.viewed)
+    return replies, replace(context, refs=refs, user_text=text or None)
 
 
 async def prepare_approval(
@@ -149,31 +202,26 @@ async def prepare_input(
     snapshot: StateSnapshot,
 ) -> PreparedRun:
     action = body.user_action
-    context = replace(context, refs=thread_references(snapshot, action))
+    props = body.forwarded_props
+    selected = props.references if props else None
+    if isinstance(action, UserAction):
+        selected = ViewedRecords.model_validate(action.context.model_dump())
+    context = replace(context, refs=thread_references(snapshot, selected))
+    context.run.questions = unanswered_questions(snapshot.values.get("messages", []))
     pending = {item.id: item for item in snapshot.interrupts}
-    questions = bool(pending) and all(
-        item.value.get("type") == InterruptReason.ASK_USER for item in pending.values()
-    )
-    last = body.user_message
     resume = body.resume
     latest = None
     replay = None
+    metadata = None
     if pending and not resume:
-        if not questions or len(pending) != 1 or last is None:
-            raise ApiError(
-                AgentErrorCode.INTERRUPT_PENDING,
-                "当前会话有待处理的审批或提问，请先完成确认、取消或回复",
-            )
-        if not isinstance(last.content, str):
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "消息须为文本")
-        resume = [
-            ResumeEntry(interrupt_id=next(iter(pending)), status="resolved", payload=last.content)
-        ]
-
+        raise ApiError(
+            AgentErrorCode.INTERRUPT_PENDING,
+            "请先回答或停止等待中的提问，或处理当前工具确认",
+        )
     if resume:
         raw = pending.get(resume[0].interrupt_id)
         if raw and raw.value.get("type") == InterruptReason.ASK_USER:
-            resume, context = prepare_questions(pending, resume, context)
+            resume, context = prepare_questions(pending, resume, context, snapshot)
         elif len(resume) == 1:
             # A completed approval can be replayed even if another question is now pending.
             resume, context, replay = await prepare_approval(
@@ -181,13 +229,10 @@ async def prepare_input(
             )
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
-    elif action is not None:
-        latest = read_action(action, context)
     else:
-        assert last is not None
-        text = read_text(last.content, context)
-        context = replace(context, user_text=text)
-        latest = UserMessage(id=f"user_{uuid4().hex}", content=text)
+        latest, metadata = user_input(body.user_message, props, context)
+        if not action and isinstance(latest.content, str):
+            context = replace(context, user_text=latest.content)
 
     return PreparedRun(
         input=RunAgentInput(
@@ -200,5 +245,5 @@ async def prepare_input(
         context=context,
         snapshot=snapshot,
         replay=replay,
-        internal_user_action=action is not None,
+        metadata=metadata,
     )

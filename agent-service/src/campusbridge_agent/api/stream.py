@@ -30,7 +30,7 @@ async def produce_events(
         services.graph,
         context,
         config={"callbacks": callbacks},
-        internal_user_action=run.internal_user_action,
+        metadata=run.metadata,
     )
     message = context.user_text
 

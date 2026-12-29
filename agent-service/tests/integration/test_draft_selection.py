@@ -4,6 +4,7 @@ import pytest
 from langchain_core.messages import AIMessage
 from scripted import (
     PREFIX,
+    answer,
     approval,
     clarify,
     create_thread,
@@ -204,12 +205,12 @@ async def test_clarification_resumes_with_the_selected_draft(agent, via_form):
                 {
                     "interruptId": interrupt["id"],
                     "status": "resolved",
-                    "payload": {"location": "北门"},
+                    "payload": {"value": "北门"},
                 }
             ],
         )
     else:
-        await run(client, thread, "北门")
+        await run(client, thread, resume=answer(events, "北门"))
     assert stub.drafts[100]["draftVersion"] == 1
     assert stub.drafts[101]["location"] == "北门"
 
@@ -229,7 +230,7 @@ async def test_clarification_keeps_the_original_draft_version_after_refresh(agen
         _, first = await run(client, thread, "把东门改成南门，再调一下报酬")
     assert "RESOURCE_CONFLICT" in str(first)
     assert first[-1]["outcome"]["type"] == "interrupt"
-    _, events = await run(client, thread, "15 元")
+    _, events = await run(client, thread, resume=answer(first, "15 元"))
     assert any(
         "RESOURCE_CONFLICT" in e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
     )
@@ -260,7 +261,7 @@ async def test_changed_proof_is_not_substituted_after_clarification(agent, sourc
         _, first = await run(client, thread, "验收刚才看到的凭证")
     assert first[-1]["outcome"]["type"] == "interrupt"
     proof["id"] = 5
-    _, events = await run(client, thread, "确认")
+    _, events = await run(client, thread, resume=answer(first, "确认"))
     assert "凭证已更换" in str(events)
     assert (await thread_detail(client, thread))["pendingApproval"] is None
 

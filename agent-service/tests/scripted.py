@@ -67,17 +67,17 @@ def tool_call(name, args, call_id="scripted-tool"):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
 
-def clarify(surface_id="clarify"):
+def clarify(key="clarify", *, mode="sync", questions=None):
     return tool_call(
         "ask_user",
-        {
-            "surface_id": surface_id,
-            "prompt": "请补充说明",
-            "components": [{"id": "root", "component": "Text", "text": "请补充说明"}],
-            "data_model": {},
-        },
-        surface_id,
+        {"mode": mode, "questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
+        key,
     )
+
+
+def answer(events, payload, index=0):
+    item = events[-1]["outcome"]["interrupts"][index]
+    return [{"interruptId": item["id"], "status": "resolved", "payload": payload}]
 
 
 def success(data, *, status=200):

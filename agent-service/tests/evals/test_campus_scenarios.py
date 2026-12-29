@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage
 from scripted import (
     BusinessStub,
     ScriptedModel,
+    answer,
     app_with_model,
     approval,
     create_thread,
@@ -26,10 +27,8 @@ async def test_conversational_clarification_then_form_and_publish(settings):
         tool_call(
             "ask_user",
             {
-                "surface_id": "destination",
-                "prompt": "送到哪里？",
-                "components": [{"id": "root", "component": "Text", "text": "送到哪里？"}],
-                "data_model": {},
+                "mode": "sync",
+                "questions": [{"id": "location", "prompt": "送到哪里？"}],
             },
             "clarification",
         ),
@@ -42,7 +41,7 @@ async def test_conversational_clarification_then_form_and_publish(settings):
         thread = await create_thread(client)
         _, events = await run(client, thread, "帮我发个取件任务")
         assert events[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user"
-        _, events = await run(client, thread, "送到图书馆，报酬 10 元")
+        _, events = await run(client, thread, resume=answer(events, "送到图书馆，报酬 10 元"))
         assert events[-1]["outcome"]["type"] == "success"
         count = len(model.calls)
         stub.save(100, {**stub.drafts[100], "rewardAmount": 13})

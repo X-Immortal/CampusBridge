@@ -18,6 +18,7 @@ from campusbridge_agent.schemas import (
 @dataclass(slots=True)
 class RunState:
     memory: JsonObject | None = None
+    questions: dict[str, JsonObject] = field(default_factory=dict)
     draft_write_uncertain: bool = False
     authentication_required: bool = False
 

@@ -12,13 +12,14 @@ from campusbridge_agent.harness.state import (
     SurfaceMap,
 )
 from campusbridge_agent.schemas import ApiModel, PendingApproval
+from campusbridge_agent.ui.questions import QuestionCard
 
 
 class PendingInterrupt(ApiModel):
     interrupt_id: str
     reason: InterruptReason
     message: str
-    surface_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    question: QuestionCard | None = Field(default=None, exclude_if=lambda value: value is None)
     approval_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     approval: ApprovalDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
@@ -29,8 +30,8 @@ def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) ->
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
-            message=value["message"],
-            surface_id=value["operations"][0]["createSurface"]["surfaceId"],
+            message=value["question"]["questions"][0]["prompt"],
+            question=QuestionCard.model_validate(value["question"]),
         )
     pending = proposals[value["tool_call_id"]]
     reason = InterruptReason.TOOL_APPROVAL
@@ -62,8 +63,6 @@ class SurfaceState:
         for raw in snapshot.interrupts:
             info = describe_interrupt(raw, snapshot.values.get("prepared_writes", {}))
             interrupts[raw.id] = info
-            if info.surface_id:
-                operations[info.surface_id] = raw.value["operations"]
         return cls(operations, interrupts)
 
     @property
@@ -76,7 +75,8 @@ class SurfaceState:
             item.reason = info.reason
             item.message = info.message
             if not info.approval:
-                item.metadata = {"surfaceId": info.surface_id}
+                assert info.question
+                item.metadata = info.question.model_dump(by_alias=True)
                 item.response_schema = None
                 continue
             item.tool_call_id = info.approval.tool_call_id

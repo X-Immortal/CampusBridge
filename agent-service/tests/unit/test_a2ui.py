@@ -117,13 +117,13 @@ def test_client_catalog_is_generated_from_component_models():
 def test_model_tools_share_the_catalog_without_control_of_approval_panels():
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
-    from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
+    from campusbridge_agent.ui.tools import show_ui, update_ui
 
     allowed = set(catalog.client_catalog()["components"]) - {"ApprovalConfirmPanel"}
     reference = catalog.component_reference()
     assert "applicants:[Applicant]" in reference and "applicationId:integer" in reference
     assert "ApprovalConfirmPanel" not in reference
-    for tool in (show_ui, ask_user, update_ui):
+    for tool in (show_ui, update_ui):
         schema = convert_to_openai_tool(tool)["function"]["parameters"]["properties"]["components"]
         array = schema.get("anyOf", [schema])[0]
         assert set(array["items"]["properties"]["component"]["enum"]) == allowed
@@ -143,7 +143,6 @@ def test_model_tools_share_the_catalog_without_control_of_approval_panels():
                         }
                     ],
                     **({"data_path": "", "value": {}} if tool is update_ui else {"data_model": {}}),
-                    **({"prompt": "确认"} if tool is ask_user else {}),
                 }
             )
 

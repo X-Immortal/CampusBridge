@@ -4,7 +4,9 @@ from datetime import UTC, datetime
 from typing import Any
 
 from ag_ui.core import (
+    ActivitySnapshotEvent,
     BaseEvent,
+    CustomEvent,
     EventType,
     ResumeEntry,
     RunAgentInput,
@@ -39,7 +41,7 @@ class CampusUiAgent(LangGraphAgent):
         context: AgentRuntimeContext,
         *,
         config: RunnableConfig | None = None,
-        internal_user_action: bool = False,
+        metadata: JsonObject | None = None,
     ) -> None:
         super().__init__(
             name="CampusBridge",
@@ -52,14 +54,14 @@ class CampusUiAgent(LangGraphAgent):
         )
         self.context = context
         self.final_state: StateSnapshot | None = None
-        self.internal_user_action = internal_user_action
+        self.metadata = metadata
 
     def _filter_reserved_input_messages(self, messages: list[BaseMessage]) -> list[BaseMessage]:
         for message in messages:
             if isinstance(message, HumanMessage):
                 message.response_metadata.setdefault("createdAt", datetime.now(UTC).isoformat())
-                if self.internal_user_action:
-                    message.response_metadata["internalUserAction"] = True
+                if self.metadata:
+                    message.response_metadata.update(self.metadata)
         return messages
 
     def _build_command_from_agui_resume(
@@ -95,6 +97,13 @@ class CampusUiAgent(LangGraphAgent):
                     else AgentErrorCode.AGENT_RUN_FAILED,
                     message="请刷新访问令牌" if auth_error else "会话执行失败，请重试",
                     usage=event.usage,
+                )
+                continue
+            if isinstance(event, CustomEvent) and event.name == "question":
+                yield ActivitySnapshotEvent(
+                    message_id=event.value["questionId"],
+                    activity_type="question",
+                    content=event.value,
                 )
                 continue
             if event.type == EventType.STATE_DELTA:
@@ -133,6 +142,14 @@ class CampusUiAgent(LangGraphAgent):
                 outcome = event.outcome
                 if outcome and outcome.type == "interrupt":
                     screen.describe_outcome(outcome.interrupts)
+                    for raw in outcome.interrupts:
+                        question = screen.interrupts[raw.id].question
+                        if question:
+                            yield ActivitySnapshotEvent(
+                                message_id=question.question_id,
+                                activity_type="question",
+                                content=question.model_dump(by_alias=True),
+                            )
                 elif outcome is None:
                     event.outcome = RunFinishedSuccessOutcome()
             yield event

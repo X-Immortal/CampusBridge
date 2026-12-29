@@ -4,11 +4,12 @@ from contextlib import suppress
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from langchain_core.messages import AIMessage, ToolMessage
+from langchain_core.messages import ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
     ScriptedModel,
+    answer,
     app_with_model,
     clarify,
     create_thread,
@@ -21,56 +22,9 @@ from scripted import (
 from support import auth_headers
 
 from campusbridge_agent.schemas import INPUT_LIMIT
-from campusbridge_agent.ui.operations import Operations
 
 
-async def test_ask_user_emits_surface_and_accepts_natural_language_resume(settings):
-    stub = BusinessStub()
-    model = ScriptedModel()
-    model.enqueue(
-        tool_call(
-            "ask_user",
-            {
-                "surface_id": "clarify",
-                "prompt": "送到哪里？",
-                "components": [{"id": "root", "component": "Text", "text": {"path": "/question"}}],
-                "data_model": {"question": "送到哪里？"},
-            },
-        )
-    )
-    app = app_with_model(settings, model, stub)
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        thread = await create_thread(client)
-        _, events = await run(client, thread, "帮我想一下怎样描述取件需求")
-        assert events[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user", events
-        surface = next(event for event in events if event["type"] == "ACTIVITY_SNAPSHOT")
-        assert len(Operations.validate_python(surface["content"]["a2ui_operations"])) == 3
-
-        detail = await thread_detail(client, thread)
-        history = next(item for item in detail["timeline"] if item.get("surfaceId") == "clarify")
-        assert history["operations"] == surface["content"]["a2ui_operations"]
-        assert detail["pendingInterrupt"] == {
-            "interruptId": events[-1]["outcome"]["interrupts"][0]["id"],
-            "reason": "ask_user",
-            "message": "送到哪里？",
-            "surfaceId": "clarify",
-        }
-        assert "approvalId" not in detail["pendingInterrupt"]
-        _, resumed = await run(client, thread, "送到图书馆东门")
-        assert resumed[-1]["outcome"]["type"] == "success", resumed
-        assert "deleteSurface" in str(resumed)
-        after_detail = await thread_detail(client, thread)
-        assert after_detail["pendingInterrupt"] is None
-        assert "clarify" not in [i.get("surfaceId") for i in after_detail["timeline"]]
-        assert any(
-            i.get("role") == "user" and i["content"] == "送到图书馆东门"
-            for i in after_detail["timeline"]
-        )
-        assert any("图书馆东门" in str(message.content) for message in model.calls[-1])
-
-
-@pytest.mark.parametrize("via_resume", [False, True])
-async def test_clarification_keeps_each_user_text_once(settings, via_resume):
+async def test_clarification_keeps_each_user_text_once(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -82,20 +36,12 @@ async def test_clarification_keeps_each_user_text_once(settings, via_resume):
         model.enqueue(clarify(), clarify("followup"))
         first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
         _, events = await run(client, thread, first)
-        if via_resume:
-            key = events[-1]["outcome"]["interrupts"][0]["id"]
-            _, events = await run(
-                client,
-                thread,
-                resume=[{"interruptId": key, "status": "resolved", "payload": second}],
-            )
-        else:
-            _, events = await run(client, thread, second)
+        _, events = await run(client, thread, resume=answer(events, second))
         key = events[-1]["outcome"]["interrupts"][0]["id"]
         _, events = await run(
             client,
             thread,
-            resume=[{"interruptId": key, "status": "resolved", "payload": {"choice": "上午"}}],
+            resume=[{"interruptId": key, "status": "resolved", "payload": {"value": "上午"}}],
         )
         assert events[-1]["outcome"]["type"] == "success"
         assert [call.args[1] for call in schedule.call_args_list] == [first, second]
@@ -109,7 +55,7 @@ async def test_clarification_keeps_each_user_text_once(settings, via_resume):
         ] == [first, second]
 
 
-@pytest.mark.parametrize("mode", ["new", "implicit", "resume"])
+@pytest.mark.parametrize("mode", ["new", "resume"])
 async def test_messages_and_question_replies_use_the_same_text_limits(agent, mode):
     client, model, _ = agent
     thread = await create_thread(client)
@@ -138,176 +84,6 @@ async def test_messages_and_question_replies_use_the_same_text_limits(agent, mod
     assert [item["content"] for item in detail["timeline"] if item.get("role") == "user"][
         -1
     ] == boundary
-
-
-async def test_ask_user_cold_start_pending_interrupt_resumes_with_form_reply(settings):
-    stub = BusinessStub()
-    model = ScriptedModel()
-    model.enqueue(
-        tool_call(
-            "ask_user",
-            {
-                "surface_id": "clarify_form",
-                "prompt": "请补充校区和报酬",
-                "components": [{"id": "root", "component": "Text", "text": {"path": "/question"}}],
-                "data_model": {"question": "请补充校区和报酬"},
-            },
-        )
-    )
-    app = app_with_model(settings, model, stub)
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        thread = await create_thread(client)
-        await run(client, thread, "帮我起草一个任务")
-        detail = await thread_detail(client, thread)
-        pending = detail["pendingInterrupt"]
-        assert pending is not None
-        assert pending["reason"] == "ask_user"
-        assert pending["message"] == "请补充校区和报酬"
-        assert pending["surfaceId"] == "clarify_form"
-        assert "approvalId" not in pending
-
-        form_payload = {"campus": "东校区", "rewardAmount": 12}
-        _, resumed = await run(
-            client,
-            thread,
-            resume=[
-                {
-                    "interruptId": pending["interruptId"],
-                    "status": "resolved",
-                    "payload": form_payload,
-                }
-            ],
-        )
-        assert resumed[-1]["outcome"]["type"] == "success", resumed
-        after = await thread_detail(client, thread)
-        assert after["pendingInterrupt"] is None
-        timeline = after["timeline"]
-        form_items = [item for item in timeline if item["kind"] == "form_reply"]
-        assert len(form_items) == 1
-        assert form_items[0]["role"] == "user"
-        assert form_items[0]["payload"] == form_payload
-        assert "content" not in form_items[0]
-        message_items = [item for item in timeline if item["kind"] == "message"]
-        assert message_items and all(isinstance(item["content"], str) for item in message_items)
-
-
-@pytest.mark.parametrize("reply", [{"status": "cancelled"}, {"status": "resolved", "payload": {}}])
-async def test_empty_or_cancelled_form_retires_the_interrupt(agent, reply):
-    client, model, _ = agent
-    thread = await create_thread(client)
-    model.enqueue(clarify())
-    _, events = await run(client, thread, "帮我起草任务")
-    interrupt = events[-1]["outcome"]["interrupts"][0]
-    _, events = await run(client, thread, resume=[{"interruptId": interrupt["id"], **reply}])
-    assert events[-1]["outcome"]["type"] == "success", events
-    assert "deleteSurface" in str(events)
-    state = await thread_detail(client, thread)
-    assert state["pendingInterrupt"] is None
-    assert all(item.get("surfaceId") != "clarify" for item in state["timeline"])
-    replies = [item["payload"] for item in state["timeline"] if item["kind"] == "form_reply"]
-    assert replies == ([] if reply["status"] == "cancelled" else [{}])
-
-
-@pytest.mark.parametrize("together", [False, True])
-async def test_parallel_forms_resume_by_interrupt_id(agent, together):
-    client, model, _ = agent
-    thread = await create_thread(client)
-    model.enqueue(
-        AIMessage(
-            content="", tool_calls=[clarify(key).tool_calls[0] for key in ("location", "deadline")]
-        )
-    )
-    _, events = await run(client, thread, "帮我补充地点和时间")
-    interrupts = events[-1]["outcome"]["interrupts"]
-    assert len(interrupts) == 2
-    assert {item["metadata"]["surfaceId"] for item in interrupts} == {"location", "deadline"}
-    initial = await thread_detail(client, thread)
-    first = initial["pendingInterrupt"]
-    remaining = next(
-        item for item in initial["timeline"] if item.get("surfaceId") == first["surfaceId"]
-    )
-    first_id = first["interruptId"]
-    (other_id,) = [entry["id"] for entry in interrupts if entry["id"] != first_id]
-    cancel = {"interruptId": other_id, "status": "cancelled"}
-    answer = {"interruptId": first_id, "status": "resolved", "payload": {"value": "待定"}}
-    if together:
-        for invalid in ([answer, answer], [answer, {**cancel, "interruptId": "unknown"}]):
-            response, _ = await run(client, thread, resume=invalid)
-            assert response.status_code == 400
-        _, events = await run(client, thread, resume=[cancel, answer])
-    else:
-        ambiguous, _ = await run(client, thread, "待定")
-        assert ambiguous.status_code == 409
-        _, events = await run(client, thread, resume=[cancel])
-        assert [item["id"] for item in events[-1]["outcome"]["interrupts"]] == [first_id]
-        (retired,) = [event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]
-        (operation,) = retired["content"]["a2ui_operations"]
-        assert operation["deleteSurface"]["surfaceId"] == retired["messageId"]
-        assert retired["messageId"] != first["surfaceId"]
-        middle = await thread_detail(client, thread)
-        assert middle["pendingInterrupt"] == first
-        assert [item for item in middle["timeline"] if item["kind"] == "surface"] == [remaining]
-        _, events = await run(client, thread, resume=[answer])
-    assert events[-1]["outcome"]["type"] == "success", events
-    state = await thread_detail(client, thread)
-    assert state["pendingInterrupt"] is None
-    replies = [item["payload"] for item in state["timeline"] if item["kind"] == "form_reply"]
-    assert replies == [answer["payload"]]
-    results = {
-        m.tool_call_id: json.loads(m.text) for m in model.calls[-1] if isinstance(m, ToolMessage)
-    }
-    assert results[first["surfaceId"]] == answer["payload"]
-    assert list(results.values()).count(None) == 1
-
-
-async def test_identical_surface_ids_keep_parallel_questions_distinct(agent):
-    client, model, _ = agent
-    thread = await create_thread(client)
-    questions = {"location": "在哪里取件？", "deadline": "几号送达？"}
-    calls = []
-    for key, prompt in questions.items():
-        call = clarify(key).tool_calls[0]
-        call["args"].update(surface_id="form", prompt=prompt)
-        call["args"]["components"][0]["text"] = prompt
-        calls.append(call)
-    model.enqueue(AIMessage(content="", tool_calls=calls))
-    _, events = await run(client, thread, "帮我补充地点和时间")
-    interrupts = events[-1]["outcome"]["interrupts"]
-    surfaces = {event["messageId"] for event in events if event["type"] == "ACTIVITY_SNAPSHOT"}
-    assert len(surfaces) == 2
-    assert {item["metadata"]["surfaceId"] for item in interrupts} == surfaces
-    answers = {"在哪里取件？": "北门", "几号送达？": "周六"}
-    for _ in questions:
-        detail = await thread_detail(client, thread)
-        pending = detail["pendingInterrupt"]
-        surface = next(
-            item for item in detail["timeline"] if item.get("surfaceId") == pending["surfaceId"]
-        )
-        text = surface["operations"][1]["updateComponents"]["components"][0]["text"]
-        assert text == pending["message"]
-        match = next(item for item in interrupts if item["id"] == pending["interruptId"])
-        assert match["metadata"]["surfaceId"] == pending["surfaceId"]
-        _, events = await run(
-            client,
-            thread,
-            resume=[
-                {
-                    "interruptId": pending["interruptId"],
-                    "status": "resolved",
-                    "payload": {"answer": answers[text]},
-                }
-            ],
-        )
-    assert events[-1]["outcome"]["type"] == "success"
-    results = {
-        m.tool_call_id: json.loads(m.text)["answer"]
-        for m in model.calls[-1]
-        if isinstance(m, ToolMessage)
-    }
-    assert results == {key: answers[question] for key, question in questions.items()}
-    assert not any(
-        item["kind"] == "surface" for item in (await thread_detail(client, thread))["timeline"]
-    )
 
 
 async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(settings):
@@ -505,7 +281,7 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
         lookup.assert_awaited_once()
 
 
-async def test_user_action_with_history_executes_without_polluting_timeline_or_preview(settings):
+async def test_user_action_is_a_structured_message_and_preserves_preview(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -560,8 +336,10 @@ async def test_user_action_with_history_executes_without_polluting_timeline_or_p
             "user",
             "surface",
             "assistant",
+            "user",
             "assistant",
         ]
+        assert detail["timeline"][-2]["payload"] == action
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
         assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
 
@@ -667,19 +445,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         memories.recall.assert_not_awaited()
         memories.schedule.assert_not_called()
 
-        model.enqueue(
-            tool_call(
-                "ask_user",
-                {
-                    "surface_id": "clarify_block",
-                    "prompt": "送到哪里？",
-                    "components": [
-                        {"id": "root", "component": "Text", "text": {"path": "/question"}}
-                    ],
-                    "data_model": {"question": "送到哪里？"},
-                },
-            )
-        )
+        model.enqueue(clarify("clarify_block"))
         _, asked = await run(client, thread, "帮我发个跑腿")
         assert asked[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user"
 
@@ -687,7 +453,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert blocked_ask_action.status_code == 409
         assert blocked_ask_action.json()["code"] == "INTERRUPT_PENDING"
 
-        _, answered = await run(client, thread, "送到南门")
+        _, answered = await run(client, thread, resume=answer(asked, "送到南门"))
         assert answered[-1]["outcome"]["type"] == "success", answered
         assert not app.state.services.active_threads
 
@@ -814,3 +580,19 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
     assert detail["activeTaskContext"] == {"taskId": 69}
     (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
     assert snapshot["operations"] == ops
+
+
+async def test_native_page_can_add_references_to_text_without_a_forced_lookup(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    refs = {"taskId": 69, "termsVersion": 3, "applicationId": 21}
+    _, events = await run(
+        client, thread, "先不用查询，看看这条引用", forwardedProps={"references": refs}
+    )
+    assert events[-1]["outcome"]["type"] == "success"
+    assert not stub.calls
+    assert json.loads(model.calls[-1][-2].text.split("\n", 1)[1])["references"] == refs
+    assert (await thread_detail(client, thread))["activeTaskContext"] == {
+        "taskId": 69,
+        "termsVersion": 3,
+    }
