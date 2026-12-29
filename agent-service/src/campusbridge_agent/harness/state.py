@@ -1,5 +1,4 @@
 from enum import StrEnum
-from operator import or_
 from typing import Annotated, NotRequired
 
 from langchain_core.runnables import RunnableConfig
@@ -10,7 +9,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_my_role import
 )
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 from campusbridge_agent.tools.state import ActiveTaskContext, ToolState
-from campusbridge_agent.ui.canvas import Canvas
+from campusbridge_agent.ui.canvas import Canvas, merge_canvases
 
 
 def graph_config(thread_id: str) -> RunnableConfig:
@@ -39,7 +38,7 @@ class InterruptReason(StrEnum):
 
 
 class CampusBridgeAgentState(ToolState):
-    canvases: NotRequired[Annotated[dict[str, Canvas], or_]]
+    canvases: NotRequired[Annotated[dict[str, Canvas], merge_canvases]]
 
 
 class TaskContextView(ApiModel):

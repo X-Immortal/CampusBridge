@@ -139,6 +139,49 @@ async def test_canvas_sync_on_component_action_and_continue(agent, action):
     assert not stub.calls
 
 
+async def test_canvas_edits_distinguish_json_boolean_from_numeric_reward(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    one = {**INITIAL, "rewardAmount": 1}
+    await run(client, thread, "报酬一块", forwardedProps=sync(one))
+    response, _ = await run(
+        client, thread, "检查", forwardedProps=sync({**one, "rewardAmount": True}, 2)
+    )
+    assert response.status_code == 400
+    (editor,) = (await thread_detail(client, thread))["canvases"]
+    assert data(editor)["rewardAmount"] == 1 and editor["revision"] == 2
+
+
+async def test_parallel_changes_keep_both_canvas_fields(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "name": "update_canvas",
+                    "id": key,
+                    "args": {
+                        "surface_id": "draft",
+                        "data_path": f"/fields/{key}",
+                        "value": value,
+                    },
+                }
+                for key, value in UPDATED.items()
+            ],
+        )
+    )
+    _, events = await run(client, thread, "改到北门，报酬加五块")
+    assert events[-1]["outcome"]["type"] == "success", events
+    assert sorted(f["revision"] for f in frames(events)) == [2, 3]
+    (editor,) = (await thread_detail(client, thread))["canvases"]
+    assert data(editor) == UPDATED and editor["revision"] == 3
+    assert dynamic(model)["data"]["fields"] == UPDATED
+
+
 async def test_canvas_can_close_reopen_and_change_structure(agent):
     client, model, stub = agent
     thread = await create_thread(client)

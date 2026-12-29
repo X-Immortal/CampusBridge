@@ -24,6 +24,16 @@ class Canvas(TypedDict):
     conflicts: JsonObject
 
 
+def merge_canvases(current: dict[str, Canvas], changes: dict[str, Canvas]) -> dict[str, Canvas]:
+    # LangGraph collects parallel outputs in tool order, which can differ from
+    # the order in which the tools read and revised the same surface.
+    return current | {
+        key: canvas
+        for key, canvas in changes.items()
+        if key not in current or canvas["revision"] > current[key]["revision"]
+    }
+
+
 class CanvasDetail(ApiModel):
     surface_id: str
     operations: list[Operation]
@@ -59,7 +69,7 @@ def canvas_edits(
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "编辑区已关闭或不存在")
         revision = canvas["revision"]
         base = canvas_data(canvas)
-        if base == posted:
+        if _same_value(base, posted):
             continue
         if revisions.get(key, 1) != revision:
             raise ApiError(
@@ -82,28 +92,35 @@ def canvas_edits(
     return edits
 
 
+def _same_value(left: JsonValue, right: JsonValue) -> bool:
+    # Python compares True equal to 1, including inside lists and dictionaries.
+    return json.dumps(left, sort_keys=True) == json.dumps(right, sort_keys=True)
+
+
+def _same_field(left: JsonObject, right: JsonObject, key: str) -> bool:
+    return (key in left) == (key in right) and _same_value(left.get(key), right.get(key))
+
+
 def _merge_edits(
-    base: JsonValue, edited: JsonValue, latest: JsonValue, conflicts: JsonObject, path: str = ""
-) -> JsonValue:
+    base: JsonObject, edited: JsonObject, latest: JsonObject, conflicts: JsonObject, path: str = ""
+) -> JsonObject:
     """Merge an edit accepted during a model step with the result of that same step."""
-    if edited == base:
-        return latest
-    if latest == base or latest == edited:
-        return edited
-    if isinstance(edited, dict) and isinstance(base, dict) and isinstance(latest, dict):
-        output = latest.copy()
-        for key in base.keys() | edited.keys():
-            if key in base and key in edited and edited[key] == base[key]:
-                continue
-            field = path + "/" + key.replace("~", "~0").replace("/", "~1")
-            value = _merge_edits(base.get(key), edited.get(key), latest.get(key), conflicts, field)
-            if key in edited:
-                output[key] = value
-            else:
-                output.pop(key, None)
-        return output
-    conflicts[path] = {"user": edited, "assistant": latest}
-    return edited
+    output = latest.copy()
+    for key in base.keys() | edited.keys():
+        if _same_field(base, edited, key) or _same_field(latest, edited, key):
+            continue
+        field = path + "/" + key.replace("~", "~0").replace("/", "~1")
+        original, user, assistant = base.get(key), edited.get(key), latest.get(key)
+        if isinstance(user, dict) and isinstance(original, dict) and isinstance(assistant, dict):
+            output[key] = _merge_edits(original, user, assistant, conflicts, field)
+            continue
+        if not _same_field(base, latest, key):
+            conflicts[field] = {"user": user, "assistant": assistant}
+        if key in edited:
+            output[key] = user
+        else:
+            output.pop(key, None)
+    return output
 
 
 def apply_edit(canvas: Canvas, edit: CanvasEdit) -> Canvas:
