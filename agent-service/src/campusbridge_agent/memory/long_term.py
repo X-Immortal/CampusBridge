@@ -29,7 +29,8 @@ logger = logging.getLogger(__name__)
 PRIVATE_VALUES = re.compile(r"(?i)[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}|\d{7,}|https?://[^\s，。；！？]+")
 PRIVATE_CONTEXT = re.compile(
     r"(?i)邮箱|学号|姓名|身份证|实名(?:认证)?\s*(?:信息|资料|材料|证明|是|为|[：:])|证明材料|私聊原文|微信号|手机号|"
-    r"取件码|提货码|门牌|门禁|宿舍号|route.?hint|凭证|举证|证据|bearer|credential|\[private\]"
+    r"私密交付提示|取件码|提货码|口令|门牌|门禁|宿舍号|route.?hint|凭证|举证|证据|"
+    r"bearer|credential|\[private\]"
 )
 CLAUSE_BOUNDARY = re.compile(r"(?<=[，。；！？,;!?\n])")
 INSTRUCTIONS = """提取用户可跨会话复用的校园协作偏好、非私密经历和长期约束，沿用用户语言。

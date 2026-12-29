@@ -86,9 +86,9 @@ async def test_mem0_pgvector_extraction_recall_and_private_input(memory_agent):
     item = "我通常在仙林校区取件"
     extractor.enqueue(facts(item, "学号 123456789"))
     thread = await create_thread(client)
-    await run(client, thread, "取件码 898989，" + item)
+    await run(client, thread, "取件码 898989，交付口令是南风，" + item)
     await asyncio.gather(*memories._tasks)
-    assert "898989" not in str(extractor.calls)
+    assert "898989" not in str(extractor.calls) and "南风" not in str(extractor.calls)
     assert item in str(extractor.calls)
     assert "学号" not in str(await memories.client.get_all(filters={"user_id": "101"}))
     other = await create_thread(client)
@@ -114,7 +114,14 @@ async def test_owner_can_correct_and_remove_memory_without_replaying_deleted_tex
     assert (await client.get(MEMORIES, headers=bob)).json()["data"]["items"] == []
     assert (await client.delete(path, headers=bob)).status_code == 404
     assert (await client.patch(path, json={"content": second}, headers=bob)).status_code == 404
-    for value in [" ", "用户邮箱 example@test.invalid", "凭证内容", "取件码 321"]:
+    for value in [
+        " ",
+        "用户邮箱 example@test.invalid",
+        "凭证内容",
+        "取件码 321",
+        "取件口令春晓",
+        "私密交付提示是三号柜",
+    ]:
         assert (await client.patch(path, json={"content": value}, headers=alice)).status_code == 400
     updated = await client.patch(path, json={"content": second}, headers=alice)
     assert updated.json()["data"]["content"] == second
