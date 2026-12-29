@@ -57,7 +57,7 @@ async def test_all_business_tools_and_approve_or_reject_registry():
             fields = registry.tools[name].tool_call_schema.model_fields
             signature(prepare).bind(None, None, **dict.fromkeys(fields))
         middleware = ApproveOrReject(registry.preflight)
-        assert middleware.interrupt_mode == "batched"
+        assert middleware.interrupt_mode == "per_call"
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
         assert all(
             config["allowed_decisions"] == ["approve", "reject"]
@@ -75,5 +75,4 @@ def test_all_business_components_are_catalogued():
         "ApplicantComparison",
         "UserCreditBadge",
         "FulfillmentTracker",
-        "ApprovalConfirmPanel",
     } <= client_catalog()["components"].keys()

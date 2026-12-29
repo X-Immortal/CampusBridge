@@ -194,11 +194,6 @@ def invalid(message: str) -> BusinessApiError:
     return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
 
 
-def check_selected_task(context: AgentRuntimeContext, task_id: int | None) -> None:
-    if task_id is not None and context.refs.selection.task_id not in (None, task_id):
-        raise invalid("请按用户选中的任务操作")
-
-
 def require_verified(context: AgentRuntimeContext) -> None:
     if not context.verified:
         raise BusinessApiError(

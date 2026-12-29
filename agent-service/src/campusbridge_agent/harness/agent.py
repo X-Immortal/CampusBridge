@@ -27,11 +27,12 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
 from campusbridge_agent.auth.privacy import strip_credentials
-from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareApproval
+from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareWrites
 from campusbridge_agent.harness.state import CampusBridgeAgentState, public_task
 from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
+from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
@@ -187,9 +188,9 @@ def build_agent(
         DynamicContextInjectionMiddleware(business_tools.verified_only, memories),
         ModelRetryMiddleware(max_retries=2),
         *([fallback] if fallback else []),
-        GuardBusinessTools(business_tools, executions),
         ApproveOrReject(business_tools.preflight),
-        PrepareApproval(business_tools),
+        GuardBusinessTools(business_tools, executions),
+        PrepareWrites(business_tools, AccountSettings(database.engine)),
     ]
     return create_agent(
         model=model,

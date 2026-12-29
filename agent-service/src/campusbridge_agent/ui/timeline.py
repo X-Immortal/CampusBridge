@@ -6,7 +6,12 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
 
-from campusbridge_agent.harness.state import ApprovalDetail, TaskContextView, public_task
+from campusbridge_agent.harness.state import (
+    ApprovalDecision,
+    ApprovalDetail,
+    TaskContextView,
+    public_task,
+)
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.ui.operations import Operation, Operations
@@ -40,17 +45,36 @@ class SurfaceItem(TimelineItem):
     operations: list[Operation]
 
 
+class DecisionItem(TimelineItem):
+    kind: Literal["decision"]
+    approval: ApprovalDetail
+    decision: ApprovalDecision
+
+
 class ThreadDetail(ThreadView):
-    timeline: list[Annotated[MessageItem | FormReply | SurfaceItem, Field(discriminator="kind")]]
+    timeline: list[
+        Annotated[MessageItem | FormReply | DecisionItem | SurfaceItem, Field(discriminator="kind")]
+    ]
     has_more: bool
     next_before: str | None
     active_draft_version: int | None
     active_task_context: TaskContextView | None
     pending_approval: ApprovalDetail | None
     pending_interrupt: PendingInterrupt | None
+    pending_interrupts: list[PendingInterrupt]
 
 
-def conversation_item(message: BaseMessage, created_at: str) -> MessageItem | FormReply | None:
+def conversation_item(
+    message: BaseMessage, created_at: str
+) -> MessageItem | FormReply | DecisionItem | None:
+    if isinstance(message, ToolMessage) and (panel := message.response_metadata.get("approval")):
+        return DecisionItem(
+            item_id=f"decision:{message.id}",
+            kind="decision",
+            created_at=created_at,
+            approval=ApprovalDetail.model_validate(panel),
+            decision=message.response_metadata["decision"],
+        )
     if isinstance(message, ToolMessage) and message.response_metadata.get("userReply"):
         reply = json.loads(message.text)
         if not isinstance(reply, str):
@@ -83,7 +107,7 @@ def thread_detail(
     snapshot: StateSnapshot, thread: ThreadView, before: str | None, limit: int
 ) -> ThreadDetail:
     values = snapshot.values
-    items: list[MessageItem | FormReply | SurfaceItem] = []
+    items: list[MessageItem | FormReply | DecisionItem | SurfaceItem] = []
     surface_times: dict[str, str] = {}
     for index, message in enumerate(values.get("messages", [])):
         created_at = message.response_metadata.get("createdAt")
@@ -95,13 +119,9 @@ def thread_detail(
             items.append(item)
 
     screen = SurfaceState.from_checkpoint(snapshot)
-    pending = screen.approval
     for info in screen.interrupts.values():
-        surface_times[info.surface_id] = (
-            pending["created_at"]
-            if pending
-            else snapshot.created_at or thread.created_at.isoformat()
-        )
+        if info.surface_id:
+            surface_times[info.surface_id] = snapshot.created_at or thread.created_at.isoformat()
     for key, operations in screen.operations.items():
         if key in surface_times:
             items.append(
@@ -124,7 +144,8 @@ def thread_detail(
         active_draft_id=values.get("active_draft_id"),
         active_draft_version=values.get("active_draft_version"),
         active_task_context=public_task(values.get("active_task_context")),
-        pending_approval=ApprovalDetail.model_validate(pending) if pending else None,
+        pending_approval=screen.approval,
+        pending_interrupts=list(screen.interrupts.values()),
         pending_interrupt=next(iter(screen.interrupts.values()), None),
         timeline=page,
         has_more=more,

@@ -22,7 +22,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.state import ApprovalView, graph_config, public_task
+from campusbridge_agent.harness.state import graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.operations import Delete, SurfaceRef, activity
@@ -77,8 +77,8 @@ class CampusUiAgent(LangGraphAgent):
         self, input: RunAgentInput, snapshot: StateSnapshot
     ) -> AsyncIterator[BaseEvent]:
         values = dict(snapshot.values)
-        previous = public_state(values)
         screen = SurfaceState.from_checkpoint(snapshot)
+        previous = public_state(values, screen)
         prior_surfaces = screen.operations
         config = graph_config(input.thread_id)
 
@@ -110,7 +110,7 @@ class CampusUiAgent(LangGraphAgent):
                     # Only a complete checkpoint can retire a surface.
                     values.update(event.snapshot)
                     surfaces = prior_surfaces | event.snapshot.get("ui_surfaces", {})
-                public = public_state(values)
+                public = public_state(values, screen)
                 changes = [
                     {"op": "replace", "path": f"/{key}", "value": value}
                     for key, value in public.items()
@@ -138,8 +138,8 @@ class CampusUiAgent(LangGraphAgent):
             yield event
 
 
-def public_state(values: dict[str, Any]) -> JsonObject:
-    pending = values.get("pending_approval")
+def public_state(values: dict[str, Any], screen: SurfaceState) -> JsonObject:
+    pending = screen.approval
     active = public_task(values.get("active_task_context"))
     return {
         "activeDraftId": values.get("active_draft_id"),
@@ -147,7 +147,5 @@ def public_state(values: dict[str, Any]) -> JsonObject:
         "activeTaskContext": active.model_dump(by_alias=True, exclude_unset=True)
         if active
         else None,
-        "pendingApproval": ApprovalView.model_validate(pending).model_dump(by_alias=True)
-        if pending
-        else None,
+        "pendingApproval": pending.model_dump(by_alias=True) if pending else None,
     }

@@ -45,7 +45,8 @@ class ApprovalResolver:
         approval_id: str,
         decision: ApprovalDecision,
     ) -> tuple[AgentRuntimeContext, JsonObject | None]:
-        pending: PendingApproval | None = snapshot.values.get("pending_approval")
+        call_id = interrupt.value.get("tool_call_id") if interrupt else None
+        pending: PendingApproval | None = snapshot.values.get("prepared_writes", {}).get(call_id)
         if not pending or pending["approval_id"] != approval_id or interrupt is None:
             return context, await self._replay(context, approval_id, decision)
 
@@ -58,7 +59,9 @@ class ApprovalResolver:
             name,
             decision,
         )
-        context = replace(context, approved_id=approval_id, write_retry_count=retry_count)
+        context = replace(
+            context, approved_id=approval_id, decision=decision.value, write_retry_count=retry_count
+        )
         if decision == ApprovalDecision.REJECT:
             return context, None
 
@@ -71,10 +74,10 @@ class ApprovalResolver:
             # Retire the panel through the same graph node that issued the interrupt.
             assert context.thread_id is not None
             await self.graph.ainvoke(
-                Command(resume={interrupt.id: {"decisions": [{"type": "reject"}]}}),
+                Command(resume={interrupt.id: {"type": "reject"}}),
                 graph_config(context.thread_id),
                 context=context,
-                interrupt_after=["tools" if retry_count else "ApproveOrReject.after_model"],
+                interrupt_after=["tools"],
             )
             raise stale()
         return restored, None

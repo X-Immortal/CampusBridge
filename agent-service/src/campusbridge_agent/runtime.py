@@ -1,4 +1,5 @@
 from dataclasses import dataclass, field
+from typing import Literal
 
 from pydantic import ConfigDict, Field, InstanceOf
 from pydantic.json_schema import SkipJsonSchema
@@ -49,6 +50,7 @@ class AgentRuntimeContext:
     run_id: str | None = None
     user_text: str | None = field(default=None, repr=False)
     approved_id: str | None = None
+    decision: Literal["approve", "reject"] | None = None
     write_retry_count: int = 0
     approved_draft: SkipJsonSchema[InstanceOf[TaskDraftView] | None] = field(
         default=None, repr=False

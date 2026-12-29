@@ -101,6 +101,8 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         fields = editable_fields(draft)
         viewed = context.refs.viewed
         changed = viewed.draft_id == draft_id and viewed.draft_version != draft.draft_version
+        if changed and viewed.draft_version and not context.settings.confirm_important_actions:
+            raise invalid("草稿已更新，请重新读取当前版本")
         risk = "草稿已更新，请重新核对。" if changed else ""
         if publish:
             require_publish_fields(fields)
@@ -241,7 +243,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def publish_task(
         runtime: BusinessRuntime, draft_id: PositiveId | None = None
     ) -> Command[str]:
-        """审批后发布选定草稿。"""
+        """发布选定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
         draft_id = required(draft.id)
@@ -277,7 +279,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def delete_task_draft(draft_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
-        """在用户审批后删除本人草稿箱中的指定草稿。"""
+        """删除本人草稿箱中的指定草稿。"""
         draft = runtime.context.approved_draft
         assert draft is not None
         await business.call(

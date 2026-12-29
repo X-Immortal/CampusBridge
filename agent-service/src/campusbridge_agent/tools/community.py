@@ -201,7 +201,7 @@ def community_tools(business: BusinessApi) -> list[BusinessTool]:
         post_id: PositiveId | None = None,
         parent_reply_id: PositiveId | None = None,
     ) -> Command[str]:
-        """审批后发布校园社区帖子或回复，支持两级楼中楼。"""
+        """发布校园社区帖子或回复，支持两级楼中楼。"""
         if mode == PostWriteMode.POST:
             assert title is not None
             result = await call(

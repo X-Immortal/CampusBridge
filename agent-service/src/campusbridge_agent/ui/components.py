@@ -307,21 +307,6 @@ class FulfillmentTracker(Node):
     actions: ActionList | Binding | None = None
 
 
-class SummaryRow(ApiInput):
-    key: str
-    value: JsonValue
-
-
-class ApprovalConfirmPanel(Node):
-    component: Literal["ApprovalConfirmPanel"]
-    interrupt_id: str | Binding
-    approval_id: str | Binding
-    action_title: str | Binding
-    summary_rows: list[SummaryRow] | Binding
-    risk_notice: str | Binding
-
-
-# Only the approval flow can create confirmation panels.
 AgentComponent = Annotated[
     Stack
     | Card
@@ -347,5 +332,5 @@ AgentComponent = Annotated[
     | FulfillmentTracker,
     Field(discriminator="component"),
 ]
-Component = Annotated[AgentComponent | ApprovalConfirmPanel, Field(discriminator="component")]
+Component = AgentComponent
 type ComponentList[T] = Annotated[list[T], Field(min_length=1, max_length=50)]

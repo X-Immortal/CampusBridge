@@ -6,34 +6,36 @@ from pydantic import Field
 
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
+    ApprovalDetail,
     ApprovalReply,
     InterruptReason,
     SurfaceMap,
 )
-from campusbridge_agent.schemas import ApiModel, JsonObject, PendingApproval
-from campusbridge_agent.ui.operations import surface_operations
+from campusbridge_agent.schemas import ApiModel, PendingApproval
 
 
 class PendingInterrupt(ApiModel):
     interrupt_id: str
     reason: InterruptReason
     message: str
-    surface_id: str
+    surface_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     approval_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    approval: ApprovalDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def describe_interrupt(raw: Interrupt, pending: PendingApproval | None) -> PendingInterrupt:
+def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) -> PendingInterrupt:
     value = raw.value
-    if not pending:
+    if value["type"] == InterruptReason.ASK_USER:
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
             message=value["message"],
             surface_id=value["operations"][0]["createSurface"]["surfaceId"],
         )
+    pending = proposals[value["tool_call_id"]]
     reason = InterruptReason.TOOL_APPROVAL
     message = pending["action_title"]
-    if value.get("type") in (
+    if value["type"] in (
         InterruptReason.AUTHENTICATION_REQUIRED.lower(),
         InterruptReason.CONNECTION_RETRY.lower(),
     ):
@@ -43,61 +45,45 @@ def describe_interrupt(raw: Interrupt, pending: PendingApproval | None) -> Pendi
         interrupt_id=raw.id,
         reason=reason,
         message=message,
-        surface_id=f"panel_{pending['approval_id']}",
         approval_id=pending["approval_id"],
+        approval=ApprovalDetail.model_validate(pending),
     )
-
-
-def approval_operations(approval: PendingApproval, info: PendingInterrupt) -> list[JsonObject]:
-    properties: JsonObject = {
-        "interruptId": info.interrupt_id,
-        "approvalId": approval["approval_id"],
-        "actionTitle": approval["action_title"],
-        "summaryRows": [
-            {"key": key, "value": value} for key, value in approval["locked_params"].items()
-        ],
-        "riskNotice": approval["risk_summary"],
-    }
-    root: JsonObject = {"id": "root", "component": "ApprovalConfirmPanel"}
-    for key in properties:
-        root[key] = {"path": f"/approval/{key}"}
-    return surface_operations(info.surface_id, [root], {"approval": properties})
 
 
 @dataclass(frozen=True)
 class SurfaceState:
     operations: SurfaceMap
     interrupts: dict[str, PendingInterrupt]
-    approval: PendingApproval | None
 
     @classmethod
     def from_checkpoint(cls, snapshot: StateSnapshot) -> "SurfaceState":
-        approval = snapshot.values.get("pending_approval") if snapshot.interrupts else None
         operations = dict(snapshot.values.get("ui_surfaces", {}))
         interrupts = {}
         for raw in snapshot.interrupts:
-            info = describe_interrupt(raw, approval)
+            info = describe_interrupt(raw, snapshot.values.get("prepared_writes", {}))
             interrupts[raw.id] = info
-            operations[info.surface_id] = (
-                approval_operations(approval, info) if approval else raw.value["operations"]
-            )
-        return cls(operations, interrupts, approval)
+            if info.surface_id:
+                operations[info.surface_id] = raw.value["operations"]
+        return cls(operations, interrupts)
+
+    @property
+    def approval(self) -> ApprovalDetail | None:
+        return next((item.approval for item in self.interrupts.values() if item.approval), None)
 
     def describe_outcome(self, items: list[UiInterrupt]) -> None:
-        pending = self.approval
         for item in items:
             info = self.interrupts[item.id]
             item.reason = info.reason
             item.message = info.message
-            if not pending:
+            if not info.approval:
                 item.metadata = {"surfaceId": info.surface_id}
                 item.response_schema = None
                 continue
-            item.tool_call_id = pending["tool_call_id"]
+            item.tool_call_id = info.approval.tool_call_id
             item.metadata = {
-                "approvalId": pending["approval_id"],
+                **info.approval.model_dump(by_alias=True),
                 "allowedDecisions": list(ApprovalDecision),
             }
             schema = ApprovalReply.model_json_schema()
-            schema["properties"]["approvalId"]["const"] = pending["approval_id"]
+            schema["properties"]["approvalId"]["const"] = info.approval_id
             item.response_schema = schema

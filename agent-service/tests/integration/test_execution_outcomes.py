@@ -135,7 +135,7 @@ async def test_approval_rejects_changed_parameters_before_restoring_draft(settin
         snapshot = await app.state.services.graph.aget_state(
             {"configurable": {"thread_id": thread}}
         )
-        snapshot.values["pending_approval"]["locked_params"]["draftId"] = 101
+        next(iter(snapshot.values["prepared_writes"].values()))["locked_params"]["draftId"] = 101
         before = len(stub.calls)
         with monkeypatch.context() as patch:
             patch.setattr(app.state.services.graph, "aget_state", AsyncMock(return_value=snapshot))

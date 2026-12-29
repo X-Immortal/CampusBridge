@@ -137,7 +137,7 @@ async def prepare_approval(
     resolved = ResumeEntry(
         interrupt_id=entry.interrupt_id,
         status="resolved",
-        payload={"decisions": [{"type": decision.value}]},
+        payload={"type": decision.value},
     )
     return [resolved], context, None
 
@@ -151,10 +151,8 @@ async def prepare_input(
     action = body.user_action
     context = replace(context, refs=thread_references(snapshot, action))
     pending = {item.id: item for item in snapshot.interrupts}
-    questions = (
-        bool(pending)
-        and not snapshot.values.get("pending_approval")
-        and all(item.value.get("type") == InterruptReason.ASK_USER for item in pending.values())
+    questions = bool(pending) and all(
+        item.value.get("type") == InterruptReason.ASK_USER for item in pending.values()
     )
     last = body.user_message
     resume = body.resume
@@ -174,7 +172,7 @@ async def prepare_input(
 
     if resume:
         raw = pending.get(resume[0].interrupt_id)
-        if questions and (raw or len(resume) > 1):
+        if raw and raw.value.get("type") == InterruptReason.ASK_USER:
             resume, context = prepare_questions(pending, resume, context)
         elif len(resume) == 1:
             # A completed approval can be replayed even if another question is now pending.

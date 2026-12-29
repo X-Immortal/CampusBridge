@@ -18,7 +18,6 @@ class ActiveTaskContext(TypedDict):
     task_id: int
     terms_version: NotRequired[int]
     proof_id: NotRequired[int]
-    native_proof_id: NotRequired[int]
     role_in_task: NotRequired[TaskDetailViewMyRole]
 
 
@@ -28,8 +27,6 @@ def merge_task_context(
     if not current or not update or current["task_id"] != update["task_id"]:
         return update
     merged: ActiveTaskContext = {**current, **update}
-    if "native_proof_id" not in update and merged.get("proof_id") != current.get("proof_id"):
-        merged.pop("native_proof_id", None)
     return merged
 
 
@@ -40,14 +37,15 @@ class ToolUpdates(TypedDict, total=False):
 
 
 class ToolState(AgentState, ToolUpdates):
-    pending_approval: NotRequired[PendingApproval | None]
+    prepared_writes: NotRequired[dict[str, PendingApproval]]
 
 
 BusinessRuntime = ToolRuntime[AgentRuntimeContext, ToolState]
 
 
 def approved_reference[T: ApprovalReference](runtime: BusinessRuntime, model: type[T]) -> T:
-    approval = runtime.state.get("pending_approval")
+    assert runtime.tool_call_id is not None
+    approval = runtime.state.get("prepared_writes", {}).get(runtime.tool_call_id)
     assert approval is not None
     try:
         return model.model_validate(approval["locked_params"])
@@ -55,7 +53,7 @@ def approved_reference[T: ApprovalReference](runtime: BusinessRuntime, model: ty
         raise BusinessApiError(AgentErrorCode.APPROVAL_STALE, "审批引用无效，请重新确认") from exc
 
 
-def reference_updates(refs: ThreadReferences, *, from_native: bool = False) -> ToolUpdates:
+def reference_updates(refs: ThreadReferences) -> ToolUpdates:
     updates: ToolUpdates = {}
     if refs.draft_id:
         updates["active_draft_id"] = refs.draft_id
@@ -66,8 +64,6 @@ def reference_updates(refs: ThreadReferences, *, from_native: bool = False) -> T
             task["terms_version"] = refs.terms_version
         if refs.proof_id:
             task["proof_id"] = refs.proof_id
-            if from_native:
-                task["native_proof_id"] = refs.proof_id
         updates["active_task_context"] = task
     return updates
 

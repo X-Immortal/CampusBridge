@@ -169,7 +169,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def accept_task_directly(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
-        """在审批后承接未过期、先到先得的任务。"""
+        """承接未过期、先到先得的任务。"""
         result = await call(
             runtime.context,
             accept_direct.asyncio_detailed(
@@ -197,7 +197,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         message: Annotated[str, Field(min_length=1, max_length=300, pattern=r"\S")],
         runtime: BusinessRuntime,
     ) -> Command[str]:
-        """在审批后向申请挑人的任务提交一条接单申请。"""
+        """向申请挑人的任务提交一条接单申请。"""
         result = await call(
             runtime.context,
             create_application.asyncio_detailed(
@@ -215,7 +215,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     async def withdraw_task_application(
         application_id: PositiveId, runtime: BusinessRuntime
     ) -> Command[str]:
-        """在审批后撤回本人尚未处理的接单申请。"""
+        """撤回本人尚未处理的接单申请。"""
         result = await call(
             runtime.context,
             withdraw_application.asyncio_detailed(
@@ -242,7 +242,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
     async def select_task_applicant(
         task_id: PositiveId, application_id: PositiveId, runtime: BusinessRuntime
     ) -> Command[str]:
-        """在审批后选定目标待处理申请并开始履约。"""
+        """选定目标待处理申请并开始履约。"""
         result = await call(
             runtime.context,
             accept_application.asyncio_detailed(

@@ -149,7 +149,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         delivery_deadline: Deadline,
         runtime: BusinessRuntime,
     ) -> Command[str]:
-        """发布者审批后延长交付期限。新时间须带时区。"""
+        """发布者延长交付期限。新时间须带时区。"""
         approved = approved_reference(runtime, DeadlineExtension)
         task = await load_task(business, runtime.context, task_id)
         if required(task.delivery_deadline) != approved.original_deadline:
@@ -179,7 +179,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         rejection_reason: RejectionReason | None = None,
     ) -> Command[str]:
-        """审批后按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
+        """按解除申请编号同意、拒绝或撤回，仅拒绝时可填写理由。"""
         result = await call(
             runtime.context,
             handle_negotiation.asyncio_detailed(
@@ -207,7 +207,7 @@ def negotiation_tools(business: BusinessApi) -> list[BusinessTool]:
         reason: Reason,
         runtime: BusinessRuntime,
     ) -> Command[str]:
-        """审批后发起协商解除，等待对方答复。"""
+        """发起协商解除，等待对方答复。"""
         result = await call(
             runtime.context,
             propose_negotiation.asyncio_detailed(

@@ -106,11 +106,6 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         if seen.task_id == task.id and seen.proof_id and seen.proof_id != proof.id:
             raise invalid("凭证已更换，请重新查看本轮凭证后再决定")
         attachments = len(or_else(pending.attachments, []))
-        active = state.get("active_task_context")
-        if attachments and (
-            not active or active["task_id"] != task.id or active.get("native_proof_id") != proof.id
-        ):
-            raise invalid("请在原生履约详情核对本轮图片后再提交操作")
         reference = CompletionReference(task_id=task_id, proof_id=required(proof.id))
         locked = json_fields(
             action=action,
@@ -256,7 +251,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         description: Annotated[str, Field(min_length=1, max_length=1000, pattern=r"\S")],
         runtime: BusinessRuntime,
     ) -> Command[str]:
-        """审批后提交纯文字完成凭证，带图请从原生页面上传。"""
+        """提交纯文字完成凭证，带图请从原生页面上传。"""
         result = await call(
             runtime.context,
             submit_completion_with_images.asyncio_detailed(
@@ -274,7 +269,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         reason: Reason | None = None,
     ) -> Command[str]:
-        """审批后确认完成或带说明驳回凭证。"""
+        """确认完成或带说明驳回凭证。"""
         proof_id = approved_reference(runtime, CompletionReference).proof_id
         if action == CompletionAction.CONFIRM:
             await call(
@@ -307,7 +302,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         task_id: PositiveId | None = None,
         dispute_id: PositiveId | None = None,
     ) -> Command[str]:
-        """审批后发起履约争议或补充文字举证。"""
+        """发起履约争议或补充文字举证。"""
         if mode == DisputeMode.OPEN:
             assert task_id is not None
             result = await call(
@@ -340,7 +335,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         comment: Annotated[str, Field(max_length=500)] | None = None,
     ) -> Command[str]:
-        """审批后提交履约互评。1 至 2 星须填写评语。"""
+        """提交履约互评。1 至 2 星须填写评语。"""
         result = await call(
             runtime.context,
             create_review.asyncio_detailed(

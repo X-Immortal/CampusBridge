@@ -266,7 +266,7 @@ async def test_changed_proof_is_not_substituted_after_clarification(agent, sourc
 
 
 @pytest.mark.parametrize("tool", ["cancel_task", "copy_task_to_draft"])
-async def test_card_cannot_be_redirected_to_another_task(agent, tool):
+async def test_task_reference_allows_other_task_in_same_request(agent, tool):
     client, model, stub = agent
     thread = await create_thread(client)
     stub.routes["GET", "/tasks/70"] = {
@@ -276,6 +276,10 @@ async def test_card_cannot_be_redirected_to_another_task(agent, tool):
     }
     model.enqueue(tool_call(tool, {"task_id": 70}))
     _, events = await run(client, thread, forwardedProps=action(taskId=69))
-    assert "VALIDATION_FAILED" in str(events)
-    assert (await thread_detail(client, thread))["pendingApproval"] is None
-    assert not stub.calls
+    assert stub.calls[0][:2] == ("GET", "/tasks/70")
+    if tool == "cancel_task":
+        assert events[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["taskId"] == 70
+        assert all(method == "GET" for method, *_ in stub.calls)
+    else:
+        assert len(stub.drafts) == 1
+        assert events[-1]["outcome"]["type"] == "success"

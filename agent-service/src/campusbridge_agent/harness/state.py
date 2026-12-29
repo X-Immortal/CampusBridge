@@ -71,4 +71,6 @@ class ApprovalView(ApiModel):
 
 
 class ApprovalDetail(ApprovalView):
+    tool_call_id: str
+    action_title: str
     summary: JsonObject = Field(validation_alias="locked_params")

@@ -44,7 +44,6 @@ from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
     ToolData,
-    check_selected_task,
     invalid,
     paged,
     require_verified,
@@ -117,6 +116,8 @@ def task_result(runtime: BusinessRuntime, result: ToolData, ref: ActiveTaskConte
 def terms_notice(context: AgentRuntimeContext, task: TaskDetailView) -> str:
     seen = context.refs.viewed
     if seen.task_id == task.id and seen.terms_version and seen.terms_version != task.terms_version:
+        if not context.settings.confirm_important_actions:
+            raise invalid("任务约定已更新，请重新读取当前约定")
         return "任务约定已更新，请重新核对全部内容。"
     return "请核对当前完整约定。"
 
@@ -222,7 +223,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     async def edit_task(
         task_id: PositiveId, fields: DraftFields, runtime: BusinessRuntime
     ) -> Command[str]:
-        """审批后修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
+        """修改本人招募中的任务，fields 仅传本次修改，不更改报酬类型或金额。"""
         approved = approved_reference(runtime, TaskEdit)
         body = approved.request()
         if approved.route_hint_available:
@@ -253,10 +254,9 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
 
     @tool
     async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
-        """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示，发布须另行确认。"""
+        """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示。"""
         if parallel_drafts(runtime):
             raise invalid("请单独提交一次草稿修改")
-        check_selected_task(runtime.context, task_id)
         task = await owned_task(runtime.context, task_id)
         if task.status not in {
             TaskDetailViewStatus.REJECTED,
@@ -293,7 +293,7 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         prefill_new_draft: StrictBool = False,
     ) -> Command[str]:
-        """审批后取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
+        """取消本人待审或招募中的任务，可将原字段预填为新草稿。"""
         context = runtime.context
         approved = approved_reference(runtime, CancellationState)
         task = await load_task(business, context, task_id)

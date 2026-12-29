@@ -45,29 +45,6 @@
         "applicants"
       ]
     },
-    "ApprovalConfirmPanel": {
-      "properties": [
-        "interruptId",
-        "approvalId",
-        "actionTitle",
-        "summaryRows",
-        "riskNotice"
-      ],
-      "types": {
-        "interruptId": "string",
-        "approvalId": "string",
-        "actionTitle": "string",
-        "summaryRows": "array",
-        "riskNotice": "string"
-      },
-      "required": [
-        "interruptId",
-        "approvalId",
-        "actionTitle",
-        "summaryRows",
-        "riskNotice"
-      ]
-    },
     "Badge": {
       "properties": [
         "text",
