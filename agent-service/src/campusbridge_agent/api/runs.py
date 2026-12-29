@@ -22,6 +22,7 @@ from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import finish_stopped_turn
 from campusbridge_agent.harness.state import InterruptReason, graph_config
 from campusbridge_agent.schemas import ApiModel, Identifier
+from campusbridge_agent.ui.canvas import canvas_edits
 
 router = APIRouter(prefix="/threads", tags=["runs"])
 
@@ -80,11 +81,19 @@ async def steer_run(
     async with run.input_lock:
         if active.task.done() or not run.accepting or run.stopping:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "运行已结束，请在会话中发送新消息")
-        if props and props.selection:
+        if props and (props.selection or props.a2ui_client_data_model):
             snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
             context.run.refs = thread_references(snapshot, props.selection)
+            context.run.canvas_edits = canvas_edits(
+                snapshot.values.get("canvases", {}),
+                props.a2ui_client_data_model,
+                props.canvas_revisions,
+                context.bearer_token,
+            )
         context.run.questions = run.questions.copy()
         latest, metadata = user_input(body.messages[0] if body.messages else None, props, context)
+        if context.run.canvas_edits:
+            metadata["canvasEdits"] = [edit.model_dump() for edit in context.run.canvas_edits]
         assert isinstance(latest.content, str)
         message = HumanMessage(
             id=latest.id,

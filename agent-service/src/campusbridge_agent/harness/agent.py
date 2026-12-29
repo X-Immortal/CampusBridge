@@ -39,6 +39,7 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.tools.state import reference_updates
+from campusbridge_agent.ui.canvas import canvas_data
 from campusbridge_agent.ui.catalog import component_reference
 
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手，帮助用户表达需求、查找信息、比较方案，并在委托范围内办理业务。
@@ -109,6 +110,17 @@ class DynamicContextInjectionMiddleware(
             "activeDraftVersion": request.state.get("active_draft_version"),
             "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
+        if canvases := request.state.get("canvases"):
+            dynamic["canvases"] = {
+                sid: {
+                    "revision": canvas["revision"],
+                    "data": canvas_data(canvas),
+                    "conflicts": canvas["conflicts"],
+                }
+                if canvas["open"]
+                else {"closed": True}
+                for sid, canvas in canvases.items()
+            }
         if context.run.continuing:
             dynamic["userIntent"] = "用户点击了继续。结合已有结果和最新编辑内容判断下一步。"
         if refs := context.refs.selection.model_dump(by_alias=True, exclude_none=True):

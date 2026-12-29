@@ -1,45 +1,26 @@
 from datetime import UTC, datetime
 
+from a2ui.core.state.data_model import DataModel
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import ToolMessage
 from langgraph.types import Command
 from pydantic import JsonValue
 
+from campusbridge_agent.harness.state import CampusBridgeAgentState
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Identifier, JsonObject
+from campusbridge_agent.ui.canvas import Canvas, canvas_data, emit_canvas
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
     compact_surface,
     component_update,
+    emit_surface,
     patch_operation,
     surface_operations,
 )
 
-
-def validate_agent_surface(surface_id: str) -> None:
-    if surface_id.startswith("panel_"):
-        raise ValueError("Surface identifier is reserved")
-
-
-def display_result(
-    runtime: ToolRuntime[AgentRuntimeContext],
-    surface_id: str,
-    operations: list[JsonObject],
-    content: str,
-) -> Command[str]:
-    assert runtime.tool_call_id is not None
-    metadata = {}
-    if surface_id not in runtime.state.get("ui_surfaces", {}):
-        metadata = {"surfaceId": surface_id, "createdAt": datetime.now(UTC).isoformat()}
-    return Command(
-        update={
-            "messages": [
-                ToolMessage(content, tool_call_id=runtime.tool_call_id, response_metadata=metadata)
-            ],
-            "ui_surfaces": {surface_id: operations},
-        }
-    )
+UIRuntime = ToolRuntime[AgentRuntimeContext, CampusBridgeAgentState]
 
 
 @tool
@@ -47,30 +28,113 @@ async def show_ui(
     surface_id: Identifier,
     components: AgentComponents,
     data_model: JsonObject,
-    runtime: ToolRuntime[AgentRuntimeContext],
+    runtime: UIRuntime,
 ) -> Command[str]:
-    """展示白名单组件组成的非阻塞界面，组件树使用扁平邻接表与 root 节点。"""
-    validate_agent_surface(surface_id)
+    """在本条回复中展示列表、比较、表单等。使用以 root 为根的扁平组件列表，内容随消息保留。"""
+    assert runtime.tool_call_id and runtime.execution_info
+    used = runtime.context.run.inline_ids
+    if (
+        surface_id in used
+        or surface_id in runtime.state.get("canvases", {})
+        or surface_id in runtime.context.run.canvas_writes
+    ):
+        surface_id = f"inline_{runtime.execution_info.task_id}"
     operations = surface_operations(surface_id, components, data_model)
-    return display_result(runtime, surface_id, operations, "界面已显示")
+    used.add(surface_id)
+    result = ToolMessage(
+        f"已显示界面 {surface_id}",
+        tool_call_id=runtime.tool_call_id,
+        artifact=operations,
+        response_metadata={"surfaceId": surface_id, "createdAt": datetime.now(UTC).isoformat()},
+    )
+    await emit_surface(surface_id, operations, presentation="inline")
+    return Command(update={"messages": [result]})
+
+
+async def _canvas_result(
+    runtime: UIRuntime, surface_id: str, canvas: Canvas, changes: list[JsonObject] | None = None
+) -> Command[str]:
+    assert runtime.tool_call_id
+    runtime.context.run.canvas_writes[surface_id] = canvas
+    await emit_canvas(surface_id, canvas, changes)
+    result = ToolMessage(
+        f"编辑区 {surface_id} 已更新，当前修订号 {canvas['revision']}，内容暂存于会话。",
+        tool_call_id=runtime.tool_call_id,
+    )
+    return Command(update={"messages": [result], "canvases": {surface_id: canvas}})
 
 
 @tool
-async def update_ui(
+async def open_canvas(
     surface_id: Identifier,
-    data_path: Pointer,
-    value: JsonValue,
-    runtime: ToolRuntime[AgentRuntimeContext],
+    runtime: UIRuntime,
+    components: AgentComponents | None = None,
+    data_model: JsonObject | None = None,
+) -> Command[str] | str:
+    """打开独立编辑区。新建时提供组件列表和初始数据，重开已有内容时只传 surface_id。"""
+    current = runtime.context.run.canvas_writes.get(surface_id) or runtime.state.get(
+        "canvases", {}
+    ).get(surface_id)
+    if current:
+        if components or data_model is not None:
+            return "该编辑区已有内容。只传编号可重开，修改内容请使用 update_canvas。"
+        revision = current["revision"] + int(not current["open"])
+        return await _canvas_result(
+            runtime, surface_id, {**current, "open": True, "revision": revision}
+        )
+    if not components or surface_id in runtime.context.run.inline_ids:
+        return "请为新编辑区提供独立编号和组件。"
+    operations = surface_operations(surface_id, components, data_model or {}, presentation="canvas")
+    return await _canvas_result(
+        runtime,
+        surface_id,
+        Canvas(
+            operations=operations,
+            revision=1,
+            open=True,
+            conflicts={},
+        ),
+    )
+
+
+@tool
+async def update_canvas(
+    surface_id: Identifier,
+    runtime: UIRuntime,
+    data_path: Pointer | None = None,
+    value: JsonValue = None,
     components: AgentComponents | None = None,
 ) -> Command[str] | str:
-    """更新已有界面的 JSON Pointer 数据路径，可同时更新组件。"""
-    validate_agent_surface(surface_id)
-    existing = runtime.state.get("ui_surfaces", {}).get(surface_id)
-    if not existing:
-        return "找不到指定界面。"
-    change = patch_operation(surface_id, data_path, value)
-    changes = [change]
+    """局部修改打开的编辑区。按 JSON Pointer 指定 data_path 和 value，或提供变动组件，可同时修改结构与数据。"""
+    current = runtime.context.run.canvas_writes.get(surface_id) or runtime.state.get(
+        "canvases", {}
+    ).get(surface_id)
+    if not current or not current["open"]:
+        return "请先打开要编辑的 Canvas。"
+    changes = []
     if components:
         changes.append(component_update(surface_id, components))
-    snapshot = compact_surface(surface_id, [*existing, *changes])
-    return display_result(runtime, surface_id, snapshot, "界面已更新")
+    if data_path is not None:
+        if data_path == "/":
+            data_path = ""
+        if any(
+            path == data_path
+            or path.startswith(data_path + "/")
+            or data_path.startswith(path + "/")
+            for path in current["conflicts"]
+        ):
+            return "该字段有同时编辑的两个值，请先由用户核对。"
+        changes.append(patch_operation(surface_id, data_path, value))
+    if not changes:
+        return "请指定修改的字段或组件。"
+    operations = compact_surface(surface_id, [*current["operations"], *changes])
+    updated = Canvas(
+        operations=operations,
+        revision=current["revision"] + 1,
+        open=True,
+        conflicts=current["conflicts"],
+    )
+    if data_path is not None:
+        data = DataModel(canvas_data(updated))
+        changes[-1] = patch_operation(surface_id, data_path, data.get(data_path))
+    return await _canvas_result(runtime, surface_id, updated, changes)

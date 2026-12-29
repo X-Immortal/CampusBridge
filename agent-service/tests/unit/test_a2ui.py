@@ -43,8 +43,7 @@ def test_unregistered_components_and_invalid_bindings_are_rejected(component):
         surface_operations("invalid", [component], {})
 
 
-def test_surface_updates_remain_bounded_and_replaced_or_retired():
-    from campusbridge_agent.harness.state import merge_surfaces
+def test_surface_updates_produce_a_new_snapshot():
 
     operations = surface_operations(
         "cards",
@@ -58,9 +57,6 @@ def test_surface_updates_remain_bounded_and_replaced_or_retired():
         "items": [{"taskId": 69, "title": "new"}]
     }
     assert operations[-1]["updateDataModel"]["value"] == {"items": [{"taskId": 69, "title": "old"}]}
-    surfaces = merge_surfaces({}, {str(i): operations for i in range(14)})
-    assert len(surfaces) == 12 and "0" not in surfaces
-    assert merge_surfaces(surfaces, {"13": []}).keys() == surfaces.keys() - {"13"}
 
 
 def test_catalog_accepts_native_fulfillment_navigation_and_rejects_obsolete_fields():
@@ -117,13 +113,13 @@ def test_client_catalog_is_generated_from_component_models():
 def test_model_tools_share_the_catalog_without_control_of_approval_panels():
     from langchain_core.utils.function_calling import convert_to_openai_tool
 
-    from campusbridge_agent.ui.tools import show_ui, update_ui
+    from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
 
     allowed = set(catalog.client_catalog()["components"]) - {"ApprovalConfirmPanel"}
     reference = catalog.component_reference()
     assert "applicants:[Applicant]" in reference and "applicationId:integer" in reference
     assert "ApprovalConfirmPanel" not in reference
-    for tool in (show_ui, update_ui):
+    for tool in (show_ui, open_canvas, update_canvas):
         schema = convert_to_openai_tool(tool)["function"]["parameters"]["properties"]["components"]
         array = schema.get("anyOf", [schema])[0]
         assert set(array["items"]["properties"]["component"]["enum"]) == allowed
@@ -142,7 +138,11 @@ def test_model_tools_share_the_catalog_without_control_of_approval_panels():
                             "riskNotice": "提交",
                         }
                     ],
-                    **({"data_path": "", "value": {}} if tool is update_ui else {"data_model": {}}),
+                    **(
+                        {"data_path": "", "value": {}}
+                        if tool is update_canvas
+                        else {"data_model": {}}
+                    ),
                 }
             )
 

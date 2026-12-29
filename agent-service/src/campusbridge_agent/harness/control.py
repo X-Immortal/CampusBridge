@@ -11,6 +11,7 @@ from langgraph.types import StateSnapshot
 from campusbridge_agent.harness.state import CampusBridgeAgentState, InterruptReason, graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
 from campusbridge_agent.tools.state import reference_updates
+from campusbridge_agent.ui.canvas import Canvas, CanvasEdit, apply_edit, emit_canvas
 
 
 class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
@@ -22,21 +23,34 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         assert context
         run = context.run
         run.write_started = False
+        run.canvas_writes.clear()
         async with run.input_lock:
             if run.stopping:
                 return {"jump_to": "end"}
-            if not run.inbox:
+            if not run.inbox and not run.canvas_edits:
                 return None
             batch, run.inbox = run.inbox, []
-        updates: dict[str, Any] = {"messages": batch}
+        updates: dict[str, Any] = {"messages": batch} if batch else {}
+        edits = {edit.surface_id: edit for edit in run.canvas_edits}
+        run.canvas_edits.clear()
         for message in batch:
             metadata = message.response_metadata
+            for entry in metadata.pop("canvasEdits", []):
+                edit = CanvasEdit.model_validate(entry)
+                edits[edit.surface_id] = edit
             refs = TurnReferences.model_validate(metadata["references"])
             if refs.selection.model_fields_set:
                 run.refs = refs
                 updates.update(reference_updates(refs.selection))
             if "userAction" not in metadata and "questionId" not in metadata:
                 run.preview = message.text[:160]
+        if edits:
+            canvases: dict[str, Canvas] = {}
+            for key, edit in edits.items():
+                canvas = apply_edit(state.get("canvases", {})[key], edit)
+                canvases[key] = canvas
+                await emit_canvas(key, canvas, [canvas["operations"][-1]])
+            updates["canvases"] = canvases
         return updates
 
     @hook_config(can_jump_to=["model", "end"])

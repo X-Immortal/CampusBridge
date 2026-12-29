@@ -27,8 +27,7 @@ from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
-from campusbridge_agent.ui.operations import activity
-from campusbridge_agent.ui.surfaces import SurfaceState
+from campusbridge_agent.ui.interrupts import Interrupts
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -81,9 +80,8 @@ class CampusUiAgent(LangGraphAgent):
         self, input: RunAgentInput, snapshot: StateSnapshot
     ) -> AsyncIterator[BaseEvent]:
         values = dict(snapshot.values)
-        screen = SurfaceState.from_checkpoint(snapshot)
+        screen = Interrupts.from_checkpoint(snapshot)
         previous = public_state(values, screen)
-        prior_surfaces = screen.operations
         config = graph_config(input.thread_id)
 
         async for event in self.run(input):
@@ -101,6 +99,13 @@ class CampusUiAgent(LangGraphAgent):
                     usage=event.usage,
                 )
                 continue
+            if isinstance(event, CustomEvent) and event.name == "a2ui-surface":
+                yield ActivitySnapshotEvent(
+                    message_id=event.value["surfaceId"],
+                    activity_type=event.name,
+                    content=event.value,
+                )
+                continue
             if isinstance(event, CustomEvent) and event.name == "question":
                 yield ActivitySnapshotEvent(
                     message_id=event.value["questionId"],
@@ -114,13 +119,9 @@ class CampusUiAgent(LangGraphAgent):
                 if isinstance(event, RunFinishedEvent):
                     self.final_state = await self.graph.aget_state(config)
                     values = self.final_state.values
-                    screen = SurfaceState.from_checkpoint(self.final_state)
-                    surfaces = screen.operations
+                    screen = Interrupts.from_checkpoint(self.final_state)
                 else:
-                    # Node snapshots may omit unchanged fields and all pending interrupts.
-                    # Only a complete checkpoint can retire a surface.
                     values.update(event.snapshot)
-                    surfaces = prior_surfaces | event.snapshot.get("ui_surfaces", {})
                 public = public_state(values, screen)
                 changes = [
                     {"op": "replace", "path": f"/{key}", "value": value}
@@ -130,10 +131,6 @@ class CampusUiAgent(LangGraphAgent):
                 if changes:
                     yield StateDeltaEvent.model_validate({"delta": changes})
                 previous = public
-                for surface_id, operations in surfaces.items():
-                    if prior_surfaces.get(surface_id) != operations:
-                        yield activity(surface_id, operations)
-                prior_surfaces = surfaces
                 if not isinstance(event, RunFinishedEvent):
                     continue
                 outcome = event.outcome
@@ -152,7 +149,7 @@ class CampusUiAgent(LangGraphAgent):
             yield event
 
 
-def public_state(values: dict[str, Any], screen: SurfaceState) -> JsonObject:
+def public_state(values: dict[str, Any], screen: Interrupts) -> JsonObject:
     pending = screen.approval
     active = public_task(values.get("active_task_context"))
     return {

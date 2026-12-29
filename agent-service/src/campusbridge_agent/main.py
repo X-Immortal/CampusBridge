@@ -30,7 +30,7 @@ from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.skills.catalog import knowledge_backend
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.questions import ask_user
-from campusbridge_agent.ui.tools import show_ui, update_ui
+from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
 
 router = APIRouter(
     prefix="/api/agent/v1",
@@ -102,7 +102,7 @@ def create_app(
                 registry,
                 tools,
                 skills,
-                [show_ui, update_ui, ask_user],
+                [show_ui, open_canvas, update_canvas, ask_user],
                 executions,
                 memories=memories,
             )

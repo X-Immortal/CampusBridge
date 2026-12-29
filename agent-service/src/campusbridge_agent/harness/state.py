@@ -1,4 +1,5 @@
 from enum import StrEnum
+from operator import or_
 from typing import Annotated, NotRequired
 
 from langchain_core.runnables import RunnableConfig
@@ -9,6 +10,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_my_role import
 )
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 from campusbridge_agent.tools.state import ActiveTaskContext, ToolState
+from campusbridge_agent.ui.canvas import Canvas
 
 
 def graph_config(thread_id: str) -> RunnableConfig:
@@ -36,21 +38,8 @@ class InterruptReason(StrEnum):
     CONNECTION_RETRY = "CONNECTION_RETRY"
 
 
-# LangGraph calls the channel type to initialize the reducer's empty map.
-SurfaceMap = dict[str, list[JsonObject]]
-
-
-def merge_surfaces(current: SurfaceMap, updates: SurfaceMap) -> SurfaceMap:
-    surfaces = dict(current)
-    for key, operations in updates.items():
-        surfaces.pop(key, None)
-        if operations:
-            surfaces[key] = operations
-    return dict(list(surfaces.items())[-12:])
-
-
 class CampusBridgeAgentState(ToolState):
-    ui_surfaces: NotRequired[Annotated[SurfaceMap, merge_surfaces]]
+    canvases: NotRequired[Annotated[dict[str, Canvas], or_]]
 
 
 class TaskContextView(ApiModel):

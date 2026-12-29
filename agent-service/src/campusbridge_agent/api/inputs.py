@@ -3,6 +3,7 @@ from dataclasses import dataclass, replace
 from typing import Annotated, Self
 from uuid import uuid4
 
+from a2ui.core.schema.v0_9.client_to_server import A2uiClientDataModel
 from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
 from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
@@ -27,9 +28,11 @@ from campusbridge_agent.schemas import (
     ApiModel,
     Identifier,
     JsonObject,
+    PositiveId,
     ThreadReferences,
     ViewedRecords,
 )
+from campusbridge_agent.ui.canvas import canvas_edits
 from campusbridge_agent.ui.components import UserAction
 from campusbridge_agent.ui.questions import (
     Answer,
@@ -46,6 +49,10 @@ USER_TEXT = TypeAdapter(
 class ForwardedProps(ApiModel):
     user_action: UserAction | QuestionAnswer | None = None
     references: ViewedRecords | None = None
+    a2ui_client_data_model: A2uiClientDataModel | None = Field(
+        default=None, alias="a2uiClientDataModel"
+    )
+    canvas_revisions: dict[Identifier, PositiveId] = Field(default_factory=dict)
     continuing: StrictBool = Field(default=False, alias="continue")
 
     @property
@@ -239,6 +246,18 @@ async def prepare_input(
     props = body.forwarded_props
     context.run.refs = thread_references(snapshot, props.selection if props else None)
     context.run.continuing = bool(props and props.continuing)
+    context.run.inline_ids = {
+        m.response_metadata["surfaceId"]
+        for m in snapshot.values.get("messages", [])
+        if "surfaceId" in m.response_metadata
+    }
+    if props:
+        context.run.canvas_edits = canvas_edits(
+            snapshot.values.get("canvases", {}),
+            props.a2ui_client_data_model,
+            props.canvas_revisions,
+            context.bearer_token,
+        )
     context.run.questions = unanswered_questions(snapshot.values.get("messages", []))
     for message in context.run.inbox:
         if question_id := message.response_metadata.get("questionId"):

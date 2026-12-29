@@ -15,8 +15,8 @@ from a2ui.core.schema.v0_9.server_to_client import (
 from a2ui.core.schema.v0_9.server_to_client import ServerToClientMessage as Operation
 from a2ui.core.state.data_model import DataModel
 from a2ui.core.validation.payload_validator import ValidationConfig
-from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
+from langchain_core.callbacks.manager import adispatch_custom_event
 from pydantic import JsonValue, TypeAdapter
 
 from campusbridge_agent.schemas import JsonObject
@@ -177,17 +177,16 @@ def compact_surface(surface_id: str, operations: list[JsonObject]) -> list[JsonO
         processor.dispose()
 
 
-def activity(
+async def emit_surface(
     surface_id: str,
     operations: list[JsonObject],
     *,
-    presentation: Presentation = "inline",
+    presentation: Presentation,
     **metadata: JsonValue,
-) -> ActivitySnapshotEvent:
-    return ActivitySnapshotEvent(
-        message_id=surface_id,
-        activity_type="a2ui-surface",
-        content={
+) -> None:
+    await adispatch_custom_event(
+        "a2ui-surface",
+        {
             "presentation": presentation,
             "surfaceId": surface_id,
             A2UI_OPERATIONS_KEY: operations,

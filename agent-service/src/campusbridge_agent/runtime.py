@@ -1,6 +1,9 @@
 import asyncio
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import TYPE_CHECKING, Literal
+
+if TYPE_CHECKING:
+    from campusbridge_agent.ui.canvas import Canvas, CanvasEdit
 
 from langchain_core.messages import HumanMessage
 from pydantic import ConfigDict, Field, InstanceOf
@@ -43,6 +46,9 @@ class RunState:
     continuing: bool = False
     write_started: bool = False
     preview: str | None = None
+    inline_ids: set[str] = field(default_factory=set)
+    canvas_edits: list["CanvasEdit"] = field(default_factory=list)
+    canvas_writes: dict[str, "Canvas"] = field(default_factory=dict)
     memory: JsonObject | None = None
     questions: dict[str, JsonObject] = field(default_factory=dict)
     draft_write_uncertain: bool = False

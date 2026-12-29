@@ -184,7 +184,7 @@ async def test_six_live_streams_can_run_on_independent_threads(settings):
         assert not app.state.services.active_threads
 
 
-async def test_timeline_paginates_messages_and_latest_surface_in_original_position(settings):
+async def test_timeline_pages_retain_the_original_inline_surface(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -201,16 +201,18 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
                 },
             )
         )
-        await run(client, thread, "搜索")
+        _, initial = await run(client, thread, "搜索")
         model.enqueue(
             tool_call(
-                "update_ui",
+                "update_canvas",
                 {"surface_id": "tasks", "data_path": "/items/0/title", "value": "new"},
                 "refresh",
             )
         )
         _, refresh = await run(client, thread, "更新")
-        (snapshot,) = [e for e in refresh if e["type"] == "ACTIVITY_SNAPSHOT"]
+        assert not any(e["type"] == "ACTIVITY_SNAPSHOT" for e in refresh)
+        (snapshot,) = [e for e in initial if e["type"] == "ACTIVITY_SNAPSHOT"]
+        assert snapshot["content"]["presentation"] == "inline"
         path = f"{PREFIX}/threads/{thread}"
 
         async def page(**params):
@@ -230,10 +232,10 @@ async def test_timeline_paginates_messages_and_latest_surface_in_original_positi
         ops = whole[1]["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
-            "items": [{"taskId": 69, "title": "new"}],
+            "items": [{"taskId": 69, "title": "old"}],
             "total": 1,
         }
-        assert "old" not in str(ops)
+        assert "new" not in str(ops)
         latest = await page(limit=2)
         middle = await page(limit=2, before=latest["nextBefore"])
         first = await page(limit=2, before=middle["nextBefore"])
@@ -485,7 +487,7 @@ async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
     assert response.json()["code"] == "VALIDATION_FAILED"
     model.enqueue(
         tool_call(
-            "update_ui",
+            "update_canvas",
             {
                 "surface_id": "tasks",
                 "data_path": "/actions/0/event/context/note",
@@ -497,7 +499,7 @@ async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
     _, updates = await run(client, thread, "更新列表")
     assert not any(e["type"] == "ACTIVITY_SNAPSHOT" for e in updates)
     assert any(
-        isinstance(msg, ToolMessage) and msg.tool_call_id == "oversize" and msg.status == "error"
+        isinstance(msg, ToolMessage) and msg.tool_call_id == "oversize" and "Canvas" in msg.text
         for msg in model.calls[-1]
     )
     detail = await thread_detail(client, thread)
@@ -564,7 +566,7 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
 
     model.enqueue(
         tool_call(
-            "update_ui",
+            "update_canvas",
             {"surface_id": "compare", "data_path": "/people/0/application_id", "value": 8},
             "conflict",
         )
@@ -573,7 +575,7 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
     assert rejected[-1]["outcome"]["type"] == "success"
     assert not any(event["type"] in {"ACTIVITY_SNAPSHOT", "STATE_DELTA"} for event in rejected)
     assert any(
-        isinstance(m, ToolMessage) and m.tool_call_id == "conflict" and m.status == "error"
+        isinstance(m, ToolMessage) and m.tool_call_id == "conflict" and "Canvas" in m.text
         for m in model.calls[-1]
     )
     detail = await thread_detail(client, thread)

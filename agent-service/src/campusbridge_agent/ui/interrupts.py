@@ -9,7 +9,6 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
     ApprovalReply,
     InterruptReason,
-    SurfaceMap,
 )
 from campusbridge_agent.schemas import ApiModel, PendingApproval
 from campusbridge_agent.ui.questions import QuestionCard
@@ -54,18 +53,16 @@ def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) ->
 
 
 @dataclass(frozen=True)
-class SurfaceState:
-    operations: SurfaceMap
+class Interrupts:
     interrupts: dict[str, PendingInterrupt]
 
     @classmethod
-    def from_checkpoint(cls, snapshot: StateSnapshot) -> "SurfaceState":
-        operations = dict(snapshot.values.get("ui_surfaces", {}))
+    def from_checkpoint(cls, snapshot: StateSnapshot) -> "Interrupts":
         interrupts = {}
         for raw in snapshot.interrupts:
             info = describe_interrupt(raw, snapshot.values.get("prepared_writes", {}))
             interrupts[raw.id] = info
-        return cls(operations, interrupts)
+        return cls(interrupts)
 
     @property
     def approval(self) -> ApprovalDetail | None:

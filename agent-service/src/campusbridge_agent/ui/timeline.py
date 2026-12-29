@@ -14,9 +14,10 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel
+from campusbridge_agent.ui.canvas import CanvasDetail
+from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
-from campusbridge_agent.ui.surfaces import PendingInterrupt, SurfaceState
 
 
 class TimelineItem(ApiModel):
@@ -68,6 +69,7 @@ class ThreadDetail(ThreadView):
             Field(discriminator="kind"),
         ]
     ]
+    canvases: list[CanvasDetail]
     has_more: bool
     next_before: str | None
     active_draft_version: int | None
@@ -126,7 +128,6 @@ def thread_detail(
 ) -> ThreadDetail:
     values = snapshot.values
     items: list[MessageItem | FormReply | DecisionItem | QuestionItem | SurfaceItem] = []
-    surface_times: dict[str, str] = {}
     cards: dict[str, QuestionCard] = {}
     replies: dict[str, str | None] = {}
     messages = values.get("messages", [])
@@ -137,7 +138,16 @@ def thread_detail(
         if created_at is None:
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
-            surface_times[key] = created_at
+            if message.artifact:
+                items.append(
+                    SurfaceItem(
+                        item_id=f"surface:{key}",
+                        kind="surface",
+                        created_at=created_at,
+                        surface_id=key,
+                        operations=Operations.validate_python(message.artifact),
+                    )
+                )
         if card := message.response_metadata.get("question"):
             cards[card["questionId"]] = QuestionCard.model_validate(card)
         item = conversation_item(message, created_at)
@@ -146,7 +156,7 @@ def thread_detail(
         if item:
             items.append(item)
 
-    screen = SurfaceState.from_checkpoint(snapshot)
+    screen = Interrupts.from_checkpoint(snapshot)
     for info in screen.interrupts.values():
         if info.question:
             cards[info.question.question_id] = info.question
@@ -166,18 +176,6 @@ def thread_detail(
                 else "pending",
             )
         )
-    for key, operations in screen.operations.items():
-        if key in surface_times:
-            items.append(
-                SurfaceItem(
-                    item_id=f"surface:{key}",
-                    kind="surface",
-                    created_at=surface_times[key],
-                    surface_id=key,
-                    operations=Operations.validate_python(operations),
-                )
-            )
-
     items.sort(key=lambda item: item.cursor)
     if before:
         items = [item for item in items if item.cursor < before]
@@ -191,6 +189,10 @@ def thread_detail(
         pending_approval=screen.approval,
         pending_interrupts=list(screen.interrupts.values()),
         pending_interrupt=next(iter(screen.interrupts.values()), None),
+        canvases=[
+            CanvasDetail.model_validate({"surfaceId": sid, **data})
+            for sid, data in values.get("canvases", {}).items()
+        ],
         timeline=page,
         has_more=more,
         next_before=page[0].cursor if more else None,
