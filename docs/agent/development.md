@@ -1,0 +1,69 @@
+# CampusBridge 2.0 助手服务开发与运行
+
+`agent-service/` 使用 Python 3.13 和 uv。业务接口由 1.0 的 `core-service` 提供，启动方法见[业务服务开发与运行](../core/development.md)。客户端请求、事件及恢复示例见[助手接口指南](api-guide.md)。
+
+## 1. 环境配置
+
+准备可用的 PostgreSQL 数据库和 `vector` 扩展。仓库的[测试环境 Compose](../../deploy/test/docker-compose.yml) 使用 `pgvector/pgvector:pg16`。本机直连该容器时，默认地址为 `127.0.0.1:5433`，库名为 `campusbridge_agent`。服务首次启动会尝试创建 `vector` 扩展，应用账号权限有限时由数据库管理员预先安装。
+
+配置通过环境变量或本地 `agent-service/.env` 提供。凭据仅存于本机或部署平台的密钥配置中。
+
+| 变量 | 用途 |
+| --- | --- |
+| `AGENT_DATABASE_URL` | 必填。使用 `postgresql://用户名:密码@主机:端口/数据库名`，连接信息中的保留字符按 URL 规则编码 |
+| `JWT_SECRET` | 必填。与 1.0 业务服务一致，至少 32 字节 |
+| `BUSINESS_API_BASE_URL` | 业务服务根地址，默认 `http://127.0.0.1:8080`，客户端自动拼接 `/api/v1` |
+| `BUSINESS_HEALTH_CHECK` | 设为 `true` 时健康接口一并探测业务服务，默认关闭 |
+| `MAIN_AGENT` | 对话和长对话摘要共用的模型。未配置时可管理会话、检查服务，启动推理返回 503 |
+| `MAIN_AGENT_FALLBACK` | 可选，主推理请求失败时使用的备用模型 |
+| `EMBEDDING`、`EMBEDDING_DIMS` | OpenAI 兼容的向量模型及维度，默认 1,536 维。需与数据库向量列及所选模型一致 |
+| `MEMORY_EXTRACTION` | 可选，Mem0 提取记忆所用的模型，默认复用 `MAIN_AGENT`。提取与向量模型均可用时启用长期记忆 |
+| `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`、`LANGFUSE_BASE_URL` | 自托管 Langfuse 项目凭据与服务地址。追踪保留调用、耗时和用量等信息，屏蔽输入输出正文 |
+
+对话模型使用 JSON 对象，`provider` 支持 `openai` 和 `anthropic`，默认 `openai`。向量配置使用同样的 `name`、`api_key` 和可选的 `base_url` 字段。下面的示例使用占位值。
+
+```dotenv
+MAIN_AGENT='{"provider":"openai","name":"chat-model","api_key":"replace-me","base_url":"https://model.example.invalid/v1"}'
+EMBEDDING='{"name":"embedding-model","api_key":"replace-me","base_url":"https://model.example.invalid/v1"}'
+```
+
+## 2. 迁移与启动
+
+从仓库根目录执行以下命令。工作进程在内存中按会话管理活动执行、追加输入和取消请求，同一实例使用一个 Uvicorn worker。不同会话可以并发运行。
+
+```bash
+cd agent-service
+uv sync --locked
+uv run --locked alembic upgrade head
+uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
+```
+
+`GET http://127.0.0.1:8000/api/agent/v1/health` 检查 PostgreSQL 和 pgvector。交互式接口说明位于 `/docs`。使用项目[容器镜像](../../agent-service/Dockerfile)时，入口命令自动执行 Alembic 升级。
+
+| 数据 | 管理方式 |
+| --- | --- |
+| 会话目录与待处理消息、账号设置、写入执行记录 | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
+| 消息、工具结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
+| 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。提取过程中的原始消息历史只在本次操作期间保留 |
+
+升级使用过 LangMem 的开发库时，原有 Store 数据保留在原表，当前服务只读取 Mem0 集合。切换前先在旧服务处理仍在等待的工具确认和同步提问，避免跨版本恢复旧执行现场。
+
+## 3. 验证与生成文件
+
+从仓库根目录运行测试。两组默认验证使用脚本模型和本地夹具。第一组通过 Docker 创建临时 PostgreSQL，并为双服务联调单独启动 Java、MySQL 和 Redis。第二组在未提供 `AGENT_DATABASE_URL` 时自行创建临时 PostgreSQL。
+
+```bash
+bash agent-service/test-postgres.sh
+(cd agent-service && uv run --locked pytest tests/evals)
+```
+
+- `bash agent-service/test-postgres.sh -k test_core_service` 只跑对接真实 1.0 服务的场景。脚本还会检查 Ruff、Pyright 和 Alembic 元数据。
+- `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1` 会启用真实主模型流式请求，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
+- [业务接口定义](../openapi.yaml)更新后重新生成 Python 客户端。调整 A2UI 组件后重新导出客户端目录。生成脚本与生成物一并核对。
+
+```bash
+cd agent-service
+uv run --locked python scripts/generate_business_client.py
+uv run --locked python scripts/generate_ui_catalog.py
+git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/campus_catalog.json
+```

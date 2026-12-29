@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.15 · **更新日期：** 2026-12-29
+**版本：** 1.16 · **更新日期：** 2026-12-30
 
 校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -74,7 +74,7 @@ flowchart TB
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
 | 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端，封装用户侧工具，按需读取领域资料 |
-| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy、Alembic | 框架管理执行检查点，应用管理会话索引、设置和写入记录 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引、设置和写入记录 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号提取、检索、修正和删除自然语言记忆 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
@@ -190,15 +190,15 @@ flowchart TB
 
 #### 输入与执行控制
 
-Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。
+Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。请求示例、事件字段和异常处理见[助手接口指南](api-guide.md)。
 
 | 用户动作 | 传输与处理 |
 | --- | --- |
 | 发言、提交表单、回答异步卡片 | 文字通过新增用户消息传入，结构化交互通过 `forwardedProps.userAction` 携带来源和答复。服务端统一作为用户消息处理 |
-| 运行中追加（Steer） | 通过单独的 HTTP 请求向当前 `threadId` 和 `runId` 追加同样的输入，由原流继续返回结果 |
+| 运行中追加（Steer） | `POST /threads/{threadId}/runs/{runId}/steer` 向当前执行追加输入，由原流继续返回结果 |
 | 回答同步卡片、确认或拒绝工具调用 | `resume` 按中断标识提交答复或授权决定，恢复相应调用。服务端按中断类型校验内容 |
 | 停止（Stop） | `POST /threads/{threadId}/runs/{runId}/cancel` 停止生成及未发出的调用，保留已有回复与工具结果。已发出的业务写入按实际结果处理 |
-| 点击继续（Continue） | 通过 `forwardedProps` 表达继续意图，在原会话发起新一轮推理，使用先前成果和最新编辑内容。保留原时间线，不添加用户发言 |
+| 点击继续（Continue） | 通过 `forwardedProps.continue` 表达继续意图，在原会话发起新一轮推理，使用先前成果和最新编辑内容。保留原时间线，不添加用户发言 |
 
 运行中追加和点击继续是 CampusBridge 在 AG-UI 之上的应用语义。Steer 只需要在推理循环的两个位置接入。`before_model` 把追加内容交给下一次推理，正在执行的工具先返回结果。`after_model` 在模型准备结束且还有新输入时回到模型调用。运行结束后收到的输入自然开启下一轮。助手回复随生成过程显示，最后一段回复可以直接结束本轮。
 
@@ -209,7 +209,7 @@ Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置�
 AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首次下发时在 A2UI 消息数组 `a2ui_operations` 外标注 `presentation: inline | canvas`，后续按 `surfaceId` 关联。快照包含可独立还原的界面，实时局部更新遵循 A2UI 操作语义。
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地，用户主动提交时发送所选内容及原消息引用。
-- **独立编辑区**开启 `sendDataModel`。用户编辑时先更新本地绑定。下次发言、点击继续或触发交互时，客户端用 `forwardedProps` 传递 `a2uiClientDataModel` 元数据，服务端将当前编辑内容加入模型上下文。更新以发出请求时的内容为依据，保留此后用户修改的字段。同一字段发生冲突时展示双方的值供用户选择。
+- **独立编辑区**开启 `sendDataModel`。用户编辑时先更新本地绑定。下次发言、点击继续或触发交互时，客户端用 `forwardedProps` 传递 `a2uiClientDataModel` 和 `canvasRevisions`，服务端将当前编辑内容加入模型上下文。更新以发出请求时的内容为依据，保留此后用户修改的字段。同一字段发生冲突时展示双方的值供用户选择。
 - **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原文字、结构化答复、内嵌快照和各张问题卡的答复关系。编辑区恢复最近同步内容并合并本机尚未发出的编辑。待答中断与确认面板按服务端有效记录恢复。
 
 例如用户在任务草稿中把送达地点改为北门，再输入“报酬再加五块”。这次请求附带北门和当前报酬，助手只更新报酬。保存时业务工具携带所见 `draftVersion`，版本冲突按 [FR-AGENT-06](srs.md#45-生成式-ui-与自然语言协同) 处理。
@@ -221,14 +221,15 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 需要确认时，服务端保存调用及其依据，原生面板展示对象、内容和后果。用户选择 `approve` 或 `reject`，服务端核对账号、会话、中断标识和原调用。确认后按所示参数执行，拒绝后将拒绝结果交还模型。更换对象或参数产生新的调用，原决定只适用于原内容。
 
 - **版本校验**由 1.0 在写事务中完成。发生冲突时结束原调用，由助手依据最新记录重新判断。选人和验收分别绑定原申请和原凭证。
-- **执行防重**按账号、会话和同一次写入的稳定标识记录结果。重试和恢复沿用该标识，已成功的调用复用结果。明确未发出或认证被拒绝时可在恢复后重试。结果不明时先核对业务记录，再决定下一步。
+- **执行防重**依据账号、会话、原请求、工具与参数识别同一次写入。重试和恢复沿用原请求，已成功的调用复用结果和相应的会话引用。明确未发出或认证被拒绝时可在恢复后重试。结果不明时先核对业务记录，再决定下一步。
 
 #### 管理接口
 
 | 资源 | 约定 |
 | --- | --- |
 | 会话 | `POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}` |
-| 助手设置 | 原生设置页按登录账号读取和修改操作确认与隐私设置 |
+| 编辑区 | `PATCH /threads/{threadId}/canvases/{surfaceId}` 按修订号关闭、重开或提交核对后的编辑数据 |
+| 助手设置 | `GET /settings`、`PATCH /settings` 按登录账号读取和修改操作确认与记忆开关 |
 | 长期记忆 | `GET /memories`、`PATCH /memories/{memoryId}`、`DELETE /memories/{memoryId}`，统一按本人记忆条目管理 |
 | 健康检查与响应 | `GET /health`。非流式接口沿用 1.0 的 `code`、`message`、`data`、`meta.requestId` 响应结构 |
 

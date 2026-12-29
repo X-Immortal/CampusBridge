@@ -2,12 +2,12 @@
 
 CampusBridge 是校园互助应用，提供校园实名、互助任务、社区交流、私聊、站内通知和平台治理。任务可直接接单或从申请人中选定一人，双方围绕同一任务交付、验收和互评。报酬可选无偿、线下协商或线上积分托管。
 
-2.0 设计采用独立的 Python 助手服务（`agent-service/`），通过 1.0 业务接口为鸿蒙客户端提供辅助建单与履约能力。
+2.0 的 Python 助手服务（`agent-service/`）通过 1.0 业务接口，协助用户起草需求、比较任务和办理履约。
 
 ## 技术栈与模块组成
 
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
-- **2.0 Agent 服务（`agent-service/`）**：Python 3.13、FastAPI、LangGraph、PostgreSQL（pgvector），基于 AG-UI 1.0 SSE 与 A2UI v0.9 提供对话式任务协助、长期记忆与行为评测。
+- **2.0 Agent 服务（`agent-service/`）** 使用 Python 3.13、FastAPI、LangChain 和 LangGraph。AG-UI 1.0 通过 SSE 传输对话与 A2UI v0.9.1 界面。PostgreSQL 保存会话，Mem0 OSS 与 pgvector 管理长期记忆。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
 - **鸿蒙客户端（`app/`）**：当前为 ArkTS 与 ArkUI 基础工程，处于兼容性验证阶段。默认入口用本地样例展示流式文本、任务卡片和按钮交互。真机网络、认证与渲染性能仍待验证，详见[客户端说明](app/README.md)。
 
@@ -74,6 +74,10 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 ```
 
 前端默认 `http://localhost:5173`，后端默认 `http://localhost:8080`；开发代理将 `/api` 转发到后端。
+
+### 2.0 助手服务
+
+按[助手服务开发与运行](docs/agent/development.md)配置 PostgreSQL、共享登录密钥和模型。服务默认监听 `127.0.0.1:8000`。会话、追加输入、提问与审批、Canvas 等调用示例见[助手接口指南](docs/agent/api-guide.md)。
 
 ## 验证入口
 

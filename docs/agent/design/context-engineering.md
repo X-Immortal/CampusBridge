@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.1 · **更新日期：** 2026-12-29
+**版本：** 1.2 · **更新日期：** 2026-12-30
 
 用户能回看完整协作过程，模型每次获得与当前请求相关的内容。会话与执行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -10,7 +10,7 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 
 | 来源 | 进入模型上下文的方式 |
 | --- | --- |
-| 公共指令与工具定义 | 保持前缀稳定，在模型供应商支持时复用提示缓存 |
+| 公共指令与工具定义 | 保持前缀稳定。Anthropic 模型通过 `AnthropicPromptCachingMiddleware` 标记缓存位置，其他供应商沿用各自的缓存机制 |
 | 近期对话与工具调用 | 保留完整的调用和结果配对。运行中追加的消息在下一次推理前进入上下文 |
 | 业务引用与编辑区 | 关联本次输入所指的记录和所见版本。编辑区带入最新的临时值，已保存版本单独标识 |
 | 领域知识 | Deep Agents [`SkillsMiddleware`](https://reference.langchain.com/python/deepagents/middleware/skills/SkillsMiddleware) 提供技能索引，模型通过 `FilesystemMiddleware` 的 `read_file` 按需读取只读的 `SKILL.md` 和参考资料 |
@@ -33,7 +33,7 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 [Mem0 OSS 与 `pgvector`](https://docs.mem0.ai/components/vectordbs/dbs/pgvector) 管理同一组自然语言记忆。账号标识来自认证上下文，读写和检索都限定在该账号。用户可以在设置中查看、修正、删除条目。当前明确要求优先于过往记忆。
 
 - **写入**。服务端按 [FR-AGENT-03](../srs.md#43-个性化与多层记忆) 筛选可用于记忆的对话内容，再交给 Mem0 提取。用户的偏好与经历可随使用积累。隐私限制同时覆盖提取输入、中间消息、变更历史和向量数据。
-- **召回**。每次新请求自动检索相关记忆，结果可在连续的工具循环中复用。推理中出现新线索时，模型还可主动检索。例如见到一位候选人后，再查看用户提过的合作经历。当前申请与评价由业务工具查询。
+- **召回**。按本次用户文字自动检索相关记忆，结果可在连续的工具循环中复用。运行中追加文字后，下一次推理按最新输入重新检索。推理中出现新线索时，模型还可主动检索。例如见到一位候选人后，再查看用户提过的合作经历。当前申请与评价由业务工具查询。
 - **纠正和删除**。按条目更新或删除，并使相关召回缓存失效。后续检索使用更新后的结果。用户清除记忆时一并处理可能让旧信息再次进入召回的派生数据。
 
 ## 4. 策略验证

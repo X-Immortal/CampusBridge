@@ -1,0 +1,147 @@
+# CampusBridge 2.0 助手接口指南
+
+接口前缀为 `/api/agent/v1`。本文面向客户端，说明新增输入、流式输出和重新进入会话时怎样衔接。业务规则见[需求规格](srs.md)，职责分工见[总体架构](architecture.md)。服务运行时可从 `/openapi.json` 读取请求与响应类型。
+
+## 1. 登录与会话
+
+除 `GET /health` 外，请求使用 1.0 签发的 `Authorization: Bearer <accessToken>`。客户端可传 `X-Trace-Id`，响应头返回本次追踪号。JSON 成功响应含 `code`、`message`、`data`、`meta.requestId`，失败时以 `errors` 列出字段问题。
+
+| 方法与路径 | 用法 |
+| --- | --- |
+| `POST /threads` | 创建会话。可传 `title`、`taskId`、`termsVersion`、`proofId`、`draftId`、`draftVersion`。响应的 `data.threadId` 用于后续请求 |
+| `GET /threads?page=1&size=20` | 按最近更新时间倒序返回 `items`、`page`、`size`、`hasMore`。每页最多 100 条 |
+| `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
+| `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
+
+时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 保存文字，`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具的决定。
+
+客户端从详情的 `canvases` 恢复编辑区，从 `pendingInterrupts` 恢复等待中的全部同步提问和工具确认。`pendingInterrupt` 和 `pendingApproval` 分别提供首个待答中断和首个待确认调用。`activeDraftId`、`activeDraftVersion` 和 `activeTaskContext` 提供当前业务引用。
+
+## 2. 开始、追加、停止与继续
+
+`POST /threads/{threadId}/runs/stream` 接收 JSON，客户端用 `Accept: text/event-stream` 读取 AG-UI 1.0 事件。正文的 `threadId` 与路径一致。每次新执行使用新的 `runId`，由 1 至 80 个英文字母、数字、下划线或短横线组成。客户端只发送新增内容。
+
+从任务详情发言时，可附上所见对象与版本。助手按需查询详情。
+
+```json
+{
+  "threadId": "th_demo",
+  "runId": "run_compare",
+  "messages": [{"id": "msg_1", "role": "user", "content": "看看这两份申请各自有什么优势"}],
+  "forwardedProps": {"references": {"taskId": 69, "termsVersion": 3}}
+}
+```
+
+每次请求在新增用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。`references` 还可带草稿、凭证、申请或解除申请引用，字段见 `ViewedRecords`。任务版本与凭证随 `taskId` 发送，草稿版本随 `draftId` 发送。
+
+| 操作 | 请求和响应 |
+| --- | --- |
+| 运行中追加 | `POST /threads/{threadId}/runs/{runId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。可一并传递编辑数据。返回 `runId` 和 `messageId`，回答仍从原流接收 |
+| 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。客户端立即停止显示新内容。响应 `cancelled: true` 表示已受理，已经提交的业务操作按实际结果处理 |
+| 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和最新编辑内容重新推理，时间线保留已有内容 |
+| 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
+
+当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，先读会话详情核对已输出的内容与业务结果，再决定是否继续。网络重试沿用原请求的 `runId`。同一请求中再次调用相同工具并提交相同参数时，助手复用已有的写入结果。确认已完成的调用再次收到相同授权时，`RUN_FINISHED.result` 可直接返回原业务结果。
+
+## 3. 读取事件
+
+| AG-UI 事件 | 客户端处理 |
+| --- | --- |
+| `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新当前业务引用与待确认摘要。历史记录通过会话详情分页加载 |
+| `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染文字 |
+| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，办理结果取自实际回执 |
+| `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
+| `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
+| `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
+
+## 4. 提问与审批
+
+提问卡的 `content` 含 `questionId`、`mode`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
+
+**异步提问**使用 `mode: async`。可以继续发言、先回答其他卡片或稍后再答。原执行仍在运行时用 Steer，结束后用新执行。两者都可提交下列 `forwardedProps`。
+
+```json
+{
+  "userAction": {
+    "name": "answer",
+    "questionId": "q_site",
+    "answer": {"site": "仙林", "slots": ["上午", "下午"]}
+  }
+}
+```
+
+**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId`、`question` 和用于停止的 `runId`。
+
+```json
+{
+  "threadId": "th_demo",
+  "runId": "run_answer",
+  "messages": [],
+  "resume": [{"interruptId": "interrupt_site", "status": "resolved", "payload": {"site": "仙林"}}]
+}
+```
+
+**工具确认**使用 `reason: tool_approval`。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。每次只答复一个调用，`decisions` 中仅传一个 `approve` 或 `reject`。工具授权以该面板上的 `approvalId` 和中断标识为准。
+
+```json
+{
+  "threadId": "th_demo",
+  "runId": "run_confirm",
+  "messages": [],
+  "resume": [{
+    "interruptId": "interrupt_publish",
+    "status": "resolved",
+    "payload": {"approvalId": "appr_publish", "decisions": [{"type": "approve"}]}
+  }]
+}
+```
+
+已确认的调用遇到认证拒绝或连接失败时，以 `AUTHENTICATION_REQUIRED` 或 `CONNECTION_RETRY` 类型中断。刷新令牌或恢复连接后，按当前中断返回的标识提交重试决定。直接办理的调用遇到认证拒绝时，客户端收到 `RUN_ERROR`，刷新登录态后可点击继续。
+
+## 5. 界面与编辑数据
+
+`a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1，组件定义见[项目组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
+
+**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时通过 `forwardedProps.userAction` 回传原界面、组件和所选内容，例如 `{"name":"select","surfaceId":"candidates","sourceComponentId":"list","context":{"taskId":69,"applicationId":8}}`。这条消息表达用户选择，工具确认另由执行层发起。
+
+**独立编辑区**使用 `presentation: canvas`，`sendDataModel` 开启。客户端按 `surfaceId` 持有编辑区和 `revision`。完整界面带 `createSurface`。局部更新带 `baseRevision`，只有本地版本匹配时才应用，并将修订号更新为返回的 `revision`。版本不匹配时先从会话详情获取最新快照，保留本机未发出的编辑。
+
+用户编辑后，随下一条文字、组件动作、答复、追加或继续请求，在 `forwardedProps` 中一并传入完整绑定数据和所见修订号。
+
+```json
+{
+  "threadId": "th_demo",
+  "runId": "run_reward",
+  "messages": [{"id": "msg_2", "role": "user", "content": "报酬再加五块"}],
+  "forwardedProps": {
+    "a2uiClientDataModel": {
+      "version": "v0.9.1",
+      "surfaces": {"draft": {"fields": {"location": "北门", "rewardAmount": 10}}}
+    },
+    "canvasRevisions": {"draft": 2}
+  }
+}
+```
+
+同一字段在双方编辑时产生冲突，`conflicts` 以 JSON Pointer 为键，列出 `user` 和 `assistant` 两个值。客户端保留用户输入，展示差异供核对。空闲时通过 `PATCH /threads/{threadId}/canvases/{surfaceId}` 提交 `revision`、`open` 和可选的完整 `data`。提交 `data` 表示用户已核对当前冲突。只收起本机面板时由客户端保存显示状态。关闭和重开分别提交 `open: false` 和 `open: true`。保存到个人草稿箱或发布任务由业务工具另行办理。
+
+## 6. 账号设置与记忆
+
+| 方法与路径 | 用法 |
+| --- | --- |
+| `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，原有待确认调用仍需答复 |
+| `GET /memories?page=1&size=20` | 按账号分页，每页最多 50 条。条目含 `memoryId`、`content`、`createdAt`、`updatedAt` |
+| `PATCH /memories/{memoryId}` | 传 `{"content":"常驻鼓楼校区"}` 纠正记忆，正文限 1 至 1,000 字 |
+| `DELETE /memories/{memoryId}` | 删除指定记忆。关闭长期记忆后暂停提取和召回，仍可管理已有条目 |
+
+## 7. 请求异常
+
+流建立前，`400` 表示输入格式或内容不符合约定，`401` 要求重新认证，`403` 表示账号不具备操作资格，`404` 表示资源不可用，`503` 表示所需服务或模型尚未就绪。`409` 按错误码处理。
+
+| 错误码 | 处理 |
+| --- | --- |
+| `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口 |
+| `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
+| `APPROVAL_STALE` | 原对象或审批依据已变化，重新获取内容后再决定 |
+| `BUSINESS_CONFLICT` | 核对问题答复状态、当前执行或编辑区的最新修订号 |
+| `WRITE_ALREADY_ATTEMPTED` | 写入结果不明，先查询 1.0 对应业务记录 |
