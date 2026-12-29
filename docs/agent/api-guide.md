@@ -15,6 +15,8 @@
 
 时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 保存文字及所附业务引用，`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
+工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
+
 会话详情的 `canvases` 提供编辑区快照，`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
 
 ## 2. 开始、追加、停止与继续
@@ -98,13 +100,24 @@
 }
 ```
 
-服务端只接受对应待确认调用的决定。中断已处理或失效时，从会话详情读取已有结果和仍待答复的中断。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
+服务端按中断标识和 `approvalId` 将决定交给对应的待确认调用。确认后使用原调用参数，拒绝后将拒绝结果交还模型。已处理的决定和办理结果可从会话详情查看。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
 
 ## 5. 界面与编辑数据
 
 `a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1，组件定义见[项目组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
 
-**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时通过 `forwardedProps.userAction` 回传原界面、组件和所选内容，例如 `{"name":"select","surfaceId":"candidates","sourceComponentId":"list","context":{"taskId":69,"applicationId":8}}`。这条消息表达用户选择，工具确认另由执行层发起。
+**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时通过 `forwardedProps.userAction` 回传原界面、组件和所选内容。这条消息表达用户选择，工具确认另由执行层发起。
+
+例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
+
+```json
+{
+  "name": "select",
+  "surfaceId": "candidates",
+  "sourceComponentId": "list",
+  "context": {"taskId": 69, "termsVersion": 3, "applicationId": 8}
+}
+```
 
 **独立编辑区**使用 `presentation: canvas`，`sendDataModel` 开启。客户端按 `surfaceId` 持有编辑区和 `revision`。完整界面带 `createSurface`。局部更新带 `baseRevision`，只有本地版本匹配时才应用，并将修订号更新为返回的 `revision`。版本不匹配时先从会话详情获取最新快照，保留本机未发出的编辑。
 
@@ -144,5 +157,4 @@
 | --- | --- |
 | `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口 |
 | `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
-| `APPROVAL_STALE` | 确认请求已失效，从会话详情读取仍待确认的调用 |
 | `BUSINESS_CONFLICT` | 核对问题答复状态、当前执行或编辑区的最新修订号 |
