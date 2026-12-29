@@ -12,6 +12,7 @@ from campusbridge_agent.api.dependencies import AppServices, Services
 from campusbridge_agent.api.memories import router as memory_router
 from campusbridge_agent.api.responses import ApiResponse, ErrorResponse, install_responses, reply
 from campusbridge_agent.api.runs import router as runs_router
+from campusbridge_agent.api.settings import router as settings_router
 from campusbridge_agent.api.threads import router as threads_router
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
@@ -21,6 +22,7 @@ from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.memory.database import open_database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
+from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
@@ -36,6 +38,7 @@ router = APIRouter(
 router.include_router(threads_router)
 router.include_router(runs_router)
 router.include_router(memory_router)
+router.include_router(settings_router)
 
 
 class HealthView(ApiModel):
@@ -79,20 +82,16 @@ def create_app(
         skills = knowledge_backend(resolved.skill_path())
         registry = models or ModelRegistry.from_settings(resolved)
         async with AsyncExitStack() as resources:
-            database = await resources.enter_async_context(
-                open_database(resolved, embeddings or registry.embedding)
-            )
+            database = await resources.enter_async_context(open_database(resolved))
             business = BusinessApi(
                 str(resolved.business_api_base_url), transport=business_transport
             )
             resources.push_async_callback(business.close)
             tracing = Tracing(resolved)
             resources.push_async_callback(tracing.close)
-            memories = MemoryService(
-                database.store,
-                registry.memory_extraction,
-                index=database.index,
-                callbacks=tracing.callbacks,
+            accounts = AccountSettings(database.engine)
+            memories = await MemoryService.open(
+                resolved, registry.memory_extraction, embeddings or registry.embedding, accounts
             )
             resources.push_async_callback(memories.close)
             executions = Executions(database.engine)
@@ -111,6 +110,7 @@ def create_app(
                 models=registry,
                 database=database,
                 threads=Threads(database.engine),
+                accounts=accounts,
                 business=business,
                 memories=memories,
                 tracing=tracing,

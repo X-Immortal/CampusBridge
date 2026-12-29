@@ -44,9 +44,10 @@ class ModelRegistry:
                 timeout=15,
                 max_retries=1,
             )
+        main = chat_model(settings.main_agent, 60, 0.3)
         return cls(
-            main_agent=chat_model(settings.main_agent, 60, 0.3),
-            memory_extraction=chat_model(settings.memory_extraction, 20, 0),
+            main_agent=main,
+            memory_extraction=chat_model(settings.memory_extraction, 20, 0) or main,
             embedding=embedding,
             main_agent_fallback=chat_model(settings.main_agent_fallback, 60, 0.3),
         )

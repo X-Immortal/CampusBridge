@@ -5,7 +5,13 @@ from pydantic.json_schema import SkipJsonSchema
 
 from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
-from campusbridge_agent.schemas import ApiModel, JsonObject, ThreadReferences, ViewedRecords
+from campusbridge_agent.schemas import (
+    ApiModel,
+    AssistantSettings,
+    JsonObject,
+    ThreadReferences,
+    ViewedRecords,
+)
 
 
 @dataclass(slots=True)
@@ -47,5 +53,6 @@ class AgentRuntimeContext:
     approved_draft: SkipJsonSchema[InstanceOf[TaskDraftView] | None] = field(
         default=None, repr=False
     )
+    settings: AssistantSettings = field(default_factory=AssistantSettings)
     refs: TurnReferences = field(default_factory=TurnReferences)
     run: RunState = field(default_factory=RunState, compare=False, repr=False)

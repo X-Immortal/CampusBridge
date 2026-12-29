@@ -14,6 +14,7 @@ from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.long_term import MemoryService
+from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.memory.threads import Threads, ThreadView
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
@@ -25,6 +26,7 @@ class AppServices:
     settings: Settings
     models: ModelRegistry
     database: Database
+    accounts: AccountSettings
     threads: Threads
     business: BusinessApi
     memories: MemoryService

@@ -43,7 +43,7 @@ async def test_authenticated_session_directory_and_trace(app):
         assert (await client.get(endpoint, headers=headers)).status_code == 404
 
 
-async def test_framework_checkpoint_and_vector_store_roundtrip(app):
+async def test_framework_checkpoint_roundtrip(app):
     database = app.state.services.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
@@ -61,14 +61,6 @@ async def test_framework_checkpoint_and_vector_store_roundtrip(app):
         actual["channel_values"]["active_task_context"]["role_in_task"]
         is TaskDetailViewMyRole.PROVIDER
     )
-
-    namespace = ("users", uuid4().hex, "memories")
-    content = "偏好在图书馆附近接单"
-    await database.store.aput(namespace, "memory", {"content": content})
-    assert (await database.store.aget(namespace, "memory")).value == {"content": content}
-    matches = await database.store.asearch(namespace, query=content, limit=5)
-    assert matches[0].score == pytest.approx(1.0)
-    assert not await database.store.asearch(("users", "other", "memories"), query=content)
 
 
 async def test_approval_id_is_unique_for_owner_and_thread(app):

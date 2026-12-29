@@ -2,6 +2,7 @@ from enum import StrEnum
 
 from sqlalchemy import (
     BigInteger,
+    Boolean,
     Column,
     DateTime,
     Enum,
@@ -28,6 +29,13 @@ class ExecutionStatus(StrEnum):
 
 
 metadata = MetaData()
+account_settings = Table(
+    "agent_account_settings",
+    metadata,
+    Column("user_id", BigInteger, primary_key=True, autoincrement=False),
+    Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
+    Column("memory_enabled", Boolean, nullable=False, server_default="true"),
+)
 threads = Table(
     "agent_threads",
     metadata,

@@ -14,7 +14,7 @@ from campusbridge_agent.memory.schema import metadata
 def include_name(
     name: str | None, type_: NameFilterType, parent_names: NameFilterParentNames
 ) -> bool:
-    """Leave the checkpoint and memory store tables to LangGraph."""
+    """Leave framework-owned tables to LangGraph and Mem0."""
     return type_ != "table" or name in metadata.tables
 
 

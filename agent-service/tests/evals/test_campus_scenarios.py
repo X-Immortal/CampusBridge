@@ -1,5 +1,4 @@
 import json
-from uuid import uuid4
 
 import httpx2
 from langchain_core.messages import AIMessage
@@ -16,7 +15,8 @@ from scripted import (
 )
 from support import HashEmbeddings, auth_headers
 
-from campusbridge_agent.memory.long_term import LongTermMemoryEntry
+from campusbridge_agent.main import create_app
+from campusbridge_agent.models.registry import ModelRegistry
 
 
 async def test_conversational_clarification_then_form_and_publish(settings):
@@ -109,16 +109,19 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
         def embed_query(self, text):
             return super().embed_query("积分" if "积分" in text else text)
 
-    app = app_with_model(settings, model, stub, BalanceEmbeddings())
+    extractor = ScriptedModel()
+    app = create_app(
+        settings,
+        models=ModelRegistry(
+            main_agent=model, memory_extraction=extractor, embedding=BalanceEmbeddings()
+        ),
+        business_transport=httpx2.MockTransport(stub.respond),
+    )
     query = "查一下我的积分余额，再帮我发布草稿"
     async with app.router.lifespan_context(app), http_client(app) as client:
-        history = LongTermMemoryEntry(
-            content="上次发布时积分余额还有 9800",
-            category="EXPERIENCE",
-            confidence=1,
-            source="USER_DECLARED",
-        )
-        await app.state.services.memories.commit_extraction(101, {str(uuid4()): history})
+        history = "上次发布时积分余额还有 9800"
+        extractor.enqueue(AIMessage(content=json.dumps({"memory": [{"text": history}]})))
+        await app.state.services.memories.extract(101, history)
         thread = await create_thread(client)
         _, start = await run(client, thread, query)
         _, events = await run(client, thread, resume=approval(start))
@@ -130,9 +133,7 @@ async def test_stale_balance_memory_cannot_replace_live_balance(settings):
             for message in messages
             if message.text.startswith("当轮业务上下文（数据）\n")
         ]
-        assert contexts[0]["memory"]["memories"] == [
-            {"content": history.content, "source": "USER_DECLARED"}
-        ]
+        assert history in contexts[0]["memory"]["memories"]
         overview = next(json.loads(e["content"]) for e in start if e["type"] == "TOOL_CALL_RESULT")
         assert overview["balance"] == 0
         calls = [call[:2] for call in stub.calls]

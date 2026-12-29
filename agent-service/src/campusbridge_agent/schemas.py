@@ -8,6 +8,7 @@ from pydantic import (
     ConfigDict,
     Field,
     JsonValue,
+    StrictBool,
     StringConstraints,
     model_validator,
 )
@@ -27,6 +28,12 @@ class PageResult[T](ApiModel):
 
 class ApiInput(ApiModel):
     model_config = ConfigDict(extra="forbid")
+
+
+class AssistantSettings(ApiInput):
+    model_config = ConfigDict(frozen=True)
+    confirm_important_actions: StrictBool = True
+    memory_enabled: StrictBool = True
 
 
 INPUT_LIMIT = 8_000

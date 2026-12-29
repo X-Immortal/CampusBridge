@@ -108,7 +108,7 @@ class DynamicContextInjectionMiddleware(
             "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
         messages = list(request.messages)
-        if self.memories and context.user_text:
+        if self.memories and context.settings.memory_enabled and context.user_text:
             if context.run.memory is None:
                 context.run.memory = await self.memories.recall(context, context.user_text)
             dynamic["memory"] = context.run.memory
@@ -173,6 +173,8 @@ def build_agent(
         *business_tools.tools.values(),
         *(strict_inputs(t) for t in ui_tools),
     ]
+    if memories and memories.client:
+        tools.append(strict_inputs(memories.search_tool()))
     fallback = (
         ModelFallbackMiddleware(models.main_agent_fallback) if models.main_agent_fallback else None
     )
@@ -196,6 +198,5 @@ def build_agent(
         state_schema=CampusBridgeAgentState,
         context_schema=AgentRuntimeContext,
         checkpointer=database.checkpointer,
-        store=database.store,
         middleware=stack,
     )

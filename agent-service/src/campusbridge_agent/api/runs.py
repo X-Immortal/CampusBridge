@@ -38,7 +38,9 @@ async def run_stream(
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请求中的会话编号与路径不一致")
     if services.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
-    context = replace(context, run_id=body.run_id)
+    context = replace(
+        context, run_id=body.run_id, settings=await services.accounts.get(context.user_id)
+    )
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     run = await prepare_input(services.approvals, body, context, snapshot)
     return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
