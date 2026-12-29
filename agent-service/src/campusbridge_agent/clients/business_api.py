@@ -20,8 +20,8 @@ _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
 )
 
 
-class ConnectionUnavailable(BusinessApiError):
-    """The request did not reach the business service."""
+class WriteNotSent(BusinessApiError):
+    """A failed lookup or connection left the business record untouched."""
 
 
 class DataEnvelope[T](Protocol):
@@ -164,15 +164,26 @@ class BusinessApi:
                 return None
             return required(envelope.data)
         except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout) as exc:
-            raise ConnectionUnavailable(
-                AgentErrorCode.SERVICE_UNAVAILABLE, "未能连接校园服务"
-            ) from exc
+            raise WriteNotSent(AgentErrorCode.SERVICE_UNAVAILABLE, "未能连接校园服务") from exc
         except httpx2.RequestError as exc:
             raise BusinessApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "校园服务暂不可用") from exc
         except (AttributeError, KeyError, TypeError, ValueError) as exc:
             raise invalid_response() from exc
         finally:
             _request_context.reset(marker)
+
+    async def read_record[T](
+        self, context: AgentRuntimeContext, operation: Awaitable[OperationResponse[T]]
+    ) -> T:
+        """Read the record whose version or ownership a tool may need before writing."""
+        try:
+            return await self.call(context, operation)
+        except BusinessApiError as exc:
+            if exc.http_status < 500:
+                raise
+            raise WriteNotSent(
+                AgentErrorCode.SERVICE_UNAVAILABLE, "暂时无法读取业务记录，请重试"
+            ) from exc
 
     async def healthy(self) -> bool:
         try:

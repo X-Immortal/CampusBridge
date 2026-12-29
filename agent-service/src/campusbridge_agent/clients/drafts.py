@@ -4,7 +4,7 @@ from zoneinfo import ZoneInfo
 from pydantic import StrictBool, StrictInt, field_serializer, field_validator
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.clients.business_api import BusinessApi, ConnectionUnavailable, required
+from campusbridge_agent.clients.business_api import BusinessApi, WriteNotSent, required
 from campusbridge_agent.clients.generated.api.tasks import (
     create_task_draft,
     get_task_draft,
@@ -79,7 +79,7 @@ def editable_fields(draft: TaskDraftView | TaskDetailView) -> JsonObject:
 async def load_draft(
     business: BusinessApi, context: AgentRuntimeContext, draft_id: int
 ) -> TaskDraftView:
-    return await business.call(
+    return await business.read_record(
         context, get_task_draft.asyncio_detailed(client=business.client, draft_id=draft_id)
     )
 
@@ -104,24 +104,27 @@ async def save_draft(
     body: SaveTaskDraftRequest,
     draft: TaskDraftView | None = None,
 ) -> TaskDraftView:
-    if not context.run.draft_write_uncertain:
-        operation = (
-            create_task_draft.asyncio_detailed(client=business.client, body=body)
-            if draft is None
-            else update_task_draft.asyncio_detailed(
+    if draft is not None:
+        return await business.call(
+            context,
+            update_task_draft.asyncio_detailed(
                 client=business.client,
                 draft_id=required(draft.id),
                 draft_version=draft.draft_version,
                 body=body,
-            )
+            ),
         )
-        try:
-            return await business.call(context, operation)
-        except BusinessApiError as exc:
-            if exc.http_status < 500 or isinstance(exc, ConnectionUnavailable):
-                raise
-            context.run.draft_write_uncertain = True
-    raise BusinessApiError(
-        AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
-        "草稿保存结果不明，请先核对草稿箱，再决定是否重新保存",
-    )
+
+    if context.run.draft_creation_uncertain:
+        raise WriteNotSent(
+            AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
+            "草稿创建结果不明，请先核对草稿箱，再决定是否新建",
+        )
+    try:
+        return await business.call(
+            context, create_task_draft.asyncio_detailed(client=business.client, body=body)
+        )
+    except BusinessApiError as exc:
+        if exc.http_status >= 500 and not isinstance(exc, WriteNotSent):
+            context.run.draft_creation_uncertain = True
+        raise

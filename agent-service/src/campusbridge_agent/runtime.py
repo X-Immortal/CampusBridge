@@ -52,7 +52,7 @@ class RunState:
     canvas_writes: dict[str, "Canvas"] = field(default_factory=dict)
     memory: JsonObject | None = None
     questions: dict[str, JsonObject] = field(default_factory=dict)
-    draft_write_uncertain: bool = False
+    draft_creation_uncertain: bool = False
     authentication_required: bool = False
 
     def acknowledge(self, messages: Sequence[BaseMessage]) -> None:

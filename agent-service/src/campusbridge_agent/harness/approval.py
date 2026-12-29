@@ -19,8 +19,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 from pydantic import BaseModel, JsonValue, TypeAdapter, ValidationError
 
-from campusbridge_agent.clients.business_api import BusinessApiError, ConnectionUnavailable
-from campusbridge_agent.clients.tasks import TaskReadError
+from campusbridge_agent.clients.business_api import BusinessApiError, WriteNotSent
 from campusbridge_agent.errors import (
     UNCERTAIN_WRITE_NOTICE,
     AgentErrorCode,
@@ -373,11 +372,9 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         self, context: AgentRuntimeContext, approval: PendingApproval, exc: BusinessApiError
     ) -> Command[str]:
         call_id = approval["tool_call_id"]
-        if exc.code == AgentErrorCode.WRITE_ALREADY_ATTEMPTED:
-            return self._result(error_message(call_id, exc.code, exc.message))
         if (
             exc.code == AgentErrorCode.RUN_CANCELLED
-            or isinstance(exc, (ConnectionUnavailable, TaskReadError))
+            or isinstance(exc, WriteNotSent)
             or exc.http_status == 401
         ):
             await self.executions.release_pending(context, approval["approval_id"])

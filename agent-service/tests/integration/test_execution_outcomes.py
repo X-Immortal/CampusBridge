@@ -18,11 +18,12 @@ from scripted import (
     thread_detail,
     tool_call,
 )
+from sqlalchemy import select
 from sqlalchemy.exc import NoResultFound, SQLAlchemyError
 from support import JWT_SECRET, access_token, auth_headers
 
 from campusbridge_agent.auth import authenticate
-from campusbridge_agent.memory.schema import ExecutionStatus
+from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
 
 
 def thread_context(thread):
@@ -242,9 +243,46 @@ async def test_lost_draft_response_stops_model_retries_until_next_request(settin
         _, events = await run(client, thread, "保存到草稿箱")
         assert "先核对" in str(events)
         assert len(stub.drafts) == 1
+        async with app.state.services.database.engine.connect() as db:
+            statuses = await db.scalars(
+                select(write_executions.c.status).where(write_executions.c.thread_id == thread)
+            )
+            assert statuses.all() == [ExecutionStatus.PENDING]
         model.enqueue(tool_call("save_task_draft", fields, "next"))
         await run(client, thread, "已核对，再新建一份")
         assert len(stub.drafts) == 2
+
+
+async def test_failed_draft_read_allows_the_same_edit_on_continue(agent):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    args = {"draft_id": 100, "fields": {"location": "南门"}}
+    stub.routes["GET", "/task-drafts/100"] = httpx2.ReadTimeout("read")
+    model.enqueue(tool_call("save_task_draft", args, "first"))
+    _, failed = await run(client, thread, "把草稿地点改为南门")
+    assert failed[-1]["outcome"]["type"] == "success"
+    assert all(method == "GET" for method, *_ in stub.calls)
+    del stub.routes["GET", "/task-drafts/100"]
+    model.enqueue(tool_call("save_task_draft", args, "retry"))
+    await run(client, thread, forwardedProps={"continue": True})
+    assert stub.drafts[100]["location"] == "南门"
+    assert [path for method, path, *_ in stub.calls if method == "PUT"] == ["/task-drafts/100"]
+
+
+async def test_lost_creation_response_allows_editing_an_existing_draft(agent):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    stub.routes["POST", "/task-drafts"] = httpx2.ReadTimeout("response lost")
+    model.enqueue(
+        tool_call("save_task_draft", {"create_new": True, "fields": {"title": "还书"}}, "new"),
+        tool_call("save_task_draft", {"draft_id": 100, "fields": {"location": "南门"}}, "edit"),
+    )
+    _, events = await run(client, thread, "新建还书草稿，另外把取件草稿的地点改到南门")
+    assert events[-1]["outcome"]["type"] == "success"
+    assert stub.drafts[100]["location"] == "南门"
+    assert [method for method, *_ in stub.calls if method != "GET"] == ["POST", "PUT"]
 
 
 async def test_draft_connection_failure_is_not_an_uncertain_write(agent):
