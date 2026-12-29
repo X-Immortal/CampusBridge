@@ -3,7 +3,7 @@ from inspect import signature
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.approval import ApproveOrReject
 from campusbridge_agent.tools.registry import ToolRegistry
-from campusbridge_agent.ui.catalog import CATALOG
+from campusbridge_agent.ui.catalog import client_catalog
 
 READ_TOOLS = {
     "list_pending_tasks",
@@ -76,4 +76,4 @@ def test_all_business_components_are_catalogued():
         "UserCreditBadge",
         "FulfillmentTracker",
         "ApprovalConfirmPanel",
-    } <= CATALOG["components"].keys()
+    } <= client_catalog()["components"].keys()

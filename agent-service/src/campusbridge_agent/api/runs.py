@@ -1,26 +1,19 @@
 from dataclasses import replace
 from typing import Annotated
 
-from ag_ui.core import RunAgentInput
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
-from pydantic import StringConstraints
 
 from campusbridge_agent.api.dependencies import OwnedThread, Services, ThreadRuntime
-from campusbridge_agent.api.inputs import prepare_input
+from campusbridge_agent.api.inputs import StreamInput, prepare_input
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.stream import RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
-from campusbridge_agent.schemas import ApiModel
+from campusbridge_agent.schemas import ApiModel, Identifier
 
 router = APIRouter(prefix="/threads", tags=["runs"])
-RunId = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
-
-
-class StreamInput(RunAgentInput):
-    run_id: RunId
 
 
 class CancelResult(ApiModel):
@@ -57,7 +50,7 @@ async def cancel_run(
     services: Services,
     context: ThreadRuntime,
     thread: OwnedThread,
-    run_id: Annotated[RunId, Path(alias="runId")],
+    run_id: Annotated[Identifier, Path(alias="runId")],
 ) -> ApiResponse[CancelResult]:
     task = services.runs.get((context.user_id, thread.thread_id, run_id))
     if not task or task.done():

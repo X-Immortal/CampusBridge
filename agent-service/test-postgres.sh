@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 在一次性 PostgreSQL 上验证迁移、协议与持久化。
+# 使用临时 PostgreSQL 运行后端验收。传入 -k test_core_service 可单独验证双服务交互。
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
@@ -38,5 +38,5 @@ uv sync --locked
 uv run --locked alembic upgrade head
 uv run --locked ruff check
 uv run --locked pyright
-uv run --locked pytest tests/unit tests/integration
+uv run --locked pytest tests/unit tests/integration "$@"
 uv run --locked alembic check

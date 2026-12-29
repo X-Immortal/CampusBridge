@@ -14,7 +14,6 @@ from campusbridge_agent.clients.generated.api.tasks import (
     reject_completion,
     submit_completion_with_images,
 )
-from campusbridge_agent.clients.generated.models.completion_proof_view import CompletionProofView
 from campusbridge_agent.clients.generated.models.completion_reason_request import (
     CompletionReasonRequest,
 )
@@ -37,12 +36,12 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.clients.views import FulfillmentSummary, ProofSummary
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import Page, PositiveId, Reason, Size
+from campusbridge_agent.schemas import ApprovalReference, Page, PositiveId, Reason, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
-    ToolData,
     confirm,
     invalid,
     json_fields,
@@ -53,21 +52,14 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    approved_params,
-    locked_reference,
+    approved_reference,
 )
 from campusbridge_agent.tools.tasks import task_projection, task_reference, task_result
 
 
-def proof_summary(proof: CompletionProofView) -> ToolData:
-    return json_fields(
-        id=proof.id,
-        task_id=proof.task_id,
-        delivery_deadline=proof.delivery_deadline,
-        submitted_at=proof.submitted_at,
-        rejected_at=proof.rejected_at,
-        reject_reason=proof.reject_reason,
-    )
+class CompletionReference(ApprovalReference):
+    task_id: PositiveId
+    proof_id: PositiveId
 
 
 class CompletionAction(StrEnum):
@@ -110,19 +102,21 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         proof = required(pending.proof)
         if proof.task_id != task_id:
             raise invalid("凭证与任务不匹配")
-        seen = context.viewed
+        seen = context.refs.viewed
         if seen.task_id == task.id and seen.proof_id and seen.proof_id != proof.id:
             raise invalid("凭证已更换，请重新查看本轮凭证后再决定")
         attachments = len(or_else(pending.attachments, []))
-        if attachments and (seen.task_id != task.id or context.native_proof_id != proof.id):
+        active = state.get("active_task_context")
+        if attachments and (
+            not active or active["task_id"] != task.id or active.get("native_proof_id") != proof.id
+        ):
             raise invalid("请在原生履约详情核对本轮图片后再提交操作")
+        reference = CompletionReference(task_id=task_id, proof_id=required(proof.id))
         locked = json_fields(
-            task_id=task_id,
             action=action,
             title=task.title,
             reward_type=task.reward_type,
             reward_amount=task.reward_amount,
-            proof_id=required(proof.id),
             attachment_count=attachments,
             description=required(proof.description),
             submitted_at=proof.submitted_at,
@@ -134,11 +128,11 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             notice = "确认后完成履约。"
             if task.reward_type == TaskDetailViewRewardType.ONLINE:
                 notice += f"托管的 {task.reward_amount} 元报酬将结算给接单者。"
-            return PreparedWrite("确认完成凭证", locked, notice)
+            return PreparedWrite("确认完成凭证", locked, notice, reference)
         if not reason:
             raise invalid("请填写退回原因")
         locked["reason"] = reason
-        return PreparedWrite("退回完成凭证", locked, "退回后由接单者补交凭证。")
+        return PreparedWrite("退回完成凭证", locked, "退回后由接单者补交凭证。", reference)
 
     async def prepare_dispute(
         context: AgentRuntimeContext,
@@ -182,22 +176,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client, role=role or UNSET, status=status, page=page, size=size
             ),
         )
-        return tool_result(
-            runtime,
-            paged(
-                response,
-                lambda row: json_fields(
-                    id=row.id,
-                    title=row.title,
-                    provider_id=row.provider_id,
-                    requester_id=row.requester_id,
-                    accepted_at=row.accepted_at,
-                    delivery_deadline=row.delivery_deadline,
-                    status=row.status,
-                ),
-                size=size,
-            ),
-        )
+        return tool_result(runtime, paged(response, FulfillmentSummary.project, size=size))
 
     @tool
     async def get_fulfillment_detail(
@@ -215,11 +194,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
             {
                 **task_projection(task),
                 "submissions": [
-                    {
-                        **proof_summary(required(item.proof)),
-                        "attachmentCount": len(or_else(item.attachments, [])),
-                    }
-                    for item in or_else(task.submissions, [])
+                    ProofSummary.from_submission(item) for item in or_else(task.submissions, [])
                 ],
                 "dispute": json_fields(
                     id=task.dispute.id,
@@ -290,7 +265,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
                 body=SubmitCompletionRequest(description=description),
             ),
         )
-        return tool_result(runtime, proof_summary(result))
+        return tool_result(runtime, ProofSummary.project(result))
 
     @tool
     async def handle_completion_proof(
@@ -300,7 +275,7 @@ def fulfillment_tools(business: BusinessApi) -> list[BusinessTool]:
         reason: Reason | None = None,
     ) -> Command[str]:
         """审批后确认完成或带说明驳回凭证。"""
-        proof_id = locked_reference(approved_params(runtime), "proofId")
+        proof_id = approved_reference(runtime, CompletionReference).proof_id
         if action == CompletionAction.CONFIRM:
             await call(
                 runtime.context,

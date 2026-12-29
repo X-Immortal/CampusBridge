@@ -9,10 +9,13 @@ from scripted import (
     ScriptedModel,
     app_with_model,
     approval,
+    clarify,
     create_thread,
+    first_card_action,
     http_client,
     run,
     task_fields,
+    thread_detail,
     tool_call,
 )
 from sqlalchemy import select
@@ -134,6 +137,13 @@ async def test_approval_locks_parameters_retries_401_with_new_bearer_and_replays
     ]
     _, duplicate = await run(client, thread, resume=approved, headers=refreshed)
     assert duplicate[-1]["result"]["status"] == "OPEN", duplicate
+    model.enqueue(clarify())
+    await run(client, thread, "再帮我写个任务", headers=refreshed)
+    pending = (await thread_detail(client, thread))["pendingInterrupt"]
+    assert pending["reason"] == "ask_user"
+    _, duplicate = await run(client, thread, resume=approved, headers=refreshed)
+    assert duplicate[-1]["result"]["status"] == "OPEN"
+    assert (await thread_detail(client, thread))["pendingInterrupt"] == pending
     assert len(stub.publish_requests) == 2
 
 
@@ -155,12 +165,15 @@ async def test_cancel_and_prefill_creates_new_draft_only_after_approval(agent):
     assert not {"deadline", "deliveryDeadline", "routeHint"} & stub.drafts[100].keys()
 
 
-async def test_reject_approval_produces_no_write(agent):
+async def test_reject_approval_produces_no_write(agent, caplog):
     client, model, stub = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("cancel_task", {"task_id": 69}))
     _, events = await run(client, thread, "取消任务")
+    blocked, _ = await run(client, thread, resume=approval(events) * 2)
+    assert blocked.status_code == 400
     _, completed = await run(client, thread, resume=approval(events, decision="reject"))
+    assert "Blocked deserialization" not in caplog.text
     assert completed[-1]["outcome"]["type"] == "success", completed
     assert stub.task["status"] == "OPEN"
     state = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
@@ -273,21 +286,47 @@ async def test_image_proof_requires_native_reference(agent):
     model.enqueue(tool_call("handle_completion_proof", args, "first"))
     _, blocked = await run(client, thread, "验收")
     assert "原生履约详情" in str(blocked)
-    model.enqueue(tool_call("handle_completion_proof", args, "second"))
-    _, events = await run(
-        client,
-        thread,
-        forwardedProps={
-            "userAction": {
-                "name": "confirm",
-                "surfaceId": "proof",
-                "sourceComponentId": "root",
-                "context": {"taskId": 69, "proofId": 5},
-            }
-        },
+    event = {"name": "confirm", "context": {"taskId": 69, "proofId": 5}}
+    tracker = {
+        "id": "root",
+        "component": "FulfillmentTracker",
+        "status": "PENDING_CONFIRMATION",
+        "taskId": 69,
+        "actions": [{"event": event}],
+    }
+    model.enqueue(
+        tool_call(
+            "show_ui",
+            {"surface_id": "proof", "components": [tracker], "data_model": {}},
+            "card",
+        )
     )
+    _, shown = await run(client, thread, "查看进度")
+    action = first_card_action(shown)
+    model.enqueue(tool_call("handle_completion_proof", args, "on_click"))
+    _, clicked = await run(client, thread, forwardedProps={"userAction": action})
+    assert clicked[-1]["outcome"]["type"] == "success"
+    detail = await thread_detail(client, thread)
+    assert detail["pendingApproval"] is None
+    assert detail["activeTaskContext"]["proofId"] == 5
+    model.enqueue(tool_call("handle_completion_proof", args, "next_turn"))
+    _, later = await run(client, thread, "确认验收")
+    assert later[-1]["outcome"]["type"] == "success"
+    errors = {
+        msg.tool_call_id
+        for msg in model.calls[-1]
+        if isinstance(msg, ToolMessage) and "原生履约详情" in msg.text
+    }
+    assert errors == {"first", "on_click", "next_turn"}
+    assert (await thread_detail(client, thread))["pendingApproval"] is None
+
+    native = await create_thread(client, taskId=69, proofId=5)
+    model.enqueue(clarify(), tool_call("handle_completion_proof", args, "native"))
+    await run(client, native, "已查看图片")
+    _, events = await run(client, native, "确认验收")
     approval(events)
     assert "附图说明" in str(events) and "结算" not in str(events)
+    assert all(method == "GET" for method, *_ in stub.calls)
 
 
 async def test_edit_uses_locked_terms_and_keeps_private_hint_out_of_panel(agent):

@@ -35,7 +35,7 @@ from campusbridge_agent.harness.state import (
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApprovalParams, JsonObject, PendingApproval
+from campusbridge_agent.schemas import JsonObject, PendingApproval
 from campusbridge_agent.tools.common import ToolData, check_selected_task, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
@@ -44,7 +44,7 @@ WRITE_RESULT = TypeAdapter(ToolData)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[str]]]
 
 
-def param_digest(arguments: JsonObject, locked: ApprovalParams) -> str:
+def param_digest(arguments: JsonObject, locked: JsonObject) -> str:
     canonical = json.dumps(
         [arguments, locked], ensure_ascii=False, sort_keys=True, separators=(",", ":")
     )
@@ -129,13 +129,14 @@ class PrepareApproval(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContex
                 raise
             blocked.append(error_message(call_id, exc.code, exc.message, exc.errors))
             return {"messages": blocked, "pending_approval": None}
+        locked = action.locked_params()
         approval = PendingApproval(
             approval_id=f"appr_{uuid4().hex}",
             action_name=proposed["name"],
             action_title=action.action_title,
             tool_call_id=call_id,
-            locked_params=action.locked_params,
-            param_digest=param_digest(proposed["args"], action.locked_params),
+            locked_params=locked,
+            param_digest=param_digest(proposed["args"], locked),
             risk_summary=action.risk_summary,
             created_at=datetime.now(UTC).isoformat(),
         )

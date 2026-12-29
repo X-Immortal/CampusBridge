@@ -9,8 +9,9 @@ from pydantic.alias_generators import to_camel
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
 from campusbridge_agent.clients.drafts import (
     DraftFields,
+    DraftReference,
     RewardType,
-    draft_lock,
+    draft_reference,
     editable_fields,
     load_draft,
     save_draft,
@@ -33,7 +34,7 @@ from campusbridge_agent.clients.generated.models.task_draft_view_reward_type imp
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApprovalParams, Page, PositiveId, Size
+from campusbridge_agent.schemas import JsonObject, Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
     BusinessTool,
     PreparedWrite,
@@ -46,7 +47,6 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    locked_reference,
     parallel_calls,
 )
 
@@ -71,7 +71,7 @@ def require_publish_fields(fields: ToolData) -> None:
 def draft_target(
     context: AgentRuntimeContext, requested: int | None, active: int | None
 ) -> int | None:
-    selected = context.selection.draft_id
+    selected = context.refs.selection.draft_id
     if selected and requested and selected != requested:
         raise invalid("请按用户选中的草稿操作")
     return selected or requested or active
@@ -99,7 +99,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         draft = await load_draft(business, context, draft_id)
         fields = editable_fields(draft)
-        viewed = context.viewed
+        viewed = context.refs.viewed
         changed = viewed.draft_id == draft_id and viewed.draft_version != draft.draft_version
         risk = "草稿已更新，请重新核对。" if changed else ""
         if publish:
@@ -113,21 +113,22 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             risk += "请在原生草稿页核对私密交付提示。"
         return PreparedWrite(
             "发布任务" if publish else "删除草稿",
-            {**draft_lock(draft), **fields, "routeHintAvailable": bool(draft.route_hint)},
+            {**fields, "routeHintAvailable": bool(draft.route_hint)},
             risk,
+            draft_reference(draft),
         )
 
     async def restore_draft(
-        context: AgentRuntimeContext, locked: ApprovalParams
+        context: AgentRuntimeContext, locked: JsonObject
     ) -> AgentRuntimeContext | None:
-        draft_id = locked_reference(locked, "draftId")
+        reference = DraftReference.model_validate(locked)
         try:
-            draft = await load_draft(business, context, draft_id)
+            draft = await load_draft(business, context, reference.draft_id)
         except BusinessApiError as exc:
             if exc.http_status == 404:
                 return None
             raise
-        if any(locked.get(key) != value for key, value in draft_lock(draft).items()):
+        if reference != draft_reference(draft):
             return None
         return replace(context, approved_draft=draft)
 
@@ -175,17 +176,20 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
 
     def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command[str]:
         data = {
-            **draft_lock(draft),
+            **draft_reference(draft).payload(),
             **editable_fields(draft),
             "routeHintAvailable": bool(draft.route_hint),
         }
-        viewed = runtime.context.viewed
+        viewed = runtime.context.refs.viewed
         if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
             data.update(
                 code=ErrorResponseCode.RESOURCE_CONFLICT,
                 message="草稿已更新，请核对最新内容后决定是否继续修改",
             )
-        if parallel_drafts(runtime) or runtime.context.selection.draft_id not in (None, draft.id):
+        if parallel_drafts(runtime) or runtime.context.refs.selection.draft_id not in (
+            None,
+            draft.id,
+        ):
             return tool_result(runtime, data)
         return select_draft(runtime, draft, data)
 
@@ -203,7 +207,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         draft = None
         if draft_id is not None:
             draft = await load_draft(business, runtime.context, draft_id)
-            viewed = runtime.context.viewed
+            viewed = runtime.context.refs.viewed
             version = None
             if viewed.draft_id == draft_id:
                 version = viewed.draft_version
@@ -226,7 +230,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
                 raise
             latest = await load_draft(business, runtime.context, required(draft.id))
             return show_draft(runtime, latest)
-        return select_draft(runtime, saved, draft_lock(saved))
+        return select_draft(runtime, saved, draft_reference(saved).payload())
 
     def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command[str]:
         if runtime.state.get("active_draft_id") == draft_id:

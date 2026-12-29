@@ -10,6 +10,8 @@ from scripted import (
     tool_call,
 )
 
+from campusbridge_agent.ui.operations import surface_operations
+
 
 async def test_notifications_are_only_read_on_request(settings):
     stub = BusinessStub()
@@ -51,18 +53,23 @@ async def test_notifications_are_only_read_on_request(settings):
 
 async def test_fulfillments_use_one_page_of_business_summaries(settings):
     stub = BusinessStub()
+    rows = [
+        {
+            "id": 10,
+            "title": "代取快递",
+            "status": "IN_PROGRESS",
+            "providerId": 11,
+            "requesterId": 12,
+            "acceptedAt": "2026-12-12T09:00:00+08:00",
+            "deliveryDeadline": "2026-12-12T11:00:00+08:00",
+        },
+        {"id": 11, "title": "代还图书", "status": "IN_PROGRESS"},
+    ]
     stub.routes[("GET", "/users/me/tasks")] = {
-        "items": [
-            {
-                "id": i + 10,
-                "title": f"任务{i}",
-                "status": "IN_PROGRESS",
-            }
-            for i in range(3)
-        ],
+        "items": [{**row, "routeHint": "内部路线", "deliveryLocation": "东门"} for row in rows],
         "page": 1,
         "size": 10,
-        "total": 3,
+        "total": len(rows),
     }
     model = ScriptedModel()
     model.enqueue(tool_call("list_my_fulfillments", {}))
@@ -71,8 +78,13 @@ async def test_fulfillments_use_one_page_of_business_summaries(settings):
         thread = await create_thread(client)
         _, events = await run(client, thread, "查看我的履约")
         assert events[-1]["outcome"]["type"] == "success"
-        assert "任务2" in str(model.calls[-1])
+        page = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
+        assert page["items"] == rows
         assert [c[1] for c in stub.calls] == ["/users/me/tasks"]
+        ops = surface_operations(
+            "tasks", [{"id": "root", "component": "TaskList", "items": {"path": "/items"}}], page
+        )
+        assert ops[-1]["updateDataModel"]["value"] == page
 
 
 async def test_pending_tasks_are_independent_of_unread_notifications(settings):

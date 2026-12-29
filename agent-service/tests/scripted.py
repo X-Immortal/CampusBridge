@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import httpx
 import httpx2
+from jsonpointer import resolve_pointer
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -64,6 +65,19 @@ class ScriptedModel(BaseChatModel):
 
 def tool_call(name, args, call_id="scripted-tool"):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+
+
+def clarify(surface_id="clarify"):
+    return tool_call(
+        "ask_user",
+        {
+            "surface_id": surface_id,
+            "prompt": "请补充说明",
+            "components": [{"id": "root", "component": "Text", "text": "请补充说明"}],
+            "data_model": {},
+        },
+        surface_id,
+    )
 
 
 def success(data, *, status=200):
@@ -205,6 +219,12 @@ async def create_thread(client, headers=None, **body):
     return response.json()["data"]["threadId"]
 
 
+async def thread_detail(client, thread):
+    response = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+    assert response.status_code == 200
+    return response.json()["data"]
+
+
 async def run(client, thread_id, message=None, *, resume=None, headers=None, **body):
     payload = {
         "threadId": thread_id,
@@ -227,6 +247,21 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
         if line.startswith("data: ")
     ]
     return response, events
+
+
+def first_card_action(events):
+    snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
+    _, components, data = snapshot["content"]["a2ui_operations"]
+    update = components["updateComponents"]
+    component = update["components"][0]
+    actions = component["actions"]
+    if isinstance(actions, dict):
+        actions = resolve_pointer(data["updateDataModel"]["value"], actions["path"])
+    return {
+        **actions[0]["event"],
+        "surfaceId": update["surfaceId"],
+        "sourceComponentId": component["id"],
+    }
 
 
 def approval(events, decision="approve"):

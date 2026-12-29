@@ -24,7 +24,6 @@ from campusbridge_agent.clients.generated.models.page_my_applications_status imp
     PageMyApplicationsStatus,
 )
 from campusbridge_agent.clients.generated.models.task_application_view import TaskApplicationView
-from campusbridge_agent.clients.generated.models.task_candidate_view import TaskCandidateView
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
@@ -35,6 +34,7 @@ from campusbridge_agent.clients.generated.models.task_detail_view_status import 
 from campusbridge_agent.clients.generated.models.task_version_request import TaskVersionRequest
 from campusbridge_agent.clients.generated.types import UNSET
 from campusbridge_agent.clients.tasks import load_task
+from campusbridge_agent.clients.views import Applicant, TaskBrief
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Page, PositiveId, Size
 from campusbridge_agent.tools.common import (
@@ -51,10 +51,9 @@ from campusbridge_agent.tools.common import (
 from campusbridge_agent.tools.state import (
     BusinessRuntime,
     ToolState,
-    approved_params,
-    locked_reference,
+    approved_reference,
 )
-from campusbridge_agent.tools.tasks import task_card, terms_notice
+from campusbridge_agent.tools.tasks import TaskTerms, terms_notice
 
 
 def application_view(application: TaskApplicationView) -> ToolData:
@@ -67,23 +66,6 @@ def application_view(application: TaskApplicationView) -> ToolData:
         handled_at=application.handled_at,
         status=application.status,
         created_at=application.created_at,
-    )
-
-
-def candidate_view(candidate: TaskCandidateView) -> ToolData:
-    return json_fields(
-        application_id=candidate.application_id,
-        applicant_id=candidate.applicant_id,
-        message=candidate.message,
-        status=candidate.status,
-        created_at=candidate.created_at,
-        nickname=candidate.nickname,
-        campus=candidate.campus,
-        avatar_url=candidate.avatar_url,
-        verified=candidate.verified,
-        completed_count=candidate.completed_count,
-        positive_rate=candidate.positive_rate,
-        review_count=candidate.review_count,
     )
 
 
@@ -105,16 +87,13 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 raise invalid("任务招募状态或接单方式已变，请重新查看")
             if (task.requester_id == context.user_id) != selecting:
                 raise invalid("请按当前任务角色选择操作")
-            locked: ToolData = {
-                "taskId": task_id,
-                **editable_fields(task),
-                "termsVersion": required(task.terms_version),
-            }
+            reference = TaskTerms(task_id=task_id, terms_version=required(task.terms_version))
+            locked = editable_fields(task)
             if message is not None:
                 locked["message"] = message
             if application_id is not None:
                 locked["applicationId"] = application_id
-                seen = context.viewed
+                seen = context.refs.selection
                 if seen.application_id and seen.application_id != application_id:
                     raise invalid("所选申请已变化，请重新选择")
                 candidates = await call(
@@ -139,14 +118,14 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                         message=candidate.message,
                     )
                 )
-            return PreparedWrite(title, locked, terms_notice(context, task) + risk)
+            return PreparedWrite(title, locked, terms_notice(context, task) + risk, reference)
 
         return prepare
 
     async def prepare_withdrawal(
         context: AgentRuntimeContext, state: ToolState, *, application_id: int
     ) -> PreparedWrite:
-        seen = context.viewed.application_id
+        seen = context.refs.selection.application_id
         if seen and seen != application_id:
             raise invalid("所选申请已变化，请重新选择")
         return PreparedWrite(
@@ -182,7 +161,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 result,
                 lambda row: {
                     "application": application_view(required(row.application)),
-                    "task": task_card(required(row.task)),
+                    "task": TaskBrief.project(required(row.task)),
                 },
                 size=size,
             ),
@@ -197,7 +176,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 client=business.client,
                 task_id=task_id,
                 body=TaskVersionRequest(
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version
                 ),
             ),
         )
@@ -226,7 +205,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 body=CreateTaskApplicationRequest(
                     message=message,
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion"),
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version,
                 ),
             ),
         )
@@ -257,7 +236,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
         candidates = await call(
             context, list_applications.asyncio_detailed(client=business.client, task_id=task_id)
         )
-        return tool_result(runtime, task_page(task_id, candidates, page, size, candidate_view))
+        return tool_result(runtime, task_page(task_id, candidates, page, size, Applicant.project))
 
     @tool
     async def select_task_applicant(
@@ -271,7 +250,7 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
                 task_id=task_id,
                 application_id=application_id,
                 body=TaskVersionRequest(
-                    terms_version=locked_reference(approved_params(runtime), "termsVersion")
+                    terms_version=approved_reference(runtime, TaskTerms).terms_version
                 ),
             ),
         )
