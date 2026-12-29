@@ -195,7 +195,7 @@ def build_agent(
         ModelRetryMiddleware(max_retries=2, on_failure="error"),
         *([fallback] if fallback else []),
         AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
-        ApproveOrReject(business_tools.preflight),
+        ApproveOrReject(business_tools.preflight, executions),
         GuardBusinessTools(business_tools, executions),
         PrepareWrites(business_tools, AccountSettings(database.engine), executions),
     ]

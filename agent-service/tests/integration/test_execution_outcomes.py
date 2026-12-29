@@ -53,6 +53,7 @@ async def test_published_task_can_be_replayed_when_directory_update_fails(settin
         row = await execution(app, thread, consent)
         assert row.status == ExecutionStatus.SUCCEEDED
         assert row.result_summary["id"] == 69
+        assert row.tool_updates == {"active_draft_id": None, "active_draft_version": None}
         detail = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
         assert detail.json()["data"]["activeDraftId"] is None
         _, replay = await run(client, thread, resume=consent)
@@ -63,6 +64,40 @@ async def test_published_task_can_be_replayed_when_directory_update_fails(settin
             "items"
         ]
         assert next(i for i in items if i["threadId"] == thread)["activeDraftId"] is None
+
+
+@pytest.mark.parametrize("late_reply", ["approve", "reject"])
+async def test_saved_publication_recovers_before_draft_lookup(agent, late_reply):
+    client, model, stub = agent
+    services = client._transport.app.state.services
+    stub.save(100, task_fields())
+    thread = await create_thread(client, draftId=100)
+    model.enqueue(tool_call("publish_task", {}))
+    _, events = await run(client, thread, "发布这份草稿")
+    context = thread_context(thread)
+    snapshot = await services.graph.aget_state({"configurable": {"thread_id": thread}})
+    proposal = next(iter(snapshot.values["prepared_writes"].values()))
+    executions = services.approvals.executions
+    assert await executions.claim(context, proposal)
+    stub.drafts.pop(100)
+    await executions.finish(
+        context,
+        proposal,
+        ExecutionStatus.SUCCEEDED,
+        {"id": 69, "status": "OPEN"},
+        tool_updates={"active_draft_id": None, "active_draft_version": None},
+    )
+    before = len(stub.calls)
+    _, done = await run(client, thread, resume=approval(events, late_reply))
+    assert done[-1]["outcome"]["type"] == "success", done
+    assert len(stub.calls) == before
+    assert any(isinstance(m, ToolMessage) and "OPEN" in m.text for m in model.calls[-1])
+    detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
+    assert detail["pendingInterrupts"] == []
+    assert detail["activeDraftId"] is None
+    assert [item["decision"] for item in detail["timeline"] if item["kind"] == "decision"] == [
+        "approve"
+    ]
 
 
 @pytest.mark.parametrize("failure", [httpx2.ReadTimeout("read"), httpx2.Response(503)])

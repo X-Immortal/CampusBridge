@@ -96,6 +96,9 @@ async def test_native_edit_invalidates_approval_and_retires_panel(agent, action)
     after = (await client.get(path, headers=auth_headers())).json()["data"]
     assert after["pendingApproval"] is None
     assert after["pendingInterrupt"] is None
+    assert [item["decision"] for item in after["timeline"] if item["kind"] == "decision"] == [
+        "approve"
+    ]
     assert "ApprovalConfirmPanel" not in str(after["timeline"])
     model.enqueue(tool_call(action, {"draft_id": 100}, "new-approval"))
     _, again = await run(client, thread, "按新内容处理")

@@ -69,6 +69,12 @@ class ApprovalResolver:
         restore = self.tools.restore.get(name)
         if restore is None:
             return context, None
+        # A committed publication removes its draft before the graph can checkpoint.
+        # The tool guard will return the saved result without submitting again.
+        if saved := await self.executions.get(context, approval_id):
+            if saved.param_digest != pending["param_digest"]:
+                raise stale()
+            return context, None
         restored = await restore(context, pending["locked_params"])
         if restored is None:
             # Retire the panel through the same graph node that issued the interrupt.

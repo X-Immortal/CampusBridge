@@ -40,9 +40,11 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, PendingApproval
 from campusbridge_agent.tools.common import PreparedWrite, ToolData, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
+from campusbridge_agent.tools.state import ToolUpdates
 
 logger = logging.getLogger(__name__)
 WRITE_RESULT = TypeAdapter(ToolData)
+TOOL_UPDATES = TypeAdapter(ToolUpdates)
 type ToolHandler = Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[str]]]
 
 
@@ -95,6 +97,19 @@ def previous_result(stored: Execution, call_id: str) -> ToolMessage:
         model_output(stored.result_summary),
         tool_call_id=call_id,
         status="success" if stored.status == ExecutionStatus.SUCCEEDED else "error",
+    )
+
+
+def replay_command(stored: Execution | None, approval: PendingApproval) -> Command[str]:
+    call_id = approval["tool_call_id"]
+    if stored and stored.param_digest == approval["param_digest"]:
+        return Command(
+            update={**stored.tool_updates, "messages": [previous_result(stored, call_id)]}
+        )
+    return Command(
+        update={
+            "messages": [error_message(call_id, AgentErrorCode.APPROVAL_STALE, "操作依据已变更")]
+        }
     )
 
 
@@ -201,7 +216,8 @@ class PrepareWrites(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext,
 
 
 class ApproveOrReject(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
-    def __init__(self, names: Iterable[str]) -> None:
+    def __init__(self, names: Iterable[str], executions: Executions) -> None:
+        self.executions = executions
         review: InterruptOnConfig = {
             "allowed_decisions": cast(
                 list[DecisionType], [decision.value for decision in ApprovalDecision]
@@ -221,15 +237,25 @@ class ApproveOrReject(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRunt
         if not needs_confirmation(request):
             return result
         proposal = request.state["prepared_writes"][request.tool_call["id"]]
+        context = request.runtime.context
+        assert isinstance(context, AgentRuntimeContext)
+        decision = context.decision
         if isinstance(result, ToolMessage):
-            # A per-call rejection returns a ToolMessage without invoking the handler.
+            # Late replies cannot undo a write already recorded before a crash.
+            if saved := await self.executions.get(context, proposal["approval_id"]):
+                result = replay_command(saved, proposal)
+                decision = ApprovalDecision.APPROVE
+            elif decision == ApprovalDecision.APPROVE:
+                result = error_message(
+                    proposal["tool_call_id"],
+                    AgentErrorCode.APPROVAL_STALE,
+                    "审批依据已更新，请重新读取",
+                )
+        if isinstance(result, ToolMessage):
             message = result
-            decision = ApprovalDecision.REJECT
         else:
             assert isinstance(result.update, dict)
-            assert isinstance(request.runtime.context, AgentRuntimeContext)
             message = result.update["messages"][0]
-            decision = request.runtime.context.decision
         message.response_metadata.update(
             createdAt=datetime.now(UTC).isoformat(),
             approval=ApprovalDetail.model_validate(proposal).model_dump(by_alias=True),
@@ -322,7 +348,9 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
                 )
 
         if not await self.executions.claim(context, approval):
-            return await self._already_claimed(context, approval)
+            return replay_command(
+                await self.executions.by_key(context, approval["execution_key"]), approval
+            )
         try:
             output = await handler(request)
         except BusinessApiError as exc:
@@ -334,17 +362,14 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         if data.get("code") == "RESOURCE_CONFLICT":
             await self.executions.release_pending(context, approval["approval_id"])
         else:
-            await self.executions.finish(context, approval, ExecutionStatus.SUCCEEDED, data)
+            await self.executions.finish(
+                context,
+                approval,
+                ExecutionStatus.SUCCEEDED,
+                data,
+                tool_updates=TOOL_UPDATES.validate_python(output.update),
+            )
         return output
-
-    async def _already_claimed(
-        self, context: AgentRuntimeContext, approval: PendingApproval
-    ) -> Command[str]:
-        call_id = approval["tool_call_id"]
-        stored = await self.executions.by_key(context, approval["execution_key"])
-        if stored and stored.param_digest == approval["param_digest"]:
-            return self._result(previous_result(stored, call_id))
-        return self._result(error_message(call_id, AgentErrorCode.APPROVAL_STALE, "操作依据已变更"))
 
     async def _write_error(
         self, context: AgentRuntimeContext, approval: PendingApproval, exc: BusinessApiError

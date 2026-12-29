@@ -9,12 +9,14 @@ from sqlalchemy.sql import ColumnElement
 from campusbridge_agent.memory.schema import ExecutionStatus, write_executions
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, PendingApproval
+from campusbridge_agent.tools.state import ToolUpdates
 
 
 class Execution(BaseModel):
     status: ExecutionStatus
     param_digest: str
     result_summary: JsonObject
+    tool_updates: ToolUpdates
 
 
 class Executions:
@@ -44,9 +46,9 @@ class Executions:
 
     async def _lookup(self, *criteria: ColumnElement[bool]) -> Execution | None:
         columns = write_executions.c
-        query = select(columns.status, columns.param_digest, columns.result_summary).where(
-            *criteria
-        )
+        query = select(
+            columns.status, columns.param_digest, columns.result_summary, columns.tool_updates
+        ).where(*criteria)
         async with self.engine.connect() as connection:
             row = (await connection.execute(query)).mappings().one_or_none()
         return Execution.model_validate(row) if row is not None else None
@@ -77,6 +79,8 @@ class Executions:
         approval: PendingApproval,
         status: Literal[ExecutionStatus.SUCCEEDED, ExecutionStatus.FAILED],
         result: JsonObject,
+        *,
+        tool_updates: ToolUpdates | None = None,
     ) -> None:
         statement = (
             update(write_executions)
@@ -87,6 +91,7 @@ class Executions:
             .values(
                 status=status,
                 result_summary=result,
+                tool_updates=tool_updates or {},
                 business_entity_id=result.get("id")
                 or result.get("taskId")
                 or result.get("draftId"),
