@@ -38,5 +38,5 @@ uv sync --locked
 uv run --locked alembic upgrade head
 uv run --locked ruff check
 uv run --locked pyright
-uv run --locked pytest tests/unit tests/integration "$@"
+uv run --locked pytest "$@"
 uv run --locked alembic check

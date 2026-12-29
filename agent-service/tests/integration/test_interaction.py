@@ -11,10 +11,10 @@ from scripted import (
     ScriptedModel,
     answer,
     app_with_model,
-    clarify,
     create_thread,
     first_card_action,
     http_client,
+    question_call,
     run,
     thread_detail,
     tool_call,
@@ -24,7 +24,7 @@ from support import auth_headers
 from campusbridge_agent.schemas import INPUT_LIMIT
 
 
-async def test_clarification_keeps_each_user_text_once(settings):
+async def test_sync_question_keeps_each_user_text_once(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -33,16 +33,11 @@ async def test_clarification_keeps_each_user_text_once(settings):
         app.state.services.memories.schedule = schedule
         app.state.services.memories.recall = recall
         thread = await create_thread(client)
-        model.enqueue(clarify(), clarify("followup"))
+        model.enqueue(question_call(), question_call("followup"))
         first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
         _, events = await run(client, thread, first)
         _, events = await run(client, thread, resume=answer(events, second))
-        key = events[-1]["outcome"]["interrupts"][0]["id"]
-        _, events = await run(
-            client,
-            thread,
-            resume=[{"interruptId": key, "status": "resolved", "payload": {"value": "上午"}}],
-        )
+        _, events = await run(client, thread, resume=answer(events, {"value": "上午"}))
         assert events[-1]["outcome"]["type"] == "success"
         assert [call.args[1] for call in schedule.call_args_list] == [first, second]
         assert [call.args[1] for call in recall.await_args_list] == [first, second]
@@ -60,7 +55,7 @@ async def test_messages_and_question_replies_use_the_same_text_limits(agent, mod
     client, model, _ = agent
     thread = await create_thread(client)
     if mode != "new":
-        model.enqueue(clarify())
+        model.enqueue(question_call())
         await run(client, thread, "帮我写个任务")
     pending = (await thread_detail(client, thread))["pendingInterrupt"]
 
@@ -142,12 +137,11 @@ async def test_create_thread_from_existing_draft_stores_reference(settings):
     app = app_with_model(settings, ScriptedModel(), stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client, draftId=42)
-        snapshot = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()[
-            "data"
-        ]
+        snapshot = await thread_detail(client, thread)
         assert snapshot["activeDraftId"] == 42
+        assert snapshot["activeDraftVersion"] == stub.drafts[42]["draftVersion"]
         assert snapshot["timeline"] == []
-        assert "activeDraft" not in snapshot and "stateVersion" not in snapshot
+        assert "继续编辑" not in str(snapshot)
         state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         assert state.values["active_draft_id"] == 42 and "继续编辑" not in str(state.values)
 
@@ -447,7 +441,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         memories.recall.assert_not_awaited()
         memories.schedule.assert_not_called()
 
-        model.enqueue(clarify("clarify_block"))
+        model.enqueue(question_call("sync-question"))
         _, asked = await run(client, thread, "帮我发个跑腿")
         assert asked[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user"
 

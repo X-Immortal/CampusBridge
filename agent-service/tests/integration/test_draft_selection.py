@@ -6,8 +6,8 @@ from scripted import (
     PREFIX,
     answer,
     approval,
-    clarify,
     create_thread,
+    question_call,
     run,
     task_fields,
     thread_detail,
@@ -229,43 +229,29 @@ async def test_unknown_draft_argument_cannot_target_the_active_draft(agent, name
     assert (await thread_detail(client, thread))["pendingApproval"] is None
 
 
-@pytest.mark.parametrize("via_form", [True, False])
-async def test_clarification_resumes_with_the_selected_draft(agent, via_form):
+@pytest.mark.parametrize("reply", ["北门", {"value": "北门"}])
+async def test_sync_question_resumes_with_the_selected_draft(agent, reply):
     client, model, stub = agent
     for i in (100, 101):
         stub.save(i, task_fields())
     thread = await create_thread(client, draftId=100)
-    model.enqueue(clarify(), tool_call("save_task_draft", {"fields": {"location": "北门"}}))
+    model.enqueue(question_call(), tool_call("save_task_draft", {"fields": {"location": "北门"}}))
     _, events = await run(client, thread, forwardedProps=action(draftId=101, draftVersion=1))
-    interrupt = events[-1]["outcome"]["interrupts"][0]
     assert (await thread_detail(client, thread))["activeDraftId"] == 101
-    if via_form:
-        await run(
-            client,
-            thread,
-            resume=[
-                {
-                    "interruptId": interrupt["id"],
-                    "status": "resolved",
-                    "payload": {"value": "北门"},
-                }
-            ],
-        )
-    else:
-        await run(client, thread, resume=answer(events, "北门"))
+    await run(client, thread, resume=answer(events, reply))
     assert stub.drafts[100]["draftVersion"] == 1
     assert stub.drafts[101]["location"] == "北门"
 
 
 @pytest.mark.parametrize("source", ["thread", "card", "unversioned"])
-async def test_clarification_keeps_the_original_draft_version_after_refresh(agent, source):
+async def test_sync_question_keeps_the_original_draft_version_after_refresh(agent, source):
     client, model, stub = agent
     stub.save(100, {**task_fields(), "location": "东门"})
     initial = {} if source == "unversioned" else {"draftId": 100}
     thread = await create_thread(client, **initial)
     updated = stub.save(100, {**task_fields(), "location": "西门"})
     save = tool_call("save_task_draft", {"fields": {"location": "南门", "rewardAmount": 15}})
-    model.enqueue(tool_call("get_task_draft", {"draft_id": 100}, "read"), clarify(), save)
+    model.enqueue(tool_call("get_task_draft", {"draft_id": 100}, "read"), question_call(), save)
     if source != "thread":
         _, first = await run(client, thread, forwardedProps=action(draftId=100))
     else:
@@ -286,7 +272,7 @@ async def test_clarification_keeps_the_original_draft_version_after_refresh(agen
 
 
 @pytest.mark.parametrize("source", ["thread", "card", "lookup"])
-async def test_changed_proof_is_not_substituted_after_clarification(agent, source):
+async def test_changed_proof_is_not_substituted_after_sync_question(agent, source):
     client, model, stub = agent
     original = {"taskId": 69, "proofId": 4}
     thread = await create_thread(client, **(original if source == "thread" else {}))
@@ -294,7 +280,7 @@ async def test_changed_proof_is_not_substituted_after_clarification(agent, sourc
     stub.task.update(status="PENDING_CONFIRMATION", submissions=[{"proof": proof}])
     model.enqueue(
         tool_call("get_fulfillment_detail", {"task_id": 69}, "read"),
-        clarify(),
+        question_call(),
         tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"}),
     )
     if source == "card":

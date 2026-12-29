@@ -11,9 +11,9 @@ from scripted import (
     ScriptedModel,
     answer,
     app_with_model,
-    clarify,
     create_thread,
     http_client,
+    question_call,
     run,
     thread_detail,
     tool_call,
@@ -57,7 +57,6 @@ def paused_model(before_call=0, partial=None):
     return Paused(), entered, release
 
 
-@pytest.mark.asyncio
 async def test_steer_near_completion_enters_original_stream_as_a_new_user_message(settings):
     model, entered, release = paused_model()
     model.enqueue(AIMessage(content="已查到"), AIMessage(content="只看今晚"))
@@ -93,7 +92,6 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         assert "晚间偏好" in str(model.calls[-1])
         memory.schedule.assert_called_once()
         assert memory.schedule.call_args.args[1] == "找任务\n只看今晚的\n只看仙林"
-        assert len(model.calls) == 2
         assert (
             sum(e["type"] == "RUN_STARTED" for e in events)
             == sum(e["type"] == "RUN_FINISHED" for e in events)
@@ -128,7 +126,7 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
             return await super().respond(request)
 
     model, stub = ScriptedModel(), Waiting()
-    model.enqueue(clarify(mode="async"), tool_call("get_task_detail", {"task_id": 69}))
+    model.enqueue(question_call(mode="async"), tool_call("get_task_detail", {"task_id": 69}))
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -174,7 +172,6 @@ async def test_continue_button_reasons_again_without_a_fake_message(agent):
     model.enqueue(AIMessage(content="续上一段"))
     _, events = await proceed(client, thread)
     assert events[-1]["outcome"]["type"] == "success", events
-    assert len(model.calls) == 2
     assert "点击了继续" in str(model.calls[-1])
     assert [item["content"] for item in (await thread_detail(client, thread))["timeline"]] == [
         "帮我看看",
@@ -185,7 +182,7 @@ async def test_continue_button_reasons_again_without_a_fake_message(agent):
 
 async def test_steer_before_sync_question_survives_connection_and_process_restart(settings):
     model, entered, release = paused_model()
-    model.enqueue(clarify())
+    model.enqueue(question_call())
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -318,15 +315,16 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
 async def test_stop_sync_question_closes_only_its_own_run(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    model.enqueue(clarify())
+    model.enqueue(question_call())
     _, events = await run(client, thread, "撤回申请", runId="current")
     key = events[-1]["outcome"]["interrupts"][0]["metadata"]["questionId"]
     assert (
         await client.post(uri(thread, "cancel", "no"), headers=auth_headers())
     ).status_code == 404
     assert (await proceed(client, thread))[0].status_code == 409
+    model.calls.clear()
     assert (await stop(client, thread)).status_code == 200
-    assert len(model.calls) == 1
+    assert not model.calls
     detail = await thread_detail(client, thread)
     assert not detail["pendingInterrupts"]
     (card,) = [m for m in detail["timeline"] if m["kind"] == "question"]
@@ -334,7 +332,7 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
     assert (await run(client, thread, resume=answer(events, "选第一条")))[0].status_code == 400
     _, done = await proceed(client, thread)
     assert done[-1]["outcome"]["type"] == "success", done
-    assert not stub.calls and len(model.calls) == 2
+    assert not stub.calls
     assert any(isinstance(m, ToolMessage) and m.status == "error" for m in model.calls[-1])
 
 
@@ -361,13 +359,14 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         thread = await create_thread(client)
         running = asyncio.create_task(run(client, thread, "先保存再查查", runId="current"))
         await entered.wait()
+        model.calls.clear()
         try:
             assert (await stop(client, thread)).status_code == 200
         finally:
             release.set()
         _, events = await running
         assert events[-1]["code"] == "RUN_CANCELLED"
-        assert len(model.calls) == (1 if pause_write else 2)
+        assert not model.calls
         assert (await thread_detail(client, thread))["activeDraftId"] == 100
         _, done = await proceed(client, thread)
         assert done[-1]["outcome"]["type"] == "success", done

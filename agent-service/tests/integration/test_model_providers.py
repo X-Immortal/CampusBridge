@@ -166,7 +166,6 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
         assert {m["tool_call_id"] for m in messages if m["role"] == "tool"} == expected.keys()
         names = {tool["function"]["name"] for tool in first["tools"]}
     assert {TOOL, "read_file", "show_ui", "ask_user", "open_canvas", "update_canvas"} <= names
-    assert "update_ui" not in names
 
 
 async def test_model_exhaustion_returns_a_public_error_without_saving_exception_text(

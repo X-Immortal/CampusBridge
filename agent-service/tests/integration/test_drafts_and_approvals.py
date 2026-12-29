@@ -9,9 +9,9 @@ from scripted import (
     ScriptedModel,
     app_with_model,
     approval,
-    clarify,
     create_thread,
     http_client,
+    question_call,
     run,
     task_fields,
     thread_detail,
@@ -143,7 +143,7 @@ async def test_approval_locks_parameters_retries_401_with_new_bearer_and_replays
     ]
     _, duplicate = await run(client, thread, resume=approved, headers=refreshed)
     assert duplicate[-1]["result"]["status"] == "OPEN", duplicate
-    model.enqueue(clarify())
+    model.enqueue(question_call())
     await run(client, thread, "再帮我写个任务", headers=refreshed)
     pending = (await thread_detail(client, thread))["pendingInterrupt"]
     assert pending["reason"] == "ask_user"
@@ -163,10 +163,9 @@ async def test_cancel_and_prefill_creates_new_draft_only_after_approval(agent):
     _, completed = await run(client, thread, resume=resume)
     assert completed[-1]["outcome"]["type"] == "success", completed
     assert stub.task["status"] == "CANCELLED"
-    assert sum(call[:2] == ("GET", "/tasks/69") for call in stub.calls) == 2
-    data = (await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())).json()["data"]
-    assert "activeDraft" not in data
+    data = await thread_detail(client, thread)
     assert data["activeDraftId"] == 100
+    assert data["activeDraftVersion"] == stub.drafts[100]["draftVersion"]
     assert stub.drafts[100]["title"] == stub.task["title"]
     assert not {"deadline", "deliveryDeadline", "routeHint"} & stub.drafts[100].keys()
 

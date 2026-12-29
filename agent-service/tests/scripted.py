@@ -68,7 +68,7 @@ def tool_call(name, args, call_id="scripted-tool"):
     return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
 
 
-def clarify(key="clarify", *, mode="sync", questions=None):
+def question_call(key="question", *, mode="sync", questions=None):
     return tool_call(
         "ask_user",
         {"mode": mode, "questions": questions or [{"id": "value", "prompt": "请补充说明"}]},

@@ -5,7 +5,18 @@ from unittest.mock import AsyncMock
 import httpx2
 import pytest
 from langchain_core.messages import AIMessage
-from scripted import PREFIX, ScriptedModel, create_thread, http_client, run, success, tool_call
+from scripted import (
+    PREFIX,
+    BusinessStub,
+    ScriptedModel,
+    approval,
+    create_thread,
+    http_client,
+    run,
+    success,
+    task_fields,
+    tool_call,
+)
 from support import HashEmbeddings, auth_headers
 
 from campusbridge_agent.main import create_app
@@ -23,6 +34,8 @@ def facts(*items):
 
 class CampusEmbeddings(HashEmbeddings):
     def embed_query(self, text):
+        if "积分" in text:
+            return super().embed_query("积分")
         # Keep two campuses on the same topic when testing in-place corrections.
         return super().embed_query(text.replace("仙林校区", "校区").replace("鼓楼校区", "校区"))
 
@@ -181,3 +194,42 @@ async def test_memory_changes_invalidate_recall_before_next_inference(
     assert before not in recalled(model.calls[-1])
     if operation == "update":
         assert after in recalled(model.calls[-1])
+
+
+async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, business_route):
+    client, model, extractor, memories = memory_agent
+    stub = BusinessStub()
+    stub.balance = 0
+    stub.routes["GET", "/users/101/profile"] = {"userId": 101, "verified": True}
+    stub.routes["GET", "/verifications"] = {"status": "VERIFIED"}
+    stub.save(99, task_fields())
+    stub.routes[("POST", "/task-drafts/99/publish")] = httpx2.Response(
+        409, json={"code": "INSUFFICIENT_POINTS", "message": "积分不足"}
+    )
+    model.enqueue(
+        tool_call("get_my_account_overview", {}, "balance"),
+        tool_call("publish_task", {"draft_id": 99}, "publish"),
+    )
+
+    business_route.side_effect = stub.respond
+    history = "上次发布时积分余额还有 9800"
+    extractor.enqueue(facts(history))
+    await memories.extract(101, history)
+    thread = await create_thread(client)
+    _, start = await run(client, thread, "查一下我的积分余额，再帮我发布草稿")
+    assert any(history in message.text for message in model.calls[0])
+    overview = next(
+        json.loads(e["content"])
+        for e in start
+        if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "balance"
+    )
+    assert overview["balance"] == 0
+    assert all(method == "GET" for method, *_ in stub.calls)
+    _, events = await run(client, thread, resume=approval(start))
+    assert events[-1]["outcome"]["type"] == "success"
+    assert any(
+        "INSUFFICIENT_POINTS" in e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
+    )
+    assert [path for method, path, *_ in stub.calls if method == "POST"] == [
+        "/task-drafts/99/publish"
+    ]

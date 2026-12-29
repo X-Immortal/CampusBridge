@@ -20,16 +20,26 @@ async def test_clear_old_tool_results_only_in_model_input():
         checkpointer=InMemorySaver(),
     )
     history = [HumanMessage("先看候选")]
-    for i, name in enumerate(["ask_user", "search", "get_task", "get_task", "get_task"]):
+    large_result = "候选任务：" + "A" * 90000
+    calls = [
+        ("answer", "ask_user", "只看仙林校区"),
+        ("search", "search_open_tasks", large_result),
+        ("one", "get_task_detail", "代取快递"),
+        ("two", "get_task_detail", "代还图书"),
+        ("three", "get_task_detail", "搬运纸箱"),
+    ]
+    for call_id, name, body in calls:
         history += [
-            AIMessage("", tool_calls=[{"id": str(i), "name": name, "args": {}}]),
-            ToolMessage("A" * 90000 if i == 1 else f"信息{i}", name=name, tool_call_id=str(i)),
+            AIMessage("", tool_calls=[{"id": call_id, "name": name, "args": {}}]),
+            ToolMessage(body, name=name, tool_call_id=call_id),
         ]
     config = {"configurable": {"thread_id": "clear-tools"}}
     result = await graph.ainvoke({"messages": [*history, HumanMessage("现在呢")]}, config)
-    body = [m.content for m in model.calls[0] if isinstance(m, ToolMessage)]
-    assert body == ["信息0", "[cleared]", "信息2", "信息3", "信息4"]
-    assert result["messages"][4].content == "A" * 90000
+    visible = {m.tool_call_id: m.text for m in model.calls[-1] if isinstance(m, ToolMessage)}
+    assert "候选任务" not in visible.pop("search")
+    assert visible == {key: text for key, _, text in calls if key != "search"}
+    saved = {m.tool_call_id: m.text for m in result["messages"] if isinstance(m, ToolMessage)}
+    assert saved == {key: text for key, _, text in calls}
 
 
 async def test_short_history_keeps_original_prefix():
@@ -40,5 +50,7 @@ async def test_short_history_keeps_original_prefix():
     )
     config = {"configurable": {"thread_id": "stable"}}
     await graph.ainvoke({"messages": [HumanMessage("第一轮")]}, config)
+    prefix = model.calls[-1]
     await graph.ainvoke({"messages": [HumanMessage("第二轮")]}, config)
-    assert model.calls[1][: len(model.calls[0])] == model.calls[0]
+    assert model.calls[-1][: len(prefix)] == prefix
+    assert model.calls[-1][-1].text == "第二轮"

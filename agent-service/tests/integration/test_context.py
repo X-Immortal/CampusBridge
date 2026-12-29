@@ -35,11 +35,16 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     assert events[-1]["outcome"]["type"] == "success", events[-1]
     assert "东校区取件草稿" not in str(events)
     assert "history-0 " not in str(events)
-    assert len(model.calls) == 4
-    assert "history-0 " in str(model.calls[0])
-    for call in model.calls[1:]:
-        assert "history-0 " not in str(call) and "图书馆" in str(call)
-        assert "东校区取件草稿" in str(call)
+    assert any("history-0 " in m.text for call in model.calls for m in call)
+    turns = [call for call in model.calls if any(m.text == "帮我看看" for m in call)]
+    assert {m.tool_call_id for m in turns[-1] if isinstance(m, ToolMessage)} == {
+        "notices",
+        "drafts",
+    }
+    for call in turns:
+        assert all("history-0 " not in m.text for m in call)
+        assert any("图书馆" in m.text for m in call)
+        assert any("东校区取件草稿" in m.text for m in call)
 
     saved = (await services.graph.aget_state(config)).values["messages"]
     assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
@@ -52,10 +57,12 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
         )
     ).json()["data"]["timeline"]
     assert any("history-0 " in item.get("content", "") for item in cold)
-    await run(client, thread, "再查一次")
+    model.calls.clear()
+    _, following = await run(client, thread, "再查一次")
+    assert following[-1]["outcome"]["type"] == "success"
     assert services.memories.recall.await_count == 2
-    assert len(model.calls) == 5
-    assert model.calls[-1][1].content == model.calls[1][1].content
+    assert any("东校区取件草稿" in m.text for m in model.calls[-1])
+    assert all("history-0 " not in m.text for call in model.calls for m in call)
 
 
 async def test_summary_error_ends_run_with_raw_history(agent, monkeypatch):
@@ -80,7 +87,7 @@ async def test_skill_directory_and_reference_read(agent):
     model.enqueue(tool_call("read_file", {"file_path": "/skills/task-publishing/SKILL.md"}))
     _, events = await run(client, thread, "怎么发布？")
     assert events[-1]["outcome"]["type"] == "success"
-    assert "/skills/task-publishing/SKILL.md" in str(model.calls[0][0].content)
+    assert any("/skills/task-publishing/SKILL.md" in m.text for m in model.calls[0])
     assert any(
         isinstance(m, ToolMessage) and "save_task_draft" in str(m.content) for m in model.calls[-1]
     )

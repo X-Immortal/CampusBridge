@@ -5,9 +5,9 @@ from scripted import (
     ScriptedModel,
     answer,
     app_with_model,
-    clarify,
     create_thread,
     http_client,
+    question_call,
     run,
     thread_detail,
 )
@@ -38,7 +38,7 @@ def reply(question, value):
 
 async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
     model = ScriptedModel()
-    model.enqueue(clarify(questions=QUESTIONS))
+    model.enqueue(question_call(questions=QUESTIONS))
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
@@ -80,7 +80,7 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
     client, model, _ = agent
     thread = await create_thread(client)
     model.enqueue(
-        AIMessage(content="", tool_calls=[clarify(key).tool_calls[0] for key in ("a", "b")])
+        AIMessage(content="", tool_calls=[question_call(key).tool_calls[0] for key in ("a", "b")])
     )
     _, events = await run(client, thread, "两件事分别问")
     questions = cards(events)
@@ -104,8 +104,8 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
 async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
     model = ScriptedModel()
     model.enqueue(
-        clarify("one", mode="async", questions=QUESTIONS),
-        clarify("two", mode="async"),
+        question_call("one", mode="async", questions=QUESTIONS),
+        question_call("two", mode="async"),
         AIMessage(content="候选列表已整理"),
     )
     app = app_with_model(settings, model, BusinessStub())

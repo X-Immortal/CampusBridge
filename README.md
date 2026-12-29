@@ -84,7 +84,6 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 ```bash
 bash core-service/test-mysql.sh
 bash agent-service/test-postgres.sh
-(cd agent-service && uv run --locked pytest tests/evals)
 (cd frontend && npm test && npm run lint && npm run build)
 ```
 

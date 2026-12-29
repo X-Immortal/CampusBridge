@@ -56,15 +56,14 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 ## 3. 验证与生成文件
 
-从仓库根目录运行测试。两组默认验证使用脚本模型和本地夹具。第一组通过 Docker 创建临时 PostgreSQL，并为双服务联调单独启动 Java、MySQL 和 Redis。第二组在未提供 `AGENT_DATABASE_URL` 时自行创建临时 PostgreSQL。
+从仓库根目录运行测试。脚本通过 Docker 创建临时 PostgreSQL，统一运行单元测试和集成测试。校园业务场景使用脚本模型，双服务联调另行启动 Java、MySQL 和 Redis。测试结束后脚本会清理临时容器和数据。
 
 ```bash
 bash agent-service/test-postgres.sh
-(cd agent-service && uv run --locked pytest tests/evals)
 ```
 
 - `bash agent-service/test-postgres.sh -k test_core_service` 只跑对接真实 1.0 服务的场景。脚本还会检查 Ruff、Pyright 和 Alembic 元数据。
-- `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1` 会启用真实主模型流式请求，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
+- `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
 - [业务接口定义](../openapi.yaml)更新后重新生成 Python 客户端。调整 A2UI 组件后重新导出客户端目录。生成脚本与生成物一并核对。
 
 ```bash
