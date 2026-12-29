@@ -487,6 +487,39 @@ async def test_old_application_card_cannot_select_or_withdraw_another_applicatio
     assert all(call[0] == "GET" for call in stub.calls)
 
 
+@pytest.mark.parametrize("task_id", [68, 69])
+@pytest.mark.parametrize("action", ["select_task_applicant", "handle_task_release"])
+async def test_explicit_task_limits_the_scope_of_card_references(agent, action, task_id):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    if action == "select_task_applicant":
+        stub.task["matchingMode"] = "APPLICATION"
+        stub.routes["GET", "/tasks/69/applications"] = [
+            {"applicationId": 9, "applicantId": 202, "status": "PENDING", "nickname": "测试同学"}
+        ]
+        args = {"task_id": 69, "application_id": 9}
+        refs = {"taskId": task_id, "applicationId": 8}
+    else:
+        stub.task.update(
+            status="IN_PROGRESS",
+            providerId=202,
+            negotiations=[{"id": 9, "initiatorId": 202, "status": "PENDING", "reason": "无法交付"}],
+        )
+        args = {"task_id": 69, "negotiation_id": 9, "action": "ACCEPT"}
+        refs = {"taskId": task_id, "negotiationId": 8}
+    model.enqueue(tool_call(action, args))
+    _, events = await run(
+        client, thread, "处理任务 69 的申请 9", forwardedProps={"references": refs}
+    )
+    if task_id == 69:
+        assert "申请已变化" in str(events)
+        assert (await thread_detail(client, thread))["pendingApproval"] is None
+    else:
+        assert events[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["taskId"] == 69
+        await run(client, thread, resume=approval(events, "reject"))
+    assert all(call[0] == "GET" for call in stub.calls)
+
+
 async def test_parallel_fulfillment_reads_keep_each_result(agent):
     client, model, stub = agent
     stub.routes["GET", "/tasks/70"] = {**stub.task, "id": 70}

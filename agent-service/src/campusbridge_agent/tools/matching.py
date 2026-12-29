@@ -94,7 +94,10 @@ def matching_tools(business: BusinessApi) -> list[BusinessTool]:
             if application_id is not None:
                 locked["applicationId"] = application_id
                 seen = context.refs.selection
-                if seen.application_id and seen.application_id != application_id:
+                if seen.task_id in (None, task_id) and seen.application_id not in (
+                    None,
+                    application_id,
+                ):
                     raise invalid("所选申请已变化，请重新选择")
                 candidates = await call(
                     context,
