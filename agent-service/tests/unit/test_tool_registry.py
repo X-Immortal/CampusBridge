@@ -1,7 +1,9 @@
 from inspect import signature
+from unittest.mock import Mock
 
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.approval import ApproveOrReject
+from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.catalog import client_catalog
 
@@ -57,7 +59,7 @@ async def test_all_business_tools_and_approve_or_reject_registry():
         for name, prepare in registry.preflight.items():
             fields = registry.tools[name].tool_call_schema.model_fields
             signature(prepare).bind(None, None, **dict.fromkeys(fields))
-        middleware = ApproveOrReject(registry.preflight)
+        middleware = ApproveOrReject(registry.preflight, Mock(spec=Executions))
         assert middleware.interrupt_mode == "per_call"
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
         assert all(
