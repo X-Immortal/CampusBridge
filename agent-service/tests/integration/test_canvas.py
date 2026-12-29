@@ -266,3 +266,62 @@ async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
     invalid = {"a2uiClientDataModel": {"surfaces": {"card": {"x": 1}}}}
     assert (await run(client, thread, "修改", forwardedProps=invalid))[0].status_code == 409
     assert not stub.calls
+
+
+async def test_partial_show_ui_emits_progress_before_final_component_and_keeps_one_snapshot(
+    settings,
+):
+    from langchain_core.messages import AIMessageChunk
+    from langchain_core.outputs import ChatGenerationChunk
+
+    class Streaming(ScriptedModel):
+        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            if self.calls:
+                async for chunk in super()._astream(messages, stop, run_manager, **kwargs):
+                    yield chunk
+                return
+            self._next(messages)
+            parts = [
+                '{"surface_id":"recommend","components":[{"id":"root","component":"Column","children":["a","b"]}',
+                ',{"id":"a","component":"Text","text":"第一项"}',
+                ',{"id":"b","component":"Text","text":"第二项"}],"data_model":{}}',
+            ]
+            for i, part in enumerate(parts):
+                yield ChatGenerationChunk(
+                    message=AIMessageChunk(
+                        content="",
+                        tool_call_chunks=[
+                            {
+                                "name": "show_ui" if i == 0 else None,
+                                "id": "streaming" if i == 0 else None,
+                                "args": part,
+                                "index": 0,
+                            }
+                        ],
+                    )
+                )
+                await asyncio.sleep(0.01)
+
+    app = app_with_model(settings, Streaming(), BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "推荐两件")
+        assert events[-1]["outcome"]["type"] == "success", events
+        args = json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS"))
+        assert args["surface_id"] == "recommend"
+        previews = [
+            event
+            for event in events
+            if event.get("activityType") == "a2ui-surface" and event["content"].get("building")
+        ]
+        assert previews and "第一项" in str(previews) and "第二项" not in str(previews), events
+        assert events.index(previews[-1]) < next(
+            i
+            for i, e in enumerate(events)
+            if e["type"] == "TOOL_CALL_ARGS" and "第二项" in e["delta"]
+        )
+        final = frames(events)[-1]
+        assert not final["building"] and "第二项" in str(final)
+        detail = await thread_detail(client, thread)
+        (kept,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
+        assert kept["operations"] == final["a2ui_operations"]

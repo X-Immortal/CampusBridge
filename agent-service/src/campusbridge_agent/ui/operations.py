@@ -78,6 +78,7 @@ def surface_operations(
     data_model: JsonObject,
     *,
     presentation: Presentation = "inline",
+    building: bool = False,
 ) -> list[JsonObject]:
     create = _wire(
         CreateSurfaceMessage.model_validate(
@@ -98,6 +99,7 @@ def surface_operations(
             component_update(surface_id, components),
             patch_operation(surface_id, "", data_model),
         ],
+        building=building,
     )
 
 
@@ -147,13 +149,20 @@ def _check_actions(surface_id: str, components: Sequence[Component], data: DataM
                 )
 
 
-def compact_surface(surface_id: str, operations: list[JsonObject]) -> list[JsonObject]:
+def compact_surface(
+    surface_id: str, operations: list[JsonObject], *, building: bool = False
+) -> list[JsonObject]:
     """Materialize a replayable snapshot using the SDK's catalog and state processor."""
     messages = Operations.validate_python(deepcopy(operations))
     if not messages or not isinstance(messages[0], CreateSurfaceMessage):
         raise ValueError("Missing createSurface")
     processor = MessageProcessor(
-        [CAMPUS], options=MessageProcessorOptions(validation_config=ValidationConfig())
+        [CAMPUS],
+        options=MessageProcessorOptions(
+            validation_config=ValidationConfig(
+                allow_dangling_references=building, allow_orphan_components=building
+            )
+        ),
     )
     try:
         processor.process_messages(messages)

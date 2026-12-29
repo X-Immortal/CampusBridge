@@ -47,7 +47,7 @@ async def show_ui(
         artifact=operations,
         response_metadata={"surfaceId": surface_id, "createdAt": datetime.now(UTC).isoformat()},
     )
-    await emit_surface(surface_id, operations, presentation="inline")
+    await emit_surface(surface_id, operations, presentation="inline", building=False)
     return Command(update={"messages": [result]})
 
 

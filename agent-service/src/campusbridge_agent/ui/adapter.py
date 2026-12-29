@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator
 from datetime import UTC, datetime
 from typing import Any
 
@@ -15,9 +15,13 @@ from ag_ui.core import (
     RunFinishedSuccessOutcome,
     StateDeltaEvent,
     StateSnapshotEvent,
+    ToolCallArgsEvent,
+    ToolCallEndEvent,
+    ToolCallStartEvent,
 )
 from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
+from ag_ui_langgraph.agent import ProcessedEvents
 from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
@@ -28,6 +32,7 @@ from campusbridge_agent.harness.state import graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts
+from campusbridge_agent.ui.preview import InlinePreview
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -76,6 +81,31 @@ class CampusUiAgent(LangGraphAgent):
             options["input"] = {"messages": []}
         return options
 
+    async def _handle_single_event(
+        self, event: Any, state: Any
+    ) -> AsyncGenerator[ProcessedEvents, None]:
+        # Some providers send the first arguments with the tool name. The adapter
+        # currently turns that chunk into START alone, losing the opening JSON.
+        initial = None
+        async for item in super()._handle_single_event(event, state):
+            yield item
+            if (
+                isinstance(item, ToolCallStartEvent)
+                and event.get("event") == "on_chat_model_stream"
+            ):
+                chunk = event["data"]["chunk"]
+                calls = (
+                    chunk.get("tool_call_chunks")
+                    if isinstance(chunk, dict)
+                    else chunk.tool_call_chunks
+                )
+                if calls and (args := calls[0].get("args")):
+                    initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
+            elif isinstance(item, ToolCallArgsEvent):
+                initial = None
+        if initial:
+            yield initial
+
     async def events(
         self, input: RunAgentInput, snapshot: StateSnapshot
     ) -> AsyncIterator[BaseEvent]:
@@ -84,7 +114,24 @@ class CampusUiAgent(LangGraphAgent):
         previous = public_state(values, screen)
         config = graph_config(input.thread_id)
 
+        previews: dict[str, InlinePreview] = {}
         async for event in self.run(input):
+            if isinstance(event, ToolCallStartEvent) and event.tool_call_name == "show_ui":
+                previews[event.tool_call_id] = InlinePreview()
+            elif isinstance(event, ToolCallArgsEvent) and (
+                preview := previews.get(event.tool_call_id)
+            ):
+                yield event
+                if frame := preview.feed(
+                    event.delta,
+                    self.context.run.inline_ids
+                    | self.context.run.canvas_writes.keys()
+                    | values.get("canvases", {}).keys(),
+                ):
+                    yield frame
+                continue
+            elif isinstance(event, ToolCallEndEvent):
+                previews.pop(event.tool_call_id, None)
             if event.type == EventType.RUN_STARTED:
                 yield event
                 yield StateSnapshotEvent(snapshot=previous)
