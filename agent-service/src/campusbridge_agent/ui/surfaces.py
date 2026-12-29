@@ -17,6 +17,7 @@ from campusbridge_agent.ui.questions import QuestionCard
 
 class PendingInterrupt(ApiModel):
     interrupt_id: str
+    run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     reason: InterruptReason
     message: str
     question: QuestionCard | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -30,6 +31,7 @@ def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) ->
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
+            run_id=value["runId"],
             message=value["question"]["questions"][0]["prompt"],
             question=QuestionCard.model_validate(value["question"]),
         )

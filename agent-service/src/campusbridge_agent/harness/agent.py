@@ -28,6 +28,7 @@ from langgraph.runtime import Runtime
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareWrites
+from campusbridge_agent.harness.control import RunControl
 from campusbridge_agent.harness.state import CampusBridgeAgentState, public_task
 from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
@@ -108,6 +109,8 @@ class DynamicContextInjectionMiddleware(
             "activeDraftVersion": request.state.get("active_draft_version"),
             "activeTask": task.model_dump(by_alias=True, exclude_unset=True) if task else None,
         }
+        if context.run.continuing:
+            dynamic["userIntent"] = "用户点击了继续。结合已有结果和最新编辑内容判断下一步。"
         if refs := context.refs.selection.model_dump(by_alias=True, exclude_none=True):
             dynamic["references"] = refs
         messages = list(request.messages)
@@ -184,6 +187,7 @@ def build_agent(
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [
         *middleware,
+        RunControl(),
         read_only_files(skills),
         skill_index(skills),
         *conversation_window(model, skills),

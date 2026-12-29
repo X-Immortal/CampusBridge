@@ -6,7 +6,9 @@ from campusbridge_agent.api import stream
 
 def stream_input():
     return SimpleNamespace(
-        context=SimpleNamespace(user_id=1),
+        context=SimpleNamespace(
+            user_id=1, run=SimpleNamespace(stopping=False, write_started=False)
+        ),
         input=SimpleNamespace(thread_id="th_1", run_id="run_1"),
         replay=None,
     )

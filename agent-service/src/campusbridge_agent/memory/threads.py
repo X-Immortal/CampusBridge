@@ -3,6 +3,8 @@ from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import uuid4
 
+from langchain_core.messages import HumanMessage
+from pydantic import Field
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
@@ -16,6 +18,7 @@ class ThreadView(ApiModel):
     thread_id: str
     title: str | None
     active_draft_id: int | None
+    pending_inputs: list[HumanMessage] = Field(default_factory=list, exclude=True)
     status: ThreadStatus
     last_message_preview: str | None
     created_at: datetime
@@ -95,6 +98,18 @@ class Threads:
         async with self.engine.begin() as connection:
             return (await connection.execute(statement)).scalar_one_or_none() is not None
 
+    async def append_input(self, context: AgentRuntimeContext, message: HumanMessage) -> None:
+        statement = (
+            update(threads)
+            .where(*self._owned(context), threads.c.thread_id == context.thread_id)
+            .values(
+                pending_inputs=threads.c.pending_inputs.concat([message.model_dump(mode="json")])
+            )
+            .returning(threads.c.thread_id)
+        )
+        async with self.engine.begin() as connection:
+            (await connection.execute(statement)).scalar_one()
+
     async def touch(
         self, context: AgentRuntimeContext, preview: str | None, active_draft_id: int | None
     ) -> None:
@@ -104,7 +119,11 @@ class Threads:
                 *self._owned(context),
                 threads.c.thread_id == context.thread_id,
             )
-            .values(active_draft_id=active_draft_id, updated_at=func.now())
+            .values(
+                active_draft_id=active_draft_id,
+                updated_at=func.now(),
+                pending_inputs=[m.model_dump(mode="json") for m in context.run.inbox],
+            )
             .returning(threads.c.thread_id)
         )
         if preview is not None:

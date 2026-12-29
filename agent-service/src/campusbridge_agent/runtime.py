@@ -1,6 +1,8 @@
+import asyncio
 from dataclasses import dataclass, field
 from typing import Literal
 
+from langchain_core.messages import HumanMessage
 from pydantic import ConfigDict, Field, InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
@@ -13,14 +15,6 @@ from campusbridge_agent.schemas import (
     ThreadReferences,
     ViewedRecords,
 )
-
-
-@dataclass(slots=True)
-class RunState:
-    memory: JsonObject | None = None
-    questions: dict[str, JsonObject] = field(default_factory=dict)
-    draft_write_uncertain: bool = False
-    authentication_required: bool = False
 
 
 class TurnReferences(ApiModel):
@@ -37,6 +31,22 @@ class TurnReferences(ApiModel):
             viewed=self.viewed.with_fallback(current, resume=True),
             selection=self.selection,
         )
+
+
+@dataclass(slots=True)
+class RunState:
+    refs: TurnReferences = field(default_factory=TurnReferences)
+    inbox: list[HumanMessage] = field(default_factory=list)
+    input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
+    accepting: bool = True
+    stopping: bool = False
+    continuing: bool = False
+    write_started: bool = False
+    preview: str | None = None
+    memory: JsonObject | None = None
+    questions: dict[str, JsonObject] = field(default_factory=dict)
+    draft_write_uncertain: bool = False
+    authentication_required: bool = False
 
 
 @dataclass(frozen=True, slots=True)
@@ -57,5 +67,10 @@ class AgentRuntimeContext:
         default=None, repr=False
     )
     settings: AssistantSettings = field(default_factory=AssistantSettings)
-    refs: TurnReferences = field(default_factory=TurnReferences)
-    run: RunState = field(default_factory=RunState, compare=False, repr=False)
+    run: SkipJsonSchema[InstanceOf[RunState]] = field(
+        default_factory=RunState, compare=False, repr=False
+    )
+
+    @property
+    def refs(self) -> TurnReferences:
+        return self.run.refs

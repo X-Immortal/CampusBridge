@@ -129,7 +129,10 @@ def thread_detail(
     surface_times: dict[str, str] = {}
     cards: dict[str, QuestionCard] = {}
     replies: dict[str, str | None] = {}
-    for index, message in enumerate(values.get("messages", [])):
+    messages = values.get("messages", [])
+    recorded = {m.id for m in messages}
+    pending = [m for m in thread.pending_inputs if m.id not in recorded]
+    for index, message in enumerate([*messages, *pending]):
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()

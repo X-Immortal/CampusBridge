@@ -22,6 +22,12 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 
 
 @dataclass(frozen=True, slots=True)
+class ActiveRun:
+    context: AgentRuntimeContext
+    task: asyncio.Task[None]
+
+
+@dataclass(frozen=True, slots=True)
 class AppServices:
     settings: Settings
     models: ModelRegistry
@@ -33,7 +39,7 @@ class AppServices:
     tracing: Tracing
     graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]
     approvals: ApprovalResolver
-    runs: dict[tuple[int, str, str], asyncio.Task[None]] = field(default_factory=dict)
+    runs: dict[tuple[int, str, str], ActiveRun] = field(default_factory=dict)
     active_threads: set[tuple[int, str]] = field(default_factory=set)
 
 

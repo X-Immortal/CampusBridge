@@ -73,6 +73,8 @@ class CampusUiAgent(LangGraphAgent):
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)
         options["context"] = self.context
+        if self.context.run.continuing:
+            options["input"] = {"messages": []}
         return options
 
     async def events(

@@ -43,6 +43,7 @@ threads = Table(
     Column("user_id", BigInteger, nullable=False),
     Column("title", String(120)),
     Column("active_draft_id", BigInteger),
+    Column("pending_inputs", JSONB, nullable=False, server_default="[]"),
     Column(
         "status",
         Enum(

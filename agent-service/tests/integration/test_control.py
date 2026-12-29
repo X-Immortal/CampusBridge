@@ -1,0 +1,286 @@
+import asyncio
+
+import pytest
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
+from langchain_core.outputs import ChatGenerationChunk
+from scripted import (
+    PREFIX,
+    BusinessStub,
+    ScriptedModel,
+    answer,
+    app_with_model,
+    clarify,
+    create_thread,
+    http_client,
+    run,
+    thread_detail,
+    tool_call,
+)
+from support import auth_headers
+
+
+def uri(thread, action, run_id="current"):
+    return f"{PREFIX}/threads/{thread}/runs/{run_id}/{action}"
+
+
+def text_input(text):
+    return {"messages": [{"id": "local", "role": "user", "content": text}]}
+
+
+def steer(client, thread, text):
+    return client.post(uri(thread, "steer"), json=text_input(text), headers=auth_headers())
+
+
+def stop(client, thread):
+    return client.post(uri(thread, "cancel"), headers=auth_headers())
+
+
+def proceed(client, thread):
+    return run(client, thread, forwardedProps={"continue": True})
+
+
+def paused_model(before_call=0, partial=None):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    class Paused(ScriptedModel):
+        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            if len(self.calls) == before_call and not entered.is_set():
+                if partial:
+                    yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
+                entered.set()
+                await release.wait()
+            async for item in super()._astream(messages, stop, run_manager, **kwargs):
+                yield item
+
+    return Paused(), entered, release
+
+
+@pytest.mark.asyncio
+async def test_steer_near_completion_enters_original_stream_as_a_new_user_message(settings):
+    model, entered, release = paused_model()
+    model.enqueue(AIMessage(content="已查到"), AIMessage(content="只看今晚"))
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "找任务", runId="current"))
+        await entered.wait()
+        try:
+            request = text_input("只看今晚的")
+            assert (
+                await client.post(uri(thread, "steer"), json=request, headers=auth_headers(102))
+            ).status_code == 404
+            assert (
+                await client.post(
+                    uri(thread, "steer", "other"), json=request, headers=auth_headers()
+                )
+            ).status_code == 404
+            response = await steer(client, thread, "只看今晚的")
+            assert response.status_code == 200, response.text
+            assert (await steer(client, thread, "只看仙林")).status_code == 200
+            pending = await thread_detail(client, thread)
+            assert [i["content"] for i in pending["timeline"]][-2:] == ["只看今晚的", "只看仙林"]
+        finally:
+            release.set()
+        _, events = await running
+        assert events[-1]["outcome"]["type"] == "success", events
+        assert len(model.calls) == 2
+        assert (
+            sum(e["type"] == "RUN_STARTED" for e in events)
+            == sum(e["type"] == "RUN_FINISHED" for e in events)
+            == 1
+        )
+        detail = await thread_detail(client, thread)
+        assert [m["content"] for m in detail["timeline"] if m["role"] == "user"] == [
+            "找任务",
+            "只看今晚的",
+            "只看仙林",
+        ]
+        assert detail["lastMessagePreview"] == "只看仙林"
+        assert [
+            m.text
+            for m in model.calls[-1]
+            if isinstance(m, HumanMessage) and m.response_metadata.get("createdAt")
+        ] == [
+            "找任务",
+            "只看今晚的",
+            "只看仙林",
+        ]
+        assert (await steer(client, thread, "下一轮")).status_code == 404
+
+
+async def test_async_answer_steers_after_query_finishes_and_marks_the_card(settings):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    class Waiting(BusinessStub):
+        async def respond(self, request):
+            entered.set()
+            await release.wait()
+            return await super().respond(request)
+
+    model, stub = ScriptedModel(), Waiting()
+    model.enqueue(clarify(mode="async"), tool_call("get_task_detail", {"task_id": 69}))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "看看校区", runId="current"))
+        await entered.wait()
+        try:
+            pending = await thread_detail(client, thread)
+            card = next(i["question"] for i in pending["timeline"] if i["kind"] == "question")
+            body = {
+                "forwardedProps": {
+                    "userAction": {
+                        "name": "answer",
+                        "questionId": card["questionId"],
+                        "answer": "鼓楼",
+                    }
+                }
+            }
+            response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
+            assert response.status_code == 200, response.text
+            assert (
+                await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
+            ).status_code == 409
+            assert not stub.calls
+        finally:
+            release.set()
+        _, events = await running
+        assert events[-1]["outcome"]["type"] == "success", events
+        assert len(stub.calls) == 1
+        inputs = model.calls[-1]
+        assert any(isinstance(m, ToolMessage) and "69" in m.text for m in inputs)
+        assert "鼓楼" in inputs[-1].text
+        detail = await thread_detail(client, thread)
+        assert (
+            next(i["status"] for i in detail["timeline"] if i["kind"] == "question") == "answered"
+        )
+
+
+async def test_continue_button_reasons_again_without_a_fake_message(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    assert (await proceed(client, thread))[0].status_code == 400
+    await run(client, thread, "帮我看看")
+    model.enqueue(AIMessage(content="续上一段"))
+    _, events = await proceed(client, thread)
+    assert events[-1]["outcome"]["type"] == "success", events
+    assert len(model.calls) == 2
+    assert "点击了继续" in str(model.calls[-1])
+    assert [item["content"] for item in (await thread_detail(client, thread))["timeline"]] == [
+        "帮我看看",
+        "处理完成",
+        "续上一段",
+    ]
+
+
+async def test_steer_before_sync_question_survives_connection_and_process_restart(settings):
+    model, entered, release = paused_model()
+    model.enqueue(clarify())
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "找人", runId="current"))
+        await entered.wait()
+        try:
+            assert (await steer(client, thread, "只考虑今晚")).status_code == 200
+        finally:
+            release.set()
+        _, events = await running
+        assert events[-1]["outcome"]["type"] == "interrupt"
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        _, done = await run(client, thread, resume=answer(events, "鼓楼"))
+        assert done[-1]["outcome"]["type"] == "success", done
+        assert [m.text for m in model.calls[-1]].count("只考虑今晚") == 1
+        assert [i.get("content") for i in (await thread_detail(client, thread))["timeline"]].count(
+            "只考虑今晚"
+        ) == 1
+
+
+async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):
+    model, entered, release = paused_model(partial="已找到三条")
+    model.enqueue(AIMessage(content="其中一条合适"))
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "看一下", runId="current"))
+        await entered.wait()
+        await asyncio.sleep(0.08)
+        assert (await stop(client, thread)).status_code == 200
+        _, events = await running
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        assert (
+            "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT")
+            == "已找到三条"
+        )
+        assert [i["content"] for i in (await thread_detail(client, thread))["timeline"]] == [
+            "看一下",
+            "已找到三条",
+        ]
+        _, done = await proceed(client, thread)
+        assert done[-1]["outcome"]["type"] == "success", done
+        assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
+
+
+async def test_stop_sync_question_closes_only_its_own_run(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(clarify())
+    _, events = await run(client, thread, "撤回申请", runId="current")
+    key = events[-1]["outcome"]["interrupts"][0]["metadata"]["questionId"]
+    assert (
+        await client.post(uri(thread, "cancel", "no"), headers=auth_headers())
+    ).status_code == 404
+    assert (await proceed(client, thread))[0].status_code == 409
+    assert (await stop(client, thread)).status_code == 200
+    assert len(model.calls) == 1
+    detail = await thread_detail(client, thread)
+    assert not detail["pendingInterrupts"]
+    (card,) = [m for m in detail["timeline"] if m["kind"] == "question"]
+    assert card["question"]["questionId"] == key and card["status"] == "cancelled"
+    assert (await run(client, thread, resume=answer(events, "选第一条")))[0].status_code == 400
+    _, done = await proceed(client, thread)
+    assert done[-1]["outcome"]["type"] == "success", done
+    assert not stub.calls and len(model.calls) == 2
+    assert any(isinstance(m, ToolMessage) and m.status == "error" for m in model.calls[-1])
+
+
+@pytest.mark.parametrize("pause_write", [True, False])
+async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(settings, pause_write):
+    from scripted import task_fields
+
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    class Waiting(BusinessStub):
+        async def respond(self, request):
+            result = await super().respond(request)
+            if (request.method == "POST") == pause_write:
+                entered.set()
+                await release.wait()
+            return result
+
+    model, stub = ScriptedModel(), Waiting()
+    model.enqueue(tool_call("save_task_draft", {"fields": task_fields()}, "save"))
+    if not pause_write:
+        model.enqueue(tool_call("get_task_detail", {"task_id": 69}, "read"))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "先保存再查查", runId="current"))
+        await entered.wait()
+        try:
+            assert (await stop(client, thread)).status_code == 200
+        finally:
+            release.set()
+        _, events = await running
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        assert len(model.calls) == (1 if pause_write else 2)
+        assert (await thread_detail(client, thread))["activeDraftId"] == 100
+        _, done = await proceed(client, thread)
+        assert done[-1]["outcome"]["type"] == "success", done
+        assert len(stub.drafts) == 1
+        assert sum(method == "POST" for method, *_ in stub.calls) == 1
+        prior = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+        assert any(m.tool_call_id == "save" and "100" in m.text for m in prior)
+        assert [m.tool_call_id for m in prior] == (["save"] if pause_write else ["save", "read"])

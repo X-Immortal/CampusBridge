@@ -6,7 +6,15 @@ from uuid import uuid4
 from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
 from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
-from pydantic import JsonValue, StringConstraints, TypeAdapter, ValidationError, model_validator
+from pydantic import (
+    Field,
+    JsonValue,
+    StrictBool,
+    StringConstraints,
+    TypeAdapter,
+    ValidationError,
+    model_validator,
+)
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
@@ -15,6 +23,7 @@ from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, In
 from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
+    ApiInput,
     ApiModel,
     Identifier,
     JsonObject,
@@ -37,6 +46,25 @@ USER_TEXT = TypeAdapter(
 class ForwardedProps(ApiModel):
     user_action: UserAction | QuestionAnswer | None = None
     references: ViewedRecords | None = None
+    continuing: StrictBool = Field(default=False, alias="continue")
+
+    @property
+    def selection(self) -> ViewedRecords | None:
+        if isinstance(self.user_action, UserAction):
+            return ViewedRecords.model_validate(self.user_action.context.model_dump())
+        return self.references
+
+
+class SteerInput(ApiInput):
+    messages: list[UserMessage] = Field(default_factory=list, max_length=1)
+    forwarded_props: ForwardedProps | None = None
+
+    @model_validator(mode="after")
+    def check_message(self) -> Self:
+        props = self.forwarded_props
+        if bool(self.messages) == bool(props and props.user_action) or (props and props.continuing):
+            raise ValueError("追加内容须为一条消息或界面答复")
+        return self
 
 
 class StreamInput(RunAgentInput):
@@ -54,9 +82,14 @@ class StreamInput(RunAgentInput):
 
     @model_validator(mode="after")
     def check_trigger(self) -> Self:
-        sources = (bool(self.resume), self.user_message is not None, self.user_action is not None)
+        sources = (
+            bool(self.resume),
+            self.user_message is not None,
+            self.user_action is not None,
+            bool(self.forwarded_props and self.forwarded_props.continuing),
+        )
         if sum(sources) != 1:
-            raise ValueError("每次请求须提供消息、界面操作或中断恢复中的一种")
+            raise ValueError("每次请求须提供消息、界面操作、继续或中断恢复中的一种")
         return self
 
 
@@ -168,7 +201,8 @@ def prepare_questions(
     refs = context.refs
     if last and (saved := last.response_metadata.get("references")):
         refs = TurnReferences.model_validate(saved).resume(refs.viewed)
-    return replies, replace(context, refs=refs, user_text=text or None)
+    context.run.refs = refs
+    return replies, replace(context, user_text=text or None)
 
 
 async def prepare_approval(
@@ -203,11 +237,12 @@ async def prepare_input(
 ) -> PreparedRun:
     action = body.user_action
     props = body.forwarded_props
-    selected = props.references if props else None
-    if isinstance(action, UserAction):
-        selected = ViewedRecords.model_validate(action.context.model_dump())
-    context = replace(context, refs=thread_references(snapshot, selected))
+    context.run.refs = thread_references(snapshot, props.selection if props else None)
+    context.run.continuing = bool(props and props.continuing)
     context.run.questions = unanswered_questions(snapshot.values.get("messages", []))
+    for message in context.run.inbox:
+        if question_id := message.response_metadata.get("questionId"):
+            context.run.questions.pop(question_id, None)
     pending = {item.id: item for item in snapshot.interrupts}
     resume = body.resume
     latest = None
@@ -229,6 +264,9 @@ async def prepare_input(
             )
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
+    elif context.run.continuing:
+        if not snapshot.values.get("messages"):
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
     else:
         latest, metadata = user_input(body.user_message, props, context)
         if not action and isinstance(latest.content, str):

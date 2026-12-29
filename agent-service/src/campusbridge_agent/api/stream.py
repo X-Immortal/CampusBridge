@@ -2,19 +2,28 @@ import asyncio
 import logging
 from collections.abc import AsyncGenerator
 from contextlib import aclosing, suppress
+from datetime import UTC, datetime
 
-from ag_ui.core import RunErrorEvent, RunFinishedEvent, RunFinishedSuccessOutcome, RunStartedEvent
+from ag_ui.core import (
+    RunErrorEvent,
+    RunFinishedEvent,
+    RunFinishedSuccessOutcome,
+    RunStartedEvent,
+    TextMessageContentEvent,
+)
 from ag_ui.encoder import EventEncoder
 from anyio import create_memory_object_stream
 from anyio.abc import ObjectSendStream
 from fastapi.responses import StreamingResponse
+from langchain_core.messages import AIMessage
 from langsmith import tracing_context
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import Receive, Scope, Send
 
-from campusbridge_agent.api.dependencies import AppServices
+from campusbridge_agent.api.dependencies import ActiveRun, AppServices
 from campusbridge_agent.api.inputs import PreparedRun
 from campusbridge_agent.errors import AgentErrorCode
+from campusbridge_agent.harness.control import finish_stopped_turn
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 logger = logging.getLogger(__name__)
@@ -33,14 +42,27 @@ async def produce_events(
         metadata=run.metadata,
     )
     message = context.user_text
+    message_id = None
+    tokens: list[str] = []
 
     try:
         with tracing_context(enabled=False):
             async for event in agent.events(input, run.snapshot):
+                if context.run.stopping:
+                    continue
+                if isinstance(event, RunFinishedEvent):
+                    async with context.run.input_lock:
+                        context.run.accepting = False
+                if isinstance(event, TextMessageContentEvent):
+                    if event.message_id != message_id:
+                        message_id = event.message_id
+                        tokens.clear()
+                    tokens.append(event.delta)
                 await outgoing.send(encoder.encode(event))
                 if message and isinstance(event, RunFinishedEvent):
                     services.memories.schedule(context, message)
     except asyncio.CancelledError:
+        context.run.stopping = True
         raise
     except Exception as exc:
         logger.warning(
@@ -56,9 +78,24 @@ async def produce_events(
                 )
             )
         )
-    else:
+    finally:
+        if context.run.stopping:
+            async with context.run.input_lock:
+                context.run.accepting = False
+                partial = (
+                    AIMessage(
+                        content="".join(tokens),
+                        id=message_id,
+                        response_metadata={"createdAt": datetime.now(UTC).isoformat()},
+                    )
+                    if tokens
+                    else None
+                )
+                agent.final_state = await finish_stopped_turn(
+                    services.graph, input.thread_id, partial
+                )
         if agent.final_state is not None:
-            preview = message[:160] if message is not None else None
+            preview = context.run.preview or (message[:160] if message is not None else None)
             try:
                 await services.threads.touch(
                     context, preview, agent.final_state.values.get("active_draft_id")
@@ -94,19 +131,21 @@ async def stream_events(
     task = asyncio.create_task(produce_events(services, run, encoder, outgoing))
     # Cancellation can happen before the producer starts.
     task.add_done_callback(lambda _: outgoing.close())
-    services.runs[key] = task
+    services.runs[key] = ActiveRun(run.context, task)
     try:
         async with incoming:
             async for event in incoming:
                 yield event
-        if task.cancelled():
+        if task.cancelled() or run.context.run.stopping:
             yield encoder.encode(
                 RunErrorEvent(code=AgentErrorCode.RUN_CANCELLED, message="已取消本次会话执行")
             )
     finally:
         services.runs.pop(key, None)
         if not task.done():
-            task.cancel()
+            run.context.run.stopping = True
+            if not run.context.run.write_started:
+                task.cancel()
         with suppress(asyncio.CancelledError):
             await task
 

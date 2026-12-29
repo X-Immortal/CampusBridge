@@ -106,6 +106,7 @@ async def ask_user(
                 "type": InterruptReason.ASK_USER.value,
                 "question": data,
                 "runId": runtime.context.run_id,
+                "tool_call_id": runtime.tool_call_id,
             }
         )
         metadata.update(userReply=response is not None, questionId=card.question_id)
