@@ -1,4 +1,5 @@
 import asyncio
+import json
 from unittest.mock import AsyncMock, Mock
 
 import pytest
@@ -230,6 +231,88 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         _, done = await proceed(client, thread)
         assert done[-1]["outcome"]["type"] == "success", done
         assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
+
+
+async def disconnect_stream(app, thread, disconnected, *, after_text=False, delivered=None):
+    """Send an ASGI disconnect while the model or business request is pending."""
+    body = json.dumps({"threadId": thread, "runId": "current", **text_input("看一下")}).encode()
+    headers = {"content-type": "application/json", **auth_headers()}
+    scope = {
+        "type": "http",
+        "asgi": {"version": "3.0", "spec_version": "2.3"},
+        "method": "POST",
+        "path": f"{PREFIX}/threads/{thread}/runs/stream",
+        "query_string": b"",
+        "headers": [(k.lower().encode(), v.encode()) for k, v in headers.items()],
+    }
+    received = False
+
+    async def receive():
+        nonlocal received
+        if not received:
+            received = True
+            return {"type": "http.request", "body": body}
+        await disconnected.wait()
+        if delivered:
+            delivered.set()
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        if after_text and b"TEXT_MESSAGE_CONTENT" in message.get("body", b""):
+            disconnected.set()
+
+    await app(scope, receive, send)
+
+
+async def test_client_disconnect_keeps_text_already_sent(settings):
+    model, _, _ = paused_model(partial="已找到三条")
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        await disconnect_stream(app, thread, asyncio.Event(), after_text=True)
+        assert not app.state.services.runs and not app.state.services.active_threads
+        assert [i["content"] for i in (await thread_detail(client, thread))["timeline"]] == [
+            "看一下",
+            "已找到三条",
+        ]
+        _, events = await proceed(client, thread)
+        assert events[-1]["outcome"]["type"] == "success", events
+        assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
+
+
+async def test_client_disconnect_waits_for_submitted_draft_write(settings):
+    from scripted import task_fields
+
+    sent, release = asyncio.Event(), asyncio.Event()
+
+    class Waiting(BusinessStub):
+        async def respond(self, request):
+            result = await super().respond(request)
+            if request.method == "POST":
+                sent.set()
+                await release.wait()
+            return result
+
+    model, stub = ScriptedModel(), Waiting()
+    args = {"fields": task_fields()}
+    model.enqueue(tool_call("save_task_draft", args, "save"))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        delivered = asyncio.Event()
+        running = asyncio.create_task(disconnect_stream(app, thread, sent, delivered=delivered))
+        try:
+            await delivered.wait()
+            conflict, _ = await proceed(client, thread)
+            assert conflict.status_code == 409 and conflict.json()["code"] == "RUN_ALREADY_ACTIVE"
+        finally:
+            release.set()
+        await running
+        assert (await thread_detail(client, thread))["activeDraftId"] == 100
+        model.enqueue(tool_call("save_task_draft", args, "retry"))
+        _, events = await proceed(client, thread)
+        assert events[-1]["outcome"]["type"] == "success", events
+        assert sum(method == "POST" for method, *_ in stub.calls) == 1
 
 
 async def test_stop_sync_question_closes_only_its_own_run(agent):

@@ -12,7 +12,7 @@ from ag_ui.core import (
     TextMessageContentEvent,
 )
 from ag_ui.encoder import EventEncoder
-from anyio import create_memory_object_stream
+from anyio import CancelScope, create_memory_object_stream
 from anyio.abc import ObjectSendStream
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage
@@ -142,11 +142,14 @@ async def stream_events(
             )
     finally:
         services.runs.pop(key, None)
-        if not task.done():
-            run.context.run.stopping = True
-            if not run.context.run.write_started:
+        state = run.context.run
+        if not task.done() and not state.stopping:
+            state.stopping = True
+            if not state.write_started:
                 task.cancel()
-        with suppress(asyncio.CancelledError):
+        # Starlette cancels the SSE reader on disconnect. A second cancellation
+        # here would interrupt the producer's write or its final checkpoint.
+        with CancelScope(shield=True), suppress(asyncio.CancelledError):
             await task
 
 
