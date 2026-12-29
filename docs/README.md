@@ -24,7 +24,7 @@
 | [上下文工程设计](agent/design/context-engineering.md) | 模型输入、工具结果清理、主模型滚动摘要与 Mem0 长期记忆 |
 | [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |
 | [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | ArkUI 与 MVVM、业务 SDK、AG-UI 传输、AGenUI 数据同步与恢复 |
-| [2.0 待决与后续演进事项](agent/open-questions.md) | 课程要求、编辑数据回传验证和后续扩展条件 |
+| [2.0 待决与后续演进事项](agent/open-questions.md) | 消息中的业务引用、课程要求、编辑数据回传验证和后续扩展条件 |
 
 ## 其他资料
 
@@ -32,9 +32,9 @@
 | --- | --- |
 | [1.0 架构图册](core/architecture-diagrams.md) | 核心数据总 ER 图、治理与事件订阅、登录会话、私聊与文件生命周期 |
 | [reviews/](reviews/README.md) | 工程评审、实现差距及验证记录，按任务查阅 |
-| [coursework/](coursework/README.md) | 2.0 设计、M1～M4 阶段交付、协作与答辩材料 |
+| [coursework/](coursework/README.md) | 2.0 早期设计、M1～M4 阶段交付、协作与答辩材料 |
 | [archive/](archive/README.md) | 原 P0～P4 课程材料及完整性清单，只供历史追溯 |
 | [openapi.yaml](openapi.yaml) | 由 Controller/DTO 导出的实际接口契约 |
 | [数据库迁移脚本](../core-service/src/main/resources/db/migration/) | Flyway 维护的完整数据库结构与增量迁移 |
 
-课程材料和历史归档不作为 1.0 开发规格。工程评审用于记录实现与规格的差距，不代替核心文档。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。
+1.0 开发以 `core/` 为准，2.0 助手服务开发以 `agent/` 为准。课程材料和历史归档供追溯。工程评审用于记录实现与规格的差距。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。

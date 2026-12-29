@@ -48,15 +48,17 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录与待处理消息、账号设置、写入执行记录 | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
-| 消息、工具结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
+| 会话目录与待处理消息、账号设置 | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
+| 消息、工具调用与结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。提取过程中的原始消息历史只在本次操作期间保留 |
 
-[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)在空库中一次创建三张应用表。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库的会话、执行记录和记忆不会自动迁入。
+[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)用于空库建表。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
 
 ## 3. 验证与生成文件
 
 从仓库根目录运行测试。脚本通过 Docker 创建临时 PostgreSQL，统一运行单元测试和集成测试。校园业务场景使用脚本模型，双服务联调另行启动 Java、MySQL 和 Redis。测试结束后脚本会清理临时容器和数据。
+
+脚本模型用于验证指定调用的参数、授权和回执。评估模型能否自行选择目标、切换任务和处理不确定结果时，按[核心能力验收条件](srs.md#48-核心能力验收条件)给出用户请求和业务数据，检查实际办理结果及回复。
 
 ```bash
 bash agent-service/test-postgres.sh

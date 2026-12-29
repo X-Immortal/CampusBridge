@@ -8,31 +8,31 @@
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `POST /threads` | 创建会话。可传 `title`、`taskId`、`termsVersion`、`proofId`、`draftId`、`draftVersion`。响应的 `data.threadId` 用于后续请求 |
+| `POST /threads` | 创建会话，可传 `title`。响应的 `data.threadId` 用于后续请求 |
 | `GET /threads?page=1&size=20` | 按最近更新时间倒序返回 `items`、`page`、`size`、`hasMore`。每页最多 100 条 |
 | `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
 
-时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 保存文字，`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具的决定。
+时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 保存文字及所附业务引用，`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
-客户端从详情的 `canvases` 恢复编辑区，从 `pendingInterrupts` 恢复等待中的全部同步提问和工具确认。`pendingInterrupt` 和 `pendingApproval` 分别提供首个待答中断和首个待确认调用。`activeDraftId`、`activeDraftVersion` 和 `activeTaskContext` 提供当前业务引用。
+会话详情的 `canvases` 提供编辑区快照，`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
 
 ## 2. 开始、追加、停止与继续
 
 `POST /threads/{threadId}/runs/stream` 接收 JSON，客户端用 `Accept: text/event-stream` 读取 AG-UI 1.0 事件。正文的 `threadId` 与路径一致。每次新执行使用新的 `runId`，由 1 至 80 个英文字母、数字、下划线或短横线组成。客户端只发送新增内容。
 
-从任务详情发言时，可附上所见对象与版本。助手按需查询详情。
+从任务详情发言时，可在 `forwardedProps.references` 附上所见记录及版本。引用属于这条消息，帮助模型理解指代。下面以引用一条任务为例。
 
 ```json
 {
   "threadId": "th_demo",
-  "runId": "run_compare",
-  "messages": [{"id": "msg_1", "role": "user", "content": "看看这两份申请各自有什么优势"}],
+  "runId": "run_deadline",
+  "messages": [{"id": "msg_1", "role": "user", "content": "这条任务几点前要送到？"}],
   "forwardedProps": {"references": {"taskId": 69, "termsVersion": 3}}
 }
 ```
 
-每次请求在新增用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。`references` 还可带草稿、凭证、申请或解除申请引用，字段见 `ViewedRecords`。任务版本与凭证随 `taskId` 发送，草稿版本随 `draftId` 发送。
+每次请求在新增用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。业务引用也可指向草稿、凭证、接单申请或解除申请。单条记录的字段见 `ViewedRecords`，多条记录的表达方式见[待决事项](open-questions.md#13-消息中的业务引用)。
 
 | 操作 | 请求和响应 |
 | --- | --- |
@@ -41,18 +41,20 @@
 | 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和最新编辑内容重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
 
-当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，先读会话详情核对已输出的内容与业务结果，再决定是否继续。网络重试沿用原请求的 `runId`。同一请求中再次调用相同工具并提交相同参数时，助手复用已有的写入结果。确认已完成的调用再次收到相同授权时，`RUN_FINISHED.result` 可直接返回原业务结果。
+当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，可从会话详情查看已有回复、办理结果和待答中断，再决定是否继续。
 
 ## 3. 读取事件
 
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
-| `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新当前业务引用与待确认摘要。历史记录通过会话详情分页加载 |
+| `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新运行状态及待确认摘要。历史记录通过会话详情分页加载 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染文字 |
-| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，办理结果取自实际回执 |
+| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执 |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
 | `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
+
+`RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
 ## 4. 提问与审批
 
@@ -81,7 +83,7 @@
 }
 ```
 
-**工具确认**使用 `reason: tool_approval`。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。每次只答复一个调用，`decisions` 中仅传一个 `approve` 或 `reject`。工具授权以该面板上的 `approvalId` 和中断标识为准。
+**工具确认**按账号设置和操作类型触发，使用 `reason: tool_approval`。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。每次只答复一个调用，`decisions` 中仅传一个 `approve` 或 `reject`。工具授权以该面板上的 `approvalId` 和中断标识为准。
 
 ```json
 {
@@ -96,7 +98,7 @@
 }
 ```
 
-已确认的调用遇到认证拒绝或连接失败时，以 `AUTHENTICATION_REQUIRED` 或 `CONNECTION_RETRY` 类型中断。刷新令牌或恢复连接后，按当前中断返回的标识提交重试决定。直接办理的调用遇到认证拒绝时，客户端收到 `RUN_ERROR`，刷新登录态后可点击继续。
+服务端只接受对应待确认调用的决定。中断已处理或失效时，从会话详情读取已有结果和仍待答复的中断。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
 
 ## 5. 界面与编辑数据
 
@@ -142,6 +144,5 @@
 | --- | --- |
 | `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口 |
 | `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
-| `APPROVAL_STALE` | 原对象或审批依据已变化，重新获取内容后再决定 |
+| `APPROVAL_STALE` | 确认请求已失效，从会话详情读取仍待确认的调用 |
 | `BUSINESS_CONFLICT` | 核对问题答复状态、当前执行或编辑区的最新修订号 |
-| `WRITE_ALREADY_ATTEMPTED` | 写入结果不明，先查询 1.0 对应业务记录 |
