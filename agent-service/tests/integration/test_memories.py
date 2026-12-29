@@ -202,13 +202,16 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     stub.balance = 0
     stub.routes["GET", "/users/101/profile"] = {"userId": 101, "verified": True}
     stub.routes["GET", "/verifications"] = {"status": "VERIFIED"}
-    stub.save(99, task_fields())
+    fields = task_fields()
+    stub.save(99, fields)
     stub.routes[("POST", "/task-drafts/99/publish")] = httpx2.Response(
         409, json={"code": "INSUFFICIENT_POINTS", "message": "积分不足"}
     )
     model.enqueue(
         tool_call("get_my_account_overview", {}, "balance"),
-        tool_call("publish_task", {"draft_id": 99}, "publish"),
+        tool_call(
+            "publish_task", {"draft_id": 99, "draft_version": 1, "fields": fields}, "publish"
+        ),
     )
 
     business_route.side_effect = stub.respond

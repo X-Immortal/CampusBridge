@@ -9,11 +9,9 @@ from pydantic import Field, JsonValue
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
-    TaskContextView,
-    public_task,
 )
 from campusbridge_agent.memory.threads import ThreadView
-from campusbridge_agent.schemas import ApiModel
+from campusbridge_agent.schemas import ApiModel, JsonObject, ViewedRecords
 from campusbridge_agent.ui.canvas import CanvasDetail
 from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
 from campusbridge_agent.ui.operations import Operation, Operations
@@ -37,6 +35,7 @@ class QuestionItem(TimelineItem):
 
 
 class MessageItem(TimelineItem):
+    references: ViewedRecords | None = Field(default=None, exclude_if=lambda value: value is None)
     question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     kind: Literal["message"]
     role: Literal["user", "assistant"]
@@ -56,26 +55,43 @@ class SurfaceItem(TimelineItem):
     operations: list[Operation]
 
 
+class ToolCallItem(TimelineItem):
+    kind: Literal["tool_call"]
+    tool_call_id: str
+    name: str
+    arguments: JsonObject
+
+
+class ToolResultItem(TimelineItem):
+    kind: Literal["tool_result"]
+    tool_call_id: str
+    status: Literal["success", "error"]
+    content: str
+
+
 class DecisionItem(TimelineItem):
     kind: Literal["decision"]
+    tool_call_id: str
     approval: ApprovalDetail
     decision: ApprovalDecision
 
 
+type HistoryItem = (
+    MessageItem
+    | FormReply
+    | DecisionItem
+    | QuestionItem
+    | SurfaceItem
+    | ToolCallItem
+    | ToolResultItem
+)
+
+
 class ThreadDetail(ThreadView):
-    timeline: list[
-        Annotated[
-            MessageItem | FormReply | DecisionItem | QuestionItem | SurfaceItem,
-            Field(discriminator="kind"),
-        ]
-    ]
+    timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
     canvases: list[CanvasDetail]
     has_more: bool
     next_before: str | None
-    active_draft_version: int | None
-    active_task_context: TaskContextView | None
-    pending_approval: ApprovalDetail | None
-    pending_interrupt: PendingInterrupt | None
     pending_interrupts: list[PendingInterrupt]
 
 
@@ -87,6 +103,7 @@ def conversation_item(
             item_id=f"decision:{message.id}",
             kind="decision",
             created_at=created_at,
+            tool_call_id=message.tool_call_id,
             approval=ApprovalDetail.model_validate(panel),
             decision=message.response_metadata["decision"],
         )
@@ -118,14 +135,19 @@ def conversation_item(
         role="assistant" if isinstance(message, AIMessage) else "user",
         content=text,
         question_id=metadata.get("questionId"),
+        references=metadata.get("references"),
     )
 
 
 def thread_detail(
-    snapshot: StateSnapshot, thread: ThreadView, before: str | None, limit: int
+    snapshot: StateSnapshot,
+    thread: ThreadView,
+    before: str | None,
+    limit: int,
+    business_tools: frozenset[str],
 ) -> ThreadDetail:
     values = snapshot.values
-    items: list[MessageItem | FormReply | DecisionItem | QuestionItem | SurfaceItem] = []
+    items: list[HistoryItem] = []
     cards: dict[str, QuestionCard] = {}
     replies: dict[str, str | None] = {}
     messages = values.get("messages", [])
@@ -135,6 +157,30 @@ def thread_detail(
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
+        if isinstance(message, AIMessage):
+            for call in message.tool_calls:
+                if call["name"] in business_tools and call["id"]:
+                    items.append(
+                        ToolCallItem(
+                            item_id=f"call:{message.id}:{call['id']}",
+                            kind="tool_call",
+                            created_at=created_at,
+                            tool_call_id=call["id"],
+                            name=call["name"],
+                            arguments=call["args"],
+                        )
+                    )
+        if isinstance(message, ToolMessage) and message.name in business_tools:
+            items.append(
+                ToolResultItem(
+                    item_id=f"result:{message.id}",
+                    kind="tool_result",
+                    created_at=created_at,
+                    tool_call_id=message.tool_call_id,
+                    status=message.status,
+                    content=message.text,
+                )
+            )
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
             if message.artifact:
                 items.append(
@@ -180,13 +226,8 @@ def thread_detail(
     page = items[-limit:]
     more = len(items) > limit
     return ThreadDetail(
-        **thread.model_dump(exclude={"active_draft_id"}),
-        active_draft_id=values.get("active_draft_id"),
-        active_draft_version=values.get("active_draft_version"),
-        active_task_context=public_task(values.get("active_task_context")),
-        pending_approval=screen.approval,
+        **thread.model_dump(),
         pending_interrupts=list(screen.interrupts.values()),
-        pending_interrupt=next(iter(screen.interrupts.values()), None),
         canvases=[
             CanvasDetail.model_validate({"surfaceId": sid, **data})
             for sid, data in values.get("canvases", {}).items()

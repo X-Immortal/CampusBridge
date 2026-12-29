@@ -7,6 +7,6 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 async def load_task(
     business: BusinessApi, context: AgentRuntimeContext, task_id: int
 ) -> TaskDetailView:
-    return await business.read_record(
+    return await business.call(
         context, get_task_detail.asyncio_detailed(client=business.client, task_id=task_id)
     )

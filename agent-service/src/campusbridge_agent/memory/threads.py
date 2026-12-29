@@ -1,5 +1,3 @@
-from collections.abc import AsyncIterator
-from contextlib import asynccontextmanager
 from datetime import datetime
 from uuid import uuid4
 
@@ -17,7 +15,6 @@ from campusbridge_agent.schemas import ApiModel, PageResult
 class ThreadView(ApiModel):
     thread_id: str
     title: str | None
-    active_draft_id: int | None
     pending_inputs: list[HumanMessage] = Field(default_factory=list, exclude=True)
     status: ThreadStatus
     last_message_preview: str | None
@@ -35,24 +32,19 @@ class Threads:
             threads.c.status == ThreadStatus.ACTIVE,
         )
 
-    @asynccontextmanager
-    async def create(
-        self, context: AgentRuntimeContext, title: str | None, draft_id: int | None = None
-    ) -> AsyncIterator[ThreadView]:
-        """Commit the directory entry only after its initial checkpoint is ready."""
+    async def create(self, context: AgentRuntimeContext, title: str | None) -> ThreadView:
         statement = (
             insert(threads)
             .values(
                 thread_id=f"th_{uuid4().hex}",
                 user_id=context.user_id,
                 title=title,
-                active_draft_id=draft_id,
             )
             .returning(threads)
         )
         async with self.engine.begin() as connection:
             row = (await connection.execute(statement)).mappings().one()
-            yield ThreadView.model_validate(row)
+            return ThreadView.model_validate(row)
 
     async def list(
         self, context: AgentRuntimeContext, page: int, size: int
@@ -110,9 +102,7 @@ class Threads:
         async with self.engine.begin() as connection:
             (await connection.execute(statement)).scalar_one()
 
-    async def touch(
-        self, context: AgentRuntimeContext, preview: str | None, active_draft_id: int | None
-    ) -> None:
+    async def touch(self, context: AgentRuntimeContext, preview: str | None) -> None:
         statement = (
             update(threads)
             .where(
@@ -120,7 +110,6 @@ class Threads:
                 threads.c.thread_id == context.thread_id,
             )
             .values(
-                active_draft_id=active_draft_id,
                 updated_at=func.now(),
                 pending_inputs=[m.model_dump(mode="json") for m in context.run.inbox],
             )

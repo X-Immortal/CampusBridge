@@ -115,7 +115,7 @@ async def test_pending_tasks_are_independent_of_unread_notifications(settings):
         count, page = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
         assert count["total"] == page["total"] == 1
         assert page["items"][0]["nextAction"] == "RESPOND"
-        assert page["items"][0]["deliveryDeadline"] == "2026-12-25T20:00:00"
+        assert page["items"][0]["deliveryDeadline"] == "2026-12-25T20:00:00+08:00"
         assert [c[1] for c in stub.calls] == [
             "/users/me/tasks/pending-count",
             "/users/me/tasks/pending",

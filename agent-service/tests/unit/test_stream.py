@@ -10,7 +10,6 @@ def stream_input():
             user_id=1, run=SimpleNamespace(stopping=False, write_started=False)
         ),
         input=SimpleNamespace(thread_id="th_1", run_id="run_1"),
-        replay=None,
     )
 
 

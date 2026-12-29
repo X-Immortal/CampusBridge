@@ -3,16 +3,12 @@ from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
 from langgraph.checkpoint.postgres.aio import AsyncPostgresSaver
-from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from psycopg import AsyncConnection
 from psycopg.rows import DictRow, dict_row
 from psycopg_pool import AsyncConnectionPool
 from sqlalchemy.engine import URL, make_url
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
 
-from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
-    TaskDetailViewMyRole,
-)
 from campusbridge_agent.config import Settings
 
 
@@ -44,9 +40,7 @@ async def open_database(
         ) as pool:
             async with pool.connection() as connection:
                 await connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
-            checkpointer = AsyncPostgresSaver(
-                pool, serde=JsonPlusSerializer(allowed_msgpack_modules=[TaskDetailViewMyRole])
-            )
+            checkpointer = AsyncPostgresSaver(pool)
             await checkpointer.setup()
             yield Database(pool, checkpointer, engine)
     finally:

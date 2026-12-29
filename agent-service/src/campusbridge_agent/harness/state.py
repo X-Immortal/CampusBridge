@@ -1,14 +1,11 @@
 from enum import StrEnum
 from typing import Annotated, NotRequired
 
+from langchain.agents import AgentState
 from langchain_core.runnables import RunnableConfig
 from pydantic import Field
 
-from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
-    TaskDetailViewMyRole,
-)
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
-from campusbridge_agent.tools.state import ActiveTaskContext, ToolState
 from campusbridge_agent.ui.canvas import Canvas, merge_canvases
 
 
@@ -33,32 +30,16 @@ class ApprovalReply(ApiInput):
 class InterruptReason(StrEnum):
     ASK_USER = "ask_user"
     TOOL_APPROVAL = "tool_approval"
-    AUTHENTICATION_REQUIRED = "AUTHENTICATION_REQUIRED"
-    CONNECTION_RETRY = "CONNECTION_RETRY"
 
 
-class CampusBridgeAgentState(ToolState):
+class CampusBridgeAgentState(AgentState):
     canvases: NotRequired[Annotated[dict[str, Canvas], merge_canvases]]
 
 
-class TaskContextView(ApiModel):
-    task_id: int
-    terms_version: int | None = None
-    proof_id: int | None = None
-    role_in_task: TaskDetailViewMyRole | None = None
-
-
-def public_task(task: ActiveTaskContext | None) -> TaskContextView | None:
-    return TaskContextView.model_validate(task) if task else None
-
-
-class ApprovalView(ApiModel):
+class ApprovalDetail(ApiModel):
     approval_id: str
-    action_name: str
-    risk_summary: str
-
-
-class ApprovalDetail(ApprovalView):
     tool_call_id: str
+    action_name: str
     action_title: str
-    summary: JsonObject = Field(validation_alias="locked_params")
+    summary: JsonObject
+    risk_summary: str

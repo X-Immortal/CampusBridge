@@ -1671,11 +1671,23 @@
     "BusinessDraftFields": {
       "additionalProperties": false,
       "properties": {
-        "category": {
-          "$ref": "#/$defs/CreateTaskRequestCategory"
-        },
         "matchingMode": {
           "$ref": "#/$defs/CreateTaskRequestMatchingMode"
+        },
+        "deliveryLocation": {
+          "type": "string"
+        },
+        "rewardAmount": {
+          "type": "integer"
+        },
+        "rewardDescription": {
+          "type": "string"
+        },
+        "routeHint": {
+          "type": "string"
+        },
+        "category": {
+          "$ref": "#/$defs/CreateTaskRequestCategory"
         },
         "title": {
           "type": "string"
@@ -1689,9 +1701,6 @@
         "location": {
           "type": "string"
         },
-        "deliveryLocation": {
-          "type": "string"
-        },
         "deadline": {
           "format": "date-time",
           "type": "string"
@@ -1702,12 +1711,6 @@
         },
         "rewardType": {
           "$ref": "#/$defs/CreateTaskRequestRewardType"
-        },
-        "rewardAmount": {
-          "type": "integer"
-        },
-        "rewardDescription": {
-          "type": "string"
         },
         "completionStandard": {
           "type": "string"
@@ -2150,6 +2153,9 @@
           "type": "integer"
         },
         "deliveryDeadline": {
+          "type": "string"
+        },
+        "description": {
           "type": "string"
         },
         "submittedAt": {

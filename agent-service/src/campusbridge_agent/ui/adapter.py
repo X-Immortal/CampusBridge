@@ -29,7 +29,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.state import CampusBridgeAgentState, graph_config, public_task
+from campusbridge_agent.harness.state import CampusBridgeAgentState, graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts
@@ -71,10 +71,7 @@ class CampusUiAgent(LangGraphAgent):
         # New messages and Steer share RunControl's input order. Only resume
         # commands re-enter a suspended tool. Continue starts a fresh model step.
         if not isinstance(options["input"], Command):
-            initial: CampusBridgeAgentState = {"messages": []}
-            if self.context.run_id and not self.context.run.continuing:
-                initial["request_id"] = self.context.run_id
-            options["input"] = initial
+            options["input"] = CampusBridgeAgentState(messages=[])
         return options
 
     async def _handle_single_event(
@@ -117,7 +114,7 @@ class CampusUiAgent(LangGraphAgent):
         history_size = len(values.get("messages", []))
         reported: set[str] = set()
         screen = Interrupts.from_checkpoint(snapshot)
-        previous = public_state(values, screen)
+        previous = public_state(screen)
         config = graph_config(input.thread_id)
 
         previews: dict[str, InlinePreview] = {}
@@ -176,7 +173,7 @@ class CampusUiAgent(LangGraphAgent):
                         self.final_state = await self.graph.aget_state(config)
                     values = self.final_state.values
                     screen = Interrupts.from_checkpoint(self.final_state)
-                    # Preflight failures produce ToolMessages without on_tool_end.
+                    # Rejections and middleware errors can complete without on_tool_end.
                     for message in values.get("messages", [])[history_size:]:
                         if (
                             isinstance(message, ToolMessage)
@@ -188,9 +185,12 @@ class CampusUiAgent(LangGraphAgent):
                                 content=message.text,
                                 role="tool",
                             )
-                else:
-                    values.update(event.snapshot)
-                public = public_state(values, screen)
+                    if self.context.run.authentication_required:
+                        yield RunErrorEvent(
+                            code=AgentErrorCode.AUTHENTICATION_REQUIRED, message="请刷新访问令牌"
+                        )
+                        continue
+                public = public_state(screen)
                 changes = [
                     {"op": "replace", "path": f"/{key}", "value": value}
                     for key, value in public.items()
@@ -217,14 +217,7 @@ class CampusUiAgent(LangGraphAgent):
             yield event
 
 
-def public_state(values: dict[str, Any], screen: Interrupts) -> JsonObject:
-    pending = screen.approval
-    active = public_task(values.get("active_task_context"))
+def public_state(screen: Interrupts) -> JsonObject:
     return {
-        "activeDraftId": values.get("active_draft_id"),
-        "activeDraftVersion": values.get("active_draft_version"),
-        "activeTaskContext": active.model_dump(by_alias=True, exclude_unset=True)
-        if active
-        else None,
-        "pendingApproval": pending.model_dump(by_alias=True) if pending else None,
+        "pendingInterrupts": [info.model_dump(by_alias=True) for info in screen.interrupts.values()]
     }

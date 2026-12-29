@@ -15,6 +15,9 @@ async def fill_history(app, thread):
             AIMessage(content=f"reply-{i}"),
         )
     ]
+    early[0].response_metadata.update(
+        createdAt="2026-04-27T10:00:00+08:00", references={"draftId": 42, "draftVersion": 3}
+    )
     await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
     return early
 
@@ -35,8 +38,9 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     assert events[-1]["outcome"]["type"] == "success", events[-1]
     assert "东校区取件草稿" not in str(events)
     assert "history-0 " not in str(events)
-    assert any("history-0 " in m.text for call in model.calls for m in call)
-    turns = [call for call in model.calls if any(m.text == "帮我看看" for m in call)]
+    summary_input = next(m.text for call in model.calls for m in call if "history-0 " in m.text)
+    assert "2026-04-27T10:00:00+08:00" in summary_input and "draftVersion" in summary_input
+    turns = [call for call in model.calls if any(m.text.endswith("帮我看看") for m in call)]
     assert {m.tool_call_id for m in turns[-1] if isinstance(m, ToolMessage)} == {
         "notices",
         "drafts",

@@ -27,6 +27,8 @@ def test_openapi_describes_agent_responses_and_stream():
         "surface",
         "decision",
         "question",
+        "tool_call",
+        "tool_result",
     }
 
 

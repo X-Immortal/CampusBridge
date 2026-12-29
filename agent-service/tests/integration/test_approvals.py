@@ -1,0 +1,307 @@
+import json
+
+import httpx2
+import pytest
+from langchain_core.messages import AIMessage
+from scripted import (
+    PREFIX,
+    BusinessStub,
+    ScriptedModel,
+    app_with_model,
+    approval,
+    create_thread,
+    http_client,
+    run,
+    task_fields,
+    thread_detail,
+    tool_call,
+)
+from support import auth_headers
+
+
+async def test_publish_after_restart_uses_displayed_content_with_fresh_credentials(settings):
+    model, stub = ScriptedModel(), BusinessStub()
+    fields = {**task_fields(), "routeHint": "取件口令三七"}
+    stub.save(100, fields)
+    model.enqueue(
+        tool_call(
+            "publish_task",
+            {"draft_id": 100, "draft_version": 1, "fields": {**fields, "rewardAmount": 15}},
+            "post",
+        )
+    )
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, start = await run(client, thread, "报酬加五元并发布")
+        panel = start[-1]["outcome"]["interrupts"][0]["metadata"]
+        assert panel["summary"]["draftId"] == 100 and panel["summary"]["draftVersion"] == 1
+        assert panel["summary"]["routeHint"] == fields["routeHint"]
+        assert "冻结 15 积分" in panel["riskSummary"]
+        assert not stub.calls
+
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        history = await thread_detail(client, thread)
+        assert history["pendingInterrupts"][0]["approval"]["summary"] == panel["summary"]
+        consent = approval(start)
+        denied, _ = await run(client, thread, resume=consent, headers=auth_headers(102))
+        assert denied.status_code == 404 and not stub.calls
+        other = await create_thread(client)
+        assert (await run(client, other, resume=consent))[0].status_code == 409
+        headers = auth_headers(sid="refreshed")
+        _, end = await run(client, thread, resume=consent, headers=headers)
+        assert end[-1]["outcome"]["type"] == "success", end
+        assert (await run(client, thread, resume=consent))[0].status_code == 409
+        ((method, path, sent, bearer),) = stub.calls
+        assert (method, path) == ("POST", "/task-drafts/100/publish")
+        assert bearer == headers["Authorization"]
+        assert sent["rewardAmount"] == 15 and sent["routeHint"] == fields["routeHint"]
+        assert fields["routeHint"] not in sent["description"]
+        history = await thread_detail(client, thread)
+        assert not history["pendingInterrupts"]
+        call, decision, receipt = [
+            item for item in history["timeline"] if item.get("toolCallId") == "post"
+        ]
+        assert call["arguments"]["draft_id"] == 100
+        assert decision["approval"]["approvalId"] == panel["approvalId"]
+        assert decision["decision"] == "approve"
+        assert receipt["status"] == "success" and json.loads(receipt["content"])["id"] == 69
+
+
+async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    first = {"task_id": 69, "application_id": 7, "terms_version": 3}
+    second = {**first, "application_id": 8}
+    stub.routes["POST", "/tasks/69/applications/8/accept"] = {
+        "id": 8,
+        "taskId": 69,
+        "status": "ACCEPTED",
+    }
+    model.enqueue(tool_call("select_task_applicant", first, "first"))
+    _, asked = await run(
+        client, thread, "选甲", forwardedProps={"references": {"taskId": 69, "applicationId": 7}}
+    )
+    _, declined = await run(client, thread, resume=approval(asked, "reject"))
+    assert not stub.calls
+    assert any(e["type"] == "TOOL_CALL_RESULT" and "REJECTED" in e["content"] for e in declined)
+    model.enqueue(tool_call("select_task_applicant", second, "second"))
+    _, new = await run(
+        client, thread, "改选乙", forwardedProps={"references": {"taskId": 69, "applicationId": 7}}
+    )
+    pending = new[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert pending["summary"] == {"taskId": 69, "applicationId": 8, "termsVersion": 3}
+    assert (await run(client, thread, resume=approval(asked)))[0].status_code == 409
+    assert not stub.calls
+    _, final = await run(client, thread, resume=approval(new))
+    assert final[-1]["outcome"]["type"] == "success"
+    assert [c[:3] for c in stub.calls] == [
+        ("POST", "/tasks/69/applications/8/accept", {"termsVersion": 3})
+    ]
+    history = (await thread_detail(client, thread))["timeline"]
+    assert [(m["toolCallId"], m["decision"]) for m in history if m["kind"] == "decision"] == [
+        ("first", "reject"),
+        ("second", "approve"),
+    ]
+
+
+async def test_edit_task_forwards_full_content_without_loading_task(agent):
+    client, model, stub = agent
+    fields = {**task_fields(), "location": "北门", "routeHint": "交接处蓝色箱子"}
+    thread = await create_thread(client)
+    model.enqueue(tool_call("edit_task", {"task_id": 69, "terms_version": 3, "fields": fields}))
+    _, events = await run(client, thread, "取件位置改成北门")
+    assert not stub.calls
+    _, done = await run(client, thread, resume=approval(events))
+    assert done[-1]["outcome"]["type"] == "success"
+    ((method, path, sent, _),) = stub.calls
+    assert (method, path) == ("PUT", "/tasks/69")
+    assert sent["termsVersion"] == 3
+    assert sent["routeHint"] == fields["routeHint"]
+    assert sent["location"] == "北门" and set(sent) == set(fields) | {"termsVersion"}
+
+
+async def test_proof_replacement_is_decided_by_business_api(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["POST", "/tasks/69/completion/confirm"] = httpx2.Response(
+        409, json={"code": "RESOURCE_CONFLICT", "message": "已有新的凭证"}
+    )
+    model.enqueue(
+        tool_call("handle_completion_proof", {"task_id": 69, "proof_id": 41, "action": "confirm"})
+    )
+    _, panel = await run(
+        client,
+        thread,
+        "按刚才的说明验收",
+        forwardedProps={"references": {"taskId": 69, "proofId": 42}},
+    )
+    assert panel[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["proofId"] == 41
+    _, events = await run(client, thread, resume=approval(panel))
+    assert [c[:3] for c in stub.calls] == [
+        ("POST", "/tasks/69/completion/confirm", {"proofId": 41})
+    ]
+    assert "已有新的凭证" in str(events) and "已有新的凭证" in str(model.calls[-1])
+
+
+async def test_approval_response_schema_matches_validation_and_current_id(agent):
+    from campusbridge_agent.harness.state import ApprovalReply
+
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("cancel_task", {"task_id": 69}))
+    _, events = await run(client, thread, "取消任务")
+    item = events[-1]["outcome"]["interrupts"][0]
+    schema = item["responseSchema"]
+    expected = ApprovalReply.model_json_schema()
+    expected["properties"]["approvalId"]["const"] = item["metadata"]["approvalId"]
+    assert schema == expected
+    assert schema["additionalProperties"] is False
+    consent = approval(events)
+    consent[0]["payload"]["decisions"][0]["taskId"] = 70
+    response, _ = await run(client, thread, resume=consent)
+    assert response.status_code == 400
+    await run(client, thread, resume=approval(events, decision="reject"))
+
+
+@pytest.mark.parametrize(
+    "action, initiator, status",
+    [("ACCEPT", 202, "ACCEPTED"), ("REJECT", 202, "REJECTED"), ("WITHDRAW", 101, "WITHDRAWN")],
+)
+async def test_each_release_decision_requires_approval(agent, action, initiator, status):
+    client, model, stub = agent
+    stub.task.update(
+        status="IN_PROGRESS",
+        providerId=202,
+        negotiations=[
+            {"id": 7, "initiatorId": initiator, "status": "PENDING", "reason": "时间冲突"}
+        ],
+    )
+    path = "/tasks/69/negotiations/7/decision"
+    stub.routes["POST", path] = {"id": 7, "status": status}
+    thread = await create_thread(client)
+    args = {"task_id": 69, "negotiation_id": 7, "action": action}
+    body = {"action": action}
+    if action == "REJECT":
+        body["rejectionReason"] = args["rejection_reason"] = "仍需交付"
+    model.enqueue(tool_call("handle_task_release", args))
+    _, events = await run(client, thread, "处理解除申请")
+    assert not stub.calls
+    summary = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert summary["summary"]["negotiationId"] == 7
+    assert ("退回" in summary["riskSummary"]) == (action == "ACCEPT")
+    _, done = await run(client, thread, resume=approval(events))
+    assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
+    result = next(json.loads(e["content"]) for e in done if e["type"] == "TOOL_CALL_RESULT")
+    assert result == {"id": 7, "taskId": 69, "status": status}
+
+
+async def test_invalid_write_fields_do_not_open_an_approval(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    for name, args in [
+        ("submit_task_application", {"message": "   ", "terms_version": 3}),
+        ("submit_completion_proof", {"description": "甲" * 1001}),
+        ("manage_task_dispute", {"mode": "open", "text": "  "}),
+        ("submit_fulfillment_review", {"rating": 6}),
+        ("extend_task_deadline", {"delivery_deadline": 1780000000}),
+        ("cancel_task", {"unexpected": True}),
+    ]:
+        model.enqueue(tool_call(name, {"task_id": 69, **args}, name))
+        _, events = await run(client, thread, "提交")
+        assert "VALIDATION_FAILED" in str(events)
+    assert not stub.calls
+
+
+async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(agent):
+    client, model, stub = agent
+    stub.save(100, task_fields())
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call(
+            "publish_task",
+            {"draft_id": 100, "draft_version": 1, "fields": task_fields()},
+            "waiting",
+        )
+    )
+    _, events = await run(client, thread, "发布")
+    response = await client.patch(
+        f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": False}
+    )
+    assert response.status_code == 200
+    try:
+        blocked, _ = await run(client, thread, "已经关闭确认了")
+        assert blocked.status_code == 409
+        await run(client, thread, resume=approval(events, "reject"))
+        assert not stub.publish_requests
+        model.enqueue(
+            tool_call(
+                "publish_task",
+                {"draft_id": 100, "draft_version": 1, "fields": task_fields()},
+                "delegated",
+            )
+        )
+        _, direct = await run(client, thread, "直接发")
+        assert direct[-1]["outcome"]["type"] == "success", direct
+        assert len(stub.publish_requests) == 1
+        assert (await thread_detail(client, thread))["pendingInterrupts"] == []
+    finally:
+        await client.patch(
+            f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": True}
+        )
+    model.enqueue(tool_call("cancel_task", {"task_id": 69}, "again"))
+    _, next_action = await run(client, thread, "取消任务")
+    approval(next_action)
+
+
+async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(agent):
+    client, model, stub = agent
+    for draft_id in (100, 101):
+        stub.save(draft_id, task_fields())
+    thread = await create_thread(client)
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "name": "delete_task_draft",
+                    "args": {"draft_id": 100, "draft_version": 1},
+                    "id": "first",
+                },
+                {
+                    "name": "delete_task_draft",
+                    "args": {"draft_id": 101, "draft_version": 1},
+                    "id": "second",
+                },
+                {"name": "get_task_detail", "args": {"task_id": 69}, "id": "third"},
+            ],
+        )
+    )
+    _, events = await run(client, thread, "查看任务并删除这两份草稿")
+    assert any(call[:2] == ("GET", "/tasks/69") for call in stub.calls)
+    pending = (await thread_detail(client, thread))["pendingInterrupts"]
+    assert len(pending) == len(events[-1]["outcome"]["interrupts"]) == 2
+    assert {item["approval"]["summary"]["draftId"] for item in pending} == {100, 101}
+    first, second = sorted(pending, key=lambda item: item["approval"]["summary"]["draftId"])
+
+    def decide(item, decision):
+        return [
+            {
+                "interruptId": item["interruptId"],
+                "status": "resolved",
+                "payload": {"approvalId": item["approvalId"], "decisions": [{"type": decision}]},
+            }
+        ]
+
+    swapped = decide(first, "approve")
+    swapped[0]["interruptId"] = second["interruptId"]
+    assert (await run(client, thread, resume=swapped))[0].status_code == 409
+    _, partial = await run(client, thread, resume=decide(second, "approve"))
+    assert partial[-1]["outcome"]["type"] == "interrupt", partial
+    assert set(stub.drafts) == {100}
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == [first]
+    _, done = await run(client, thread, resume=decide(first, "reject"))
+    assert done[-1]["outcome"]["type"] == "success", done
+    assert set(stub.drafts) == {100}
+    assert sum(call[0] == "DELETE" for call in stub.calls) == 1

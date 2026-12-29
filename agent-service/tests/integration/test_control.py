@@ -105,7 +105,7 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         ]
         assert detail["lastMessagePreview"] == "只看仙林"
         assert [
-            m.text
+            m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
             if isinstance(m, HumanMessage) and m.response_metadata.get("createdAt")
         ] == [
@@ -199,7 +199,7 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, resume=answer(events, "鼓楼"))
         assert done[-1]["outcome"]["type"] == "success", done
-        assert [m.text for m in model.calls[-1]].count("只考虑今晚") == 1
+        assert sum(m.text.endswith("只考虑今晚") for m in model.calls[-1]) == 1
         assert [i.get("content") for i in (await thread_detail(client, thread))["timeline"]].count(
             "只考虑今晚"
         ) == 1
@@ -305,8 +305,9 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
         finally:
             release.set()
         await running
-        assert (await thread_detail(client, thread))["activeDraftId"] == 100
-        model.enqueue(tool_call("save_task_draft", args, "retry"))
+        history = (await thread_detail(client, thread))["timeline"]
+        (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
+        assert json.loads(saved["content"])["draftId"] == 100
         _, events = await proceed(client, thread)
         assert events[-1]["outcome"]["type"] == "success", events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
@@ -329,7 +330,7 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
     assert not detail["pendingInterrupts"]
     (card,) = [m for m in detail["timeline"] if m["kind"] == "question"]
     assert card["question"]["questionId"] == key and card["status"] == "cancelled"
-    assert (await run(client, thread, resume=answer(events, "选第一条")))[0].status_code == 400
+    assert (await run(client, thread, resume=answer(events, "选第一条")))[0].status_code == 409
     _, done = await proceed(client, thread)
     assert done[-1]["outcome"]["type"] == "success", done
     assert not stub.calls
@@ -367,7 +368,9 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         _, events = await running
         assert events[-1]["code"] == "RUN_CANCELLED"
         assert not model.calls
-        assert (await thread_detail(client, thread))["activeDraftId"] == 100
+        history = (await thread_detail(client, thread))["timeline"]
+        (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
+        assert json.loads(saved["content"])["draftId"] == 100
         _, done = await proceed(client, thread)
         assert done[-1]["outcome"]["type"] == "success", done
         assert len(stub.drafts) == 1
@@ -392,7 +395,7 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         _, next_run = await run(client, thread, "改成明天上午")
         assert next_run[-1]["outcome"]["type"] == "success"
         messages = [
-            m.text
+            m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
             if isinstance(m, HumanMessage) and not m.text.startswith("当轮业务上下文")
         ]

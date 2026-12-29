@@ -165,9 +165,12 @@ class BusinessStub:
             draft_id = int(path.split("/")[2])
             if draft_id not in self.drafts:
                 return httpx2.Response(404, json={"code": "DRAFT_NOT_FOUND"})
-            if method != "GET":
-                assert (
-                    int(request.url.params["draftVersion"]) == self.drafts[draft_id]["draftVersion"]
+            if (
+                method != "GET"
+                and int(request.url.params["draftVersion"]) != self.drafts[draft_id]["draftVersion"]
+            ):
+                return httpx2.Response(
+                    409, json={"code": "RESOURCE_CONFLICT", "message": "草稿已被修改"}
                 )
             if path.endswith("/publish"):
                 self.publish_requests.append(kwargs)
@@ -190,6 +193,21 @@ class BusinessStub:
                     "checkedInToday": self.checked_in_today,
                 }
             )
+        if method == "POST" and path == "/tasks":
+            self.publish_requests.append(kwargs)
+            return success({**self.task, **kwargs}, status=201)
+        if path == "/tasks/69" and method == "PUT":
+            if kwargs["termsVersion"] != self.task["termsVersion"]:
+                return httpx2.Response(
+                    409, json={"code": "TASK_STATE_CONFLICT", "message": "约定已修改"}
+                )
+            self.task = {
+                **kwargs,
+                "id": 69,
+                "termsVersion": kwargs["termsVersion"] + 1,
+                "status": "OPEN",
+            }
+            return success(self.task)
         if path == "/tasks/69":
             return success(self.task)
         if path == "/tasks/69/cancel":

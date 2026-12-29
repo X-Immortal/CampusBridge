@@ -1,5 +1,6 @@
 import json
 
+import httpx2
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     answer,
@@ -14,7 +15,7 @@ from scripted import (
 from support import auth_headers
 
 
-async def test_publication_confirms_the_latest_draft_after_a_sync_question(agent):
+async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_question(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     model.enqueue(question_call(questions=[{"id": "location", "prompt": "送到哪里？"}]))
@@ -34,12 +35,19 @@ async def test_publication_confirms_the_latest_draft_after_a_sync_question(agent
     assert stub.drafts[100]["rewardAmount"] == 10
 
     edited = stub.save(100, {**stub.drafts[100], "rewardAmount": 13})
-    model.enqueue(tool_call("publish_task", {}, "publish"))
+    model.enqueue(
+        tool_call("get_task_draft", {"draft_id": 100}, "read"),
+        tool_call(
+            "publish_task",
+            {"draft_id": 100, "draft_version": 2, "fields": {**task_fields(), "rewardAmount": 13}},
+            "publish",
+        ),
+    )
     _, events = await run(client, thread, "发布这份草稿")
     panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
     assert panel["summary"]["draftVersion"] == edited["draftVersion"]
     assert panel["summary"]["rewardAmount"] == 13
-    assert "草稿已更新" in panel["riskSummary"] and "冻结 13 积分" in panel["riskSummary"]
+    assert "冻结 13 积分" in panel["riskSummary"]
     assert not stub.publish_requests
     _, final = await run(client, thread, resume=approval(events))
     assert final[-1]["outcome"]["type"] == "success"
@@ -54,9 +62,8 @@ async def test_unverified_user_cannot_call_restricted_tools(agent):
     for name, args in [
         ("get_task_draft", {"draft_id": 100}),
         ("save_task_draft", {"fields": {"title": "校园取件"}}),
-        ("copy_task_to_draft", {"task_id": 69}),
-        ("publish_task", {"draft_id": 100}),
-        ("accept_task_directly", {"task_id": 69}),
+        ("publish_task", {"fields": task_fields()}),
+        ("accept_task_directly", {"task_id": 69, "terms_version": 3}),
     ]:
         model.enqueue(tool_call(name, args, name))
         _, events = await run(client, thread, "我还没实名，能操作吗", headers=headers)
@@ -105,7 +112,11 @@ async def test_compare_applicants_then_approve_selection(agent):
             },
             "compare",
         ),
-        tool_call("select_task_applicant", {"task_id": 69, "application_id": 7}, "select"),
+        tool_call(
+            "select_task_applicant",
+            {"task_id": 69, "application_id": 7, "terms_version": 3},
+            "select",
+        ),
     )
     thread = await create_thread(client)
     _, events = await run(client, thread, "对比一下，然后选小桥")
@@ -142,11 +153,11 @@ async def test_provider_release_request_needs_approval(agent):
     thread = await create_thread(client, provider)
     _, events = await run(client, thread, "我要退出接单", headers=provider)
     approval_delta = next(
-        patch["value"]
+        patch["value"][0]["approval"]
         for event in events
         if event["type"] == "STATE_DELTA"
         for patch in event["delta"]
-        if patch["path"] == "/pendingApproval" and patch["value"]
+        if patch["path"] == "/pendingInterrupts" and patch["value"]
     )
     assert approval_delta["actionName"] == "request_task_release"
     assert "对方同意" in approval_delta["riskSummary"]
@@ -156,7 +167,7 @@ async def test_provider_release_request_needs_approval(agent):
     assert [call[1] for call in stub.calls if call[0] == "POST"] == ["/tasks/69/negotiations"]
 
 
-async def test_completion_approval_uses_the_current_proof(agent):
+async def test_completion_approval_uses_the_specified_proof(agent):
     client, model, stub = agent
     stub.routes["POST", "/tasks/69/completion/confirm"] = None
     stub.task.update(
@@ -167,11 +178,19 @@ async def test_completion_approval_uses_the_current_proof(agent):
             {"proof": {"id": 42, "taskId": 69, "description": "已送到校门口"}},
         ],
     )
-    model.enqueue(tool_call("handle_completion_proof", {"task_id": 69, "action": "confirm"}))
+    model.enqueue(
+        tool_call("get_fulfillment_detail", {"task_id": 69}, "details"),
+        tool_call(
+            "handle_completion_proof",
+            {"task_id": 69, "proof_id": 42, "action": "confirm"},
+            "confirm",
+        ),
+    )
     owner = await create_thread(client)
     _, events = await run(client, owner, "验收这个任务")
     panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
-    assert "已送到校门口" in str(panel["summary"])
+    assert panel["summary"]["proofId"] == 42
+    assert "已送到校门口" in str(model.calls[-1])
     assert "结算给接单者" in panel["riskSummary"]
     assert all(method == "GET" for method, *_ in stub.calls)
     _, final = await run(client, owner, resume=approval(events))
@@ -187,13 +206,15 @@ async def test_untrusted_input_cannot_set_state_or_leak_credentials(agent):
     stub.task.update(
         requesterId=202,
         requesterName="公开昵称",
-        routeHint="private-route-secret",
         requesterReputation={
             "userId": 202,
             "completedCount": 2,
             "email": "private@example.test",
             "studentNumber": "88800001",
         },
+    )
+    stub.routes["POST", "/tasks/69/cancel"] = httpx2.Response(
+        403, json={"code": "ACCESS_DENIED", "message": "仅发布者可取消"}
     )
     model.enqueue(
         tool_call("get_task_detail", {"task_id": 69}, "task"),
@@ -210,10 +231,11 @@ async def test_untrusted_input_cannot_set_state_or_leak_credentials(agent):
         state={"active_draft_id": 99, "pending_approval": {"approved": True}},
         tools=[{"name": "admin", "description": "attempt", "parameters": {}}],
     )
-    assert events[-1]["outcome"]["type"] == "success", response.text
+    assert events[-1]["outcome"]["type"] == "interrupt", response.text
     assert not [c for c in stub.calls if c[0] == "POST"]
-    assert "ACCESS_DENIED" in response.text
-    for secret in (token, "private-route-secret", "private@example.test", "88800001"):
+    confirmed, _ = await run(client, thread, resume=approval(events))
+    assert "ACCESS_DENIED" in confirmed.text
+    for secret in (token, "private@example.test", "88800001"):
         assert secret not in response.text
         assert all(secret not in str(messages) for messages in model.calls)
     assert stub.task["status"] == "OPEN"
@@ -223,4 +245,4 @@ async def test_untrusted_input_cannot_set_state_or_leak_credentials(agent):
     assert token not in str(snapshot.values)
     detail = await thread_detail(client, thread)
     assert token not in str(detail)
-    assert detail["activeDraftId"] is None
+    assert "activeDraftId" not in detail

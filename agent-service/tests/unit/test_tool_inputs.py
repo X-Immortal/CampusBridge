@@ -25,9 +25,9 @@ async def schemas():
         ("save_task_draft", {"fields": {"rewardAmount": "20"}}),
         ("save_task_draft", {"fields": {"requiresProof": "yes"}}),
         ("save_task_draft", {"fields": {"deadline": 3}}),
-        ("edit_task", {"task_id": 69, "fields": {"deliveryDeadline": "1780000000"}}),
+        ("save_task_draft", {"fields": {"deliveryDeadline": "1780000000"}}),
         ("extend_task_deadline", {"task_id": 69, "delivery_deadline": 1780000000}),
-        ("cancel_task", {"task_id": 69, "prefill_new_draft": "false"}),
+        ("accept_task_directly", {"task_id": 69, "terms_version": "3"}),
         ("search_open_tasks", {"page": True}),
         ("list_pending_tasks", {"count_only": 1}),
     ],
@@ -37,12 +37,11 @@ async def test_tool_arguments_reject_coercion(schemas, name, arguments):
         schemas[name].model_validate(arguments)
 
 
-def test_draft_patch_preserves_explicit_null_false_and_business_time():
+def test_draft_request_preserves_false_and_business_time():
     fields = DraftFields.model_validate(
         {"rewardAmount": None, "requiresProof": False, "deadline": "2030-04-12T02:30:00Z"}
     )
-    assert fields.patch() == {
-        "rewardAmount": None,
+    assert fields.request_fields() == {
         "requiresProof": False,
         "deadline": "2030-04-12T10:30:00",
     }
@@ -55,16 +54,24 @@ async def test_all_tool_schemas_reject_unknown_arguments(schemas):
         schemas["publish_task"].model_validate({"draftId": 101})
 
 
-def test_approval_reference_survives_checkpoint_and_remains_immutable():
-    from campusbridge_agent.tools.common import PreparedWrite
-    from campusbridge_agent.tools.tasks import TaskTerms
-
-    terms = TaskTerms(task_id=69, terms_version=3)
-    pending = PreparedWrite("接单", {"title": "取件"}, "确认接单", terms)
-    saved = pending.locked_params()
-    assert saved == {"taskId": 69, "termsVersion": 3, "title": "取件"}
-    assert TaskTerms.model_validate(saved) == terms
-    with pytest.raises(ValidationError, match="frozen_instance"):
-        terms.terms_version = 4
-    with pytest.raises(ValidationError):
-        TaskTerms.model_validate({**saved, "termsVersion": "3"})
+@pytest.mark.parametrize(
+    ("tool", "args", "missing"),
+    [
+        ("publish_task", {}, "fields"),
+        (
+            "edit_task",
+            {"task_id": 69, "terms_version": 3, "fields": {"title": "新标题"}},
+            "description",
+        ),
+        ("delete_task_draft", {"draft_id": 9}, "draft_version"),
+        ("accept_task_directly", {"task_id": 69}, "terms_version"),
+        ("submit_task_application", {"task_id": 69, "message": "今晚能送到"}, "terms_version"),
+        ("select_task_applicant", {"task_id": 69, "application_id": 7}, "terms_version"),
+        ("handle_completion_proof", {"task_id": 69, "action": "confirm"}, "proof_id"),
+        ("handle_task_release", {"task_id": 69, "action": "ACCEPT"}, "negotiation_id"),
+    ],
+)
+async def test_required_business_arguments(schemas, tool, args, missing):
+    with pytest.raises(ValidationError) as error:
+        schemas[tool].model_validate(args)
+    assert any(issue["loc"][-1] == missing for issue in error.value.errors())

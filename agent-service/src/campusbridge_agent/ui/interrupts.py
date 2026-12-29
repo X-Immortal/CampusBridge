@@ -4,13 +4,14 @@ from ag_ui.core import Interrupt as UiInterrupt
 from langgraph.types import Interrupt, StateSnapshot
 from pydantic import Field
 
+from campusbridge_agent.harness.approval import approval_detail
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
     ApprovalReply,
     InterruptReason,
 )
-from campusbridge_agent.schemas import ApiModel, PendingApproval
+from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.ui.questions import QuestionCard
 
 
@@ -24,7 +25,7 @@ class PendingInterrupt(ApiModel):
     approval: ApprovalDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) -> PendingInterrupt:
+def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
     value = raw.value
     if value["type"] == InterruptReason.ASK_USER:
         return PendingInterrupt(
@@ -34,21 +35,13 @@ def describe_interrupt(raw: Interrupt, proposals: dict[str, PendingApproval]) ->
             message=value["question"]["questions"][0]["prompt"],
             question=QuestionCard.model_validate(value["question"]),
         )
-    pending = proposals[value["tool_call_id"]]
-    reason = InterruptReason.TOOL_APPROVAL
-    message = pending["action_title"]
-    if value["type"] in (
-        InterruptReason.AUTHENTICATION_REQUIRED.lower(),
-        InterruptReason.CONNECTION_RETRY.lower(),
-    ):
-        reason = InterruptReason(value["type"].upper())
-        message = value["message"]
+    approval = approval_detail(raw)
     return PendingInterrupt(
         interrupt_id=raw.id,
-        reason=reason,
-        message=message,
-        approval_id=pending["approval_id"],
-        approval=ApprovalDetail.model_validate(pending),
+        reason=InterruptReason.TOOL_APPROVAL,
+        message=approval.action_title,
+        approval_id=approval.approval_id,
+        approval=approval,
     )
 
 
@@ -60,13 +53,9 @@ class Interrupts:
     def from_checkpoint(cls, snapshot: StateSnapshot) -> "Interrupts":
         interrupts = {}
         for raw in snapshot.interrupts:
-            info = describe_interrupt(raw, snapshot.values.get("prepared_writes", {}))
+            info = describe_interrupt(raw)
             interrupts[raw.id] = info
         return cls(interrupts)
-
-    @property
-    def approval(self) -> ApprovalDetail | None:
-        return next((item.approval for item in self.interrupts.values() if item.approval), None)
 
     def describe_outcome(self, items: list[UiInterrupt]) -> None:
         for item in items:

@@ -8,7 +8,6 @@ from pydantic import Field, StrictBool
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
-from campusbridge_agent.clients.drafts import load_draft
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.memory.threads import ThreadView
@@ -18,16 +17,14 @@ from campusbridge_agent.schemas import (
     JsonObject,
     PageResult,
     PositiveId,
-    ThreadReferences,
 )
-from campusbridge_agent.tools.state import reference_updates
 from campusbridge_agent.ui.canvas import CanvasDetail, apply_edit, canvas_edits
 from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
 
 router = APIRouter(prefix="/threads", tags=["threads"])
 
 
-class CreateThread(ThreadReferences, ApiInput):
+class CreateThread(ApiInput):
     title: str | None = Field(default=None, min_length=1, max_length=120)
 
 
@@ -35,16 +32,7 @@ class CreateThread(ThreadReferences, ApiInput):
 async def create_thread(
     request: Request, services: Services, context: Runtime, body: CreateThread | None = None
 ) -> ApiResponse[ThreadView]:
-    draft_id = body.draft_id if body else None
-    updates = reference_updates(body) if body else {}
-    if body and draft_id is not None:
-        draft = await load_draft(services.business, context, draft_id)
-        updates["active_draft_version"] = body.draft_version or draft.draft_version
-    async with services.threads.create(context, body.title if body else None, draft_id) as thread:
-        if updates:
-            await services.graph.aupdate_state(
-                graph_config(thread.thread_id), updates, as_node="__start__"
-            )
+    thread = await services.threads.create(context, body.title if body else None)
     return reply(request, thread)
 
 
@@ -68,7 +56,7 @@ async def get_thread(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-    return reply(request, thread_detail(snapshot, thread, before, limit))
+    return reply(request, thread_detail(snapshot, thread, before, limit, services.business_tools))
 
 
 @router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])

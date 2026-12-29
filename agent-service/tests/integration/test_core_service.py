@@ -3,8 +3,10 @@
 import json
 import os
 import subprocess
+from datetime import datetime, timedelta
 from pathlib import Path
 from secrets import token_hex
+from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
@@ -116,12 +118,22 @@ async def pending_publish(services):
     model.enqueue(tool_call("save_task_draft", {"fields": fields}, "draft"))
     _, events = await run(client, thread, "帮我起草取件任务", headers=headers)
     draft = result(events)
-    model.enqueue(tool_call("publish_task", {"draft_id": draft["draftId"]}, "publish"))
+    model.enqueue(
+        tool_call(
+            "publish_task",
+            {
+                "draft_id": draft["draftId"],
+                "draft_version": draft["draftVersion"],
+                "fields": fields,
+            },
+            "publish",
+        )
+    )
     _, events = await run(client, thread, "发布这个草稿", headers=headers)
     return thread, draft, fields, approval(events)
 
 
-async def test_approval_publishes_once_and_replays_the_same_task(services, pending_publish):
+async def test_approval_authorizes_only_its_pending_call(services, pending_publish):
     client, _, core, headers = services
     thread, _, fields, consent = pending_publish
     params = {"role": "REQUESTER", "keyword": fields["title"]}
@@ -129,15 +141,21 @@ async def test_approval_publishes_once_and_replays_the_same_task(services, pendi
     assert before.json()["data"]["total"] == 0
     _, events = await run(client, thread, resume=consent, headers=headers)
     task = result(events)
-    _, replay = await run(client, thread, resume=consent, headers=headers)
-    assert replay[-1]["result"]["id"] == task["id"]
+    duplicate, _ = await run(client, thread, resume=consent, headers=headers)
+    assert duplicate.status_code == 409
+    detail = (await client.get(f"{PREFIX}/threads/{thread}", headers=headers)).json()["data"]
+    assert [item["kind"] for item in detail["timeline"] if item.get("toolCallId") == "publish"] == [
+        "tool_call",
+        "decision",
+        "tool_result",
+    ]
     after = await core.get("/users/me/tasks", params=params)
     (published,) = after.json()["data"]["items"]
     assert published["id"] == task["id"]
     assert published["title"] == fields["title"]
 
 
-async def test_native_draft_edit_invalidates_pending_approval(services, pending_publish):
+async def test_core_rejects_an_outdated_draft_version_after_confirmation(services, pending_publish):
     client, _, core, headers = services
     thread, draft, fields, consent = pending_publish
     path = f"/task-drafts/{draft['draftId']}"
@@ -146,9 +164,9 @@ async def test_native_draft_edit_invalidates_pending_approval(services, pending_
     edited["title"] += "（已修改）"
     edit = await core.put(path, params={"draftVersion": draft["draftVersion"]}, json=edited)
     edit.raise_for_status()
-    response, _ = await run(client, thread, resume=consent, headers=headers)
-    assert response.status_code == 409
-    assert response.json()["code"] == "APPROVAL_STALE"
+    response, events = await run(client, thread, resume=consent, headers=headers)
+    assert response.status_code == 200
+    assert result(events)["code"] == "RESOURCE_CONFLICT"
     saved = await core.get(path)
     assert saved.json()["data"]["title"] == edited["title"]
     tasks = await core.get(
@@ -157,40 +175,137 @@ async def test_native_draft_edit_invalidates_pending_approval(services, pending_
     assert tasks.json()["data"]["total"] == 0
 
 
-async def test_repeated_save_continue_and_direct_publish_against_core(services):
+async def test_two_identical_calls_create_distinct_drafts_against_core(services):
     client, model, core, headers = services
     thread = await create_thread(client, headers)
     title = "代取图书" + token_hex(4)
-    fields = {**task_fields(), "title": title, "deliveryLocation": "图书馆东门"}
-    model.enqueue(tool_call("save_task_draft", {"fields": fields}, "save"))
-    _, events = await run(client, thread, "保存到草稿箱", runId="save", headers=headers)
-    draft = result(events)
-    for i, body in enumerate(
-        (
-            {"message": "保存到草稿箱", "runId": "save"},
-            {"forwardedProps": {"continue": True}},
-        )
-    ):
-        model.enqueue(tool_call("save_task_draft", {"fields": fields}, f"again{i}"))
-        _, retry = await run(client, thread, headers=headers, **body)
-        assert retry[-1]["outcome"]["type"] == "success"
+    args = {"fields": {"title": title}}
+    model.enqueue(
+        tool_call("save_task_draft", args, "first"), tool_call("save_task_draft", args, "second")
+    )
+    _, events = await run(client, thread, "先存两份一样的草稿", headers=headers)
+    assert events[-1]["outcome"]["type"] == "success", events
+    created = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    assert len(created) == 2
+    ids = {item["draftId"] for item in created}
+    assert len(ids) == 2
     page = await core.get("/task-drafts/page", params={"keyword": title})
-    (stored,) = page.json()["data"]["items"]
-    assert stored["id"] == draft["draftId"]
-    assert stored["draftVersion"] == draft["draftVersion"]
+    assert {d["id"] for d in page.json()["data"]["items"]} == ids
 
+
+async def test_direct_publication_and_account_visibility_against_core(services):
+    client, model, core, headers = services
+    thread = await create_thread(client, headers)
+    title = "代取图书" + token_hex(4)
+    fields = {
+        **task_fields(),
+        "title": title,
+        "deliveryLocation": "图书馆东门",
+        "routeHint": "寄存柜口令七四",
+    }
     settings = f"{PREFIX}/settings"
+    change = await client.patch(settings, headers=headers, json={"confirmImportantActions": False})
+    assert change.json()["data"]["confirmImportantActions"] is False
     try:
-        change = await client.patch(
-            settings, headers=headers, json={"confirmImportantActions": False}
+        model.enqueue(tool_call("publish_task", {"fields": fields}, "direct"))
+        _, events = await run(client, thread, "直接发新任务", headers=headers)
+        task = result(events)
+        assert task["status"] == "OPEN", task
+        assert (await core.get("/task-drafts/page", params={"keyword": title})).json()["data"][
+            "total"
+        ] == 0
+        task_id = task["id"]
+        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "owner"))
+        _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
+        assert result(owner)["routeHint"] == fields["routeHint"]
+        login = await core.post(
+            "/auth/token/login",
+            json={"email": "liangfan@campusbridge.test", "password": "password"},
         )
-        assert change.json()["data"]["confirmImportantActions"] is False
-        model.enqueue(tool_call("publish_task", {"draft_id": draft["draftId"]}, "publish"))
-        _, events = await run(client, thread, "现在发布", headers=headers)
-        published = result(events)
-        tasks = await core.get("/users/me/tasks", params={"role": "REQUESTER", "keyword": title})
-        (task,) = tasks.json()["data"]["items"]
-        assert task["id"] == published["id"]
-        assert (await core.get(f"/task-drafts/{draft['draftId']}")).status_code == 404
+        other = {"Authorization": "Bearer " + login.json()["data"]["accessToken"]}
+        other_thread = await create_thread(client, other)
+        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "visitor"))
+        _, visitor = await run(client, other_thread, "查看任务", headers=other)
+        assert result(visitor)["id"] == task_id
+        assert fields["routeHint"] not in str(visitor)
+        assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
+        model.enqueue(
+            tool_call(
+                "accept_task_directly",
+                {"task_id": task_id, "terms_version": task["termsVersion"]},
+                "accept",
+            )
+        )
+        _, panel = await run(client, other_thread, "接下这单", headers=other)
+        _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
+        assert result(accepted)["status"] == "IN_PROGRESS"
+        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "provider"))
+        _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
+        assert result(provider)["routeHint"] == fields["routeHint"]
     finally:
         await client.patch(settings, headers=headers, json={"confirmImportantActions": True})
+
+
+async def test_reprice_draft_and_edit_task_using_account_visible_content(services):
+    client, model, core, headers = services
+    thread = await create_thread(client, headers)
+    fields = {
+        **task_fields(),
+        "title": "代取资料" + token_hex(4),
+        "location": "北门",
+        "deliveryLocation": "图书馆",
+        "routeHint": "寄存柜口令三六",
+    }
+    # Native requests use the business service's local wall time.
+    now = datetime.now(ZoneInfo("Asia/Shanghai")).replace(microsecond=0, tzinfo=None)
+    fields.update(
+        deadline=(now + timedelta(days=1)).isoformat(),
+        deliveryDeadline=(now + timedelta(days=2)).isoformat(),
+    )
+    response = await core.post("/task-drafts", json=fields)
+    assert response.is_success, response.text
+    original = response.json()["data"]
+    draft_id = original["id"]
+    model.enqueue(tool_call("get_task_draft", {"draft_id": draft_id}, "read"))
+    _, events = await run(client, thread, "看一下刚才那份草稿", headers=headers)
+    draft = result(events)
+    updated = {key: draft[key] for key in fields}
+    updated["rewardAmount"] += 5
+    args = {"fields": updated, "draft_id": draft_id, "draft_version": draft["draftVersion"]}
+    model.enqueue(tool_call("save_task_draft", args, "update"))
+    _, saved = await run(client, thread, "报酬加五元，其余照旧", headers=headers)
+    current = result(saved)
+    assert current.get("draftVersion") == draft["draftVersion"] + 1, current
+    stored = (await core.get(f"/task-drafts/{draft_id}")).json()["data"]
+    assert stored["rewardAmount"] == 15
+    assert all(stored[key] == original[key] for key in fields if key != "rewardAmount")
+
+    model.enqueue(
+        tool_call("publish_task", {**args, "draft_version": current["draftVersion"]}, "publish")
+    )
+    _, waiting = await run(client, thread, "把这份草稿发出去", headers=headers)
+    _, published = await run(client, thread, resume=approval(waiting), headers=headers)
+    task = result(published)
+    assert task["rewardAmount"] == 15
+    assert (await core.get(f"/task-drafts/{draft_id}")).status_code == 404
+    model.enqueue(tool_call("get_task_detail", {"task_id": task["id"]}, "terms"))
+    _, detail = await run(client, thread, "现在的约定呢", headers=headers)
+    terms = result(detail)
+    assert terms["routeHint"] == fields["routeHint"]
+    model.enqueue(
+        tool_call(
+            "edit_task",
+            {
+                "task_id": terms["id"],
+                "terms_version": terms["termsVersion"],
+                "fields": {**{k: terms[k] for k in fields}, "location": "东门"},
+            },
+            "edit",
+        )
+    )
+    _, panel = await run(client, thread, "把取件地点改到东门", headers=headers)
+    _, edited = await run(client, thread, resume=approval(panel), headers=headers)
+    assert result(edited)["termsVersion"] > terms["termsVersion"]
+    final = (await core.get(f"/tasks/{task['id']}")).json()["data"]
+    assert final["location"] == "东门"
+    assert all(final[k] == stored[k] for k in fields if k != "location")

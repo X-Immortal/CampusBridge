@@ -17,9 +17,7 @@ from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
-from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.memory.database import open_database
-from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.memory.threads import Threads
@@ -91,7 +89,6 @@ def create_app(
                 resolved, registry.memory_extraction, registry.embedding, accounts
             )
             resources.push_async_callback(memories.close)
-            executions = Executions(database.engine)
             tools = ToolRegistry.build(business)
             graph = build_agent(
                 checkpointer=database.checkpointer,
@@ -99,7 +96,6 @@ def create_app(
                 business_tools=tools,
                 skills=skills,
                 accounts=accounts,
-                executions=executions,
                 memories=memories,
             )
             app.state.services = AppServices(
@@ -109,10 +105,10 @@ def create_app(
                 threads=Threads(database.engine),
                 accounts=accounts,
                 business=business,
+                business_tools=frozenset(tools.tools),
                 memories=memories,
                 tracing=tracing,
                 graph=graph,
-                approvals=ApprovalResolver(graph, executions, tools),
             )
             yield
 

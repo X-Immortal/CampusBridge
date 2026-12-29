@@ -1,4 +1,4 @@
-"""Public business projections shared by tools and A2UI."""
+"""Account-visible business projections shared by tools and A2UI."""
 
 from datetime import datetime
 
@@ -45,7 +45,7 @@ from campusbridge_agent.clients.generated.models.task_list_item_view import Task
 from campusbridge_agent.clients.generated.models.task_reputation import TaskReputation
 from campusbridge_agent.clients.generated.models.task_view import TaskView
 from campusbridge_agent.clients.generated.types import UNSET
-from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId
+from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId, business_timestamp
 
 
 class BusinessView[Record](ApiInput):
@@ -62,7 +62,7 @@ class BusinessView[Record](ApiInput):
     def client_value(cls, value: object) -> object:
         if value is UNSET:
             return None
-        return value.isoformat() if isinstance(value, datetime) else value
+        return business_timestamp(value) if isinstance(value, datetime) else value
 
 
 class ReputationFields(ApiInput):
@@ -91,6 +91,7 @@ class ProofSummary(BusinessView[CompletionProofView]):
     id: PositiveId
     task_id: PositiveId | None = None
     delivery_deadline: str | None = None
+    description: str | None = None
     submitted_at: str | None = None
     rejected_at: str | None = None
     reject_reason: str | None = None
@@ -156,6 +157,7 @@ class TaskSummary(TaskBrief, TaskParticipants):
 
 
 class TaskDetails(TaskSummary):
+    route_hint: str | None = None
     escrow_status: TaskDetailViewEscrowStatus | None = None
     auto_confirm_at: str | None = None
     cancellation_at: str | None = None

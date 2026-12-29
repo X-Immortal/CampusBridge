@@ -1,5 +1,6 @@
 from datetime import datetime
-from typing import Annotated, Self, TypedDict
+from typing import Annotated, Self
+from zoneinfo import ZoneInfo
 
 from pydantic import (
     AwareDatetime,
@@ -45,6 +46,20 @@ Page = Annotated[int, Field(ge=1, le=100_000, strict=True)]
 Size = Annotated[int, Field(ge=1, le=10, strict=True)]
 
 
+BUSINESS_ZONE = ZoneInfo("Asia/Shanghai")
+
+
+def business_timestamp(value: datetime) -> str:
+    """Expose the zone of local 1.0 timestamps so the model can resubmit them."""
+    if value.tzinfo is None:
+        value = value.replace(tzinfo=BUSINESS_ZONE)
+    return value.isoformat()
+
+
+def business_time(value: datetime) -> datetime:
+    return value.astimezone(BUSINESS_ZONE).replace(tzinfo=None, microsecond=0)
+
+
 def _parse_deadline(value: object) -> datetime:
     if isinstance(value, datetime):
         return value
@@ -56,14 +71,16 @@ def _parse_deadline(value: object) -> datetime:
 Deadline = Annotated[AwareDatetime, BeforeValidator(_parse_deadline)]
 
 
-class ThreadReferences(ApiModel):
-    """Object references from a native view or the previous conversation turn."""
+class ViewedRecords(ApiInput):
+    """Business references attached to a single user message."""
 
     draft_id: PositiveId | None = None
     draft_version: PositiveId | None = None
     task_id: PositiveId | None = None
     terms_version: PositiveId | None = None
     proof_id: PositiveId | None = None
+    application_id: PositiveId | None = None
+    negotiation_id: PositiveId | None = None
 
     @model_validator(mode="after")
     def check_references(self) -> Self:
@@ -73,46 +90,5 @@ class ThreadReferences(ApiModel):
             raise ValueError("凭证和约定版本须关联任务编号")
         return self
 
-    def with_fallback(
-        self, fallback: "ThreadReferences", *, resume: bool = False
-    ) -> "ThreadReferences":
-        """A clarification may add a first lookup, but cannot rebase a draft edit."""
-        same_task = self.task_id in (None, fallback.task_id)
-        inherit_draft = self.draft_id is None or (not resume and self.draft_id == fallback.draft_id)
-        return ThreadReferences(
-            task_id=self.task_id or fallback.task_id,
-            terms_version=self.terms_version or (fallback.terms_version if same_task else None),
-            proof_id=self.proof_id or (fallback.proof_id if same_task else None),
-            draft_id=self.draft_id or fallback.draft_id,
-            draft_version=self.draft_version or (fallback.draft_version if inherit_draft else None),
-        )
-
-
-class ViewedRecords(ThreadReferences):
-    application_id: PositiveId | None = None
-    negotiation_id: PositiveId | None = None
-
 
 type JsonObject = dict[str, JsonValue]
-
-
-class ApprovalReference(ApiModel):
-    """Business data read during preparation and needed again at execution."""
-
-    model_config = ConfigDict(frozen=True)
-
-    def payload(self) -> JsonObject:
-        return self.model_dump(mode="json", by_alias=True, exclude_unset=True)
-
-
-class PendingApproval(TypedDict):
-    execution_key: str
-    requires_confirmation: bool
-    approval_id: str
-    action_name: str
-    action_title: str
-    tool_call_id: str
-    locked_params: JsonObject
-    param_digest: str
-    risk_summary: str
-    created_at: str

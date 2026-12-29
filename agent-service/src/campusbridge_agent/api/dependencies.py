@@ -11,7 +11,6 @@ from campusbridge_agent.auth import authenticate
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.resume import ApprovalResolver
 from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
@@ -35,10 +34,10 @@ class AppServices:
     accounts: AccountSettings
     threads: Threads
     business: BusinessApi
+    business_tools: frozenset[str]
     memories: MemoryService
     tracing: Tracing
     graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]
-    approvals: ApprovalResolver
     runs: dict[tuple[int, str, str], ActiveRun] = field(default_factory=dict)
     active_threads: set[tuple[int, str]] = field(default_factory=set)
 

@@ -12,7 +12,7 @@ from scripted import (
 from support import auth_headers
 
 
-async def test_delivery_context_only_reports_hint_availability_and_proof_summary(settings):
+async def test_delivery_context_includes_authorized_text_and_keeps_attachments_in_core(settings):
     stub = BusinessStub()
     proof_text = "测试凭证中的交付细节"
     attachment = "https://example.test/private/file.png"
@@ -44,14 +44,13 @@ async def test_delivery_context_only_reports_hint_availability_and_proof_summary
         results = [
             json.loads(event["content"]) for event in events if event["type"] == "TOOL_CALL_RESULT"
         ]
-        assert all(result["routeHintAvailable"] is True for result in results)
-        assert results[-1]["submissions"] == [{"id": 44, "taskId": 70, "attachmentCount": 1}]
+        assert [row["routeHint"] for row in results] == [stub.task["routeHint"], secret]
+        assert results[-1]["submissions"] == [
+            {"id": 44, "taskId": 70, "description": proof_text, "attachmentCount": 1}
+        ]
         cold = await client.get(f"/api/agent/v1/threads/{thread}", headers=auth_headers())
-        state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
-        for value in (events, cold.text, model.calls, state.values):
-            assert all(
-                private not in str(value)
-                for private in (secret, stub.task["routeHint"], proof_text, attachment)
-            )
+        for value in (events, cold.text, model.calls[-1]):
+            assert secret in str(value) and proof_text in str(value)
+            assert attachment not in str(value)
         outsider = await client.get(f"/api/agent/v1/threads/{thread}", headers=auth_headers(102))
         assert outsider.status_code == 404

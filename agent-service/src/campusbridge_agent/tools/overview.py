@@ -1,7 +1,7 @@
 import asyncio
 
 from langchain.tools import tool
-from langgraph.types import Command
+from langchain_core.messages import ToolMessage
 from pydantic import StrictBool
 
 from campusbridge_agent.clients.business_api import BusinessApi, or_else, required
@@ -22,9 +22,13 @@ from campusbridge_agent.clients.generated.models.user_homepage_view import UserH
 from campusbridge_agent.clients.generated.models.user_search_view import UserSearchView
 from campusbridge_agent.clients.views import ReviewSummary
 from campusbridge_agent.schemas import Page, PositiveId, Size
-from campusbridge_agent.tools.common import BusinessTool, ToolData, json_fields, paged, tool_result
-from campusbridge_agent.tools.state import (
+from campusbridge_agent.tools.common import (
     BusinessRuntime,
+    BusinessTool,
+    ToolData,
+    json_fields,
+    paged,
+    tool_result,
 )
 
 
@@ -55,7 +59,7 @@ def review_summary(review: PublicReviewView | ReviewView) -> ToolData:
 
 def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
-    async def get_my_account_overview(runtime: BusinessRuntime) -> Command[str]:
+    async def get_my_account_overview(runtime: BusinessRuntime) -> ToolMessage:
         """读取本人当前账户、实名状态、信用和积分签到情况。"""
         context = runtime.context
         profile, points, verification = await asyncio.gather(
@@ -92,9 +96,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         )
 
     @tool
-    async def get_user_public_profile(
-        user_id: PositiveId, runtime: BusinessRuntime
-    ) -> Command[str]:
+    async def get_user_public_profile(user_id: PositiveId, runtime: BusinessRuntime) -> ToolMessage:
         """读取指定用户的公开资料、合作记录、关注状态和最近五条公开评价。"""
         profile, reviews = await asyncio.gather(
             business.call(
@@ -132,7 +134,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def list_unread_notifications(
         runtime: BusinessRuntime,
-    ) -> Command[str]:
+    ) -> ToolMessage:
         """查询本人未读通知数量与最近的未读通知。"""
         counts, notifications = await asyncio.gather(
             business.call(runtime.context, unread_count.asyncio_detailed(client=business.client)),
@@ -168,7 +170,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         page: Page = 1,
         size: Size = 5,
         count_only: StrictBool = False,
-    ) -> Command[str]:
+    ) -> ToolMessage:
         """查询本人待办及当前责任，数量与未读通知无关。仅询问数量时使用 count_only。"""
         if count_only:
             return tool_result(
@@ -213,7 +215,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
         runtime: BusinessRuntime,
         page: Page = 1,
         size: Size = 5,
-    ) -> Command[str]:
+    ) -> ToolMessage:
         """按昵称搜索用户，查看校区、院系、简介和关注状态。"""
         users = await business.call(
             runtime.context,
@@ -240,7 +242,7 @@ def overview_tools(business: BusinessApi) -> list[BusinessTool]:
     async def get_task_reviews(
         task_id: PositiveId,
         runtime: BusinessRuntime,
-    ) -> Command[str]:
+    ) -> ToolMessage:
         """按任务查询双方可见的履约评价。"""
         reviews = await business.call(
             runtime.context, list_reviews.asyncio_detailed(client=business.client, task_id=task_id)

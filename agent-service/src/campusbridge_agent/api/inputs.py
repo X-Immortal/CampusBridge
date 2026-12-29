@@ -20,9 +20,9 @@ from pydantic import (
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.resume import ApprovalResolver
+from campusbridge_agent.harness.approval import approval_detail
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
-from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
@@ -30,7 +30,6 @@ from campusbridge_agent.schemas import (
     Identifier,
     JsonObject,
     PositiveId,
-    ThreadReferences,
     ViewedRecords,
 )
 from campusbridge_agent.ui.canvas import canvas_edits
@@ -55,12 +54,6 @@ class ForwardedProps(ApiModel):
     )
     canvas_revisions: dict[Identifier, PositiveId] = Field(default_factory=dict)
     continuing: StrictBool = Field(default=False, alias="continue")
-
-    @property
-    def selection(self) -> ViewedRecords | None:
-        if isinstance(self.user_action, UserAction):
-            return ViewedRecords.model_validate(self.user_action.context.model_dump())
-        return self.references
 
 
 class SteerInput(ApiInput):
@@ -106,21 +99,6 @@ class PreparedRun:
     input: RunAgentInput
     context: AgentRuntimeContext
     snapshot: StateSnapshot
-    replay: JsonObject | None = None
-
-
-def thread_references(snapshot: StateSnapshot, selected: ViewedRecords | None) -> TurnReferences:
-    task = snapshot.values.get("active_task_context") or {}
-    viewed = ThreadReferences(
-        draft_id=snapshot.values.get("active_draft_id"),
-        draft_version=snapshot.values.get("active_draft_version"),
-        task_id=task.get("task_id"),
-        terms_version=task.get("terms_version"),
-        proof_id=task.get("proof_id"),
-    )
-    if selected is None:
-        return TurnReferences(viewed=viewed)
-    return TurnReferences(selection=selected, viewed=selected.with_fallback(viewed))
 
 
 def read_text(value: object, context: AgentRuntimeContext) -> str:
@@ -153,7 +131,9 @@ def user_input(
     context: AgentRuntimeContext,
 ) -> HumanMessage:
     action = props.user_action if props else None
-    metadata: JsonObject = {"references": context.refs.model_dump(exclude_none=True)}
+    metadata: JsonObject = {}
+    if props and props.references:
+        metadata["references"] = props.references.model_dump(by_alias=True, exclude_none=True)
     if isinstance(action, QuestionAnswer):
         original = context.run.questions.get(action.question_id)
         if original is None:
@@ -191,7 +171,6 @@ def prepare_questions(
     pending: dict[str, Interrupt],
     entries: list[ResumeEntry],
     context: AgentRuntimeContext,
-    snapshot: StateSnapshot,
 ) -> list[ResumeEntry]:
     ids = {item.interrupt_id for item in entries}
     if len(ids) != len(entries) or any(
@@ -209,50 +188,31 @@ def prepare_questions(
             ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
         )
     text = "\n".join(item.payload for item in replies if isinstance(item.payload, str))
-    last = next(
-        (m for m in reversed(snapshot.values["messages"]) if isinstance(m, HumanMessage)), None
-    )
-    refs = context.refs
-    if last and (saved := last.response_metadata.get("references")):
-        refs = TurnReferences.model_validate(saved).resume(refs.viewed)
-    context.run.refs = refs
     if text:
         context.run.add_text(text)
     return replies
 
 
-async def prepare_approval(
-    approvals: ApprovalResolver,
-    entry: ResumeEntry,
-    raw: Interrupt | None,
-    context: AgentRuntimeContext,
-    snapshot: StateSnapshot,
-) -> tuple[list[ResumeEntry], AgentRuntimeContext, JsonObject | None]:
+def prepare_approval(entry: ResumeEntry, context: AgentRuntimeContext, call_id: str) -> ResumeEntry:
     try:
         answer = ApprovalReply.model_validate(entry.payload)
     except ValidationError as exc:
-        message = "审批仅接受 approve 或 reject" if raw else "中断编号或恢复内容无效"
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, message) from exc
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
+    if answer.approval_id != context.run.approvals[call_id].approval_id:
+        raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "确认编号与本次调用不符")
     decision = ApprovalDecision.REJECT if entry.status == "cancelled" else answer.decisions[0].type
-    context, replay = await approvals.resolve(context, snapshot, raw, answer.approval_id, decision)
-    if replay is not None:
-        return [], context, replay
-    resolved = ResumeEntry(
-        interrupt_id=entry.interrupt_id,
-        status="resolved",
-        payload={"type": decision.value},
+    context.run.decision = decision
+    return ResumeEntry(
+        interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}
     )
-    return [resolved], context, None
 
 
-async def prepare_input(
-    approvals: ApprovalResolver,
+def prepare_input(
     body: StreamInput,
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
 ) -> PreparedRun:
     props = body.forwarded_props
-    context.run.refs = thread_references(snapshot, props.selection if props else None)
     context.run.continuing = bool(props and props.continuing)
     context.run.inline_ids = {
         m.response_metadata["surfaceId"]
@@ -273,7 +233,6 @@ async def prepare_input(
     pending = {item.id: item for item in snapshot.interrupts}
     resume = body.resume
     latest = None
-    replay = None
     if pending and not resume:
         raise ApiError(
             AgentErrorCode.INTERRUPT_PENDING,
@@ -281,13 +240,17 @@ async def prepare_input(
         )
     if resume:
         raw = pending.get(resume[0].interrupt_id)
-        if raw and raw.value.get("type") == InterruptReason.ASK_USER:
-            resume = prepare_questions(pending, resume, context, snapshot)
+        if not raw:
+            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
+        context.run.approvals = {
+            item.value["tool_call_id"]: approval_detail(item)
+            for item in pending.values()
+            if item.value["type"] == InterruptReason.TOOL_APPROVAL
+        }
+        if raw.value["type"] == InterruptReason.ASK_USER:
+            resume = prepare_questions(pending, resume, context)
         elif len(resume) == 1:
-            # A completed approval can be replayed even if another question is now pending.
-            resume, context, replay = await prepare_approval(
-                approvals, resume[0], raw, context, snapshot
-            )
+            resume = [prepare_approval(resume[0], context, raw.value["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif context.run.continuing:
@@ -309,5 +272,4 @@ async def prepare_input(
         ),
         context=context,
         snapshot=snapshot,
-        replay=replay,
     )

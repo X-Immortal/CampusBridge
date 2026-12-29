@@ -52,7 +52,7 @@ async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
         detail = await thread_detail(client, thread)
         key = card["questionId"]
         assert history(detail)[key]["status"] == "pending"
-        assert detail["pendingInterrupt"]["question"] == card
+        assert detail["pendingInterrupts"][0]["question"] == card
         assert (await run(client, thread, "另外的事"))[0].status_code == 409
         for bad in (
             {"site": "未知"},

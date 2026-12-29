@@ -7,8 +7,6 @@ from datetime import UTC, datetime
 from ag_ui.core import (
     RunErrorEvent,
     RunFinishedEvent,
-    RunFinishedSuccessOutcome,
-    RunStartedEvent,
     TextMessageContentEvent,
 )
 from ag_ui.encoder import EventEncoder
@@ -101,9 +99,7 @@ async def produce_events(
             context.run.acknowledge(agent.final_state.values.get("messages", []))
             preview = texts[-1][:160] if texts else None
             try:
-                await services.threads.touch(
-                    context, preview, agent.final_state.values.get("active_draft_id")
-                )
+                await services.threads.touch(context, preview)
             except SQLAlchemyError as exc:
                 logger.warning(
                     "Thread index update failed trace_id=%s error_type=%s",
@@ -117,19 +113,6 @@ async def stream_events(
 ) -> AsyncGenerator[str]:
     input = run.input
     encoder = EventEncoder(accept)
-    replay = run.replay
-    if replay is not None:
-        yield encoder.encode(RunStartedEvent(thread_id=input.thread_id, run_id=input.run_id))
-        yield encoder.encode(
-            RunFinishedEvent(
-                thread_id=input.thread_id,
-                run_id=input.run_id,
-                result=replay,
-                outcome=RunFinishedSuccessOutcome(),
-            )
-        )
-        return
-
     outgoing, incoming = create_memory_object_stream[str](16)
     key = (run.context.user_id, input.thread_id, input.run_id)
     task = asyncio.create_task(produce_events(services, run, encoder, outgoing))

@@ -1,9 +1,8 @@
-from inspect import signature
 from unittest.mock import Mock
 
 from campusbridge_agent.clients.business_api import BusinessApi
-from campusbridge_agent.harness.approval import ApproveOrReject
-from campusbridge_agent.memory.executions import Executions
+from campusbridge_agent.harness.approval import BusinessTools
+from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.catalog import client_catalog
 
@@ -26,7 +25,7 @@ READ_TOOLS = {
     "get_fulfillment_detail",
     "search_community_posts",
 }
-LOW_RISK_TOOLS = {"save_task_draft", "copy_task_to_draft"}
+LOW_RISK_TOOLS = {"save_task_draft"}
 HIGH_IMPACT_TOOLS = {
     "delete_task_draft",
     "publish_task",
@@ -51,15 +50,11 @@ async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
         registry = ToolRegistry.build(business)
-        assert registry.direct_writes.keys() == LOW_RISK_TOOLS
         assert registry.tools.keys() == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
         for tool in registry.tools.values():
             assert "runtime" not in tool.tool_call_schema.model_fields
             assert "bearer_token" not in tool.tool_call_schema.model_fields
-        for name, prepare in registry.preflight.items():
-            fields = registry.tools[name].tool_call_schema.model_fields
-            signature(prepare).bind(None, None, **dict.fromkeys(fields))
-        middleware = ApproveOrReject(registry.preflight, Mock(spec=Executions))
+        middleware = BusinessTools(registry, Mock(spec=AccountSettings))
         assert middleware.interrupt_mode == "per_call"
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
         assert all(

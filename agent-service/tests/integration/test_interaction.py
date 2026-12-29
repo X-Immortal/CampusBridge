@@ -57,11 +57,15 @@ async def test_messages_and_question_replies_use_the_same_text_limits(agent, mod
     if mode != "new":
         model.enqueue(question_call())
         await run(client, thread, "帮我写个任务")
-    pending = (await thread_detail(client, thread))["pendingInterrupt"]
+    pending = (await thread_detail(client, thread))["pendingInterrupts"]
 
     async def submit(text):
         if mode == "resume":
-            entry = {"interruptId": pending["interruptId"], "status": "resolved", "payload": text}
+            entry = {
+                "interruptId": pending[0]["interruptId"],
+                "status": "resolved",
+                "payload": text,
+            }
             return await run(client, thread, resume=[entry])
         return await run(client, thread, text)
 
@@ -70,12 +74,12 @@ async def test_messages_and_question_replies_use_the_same_text_limits(agent, mod
         response, _ = await submit(invalid)
         assert response.status_code == 400
         assert response.json()["code"] == "VALIDATION_FAILED"
-    assert (await thread_detail(client, thread))["pendingInterrupt"] == pending
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == pending
     response, events = await submit(boundary)
     assert response.status_code == 200, response.text
     assert events[-1]["outcome"]["type"] == "success"
     detail = await thread_detail(client, thread)
-    assert detail["pendingInterrupt"] is None
+    assert detail["pendingInterrupts"] == []
     assert [item["content"] for item in detail["timeline"] if item.get("role") == "user"][
         -1
     ] == boundary
@@ -129,21 +133,6 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
                 running.cancel()
                 with suppress(asyncio.CancelledError):
                     await running
-
-
-async def test_create_thread_from_existing_draft_stores_reference(settings):
-    stub = BusinessStub()
-    stub.save(42, {"title": "继续编辑", "deadline": None, "category": None, "matchingMode": None})
-    app = app_with_model(settings, ScriptedModel(), stub)
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        thread = await create_thread(client, draftId=42)
-        snapshot = await thread_detail(client, thread)
-        assert snapshot["activeDraftId"] == 42
-        assert snapshot["activeDraftVersion"] == stub.drafts[42]["draftVersion"]
-        assert snapshot["timeline"] == []
-        assert "继续编辑" not in str(snapshot)
-        state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
-        assert state.values["active_draft_id"] == 42 and "继续编辑" not in str(state.values)
 
 
 async def test_six_live_streams_can_run_on_independent_threads(settings):
@@ -322,11 +311,10 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         assert events[-1]["outcome"]["type"] == "success", events
         memories.recall.assert_not_awaited()
         memories.schedule.assert_not_called()
-        action_message = model.calls[-1][-1].content
+        action_message = model.calls[-1][-1].text.split("\n", 1)[-1]
         assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
         detail = await thread_detail(client, thread)
-        assert detail["activeTaskContext"] == {"taskId": 69}
         assert detail["lastMessagePreview"] == "帮我看看附近任务"
         assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
             "user",
@@ -396,7 +384,9 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
     stub = BusinessStub()
     model = ScriptedModel()
     stub.task["requesterId"] = 202
-    model.enqueue(tool_call("accept_task_directly", {"task_id": 69}, "call_accept"))
+    model.enqueue(
+        tool_call("accept_task_directly", {"task_id": 69, "terms_version": 3}, "call_accept")
+    )
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
@@ -420,7 +410,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
 
         detail = await thread_detail(client, thread)
         assert detail["lastMessagePreview"] == "帮我接 69 号任务"
-        assert detail["pendingInterrupt"]["interruptId"] == interrupt["id"]
+        assert detail["pendingInterrupts"][0]["interruptId"] == interrupt["id"]
 
         memories = app.state.services.memories
         memories.recall = AsyncMock(return_value={})
@@ -530,7 +520,7 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
 
 async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
     client, model, _ = agent
-    thread = await create_thread(client, taskId=69)
+    thread = await create_thread(client)
     model.enqueue(
         tool_call(
             "show_ui",
@@ -573,7 +563,6 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
         for m in model.calls[-1]
     )
     detail = await thread_detail(client, thread)
-    assert detail["activeTaskContext"] == {"taskId": 69}
     (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
     assert snapshot["operations"] == ops
 
@@ -587,8 +576,13 @@ async def test_native_page_can_add_references_to_text_without_a_forced_lookup(ag
     )
     assert events[-1]["outcome"]["type"] == "success"
     assert not stub.calls
-    assert json.loads(model.calls[-1][-2].text.split("\n", 1)[1])["references"] == refs
-    assert (await thread_detail(client, thread))["activeTaskContext"] == {
-        "taskId": 69,
-        "termsVersion": 3,
-    }
+    source, plain = model.calls[-1][-1].text.split("\n", 1)
+    assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"
+    await run(client, thread, "现在说另一件事")
+    prompts = [m.text for m in model.calls[-1] if m.type == "human" and "applicationId" in m.text]
+    assert len(prompts) == 1 and "先不用查询" in prompts[0]
+    timeline = (await thread_detail(client, thread))["timeline"]
+    assert json.loads(source)["createdAt"] == timeline[0]["createdAt"]
+    assert timeline[0]["references"] == refs
+    assert timeline[0]["content"] == "先不用查询，看看这条引用"
+    assert all("references" not in item for item in timeline[1:])

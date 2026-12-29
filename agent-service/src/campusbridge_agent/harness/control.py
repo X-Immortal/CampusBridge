@@ -9,8 +9,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import StateSnapshot
 
 from campusbridge_agent.harness.state import CampusBridgeAgentState, InterruptReason, graph_config
-from campusbridge_agent.runtime import AgentRuntimeContext, TurnReferences
-from campusbridge_agent.tools.state import reference_updates
+from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.ui.canvas import Canvas, CanvasEdit, apply_edit, emit_canvas
 
 
@@ -22,10 +21,12 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         context = runtime.context
         assert context
         run = context.run
+        run.approvals.clear()
+        run.decision = None
         run.write_started = False
         run.canvas_writes.clear()
         async with run.input_lock:
-            if run.stopping:
+            if run.stopping or run.authentication_required:
                 return {"jump_to": "end"}
             run.acknowledge(state["messages"])
             if not run.inbox and not run.canvas_edits:
@@ -42,12 +43,6 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
             for entry in metadata.pop("canvasEdits", []):
                 edit = CanvasEdit.model_validate(entry)
                 edits[edit.surface_id] = edit
-            refs = TurnReferences.model_validate(metadata["references"])
-            if refs.selection.model_fields_set:
-                run.refs = refs
-                updates.update(reference_updates(refs.selection))
-                if refs.selection.draft_id:
-                    updates["active_draft_version"] = refs.viewed.draft_version
             if "userAction" not in metadata and "questionId" not in metadata:
                 run.add_text(message.text)
         if edits:
@@ -113,8 +108,7 @@ async def close_incomplete_turn(
                 metadata.update(question=question, questionId=question["questionId"])
             extra.append(
                 ToolMessage(
-                    (f"{failure}。" if failure else "用户已停止本轮。")
-                    + "操作未返回结果，涉及写入时先核对最新业务记录。",
+                    (f"{failure}。" if failure else "用户已停止本轮。") + "未收到工具结果。",
                     name=call["name"],
                     tool_call_id=call["id"],
                     status="error",

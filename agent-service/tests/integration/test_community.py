@@ -53,7 +53,7 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         thread = await create_thread(client)
         _, events = await run(client, thread, "查看置顶答复后回复楼中楼")
         assert "pinnedReply" in str(events) and "周末也开" in str(events)
-        assert post["content"] not in str(events)
+        assert post["content"] in str(events)
         assert not [call for call in stub.calls if call[0] == "POST"]
         _, final = await run(client, thread, resume=approval(events))
         assert final[-1]["outcome"]["type"] == "success"

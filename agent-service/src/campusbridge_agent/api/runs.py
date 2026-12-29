@@ -10,7 +10,6 @@ from campusbridge_agent.api.inputs import (
     SteerInput,
     StreamInput,
     prepare_input,
-    thread_references,
     user_input,
 )
 from campusbridge_agent.api.responses import ApiResponse, reply
@@ -53,7 +52,7 @@ async def run_stream(
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     recorded = {message.id for message in snapshot.values.get("messages", [])}
     context.run.inbox = [m for m in thread.pending_inputs if m.id not in recorded]
-    run = await prepare_input(services.approvals, body, context, snapshot)
+    run = prepare_input(body, context, snapshot)
     return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
 
 
@@ -79,9 +78,8 @@ async def steer_run(
     async with run.input_lock:
         if active.task.done() or not run.accepting or run.stopping:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "运行已结束，请在会话中发送新消息")
-        if props and (props.selection or props.a2ui_client_data_model):
+        if props and props.a2ui_client_data_model:
             snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-            context.run.refs = thread_references(snapshot, props.selection)
             context.run.canvas_edits = canvas_edits(
                 snapshot.values.get("canvases", {}),
                 props.a2ui_client_data_model,
