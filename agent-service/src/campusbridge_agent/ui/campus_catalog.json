@@ -1,411 +1,2283 @@
 {
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
   "catalogId": "https://campusbridge.local/a2ui/v0_9/campus_catalog.json",
-  "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
+  "components": {
+    "Column": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "description": "A layout component that arranges its children vertically. To create a grid layout, nest Rows within this Column.",
+          "properties": {
+            "component": {
+              "const": "Column"
+            },
+            "children": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ChildList",
+              "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID."
+            },
+            "justify": {
+              "enum": [
+                "center",
+                "end",
+                "spaceAround",
+                "spaceBetween",
+                "spaceEvenly",
+                "start",
+                "stretch"
+              ],
+              "type": "string",
+              "default": "start",
+              "description": "Defines the arrangement of children along the main axis (vertically). Use 'spaceBetween' to push items to the edges (e.g. header at top, footer at bottom), or 'start'/'end'/'center' to pack them together."
+            },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string",
+              "default": "stretch",
+              "description": "Defines the alignment of children along the cross axis (horizontally). This is similar to the CSS 'align-items' property."
+            }
+          },
+          "required": [
+            "component",
+            "children"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Row": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "description": "A layout component that arranges its children horizontally. To create a grid layout, nest Columns within this Row.",
+          "properties": {
+            "component": {
+              "const": "Row"
+            },
+            "children": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ChildList",
+              "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list. Children cannot be defined inline, they must be referred to by ID."
+            },
+            "justify": {
+              "enum": [
+                "center",
+                "end",
+                "spaceAround",
+                "spaceBetween",
+                "spaceEvenly",
+                "start",
+                "stretch"
+              ],
+              "type": "string",
+              "default": "start",
+              "description": "Defines the arrangement of children along the main axis (horizontally). Use 'spaceBetween' to push items to the edges, or 'start'/'end'/'center' to pack them together."
+            },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string",
+              "default": "stretch",
+              "description": "Defines the alignment of children along the cross axis (vertically). This is similar to the CSS 'align-items' property, but uses camelCase values (e.g., 'start')."
+            }
+          },
+          "required": [
+            "component",
+            "children"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Card": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Card"
+            },
+            "child": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentId",
+              "description": "The ID of the single child component to be rendered inside the card. To display multiple elements, you MUST wrap them in a layout component (like Column or Row) and pass that container's ID here. Do NOT pass multiple IDs or a non-existent ID."
+            }
+          },
+          "required": [
+            "component",
+            "child"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "List": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "List"
+            },
+            "children": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ChildList",
+              "description": "Defines the children. Use an array of strings for a fixed set of children, or a template object to generate children from a data list."
+            },
+            "direction": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ],
+              "type": "string",
+              "default": "vertical",
+              "description": "The direction in which the list items are laid out."
+            },
+            "align": {
+              "enum": [
+                "start",
+                "center",
+                "end",
+                "stretch"
+              ],
+              "type": "string",
+              "default": "stretch",
+              "description": "Defines the alignment of children along the cross axis."
+            },
+            "listStyle": {
+              "enum": [
+                "ordered",
+                "unordered",
+                "none"
+              ],
+              "type": "string",
+              "description": "The style of the list (ordered, unordered, or none)."
+            }
+          },
+          "required": [
+            "component",
+            "children"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Tabs": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Tabs"
+            },
+            "tabs": {
+              "description": "An array of objects, where each object defines a tab with a title and a child component.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+                    "description": "The tab title."
+                  },
+                  "child": {
+                    "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentId",
+                    "description": "The ID of the child component."
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "child"
+                ]
+              },
+              "minItems": 1,
+              "type": "array"
+            }
+          },
+          "required": [
+            "component",
+            "tabs"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Divider": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Divider"
+            },
+            "axis": {
+              "enum": [
+                "vertical",
+                "horizontal"
+              ],
+              "type": "string",
+              "default": "horizontal",
+              "description": "The orientation of the divider."
+            }
+          },
+          "required": [
+            "component"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Text": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Text"
+            },
+            "text": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The text content to display. While simple Markdown formatting is supported (i.e. without HTML, images, or links), utilizing dedicated UI components is generally preferred for a richer and more structured presentation."
+            },
+            "variant": {
+              "enum": [
+                "h1",
+                "h2",
+                "h3",
+                "h4",
+                "h5",
+                "caption",
+                "body"
+              ],
+              "type": "string",
+              "default": "body",
+              "description": "A hint for the base text style."
+            }
+          },
+          "required": [
+            "component",
+            "text"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Icon": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Icon"
+            },
+            "name": {
+              "description": "The name of the icon to display.",
+              "oneOf": [
+                {
+                  "enum": [
+                    "accountCircle",
+                    "add",
+                    "arrowBack",
+                    "arrowForward",
+                    "attachFile",
+                    "calendarToday",
+                    "call",
+                    "camera",
+                    "check",
+                    "close",
+                    "delete",
+                    "download",
+                    "edit",
+                    "event",
+                    "error",
+                    "fastForward",
+                    "favorite",
+                    "favoriteOff",
+                    "folder",
+                    "help",
+                    "home",
+                    "info",
+                    "locationOn",
+                    "lock",
+                    "lockOpen",
+                    "mail",
+                    "menu",
+                    "moreVert",
+                    "moreHoriz",
+                    "notificationsOff",
+                    "notifications",
+                    "pause",
+                    "payment",
+                    "person",
+                    "phone",
+                    "photo",
+                    "play",
+                    "print",
+                    "refresh",
+                    "rewind",
+                    "search",
+                    "send",
+                    "settings",
+                    "share",
+                    "shoppingCart",
+                    "skipNext",
+                    "skipPrevious",
+                    "star",
+                    "starHalf",
+                    "starOff",
+                    "stop",
+                    "upload",
+                    "visibility",
+                    "visibilityOff",
+                    "volumeDown",
+                    "volumeMute",
+                    "volumeOff",
+                    "volumeUp",
+                    "warning"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "svgPath": {
+                      "type": "string"
+                    }
+                  },
+                  "additionalProperties": false,
+                  "required": [
+                    "svgPath"
+                  ]
+                },
+                {
+                  "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
+                }
+              ]
+            }
+          },
+          "required": [
+            "component",
+            "name"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Image": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Image"
+            },
+            "url": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The URL of the image to display.",
+              "x-a2ui-url-context": "media"
+            },
+            "description": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "Accessibility text for the image."
+            },
+            "fit": {
+              "enum": [
+                "contain",
+                "cover",
+                "fill",
+                "none",
+                "scaleDown"
+              ],
+              "type": "string",
+              "default": "fill",
+              "description": "Specifies how the image should be resized to fit its container. This corresponds to the CSS 'object-fit' property."
+            },
+            "variant": {
+              "enum": [
+                "icon",
+                "avatar",
+                "smallFeature",
+                "mediumFeature",
+                "largeFeature",
+                "header"
+              ],
+              "type": "string",
+              "default": "mediumFeature",
+              "description": "A hint for the image size and style."
+            }
+          },
+          "required": [
+            "component",
+            "url"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "TextField": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "TextField"
+            },
+            "label": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            },
+            "value": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The value of the text field."
+            },
+            "variant": {
+              "enum": [
+                "longText",
+                "number",
+                "shortText",
+                "obscured"
+              ],
+              "type": "string",
+              "default": "shortText",
+              "description": "The type of input field to display."
+            },
+            "validationRegexp": {
+              "type": "string",
+              "description": "A regular expression used for client-side validation of the input."
+            }
+          },
+          "required": [
+            "component",
+            "label"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "CheckBox": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "CheckBox"
+            },
+            "label": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The text to display next to the checkbox."
+            },
+            "value": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicBoolean",
+              "description": "The current state of the checkbox (true for checked, false for unchecked)."
+            }
+          },
+          "required": [
+            "component",
+            "label",
+            "value"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "ChoicePicker": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "description": "A component that allows selecting one or more options from a list.",
+          "properties": {
+            "component": {
+              "const": "ChoicePicker"
+            },
+            "label": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The label for the group of options."
+            },
+            "variant": {
+              "enum": [
+                "multipleSelection",
+                "mutuallyExclusive"
+              ],
+              "type": "string",
+              "default": "mutuallyExclusive",
+              "description": "A hint for how the choice picker should be displayed and behave."
+            },
+            "options": {
+              "description": "The list of available options to choose from.",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+                    "description": "The text to display for this option."
+                  },
+                  "value": {
+                    "description": "The stable value associated with this option.",
+                    "type": "string"
+                  }
+                },
+                "additionalProperties": false,
+                "required": [
+                  "label",
+                  "value"
+                ]
+              },
+              "type": "array"
+            },
+            "value": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicStringList",
+              "description": "The list of currently selected values. This should be bound to a string array in the data model."
+            },
+            "displayStyle": {
+              "enum": [
+                "checkbox",
+                "chips"
+              ],
+              "type": "string",
+              "default": "checkbox",
+              "description": "The display style of the component."
+            },
+            "filterable": {
+              "type": "boolean",
+              "default": false,
+              "description": "If true, displays a search input to filter the options."
+            }
+          },
+          "required": [
+            "component",
+            "options",
+            "value"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "DateTimeInput": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "DateTimeInput"
+            },
+            "value": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The selected date and/or time value in ISO 8601 format. If not yet set, initialize with an empty string."
+            },
+            "enableDate": {
+              "type": "boolean",
+              "default": false,
+              "description": "If true, allows the user to select a date."
+            },
+            "enableTime": {
+              "type": "boolean",
+              "default": false,
+              "description": "If true, allows the user to select a time."
+            },
+            "min": {
+              "allOf": [
+                {
+                  "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "description": "The minimum allowed date/time in ISO 8601 format."
+            },
+            "max": {
+              "allOf": [
+                {
+                  "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString"
+                },
+                {
+                  "if": {
+                    "type": "string"
+                  },
+                  "then": {
+                    "oneOf": [
+                      {
+                        "format": "date"
+                      },
+                      {
+                        "format": "time"
+                      },
+                      {
+                        "format": "date-time"
+                      }
+                    ]
+                  }
+                }
+              ],
+              "description": "The maximum allowed date/time in ISO 8601 format."
+            },
+            "label": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The text label for the input field."
+            }
+          },
+          "required": [
+            "component",
+            "value"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Slider": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Slider"
+            },
+            "label": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicString",
+              "description": "The label for the slider."
+            },
+            "min": {
+              "type": "number",
+              "default": 0,
+              "description": "The minimum value of the slider."
+            },
+            "max": {
+              "description": "The maximum value of the slider.",
+              "type": "number"
+            },
+            "value": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DynamicNumber",
+              "description": "The current value of the slider."
+            }
+          },
+          "required": [
+            "component",
+            "max",
+            "value"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Button": {
+      "type": "object",
+      "allOf": [
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentCommon"
+        },
+        {
+          "$ref": "#/$defs/CatalogComponentCommon"
+        },
+        {
+          "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Checkable"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "component": {
+              "const": "Button"
+            },
+            "child": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/ComponentId",
+              "description": "The ID of the child component. Use a 'Text' component for a labeled button. Only use an 'Icon' if the requirements explicitly ask for an icon-only button."
+            },
+            "variant": {
+              "enum": [
+                "default",
+                "primary",
+                "borderless"
+              ],
+              "type": "string",
+              "default": "default",
+              "description": "A hint for the button style. If omitted, a default button style is used. 'primary' indicates this is the main call-to-action button. 'borderless' means the button has no visual border or background, making its child content appear like a clickable link."
+            },
+            "action": {
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Action"
+            }
+          },
+          "required": [
+            "component",
+            "child",
+            "action"
+          ]
+        }
+      ],
+      "unevaluatedProperties": false
+    },
+    "Badge": {
+      "properties": {
+        "component": {
+          "const": "Badge"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "variant": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "Markdown": {
+      "properties": {
+        "component": {
+          "const": "Markdown"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "AlertBanner": {
+      "properties": {
+        "component": {
+          "const": "AlertBanner"
+        },
+        "text": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "variant": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "text"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "TaskDraftEditor": {
+      "properties": {
+        "component": {
+          "const": "TaskDraftEditor"
+        },
+        "draftId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "draftVersion": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "fields": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/BusinessDraftFields"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "missingRequiredFields": {
+          "oneOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "TaskCard": {
+      "properties": {
+        "termsVersion": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "category": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewCategory"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "matchingMode": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewMatchingMode"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "rewardType": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewRewardType"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "rewardAmount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "rewardDescription": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "campus": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewCampus"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "location": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "deadline": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "status": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewStatus"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "deliveryDeadline": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "component": {
+          "const": "TaskCard"
+        },
+        "taskId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "title": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "taskId",
+        "title"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "TaskList": {
+      "properties": {
+        "component": {
+          "const": "TaskList"
+        },
+        "items": {
+          "oneOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/TaskListItem"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "matchReasons": {
+          "oneOf": [
+            {
+              "items": {
+                "type": "string"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "total": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "hasMore": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "actions": {
+          "oneOf": [
+            {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/EventAction"
+                  },
+                  {
+                    "$ref": "#/$defs/LocalAction"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "items"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "ApplicantComparison": {
+      "properties": {
+        "component": {
+          "const": "ApplicantComparison"
+        },
+        "taskId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "applicants": {
+          "oneOf": [
+            {
+              "items": {
+                "$ref": "#/$defs/Applicant"
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "actions": {
+          "oneOf": [
+            {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/EventAction"
+                  },
+                  {
+                    "$ref": "#/$defs/LocalAction"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "taskId",
+        "applicants"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "UserCreditBadge": {
+      "properties": {
+        "requesterBreachCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "providerBreachCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "requesterReviewCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "providerReviewCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "averageRating": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "requesterCompletedCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "providerCompletedCount": {
+          "oneOf": [
+            {
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "requesterPositiveRate": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "providerPositiveRate": {
+          "oneOf": [
+            {
+              "type": "number"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "component": {
+          "const": "UserCreditBadge"
+        },
+        "userId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "nickname": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "verified": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "followedByCurrentUser": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "mutualFollow": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "userId",
+        "nickname"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    },
+    "FulfillmentTracker": {
+      "properties": {
+        "component": {
+          "const": "FulfillmentTracker"
+        },
+        "taskId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "status": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/TaskDetailViewStatus"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "deliveryDeadline": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "reminderAt": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "autoConfirmAt": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "routeHintAvailable": {
+          "oneOf": [
+            {
+              "type": "boolean"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "proofId": {
+          "oneOf": [
+            {
+              "exclusiveMaximum": 9223372036854775808,
+              "exclusiveMinimum": 0,
+              "type": "integer"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "latestProof": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ProofSummary"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "rejectReason": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        },
+        "actions": {
+          "oneOf": [
+            {
+              "items": {
+                "oneOf": [
+                  {
+                    "$ref": "#/$defs/EventAction"
+                  },
+                  {
+                    "$ref": "#/$defs/LocalAction"
+                  }
+                ]
+              },
+              "type": "array"
+            },
+            {
+              "$ref": "#/$defs/Binding"
+            }
+          ]
+        }
+      },
+      "required": [
+        "component",
+        "taskId",
+        "status"
+      ],
+      "type": "object",
+      "unevaluatedProperties": false
+    }
+  },
   "functions": {
-    "toggle": {},
+    "toggle": {
+      "$defs": {
+        "JsonObject": {
+          "additionalProperties": {
+            "$ref": "#/$defs/JsonValue"
+          },
+          "type": "object"
+        },
+        "JsonValue": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "const": "toggle",
+          "title": "Call",
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/JsonObject"
+        }
+      },
+      "required": [
+        "call"
+      ],
+      "title": "Toggle",
+      "type": "object",
+      "returnType": "void",
+      "requiresUserActivation": true
+    },
     "navigateNative": {
-      "pages": [
+      "$defs": {
+        "NativePage": {
+          "enum": [
+            "verification",
+            "privateChat",
+            "taskDrafts",
+            "taskDetail",
+            "fulfillmentDetail"
+          ],
+          "title": "NativePage",
+          "type": "string"
+        },
+        "NavigationArgs": {
+          "additionalProperties": true,
+          "properties": {
+            "page": {
+              "$ref": "#/$defs/NativePage"
+            }
+          },
+          "required": [
+            "page"
+          ],
+          "title": "NavigationArgs",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "const": "navigateNative",
+          "title": "Call",
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/NavigationArgs"
+        }
+      },
+      "required": [
+        "call",
+        "args"
+      ],
+      "title": "NavigateNative",
+      "type": "object",
+      "returnType": "void",
+      "requiresUserActivation": true
+    }
+  },
+  "$defs": {
+    "CatalogComponentCommon": {
+      "type": "object",
+      "properties": {
+        "weight": {
+          "type": "number",
+          "description": "The relative weight of this component within a Row or Column. This is similar to the CSS 'flex-grow' property. Note: this may ONLY be set when the component is a direct descendant of a Row or Column."
+        }
+      }
+    },
+    "Binding": {
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "maxLength": 300,
+          "pattern": "^(?:/(?:[^~]|~[01])*)?$",
+          "type": "string"
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "BusinessDraftFields": {
+      "additionalProperties": false,
+      "properties": {
+        "category": {
+          "$ref": "#/$defs/CreateTaskRequestCategory"
+        },
+        "matchingMode": {
+          "$ref": "#/$defs/CreateTaskRequestMatchingMode"
+        },
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "campus": {
+          "$ref": "#/$defs/CreateTaskRequestCampus"
+        },
+        "location": {
+          "type": "string"
+        },
+        "deliveryLocation": {
+          "type": "string"
+        },
+        "deadline": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "deliveryDeadline": {
+          "format": "date-time",
+          "type": "string"
+        },
+        "rewardType": {
+          "$ref": "#/$defs/CreateTaskRequestRewardType"
+        },
+        "rewardAmount": {
+          "type": "integer"
+        },
+        "rewardDescription": {
+          "type": "string"
+        },
+        "completionStandard": {
+          "type": "string"
+        },
+        "requiresProof": {
+          "type": "boolean"
+        }
+      },
+      "type": "object"
+    },
+    "CreateTaskRequestCampus": {
+      "enum": [
+        "仙林",
+        "浦口",
+        "苏州",
+        "鼓楼"
+      ],
+      "type": "string"
+    },
+    "CreateTaskRequestCategory": {
+      "enum": [
+        "AGENCY",
+        "ERRAND",
+        "TUTORING"
+      ],
+      "type": "string"
+    },
+    "CreateTaskRequestMatchingMode": {
+      "enum": [
+        "APPLICATION",
+        "DIRECT_ACCEPT"
+      ],
+      "type": "string"
+    },
+    "CreateTaskRequestRewardType": {
+      "enum": [
+        "FREE",
+        "OFFLINE",
+        "ONLINE"
+      ],
+      "type": "string"
+    },
+    "TaskDetailViewCampus": {
+      "enum": [
+        "仙林",
+        "浦口",
+        "苏州",
+        "鼓楼"
+      ],
+      "type": "string"
+    },
+    "TaskDetailViewCategory": {
+      "enum": [
+        "AGENCY",
+        "ERRAND",
+        "TUTORING"
+      ],
+      "type": "string"
+    },
+    "TaskDetailViewMatchingMode": {
+      "enum": [
+        "APPLICATION",
+        "DIRECT_ACCEPT"
+      ],
+      "type": "string"
+    },
+    "TaskDetailViewRewardType": {
+      "enum": [
+        "FREE",
+        "OFFLINE",
+        "ONLINE"
+      ],
+      "type": "string"
+    },
+    "TaskDetailViewStatus": {
+      "enum": [
+        "CANCELLED",
+        "COMPLETED",
+        "DISPUTED",
+        "IN_PROGRESS",
+        "OPEN",
+        "PENDING_CONFIRMATION",
+        "PENDING_REVIEW",
+        "REJECTED"
+      ],
+      "type": "string"
+    },
+    "Event": {
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "pattern": "^[A-Za-z0-9_-]{1,80}$",
+          "type": "string"
+        },
+        "context": {
+          "$ref": "#/$defs/EventContext"
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "EventAction": {
+      "additionalProperties": false,
+      "properties": {
+        "event": {
+          "$ref": "#/$defs/Event"
+        }
+      },
+      "required": [
+        "event"
+      ],
+      "type": "object"
+    },
+    "EventContext": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "description": "Business references and component-specific JSON sent back with the action.",
+      "properties": {
+        "draftId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "draftVersion": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "taskId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "termsVersion": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "proofId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "applicationId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "negotiationId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        }
+      },
+      "type": "object"
+    },
+    "JsonObject": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "type": "object"
+    },
+    "JsonValue": {},
+    "LocalAction": {
+      "additionalProperties": false,
+      "properties": {
+        "functionCall": {
+          "discriminator": {
+            "mapping": {
+              "navigateNative": "#/$defs/NavigateNative",
+              "toggle": "#/$defs/Toggle"
+            },
+            "propertyName": "call"
+          },
+          "oneOf": [
+            {
+              "$ref": "#/$defs/Toggle"
+            },
+            {
+              "$ref": "#/$defs/NavigateNative"
+            }
+          ]
+        }
+      },
+      "required": [
+        "functionCall"
+      ],
+      "type": "object"
+    },
+    "NativePage": {
+      "enum": [
         "verification",
         "privateChat",
         "taskDrafts",
         "taskDetail",
         "fulfillmentDetail"
-      ]
-    }
-  },
-  "components": {
-    "AlertBanner": {
-      "properties": [
-        "text",
-        "title",
-        "variant"
       ],
-      "types": {
-        "text": "string",
-        "title": "string",
-        "variant": "string"
+      "type": "string"
+    },
+    "NavigateNative": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "const": "navigateNative",
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/NavigationArgs"
+        }
       },
       "required": [
-        "text"
-      ]
-    },
-    "ApplicantComparison": {
-      "properties": [
-        "taskId",
-        "applicants",
-        "actions"
+        "call",
+        "args"
       ],
-      "types": {
-        "taskId": "integer",
-        "applicants": "array",
-        "actions": "array"
+      "type": "object"
+    },
+    "NavigationArgs": {
+      "additionalProperties": true,
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/NativePage"
+        }
       },
       "required": [
-        "taskId",
-        "applicants"
-      ]
-    },
-    "Badge": {
-      "properties": [
-        "text",
-        "variant"
+        "page"
       ],
-      "types": {
-        "text": "string",
-        "variant": "string"
+      "type": "object"
+    },
+    "TaskDetailViewCancellationReason": {
+      "enum": [
+        "BREACH_REFUND",
+        "DELIVERY_TIMEOUT",
+        "MUTUAL_RELEASE",
+        "NO_FAULT_RELEASE",
+        "RECRUITMENT_TIMEOUT",
+        "REPORT",
+        "REQUESTER_CANCELLED",
+        "REVIEW_WITHDRAWN"
+      ],
+      "type": "string"
+    },
+    "TaskListItem": {
+      "additionalProperties": false,
+      "properties": {
+        "requesterId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "providerId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "termsVersion": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "category": {
+          "$ref": "#/$defs/TaskDetailViewCategory"
+        },
+        "matchingMode": {
+          "$ref": "#/$defs/TaskDetailViewMatchingMode"
+        },
+        "rewardType": {
+          "$ref": "#/$defs/TaskDetailViewRewardType"
+        },
+        "rewardAmount": {
+          "type": "integer"
+        },
+        "rewardDescription": {
+          "type": "string"
+        },
+        "campus": {
+          "$ref": "#/$defs/TaskDetailViewCampus"
+        },
+        "location": {
+          "type": "string"
+        },
+        "deadline": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TaskDetailViewStatus"
+        },
+        "deliveryDeadline": {
+          "type": "string"
+        },
+        "id": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "title": {
+          "type": "string"
+        },
+        "acceptedAt": {
+          "type": "string"
+        },
+        "deliveryLocation": {
+          "type": "string"
+        },
+        "requiresProof": {
+          "type": "boolean"
+        },
+        "candidateCount": {
+          "type": "integer"
+        },
+        "rejectionReason": {
+          "type": "string"
+        },
+        "cancellationReason": {
+          "$ref": "#/$defs/TaskDetailViewCancellationReason"
+        },
+        "description": {
+          "type": "string"
+        },
+        "completionStandard": {
+          "type": "string"
+        },
+        "requesterName": {
+          "type": "string"
+        },
+        "providerName": {
+          "type": "string"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "taskId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        }
       },
       "required": [
-        "text"
-      ]
-    },
-    "Button": {
-      "properties": [
-        "child",
-        "action",
-        "variant",
-        "primary"
-      ],
-      "types": {
-        "child": "string",
-        "action": "object",
-        "variant": "string",
-        "primary": "boolean"
-      },
-      "required": [
-        "child",
-        "action"
-      ]
-    },
-    "Card": {
-      "properties": [
-        "child"
-      ],
-      "types": {
-        "child": "string"
-      },
-      "required": [
-        "child"
-      ]
-    },
-    "CheckBox": {
-      "properties": [
-        "label",
-        "value"
-      ],
-      "types": {
-        "label": "string",
-        "value": "boolean"
-      }
-    },
-    "ChoicePicker": {
-      "properties": [
-        "label",
-        "options",
-        "value",
-        "variant"
-      ],
-      "types": {
-        "label": "string",
-        "options": "array",
-        "value": "array",
-        "variant": "string"
-      }
-    },
-    "Column": {
-      "properties": [
-        "children",
-        "align",
-        "justify"
-      ],
-      "types": {
-        "children": "array",
-        "align": "string",
-        "justify": "string"
-      },
-      "required": [
-        "children"
-      ]
-    },
-    "DateTimeInput": {
-      "properties": [
-        "label",
-        "value",
-        "enableDate",
-        "enableTime"
-      ],
-      "types": {
-        "label": "string",
-        "value": "string",
-        "enableDate": "boolean",
-        "enableTime": "boolean"
-      }
-    },
-    "Divider": {
-      "properties": [
-        "axis"
-      ],
-      "types": {
-        "axis": "string"
-      }
-    },
-    "FulfillmentTracker": {
-      "properties": [
-        "taskId",
-        "status",
-        "deliveryDeadline",
-        "reminderAt",
-        "autoConfirmAt",
-        "routeHintAvailable",
-        "proofId",
-        "latestProof",
-        "rejectReason",
-        "actions"
-      ],
-      "types": {
-        "taskId": "integer",
-        "status": "string",
-        "deliveryDeadline": "string",
-        "reminderAt": "string",
-        "autoConfirmAt": "string",
-        "routeHintAvailable": "boolean",
-        "proofId": "integer",
-        "latestProof": "object",
-        "rejectReason": "string",
-        "actions": "array"
-      },
-      "required": [
-        "taskId",
-        "status"
-      ]
-    },
-    "Icon": {
-      "properties": [
-        "name"
-      ],
-      "types": {
-        "name": "string"
-      },
-      "required": [
-        "name"
-      ]
-    },
-    "Image": {
-      "properties": [
-        "url",
-        "alt",
-        "fit",
-        "variant"
-      ],
-      "types": {
-        "url": "string",
-        "alt": "string",
-        "fit": "string",
-        "variant": "string"
-      },
-      "required": [
-        "url"
-      ]
-    },
-    "List": {
-      "properties": [
-        "children",
-        "direction"
-      ],
-      "types": {
-        "children": "array",
-        "direction": "string"
-      },
-      "required": [
-        "children"
-      ]
-    },
-    "Markdown": {
-      "properties": [
-        "text"
-      ],
-      "types": {
-        "text": "string"
-      },
-      "required": [
-        "text"
-      ]
-    },
-    "Row": {
-      "properties": [
-        "children",
-        "align",
-        "justify"
-      ],
-      "types": {
-        "children": "array",
-        "align": "string",
-        "justify": "string"
-      },
-      "required": [
-        "children"
-      ]
-    },
-    "Slider": {
-      "properties": [
-        "label",
-        "value",
-        "min",
-        "max",
-        "step"
-      ],
-      "types": {
-        "label": "string",
-        "value": "number",
-        "min": "number",
-        "max": "number",
-        "step": "number"
-      }
-    },
-    "Tabs": {
-      "properties": [
-        "children",
-        "tabs"
-      ],
-      "types": {
-        "children": "array",
-        "tabs": "array"
-      }
-    },
-    "TaskCard": {
-      "properties": [
-        "termsVersion",
-        "category",
-        "matchingMode",
-        "rewardType",
-        "rewardAmount",
-        "rewardDescription",
-        "campus",
-        "location",
-        "deadline",
-        "status",
-        "deliveryDeadline",
-        "taskId",
         "title"
       ],
-      "types": {
-        "termsVersion": "integer",
-        "category": "string",
-        "matchingMode": "string",
-        "rewardType": "string",
-        "rewardAmount": "integer",
-        "rewardDescription": "string",
-        "campus": "string",
-        "location": "string",
-        "deadline": "string",
-        "status": "string",
-        "deliveryDeadline": "string",
-        "taskId": "integer",
-        "title": "string"
+      "type": "object"
+    },
+    "Toggle": {
+      "additionalProperties": false,
+      "properties": {
+        "call": {
+          "const": "toggle",
+          "type": "string"
+        },
+        "args": {
+          "$ref": "#/$defs/JsonObject"
+        }
       },
       "required": [
-        "taskId",
-        "title"
-      ]
-    },
-    "TaskDraftEditor": {
-      "properties": [
-        "draftId",
-        "draftVersion",
-        "fields",
-        "missingRequiredFields"
+        "call"
       ],
-      "types": {
-        "draftId": "integer",
-        "draftVersion": "integer",
-        "fields": "object",
-        "missingRequiredFields": "array"
+      "type": "object"
+    },
+    "Applicant": {
+      "additionalProperties": false,
+      "properties": {
+        "verified": {
+          "type": "boolean"
+        },
+        "completedCount": {
+          "type": "integer"
+        },
+        "positiveRate": {
+          "type": "number"
+        },
+        "reviewCount": {
+          "type": "integer"
+        },
+        "applicationId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "applicantId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "message": {
+          "type": "string"
+        },
+        "status": {
+          "$ref": "#/$defs/TaskCandidateViewStatus"
+        },
+        "createdAt": {
+          "type": "string"
+        },
+        "nickname": {
+          "type": "string"
+        },
+        "campus": {
+          "$ref": "#/$defs/TaskCandidateViewCampus"
+        },
+        "avatarUrl": {
+          "type": "string"
+        }
       },
       "required": [
-        "draftId"
-      ]
-    },
-    "TaskList": {
-      "properties": [
-        "items",
-        "matchReasons",
-        "total",
-        "hasMore",
-        "actions"
+        "applicationId"
       ],
-      "types": {
-        "items": "array",
-        "matchReasons": "array",
-        "total": "integer",
-        "hasMore": "boolean",
-        "actions": "array"
+      "type": "object"
+    },
+    "TaskCandidateViewCampus": {
+      "enum": [
+        "仙林",
+        "浦口",
+        "苏州",
+        "鼓楼"
+      ],
+      "type": "string"
+    },
+    "TaskCandidateViewStatus": {
+      "enum": [
+        "ACCEPTED",
+        "CANCELLED",
+        "PENDING",
+        "REJECTED",
+        "WITHDRAWN"
+      ],
+      "type": "string"
+    },
+    "ProofSummary": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "taskId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "deliveryDeadline": {
+          "type": "string"
+        },
+        "submittedAt": {
+          "type": "string"
+        },
+        "rejectedAt": {
+          "type": "string"
+        },
+        "rejectReason": {
+          "type": "string"
+        },
+        "attachmentCount": {
+          "type": "integer"
+        }
       },
       "required": [
-        "items"
-      ]
-    },
-    "Text": {
-      "properties": [
-        "text",
-        "variant"
+        "id"
       ],
-      "types": {
-        "text": "string",
-        "variant": "string"
+      "type": "object"
+    },
+    "theme": {
+      "additionalProperties": true,
+      "properties": {
+        "primaryColor": {
+          "pattern": "^#[0-9a-fA-F]{6}$",
+          "type": "string",
+          "description": "The primary brand color used for highlights (e.g., primary buttons, active borders). Renderers may generate variants of this color for different contexts. Format: Hexadecimal code (e.g., '#00BFFF')."
+        },
+        "iconUrl": {
+          "type": "string",
+          "description": "A URL for an image that identifies the agent or tool associated with the surface.",
+          "format": "uri",
+          "x-a2ui-url-context": "media"
+        },
+        "agentDisplayName": {
+          "type": "string",
+          "description": "Text to be displayed next to the surface to identify the agent or tool that created it."
+        }
       },
-      "required": [
-        "text"
-      ]
+      "type": "object"
     },
-    "TextField": {
-      "properties": [
-        "label",
-        "value",
-        "variant",
-        "validation"
+    "anyComponent": {
+      "oneOf": [
+        {
+          "$ref": "#/components/Column"
+        },
+        {
+          "$ref": "#/components/Row"
+        },
+        {
+          "$ref": "#/components/Card"
+        },
+        {
+          "$ref": "#/components/List"
+        },
+        {
+          "$ref": "#/components/Tabs"
+        },
+        {
+          "$ref": "#/components/Divider"
+        },
+        {
+          "$ref": "#/components/Text"
+        },
+        {
+          "$ref": "#/components/Icon"
+        },
+        {
+          "$ref": "#/components/Image"
+        },
+        {
+          "$ref": "#/components/TextField"
+        },
+        {
+          "$ref": "#/components/CheckBox"
+        },
+        {
+          "$ref": "#/components/ChoicePicker"
+        },
+        {
+          "$ref": "#/components/DateTimeInput"
+        },
+        {
+          "$ref": "#/components/Slider"
+        },
+        {
+          "$ref": "#/components/Button"
+        },
+        {
+          "$ref": "#/components/Badge"
+        },
+        {
+          "$ref": "#/components/Markdown"
+        },
+        {
+          "$ref": "#/components/AlertBanner"
+        },
+        {
+          "$ref": "#/components/TaskDraftEditor"
+        },
+        {
+          "$ref": "#/components/TaskCard"
+        },
+        {
+          "$ref": "#/components/TaskList"
+        },
+        {
+          "$ref": "#/components/ApplicantComparison"
+        },
+        {
+          "$ref": "#/components/UserCreditBadge"
+        },
+        {
+          "$ref": "#/components/FulfillmentTracker"
+        }
       ],
-      "types": {
-        "label": "string",
-        "value": "string",
-        "variant": "string",
-        "validation": "object"
+      "discriminator": {
+        "propertyName": "component"
       }
     },
-    "UserCreditBadge": {
-      "properties": [
-        "requesterBreachCount",
-        "providerBreachCount",
-        "requesterReviewCount",
-        "providerReviewCount",
-        "averageRating",
-        "requesterCompletedCount",
-        "providerCompletedCount",
-        "requesterPositiveRate",
-        "providerPositiveRate",
-        "userId",
-        "nickname",
-        "verified",
-        "followedByCurrentUser",
-        "mutualFollow"
-      ],
-      "types": {
-        "requesterBreachCount": "integer",
-        "providerBreachCount": "integer",
-        "requesterReviewCount": "integer",
-        "providerReviewCount": "integer",
-        "averageRating": "number",
-        "requesterCompletedCount": "integer",
-        "providerCompletedCount": "integer",
-        "requesterPositiveRate": "number",
-        "providerPositiveRate": "number",
-        "userId": "integer",
-        "nickname": "string",
-        "verified": "boolean",
-        "followedByCurrentUser": "boolean",
-        "mutualFollow": "boolean"
-      },
-      "required": [
-        "userId",
-        "nickname"
+    "anyFunction": {
+      "oneOf": [
+        {
+          "$ref": "#/functions/toggle"
+        },
+        {
+          "$ref": "#/functions/navigateNative"
+        }
       ]
     }
   }

@@ -4,14 +4,13 @@ from enum import StrEnum
 from functools import cached_property
 from typing import Annotated, Literal, Self
 
+from a2ui.core.basic_catalog import v0_9 as basic
 from pydantic import (
     Field,
     JsonValue,
     StrictBool,
-    StrictFloat,
     StrictInt,
     StringConstraints,
-    field_validator,
     model_validator,
 )
 
@@ -113,66 +112,10 @@ ActionList = list[Action]
 class Node(ApiInput):
     id: Identifier
 
-    def child_ids(self) -> list[str]:
-        return []
 
-
-class Container(Node):
-    children: list[Identifier]
-
-    def child_ids(self) -> list[str]:
-        return self.children
-
-
-class Stack(Container):
-    component: Literal["Column", "Row"]
-    align: str | Binding | None = None
-    justify: str | Binding | None = None
-
-
-class Wrapper(Node):
-    child: Identifier
-
-    def child_ids(self) -> list[str]:
-        return [self.child]
-
-
-class Card(Wrapper):
-    component: Literal["Card"]
-
-
-class ItemList(Container):
-    component: Literal["List"]
-    direction: str | Binding | None = None
-
-
-class Tabs(Container):
-    component: Literal["Tabs"]
-    children: list[Identifier] = Field(default_factory=list)
-    tabs: list[JsonValue] | Binding | None = None
-
-
-class Divider(Node):
-    component: Literal["Divider"]
-    axis: str | Binding | None = None
-
-
-class Text(Node):
-    component: Literal["Text", "Badge"]
+class Badge(Node):
+    component: Literal["Badge"]
     text: str | Binding
-    variant: str | Binding | None = None
-
-
-class Icon(Node):
-    component: Literal["Icon"]
-    name: str | Binding
-
-
-class Image(Node):
-    component: Literal["Image"]
-    url: str | Binding
-    alt: str | Binding | None = None
-    fit: str | Binding | None = None
     variant: str | Binding | None = None
 
 
@@ -188,62 +131,9 @@ class AlertBanner(Node):
     variant: str | Binding | None = None
 
 
-class FormField(Node):
-    label: str | Binding | None = None
-
-
-class TextField(FormField):
-    component: Literal["TextField"]
-    value: str | Binding | None = None
-    variant: str | Binding | None = None
-    validation: Binding | JsonObject | None = None
-
-    @field_validator("validation", mode="before")
-    @classmethod
-    def validation_binding(cls, value: object) -> object:
-        # The open JSON form must not swallow an invalid binding.
-        if isinstance(value, dict) and "path" in value:
-            return Binding.model_validate(value)
-        return value
-
-
-class CheckBox(FormField):
-    component: Literal["CheckBox"]
-    value: StrictBool | Binding | None = None
-
-
-class ChoicePicker(FormField):
-    component: Literal["ChoicePicker"]
-    options: list[JsonValue] | Binding | None = None
-    value: list[JsonValue] | Binding | None = None
-    variant: str | Binding | None = None
-
-
-class DateTimeInput(FormField):
-    component: Literal["DateTimeInput"]
-    value: str | Binding | None = None
-    enable_date: StrictBool | Binding | None = None
-    enable_time: StrictBool | Binding | None = None
-
-
-class Slider(FormField):
-    component: Literal["Slider"]
-    value: StrictFloat | Binding | None = None
-    min: StrictFloat | Binding | None = None
-    max: StrictFloat | Binding | None = None
-    step: StrictFloat | Binding | None = None
-
-
-class Button(Wrapper):
-    component: Literal["Button"]
-    action: Action
-    variant: str | Binding | None = None
-    primary: StrictBool | Binding | None = None
-
-
 class TaskDraftEditor(Node):
     component: Literal["TaskDraftEditor"]
-    draft_id: PositiveId | Binding
+    draft_id: PositiveId | Binding | None = None
     draft_version: PositiveId | Binding | None = None
     fields: BusinessDraftFields | Binding | None = None
     missing_required_fields: list[str] | Binding | None = None
@@ -307,30 +197,33 @@ class FulfillmentTracker(Node):
     actions: ActionList | Binding | None = None
 
 
-AgentComponent = Annotated[
-    Stack
-    | Card
-    | ItemList
-    | Tabs
-    | Divider
-    | Text
-    | Icon
-    | Image
+BusinessComponent = (
+    Badge
     | Markdown
     | AlertBanner
-    | TextField
-    | CheckBox
-    | ChoicePicker
-    | DateTimeInput
-    | Slider
-    | Button
     | TaskDraftEditor
     | TaskCard
     | TaskList
     | ApplicantComparison
     | UserCreditBadge
-    | FulfillmentTracker,
-    Field(discriminator="component"),
-]
-Component = AgentComponent
+    | FulfillmentTracker
+)
+BasicComponent = (
+    basic.ColumnComponent
+    | basic.RowComponent
+    | basic.CardComponent
+    | basic.ListComponent
+    | basic.TabsComponent
+    | basic.DividerComponent
+    | basic.TextComponent
+    | basic.IconComponent
+    | basic.ImageComponent
+    | basic.TextFieldComponent
+    | basic.CheckBoxComponent
+    | basic.ChoicePickerComponent
+    | basic.DateTimeInputComponent
+    | basic.SliderComponent
+    | basic.ButtonComponent
+)
+Component = Annotated[BasicComponent | BusinessComponent, Field(discriminator="component")]
 type ComponentList[T] = Annotated[list[T], Field(min_length=1, max_length=50)]

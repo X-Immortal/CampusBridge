@@ -27,7 +27,7 @@ from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
-from campusbridge_agent.ui.operations import Delete, SurfaceRef, activity
+from campusbridge_agent.ui.operations import activity
 from campusbridge_agent.ui.surfaces import SurfaceState
 
 # The adapter's exception trace can contain provider request details.
@@ -130,11 +130,6 @@ class CampusUiAgent(LangGraphAgent):
                 if changes:
                     yield StateDeltaEvent.model_validate({"delta": changes})
                 previous = public
-                for surface_id in prior_surfaces.keys() - surfaces.keys():
-                    yield activity(
-                        surface_id,
-                        [Delete(delete_surface=SurfaceRef(surface_id=surface_id)).payload()],
-                    )
                 for surface_id, operations in surfaces.items():
                     if prior_surfaces.get(surface_id) != operations:
                         yield activity(surface_id, operations)

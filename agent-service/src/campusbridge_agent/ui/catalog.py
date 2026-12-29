@@ -1,17 +1,20 @@
 """Derive the client catalog and the model's component reference from A2UI types."""
 
 from enum import StrEnum
-from typing import Annotated
+from typing import Annotated, get_args
 
+from a2ui.core.basic_catalog.v0_9 import BasicCatalog
+from a2ui.core.catalog.components import ModelComponentApi
+from a2ui.core.catalog.functions import FunctionImplementation
 from pydantic import TypeAdapter, WithJsonSchema
 from pydantic.json_schema import JsonSchemaValue
 
 from campusbridge_agent.schemas import Identifier
 from campusbridge_agent.ui.components import (
-    AgentComponent,
+    BasicComponent,
+    BusinessComponent,
     Component,
     ComponentList,
-    NativePage,
     NavigateNative,
     Toggle,
 )
@@ -21,47 +24,33 @@ class CatalogId(StrEnum):
     CAMPUS = "https://campusbridge.local/a2ui/v0_9/campus_catalog.json"
 
 
-def component_catalog(schema: JsonSchemaValue) -> dict[str, JsonSchemaValue]:
-    definitions = schema["$defs"]
-    components = {}
-    for name, ref in schema["discriminator"]["mapping"].items():
-        model = definitions[ref.rsplit("/", 1)[1]]
-        types = {}
-        for key, field in model["properties"].items():
-            if key in ("component", "id"):
-                continue
-            # Only the literal type belongs in the v0.9 catalog. Data bindings are implicit.
-            choices = field.get("anyOf", [field])
-            literal = next(
-                option
-                for option in choices
-                if option.get("$ref") != "#/$defs/Binding" and option.get("type") != "null"
-            )
-            if "$ref" in literal:
-                literal = definitions[literal["$ref"].rsplit("/", 1)[1]]
-            types[key] = literal["type"]
-        component = {"properties": list(types), "types": types}
-        if required := [key for key in model["required"] if key in types]:
-            component["required"] = required
-        components[name] = component
-    return components
+def component_name(model: type) -> str:
+    return get_args(model.model_fields["component"].annotation)[0]
+
+
+CAMPUS = BasicCatalog().derive(
+    catalog_id=CatalogId.CAMPUS.value,
+    components=[
+        *(component_name(model) for model in get_args(BasicComponent)),
+        *(ModelComponentApi(model) for model in get_args(BusinessComponent)),
+    ],
+    functions=[
+        FunctionImplementation(
+            name=model.model_json_schema()["properties"]["call"]["const"],
+            schema=model.model_json_schema(),
+            return_type="void",
+            requires_user_activation=True,
+        )
+        for model in (Toggle, NavigateNative)
+    ],
+)
 
 
 def client_catalog() -> JsonSchemaValue:
-    return {
-        "catalogId": CatalogId.CAMPUS,
-        "extends": "https://a2ui.org/specification/v0_9/basic_catalog.json",
-        "functions": {
-            Toggle.model_json_schema()["properties"]["call"]["const"]: {},
-            NavigateNative.model_json_schema()["properties"]["call"]["const"]: {
-                "pages": list(NativePage)
-            },
-        },
-        "components": component_catalog(TypeAdapter(Component).json_schema()),
-    }
+    return CAMPUS.to_json()
 
 
-AGENT_SCHEMA = TypeAdapter(AgentComponent).json_schema()
+AGENT_SCHEMA = TypeAdapter(Component).json_schema()
 
 
 def _type_hint(field: JsonSchemaValue) -> str:
@@ -71,9 +60,13 @@ def _type_hint(field: JsonSchemaValue) -> str:
         return field["const"]
     if "items" in field:
         return f"[{_type_hint(field['items'])}]"
-    if "type" in field:
+    if isinstance(field.get("type"), str):
         return field["type"]
-    options = field.get("anyOf") or field["oneOf"]
+    if "enum" in field:
+        return "|".join(map(str, field["enum"]))
+    options = field.get("anyOf") or field.get("oneOf") or field.get("allOf")
+    if not options:
+        return "JSON"
     return "|".join(_type_hint(option) for option in options if option.get("type") != "null")
 
 
@@ -101,7 +94,7 @@ def component_reference() -> str:
 # LangChain inlines schema references into every tool. Supply the shared property
 # definitions once in the system prompt while retaining the full execution schema.
 ToolComponent = Annotated[
-    AgentComponent,
+    Component,
     WithJsonSchema(
         {
             "type": "object",

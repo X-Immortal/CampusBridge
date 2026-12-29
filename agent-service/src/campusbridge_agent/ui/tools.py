@@ -11,6 +11,7 @@ from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
     compact_surface,
+    component_update,
     patch_operation,
     surface_operations,
 )
@@ -68,5 +69,8 @@ async def update_ui(
     if not existing:
         return "找不到指定界面。"
     change = patch_operation(surface_id, data_path, value)
-    snapshot = compact_surface(surface_id, [*existing, change], replacement=components)
+    changes = [change]
+    if components:
+        changes.append(component_update(surface_id, components))
+    snapshot = compact_surface(surface_id, [*existing, *changes])
     return display_result(runtime, surface_id, snapshot, "界面已更新")

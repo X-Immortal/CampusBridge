@@ -151,8 +151,8 @@ def test_model_tools_share_the_catalog_without_control_of_approval_panels():
     ("component", "key", "invalid"),
     [
         ({"component": "Markdown"}, "text", False),
-        ({"component": "CheckBox"}, "value", "no"),
-        ({"component": "Slider"}, "value", True),
+        ({"component": "CheckBox", "label": "确认"}, "value", "no"),
+        ({"component": "Slider", "max": 100}, "value", True),
         ({"component": "DateTimeInput"}, "enableTime", 1),
         ({"component": "TaskCard", "title": "取件"}, "taskId", 0),
         ({"component": "TaskCard", "title": "取件", "taskId": 69}, "status", []),
@@ -358,7 +358,7 @@ def test_shared_numeric_binding_preserves_the_integer_amount_on_replay(card_firs
         "title": "取件",
         "rewardAmount": amount,
     }
-    slider = {"id": "slider", "component": "Slider", "value": amount}
+    slider = {"id": "slider", "component": "Slider", "value": amount, "max": 100}
     components = [root, card, slider] if card_first else [root, slider, card]
 
     ops = surface_operations("reward", components, {"amount": 10})
