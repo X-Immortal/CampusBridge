@@ -32,6 +32,16 @@ def chat_completions(tool):
         if tool
         else [{"content": ANSWER}]
     )
+    if tool:
+        parts[0]["tool_calls"].append(
+            {
+                "index": 1,
+                "id": "task_lookup",
+                "type": "function",
+                "function": {"name": "get_task_detail", "arguments": '{"task_id":'},
+            }
+        )
+        parts[1]["tool_calls"].append({"index": 1, "function": {"arguments": "69}"}})
     for delta in [{"role": "assistant"}, *parts, {}]:
         chunk = {
             "id": "chatcmpl-tool" if tool else "chatcmpl-text",
@@ -120,14 +130,27 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
         app = app_with_model(settings, model, stub)
         async with app.router.lifespan_context(app), http_client(app) as client:
             thread = await create_thread(client)
-            _, events = await run(client, thread, "帮我看两条草稿")
+            _, events = await run(client, thread, "帮我看两条草稿和任务 69")
 
     assert events[-1]["type"] == "RUN_FINISHED", events[-1]
-    assert [(method, path) for method, path, *_ in stub.calls] == [("GET", "/task-drafts/page")]
+    expected = {CALL_ID: {"size": 2}}
+    paths = ["/task-drafts/page"]
+    if provider == "openai":
+        # A single SSE frame may carry argument fragments for parallel tools.
+        expected["task_lookup"] = {"task_id": 69}
+        paths.append("/tasks/69")
+    assert sorted((method, path) for method, path, *_ in stub.calls) == [
+        ("GET", path) for path in paths
+    ]
     assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == ANSWER
-    assert json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS")) == {
-        "size": 2
-    }
+    for call_id, arguments in expected.items():
+        group = [e for e in events if e.get("toolCallId") == call_id]
+        kinds = [e["type"] for e in group if e["type"] != "TOOL_CALL_ARGS"]
+        assert kinds == ["TOOL_CALL_START", "TOOL_CALL_END", "TOOL_CALL_RESULT"]
+        assert (
+            json.loads("".join(e["delta"] for e in group if e["type"] == "TOOL_CALL_ARGS"))
+            == arguments
+        )
     first, second = calls
     assert first["stream"] and second["stream"]
     assert first["tools"] == second["tools"]
@@ -140,7 +163,7 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
         names = {tool["name"] for tool in first["tools"]}
     else:
         assert first["messages"][0] == messages[0]
-        assert messages[-2]["tool_call_id"] == CALL_ID
+        assert {m["tool_call_id"] for m in messages if m["role"] == "tool"} == expected.keys()
         names = {tool["function"]["name"] for tool in first["tools"]}
     assert {TOOL, "read_file", "show_ui", "ask_user", "open_canvas", "update_canvas"} <= names
     assert "update_ui" not in names
