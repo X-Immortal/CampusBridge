@@ -296,7 +296,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     return [
         BusinessTool(list_my_task_drafts, verified_only=True),
         BusinessTool(get_task_draft, verified_only=True),
-        BusinessTool(save_task_draft, verified_only=True),
+        BusinessTool(save_task_draft, verified_only=True, direct_write="保存草稿"),
         BusinessTool(
             delete_task_draft,
             partial(prepare_draft, publish=False),

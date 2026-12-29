@@ -93,7 +93,10 @@ class DynamicContextInjectionMiddleware(
         updates = reference_updates(selected)
         if selected.draft_id:
             updates["active_draft_version"] = context.refs.viewed.draft_version
-        return dict(updates) if updates else None
+        result = dict(updates)
+        if context.run_id and not context.run.continuing:
+            result["request_id"] = context.run_id
+        return result or None
 
     async def awrap_model_call(
         self,
@@ -208,7 +211,7 @@ def build_agent(
         *([fallback] if fallback else []),
         ApproveOrReject(business_tools.preflight),
         GuardBusinessTools(business_tools, executions),
-        PrepareWrites(business_tools, AccountSettings(database.engine)),
+        PrepareWrites(business_tools, AccountSettings(database.engine), executions),
     ]
     return create_agent(
         model=model,

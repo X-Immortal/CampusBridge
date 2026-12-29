@@ -106,6 +106,7 @@ class ApprovalReference(ApiModel):
 
 
 class PendingApproval(TypedDict):
+    execution_key: str
     requires_confirmation: bool
     approval_id: str
     action_name: str

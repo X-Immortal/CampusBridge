@@ -53,14 +53,35 @@ async def test_parallel_draft_reads_compare_without_changing_selection(agent):
     assert (await thread_detail(client, thread))["activeDraftId"] == 102
 
 
-@pytest.mark.parametrize("other", ["save_task_draft", "get_task_draft", "copy_task_to_draft"])
+async def test_parallel_identical_saves_write_a_single_draft(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {
+                    "name": "save_task_draft",
+                    "args": {"fields": {"title": "保存一次"}},
+                    "id": call_id,
+                }
+                for call_id in ("first", "second")
+            ],
+        )
+    )
+    _, events = await run(client, thread, "保存草稿")
+    assert events[-1]["outcome"]["type"] == "success"
+    assert sum(method == "POST" for method, *_ in stub.calls) == 1
+    assert "WRITE_ALREADY_ATTEMPTED" in str(events)
+
+
+@pytest.mark.parametrize("other", ["get_task_draft", "copy_task_to_draft"])
 async def test_parallel_draft_changes_block_writes_before_dispatch(agent, other):
     client, model, stub = agent
     stub.save(101, task_fields())
     thread = await create_thread(client)
     save = {"fields": {"title": "保存一次"}}
     args = {
-        "save_task_draft": save,
         "get_task_draft": {"draft_id": 101},
         "copy_task_to_draft": {"task_id": 69},
     }

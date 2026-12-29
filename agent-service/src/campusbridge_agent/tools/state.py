@@ -37,6 +37,7 @@ class ToolUpdates(TypedDict, total=False):
 
 
 class ToolState(AgentState, ToolUpdates):
+    request_id: NotRequired[str]
     prepared_writes: NotRequired[dict[str, PendingApproval]]
 
 

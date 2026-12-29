@@ -49,6 +49,7 @@ async def test_all_business_tools_and_approve_or_reject_registry():
     business = BusinessApi("http://business")
     try:
         registry = ToolRegistry.build(business)
+        assert registry.direct_writes.keys() == LOW_RISK_TOOLS
         assert registry.tools.keys() == READ_TOOLS | LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
         for tool in registry.tools.values():
             assert "runtime" not in tool.tool_call_schema.model_fields

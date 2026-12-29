@@ -162,6 +162,7 @@ class BusinessTool:
     prepare: Preflight | None = None
     verified_only: bool = False
     restore: RestoreApproval | None = None
+    direct_write: str | None = None
 
 
 def paged[T](data: PageView[T], project_item: Callable[[T], ToolData], *, size: int) -> ToolData:

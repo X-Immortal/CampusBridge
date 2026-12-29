@@ -1,6 +1,7 @@
 import json
 from collections import deque
 from datetime import UTC, datetime, timedelta
+from uuid import uuid4
 
 import httpx
 import httpx2
@@ -227,7 +228,7 @@ async def thread_detail(client, thread):
 async def run(client, thread_id, message=None, *, resume=None, headers=None, **body):
     payload = {
         "threadId": thread_id,
-        "runId": f"run_{len(message or '')}_{id(body)}",
+        "runId": f"run_{uuid4().hex}",
         "messages": [{"id": "user-test", "role": "user", "content": message}] if message else [],
         **body,
     }

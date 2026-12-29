@@ -69,7 +69,9 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
 
 async def test_post_approval_preserves_unicode_tags_and_removes_duplicates(settings):
     stub = BusinessStub()
-    stub.routes["POST", "/posts"] = success({"id": 74, "status": "PUBLISHED"}, status=201)
+    stub.routes["POST", "/posts"] = success(
+        {"id": 74, "status": "PUBLISHED", "tags": []}, status=201
+    )
     model = ScriptedModel()
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -87,7 +89,8 @@ async def test_post_approval_preserves_unicode_tags_and_removes_duplicates(setti
         )
         _, events = await run(client, thread, "确认这条帖子")
         assert not stub.calls
-        await run(client, thread, resume=approval(events))
+        _, posted = await run(client, thread, resume=approval(events))
+        assert any(e["type"] == "TOOL_CALL_RESULT" and "PUBLISHED" in e["content"] for e in posted)
         assert stub.calls[0][:3] == (
             "POST",
             "/posts",

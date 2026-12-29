@@ -30,6 +30,7 @@ def strict_inputs(tool: BaseTool) -> BaseTool:
 class ToolRegistry:
     tools: dict[str, BaseTool]
     preflight: dict[str, Preflight]
+    direct_writes: dict[str, str]
     verified_only: frozenset[str]
     restore: dict[str, RestoreApproval]
 
@@ -47,6 +48,9 @@ class ToolRegistry:
         return cls(
             tools={entry.tool.name: strict_inputs(entry.tool) for entry in entries},
             preflight={entry.tool.name: entry.prepare for entry in entries if entry.prepare},
+            direct_writes={
+                entry.tool.name: entry.direct_write for entry in entries if entry.direct_write
+            },
             restore={entry.tool.name: entry.restore for entry in entries if entry.restore},
             verified_only=frozenset(entry.tool.name for entry in entries if entry.verified_only),
         )

@@ -1,5 +1,4 @@
 from typing import Literal
-from uuid import uuid4
 
 from pydantic import BaseModel
 from sqlalchemy import delete, func, select, update
@@ -33,9 +32,20 @@ class Executions:
         )
 
     async def get(self, context: AgentRuntimeContext, approval_id: str) -> Execution | None:
+        return await self._lookup(*self._identity(context, approval_id))
+
+    async def by_key(self, context: AgentRuntimeContext, key: str) -> Execution | None:
+        table = write_executions.c
+        return await self._lookup(
+            table.user_id == context.user_id,
+            table.thread_id == context.thread_id,
+            table.execution_key == key,
+        )
+
+    async def _lookup(self, *criteria: ColumnElement[bool]) -> Execution | None:
         columns = write_executions.c
         query = select(columns.status, columns.param_digest, columns.result_summary).where(
-            *self._identity(context, approval_id)
+            *criteria
         )
         async with self.engine.connect() as connection:
             row = (await connection.execute(query)).mappings().one_or_none()
@@ -45,7 +55,7 @@ class Executions:
         statement = (
             insert(write_executions)
             .values(
-                execution_key=uuid4().hex,
+                execution_key=approval["execution_key"],
                 user_id=context.user_id,
                 thread_id=context.thread_id,
                 approval_id=approval["approval_id"],
@@ -53,7 +63,7 @@ class Executions:
                 param_digest=approval["param_digest"],
                 result_summary={},
             )
-            .on_conflict_do_nothing(constraint="uq_agent_write_approval")
+            .on_conflict_do_nothing()
             .returning(
                 write_executions.c.execution_key,
             )
@@ -77,7 +87,9 @@ class Executions:
             .values(
                 status=status,
                 result_summary=result,
-                business_entity_id=result.get("id") or result.get("taskId"),
+                business_entity_id=result.get("id")
+                or result.get("taskId")
+                or result.get("draftId"),
                 updated_at=func.now(),
             )
             .returning(write_executions.c.execution_key)

@@ -3,6 +3,7 @@ from unittest.mock import AsyncMock
 
 import httpx2
 import pytest
+from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -12,6 +13,7 @@ from scripted import (
     create_thread,
     http_client,
     run,
+    success,
     task_fields,
     tool_call,
 )
@@ -90,7 +92,12 @@ async def test_only_pending_executions_can_be_finished_or_released(app):
     async with http_client(app) as client:
         context = thread_context(await create_thread(client))
     executions = app.state.services.approvals.executions
-    pending = {"approval_id": "consent", "action_name": "cancel_task", "param_digest": "test"}
+    pending = {
+        "execution_key": context.thread_id,
+        "approval_id": "consent",
+        "action_name": "cancel_task",
+        "param_digest": "test",
+    }
     assert await executions.claim(context, pending)
     await executions.finish(context, pending, ExecutionStatus.SUCCEEDED, {"id": 69})
     with pytest.raises(NoResultFound):
@@ -221,3 +228,66 @@ async def test_unapproved_call_reports_authentication_from_status(agent):
     _, events = await run(client, thread, "查看任务")
     assert events[-1]["type"] == "RUN_ERROR"
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+
+
+async def test_repeated_call_after_approval_and_client_retry_reuse_the_post(agent):
+    client, model, stub = agent
+    stub.routes["POST", "/posts"] = success(
+        {"id": 74, "status": "PUBLISHED", "tags": []}, status=201
+    )
+    thread = await create_thread(client)
+    args = {"mode": "post", "title": "咨询校车", "content": "周末是否开行"}
+    name = "publish_community_post"
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                {"name": name, "args": args, "id": "first"},
+                {"name": name, "args": args, "id": "sibling"},
+            ],
+        ),
+        tool_call(name, args, "again"),
+    )
+    _, events = await run(client, thread, "发帖", runId="posting")
+    assert len(events[-1]["outcome"]["interrupts"]) == 1, events
+    _, accepted = await run(client, thread, resume=approval(events))
+    assert accepted[-1]["outcome"]["type"] == "success", accepted
+    for call_id, request in (
+        ("retry", {"message": "发帖", "runId": "posting"}),
+        ("resume", {"forwardedProps": {"continue": True}}),
+    ):
+        model.enqueue(tool_call(name, args, call_id))
+        _, retry = await run(client, thread, **request)
+        assert retry[-1]["outcome"]["type"] == "success", retry
+        assert any(
+            isinstance(m, ToolMessage) and m.tool_call_id == call_id and "74" in m.text
+            for m in model.calls[-1]
+        )
+    assert [c[1] for c in stub.calls if c[0] == "POST"] == ["/posts"]
+    model.enqueue(tool_call(name, args, "new"))
+    _, new = await run(client, thread, "请再发一条相同的帖子")
+    assert new[-1]["outcome"]["type"] == "interrupt"
+    await run(client, thread, resume=approval(new))
+    assert [c[1] for c in stub.calls if c[0] == "POST"] == ["/posts", "/posts"]
+
+
+@pytest.mark.parametrize("copy", [False, True])
+async def test_continue_and_duplicate_draft_writes_return_the_first_result(agent, copy):
+    client, model, stub = agent
+    stub.task["status"] = "COMPLETED"
+    thread = await create_thread(client)
+    name, args = (
+        ("copy_task_to_draft", {"task_id": 69})
+        if copy
+        else ("save_task_draft", {"fields": {"title": "取件"}})
+    )
+    model.enqueue(tool_call(name, args, "one"), tool_call(name, args, "two"))
+    _, first = await run(client, thread, "保存到草稿箱")
+    assert first[-1]["outcome"]["type"] == "success"
+    model.enqueue(tool_call(name, args, "three"))
+    _, later = await run(client, thread, forwardedProps={"continue": True})
+    assert later[-1]["outcome"]["type"] == "success"
+    results = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+    assert [m.tool_call_id for m in results] == ["one", "two", "three"]
+    assert all("draftId" in m.text and "100" in m.text for m in results)
+    assert [c[:2] for c in stub.calls if c[0] != "GET"] == [("POST", "/task-drafts")]

@@ -323,5 +323,5 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
         BusinessTool(list_my_tasks),
         BusinessTool(cancel_task, prepare_cancel),
         BusinessTool(edit_task, prepare_edit, verified_only=True),
-        BusinessTool(copy_task_to_draft, verified_only=True),
+        BusinessTool(copy_task_to_draft, verified_only=True, direct_write="复制任务到草稿箱"),
     ]

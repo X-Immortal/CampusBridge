@@ -33,12 +33,12 @@ from campusbridge_agent.harness.state import (
     CampusBridgeAgentState,
     InterruptReason,
 )
-from campusbridge_agent.memory.executions import Executions
+from campusbridge_agent.memory.executions import Execution, Executions
 from campusbridge_agent.memory.schema import ExecutionStatus
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, PendingApproval
-from campusbridge_agent.tools.common import ToolData, model_output
+from campusbridge_agent.tools.common import PreparedWrite, ToolData, model_output
 from campusbridge_agent.tools.registry import ToolRegistry
 
 logger = logging.getLogger(__name__)
@@ -86,10 +86,26 @@ def error_message(
     )
 
 
+def previous_result(stored: Execution, call_id: str) -> ToolMessage:
+    if stored.status == ExecutionStatus.PENDING:
+        return error_message(
+            call_id, AgentErrorCode.WRITE_ALREADY_ATTEMPTED, UNCERTAIN_WRITE_NOTICE
+        )
+    return ToolMessage(
+        model_output(stored.result_summary),
+        tool_call_id=call_id,
+        status="success" if stored.status == ExecutionStatus.SUCCEEDED else "error",
+    )
+
+
 class PrepareWrites(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
-    def __init__(self, registry: ToolRegistry, settings: AccountSettings) -> None:
+    def __init__(
+        self, registry: ToolRegistry, settings: AccountSettings, executions: Executions
+    ) -> None:
         self.registry = registry
         self.settings = settings
+        self.executions = executions
+        self.writes = registry.preflight.keys() | registry.direct_writes.keys()
 
     async def aafter_model(
         self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
@@ -97,29 +113,35 @@ class PrepareWrites(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext,
         message = state["messages"][-1]
         if not isinstance(message, AIMessage):
             return None
-        calls = [call for call in message.tool_calls if call["name"] in self.registry.preflight]
+        calls = [call for call in message.tool_calls if call["name"] in self.writes]
         if not calls:
             return {"prepared_writes": {}} if state.get("prepared_writes") else None
         context = runtime.context
         assert context is not None
-        settings = await self.settings.get(context.user_id)
-        context = replace(context, settings=settings)
+        if any(call["name"] in self.registry.preflight for call in calls):
+            context = replace(context, settings=await self.settings.get(context.user_id))
         proposals: dict[str, PendingApproval] = {}
-        errors: list[ToolMessage] = []
+        results: list[ToolMessage] = []
+        scheduled: set[str] = set()
         for call in calls:
             call_id = call["id"]
             assert call_id is not None
             try:
-                proposals[call_id] = await self._prepare(context, state, call, call_id)
+                result = await self._prepare(context, state, call, call_id, scheduled)
+                if isinstance(result, ToolMessage):
+                    results.append(result)
+                else:
+                    proposals[call_id] = result
+                    scheduled.add(result["execution_key"])
             except ValidationError:
-                errors.append(
+                results.append(
                     error_message(call_id, AgentErrorCode.VALIDATION_FAILED, "操作参数不符合约束")
                 )
             except BusinessApiError as exc:
                 if exc.http_status == 401:
                     raise
-                errors.append(error_message(call_id, exc.code, exc.message, exc.errors))
-        return {"messages": errors, "prepared_writes": proposals}
+                results.append(error_message(call_id, exc.code, exc.message, exc.errors))
+        return {"messages": results, "prepared_writes": proposals}
 
     async def _prepare(
         self,
@@ -127,15 +149,45 @@ class PrepareWrites(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext,
         state: CampusBridgeAgentState,
         call: ToolCall,
         call_id: str,
-    ) -> PendingApproval:
+        scheduled: set[str],
+    ) -> PendingApproval | ToolMessage:
         name = call["name"]
         self.registry.check_access(name, context)
         schema = self.registry.tools[name].tool_call_schema
         assert isinstance(schema, type) and issubclass(schema, BaseModel)
-        arguments = dict(schema.model_validate(call["args"]))
-        action = await self.registry.preflight[name](context, state, **arguments)
+        arguments = schema.model_validate(call["args"])
+        # Preserve explicit nulls in draft patches while normalizing tool defaults.
+        params = arguments.model_dump(mode="json", by_alias=True) | arguments.model_dump(
+            mode="json", by_alias=True, exclude_unset=True
+        )
+        # The request outlives model steps, approval resumes and Continue. Model
+        # tool-call IDs and values obtained by fresh business reads can change.
+        key = param_digest(
+            params,
+            {
+                "user": context.user_id,
+                "thread": context.thread_id,
+                "request": state.get("request_id", context.run_id),
+                "action": name,
+            },
+        )
+        if key in scheduled:
+            return error_message(
+                call_id,
+                AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
+                "同批已提交相同操作，请查看该调用结果",
+            )
+        if stored := await self.executions.by_key(context, key):
+            return previous_result(stored, call_id)
+        prepare = self.registry.preflight.get(name)
+        action = (
+            await prepare(context, state, **dict(arguments))
+            if prepare
+            else PreparedWrite(self.registry.direct_writes[name], {}, "")
+        )
         locked = action.locked_params()
         return PendingApproval(
+            execution_key=key,
             approval_id=f"appr_{uuid4().hex}",
             action_name=name,
             action_title=action.action_title,
@@ -144,7 +196,7 @@ class PrepareWrites(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext,
             param_digest=param_digest(call["args"], locked),
             risk_summary=action.risk_summary,
             created_at=datetime.now(UTC).isoformat(),
-            requires_confirmation=context.settings.confirm_important_actions,
+            requires_confirmation=bool(prepare and context.settings.confirm_important_actions),
         )
 
 
@@ -201,7 +253,10 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         assert call_id is not None
         started = perf_counter()
         try:
-            if call["name"] in self.registry.preflight:
+            if (
+                call["name"] in self.registry.preflight
+                or call["name"] in self.registry.direct_writes
+            ):
                 approval: PendingApproval | None = request.state.get("prepared_writes", {}).get(
                     call_id
                 )
@@ -276,38 +331,40 @@ class GuardBusinessTools(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeCon
         assert isinstance(output, Command) and isinstance(output.update, dict)
         message: ToolMessage = output.update["messages"][0]
         data = WRITE_RESULT.validate_json(message.text)
-        await self.executions.finish(context, approval, ExecutionStatus.SUCCEEDED, data)
+        if data.get("code") == "RESOURCE_CONFLICT":
+            await self.executions.release_pending(context, approval["approval_id"])
+        else:
+            await self.executions.finish(context, approval, ExecutionStatus.SUCCEEDED, data)
         return output
 
     async def _already_claimed(
         self, context: AgentRuntimeContext, approval: PendingApproval
     ) -> Command[str]:
         call_id = approval["tool_call_id"]
-        stored = await self.executions.get(context, approval["approval_id"])
-        if (
-            stored
-            and stored.status == ExecutionStatus.SUCCEEDED
-            and stored.param_digest == approval["param_digest"]
-        ):
-            return self._result(
-                ToolMessage(
-                    json.dumps(stored.result_summary, ensure_ascii=False), tool_call_id=call_id
-                )
-            )
-        return self._result(
-            error_message(
-                call_id,
-                AgentErrorCode.WRITE_ALREADY_ATTEMPTED,
-                "本次操作已处理，请读取最新业务状态",
-            )
-        )
+        stored = await self.executions.by_key(context, approval["execution_key"])
+        if stored and stored.param_digest == approval["param_digest"]:
+            return self._result(previous_result(stored, call_id))
+        return self._result(error_message(call_id, AgentErrorCode.APPROVAL_STALE, "操作依据已变更"))
 
     async def _write_error(
         self, context: AgentRuntimeContext, approval: PendingApproval, exc: BusinessApiError
     ) -> Command[str]:
         call_id = approval["tool_call_id"]
-        if isinstance(exc, (ConnectionUnavailable, TaskReadError)) or exc.http_status == 401:
+        if exc.code == AgentErrorCode.WRITE_ALREADY_ATTEMPTED:
+            return self._result(error_message(call_id, exc.code, exc.message))
+        if (
+            exc.code == AgentErrorCode.RUN_CANCELLED
+            or isinstance(exc, (ConnectionUnavailable, TaskReadError))
+            or exc.http_status == 401
+        ):
             await self.executions.release_pending(context, approval["approval_id"])
+            if (
+                exc.code == AgentErrorCode.RUN_CANCELLED
+                or approval["action_name"] in self.registry.direct_writes
+            ):
+                if exc.http_status == 401:
+                    raise exc
+                return self._result(error_message(call_id, exc.code, exc.message))
             self._retry_interrupt(
                 approval,
                 (context.write_retry_count if context.approved_id == approval["approval_id"] else 0)
