@@ -106,15 +106,11 @@ def main() -> None:
         )
         fix_optional_multi_media_body_imports(output)
         adapt_response_models(output)
-        for generated_file in output.rglob("*"):
-            if generated_file.is_file():
-                target_file = TARGET / generated_file.relative_to(output)
-                target_file.parent.mkdir(parents=True, exist_ok=True)
-                if (
-                    not target_file.exists()
-                    or target_file.read_bytes() != generated_file.read_bytes()
-                ):
-                    shutil.copyfile(generated_file, target_file)
+        for generated_file in output.rglob("*.py"):
+            target_file = TARGET / generated_file.relative_to(output)
+            target_file.parent.mkdir(parents=True, exist_ok=True)
+            if not target_file.exists() or target_file.read_bytes() != generated_file.read_bytes():
+                shutil.copyfile(generated_file, target_file)
         for old_file in TARGET.rglob("*.py"):
             if not (output / old_file.relative_to(TARGET)).exists():
                 old_file.unlink()
