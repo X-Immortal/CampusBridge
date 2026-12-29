@@ -293,3 +293,28 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         prior = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
         assert any(m.tool_call_id == "save" and "100" in m.text for m in prior)
         assert [m.tool_call_id for m in prior] == (["save"] if pause_write else ["save", "read"])
+
+
+async def test_steer_followed_by_stop_preserves_order_before_the_next_request(settings):
+    model, entered, release = paused_model()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "查找任务", runId="current"))
+        await entered.wait()
+        assert (await steer(client, thread, "只看今晚")).status_code == 200
+        assert (await stop(client, thread)).status_code == 200
+        _, stopped = await running
+        assert stopped[-1]["code"] == "RUN_CANCELLED"
+        release.set()
+        _, next_run = await run(client, thread, "改成明天上午")
+        assert next_run[-1]["outcome"]["type"] == "success"
+        messages = [
+            m.text
+            for m in model.calls[-1]
+            if isinstance(m, HumanMessage) and not m.text.startswith("当轮业务上下文")
+        ]
+        assert messages == ["查找任务", "只看今晚", "改成明天上午"]
+        detail = await thread_detail(client, thread)
+        assert detail["lastMessagePreview"] == "改成明天上午"
+        assert [m["content"] for m in detail["timeline"] if m.get("role") == "user"] == messages

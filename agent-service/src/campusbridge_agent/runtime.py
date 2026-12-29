@@ -1,11 +1,9 @@
 import asyncio
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
 
-if TYPE_CHECKING:
-    from campusbridge_agent.ui.canvas import Canvas, CanvasEdit
-
-from langchain_core.messages import HumanMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 from pydantic import ConfigDict, Field, InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
@@ -18,6 +16,9 @@ from campusbridge_agent.schemas import (
     ThreadReferences,
     ViewedRecords,
 )
+
+if TYPE_CHECKING:
+    from campusbridge_agent.ui.canvas import Canvas, CanvasEdit
 
 
 class TurnReferences(ApiModel):
@@ -53,6 +54,11 @@ class RunState:
     questions: dict[str, JsonObject] = field(default_factory=dict)
     draft_write_uncertain: bool = False
     authentication_required: bool = False
+
+    def acknowledge(self, messages: Sequence[BaseMessage]) -> None:
+        if self.inbox:
+            recorded = {message.id for message in messages}
+            self.inbox = [m for m in self.inbox if m.id not in recorded]
 
     def add_text(self, text: str) -> None:
         self.user_texts.append(text)

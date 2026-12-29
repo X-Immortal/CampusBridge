@@ -1,6 +1,5 @@
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator
-from datetime import UTC, datetime
 from typing import Any
 
 from ag_ui.core import (
@@ -22,13 +21,12 @@ from ag_ui.core import (
 from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
 from ag_ui_langgraph.agent import ProcessedEvents
-from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.state import graph_config, public_task
+from campusbridge_agent.harness.state import CampusBridgeAgentState, graph_config, public_task
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts
@@ -45,7 +43,6 @@ class CampusUiAgent(LangGraphAgent):
         context: AgentRuntimeContext,
         *,
         config: RunnableConfig | None = None,
-        metadata: JsonObject | None = None,
     ) -> None:
         super().__init__(
             name="CampusBridge",
@@ -58,15 +55,6 @@ class CampusUiAgent(LangGraphAgent):
         )
         self.context = context
         self.final_state: StateSnapshot | None = None
-        self.metadata = metadata
-
-    def _filter_reserved_input_messages(self, messages: list[BaseMessage]) -> list[BaseMessage]:
-        for message in messages:
-            if isinstance(message, HumanMessage):
-                message.response_metadata.setdefault("createdAt", datetime.now(UTC).isoformat())
-                if self.metadata:
-                    message.response_metadata.update(self.metadata)
-        return messages
 
     def _build_command_from_agui_resume(
         self, entries: list[ResumeEntry], *, open_interrupts: list[UiInterrupt] | None = None
@@ -77,8 +65,13 @@ class CampusUiAgent(LangGraphAgent):
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)
         options["context"] = self.context
-        if self.context.run.continuing:
-            options["input"] = {"messages": []}
+        # New messages and Steer share RunControl's input order. Only resume
+        # commands re-enter a suspended tool. Continue starts a fresh model step.
+        if not isinstance(options["input"], Command):
+            initial: CampusBridgeAgentState = {"messages": []}
+            if self.context.run_id and not self.context.run.continuing:
+                initial["request_id"] = self.context.run_id
+            options["input"] = initial
         return options
 
     async def _handle_single_event(

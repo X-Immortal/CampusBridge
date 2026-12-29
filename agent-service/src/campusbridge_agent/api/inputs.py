@@ -1,5 +1,6 @@
 import json
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from typing import Annotated, Self
 from uuid import uuid4
 
@@ -106,7 +107,6 @@ class PreparedRun:
     context: AgentRuntimeContext
     snapshot: StateSnapshot
     replay: JsonObject | None = None
-    metadata: JsonObject | None = None
 
 
 def thread_references(snapshot: StateSnapshot, selected: ViewedRecords | None) -> TurnReferences:
@@ -151,7 +151,7 @@ def user_input(
     message: UserMessage | None,
     props: ForwardedProps | None,
     context: AgentRuntimeContext,
-) -> tuple[UserMessage, JsonObject]:
+) -> HumanMessage:
     action = props.user_action if props else None
     metadata: JsonObject = {"references": context.refs.model_dump(exclude_none=True)}
     if isinstance(action, QuestionAnswer):
@@ -177,7 +177,14 @@ def user_input(
     else:
         assert message
         text = read_text(message.content, context)
-    return UserMessage(id=f"user_{uuid4().hex}", content=text), metadata
+    if context.run.canvas_edits:
+        metadata["canvasEdits"] = [edit.model_dump() for edit in context.run.canvas_edits]
+        context.run.canvas_edits.clear()
+    return HumanMessage(
+        id=f"user_{uuid4().hex}",
+        content=text,
+        response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
+    )
 
 
 def prepare_questions(
@@ -244,7 +251,6 @@ async def prepare_input(
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
 ) -> PreparedRun:
-    action = body.user_action
     props = body.forwarded_props
     context.run.refs = thread_references(snapshot, props.selection if props else None)
     context.run.continuing = bool(props and props.continuing)
@@ -268,7 +274,6 @@ async def prepare_input(
     resume = body.resume
     latest = None
     replay = None
-    metadata = None
     if pending and not resume:
         raise ApiError(
             AgentErrorCode.INTERRUPT_PENDING,
@@ -289,9 +294,10 @@ async def prepare_input(
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
     else:
-        latest, metadata = user_input(body.user_message, props, context)
-        if not action and isinstance(latest.content, str):
-            context.run.add_text(latest.content)
+        message = user_input(body.user_message, props, context)
+        context.run.inbox.append(message)
+        assert message.id
+        latest = UserMessage(id=message.id, content=message.text)
 
     return PreparedRun(
         input=RunAgentInput(
@@ -304,5 +310,4 @@ async def prepare_input(
         context=context,
         snapshot=snapshot,
         replay=replay,
-        metadata=metadata,
     )

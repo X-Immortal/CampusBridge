@@ -27,9 +27,13 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         async with run.input_lock:
             if run.stopping:
                 return {"jump_to": "end"}
+            run.acknowledge(state["messages"])
             if not run.inbox and not run.canvas_edits:
                 return None
-            batch, run.inbox = run.inbox, []
+            batch = [
+                m.model_copy(update={"response_metadata": m.response_metadata.copy()})
+                for m in run.inbox
+            ]
         updates: dict[str, Any] = {"messages": batch} if batch else {}
         edits = {edit.surface_id: edit for edit in run.canvas_edits}
         run.canvas_edits.clear()
@@ -42,6 +46,8 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
             if refs.selection.model_fields_set:
                 run.refs = refs
                 updates.update(reference_updates(refs.selection))
+                if refs.selection.draft_id:
+                    updates["active_draft_version"] = refs.viewed.draft_version
             if "userAction" not in metadata and "questionId" not in metadata:
                 run.add_text(message.text)
         if edits:
@@ -66,6 +72,7 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         async with run.input_lock:
             if run.stopping:
                 return {"jump_to": "end"}
+            run.acknowledge(state["messages"])
             if run.inbox:
                 return {"jump_to": "model"}
             run.accepting = False

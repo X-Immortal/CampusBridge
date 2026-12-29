@@ -24,7 +24,6 @@ from langchain_core.messages import (
 from langchain_core.outputs import ChatResult
 from langchain_core.tools import BaseTool
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.runtime import Runtime
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareWrites
@@ -38,7 +37,6 @@ from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
-from campusbridge_agent.tools.state import reference_updates
 from campusbridge_agent.ui.canvas import canvas_data
 from campusbridge_agent.ui.catalog import component_reference
 
@@ -82,21 +80,6 @@ class DynamicContextInjectionMiddleware(
     ) -> None:
         self.verified_only = verified_only
         self.memories = memories
-
-    async def abefore_agent(
-        self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
-    ) -> dict[str, Any] | None:
-        context = runtime.context
-        if context is None:
-            return None
-        selected = context.refs.selection
-        updates = reference_updates(selected)
-        if selected.draft_id:
-            updates["active_draft_version"] = context.refs.viewed.draft_version
-        result = dict(updates)
-        if context.run_id and not context.run.continuing:
-            result["request_id"] = context.run_id
-        return result or None
 
     async def awrap_model_call(
         self,

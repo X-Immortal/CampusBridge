@@ -1,11 +1,9 @@
 from contextlib import asynccontextmanager
 from dataclasses import replace
-from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
 
 from campusbridge_agent.api.dependencies import OwnedThread, Services, ThreadRuntime
 from campusbridge_agent.api.inputs import (
@@ -91,20 +89,13 @@ async def steer_run(
                 context.bearer_token,
             )
         context.run.questions = run.questions.copy()
-        latest, metadata = user_input(body.messages[0] if body.messages else None, props, context)
-        if context.run.canvas_edits:
-            metadata["canvasEdits"] = [edit.model_dump() for edit in context.run.canvas_edits]
-        assert isinstance(latest.content, str)
-        message = HumanMessage(
-            id=latest.id,
-            content=latest.content,
-            response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
-        )
+        message = user_input(body.messages[0] if body.messages else None, props, context)
+        assert message.id
         await services.threads.append_input(context, message)
-        if question_id := metadata.get("questionId"):
+        if question_id := message.response_metadata.get("questionId"):
             run.questions.pop(str(question_id), None)
         run.inbox.append(message)
-    return reply(request, SteerResult(run_id=run_id, message_id=latest.id))
+    return reply(request, SteerResult(run_id=run_id, message_id=message.id))
 
 
 @router.post("/{threadId}/runs/{runId}/cancel")

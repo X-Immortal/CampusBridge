@@ -39,7 +39,6 @@ async def produce_events(
         services.graph,
         context,
         config={"callbacks": callbacks},
-        metadata=run.metadata,
     )
     texts = context.run.user_texts
     message_id = None
@@ -95,6 +94,7 @@ async def produce_events(
                     services.graph, input.thread_id, partial
                 )
         if agent.final_state is not None:
+            context.run.acknowledge(agent.final_state.values.get("messages", []))
             preview = texts[-1][:160] if texts else None
             try:
                 await services.threads.touch(
