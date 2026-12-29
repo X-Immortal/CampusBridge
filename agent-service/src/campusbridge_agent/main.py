@@ -4,7 +4,6 @@ from typing import Literal
 
 import httpx2
 from fastapi import APIRouter, FastAPI, Request
-from langchain_core.embeddings import Embeddings
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
@@ -29,8 +28,6 @@ from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.skills.catalog import knowledge_backend
 from campusbridge_agent.tools.registry import ToolRegistry
-from campusbridge_agent.ui.questions import ask_user
-from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
 
 router = APIRouter(
     prefix="/api/agent/v1",
@@ -73,7 +70,6 @@ async def health(request: Request, services: Services) -> ApiResponse[HealthView
 def create_app(
     settings: Settings | None = None,
     *,
-    embeddings: Embeddings | None = None,
     models: ModelRegistry | None = None,
     business_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
@@ -92,18 +88,18 @@ def create_app(
             resources.push_async_callback(tracing.close)
             accounts = AccountSettings(database.engine)
             memories = await MemoryService.open(
-                resolved, registry.memory_extraction, embeddings or registry.embedding, accounts
+                resolved, registry.memory_extraction, registry.embedding, accounts
             )
             resources.push_async_callback(memories.close)
             executions = Executions(database.engine)
             tools = ToolRegistry.build(business)
             graph = build_agent(
-                database,
-                registry,
-                tools,
-                skills,
-                [show_ui, open_canvas, update_canvas, ask_user],
-                executions,
+                checkpointer=database.checkpointer,
+                models=registry,
+                business_tools=tools,
+                skills=skills,
+                accounts=accounts,
+                executions=executions,
                 memories=memories,
             )
             app.state.services = AppServices(

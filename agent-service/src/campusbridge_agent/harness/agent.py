@@ -18,19 +18,16 @@ from langchain.agents.middleware.context_editing import ClearToolUsesEdit, Conte
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import (
-    BaseMessage,
-    HumanMessage,
-)
+from langchain_core.messages import BaseMessage, HumanMessage
 from langchain_core.outputs import ChatResult
 from langchain_core.tools import BaseTool
+from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import ApproveOrReject, GuardBusinessTools, PrepareWrites
 from campusbridge_agent.harness.control import RunControl
 from campusbridge_agent.harness.state import CampusBridgeAgentState, public_task
-from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.executions import Executions
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
@@ -40,6 +37,8 @@ from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.ui.canvas import canvas_data
 from campusbridge_agent.ui.catalog import component_reference
+from campusbridge_agent.ui.questions import ask_user
+from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
 
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手，帮助用户表达需求、查找信息、比较方案，并在委托范围内办理业务。
 按需要使用文字、领域资料、工具和界面。根据用户的最新要求判断下一步，说明办理结果和影响。
@@ -125,11 +124,7 @@ class DynamicContextInjectionMiddleware(
                 context.bearer_token,
             )
         )
-        if (
-            messages
-            and isinstance(messages[-1], HumanMessage)
-            and not messages[-1].response_metadata.get("contextSummary")
-        ):
+        if messages and isinstance(messages[-1], HumanMessage):
             messages.insert(len(messages) - 1, block)
         else:
             messages.append(block)
@@ -165,28 +160,26 @@ class UnavailableChatModel(BaseChatModel):
 
 
 def build_agent(
-    database: Database,
+    *,
+    checkpointer: BaseCheckpointSaver[Any],
     models: ModelRegistry,
     business_tools: ToolRegistry,
     skills: CompositeBackend,
-    ui_tools: Sequence[BaseTool],
+    accounts: AccountSettings,
     executions: Executions,
-    *,
-    memories: MemoryService | None = None,
-    middleware: Sequence[AgentMiddleware[Any, Any, Any]] = (),
+    memories: MemoryService,
 ) -> CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]:
     tools = [
         *business_tools.tools.values(),
-        *(strict_inputs(t) for t in ui_tools),
+        *(strict_inputs(t) for t in (show_ui, open_canvas, update_canvas, ask_user)),
     ]
-    if memories and memories.client:
+    if memories.client:
         tools.append(strict_inputs(memories.search_tool()))
     fallback = (
         ModelFallbackMiddleware(models.main_agent_fallback) if models.main_agent_fallback else None
     )
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [
-        *middleware,
         RunControl(),
         read_only_files(skills),
         skill_index(skills),
@@ -197,7 +190,7 @@ def build_agent(
         AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
         ApproveOrReject(business_tools.preflight, executions),
         GuardBusinessTools(business_tools, executions),
-        PrepareWrites(business_tools, AccountSettings(database.engine), executions),
+        PrepareWrites(business_tools, accounts, executions),
     ]
     return create_agent(
         model=model,
@@ -205,6 +198,6 @@ def build_agent(
         system_prompt=f"{SYSTEM_PROMPT}\n\n{component_reference()}",
         state_schema=CampusBridgeAgentState,
         context_schema=AgentRuntimeContext,
-        checkpointer=database.checkpointer,
+        checkpointer=checkpointer,
         middleware=stack,
     )

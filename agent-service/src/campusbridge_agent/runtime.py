@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 
 class TurnReferences(ApiModel):
-    """References for one user request, including any clarification replies."""
+    """Business records seen or selected during a request and its synchronous replies."""
 
     model_config = ConfigDict(frozen=True)
 

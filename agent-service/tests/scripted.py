@@ -198,13 +198,10 @@ class BusinessStub:
         raise AssertionError(f"Unexpected mock Business API call: {method} {path}")
 
 
-def app_with_model(settings, model, stub, embeddings=None):
+def app_with_model(settings, model, stub):
     return create_app(
         settings,
-        models=ModelRegistry(
-            main_agent=model,
-            embedding=embeddings,
-        ),
+        models=ModelRegistry(main_agent=model),
         business_transport=httpx2.MockTransport(stub.respond),
     )
 

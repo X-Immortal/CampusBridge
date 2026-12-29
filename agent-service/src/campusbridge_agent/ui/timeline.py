@@ -105,9 +105,7 @@ def conversation_item(
                 question_id=metadata.get("questionId"),
             )
         text = reply
-    elif isinstance(message, (HumanMessage, AIMessage)) and not message.response_metadata.get(
-        "internalUserAction"
-    ):
+    elif isinstance(message, (HumanMessage, AIMessage)):
         text = message.text
     else:
         return None

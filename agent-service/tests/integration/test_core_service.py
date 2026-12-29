@@ -19,7 +19,7 @@ from scripted import (
     task_fields,
     tool_call,
 )
-from support import JWT_SECRET, HashEmbeddings
+from support import JWT_SECRET
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
@@ -70,9 +70,8 @@ def core_url():
 async def services(core_url, settings, monkeypatch):
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     settings.business_api_base_url = AnyHttpUrl(core_url)
-    settings.langfuse_public_key = settings.langfuse_secret_key = None
     model = ScriptedModel()
-    app = create_app(settings, models=ModelRegistry(main_agent=model, embedding=HashEmbeddings()))
+    app = create_app(settings, models=ModelRegistry(main_agent=model))
     async with (
         httpx.AsyncClient(base_url=core_url + "/api/v1", trust_env=False) as core,
         app.router.lifespan_context(app),
