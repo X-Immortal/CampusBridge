@@ -1,0 +1,166 @@
+"""Run both provider SDKs offline and inspect their actual SSE requests."""
+
+import json
+
+import httpx
+import httpx2
+import pytest
+from langchain_anthropic import ChatAnthropic
+from langchain_openai import ChatOpenAI
+from scripted import BusinessStub, app_with_model, create_thread, http_client, run, thread_detail
+
+TOOL = "list_my_task_drafts"
+ANSWER = "目前没有草稿。"
+CALL_ID = "draft_list_1"
+
+
+def chat_completions(tool):
+    parts = (
+        [
+            {
+                "tool_calls": [
+                    {
+                        "index": 0,
+                        "id": CALL_ID,
+                        "type": "function",
+                        "function": {"arguments": '{"size":', "name": TOOL},
+                    }
+                ]
+            },
+            {"tool_calls": [{"index": 0, "function": {"arguments": "2}"}}]},
+        ]
+        if tool
+        else [{"content": ANSWER}]
+    )
+    for delta in [{"role": "assistant"}, *parts, {}]:
+        chunk = {
+            "id": "chatcmpl-tool" if tool else "chatcmpl-text",
+            "created": 1234567890,
+            "object": "chat.completion.chunk",
+            "model": "gpt-4.1-mini",
+            "choices": [
+                {
+                    "index": 0,
+                    "delta": delta,
+                    "finish_reason": None if delta else ("tool_calls" if tool else "stop"),
+                }
+            ],
+        }
+        yield f"data: {json.dumps(chunk)}\n\n"
+    yield "data: [DONE]\n\n"
+
+
+def anthropic_messages(tool):
+    def event(kind, **data):
+        return f"event: {kind}\ndata: {json.dumps({'type': kind, **data})}\n\n"
+
+    yield event(
+        "message_start",
+        message={
+            "id": "msg-tool" if tool else "msg-text",
+            "type": "message",
+            "role": "assistant",
+            "model": "claude-sonnet-4-5",
+            "content": [],
+            "stop_reason": None,
+            "stop_sequence": None,
+            "usage": {"input_tokens": 12, "output_tokens": 1},
+        },
+    )
+    block = (
+        {"type": "tool_use", "id": CALL_ID, "name": TOOL, "input": {}}
+        if tool
+        else {"type": "text", "text": ""}
+    )
+    yield event("content_block_start", index=0, content_block=block)
+    delta = (
+        {"type": "input_json_delta", "partial_json": '{"size":2}'}
+        if tool
+        else {"type": "text_delta", "text": ANSWER}
+    )
+    yield event("content_block_delta", index=0, delta=delta)
+    yield event("content_block_stop", index=0)
+    yield event(
+        "message_delta",
+        delta={"stop_reason": "tool_use" if tool else "end_turn", "stop_sequence": None},
+        usage={"output_tokens": 7},
+    )
+    yield event("message_stop")
+
+
+@pytest.mark.parametrize("provider", ["anthropic", "openai"])
+async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider):
+    calls = []
+    transport_sdk = httpx2 if provider == "anthropic" else httpx
+
+    def respond(request):
+        calls.append(json.loads(request.content))
+        frames = anthropic_messages if provider == "anthropic" else chat_completions
+        return transport_sdk.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            content="".join(frames(len(calls) == 1)),
+        )
+
+    async with transport_sdk.AsyncClient(
+        transport=transport_sdk.MockTransport(respond)
+    ) as transport:
+        config = dict(
+            api_key="unused-example",
+            base_url="https://example.invalid/v1",
+            http_async_client=transport,
+            max_retries=0,
+        )
+        model = (
+            ChatAnthropic(model="claude-sonnet-4-5", **config)
+            if provider == "anthropic"
+            else ChatOpenAI(model="gpt-4.1-mini", **config)
+        )
+        stub = BusinessStub()
+        app = app_with_model(settings, model, stub)
+        async with app.router.lifespan_context(app), http_client(app) as client:
+            thread = await create_thread(client)
+            _, events = await run(client, thread, "帮我看两条草稿")
+
+    assert events[-1]["type"] == "RUN_FINISHED", events[-1]
+    assert [(method, path) for method, path, *_ in stub.calls] == [("GET", "/task-drafts/page")]
+    assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == ANSWER
+    assert json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS")) == {
+        "size": 2
+    }
+    first, second = calls
+    assert first["stream"] and second["stream"]
+    assert first["tools"] == second["tools"]
+    messages = second["messages"]
+    if provider == "anthropic":
+        assert first["system"] == second["system"]
+        assert first["system"][-1]["cache_control"]["type"] == "ephemeral"
+        assert first["tools"][-1]["cache_control"]["type"] == "ephemeral"
+        assert messages[-1]["content"][0]["tool_use_id"] == CALL_ID
+        names = {tool["name"] for tool in first["tools"]}
+    else:
+        assert first["messages"][0] == messages[0]
+        assert messages[-2]["tool_call_id"] == CALL_ID
+        names = {tool["function"]["name"] for tool in first["tools"]}
+    assert {TOOL, "read_file", "show_ui", "ask_user", "open_canvas", "update_canvas"} <= names
+    assert "update_ui" not in names
+
+
+async def test_model_exhaustion_returns_a_public_error_without_saving_exception_text(
+    agent, monkeypatch
+):
+    client, model, _ = agent
+    thread = await create_thread(client)
+
+    def unavailable(*args, **kwargs):
+        raise RuntimeError("internal-provider-key")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(type(model), "_next", unavailable)
+        _, events = await run(client, thread, "看看草稿")
+    assert events[-1]["type"] == "RUN_ERROR" and events[-1]["code"] == "AGENT_RUN_FAILED"
+    assert "internal-provider-key" not in str(events)
+    assert "internal-provider-key" not in str(await thread_detail(client, thread))
+    _, resumed = await run(client, thread, forwardedProps={"continue": True})
+    assert resumed[-1]["outcome"]["type"] == "success"
+    assert "internal-provider-key" not in str(model.calls[-1])

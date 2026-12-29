@@ -15,6 +15,7 @@ from langchain.agents.middleware import (
     ModelRetryMiddleware,
 )
 from langchain.agents.middleware.context_editing import ClearToolUsesEdit, ContextEditingMiddleware
+from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import (
@@ -191,8 +192,9 @@ def build_agent(
         skill_index(skills),
         *conversation_window(model, skills),
         DynamicContextInjectionMiddleware(business_tools.verified_only, memories),
-        ModelRetryMiddleware(max_retries=2),
+        ModelRetryMiddleware(max_retries=2, on_failure="error"),
         *([fallback] if fallback else []),
+        AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
         ApproveOrReject(business_tools.preflight),
         GuardBusinessTools(business_tools, executions),
         PrepareWrites(business_tools, AccountSettings(database.engine), executions),
