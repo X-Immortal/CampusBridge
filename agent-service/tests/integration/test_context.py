@@ -91,3 +91,26 @@ async def test_skill_directory_and_reference_read(agent):
     assert any(
         isinstance(m, ToolMessage) and "save_task_draft" in str(m.content) for m in model.calls[-1]
     )
+
+
+async def test_multi_step_comparison_reaches_final_response(agent):
+    client, model, business = agent
+    thread = await create_thread(client)
+    for draft_id in (7, 8, 9):
+        business.save(draft_id, {"title": f"草稿 {draft_id}"})
+    model.enqueue(
+        tool_call("list_my_task_drafts", {}, "drafts"),
+        *(tool_call("get_task_draft", {"draft_id": i}, f"draft-{i}") for i in (7, 8, 9)),
+        AIMessage(content="三份草稿都没有填报酬。"),
+    )
+    _, events = await run(client, thread, "比较草稿箱里三份草稿的报酬")
+    assert events[-1]["type"] == "RUN_FINISHED", events[-1]
+    assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == (
+        "三份草稿都没有填报酬。"
+    )
+    assert [m.tool_call_id for m in model.calls[-1] if isinstance(m, ToolMessage)] == [
+        "drafts",
+        "draft-7",
+        "draft-8",
+        "draft-9",
+    ]

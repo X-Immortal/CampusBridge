@@ -24,6 +24,7 @@ from ag_ui_langgraph import LangGraphAgent
 from ag_ui_langgraph.agent import ProcessedEvents
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
+from langchain_core.runnables.config import merge_configs
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
@@ -49,7 +50,7 @@ class CampusUiAgent(LangGraphAgent):
         super().__init__(
             name="CampusBridge",
             graph=graph,
-            config=config,
+            config=merge_configs(graph.config, config),
             enable_legacy_on_interrupt_event=False,
             emit_interrupt_outcome=True,
             emit_raw_events=False,
