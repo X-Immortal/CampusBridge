@@ -1,56 +1,33 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.8 · **更新日期：** 2026-12-28
+**版本：** 1.9 · **更新日期：** 2026-12-29
 
-**用途：** 依据 [2.0 软件需求规格](srs.md) 与 [2.0 总体架构设计](architecture.md)，定义 CampusBridge 2.0 HarmonyOS 客户端的建设目标、分层架构、核心技术选型、双后端通信适配路线、流式与生成式 UI 渲染体系以及状态与认证边界。页面结构、移动端布局与跨页面交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
+[2.0 需求规格](srs.md)定义用户能力与验收条件，[总体架构](architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
 
-## 1. 客户端建设目标与边界
+## 1. 客户端职责
 
-### 1.1 双交互形态统一承载（已确定）
+鸿蒙应用面向游客与普通校园用户，管理后台由 Web 端承载。业务页面与助手共享登录身份、页面导航、视觉资源和原生业务组件。
 
-鸿蒙客户端面向游客和普通校园用户，管理后台由 Web 端承载。客户端采用 HarmonyOS 原生开发路线，在同一个应用内支持两类交互形态。
+- **业务页面**沿用 [Web 产品设计](../core/web-product-design.md) 的字段、状态和操作条件，直接调用 1.0 服务完成任务、社区、私信、通知和个人中心操作。
+- **助手页面**接收文字和结构化输入，显示流式回复、内嵌界面、独立编辑区与提问卡片。模型推理及工具授权由 Agent Service 负责，1.0 按当前账号和业务记录裁决请求。
+- **跨页面协作**通过消息附带的业务引用与原生详情衔接。客户端保留阅读位置、用户输入和未提交的编辑。
 
-- **传统业务交互**：依据 [Web 产品设计](../core/web-product-design.md)和现有 Web 用户端移植业务流程。ArkUI 页面通过 1.0 业务服务独立完成任务浏览、发布、草稿管理、申请与选人、履约跟踪、私聊、通知、校园社区与个人中心等操作。
-- **Agent 智能交互**：通过自然语言、流式富文本、生成式 UI 与对话内混合主动交互完成校园互助协作。
+## 2. 技术选型
 
-两种交互形态共享同一套认证身份、业务 API 能力、领域业务组件及视觉设计体系，不拆分为两套相互独立的客户端。
-
-### 1.2 客户端职责边界与云端优先（已确定）
-
-- **客户端职责**：界面渲染、用户输入处理、本地交互状态管理与服务端通信。
-- **业务规则和账号权限**由 1.0 裁决。Agent Service 依据用户设置为助手发起的工具调用检查授权。
-- **云端优先**：当前以云端 `agent-service` 与 `core-service` 为服务对象，暂不考虑端侧模型推理与本地 Agent 执行。
-
-### 1.3 既有客户端与教学 Demo 的改造原则（已确定）
-
-既有鸿蒙客户端（`app/`）及教学 Demo 中自研的 HTTP 封装、SSE 解析器、私有交互协议、私有 UI Schema、卡片编排及手工 Renderer 仅作需求理解、业务行为核对与测试场景参考，**不作为 2.0 新架构的兼容约束**：
-
-- 使用成熟网络库与 OpenAPI 生成 SDK 替换旧网络封装。
-- 使用 AG-UI 1.0 替换私有 Agent 交互协议。
-- 使用 A2UI v0.9 与 AGenUI 替换私有 UI Schema 与手工 Renderer。
-- 使用 FluidMarkdown 建设流式富文本对话界面。
-- 按 MVVM 与 ArkUI State Management V2 重新组织状态与交互逻辑。
-
-已有实际价值的业务页面、领域业务组件与视觉资产可直接复用，不为保留旧协议或旧封装增加兼容包装层。
-
-## 2. 完整技术选型与决策分级
-
-下表按领域列出完整技术选型，并标注当前决策状态：**已确定**（架构基线，后续实现直接遵循）、**推荐方案**（优先实施路线，允许在详细设计阶段微调工程细节）、**待验证**（路线已选定，进入开发前须通过小型 PoC 验证鸿蒙兼容性）。
+“已确定”表示架构基线，“推荐方案”表示优先采用的实现方式。第三方库与真机验证见[第 9.1 节](#91-客户端兼容性与设备验证)。
 
 ### 2.1 基础技术体系
 
 | 技术领域 | 选型 | 决策级别 | 说明 |
 | --- | --- | --- | --- |
 | 操作系统 | HarmonyOS NEXT | 已确定 | 原生客户端目标平台 |
-| 开发语言 | ArkTS，允许混合使用 TypeScript / JavaScript | 已确定 | 界面与平台层使用 ArkTS；平台无关协议与计算逻辑可保留 TS/JS |
+| 开发语言 | ArkTS 与 TypeScript 混编 | 已确定 | 界面与平台层使用 ArkTS，生成的 SDK 和平台无关协议模块保留 TypeScript |
 | UI 框架 | ArkUI | 已确定 | 统一承载固定业务页面与对话界面 |
 | 应用模型 | Stage 模型 | 已确定 | 鸿蒙标准应用模型 |
-| 客户端架构 | MVVM | 已确定 | 总体分层风格，避免过度抽象 |
-| 响应式状态管理 | ArkUI State Management V2 | 已确定 | 使用官方 V2 状态管理，不引入第三方全局状态框架 |
-| 页面导航 | `Navigation` + `NavPathStack` | 已确定 | 使用官方导航能力，不引入第三方路由框架 |
+| 客户端架构 | MVVM | 已确定 | 分离界面、状态与数据访问 |
+| 响应式状态管理 | ArkUI State Management V2 | 已确定 | 按组件订阅消息和编辑区状态 |
+| 页面导航 | `Navigation` + `NavPathStack` | 已确定 | 主导航和业务详情共用路由 |
 | 开发与构建工具 | DevEco Studio、ohpm、Hvigor | 已确定 | 遵循鸿蒙官方工程工具链 |
-
-优先采用鸿蒙官方技术体系，不额外引入完整的第三方客户端架构框架、路由框架或全局状态管理框架。
 
 ### 2.2 网络通信与接口工程
 
@@ -59,7 +36,7 @@
 | 底层网络能力 | HarmonyOS Network Kit | 已确定 | 承载 HTTP、流式响应（`requestInStream`）与 1.0 实时通道 |
 | 普通 HTTP 请求 | `@ohos/axios` | 已确定 | 用于 1.0 业务 REST 与 Agent Service 确定性 REST 端点 |
 | 业务 API 契约 | 1.0 OpenAPI（`docs/openapi.yaml`） | 已确定 | 单一权威接口定义来源（OpenAPI 3.1.0） |
-| 业务 SDK 生成 | OpenAPI Generator（`typescript-axios`） | 推荐方案（需验证适配） | 自动生成 DTO 与接口方法，经配置/模板接入 `@ohos/axios` |
+| 业务 SDK 生成 | OpenAPI Generator（`typescript-axios`） | 推荐方案 | 自动生成 DTO 与接口方法，经配置/模板接入 `@ohos/axios` |
 | Agent 流式通信 | HTTP POST + SSE | 已确定 | 对接 `POST /api/agent/v1/threads/{threadId}/runs/stream` |
 | Agent 通信协议 | AG-UI（1.0） | 已确定 | 传输会话输入、模型输出和工具执行事件 |
 | Agent Client SDK | `@ag-ui/client` + `@ag-ui/core` | 推荐方案（待兼容性验证） | 优先复用官方协议处理、状态更新与事件订阅能力 |
@@ -71,11 +48,11 @@
 | 技术领域 | 选型 | 决策级别 | 说明 |
 | --- | --- | --- | --- |
 | 固定业务页面与聊天壳层 | ArkUI | 已确定 | 承载业务页面、消息列表、输入区与工具执行状态 |
-| 流式 Markdown 渲染 | FluidMarkdown | 推荐方案（待兼容性验证） | 面向 AI 对话的流式 Markdown 渲染库（含鸿蒙原生实现） |
-| 生成式 UI 协议 | A2UI（v0.9） | 已确定 | 遵循 `campus_catalog.json` 受控组件目录 |
-| 生成式 UI 渲染器 | AGenUI | 已确定（需验证目标 SDK 适配） | 解析 A2UI v0.9 载荷并渲染为 ArkUI 原生组件 |
+| 流式 Markdown 渲染 | FluidMarkdown（`fluid-markdown`） | 推荐方案 | 增量呈现助手文字 |
+| 生成式 UI 协议 | A2UI | 已确定 | 采用 v0.9.1 的 Surface、双向绑定、数据回传与局部更新语义 |
+| 生成式 UI 渲染器 | AGenUI（`@agenui/agenui`） | 已确定 | 将声明式界面渲染为 ArkUI 原生组件 |
 | 通用与领域业务组件 | ArkUI 可复用组件 + AGenUI 自定义组件注册 | 已确定 | 固定页面与生成式 UI 共享同一套业务组件 |
-| 视觉与自适应布局 | 统一 Design Tokens / 主题 + ArkUI 原生布局与断点机制 | 已确定 | 避免传统页面与 Agent 界面割裂为两套视觉系统 |
+| 视觉与自适应布局 | 统一 Design Tokens / 主题 + ArkUI 原生布局与断点机制 | 已确定 | 业务页面和助手共用配色、字号及布局规则 |
 
 ### 2.4 数据存储与安全
 
@@ -99,40 +76,23 @@
 
 ## 3. 客户端分层架构（MVVM + State Management V2）
 
-客户端采用 MVVM 风格，利用 ArkUI State Management V2 实现响应式数据驱动。三层职责如下：
-
 ### 3.1 View 层
 
-负责界面渲染与用户事件捕获，不直接执行业务规则或底层网络编排：
-
-- 传统确定性业务页面（任务大厅、任务详情、草稿箱、发布/履约、社区、私聊、通知、个人中心、实名认证）。
-- Agent 对话界面与消息流容器（消息列表、输入框、停止生成与重试控件、会话列表）。
-- FluidMarkdown 流式富文本消息视图。
-- AGenUI 生成式界面容器（承载 `campus_catalog.json` 中的业务组件与通用原语）。
-- 可复用通用组件与领域业务组件。
+ArkUI 渲染业务页面和对话外壳，接收用户操作。FluidMarkdown 显示流式文字，内嵌界面与独立编辑区共用 AGenUI 渲染器和组件目录。提问卡片和操作确认面板由 ArkUI 提供。
 
 ### 3.2 ViewModel 层
 
-负责页面展示状态与交互协调：
-
 - 管理页面加载、分页、错误提示与表单临时输入态。
-- 展示会话消息、A2UI Surface、工具进度与待确认调用。确认面板与消息输入框可以同时使用。
+- 管理消息、Surface、工具进度和交互入口。运行中支持追加输入，等待同步答复或操作确认时显示对应的原生控件。
 - 协调传统业务页面与 Agent 会话。用户从草稿或任务详情提问时，将所见记录的编号及版本附在本次输入上。查看实名、私聊或私密交付提示时，打开对应原生页面。
 
 ### 3.3 Model 与数据访问层
 
-负责数据契约、服务客户端、认证凭据与必要本地存储：
+生成的 TypeScript 业务 SDK 和助手 REST 接口通过 `@ohos/axios` 发起请求。`HarmonyAgent` 负责助手事件流。1.0 私信和通知分别使用 WebSocket 与 SSE。各通道共用令牌管理器。
 
-- **Business API Client**：基于 OpenAPI 自动生成的 TypeScript Business SDK 及 `@ohos/axios` 适配层。
-- **Agent Client**：`HarmonyAgent`（扩展 `@ag-ui/client` `AbstractAgent`）及 Agent Service 确定性 REST 封装。
-- **认证与 Token 管理**：统一登录、内存 `accessToken`、Asset Store Kit `refreshToken` 及并发单飞刷新控制。
-- **本地存储与实时通道**：ArkData Preferences、按需 RelationalStore，以及 1.0 私聊 WebSocket 与通知 SSE 客户端。
+### 3.4 跨语言边界
 
-### 3.4 架构克制与跨语言边界约束
-
-- MVVM 作为总体职责划分，不为纯展示组件机械创建 ViewModel，也不建设重型的通用 Repository 或 UseCase 框架。
-- 对于 `@ag-ui/client` 已提供的消息拼接、状态补丁（`STATE_SNAPSHOT` / `STATE_DELTA`）和事件订阅能力，通过响应式桥接接入 ViewModel，不在客户端维护第二套重复的 Agent 状态机。
-- 协议解析与自动生成 SDK 等平台无关代码保留为标准 `.ts` 模块，ArkTS 层（`.ets`）通过明确的类型化边界将变更投影至 State Management V2（`@ObservedV2` / `@Trace`），避免 ArkTS 静态检查与第三方 TS 库语法冲突，同时保障 ArkUI 细粒度增量刷新。
+生成的业务 SDK 与协议处理模块使用 `.ts`。`@ag-ui/client` 负责消息拼接、事件订阅和 `STATE_SNAPSHOT` / `STATE_DELTA` 状态更新。ArkTS 的 `.ets` 层通过 `@ObservedV2` 与 `@Trace` 将变化映射到受影响的消息、卡片或编辑字段。
 
 ## 4. 业务 API、确定性接口与实时通道接入
 
@@ -142,9 +102,9 @@
 Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typescript-axios) → TypeScript Business SDK → @ohos/axios → Network Kit
 ```
 
-- **单一契约源**：以 1.0 后端导出的 `docs/openapi.yaml`（OpenAPI 3.1.0，统一前缀 `/api/v1`）作为生成输入，不手写维护全量业务接口与 DTO，也不手工修改每次自动生成的 SDK 文件。
-- **复用 Axios 标准能力**：通过统一 `@ohos/axios` 实例承载公共 Base URL、超时配置、`Authorization: Bearer` 与 `X-Trace-Id` 注入、`ApiResponse` 响应解包、结构化错误转换，以及 `401 AUTHENTICATION_REQUIRED` 触发的令牌刷新与安全重试。
-- **Agent 确定性 REST 与 1.0 业务 REST**：`TaskDraftEditor` 表单保存与每日签到等纯确定性业务动作直接调用 1.0 业务 REST（`/api/v1/task-drafts`、`/api/v1/points/check-ins`）；Agent 会话管理、取消生成、助手设置与长期记忆管理调用 `/api/agent/v1` 确定性 REST。二者共享同一 `@ohos/axios` 实例（含 Bearer 注入与并发单飞刷新）。
+生成脚本在 1.0 OpenAPI 的副本中规范化中文标签和操作名，通过 `typescript-axios` 自定义模板接入 `@ohos/axios`。带图发帖、实名、完成凭证和争议举证使用 `FormData`，按契约组装 JSON 部件与文件。
+
+业务 REST 与 Agent REST 共用 `@ohos/axios` 实例，统一配置服务地址、超时、Bearer 与 `X-Trace-Id` 注入、响应解包、错误处理和令牌刷新。传统草稿表单直接保存至 1.0，助手编辑区的保存和发布由 Agent 业务工具办理。
 
 ### 4.2 Agent Service 确定性 REST 与 1.0 实时通道
 
@@ -153,17 +113,15 @@ Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typ
 | 通信类型 | 目标端点示例 | 客户端机制 |
 | --- | --- | --- |
 | **1.0 业务 REST** | `/api/v1/tasks/**`、`/api/v1/task-drafts/**`、`/api/v1/points/check-ins`、`/api/v1/auth/token/*` | OpenAPI 生成 SDK + `@ohos/axios`（含草稿表单保存及图片读写） |
-| **Agent Service 确定性 REST** | `/api/agent/v1/threads/**`（含冷启动 `timeline` 恢复）、`POST .../runs/{runId}/cancel`、`/api/agent/v1/memories` | 复用 `@ohos/axios` 统一实例（共享 Bearer 注入与 401 刷新） |
+| **Agent Service 确定性 REST** | `/api/agent/v1` 下的会话、运行中追加、停止、助手设置和记忆管理 | 复用 `@ohos/axios` 统一实例（共享 Bearer 注入与 401 刷新） |
 | **Agent 流式交互（AG-UI SSE）** | `POST /api/agent/v1/threads/{threadId}/runs/stream` | `@ag-ui/client` + `HarmonyAgent`（Network Kit `requestInStream`） |
 | **1.0 业务实时通道** | 私聊 WebSocket（`/api/v1/ws/chat`）、站内通知 SSE（`/api/v1/notifications/stream`） | HarmonyOS Network Kit（`webSocket` / `requestInStream`） |
 
-`typescript-axios` 默认依赖标准 `axios` 与部分浏览器全局类型，且 1.0 契约包含 OpenAPI 3.1.0 语法、中文 Tag 及少量带图 `multipart/form-data` 端点（完成凭证、争议举证、带图发帖、实名认证材料）。生成前轻量规范化脚本、自定义模板（指向 `@ohos/axios`）及少量文件上传薄封装均在详细设计与 PoC 阶段验证落实。
-
 ## 5. AG-UI Client 鸿蒙适配方案
 
-### 5.1 优先路线：扩展官方 `AbstractAgent`（推荐方案）
+### 5.1 扩展官方 `AbstractAgent`
 
-优先复用官方 `@ag-ui/client` 与 `@ag-ui/core`，通过**扩展 `AbstractAgent` 建设独立的 `HarmonyAgent` 传输适配模块**，保留官方 SDK 的协议事件处理、消息拼接、共享状态同步（RFC 6902 JSON Patch）、事件订阅与 Middleware 能力，仅替换底层 HTTP/SSE 传输层。
+`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。消息、协议事件和共享状态补丁（RFC 6902 JSON Patch）由官方 SDK 处理。
 
 ### 5.2 技术链路
 
@@ -181,78 +139,56 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 ### 5.3 `HarmonyAgent` 职责边界
 
-`HarmonyAgent` 聚焦鸿蒙平台相关的传输与生命周期控制：
-
 - 按[会话交互与工具授权](architecture.md#43-会话交互与工具授权)将本次输入封装为 AG-UI `RunAgentInput`，构造 POST 请求并附带 `Authorization: Bearer` 与 `X-Trace-Id`。
 - 通过 Network Kit `requestInStream` 接收增量字节流，使用支持多字节边界续接的增量 UTF-8 解码器避免中文字符跨分片乱码。
 - 使用 `eventsource-parser` 解析完整 SSE 事件帧，反序列化为 `@ag-ui/core` 定义的 `BaseEvent` 并通过 RxJS `Observable` 向上游输出。
-- 用户主动停止时立即结束本地输出，并调用 `POST /api/agent/v1/threads/{threadId}/runs/{runId}/cancel` 通知服务端。收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时通过统一 Token 管理器刷新令牌，按服务端保存的执行结果恢复。
+- 运行期间通过另一次 HTTP 请求向当前执行追加输入，原流继续接收事件。停止时立即结束本地输出，并调用 `POST /api/agent/v1/threads/{threadId}/runs/{runId}/cancel`。点击继续时携带继续意图发起新请求。
+- 收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时由统一令牌管理器刷新身份，按服务端保存的执行结果恢复。
 
-消息增量拼接、协议事件分发、状态快照/增量应用及其他 SDK 内置能力均交由 `@ag-ui/client` 负责。
+### 5.4 工程依赖边界
 
-### 5.4 平台适配范围
-
-传输层使用 Network Kit，协议处理沿用 AG-UI SDK。该分工将平台适配集中在请求、流式解码和连接管理上。
-
-### 5.5 TypeScript 生态复用与依赖处理优先级
-
-鸿蒙支持 ArkTS、TypeScript 与 JavaScript 混合开发。与平台无关的协议定义、事件解析、补丁应用和数据结构逻辑可保留为 TS/JS 实现，不要求机械改写为 ArkTS。引入第三方 npm/TS 依赖按以下优先级处理：
-
-1. 直接复用原始库。
-2. 优先选用 OpenHarmony / 鸿蒙社区已验证的移植版本（如 RxJS、常用 Node Polyfill 等已有移植经验）。
-3. 使用 `ohpm convert` 等工具进行包格式适配。
-4. 仅针对缺失的具体平台 API 补充最小范围 Polyfill，不建设与项目无关的完整浏览器或 Node.js 兼容层。
-5. 利用 SDK 扩展接口建设独立适配层（如 `HarmonyAgent`）。
-6. 必要时对极少量不兼容代码打受控 Patch。
-7. 仅当上述路径存在实质性阻塞时，才考虑局部替代实现或 Fork。
-
-引入依赖前使用 `js-e2e` 扫描兼容性风险。
-
-### 5.6 当前选型状态
-
-- **已确认的前提**：AG-UI 官方提供 `AbstractAgent` 扩展机制；HarmonyOS Network Kit 支持 POST 流式请求（`requestInStream`）；`eventsource-parser` 提供独立于网络层的 SSE 解析能力；鸿蒙工程支持 TS/JS 混合开发与包格式转换。
-- **性质说明**：该方案是**已确定的优先实施路线**，尚不是已完成鸿蒙移植的现成 SDK；其完整依赖树与端到端运行效果须经第 9 节定义的小型 PoC 验证确认。
+`@ag-ui/client`、`@ag-ui/core`、RxJS 和 `eventsource-parser` 分别打包为本地 HAR，传输层和协议客户端共用同一份 RxJS。平台层管理网络和应用生命周期，协议层处理事件，ArkUI 按需订阅状态。
 
 ## 6. 对话界面、流式富文本与生成式 UI
 
-### 6.1 三类界面渲染分工
+### 6.1 展示容器与交互入口
 
-| 内容类别 | 渲染方案 | 职责说明 |
+| 内容 | 渲染与归属 | 客户端行为 |
 | --- | --- | --- |
-| 传统固定业务页面与聊天壳层 | ArkUI | 任务大厅/详情/履约/社区/个人中心页面，以及对话页消息列表、输入框、工具执行进度条与操作反馈 |
-| Agent 流式文本消息 | FluidMarkdown | 面向 AI 对话的增量 Markdown 渲染，平滑展示 `TEXT_MESSAGE_CONTENT` 流式文本 |
-| Agent 动态交互界面 | AGenUI + A2UI v0.9 | 解析 `ACTIVITY_SNAPSHOT` 中的 `a2ui_operations`，渲染受控业务组件与可组合表单。回调按职责交给本地状态管理、1.0 业务 SDK、AG-UI `userAction` / `resume` 或原生页面导航 |
+| 助手文字 | FluidMarkdown，随消息保存 | 流式追加，保留阅读位置 |
+| 内嵌界面 | AGenUI，挂在对应的助手回复下 | `show_ui` 流式构建，完成后保留生成时的快照。局部操作和表单填写使用本地状态 |
+| 独立编辑区 | AGenUI，以 `surfaceId` 关联同一份编辑内容 | `open_canvas` 创建或打开，`update_canvas` 局部更新。手机使用可收起面板，宽屏与对话并排 |
+| 提问卡片 | ArkUI，随助手消息保存 | `ask_user` 提供问题标识、模式和题目。卡片支持单选、多选、自由填写与组合问题 |
+| 操作确认 | 原生确认面板，关联服务端待授权的工具调用 | 展示已锁定的操作、对象、参数和后果，用户确认或拒绝后将决定交还执行层 |
 
-AGenUI 专注 A2UI 声明式界面的解析、渲染、数据绑定与事件回调，不承担 AG-UI 会话通信；二者分别由 AGenUI 与 `HarmonyAgent` 协作完成。
+### 6.2 A2UI 与组件复用
 
-### 6.2 生成式 UI 的两种共存形态（已确定）
+`HarmonyAgent` 接收 AG-UI 事件。客户端读取 `ACTIVITY_SNAPSHOT` 外层应用载荷的 `presentation` 字段，在 `inline` 和 `canvas` 中选择容器，交由 AGenUI 解析其中的 `a2ui_operations`。后续按 `surfaceId` 更新对应实例。组件结构使用 `updateComponents`，字段值使用 `updateDataModel`。
 
-- **受控业务组件**在客户端预先实现并注册到 AGenUI，遵循[服务端组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。任务相关组件包括 `TaskCard`、`TaskList`、`TaskDraftEditor`、`ApplicantComparison` 与 `FulfillmentTracker`。`UserCreditBadge` 展示分角色合作记录，`ApprovalConfirmPanel` 展示服务端锁定的操作、对象、内容与后果。
-- **声明式可组合界面**由 Agent 使用 A2UI v0.9 基础原语和受控组件组合而成，用于收集缺失信息、展示候选方案等。
-- **安全边界**：所有生成式界面受限于客户端与服务端双重白名单组件目录，不采用任意 HTML、JavaScript 或动态可执行代码作为生成式 UI 方案。
+布局、文字、选择器和输入框优先使用 SDK 基础组件。任务卡片、合作记录、申请人对比等复用业务页的 ArkUI 组件，按需注册到双方约定的目录。模型可按用户需要自由组合目录中的组件。提问和工具确认由应用根据对应事件绘制，授权只接受来自原生确认面板的决定。
 
-### 6.3 统一组件与视觉设计体系（已确定）
+### 6.3 输入与答复
 
-传统业务页面与 Agent 生成式界面复用同一套 ArkUI 组件和视觉规范，统一维护：
-
-- Design Tokens（色彩、主题、字体与字号、间距、圆角与层级）。
-- 通用基础组件（按钮、输入框、选择器、标签、卡片、提示条）。
-- 领域业务组件（任务卡片、候选人对比、分角色合作记录、履约进度等，直接注册至 AGenUI）。
-- 统一的加载态、失败态、空状态与交互反馈规范，以及基于 ArkUI 原生布局与断点机制的自适应适配。
-
-### 6.4 对话输入与呈现
-
-| 用户行为 | 客户端处理 |
+| 来源 | 处理方式 |
 | --- | --- |
-| 输入文字，或从业务页提问 | 发送新增用户消息，将用户保留的记录引用附在本次输入上 |
-| 填写并发送生成式表单 | 通过 `forwardedProps.userAction` 提交表单来源和字段值，作为一条结构化用户消息显示。之后可继续用文字补充 |
-| 在草稿编辑器点“保存草稿” | 通过业务 SDK 直接保存到 1.0，按返回记录更新编辑器 |
-| 在确认面板批准或拒绝 | 通过 `resume` 提交与该工具调用关联的决定。等待决定期间，文字和表单沿用各自的输入方式 |
-| 在助手设置切换“重要操作执行前确认” | 通过 Agent Service 的设置接口保存，按当前账号的服务端结果显示开关状态 |
+| 普通文字、页面提问 | 发送新增用户消息，附上用户保留的业务引用与版本 |
+| 内嵌表单 | 默认 `sendDataModel=false`。用户提交时通过 `forwardedProps.userAction` 发送来源和值，显示为一条结构化用户消息 |
+| 异步提问 | 将问题标识和答复组成结构化用户消息。各卡独立更新，允许乱序回答或跳过 |
+| 同步提问 | 输入区关联当前问题，使用 `resume` 提交带中断标识的答复，恢复该调用 |
+| 工具审批 | 用确认面板替换普通输入入口，`resume` 提交针对该调用的 `approve` 或 `reject` |
+| 助手设置 | 按账号读写确认开关和隐私设置。记忆按条目查看、纠正和删除 |
 
-对话按时间混排流式 Markdown、工具进度和生成式界面。`updateDataModel` 与 `updateComponents` 局部更新目标 Surface，保留表单输入、焦点和阅读位置。应用在前台时，会话持有当前生成请求，切换主导航或打开详情保持订阅。
+文字、内嵌表单提交和异步答复共用[执行控制](architecture.md#43-会话交互与工具授权)。生成中将新消息追加给当前执行，空闲时发起新一轮。同步提问时可以答复或停止，审批时由用户确认或拒绝。应用在前台时，切换主导航或打开详情保持当前订阅。
 
-重新进入会话时，通过 `GET /api/agent/v1/threads/{threadId}` 分页恢复 `timeline`，还原文字、结构化答复与界面的位置。引用跟随对应消息，仍有效的待确认调用恢复为可操作面板。原提议失效（`409 APPROVAL_STALE`）时停用对应按钮。写入结果不明（`WRITE_ALREADY_ATTEMPTED`）时提供业务记录查询入口。
+### 6.4 编辑同步与会话恢复
+
+独立编辑区开启 `sendDataModel`。用户每次修改先更新 AGenUI 绑定值，客户端在应用私有存储中按账号、会话、`surfaceId` 保留尚未提交的编辑。下一次发消息、点击继续或触发交互时，将当前编辑数据按 `surfaceId` 放入 `a2uiClientDataModel.surfaces`，通过 AG-UI 请求的 `forwardedProps` 传递，随输入传给模型。普通文字与组件操作使用相同的编辑数据来源。
+
+模型补丁到达时，对照发出请求时的值应用更新。用户后来改动的其他字段保持原值。若同一字段被双方改成不同值，保留用户输入，显示助手建议供选择。此处处理临时编辑冲突，保存到 1.0 时另按 `draftVersion` 核对业务版本。
+
+重新进入会话时，通过 `GET /api/agent/v1/threads/{threadId}` 分页恢复 `timeline`，还原文字、内嵌快照、提问卡片和关联答复。编辑区按最近同步内容和本机未提交的修改恢复，保留收起状态。已保存或明确放弃的修改清除对应本地暂存。切换账号或退出登录时清理原账号的私有缓存。
+
+待答问题和待确认调用由服务端记录恢复。核对期间相应操作不可用。原提议失效（`409 APPROVAL_STALE`）时停用对应按钮。结果不明（`WRITE_ALREADY_ATTEMPTED`）时提供业务记录查询入口。
 
 ### 6.5 凭证核对与图片读写
 
@@ -264,30 +200,27 @@ AGenUI 专注 A2UI 声明式界面的解析、渲染、数据绑定与事件回�
 
 ## 7. 状态边界、本地存储与统一认证
 
-### 7.1 四类状态权威边界（已确定）
+### 7.1 数据归属
 
-| 状态类别 | 权威来源 | 客户端职责 |
+| 数据 | 归属 | 客户端使用方式 |
 | --- | --- | --- |
-| 实际业务数据与业务状态（任务、草稿箱 `task_drafts`、履约、积分、合作评价、实名、社区） | Business Service（1.0 MySQL / Redis） | 实时拉取与直调写入（含草稿保存、图片读写与 `routeHint` 原生详情查看），不在本地替代服务端做权限或状态裁决 |
-| 助手设置、执行状态、完整对话时间线与长期记忆 | Agent Service | 按账号读取设置和记忆，通过 AG-UI 事件和时间线恢复会话 |
-| 生成式 UI 数据模型（A2UI Surface Data Model） | 服务端 A2UI 描述与客户端运行时实例协同 | 由 AGenUI 绑定渲染，并响应 `updateDataModel` 增量更新 |
-| 页面状态、滚动位置、未提交表单输入、折叠态 | 客户端（ArkUI / ViewModel） | 本地直接处理，不频繁发起无意义的网络请求或模型推理 |
-
-草稿表单按本次编辑所依据的版本直接向 1.0 保存。发生冲突时保留本地输入，供用户核对最新草稿后重新保存或另存。旧卡操作与冷启动恢复遵循[会话交互与工具授权](architecture.md#43-会话交互与工具授权)，保留原调用依据。
+| 任务、已保存草稿、履约、积分、实名与社区 | 1.0 业务服务 | 通过业务 SDK 读取最新记录，按当前权限访问原生详情 |
+| 助手设置、运行状态、时间线与长期记忆 | Agent Service | 按账号读取，通过 AG-UI 和会话详情恢复 |
+| A2UI 界面 | Agent Service 保存消息快照和已同步编辑内容，AGenUI 维护当前绑定 | 依展示容器分别处理历史内容和可持续编辑的内容 |
+| 页面导航、阅读位置、临时输入 | 客户端 | 本地交互，按需恢复尚未提交的编辑 |
 
 ### 7.2 本地存储分工
 
-- **ArkData Preferences**：轻量应用配置、主题偏好、上次活跃会话索引等键值对数据。
-- **ArkData RelationalStore（按需引入）**：仅当后续存在明确的结构化离线缓存需求（如大量会话摘要或业务列表缓存）时引入，首阶段不预建冗余本地数据库。
-- **Asset Store Kit**：安全存储 `refreshToken` 等敏感认证凭据，禁止明文写入 Preferences 或普通本地文件。
+- **ArkData Preferences** 保存主题、轻量配置和上次活跃会话索引。
+- **应用私有存储** 保存可恢复的编辑内容。需要结构化查询的离线缓存可用 ArkData RelationalStore。
+- **Asset Store Kit** 保存 `refreshToken` 等敏感凭据。
 
-### 7.3 复用 1.0 原生令牌认证与并发单飞刷新（已确定）
+### 7.3 原生令牌认证与并发刷新
 
-客户端直接对接 1.0 Business Service 已冻结的原生客户端认证端点（详见 [2.0 总体架构第 4.4 节](architecture.md#44-跨服务认证与并发控制已确定) 与 [1.0 OpenAPI 契约](../openapi.yaml)）：
+登录、刷新与退出分别调用 `POST /api/v1/auth/token/login`、`POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/token/logout`。详见[跨服务认证与并发控制](architecture.md#44-跨服务认证与并发控制)和 [1.0 OpenAPI](../openapi.yaml)。
 
-- `POST /api/v1/auth/token/login`、`POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/token/logout`。
 - `accessToken`（15 分钟 JWT）仅驻留内存。`refreshToken` 存入 **Asset Store Kit**，每次刷新后轮换，会话从登录时算起最多有效 7 天。
-- **共享单飞刷新锁（Single-Flight Refresh）**：1.0 后端对 `refreshToken` 实施**原子轮换与旧凭据重放撤销**——若同一时刻业务 API（`@ohos/axios`）与 Agent 流式/确定性请求（`HarmonyAgent` / `@ohos/axios`）同时遇到 `401 AUTHENTICATION_REQUIRED` 并各自发起刷新，第二次携带旧 `refreshToken` 的请求会被服务端判定为重放攻击并撤销整条登录会话。因此客户端必须维护全局唯一的 Token 管理器，将并发的刷新触发收敛为**单次 `POST /api/v1/auth/token/refresh` 请求**，刷新成功后将新 `accessToken` 分发给所有等待中的业务请求和 Agent 请求（含长时中断暂停超过 15 分钟后的 `RunAgentInput.resume` 恢复请求）。
+- 业务 SDK 和助手请求共用令牌管理器。并发遇到 `401 AUTHENTICATION_REQUIRED` 时，只发起一次 `POST /api/v1/auth/token/refresh`，所有等待中的请求使用同一份新令牌。长时中断后的恢复请求也通过该管理器取得身份。
 
 ## 8. 总体技术链路关系
 
@@ -322,37 +255,19 @@ flowchart LR
     Gateway --> Agent
 ```
 
-三条核心链路职责清晰、互不耦合：
+## 9. 集成与验证
 
-1. **普通业务与确定性 REST 链路**：`ArkUI → ViewModel → OpenAPI 生成 TS SDK / 确定性封装 → @ohos/axios → Network Kit → Java Business Service / Agent Service 确定性端点`。
-2. **Agent 流式交互链路**：`ArkUI → ViewModel → @ag-ui/client → HarmonyAgent（扩展 AbstractAgent） → Network Kit (requestInStream) → Python Agent Service`。
-3. **Agent 响应渲染链路**：`AG-UI Events → @ag-ui/client 消息与状态处理 → ViewModel 响应式投影 → FluidMarkdown / AGenUI（A2UI v0.9） → ArkUI`。
+### 9.1 客户端兼容性与设备验证
 
-客户端与双后端共享 1.0 用户认证体系，但分别采用适合普通请求和流式事件的上层客户端机制，不为了形式统一而强制合并。
+| 范围 | 验证要求 |
+| --- | --- |
+| SDK 与构建 | 从 1.0 OpenAPI 生成 SDK，检查 ArkTS 与 TypeScript 混编、本地 HAR 依赖、目标架构与调试及发布包构建 |
+| 认证与业务通信 | 验证凭据保管、并发续期、带图表单、受保护图片和私信与通知断线恢复 |
+| AG-UI 事件 | 检查中文跨片解码、增量消息、追加输入、停止与继续。验证冷启动后同步问题和审批能恢复，异步问题可乱序回答 |
+| AGenUI 双向绑定 | 检查目标 SDK 的 `sendDataModel`、局部更新和数据读取。用户改地点后分别通过文字和组件操作要求增加报酬，核对两条路径的请求元数据、模型所见内容和最终字段值 |
+| 交互恢复 | 验证历史内嵌快照、未提交的编辑、同字段并发修改和 1.0 草稿版本冲突。检查旋转、收起、重新打开及退出登录后的数据边界 |
+| 渲染与设备 | 验证原生业务组件注册、FluidMarkdown 混排、长列表滚动与局部刷新，在签名真机上通过 HTTPS 网关验证实际模型流与工具调用 |
 
-## 9. 待验证的第三方库兼容性问题与后续详细设计
+### 9.2 页面与服务的衔接
 
-### 9.1 进入正式实现前须验证的兼容性事项（小型 PoC）
-
-以下事项均属于已选定实现路线上的兼容性核实项，须在投入全量页面开发前通过最小可行验证工程（PoC）给出实测结论（同步登记于 [2.0 待决与后续演进事项](open-questions.md)）：
-
-| 验证项 | 核心验证内容 | 预期产出 |
-| --- | --- | --- |
-| **验证 1：`@ag-ui/client` 与 `@ag-ui/core` 鸿蒙依赖树兼容性** | 使用 `js-e2e` 与 Hvigor 编译验证 `@ag-ui/client`、`@ag-ui/core`、`rxjs`、`eventsource-parser` 及内部依赖（如 Schema 校验与 JSON Patch）在开启 `useNormalizedOHMUrl` 下的打包、运行时 Polyfill 需求（如 `TextDecoder`、`crypto.randomUUID` 等） | 明确需补充的最小 Polyfill 清单或 `ohpm convert` / Patch 范围；确认 `HarmonyAgent` 端到端流式接收、增量 UTF-8 解码、取消请求、状态补丁与消息拼接可正常运行 |
-| **验证 2：OpenAPI Generator（`typescript-axios`）接入 `@ohos/axios`** | 基于当前 `docs/openapi.yaml`（OpenAPI 3.1.0）生成 TS SDK，验证自定义模板替换 `axios → @ohos/axios`、中文 Tag 规范化、TS 与 ArkTS 混编边界及 `multipart/form-data` 文件上传薄封装 | 产出可复现的 SDK 生成脚本与模板配置，验证典型 GET/POST 与 401 刷新重试链路 |
-| **验证 3：FluidMarkdown 与 AGenUI 目标 SDK 兼容性与性能** | 在项目当前目标 SDK 环境下集成 `FluidMarkdown` 与 `AGenUI`，核实 A2UI v0.9 `createSurface` / `updateComponents` / `updateDataModel` / `userAction` 行为、自定义业务组件注册方式，以及多条 Markdown 与生成式 UI 混排时的流式帧率与列表滚动流畅度 | 确认两类库在目标 SDK 上可用，明确自定义组件注册约定与长列表性能优化策略 |
-| **验证 4：TS/RxJS 到 ArkUI State Management V2 的响应式桥接** | 验证 `@ag-ui/client` 状态/消息变更投影到 ArkTS `@ObservedV2` / `@Trace` ViewModel 时的增量更新粒度 | 形成稳定的状态桥接模式，避免流式输出期间触发整列表重绘 |
-
-### 9.2 后续详细设计事项
-
-[鸿蒙客户端产品设计](harmonyos-product-design.md)规定主导航、各页面的操作与返回、助手和业务页面的双向入口，以及宽窄屏适配。以下事项在工程设计中细化。
-
-1. AG-UI SDK 鸿蒙移植验证结论与 `HarmonyAgent` 详细实现设计。
-2. OpenAPI TypeScript SDK 生成流水线、规范化脚本及 `@ohos/axios` 适配。
-3. FluidMarkdown 与 AGenUI 混合消息列表组织与增量渲染策略。
-4. 客户端页面导航树（`Navigation` / `NavPathStack`）、ViewModel 划分与模块目录组织。
-5. 统一认证、Token 并发单飞刷新、401 队列重试与长时中断恢复机制。
-6. Agent 会话时间线恢复、1.0 业务/草稿直调状态与 A2UI 视图状态的协同细节。
-7. 流式通信取消、弱网断连恢复与结构化错误处理（含 `409 APPROVAL_STALE` 与写超时核对提示）。
-8. 7 个 CampusBridge 受控业务组件目录、Design Tokens、主题与响应式断点设计体系。
-9. 本地缓存策略（Preferences / 按需 RelationalStore）及 Hypium / UiTest / 纯 TS 分层测试体系。
+[鸿蒙客户端产品设计](harmonyos-product-design.md)定义主导航、助手和业务页面的双向入口及宽窄屏适配。从业务页进入助手时传递当前引用，从助手打开详情时由 1.0 校验访问权限。返回会话后核对相关记录与待确认调用，已处理或已失效的操作只展示结果。

@@ -17,12 +17,12 @@
 
 | 2.0 核心文档 | 内容 |
 | --- | --- |
-| [2.0 需求规格](agent/srs.md) | 用户目标、协作场景、操作确认设置与验收条件 |
-| [2.0 总体架构](agent/architecture.md) | 双后端与客户端分工、消息与上下文、生成式 UI、工具执行与授权 |
-| [上下文工程设计](agent/design/context-engineering.md) | 长对话分段压缩、滚动摘要、记忆检索与框架能力选择 |
-| [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 手机主导航、业务页面布局、校园助手与业务页面的衔接、共享组件和宽窄屏适配 |
-| [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | HarmonyOS 客户端双形态目标、MVVM + State V2 架构、OpenAPI TS SDK、`HarmonyAgent` 适配、FluidMarkdown/AGenUI 与 PoC 验证项 |
-| [2.0 待决与后续演进事项](agent/open-questions.md) | 暂搁置的外部核对、鸿蒙端第三方库兼容性验证项及非首阶段演进边界 |
+| [2.0 需求规格](agent/srs.md) | 协作场景、三种交互形式、执行控制、账号授权与验收条件 |
+| [2.0 总体架构](agent/architecture.md) | 双后端与客户端分工、SDK 与中间件选型、运行控制和工具授权 |
+| [上下文工程设计](agent/design/context-engineering.md) | 模型输入、工具结果清理、主模型滚动摘要与 Mem0 长期记忆 |
+| [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |
+| [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | ArkUI 与 MVVM、业务 SDK、AG-UI 传输、AGenUI 数据同步与恢复 |
+| [2.0 待决与后续演进事项](agent/open-questions.md) | 课程要求、编辑数据回传验证和后续扩展条件 |
 
 ## 其他资料
 

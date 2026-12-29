@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.14 · **更新日期：** 2026-12-28
+**版本：** 1.15 · **更新日期：** 2026-12-29
 
 校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -8,9 +8,9 @@
 
 ## 1. 系统整体架构与三端职责
 
-### 1.1 双后端服务拓扑（已确定）
+### 1.1 双后端服务拓扑
 
-CampusBridge 2.0 采用 **独立 Business Service（`core-service/`）+ 独立 Agent Service（`agent-service/`）** 的双后端架构，两者独立构建、独立存储、独立部署：
+业务服务（`core-service/`）和助手服务（`agent-service/`）独立构建、存储和部署，通过 HTTP API 协作。
 
 ```mermaid
 flowchart TB
@@ -33,23 +33,23 @@ flowchart TB
 
     subgraph Agent["Agent Service（2.0，agent-service/）"]
         FastAPI["Python · FastAPI · AG-UI 1.0 端点"]
-        Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills · Context · A2UI v0.9"]
+        Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills · A2UI"]
         SDK["OpenAPI 生成的 Python Business Client"]
-        PG[("PostgreSQL + pgvector<br/>Checkpointer · Store/长期记忆 · 向量检索")]
+        PG[("PostgreSQL + pgvector<br/>Checkpointer · 会话与设置 · Mem0")]
         FastAPI --> Harness
         Harness --> PG
         Harness --> SDK
     end
 
-    LLM["模型供应商<br/>Main Agent · Summarization · Memory · Embedding"]
+    LLM["模型供应商<br/>主模型（推理与摘要）· 记忆提取 · 向量化"]
 
-    HM -->|业务 API / 草稿表单 / 图片读写 / SSE / WS| Gateway
+    HM -->|业务 API / 图片读写 / SSE / WS| Gateway
     HM -->|会话管理 / AG-UI 流式交互| Gateway
     Web -->|页面 / 业务 API / SSE / WS| Gateway
     Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
     Gateway -->|/api/agent/v1/*| FastAPI
     SDK -->|受控 HTTP REST + 用户 Bearer 透传| Spring
-    Harness -->|LangChain Model Integrations| LLM
+    Harness -->|推理及记忆服务调用| LLM
 ```
 
 ### 1.2 三端职责与数据归属
@@ -58,7 +58,7 @@ flowchart TB
 | --- | --- | --- |
 | Business Service（1.0） | 提供业务 API，按账号、角色、资源归属及当前状态处理请求，在写事务内核对版本与目标记录 | MySQL 中的业务记录、Redis 中的会话与实时通道数据、受控文件 |
 | Agent Service（2.0） | 向模型提供对话上下文、领域知识和工具，向客户端输出消息与界面，按用户设置检查授权 | PostgreSQL 中的会话与检查点、账号设置、长期记忆及写入记录 |
-| 客户端 | 鸿蒙端共享登录身份和业务组件，传统页面、草稿编辑器和图片读写直连 1.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
+| 客户端 | 鸿蒙端共享登录身份和业务组件，传统页面和图片读写直连 1.0，助手会话与编辑区连接 2.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
 
 ### 1.3 部署范围
 
@@ -68,26 +68,39 @@ flowchart TB
 
 ### 2.1 服务端核心技术栈
 
-| 层次 | 选型 | 决策级别 | 职责定位 |
-| --- | --- | --- | --- |
-| 整体架构 | Business Service + Agent Service | 已确定 | 双独立后端服务，通过受控 HTTP API 协作 |
-| 业务后端 | Java 17、Spring Boot 3、Spring Security、MyBatis-Plus、MySQL、Redis | 已确定 | 复用 1.0 确定性业务与存储体系 |
-| Agent 语言与 Web 层 | Python（3.12～3.13）、FastAPI、Pydantic、`uv` | 已确定 | 承载 Agent HTTP/SSE 接入、依赖锁定与数据校验 |
-| Agent 运行时 | LangChain（`create_agent()` + Middleware）、LangGraph | 已确定 | 推理循环、工具调用、State、Checkpointer、Store、Interrupt/Resume 与流式事件 |
-| 业务客户端与工具 | OpenAPI → `openapi-python-client` + LangChain Tools | 已确定 | 基于 `docs/openapi.yaml` 自动生成底层客户端，封装语义化工具 |
-| 领域知识 | Agent Skills（`SKILL.md`）+ Markdown References + 1.0 既有契约 | 已确定 | 按需提供业务概念、规则与工具用法 |
-| Agent 数据与检索 | PostgreSQL + `pgvector`、`psycopg`（v3）、SQLAlchemy、Alembic | 已确定 | 承载框架表、应用记录与向量检索 |
-| 长期记忆 | LangGraph Store + LangMem | 推荐方案 | 按用户命名空间存储结构化画像与开放式长期记忆 |
-| 模型适配与观测 | LangChain Model Integrations、Langfuse（自托管）、Ruff、pytest | 已确定 | 多供应商按功能配置、链路追踪与分级自动化验证 |
-| 交互协议与生成式 UI | AG-UI（1.0）+ A2UI（v0.9）+ AGenUI + FluidMarkdown | 已确定 | 事件流、声明式界面描述、鸿蒙原生渲染与流式富文本分层解耦 |
+| 层次 | 选型 | 职责 |
+| --- | --- | --- |
+| 业务服务 | Java 17、Spring Boot、Spring Security、MyBatis-Plus、MySQL、Redis | 账号、业务规则、事务、实时通知与私信 |
+| 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
+| Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
+| 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端，封装用户侧工具，按需读取领域资料 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy、Alembic | 框架管理执行检查点，应用管理会话索引、设置和写入记录 |
+| 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号提取、检索、修正和删除自然语言记忆 |
+| 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
+| 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
+
+**中间件按能力接入同一个 Agent。** LangChain 提供工具结果精简、逐次审批和模型请求重试。Deep Agents 提供领域资料读取和保留原消息的摘要能力。项目通过模型调用前后的钩子接收追加输入，按请求注入业务引用、编辑内容和相关记忆。
+
+| 能力 | 采用的中间件 | 配置边界 |
+| --- | --- | --- |
+| 领域资料 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 加载技能目录，文件读取范围限于发布的技能及参考资料 |
+| 长对话 | LangChain `ContextEditingMiddleware` 与 Deep Agents `SummarizationMiddleware` | 先精简旧工具结果，再由主模型按预算摘要，详见[上下文工程设计](design/context-engineering.md) |
+| 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
+| 模型可用性 | LangChain `ModelRetryMiddleware`，有备用模型时使用 `ModelFallbackMiddleware` | 用于主推理请求的暂时性故障。摘要失败直接向本轮返回错误 |
 
 ### 2.2 HarmonyOS 客户端选型概要
 
-完整技术选型、决策分级与 PoC 验证项见 [鸿蒙客户端总体架构与技术选型](harmonyos-client.md)：
+原生 Stage 应用使用 ArkTS 与 TypeScript 混编、ArkUI、MVVM、State Management V2 和 `Navigation`。业务 SDK 由 OpenAPI Generator 的 `typescript-axios` 模板生成，接入 `@ohos/axios`。助手流通过 Network Kit、`eventsource-parser` 和 RxJS 连接 AG-UI 客户端。详见[鸿蒙客户端架构](harmonyos-client.md)。
 
-- **已确定**：HarmonyOS NEXT 原生 Stage 模型、ArkUI、ArkTS/TS 混编、MVVM + State Management V2、`Navigation + NavPathStack`；共享业务组件与 Design Tokens；复用 1.0 `/api/v1/auth/token/*` 与 Asset Store Kit；`@ohos/axios` + Network Kit 处理 REST 与实时通道，AG-UI 1.0 + A2UI v0.9 + AGenUI 承载生成式 UI。
-- **推荐方案**：OpenAPI Generator（`typescript-axios`）自动生成业务 SDK 并接入 `@ohos/axios`；优先复用 `@ag-ui/client` + `@ag-ui/core`，扩展 `AbstractAgent` 建设 `HarmonyAgent`（Network Kit `requestInStream` + 增量 UTF-8 解码 + `eventsource-parser` + RxJS）；流式文本采用 FluidMarkdown；本地配置用 ArkData Preferences（RelationalStore 按需引入）。
-- **待验证**：进入全量页面开发前通过小型 PoC 验证 `@ag-ui/client` 依赖树与 Polyfill 范围、`typescript-axios` 适配 `@ohos/axios`、`FluidMarkdown` / `AGenUI` 目标 SDK 兼容性与性能，以及 TS/RxJS 到 ArkUI State Management V2 的增量桥接（见 [待决与后续演进事项](open-questions.md#12-鸿蒙客户端第三方库兼容性验证事项)）。
+### 2.3 助手通信与生成式 UI
+
+| 分工 | Agent Service | 鸿蒙客户端 |
+| --- | --- | --- |
+| AG-UI 事件传输 | [`ag-ui-protocol`](https://pypi.org/project/ag-ui-protocol/) 提供消息、事件类型与编码，[`ag-ui-langgraph`](https://pypi.org/project/ag-ui-langgraph/) 将图执行转换为事件流 | `@ag-ui/client` 与 `@ag-ui/core` 处理协议，`HarmonyAgent` 适配鸿蒙网络 |
+| A2UI 声明与渲染 | 官方 [`a2ui-agent-sdk`](https://pypi.org/project/a2ui-agent-sdk/) 负责组件目录、协议解析、校验与 Surface 操作 | AGenUI（`@agenui/agenui`）负责组件组合、双向绑定与局部更新 |
+| 对话与原生控件 | 输出流式文字、问题和工具审批请求 | FluidMarkdown 渲染文字，ArkUI 承载会话、提问卡片和可信确认面板 |
+
+项目只在两种协议交接处把 A2UI 消息装入 AG-UI 事件，标明展示位置，并将客户端交互和编辑数据带回运行时。采用 [A2UI v0.9.1](https://a2ui.org/specification/v0.9.1-a2ui/) 的数据绑定与回传约定。组件优先使用 SDK 提供的基础控件，按场景注册业务页面已有的原生组件。
 
 ## 3. Agent 的协作方式
 
@@ -114,37 +127,45 @@ flowchart LR
 
 | 来源 | 表达的内容 |
 | --- | --- |
-| 自然语言输入、生成式表单提交 | 用户的请求、补充和修正。表单答复携带字段值及来源，作为一条结构化用户消息参与推理 |
+| 文字、表单提交、提问答复 | 用户的请求与更正。结构化答复带上字段值及来源消息或问题标识 |
+| 编辑区当前内容 | 随输入附带的临时数据，包括用户手工修改且尚未保存的字段 |
 | 业务页面、列表或卡片 | 附在输入上的记录标识和所见版本，用于理解“这条”“第二位”等指代 |
 | Skills 与参考资料 | 业务概念、适用条件、操作后果及工具用法 |
 | 历史消息与长期记忆 | 用户的偏好、经历和先前讨论过的内容 |
 | 业务工具结果 | 1.0 当前可见的记录和实际办理结果 |
 
-### 3.2 生成式 UI
+### 3.2 生成式 UI 与提问
 
-模型可在回复中穿插文字、业务组件和组合表单。服务端按 [A2UI 组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)校验描述，客户端用原生组件渲染。表单可以像普通消息一样留在对话中，用户可以当场提交、改用文字或继续讨论其他问题。
+模型可以直接用文字澄清，也可以调用下列工具。前三个工具共用 A2UI 的 Surface（可独立渲染的界面）、组件目录和数据模型。
 
-客户端处理展开、输入和页面导航。草稿编辑器直接向 1.0 保存，用户发给助手的内容进入会话。涉及授权的面板由工具执行层根据拟提交内容生成。
+| 工具 | 用途 | 内容归属与更新范围 |
+| --- | --- | --- |
+| `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 随消息流式构建，完成时保留该版本。用户可以继续局部交互，助手的新回复使用新消息 |
+| `open_canvas` | 创建或重新打开独立编辑区 | 同一会话内按 `surfaceId` 定位，跨轮次保留，客户端提供独立容器 |
+| `update_canvas` | 按用户要求修改已打开的内容 | `updateComponents` 调整结构，`updateDataModel` 只修改目标数据 |
+| `ask_user` | 用统一卡片提出一个或多个问题，支持单选、多选和自由填写 | 卡片随消息保存。每张卡片有独立问题标识，模型通过 `mode` 选择 `sync` 或 `async` |
+
+**同步提问**通过 LangGraph `interrupt()` 等待，用户答复按中断标识恢复该调用。**异步提问**立即返回问题标识，模型可继续或结束。用户回复时，客户端携带原问题引用，按普通结构化消息投递。多张卡片可以分开、乱序作答。普通文字按对话上下文理解，只有明确关联的答复才更新对应卡片。
 
 ### 3.3 工具执行
 
-业务工具围绕用户可以办理的事项封装。模型选择工具并提供业务参数，运行时注入身份、检查授权、执行调用并返回结果。工具负责对接业务契约，1.0 负责业务状态迁移。一次调用的确认结果只决定这次调用是否执行。
+模型选择工具并给出业务参数，运行时提供账号身份和授权策略。业务工具把请求交给 1.0 并将办理结果返回模型。需要用户确认时，工具执行层以实际调用参数生成确认请求，由客户端原生面板收集决定。
 
 ### 3.4 模块依赖
 
 ```mermaid
 flowchart TB
-    API["接入与协议 api"] --> UI["界面校验与事件适配 ui"]
-    API --> Core["推理循环与运行时 harness"]
-    API --> Memory["会话、记忆与写入记录 memory"]
-    UI --> Core
-    Core --> Domain["业务工具与领域知识 tools / skills"]
+    API["接入与协议"] --> Core["推理循环与运行时"]
+    API --> Memory["会话、设置、记忆与写入记录"]
+    API --> UIAdapter["AG-UI 事件映射"]
+    Core --> UI["界面工具与 A2UI SDK"]
+    Core --> Domain["业务工具与领域知识"]
     Core --> Memory
-    Core --> Infra["业务客户端与模型适配 clients / models"]
+    Core --> Infra["业务客户端与模型适配"]
     Domain --> Infra
 ```
 
-接入层负责身份解析、请求校验和流式传输。界面层将模型输出与工具确认请求转换为客户端事件。各层共用类型、身份上下文、错误与配置定义。
+接入层负责身份解析、请求校验和流式传输。协议适配层将模型输出、界面更新与工具确认请求转换为客户端事件。各层共用类型、身份上下文、错误与配置定义。
 
 ## 4. 核心机制与跨端契约
 
@@ -156,43 +177,66 @@ flowchart TB
 
 ### 4.2 存储、记忆与上下文工程
 
-LangGraph Checkpointer 保存会话执行状态，Store 按账号保存长期记忆，应用维护会话索引、账号设置与写入记录。1.0 草稿箱是草稿的唯一数据源，表单和对话各自按所见版本保存。冲突时按 [FR-AGENT-06](srs.md#45-生成式-ui-与自然语言协同)保留双方内容。
+| 内容 | 保存与使用方式 |
+| --- | --- |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存原消息、工具结果、摘要进度及中断。应用按会话组织历史、界面快照和编辑区，按账号管理设置及写入记录 |
+| 长对话 | 压缩作用于模型输入，历史可完整回看。主模型同时负责推理和摘要，摘要失败时通过 `RUN_ERROR` 结束本轮 |
+| 个性化 | Mem0 OSS 管理跨会话的自然语言记忆，使用 `pgvector` 做语义检索。记忆提取和向量化由 Mem0 配置，实时业务事实取自 1.0 |
+| 草稿 | Canvas 暂存协作内容，1.0 草稿箱保存正式写入的版本。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
-上下文压缩仅影响模型本次收到的内容，会话保留完整历史。长期记忆可以包含历史业务信息，当前业务事实通过 1.0 工具获取。记忆的隐私边界见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)。主模型、摘要、记忆提取和向量化可分别配置。压缩、缓存和检索策略见[上下文工程设计](design/context-engineering.md)。
+记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
 ### 4.3 会话交互与工具授权
 
-#### 消息传输与恢复
+#### 输入与执行控制
 
-Agent Service 的接口前缀为 `/api/agent/v1`。会话、助手设置与记忆管理使用 REST，执行使用 AG-UI 1.0 SSE。
+Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。
 
-| 用途 | 接口与语义 |
+| 用户动作 | 传输与处理 |
 | --- | --- |
-| 会话管理 | `POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}` |
-| 会话输入 | `POST /threads/{threadId}/runs/stream`。每次请求携带新增用户消息、`forwardedProps.userAction` 或 `resume` 之一。文字与表单答复在进入模型前统一为用户消息。授权决定关联具体工具调用 |
-| 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。停止当前生成及尚未发出的调用，已发出的写入按业务结果处理 |
-| 助手设置 | 客户端按登录账号读取和保存确认开关。只有用户在原生设置页的操作可以更改授权 |
-| 长期记忆 | `GET /memories`、`PATCH /memories/profile`、`DELETE /memories/{memoryId}` |
-| 健康检查与响应 | `GET /health`。非流式接口沿用 1.0 的 `code`、`message`、`data`、`meta.requestId` 响应结构 |
+| 发言、提交表单、回答异步卡片 | 文字通过新增用户消息传入，结构化交互通过 `forwardedProps.userAction` 携带来源和答复。服务端统一作为用户消息处理 |
+| 运行中追加（Steer） | 通过单独的 HTTP 请求向当前 `threadId` 和 `runId` 追加同样的输入，由原流继续返回结果 |
+| 回答同步卡片、确认或拒绝工具调用 | `resume` 按中断标识提交答复或授权决定，恢复相应调用。服务端按中断类型校验内容 |
+| 停止（Stop） | `POST /threads/{threadId}/runs/{runId}/cancel` 停止生成及未发出的调用，保留已有回复与工具结果。已发出的业务写入按实际结果处理 |
+| 点击继续（Continue） | 通过 `forwardedProps` 表达继续意图，在原会话发起新一轮推理，使用先前成果和最新编辑内容。保留原时间线，不添加用户发言 |
 
-模型文字随实际生成进度发送，界面经 `ACTIVITY_SNAPSHOT` 下发。会话详情以 `before`、`limit` 分页返回正序 `timeline`，包括文字消息（`message`）、结构化用户消息（`form_reply`）和界面快照（`surface`），以 `hasMore` 和 `nextBefore` 衔接历史。相同界面标识对应最新快照。恢复时按时间线还原对话，按服务端记录显示仍有效的待确认调用。
+运行中追加和点击继续是 CampusBridge 在 AG-UI 之上的应用语义。Steer 只需要在推理循环的两个位置接入。`before_model` 把追加内容交给下一次推理，正在执行的工具先返回结果。`after_model` 在模型准备结束且还有新输入时回到模型调用。运行结束后收到的输入自然开启下一轮。助手回复随生成过程显示，最后一段回复可以直接结束本轮。
+
+同步提问时，用户可答复或停止本轮。工具审批时，用户确认或拒绝该次调用后恢复执行。点击继续只请求模型重新判断，工具授权仍按具体调用检查。
+
+#### 界面传输与恢复
+
+AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首次下发时在 A2UI 消息数组 `a2ui_operations` 外标注 `presentation: inline | canvas`，后续按 `surfaceId` 关联。快照包含可独立还原的界面，实时局部更新遵循 A2UI 操作语义。
+
+- **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地，用户主动提交时发送所选内容及原消息引用。
+- **独立编辑区**开启 `sendDataModel`。用户编辑时先更新本地绑定。下次发言、点击继续或触发交互时，客户端用 `forwardedProps` 传递 `a2uiClientDataModel` 元数据，服务端将当前编辑内容加入模型上下文。更新以发出请求时的内容为依据，保留此后用户修改的字段。同一字段发生冲突时展示双方的值供用户选择。
+- **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原文字、结构化答复、内嵌快照和各张问题卡的答复关系。编辑区恢复最近同步内容并合并本机尚未发出的编辑。待答中断与确认面板按服务端有效记录恢复。
+
+例如用户在任务草稿中把送达地点改为北门，再输入“报酬再加五块”。这次请求附带北门和当前报酬，助手只更新报酬。保存时业务工具携带所见 `draftVersion`，版本冲突按 [FR-AGENT-06](srs.md#45-生成式-ui-与自然语言协同) 处理。
 
 #### 授权与写入
 
-运行时在调用业务工具前，依据[用户委托与操作确认](srs.md#51-用户委托与操作确认)中的操作范围和当前账号的“重要操作执行前确认”设置检查授权。开关默认开启，手动关闭后，助手可按委托直接执行重要操作。
+运行时按[用户委托与操作确认](srs.md#51-用户委托与操作确认)检查本次工具调用。账号的“重要操作执行前确认”默认开启，用户手动关闭后，助手可按委托直接执行。变更适用于后续调用。
 
-需要确认时，服务端保存拟执行的调用及其依据，向用户展示对象、内容和后果。等待期间，用户发来的普通消息和表单答复照常参与推理。用户通过面板提交的 `approve` 或 `reject` 经 `resume` 定位具体调用。服务端核对账号、会话、调用标识与参数后，按原内容执行或返回拒绝结果。后续交流若改变该次调用的目标或参数，原提议失效。
+需要确认时，服务端保存调用及其依据，原生面板展示对象、内容和后果。用户选择 `approve` 或 `reject`，服务端核对账号、会话、中断标识和原调用。确认后按所示参数执行，拒绝后将拒绝结果交还模型。更换对象或参数产生新的调用，原决定只适用于原内容。
 
-直接执行与经确认执行共用以下写入规则。
+- **版本校验**由 1.0 在写事务中完成。发生冲突时结束原调用，由助手依据最新记录重新判断。选人和验收分别绑定原申请和原凭证。
+- **执行防重**按账号、会话和同一次写入的稳定标识记录结果。重试和恢复沿用该标识，已成功的调用复用结果。明确未发出或认证被拒绝时可在恢复后重试。结果不明时先核对业务记录，再决定下一步。
 
-- **版本校验**由 1.0 在写事务中完成。发生冲突时，原调用结束，助手依据最新业务记录重新判断。选人和验收的决定只适用于原申请或原凭证。
-- **执行防重**按账号、会话和同一次写入的稳定标识记录结果。重试和恢复沿用原标识。已经成功时复用结果，明确未发出或收到认证拒绝时可在恢复后重试，业务拒绝时反馈原因。读超时或服务端错误导致结果不明时保留记录，暂停重发并提示核对业务结果。
+#### 管理接口
 
-### 4.4 跨服务认证与并发控制（已确定）
+| 资源 | 约定 |
+| --- | --- |
+| 会话 | `POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}` |
+| 助手设置 | 原生设置页按登录账号读取和修改操作确认与隐私设置 |
+| 长期记忆 | `GET /memories`、`PATCH /memories/{memoryId}`、`DELETE /memories/{memoryId}`，统一按本人记忆条目管理 |
+| 健康检查与响应 | `GET /health`。非流式接口沿用 1.0 的 `code`、`message`、`data`、`meta.requestId` 响应结构 |
 
-- **原生刷新认证**：1.0 保留 Web 的 Cookie + CSRF 链路，并对外提供平行的 `/api/v1/auth/token/{login,refresh,logout}`（复用同一 Redis 7 天刷新会话、原子轮换与重放撤销）。HarmonyOS 端将 `refreshToken` 存于 **Asset Store Kit**，`accessToken` 仅驻留内存，通过全局**单飞刷新锁**避免双通道并发 `401` 触发重放撤销。
-- **本地验签与透传**：Agent Service 共享 1.0 `JWT_SECRET` 本地验签 `HS256` JWT，将 `user_id`、`session_id`、`role`、`verified` 与原始 Bearer Token 注入不可变运行时上下文，调用 1.0 时原样透传，严禁将 Token 持久化写入 Checkpointer、记忆或日志。
-- **单实例下同一会话的生成请求串行执行**，流结束时释放占用。待确认的调用随会话保存，用户可继续发送消息。数据库连接按读写需要借用和归还。
+### 4.4 跨服务认证与并发控制
+
+- **原生登录**。1.0 为 Web 提供 Cookie 与 CSRF 认证，为鸿蒙端提供 `/api/v1/auth/token/{login,refresh,logout}`。两端复用 Redis 刷新会话、原子轮换与重放撤销。鸿蒙端将刷新令牌存入 Asset Store Kit，访问令牌仅驻留内存，并发续期共用一次刷新。
+- **身份透传**。Agent Service 用共享的 `JWT_SECRET` 本地校验 HS256 JWT，将 `user_id`、`session_id`、`role`、`verified` 与 Bearer 令牌注入运行时。调用 1.0 时透传原令牌。令牌只在请求执行环境中使用，排除在检查点、记忆和日志之外。
+- **会话并发**。每个会话同一时刻运行一次推理循环，追加输入投递给当前执行。中断时由检查点保存现场，释放流连接，用户答复后重新接入。
 
 ## 5. 关键架构决策记录（ADR）
 
@@ -203,10 +247,10 @@ Agent Service 的接口前缀为 `/api/agent/v1`。会话、助手设置与记�
 | **ADR-03** | OpenAPI 生成 Python SDK，按用户可办理的事项封装工具 | 契约与业务服务同步，工具提供适合模型的参数和结果 |
 | **ADR-04** | Skills、Markdown References 与 1.0 业务契约 | 领域知识按需加载，业务裁决集中在 1.0 |
 | **ADR-05** | Agent Service 使用 PostgreSQL 与 `pgvector` | 会话、记忆与向量检索共用存储，业务数据经 1.0 接口读取 |
-| **ADR-06** | AG-UI 1.0、A2UI v0.9、AGenUI 与 FluidMarkdown | 流式事件、原生组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
-| **ADR-07** | 单主 Agent 与按功能配置的模型 | 主模型统一决策，摘要、记忆提取和向量化按成本与时延选择模型 |
-| **ADR-08** | 1.0 草稿箱统一保存，表单直连，助手按引用与版本编辑 | 对话和业务页面可交替编辑同一份草稿，冲突时保留双方输入 |
+| **ADR-06** | AG-UI、A2UI、AGenUI 与 FluidMarkdown | 流式事件、原生组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
+| **ADR-07** | 单主模型负责推理与摘要，Mem0 OSS 管理长期记忆 | 摘要沿用主模型的理解能力，历史偏好与经历通过同一接口查看、修正和删除 |
+| **ADR-08** | 消息保留生成时的界面，Canvas 跨轮次编辑，1.0 保存业务版本 | 用户既能回看当时的判断依据，也能与助手持续修改同一份草稿 |
 | **ADR-09** | 1.0 原生令牌认证，Agent Service 本地验签并透传，客户端单飞刷新 | 两种入口共用账号权限，避免并发轮换刷新令牌 |
 | **ADR-10** | HarmonyOS NEXT、ArkUI、MVVM、State Management V2 与原生导航 | 传统业务与助手共享组件、身份与导航体系 |
 | **ADR-11** | 业务 REST 走 OpenAPI SDK，AG-UI 流优先扩展 `AbstractAgent` | 分别复用业务契约和流式事件处理，适配鸿蒙网络能力 |
-| **ADR-12** | 单实例按生成请求互斥，压缩仅作用于模型输入 | 保留完整对话，等待用户时可继续交流，长连接按需使用数据库资源 |
+| **ADR-12** | 同一会话串行推理，同步答复恢复原调用，点击继续发起新推理 | 追加要求可沿用当前执行，停止后由模型根据实际进度重新判断 |
