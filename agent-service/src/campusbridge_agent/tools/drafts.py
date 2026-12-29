@@ -4,6 +4,7 @@ from functools import partial
 import attrs
 from langchain.tools import tool
 from langgraph.types import Command
+from pydantic import StrictBool
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError, required
@@ -68,20 +69,21 @@ def require_publish_fields(fields: ToolData) -> None:
         raise invalid("请先补充任务字段 " + "、".join(missing))
 
 
-def draft_target(
-    context: AgentRuntimeContext, requested: int | None, active: int | None
-) -> int | None:
-    selected = context.refs.selection.draft_id
-    if selected and requested and selected != requested:
-        raise invalid("请按用户选中的草稿操作")
-    return selected or requested or active
-
-
-def parallel_drafts(runtime: BusinessRuntime) -> bool:
-    return parallel_calls(runtime, {"get_task_draft", "save_task_draft", "copy_task_to_draft"})
-
-
 def select_draft(runtime: BusinessRuntime, draft: TaskDraftView, result: ToolData) -> Command[str]:
+    # Comparisons and independent edits return every result without selecting an
+    # arbitrary last draft. Only a single target updates the conversational default.
+    if parallel_calls(
+        runtime,
+        {
+            "get_task_draft",
+            "save_task_draft",
+            "copy_task_to_draft",
+            "cancel_task",
+            "publish_task",
+            "delete_task_draft",
+        },
+    ):
+        return tool_result(runtime, result)
     return tool_result(
         runtime,
         result,
@@ -94,7 +96,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
     async def prepare_draft(
         context: AgentRuntimeContext, state: ToolState, *, publish: bool, draft_id: int | None
     ) -> PreparedWrite:
-        draft_id = draft_target(context, draft_id, state.get("active_draft_id"))
+        draft_id = draft_id or state.get("active_draft_id")
         if draft_id is None:
             raise BusinessApiError(AgentErrorCode.VALIDATION_FAILED, "请先选择草稿")
         draft = await load_draft(business, context, draft_id)
@@ -176,23 +178,22 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         draft = await load_draft(business, runtime.context, draft_id)
         return show_draft(runtime, draft)
 
-    def show_draft(runtime: BusinessRuntime, draft: TaskDraftView) -> Command[str]:
+    def show_draft(
+        runtime: BusinessRuntime, draft: TaskDraftView, *, conflict: bool = False
+    ) -> Command[str]:
         data = {
             **draft_reference(draft).payload(),
             **editable_fields(draft),
             "routeHintAvailable": bool(draft.route_hint),
         }
         viewed = runtime.context.refs.viewed
-        if viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version:
+        if conflict or (
+            viewed.draft_id == draft.id and viewed.draft_version != draft.draft_version
+        ):
             data.update(
                 code=ErrorResponseCode.RESOURCE_CONFLICT,
                 message="草稿已更新，请核对最新内容后决定是否继续修改",
             )
-        if parallel_drafts(runtime) or runtime.context.refs.selection.draft_id not in (
-            None,
-            draft.id,
-        ):
-            return tool_result(runtime, data)
         return select_draft(runtime, draft, data)
 
     @tool
@@ -200,11 +201,13 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
         fields: DraftFields,
         runtime: BusinessRuntime,
         draft_id: PositiveId | None = None,
+        create_new: StrictBool = False,
     ) -> Command[str]:
-        """保存本次提供的字段。指定草稿或当前草稿存在时更新，否则创建草稿。"""
-        if parallel_drafts(runtime):
-            raise invalid("请单独提交一次草稿修改")
-        draft_id = draft_target(runtime.context, draft_id, runtime.state.get("active_draft_id"))
+        """保存草稿字段。默认更新指定或当前草稿，尚无草稿时新建。另存时传 create_new=true 和完整内容。"""
+        if create_new and draft_id is not None:
+            raise invalid("新建草稿时请省略草稿编号")
+        if not create_new:
+            draft_id = draft_id or runtime.state.get("active_draft_id")
         values = {}
         draft = None
         if draft_id is not None:
@@ -216,7 +219,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             elif runtime.state.get("active_draft_id") == draft_id:
                 version = runtime.state.get("active_draft_version")
             if version != draft.draft_version:
-                return show_draft(runtime, draft)
+                return show_draft(runtime, draft, conflict=True)
             values = editable_fields(draft)
             values.update(
                 json_fields(
@@ -231,7 +234,7 @@ def draft_tools(business: BusinessApi) -> list[BusinessTool]:
             if draft is None or exc.code != ErrorResponseCode.RESOURCE_CONFLICT:
                 raise
             latest = await load_draft(business, runtime.context, required(draft.id))
-            return show_draft(runtime, latest)
+            return show_draft(runtime, latest, conflict=True)
         return select_draft(runtime, saved, draft_reference(saved).payload())
 
     def finish_draft(runtime: BusinessRuntime, draft_id: int, result: ToolData) -> Command[str]:

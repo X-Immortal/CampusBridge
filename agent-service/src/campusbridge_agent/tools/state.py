@@ -2,7 +2,7 @@ from typing import Annotated, NotRequired
 
 from langchain.agents import AgentState
 from langchain.tools import ToolRuntime
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from pydantic import ValidationError
 from typing_extensions import TypedDict
 
@@ -70,8 +70,16 @@ def reference_updates(refs: ThreadReferences) -> ToolUpdates:
 
 
 def parallel_calls(runtime: BusinessRuntime, names: set[str]) -> bool:
-    message = runtime.state["messages"][-1]
-    return (
-        isinstance(message, AIMessage)
-        and sum(call["name"] in names for call in message.tool_calls) > 1
-    )
+    completed: set[str] = set()
+    for message in reversed(runtime.state["messages"]):
+        if isinstance(message, ToolMessage):
+            completed.add(message.tool_call_id)
+        if isinstance(message, AIMessage):
+            return (
+                sum(
+                    call["name"] in names and call["id"] not in completed
+                    for call in message.tool_calls
+                )
+                > 1
+            )
+    return False

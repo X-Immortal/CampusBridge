@@ -49,7 +49,7 @@ from campusbridge_agent.tools.common import (
     require_verified,
     tool_result,
 )
-from campusbridge_agent.tools.drafts import parallel_drafts, require_publish_fields, select_draft
+from campusbridge_agent.tools.drafts import require_publish_fields, select_draft
 from campusbridge_agent.tools.state import (
     ActiveTaskContext,
     BusinessRuntime,
@@ -255,8 +255,6 @@ def task_tools(business: BusinessApi) -> list[BusinessTool]:
     @tool
     async def copy_task_to_draft(task_id: PositiveId, runtime: BusinessRuntime) -> Command[str]:
         """用户明确要求另存草稿时复制本人已结束的任务，重新填写期限和私密提示。"""
-        if parallel_drafts(runtime):
-            raise invalid("请单独提交一次草稿修改")
         task = await owned_task(runtime.context, task_id)
         if task.status not in {
             TaskDetailViewStatus.REJECTED,
