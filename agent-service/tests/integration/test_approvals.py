@@ -126,7 +126,7 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     stub.routes["POST", "/tasks/69/completion/confirm"] = httpx2.Response(
-        409, json={"code": "RESOURCE_CONFLICT", "message": "已有新的凭证"}
+        409, json={"code": "TASK_STATE_CONFLICT", "message": "当前任务状态不允许此操作"}
     )
     model.enqueue(
         tool_call("handle_completion_proof", {"task_id": 69, "proof_id": 41, "action": "confirm"})
@@ -142,7 +142,8 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
     assert [c[:3] for c in stub.calls] == [
         ("POST", "/tasks/69/completion/confirm", {"proofId": 41})
     ]
-    assert "已有新的凭证" in str(events) and "已有新的凭证" in str(model.calls[-1])
+    for output in (events, model.calls[-1]):
+        assert "TASK_STATE_CONFLICT" in str(output) and "当前任务状态不允许此操作" in str(output)
 
 
 async def test_approval_response_schema_matches_validation_and_current_id(agent):
@@ -305,3 +306,13 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
     assert done[-1]["outcome"]["type"] == "success", done
     assert set(stub.drafts) == {100}
     assert sum(call[0] == "DELETE" for call in stub.calls) == 1
+    detail = await thread_detail(client, thread)
+    assert not detail["pendingInterrupts"]
+    decisions = {
+        i["toolCallId"]: i["decision"] for i in detail["timeline"] if i["kind"] == "decision"
+    }
+    assert decisions == {"first": "reject", "second": "approve"}
+    results = {
+        i["toolCallId"]: i["status"] for i in detail["timeline"] if i["kind"] == "tool_result"
+    }
+    assert results == {"first": "error", "second": "success", "third": "success"}

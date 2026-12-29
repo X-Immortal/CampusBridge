@@ -20,7 +20,6 @@ from pydantic import (
 
 from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.approval import approval_detail
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import (
@@ -34,6 +33,7 @@ from campusbridge_agent.schemas import (
 )
 from campusbridge_agent.ui.canvas import canvas_edits
 from campusbridge_agent.ui.components import UserAction
+from campusbridge_agent.ui.interrupts import approval_detail
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,

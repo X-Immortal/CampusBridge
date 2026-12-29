@@ -3,7 +3,7 @@ from unittest.mock import Mock
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.memory.settings import AccountSettings
-from campusbridge_agent.tools.registry import ToolRegistry
+from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
 from campusbridge_agent.ui.catalog import client_catalog
 
 READ_TOOLS = {
@@ -55,6 +55,7 @@ async def test_all_business_tools_and_approve_or_reject_registry():
             assert "runtime" not in tool.tool_call_schema.model_fields
             assert "bearer_token" not in tool.tool_call_schema.model_fields
         middleware = BusinessTools(registry, Mock(spec=AccountSettings))
+        assert WRITE_TOOLS == LOW_RISK_TOOLS | HIGH_IMPACT_TOOLS
         assert middleware.interrupt_mode == "per_call"
         assert middleware.interrupt_on.keys() == HIGH_IMPACT_TOOLS
         assert all(
