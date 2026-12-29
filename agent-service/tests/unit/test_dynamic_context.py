@@ -44,13 +44,21 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
             "active_task_context": {"task_id": 42, "native_proof_id": 22, "proof_id": 22},
         },
         messages=messages,
+        tools=[],
         override=lambda **changes: changes,
     )
 
     async def render(prepared):
-        return model._get_request_payload([SystemMessage("静态提示词"), *prepared["messages"]])
+        return SimpleNamespace(
+            result=[],
+            payload=model._get_request_payload(
+                [SystemMessage("静态提示词"), *prepared["messages"]]
+            ),
+        )
 
-    payload = await DynamicContextInjectionMiddleware(frozenset()).awrap_model_call(request, render)
+    payload = (
+        await DynamicContextInjectionMiddleware(frozenset()).awrap_model_call(request, render)
+    ).payload
     assert payload["system"] == "静态提示词"
     assert "activeDraftId" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)
@@ -75,11 +83,13 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
         )
 
         async def names(prepared):
-            return {tool.name for tool in prepared["tools"]}
+            return SimpleNamespace(result=[], names={tool.name for tool in prepared["tools"]})
 
-        visible = await DynamicContextInjectionMiddleware(registry.verified_only).awrap_model_call(
-            request, names
-        )
+        visible = (
+            await DynamicContextInjectionMiddleware(registry.verified_only).awrap_model_call(
+                request, names
+            )
+        ).names
         assert {"get_my_account_overview", "publish_community_post", "search_open_tasks"} <= visible
         assert not visible.intersection(
             {

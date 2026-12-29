@@ -27,7 +27,6 @@ def chat_model(
 @dataclass(frozen=True)
 class ModelRegistry:
     main_agent: BaseChatModel | None = None
-    summarization: BaseChatModel | None = None
     memory_extraction: BaseChatModel | None = None
     embedding: Embeddings | None = None
     main_agent_fallback: BaseChatModel | None = None
@@ -47,7 +46,6 @@ class ModelRegistry:
             )
         return cls(
             main_agent=chat_model(settings.main_agent, 60, 0.3),
-            summarization=chat_model(settings.summarization, 20, 0),
             memory_extraction=chat_model(settings.memory_extraction, 20, 0),
             embedding=embedding,
             main_agent_fallback=chat_model(settings.main_agent_fallback, 60, 0.3),

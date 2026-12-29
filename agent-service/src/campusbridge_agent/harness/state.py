@@ -51,9 +51,6 @@ def merge_surfaces(current: SurfaceMap, updates: SurfaceMap) -> SurfaceMap:
 
 class CampusBridgeAgentState(ToolState):
     ui_surfaces: NotRequired[Annotated[SurfaceMap, merge_surfaces]]
-    context_summary: NotRequired[str | None]
-    summary_until_message_id: NotRequired[str | None]
-    cleared_tools_until_message_id: NotRequired[str | None]
 
 
 class TaskContextView(ApiModel):

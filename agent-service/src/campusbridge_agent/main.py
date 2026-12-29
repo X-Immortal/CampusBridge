@@ -25,7 +25,7 @@ from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.schemas import ApiModel
-from campusbridge_agent.skills.catalog import SkillCatalog
+from campusbridge_agent.skills.catalog import knowledge_backend
 from campusbridge_agent.tools.registry import ToolRegistry
 from campusbridge_agent.ui.tools import ask_user, show_ui, update_ui
 
@@ -76,7 +76,7 @@ def create_app(
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         resolved = settings or Settings()  # pyright: ignore[reportCallIssue]
-        skills = SkillCatalog(resolved.skill_path())
+        skills = knowledge_backend(resolved.skill_path())
         registry = models or ModelRegistry.from_settings(resolved)
         async with AsyncExitStack() as resources:
             database = await resources.enter_async_context(

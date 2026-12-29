@@ -1,7 +1,8 @@
 from pathlib import Path
 
-import yaml
-from langchain_core.tools import BaseTool, tool
+from deepagents.backends import CompositeBackend, FilesystemBackend, StateBackend
+from deepagents.middleware.filesystem import FilesystemMiddleware
+from deepagents.middleware.skills import SkillsMiddleware
 
 EXPECTED_SKILLS = frozenset(
     {
@@ -13,53 +14,35 @@ EXPECTED_SKILLS = frozenset(
 )
 
 
-class SkillCatalog:
-    def __init__(self, root: Path) -> None:
-        root = root.resolve()
-        if not root.is_dir():
-            raise ValueError(f"Skills directory does not exist: {root}")
-        self.skills: dict[str, str] = {}
-        self.references: dict[str, dict[str, str]] = {}
-        self.descriptions: dict[str, str] = {}
-        for location in sorted(root.glob("*/SKILL.md")):
-            if not location.resolve().is_relative_to(root):
-                continue
-            header, frontmatter, body = location.read_text(encoding="utf-8").split("---", 2)
-            meta = yaml.safe_load(frontmatter)
-            if (
-                header.strip()
-                or not isinstance(meta, dict)
-                or meta.get("name") != location.parent.name
-                or not isinstance(meta.get("description"), str)
-                or not body.strip()
-            ):
-                raise ValueError(f"Invalid skill frontmatter: {location.parent.name}")
-            name = meta["name"]
-            self.descriptions[name] = meta["description"]
-            self.skills[name] = body.strip()
-            directory = location.parent / "references"
-            self.references[name] = {
-                reference.name: reference.read_text(encoding="utf-8")
-                for reference in sorted(directory.glob("*.md"))
-                if reference.resolve().is_relative_to(location.parent.resolve())
-            }
+def knowledge_backend(root: Path) -> CompositeBackend:
+    """Mount the published skills alongside the current thread's private archive."""
+    if not root.is_dir():
+        raise ValueError(f"Skills directory does not exist: {root}")
+    missing = sorted(name for name in EXPECTED_SKILLS if not (root / name / "SKILL.md").is_file())
+    if missing:
+        raise ValueError(f"Missing skills: {', '.join(missing)}")
+    return CompositeBackend(
+        default=StateBackend(),
+        routes={"/skills/": FilesystemBackend(root_dir=root, virtual_mode=True)},
+    )
 
-        if missing := EXPECTED_SKILLS - self.skills.keys():
-            raise ValueError(f"Missing skills in {root}: {', '.join(sorted(missing))}")
 
-    def index(self) -> str:
-        return "\n".join(
-            f"- {name}: {description}" for name, description in self.descriptions.items()
-        )
+def skill_index(backend: CompositeBackend) -> SkillsMiddleware:
+    return SkillsMiddleware(
+        backend=backend,
+        sources=["/skills/"],
+        system_prompt=(
+            "可按需通过 read_file 阅读领域说明及其中引用的文件，引用路径相对于技能目录。"
+            "\n{skills_locations}\n{skills_load_warnings}\n{skills_list}"
+        ),
+    )
 
-    def tool(self) -> BaseTool:
-        @tool
-        def load_skill(skill_name: str, reference_file: str | None = None) -> str:
-            """读取领域技能或已登记的 Markdown 参考文件。"""
-            if skill_name not in self.skills:
-                return "找不到该技能。"
-            if reference_file is None:
-                return self.skills[skill_name]
-            return self.references[skill_name].get(reference_file, "找不到该参考文件。")
 
-        return load_skill
+def read_only_files(backend: CompositeBackend) -> FilesystemMiddleware:
+    return FilesystemMiddleware(
+        backend=backend,
+        tools=["read_file"],
+        system_prompt="",
+        tool_token_limit_before_evict=None,
+        human_message_token_limit_before_evict=None,
+    )

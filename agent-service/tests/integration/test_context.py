@@ -1,0 +1,85 @@
+from unittest.mock import AsyncMock
+
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from scripted import PREFIX, create_thread, run, tool_call
+from support import auth_headers
+
+
+async def fill_history(app, thread):
+    config = {"configurable": {"thread_id": thread}}
+    early = [
+        message
+        for i in range(35)
+        for message in (
+            HumanMessage(content=f"history-{i} " + "a" * 3700),
+            AIMessage(content=f"reply-{i}"),
+        )
+    ]
+    await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+    return early
+
+
+async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
+    client, model, _ = agent
+    services = client._transport.app.state.services
+    services.memories.recall = AsyncMock(return_value={"memories": ["图书馆"]})
+    thread = await create_thread(client)
+    config = {"configurable": {"thread_id": thread}}
+    early = await fill_history(client._transport.app, thread)
+    model.enqueue(
+        AIMessage(content="历史摘要：用户此前讨论过东校区取件草稿"),
+        tool_call("list_unread_notifications", {}, "notices"),
+        tool_call("list_my_task_drafts", {}, "drafts"),
+    )
+    _, events = await run(client, thread, "帮我看看")
+    assert events[-1]["outcome"]["type"] == "success", events[-1]
+    assert "东校区取件草稿" not in str(events)
+    assert len(model.calls) == 4
+    assert "history-0 " in str(model.calls[0])
+    for call in model.calls[1:]:
+        assert "history-0 " not in str(call) and "图书馆" in str(call)
+        assert "东校区取件草稿" in str(call)
+
+    saved = (await services.graph.aget_state(config)).values["messages"]
+    assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
+    assert services.memories.recall.await_count == 1
+    cold = (
+        await client.get(
+            f"{PREFIX}/threads/{thread}",
+            params={"limit": 100},
+            headers=auth_headers(),
+        )
+    ).json()["data"]["timeline"]
+    assert any("history-0 " in item.get("content", "") for item in cold)
+    await run(client, thread, "再查一次")
+    assert services.memories.recall.await_count == 2
+    assert len(model.calls) == 5
+    assert model.calls[-1][1].content == model.calls[1][1].content
+
+
+async def test_summary_error_ends_run_with_raw_history(agent, monkeypatch):
+    client, model, _ = agent
+    app = client._transport.app
+    thread = await create_thread(client)
+    early = await fill_history(app, thread)
+
+    def fail(*args, **kwargs):
+        raise RuntimeError("model unavailable")
+
+    monkeypatch.setattr(type(model), "_next", fail)
+    _, events = await run(client, thread, "继续跟进")
+    assert events[-1]["type"] == "RUN_ERROR"
+    state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
+    assert state.values["messages"][0].content == early[0].content
+
+
+async def test_skill_directory_and_reference_read(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("read_file", {"file_path": "/skills/task-publishing/SKILL.md"}))
+    _, events = await run(client, thread, "怎么发布？")
+    assert events[-1]["outcome"]["type"] == "success"
+    assert "/skills/task-publishing/SKILL.md" in str(model.calls[0][0].content)
+    assert any(
+        isinstance(m, ToolMessage) and "save_task_draft" in str(m.content) for m in model.calls[-1]
+    )
