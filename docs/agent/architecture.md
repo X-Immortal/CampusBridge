@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.32 · **更新日期：** 2026-12-31
+**版本：** 1.33 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -41,7 +41,7 @@ flowchart TB
         FastAPI --> Harness
         FastAPI -->|Canvas API| Canvas
         Harness -->|Canvas 工具| Canvas
-        FastAPI -->|记忆管理 API| Memory
+        FastAPI -->|清空账号记忆| Memory
         Harness -->|召回与记忆工具| Memory
         Memory --> PG
         Canvas --> PG
@@ -200,7 +200,7 @@ A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验
 flowchart TB
     API["接入与协议"] --> Core["推理循环与运行时"]
     API --> Session["会话与账号设置"]
-    API -->|记忆管理| Memory["Memory Service"]
+    API -->|清空账号记忆| Memory["Memory Service"]
     API --> UIAdapter["AG-UI 事件映射"]
     API -->|Canvas API| Canvas["Canvas Service"]
     Core --> CanvasTools["Canvas 工具"]
@@ -257,12 +257,12 @@ flowchart TB
 | 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
 | 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。摘要和初始召回结果之后按时间追加消息，末尾附上当前时间 |
 | 长对话 | 主模型优先[复用 Agent 提示生成滚动摘要](design/context-engineering.md#22-摘要生成与历史恢复)。框架按覆盖位置接续近期原文，完整历史可供回看。摘要生成最终失败时通过 `RUN_ERROR` 结束本轮 |
-| 长期记忆 | Memory Service 从登录身份取得 `user_id`，统一检查开关和条目归属。Mem0 OSS 负责提取、向量化和检索。设置页和模型工具管理同一组账号记忆 |
+| 长期记忆 | Memory Service 从登录身份取得 `user_id`，按账号开关控制记忆读写，按编号操作时校验条目归属。自动提取、召回与[对话中的记忆工具](design/context-engineering.md#34-模型记忆工具)共用同一账号的 Mem0 OSS 记忆 |
 | 后台提取 | 按会话记录提取进度。达到轮数或空闲时长后，从已有历史读取新增的用户与助手对话，交给 Mem0 提取。提取模型默认复用主模型 |
 | Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
 | 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
-每个会话首次推理时召回相关记忆。后续输入、工具循环、Steer 和 Continue 沿用已加载的内容。模型可根据新线索主动检索。纠正、删除或关闭记忆时，受影响的会话在下次推理前更新已加载的内容。
+开启长期记忆时，每个会话首次推理召回相关记忆。后续输入、工具循环、Steer 和 Continue 沿用已加载的内容。模型可根据新线索主动检索。用户在对话中纠正、删除记忆或在设置中关闭、清空记忆后，相关会话在下次推理前更新或移除已加载的内容。
 
 记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
@@ -279,7 +279,7 @@ flowchart TB
 
 #### 输入与执行控制
 
-Agent Service 的接口前缀为 `/api/agent/v1`。会话、Canvas、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。请求示例、事件字段和异常处理见[助手接口指南](api-guide.md)。
+Agent Service 的接口前缀为 `/api/agent/v1`。客户端通过 REST 管理会话、Canvas 和助手设置，也可清空账号的全部记忆。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。请求示例、事件字段和异常处理见[助手接口指南](api-guide.md)。
 
 | 用户动作 | 传输与处理 |
 | --- | --- |
@@ -324,7 +324,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 | 会话 | `POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}` |
 | Canvas | `GET` 和 `PATCH /threads/{threadId}/canvases/{surfaceId}` 查询、保存、关闭或重新打开指定编辑区，见[助手接口指南](api-guide.md#5-界面与编辑数据) |
 | 助手设置 | `GET /settings`、`PATCH /settings` 按登录账号读取和修改操作确认与记忆开关 |
-| 长期记忆 | `GET /memories`、`PATCH /memories/{memoryId}`、`DELETE /memories/{memoryId}`，统一按本人记忆条目管理 |
+| 清空全部记忆 | `DELETE /memories` 清空当前账号的长期记忆，记忆开关关闭时仍可调用 |
 | 健康检查与响应 | `GET /health`。非流式接口沿用 1.0 的 `code`、`message`、`data`、`meta.requestId` 响应结构 |
 
 ### 4.4 跨服务认证与并发控制

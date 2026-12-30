@@ -1,6 +1,6 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.12 · **更新日期：** 2026-12-31
+**版本：** 1.13 · **更新日期：** 2026-12-31
 
 [2.0 需求规格](srs.md)定义用户能力与验收条件，[总体架构](architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
 
@@ -114,7 +114,7 @@ Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typ
 | 通信类型 | 目标端点示例 | 客户端机制 |
 | --- | --- | --- |
 | **1.0 业务 REST** | `/api/v1/tasks/**`、`/api/v1/task-drafts/**`、`/api/v1/points/check-ins`、`/api/v1/auth/token/*` | OpenAPI 生成 SDK + `@ohos/axios`（含草稿表单保存及图片读写） |
-| **Agent Service 确定性 REST** | `/api/agent/v1` 下的会话、运行中追加、停止、助手设置和记忆管理 | 复用 `@ohos/axios` 统一实例（共享 Bearer 注入与 401 刷新） |
+| **Agent Service 确定性 REST** | `/api/agent/v1` 下的会话、运行中追加、停止、助手设置和清空全部记忆 | 复用 `@ohos/axios` 统一实例（共享 Bearer 注入与 401 刷新） |
 | **Agent 流式交互（AG-UI SSE）** | `POST /api/agent/v1/threads/{threadId}/runs/stream` | `@ag-ui/client` + `HarmonyAgent`（Network Kit `requestInStream`） |
 | **1.0 业务实时通道** | 私聊 WebSocket（`/api/v1/ws/chat`）、站内通知 SSE（`/api/v1/notifications/stream`） | HarmonyOS Network Kit（`webSocket` / `requestInStream`） |
 
@@ -177,7 +177,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | 异步提问 | 将问题标识和答复组成结构化用户消息。各卡独立更新，允许乱序回答或跳过 |
 | 同步提问 | 输入区关联当前问题，使用 `resume` 提交带中断标识的答复，恢复该调用 |
 | 工具审批 | 用确认面板替换普通输入入口，`resume` 提交针对该调用的 `approve` 或 `reject` |
-| 助手设置 | 按账号读写确认开关和隐私设置。记忆按条目查看、纠正和删除 |
+| 助手设置 | 按账号读写操作确认与长期记忆开关，支持[清空全部记忆](api-guide.md#6-账号设置与记忆) |
 
 文字、内嵌表单提交和异步答复共用[执行控制](architecture.md#43-会话交互与工具授权)。生成中将新消息追加给当前执行，空闲时发起新一轮。同步提问时可以答复或停止，审批时由用户确认或拒绝。应用在前台时，切换主导航或打开详情保持当前订阅。
 
@@ -206,7 +206,8 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | 数据 | 归属 | 客户端使用方式 |
 | --- | --- | --- |
 | 任务、已保存草稿、履约、积分、实名与社区 | 1.0 业务服务 | 通过业务 SDK 读取最新记录，按当前权限访问原生详情 |
-| 助手设置、运行状态、时间线与长期记忆 | Agent Service | 按账号读取，通过 AG-UI 和会话详情恢复 |
+| 运行状态与时间线 | Agent Service | 通过 AG-UI 和会话详情恢复 |
+| 助手设置与长期记忆 | Agent Service | 设置页读写开关、清空记忆。用户通过普通对话查看、添加、纠正和删除记忆 |
 | A2UI 界面 | Agent Service 保存消息快照和已同步编辑内容，AGenUI 维护当前绑定 | 依展示容器分别处理历史内容和可持续编辑的内容 |
 | 页面导航、阅读位置、临时输入 | 客户端 | 本地交互，按需恢复尚未提交的编辑 |
 
