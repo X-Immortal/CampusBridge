@@ -8,9 +8,11 @@ from .api.community import (
     list_children,
     list_posts,
     list_replies,
+    locate_reply,
 )
 from .api.disputes import evidence, open_with_images
-from .api.notifications import list_1, unread_count
+from .api.follows import followers, following
+from .api.notifications import get_notification, list_1, unread_count
 from .api.points import account
 from .api.public_reviews import list_
 from .api.reviews import create_review, list_reviews
@@ -85,6 +87,72 @@ OPERATIONS: dict[str, Operation] = {
         invoke=lambda client, args: get_user_homepage.asyncio_detailed(
             client=client,
             user_id=args["userId"],
+        ),
+    ),
+    "list_user_following": Operation(
+        summary="分页查询用户关注列表",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "page": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 1,
+                    "description": "页码，从 1 开始",
+                    "minimum": 1,
+                },
+                "size": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 20,
+                    "description": "每页条数",
+                    "maximum": 100,
+                    "minimum": 1,
+                },
+            },
+            "required": ["userId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: following.asyncio_detailed(
+            client=client,
+            user_id=args["userId"],
+            page=args["page"] if "page" in args else UNSET,
+            size=args["size"] if "size" in args else UNSET,
+        ),
+    ),
+    "list_user_followers": Operation(
+        summary="分页查询用户粉丝列表",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "page": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 1,
+                    "description": "页码，从 1 开始",
+                    "minimum": 1,
+                },
+                "size": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 20,
+                    "description": "每页条数",
+                    "maximum": 100,
+                    "minimum": 1,
+                },
+            },
+            "required": ["userId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: followers.asyncio_detailed(
+            client=client,
+            user_id=args["userId"],
+            page=args["page"] if "page" in args else UNSET,
+            size=args["size"] if "size" in args else UNSET,
         ),
     ),
     "list_user_reviews": Operation(
@@ -234,6 +302,22 @@ OPERATIONS: dict[str, Operation] = {
             keyword=args["keyword"] if "keyword" in args else UNSET,
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
+        ),
+    ),
+    "get_notification": Operation(
+        summary="读取本人单条通知",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "notificationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}
+            },
+            "required": ["notificationId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: get_notification.asyncio_detailed(
+            client=client,
+            notification_id=args["notificationId"],
         ),
     ),
     "get_unread_count": Operation(
@@ -1376,6 +1460,24 @@ OPERATIONS: dict[str, Operation] = {
             post_id=args["postId"],
         ),
     ),
+    "locate_post_reply": Operation(
+        summary="定位公开讨论中的一级回复与楼内回复。返回一级回复编号 rootId 和从 0 开始的偏移量 rootOffset、childOffset。正文见对应的回复列表",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "replyId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+            },
+            "required": ["postId", "replyId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: locate_reply.asyncio_detailed(
+            client=client,
+            post_id=args["postId"],
+            reply_id=args["replyId"],
+        ),
+    ),
     "list_post_replies": Operation(
         summary="分页读取帖子回复",
         writing=False,
@@ -1469,7 +1571,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "reply_to_post": Operation(
-        summary="提交帖子回复",
+        summary="提交帖子回复。回复具体评论时，parentReplyId 填该评论的 replyId",
         writing=True,
         schema={
             "type": "object",

@@ -5,9 +5,12 @@ EXPOSED_OPERATIONS = {
     "account": "get_my_points",
     "getMyVerification": "get_my_verification",
     "getUserHomepage": "get_user_public_profile",
+    "following": "list_user_following",
+    "followers": "list_user_followers",
     "list": "list_user_reviews",
     "searchUsers": "search_users_by_nickname",
     "list_1": "list_notifications",
+    "getNotification": "get_notification",
     "unreadCount": "get_unread_count",
     "pendingTaskCount": "get_pending_task_count",
     "taskOverview": "list_pending_tasks",
@@ -41,6 +44,7 @@ EXPOSED_OPERATIONS = {
     "createReview": "submit_fulfillment_review",
     "listPosts": "search_community_posts",
     "getPostDetail": "get_post_detail",
+    "locateReply": "locate_post_reply",
     "listReplies": "list_post_replies",
     "listChildren": "list_reply_children",
     "createPostWithImages": "publish_community_post",
@@ -54,6 +58,8 @@ TOOL_NOTES = {
     "editTask": "需要完成校园实名认证。提交修改后的完整任务约定",
     "updateTaskDraft": "全量替换草稿内容，请一并提交需要保留的字段",
     "publishTaskDraft": "提交发布时的完整任务内容",
+    "locateReply": "返回一级回复编号 rootId 和从 0 开始的偏移量 rootOffset、childOffset。正文见对应的回复列表",
+    "createReply": "回复具体评论时，parentReplyId 填该评论的 replyId",
 }
 
 # Titles and consequences shown by the trusted client, indexed by the gated tool.

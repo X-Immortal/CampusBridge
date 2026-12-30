@@ -140,6 +140,76 @@ async def test_my_profile_and_verification_error_match_the_signed_in_account(ser
     assert error["message"] == "请先完成校园实名"
 
 
+async def test_notification_reference_uses_the_callers_account(services):
+    client, model, core, headers = services
+    page = await core.get("/notifications", params={"types": "POST_REPLY", "size": 1})
+    (notice,) = page.json()["data"]["items"]
+    args = {"notificationId": notice["id"]}
+    props = {"references": [{"type": "notification", **args}]}
+
+    async def read_notification(account):
+        thread = await create_thread(client, account)
+        model.enqueue(tool_call("get_notification", args))
+        _, events = await run(client, thread, "查看这条通知", headers=account, forwardedProps=props)
+        return result(events)
+
+    visible = await read_notification(headers)
+    assert visible["id"] == notice["id"]
+    assert visible["content"] == notice["content"]
+    assert visible["reply"]["id"] == notice["reply"]["id"]
+    denied = await read_notification(await login(core, "caixi"))
+    assert denied["code"] == "NOTIFICATION_NOT_FOUND"
+
+
+async def test_locate_nested_reply_and_read_its_page_against_core(services):
+    client, model, _, headers = services
+    thread = await create_thread(client, headers)
+    args = {"postId": 1, "replyId": 302}
+    model.enqueue(tool_call("locate_post_reply", args, "locate"))
+    _, events = await run(
+        client,
+        thread,
+        "这条评论在哪一楼？",
+        headers=headers,
+        forwardedProps={"references": [{"type": "reply", **args}]},
+    )
+    location = result(events)
+    assert location["rootId"] == 301
+    assert location["rootOffset"] >= 0
+    page = {
+        "postId": 1,
+        "rootReplyId": location["rootId"],
+        "page": location["childOffset"] + 1,
+        "size": 1,
+    }
+    model.enqueue(tool_call("list_reply_children", page, "read"))
+    _, events = await run(client, thread, "看看这条评论的内容", headers=headers)
+    (reply,) = result(events)["items"]
+    assert reply["id"] == args["replyId"] and reply["content"]
+
+
+@pytest.mark.parametrize("relation", ["following", "followers"])
+async def test_follow_lists_match_the_requested_page(services, relation):
+    client, model, core, headers = services
+    user_id = (await core.get("/users/me/profile")).json()["data"]["userId"]
+    params = {"page": 2, "size": 1}
+    native = await core.get(f"/users/{user_id}/{relation}", params=params)
+    expected = native.json()["data"]
+    model.enqueue(tool_call(f"list_user_{relation}", {"userId": user_id, **params}))
+    _, events = await run(
+        client,
+        await create_thread(client, headers),
+        "查看第二页",
+        headers=headers,
+        forwardedProps={"references": [{"type": "user", "userId": user_id}]},
+    )
+    actual = result(events)
+    assert actual["page"] == 2 and actual["total"] == expected["total"]
+    (person,) = actual["items"]
+    assert person["userId"] == expected["items"][0]["userId"]
+    assert person["mutualFollow"] == expected["items"][0]["mutualFollow"]
+
+
 async def test_account_and_fulfillments_match_business_api(services):
     client, model, core, headers = services
     thread = await create_thread(client, headers)
