@@ -125,21 +125,19 @@
 
 ### 5.2 Canvas 查询与保存
 
-一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。以下接口可在助手运行、等待答复或确认以及空闲时使用。
+一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、可重放的 `operations`、修订号 `revision`、打开状态 `open` 和冲突 `conflicts` |
-| `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，按需提交字段修改 `changes` 或打开状态 `open`。返回保存后的快照 |
+| `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、可重放的 `operations`、修订号 `revision` 和打开状态 `open` |
+| `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，提交完整绑定数据 `data`、打开状态 `open` 或两者。成功后返回新快照 |
 
-用户输入先更新本地绑定，客户端防抖后自动保存变化的字段。`changes` 中每项沿用 [A2UI `updateDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#updatedatamodel) 的 `path` 和 `value` 语义。`path` 是 JSON Pointer，省略 `value` 表示删除该字段。
-
-例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
+用户输入先更新本地绑定，客户端防抖后自动保存。`data` 整体替换原有绑定数据，保留组件结构。例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
 
 ```json
 {
   "revision": 1,
-  "changes": [{"path": "/fields/location", "value": "北门"}]
+  "data": {"fields": {"location": "北门", "rewardAmount": 10}}
 }
 ```
 
@@ -147,9 +145,9 @@
 
 ### 5.3 随输入携带编辑上下文
 
-Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发送文字、追加要求、点击继续、提交组件动作或答复前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
+Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发起、继续或恢复执行前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
 
-在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
+发送消息、Steer、组件动作、继续或中断答复时，在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
 
 例如，地点保存成功后修订号为 2，用户接着要求调整报酬。
 
@@ -168,13 +166,13 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 }
 ```
 
-### 5.4 更新事件与并发编辑
+### 5.4 交替编辑与实时更新
 
-模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision`、`open` 和 `conflicts`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送已生效的 A2UI 操作，`baseRevision` 表示应用这些操作前的服务端版本。
+执行期间，本会话内所有 Canvas 对用户只读。用户可以查看更新、追加要求或停止执行。收到 `RUN_FINISHED`（包括等待提问答复或工具确认）或 `RUN_ERROR` 后恢复编辑。停止请求返回 `cancelled: true` 表示已受理，实际停止以 `RUN_CANCELLED` 为准。
 
-客户端持有的版本与 `baseRevision` 一致时应用增量，并更新到 `revision`。断线或版本不匹配时通过 Canvas API 读取最新快照。本地待保存的改动保留编辑时所见的修订号，供服务端合并。
+模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision` 和 `open`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。
 
-提交的修订号早于当前版本时，服务端合并双方对不同字段的修改。同一字段产生冲突时，`conflicts` 按 JSON Pointer 列出双方的值。例如，`{"/fields/location":{"user":"南门","assistant":"北门"}}` 表示用户和助手分别修改了地点。编辑区保留用户值，用户核对后以最新 `revision` 提交对应路径和选定值。保存其他字段时保留待核对的冲突。
+客户端持有的版本与 `baseRevision` 一致时应用增量，并更新到 `revision`。断线或版本不匹配时通过 Canvas API 读取最新快照。提交旧修订号时，服务端返回 `409 BUSINESS_CONFLICT`。调用方保留本次输入，获取最新内容后决定如何继续。
 
 ## 6. 账号设置与记忆
 
@@ -191,6 +189,6 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 | 错误码 | 处理 |
 | --- | --- |
-| `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口 |
+| `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口。用户可在本轮结束、停止或等待答复后保存 Canvas |
 | `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
 | `BUSINESS_CONFLICT` | 核对问题答复状态或当前执行。Canvas 请求的修订号无效时，保留本地修改并读取最新快照 |
