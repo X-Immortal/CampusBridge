@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.30 · **更新日期：** 2026-12-31
+**版本：** 1.31 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -146,7 +146,7 @@ flowchart LR
 
 会话按时间保存交流内容。模型结合对话、工具结果、领域知识与记忆理解指代。同步提问恢复时，模型从原对话和本次答复中判断用户的选择。
 
-[图文消息](api-guide.md#23-图文消息)使用 AG-UI 内容块。Agent Service 将用户发送的文字和图片按顺序放入 LangChain `HumanMessage`。图片读取工具把图片放入与调用配对的 `ToolMessage`。两种消息共用[多模态上下文与增量持久化](design/context-engineering.md#11-多模态消息与增量持久化)。协议适配层从工具消息的内容块构造实时回执和历史记录，保留图片及其在消息中的位置。
+[图文消息](api-guide.md#23-图文消息)使用 AG-UI 内容块。Agent Service 将用户发送的文字和图片按顺序放入 LangChain `HumanMessage`。图片读取工具把图片放入与调用配对的 `ToolMessage`。两种消息共用[多模态上下文与增量持久化](design/context-engineering.md#11-多模态消息与增量持久化)。用户消息中的图片按原顺序返回客户端。图片工具的完整结果供模型使用，客户端收到[读取回执与图片引用](api-guide.md#24-业务图片读取回执)。
 
 [业务对象引用](api-guide.md#21-业务对象引用)是用户消息的有序附件。客户端将[从业务页带入或在助手页选中的对象](harmonyos-product-design.md#在消息中引用业务对象)放入 `forwardedProps.references`。Agent Service 按对象类型分别定义 Pydantic 输入模型，用 `type` 作为 `BusinessReference` 联合类型的判别字段。请求与历史消息共用 `list[BusinessReference]`，OpenAPI 在数组元素上通过 `oneOf` 和 `discriminator` 描述各类型。
 
@@ -226,7 +226,9 @@ flowchart TB
 
 模型按需读取 `agent-service/skills/` 中的业务规则、判断依据与常用做法，结合用户目标选择工具和调用顺序。认证、管理和业务附件上传由对应业务端承担。
 
-**业务图片读取。** 普通查询返回图片引用及定位信息。模型按需选择对应的图片读取工具，显式传入业务接口所需的编号。工具通过生成的 SDK 携带当前账号凭据读取图片，将成功响应的媒体类型与图片字节转换为标准图片块，失败时返回接口错误。访问权限由 1.0 裁决。
+**业务图片读取。** 普通查询返回图片引用及定位信息。模型按需选择对应的图片读取工具，显式传入业务接口所需的编号。工具通过生成的 SDK 携带当前账号凭据读取图片，成功时在同一条 `ToolMessage` 中写入简短回执文本块和标准图片块，失败时返回接口错误。访问权限由 1.0 裁决。
+
+检查点保留完整工具消息，供模型继续推理和[生成视觉摘要](design/context-engineering.md#23-图片预算与视觉摘要)。`CampusUiAgent` 在 AG-UI 序列化前取 `ToolMessage.text` 作为图片工具回执。实时发送、运行结束时补发和历史查询共用这段文本。用户查看原图时，客户端依据回执中的定位字段调用 1.0 业务 SDK。
 
 | 图片来源 | [1.0 读取接口](../openapi.yaml)（相对于 `/api/v1`） |
 | --- | --- |
@@ -293,7 +295,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
 - **Canvas** 开启 `sendDataModel`。客户端在启动或恢复执行前先通过 Canvas API 完成保存。每次输入（含 Steer）通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
-- **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原文字、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
+- **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
 
 #### 授权与写入
 

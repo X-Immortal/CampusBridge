@@ -102,9 +102,24 @@
 }
 ```
 
-模型调用[业务图片读取工具](architecture.md#41-业务工具与领域知识)时，`TOOL_CALL_RESULT.content` 用同一组内容块返回图片及相关说明。`toolCallId` 关联调用与结果。普通查询中的图片引用仍是业务数据。
+历史接口的 `message.content` 按原顺序返回用户发送的文字和图片块，客户端据此恢复图文消息。
 
-历史接口的 `message.content` 和 `tool_result.content` 沿用对应消息或回执的格式。客户端按内容块顺序恢复图文，回看的是当时保存在会话里的图片。重新打开业务原图时，通过 1.0 读取当前账号可见的内容。
+### 2.4 业务图片读取回执
+
+[业务图片读取工具](architecture.md#41-业务工具与领域知识)通过 `toolCallId` 关联调用与结果。实时事件 `TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用相同的 JSON 字符串。读取成功时，回执包含简短说明和对应 1.0 接口的定位字段，图片数据留在服务端。读取失败时沿用工具错误回执。
+
+例如，读取交付凭证照片成功后，`content` 解码后的内容如下。
+
+```json
+{
+  "message": "已查看交付凭证图片",
+  "taskId": 69,
+  "proofId": 52,
+  "fileId": 17
+}
+```
+
+用户点开图片引用时，客户端用回执中的编号调用 1.0 业务 SDK。当前账号已失去访问权限或图片已不可用时，客户端提示原图无法查看，历史回执仍反映助手当时的操作。
 
 ## 3. 读取事件
 
@@ -112,7 +127,7 @@
 | --- | --- |
 | `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新运行状态及待确认摘要。历史记录通过会话详情分页加载 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
-| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执 |
+| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执，图片读取见[业务图片读取回执](#24-业务图片读取回执) |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
 | `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
