@@ -81,30 +81,52 @@ async def test_account_preferences_are_private_strict_and_merge_concurrent_patch
         assert (await client.get(SETTINGS, headers=bob)).json()["data"] == defaults
 
 
-async def test_mem0_pgvector_extraction_recall_and_private_input(memory_agent):
+def recalled(call):
+    block = next(m for m in call if m.text.startswith("当轮业务上下文"))
+    return json.loads(block.text.split("\n", 1)[1])["memory"].get("memories", [])
+
+
+async def test_mem0_receives_user_context_and_recalls_delivery_preference(memory_agent):
     client, model, extractor, memories = memory_agent
-    item = "我通常在仙林校区取件"
-    extractor.enqueue(facts(item, "学号 123456789"))
-    thread = await create_thread(client)
-    await run(client, thread, "取件码 898989，交付口令是南风，" + item)
+    headers = auth_headers(931)
+    preference = "我习惯用照片作交付凭证"
+    message = "这次取件口令是南风，" + preference
+    extractor.enqueue(facts(preference), facts(), facts())
+    thread = await create_thread(client, headers)
+    await run(client, thread, message, headers=headers)
     await asyncio.gather(*memories._tasks)
-    assert "898989" not in str(extractor.calls) and "南风" not in str(extractor.calls)
-    assert item in str(extractor.calls)
-    assert "学号" not in str(await memories.client.get_all(filters={"user_id": "101"}))
-    other = await create_thread(client)
-    model.enqueue(tool_call("search_memories", {"query": item}))
-    _, events = await run(client, other, item)
-    assert events[-1]["outcome"]["type"] == "success"
-    assert item in str(model.calls[-2][-2].content)
-    assert any(item in e.get("content", "") for e in events if e["type"] == "TOOL_CALL_RESULT")
-    assert "取件码" not in str(model.calls[-1])
+    assert message in str(extractor.calls)
+    rows = (await client.get(MEMORIES, headers=headers)).json()["data"]["items"]
+    assert [row["content"] for row in rows] == [preference]
+
+    for account, expected in [(headers, [preference]), (auth_headers(933), [])]:
+        other = await create_thread(client, account)
+        model.enqueue(tool_call("search_memories", {"query": preference}))
+        _, events = await run(client, other, preference, headers=account)
+        assert events[-1]["outcome"]["type"] == "success"
+        assert recalled(model.calls[-2]) == expected
+        (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+        assert result["memories"] == expected
+
+
+async def test_memory_extraction_keeps_business_text_but_not_login_token(memory_agent):
+    client, _, extractor, memories = memory_agent
+    headers = auth_headers(932)
+    token = headers["Authorization"].removeprefix("Bearer ")
+    text = "上次在任务 9876543 用过邮箱 example@test.invalid 和 https://example.test/notes"
+    extractor.enqueue(facts())
+    thread = await create_thread(client, headers)
+    await run(client, thread, f"{text}。{token}", headers=headers)
+    await asyncio.gather(*memories._tasks)
+    assert text in str(extractor.calls)
+    assert token not in str(extractor.calls)
 
 
 async def test_owner_can_correct_and_remove_memory_without_replaying_deleted_text(memory_agent):
     client, _, extractor, memories = memory_agent
     alice, bob = auth_headers(901), auth_headers(902)
     first = "我喜欢上午送件"
-    second = "我喜欢夜间送件"
+    second = "我偏好把取件码写在私密交付提示里"
     extractor.enqueue(facts(first), facts("我习惯到北门取件"))
     await memories.extract(901, first)
     rows = (await client.get(MEMORIES, headers=alice)).json()["data"]["items"]
@@ -114,14 +136,7 @@ async def test_owner_can_correct_and_remove_memory_without_replaying_deleted_tex
     assert (await client.get(MEMORIES, headers=bob)).json()["data"]["items"] == []
     assert (await client.delete(path, headers=bob)).status_code == 404
     assert (await client.patch(path, json={"content": second}, headers=bob)).status_code == 404
-    for value in [
-        " ",
-        "用户邮箱 example@test.invalid",
-        "凭证内容",
-        "取件码 321",
-        "取件口令春晓",
-        "私密交付提示是三号柜",
-    ]:
+    for value in [" ", alice["Authorization"]]:
         assert (await client.patch(path, json={"content": value}, headers=alice)).status_code == 400
     updated = await client.patch(path, json={"content": second}, headers=alice)
     assert updated.json()["data"]["content"] == second
@@ -192,10 +207,6 @@ async def test_memory_changes_invalidate_recall_before_next_inference(
             release.set()
         _, events = await running
     assert events[-1]["outcome"]["type"] == "success", events
-
-    def recalled(call):
-        block = next(m for m in call if m.text.startswith("当轮业务上下文"))
-        return json.loads(block.text.split("\n", 1)[1])["memory"].get("memories", [])
 
     assert before in recalled(model.calls[0])
     assert before not in recalled(model.calls[-1])
