@@ -70,7 +70,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 完整验收包含 Ruff 格式与静态检查、Pyright、单元和集成测试、Alembic 元数据比对。在 `agent-service/reports/` 中查看 `pytest.xml`、`coverage.xml` 和 `html/index.html`。覆盖率统计助手服务源码的行和分支，排除 OpenAPI 生成的客户端。
 
-默认测试使用脚本模型和本地向量替身。供应商 SDK 测试使用模拟 HTTP 响应，检查实际请求体和事件转换。脚本模型验证指定调用的参数、授权和回执。模型能否自行选择目标、切换任务和处理不确定结果，按[核心能力验收条件](srs.md#48-核心能力验收条件)另行评测。
+离线测试使用应用默认值和测试夹具提供的配置，模型和向量服务分别由脚本模型和本地向量替身代替。供应商 SDK 测试使用模拟 HTTP 响应，检查实际请求体和事件转换。脚本模型验证指定调用的参数、授权和回执。模型能否自行选择目标、切换任务和处理不确定结果，按[核心能力验收条件](srs.md#48-核心能力验收条件)另行评测。
 
 `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
 

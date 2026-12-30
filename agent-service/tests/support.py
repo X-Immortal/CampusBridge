@@ -4,9 +4,19 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from langchain_core.embeddings import Embeddings
 
+from campusbridge_agent.config import Settings
+
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
 JWT_SECRET = "test-only-jwt-secret-for-campusbridge"
+
+
+class OfflineSettings(Settings):
+    """Use only explicit fixture values and the application's defaults."""
+
+    @classmethod
+    def settings_customise_sources(cls, settings_cls, init_settings, **kwargs):
+        return (init_settings,)
 
 
 def access_token(
