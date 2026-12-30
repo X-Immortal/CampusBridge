@@ -45,6 +45,7 @@ class CanvasEdit(ApiModel):
     surface_id: str
     base: JsonObject
     data: JsonObject
+    message_id: str | None = None
 
     @property
     def changed(self) -> bool:
@@ -59,27 +60,23 @@ def canvas_data(canvas: Canvas) -> JsonObject:
 
 def canvas_edits(
     current: dict[str, Canvas],
-    data_model: A2uiClientDataModel | None,
+    data_model: A2uiClientDataModel,
     revisions: dict[str, int],
+    *,
+    message_id: str | None = None,
 ) -> list[CanvasEdit]:
     edits = []
-    if data_model is None:
-        return edits
     for key, posted in data_model.surfaces.items():
         canvas = current.get(key)
         if not canvas or not canvas["open"]:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "编辑区已关闭或不存在")
-        revision = canvas["revision"]
         base = canvas_data(canvas)
-        if _same_value(base, posted):
-            # Returning to the last saved value supersedes an earlier queued edit.
-            edits.append(CanvasEdit(surface_id=key, base=base, data=base))
-            continue
-        if revisions.get(key, 1) != revision:
+        if revisions.get(key, 1) != canvas["revision"] and not _same_value(base, posted):
             raise ApiError(
                 AgentErrorCode.BUSINESS_CONFLICT, "编辑区已更新，请保留本地修改并核对最新内容"
             )
-        edits.append(CanvasEdit(surface_id=key, base=base, data=posted))
+        # Returning to the saved value supersedes an earlier queued edit.
+        edits.append(CanvasEdit(surface_id=key, base=base, data=posted, message_id=message_id))
     return edits
 
 

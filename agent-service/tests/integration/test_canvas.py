@@ -7,10 +7,12 @@ from scripted import (
     PREFIX,
     BusinessStub,
     ScriptedModel,
+    answer,
     app_with_model,
     create_thread,
     http_client,
     paused_model,
+    question_call,
     run,
     thread_detail,
     tool_call,
@@ -319,6 +321,108 @@ async def test_last_canvas_snapshot_wins_across_steer_and_continue(settings, res
         (editor,) = (await thread_detail(client, thread))["canvases"]
         assert data(editor) == expected
         assert editor["revision"] == (2 if resume else 1)
+
+
+@pytest.mark.parametrize("pause", ["stop", "question", "approval"])
+async def test_steered_edits_reach_the_next_model_step_after_restart(settings, pause):
+    model, entered, release = paused_model(before_call=2)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
+        thread = await create_thread(client)
+        await open_editor(client, model, thread)
+        if pause == "question":
+            model.enqueue(question_call())
+        if pause == "approval":
+            model.enqueue(tool_call("cancel_task", {"taskId": 69}))
+        running = asyncio.create_task(run(client, thread, "核对地点", runId="editing"))
+        await entered.wait()
+        path = f"{PREFIX}/threads/{thread}/runs/editing"
+        try:
+            response = await client.post(
+                f"{path}/steer",
+                headers=auth_headers(),
+                json={
+                    "messages": [{"id": "u", "role": "user", "content": "按我改的地点"}],
+                    "forwardedProps": sync(CLIENT),
+                },
+            )
+            assert response.status_code == 200
+            if pause == "stop":
+                assert (
+                    await client.post(f"{path}/cancel", headers=auth_headers())
+                ).status_code == 200
+        finally:
+            release.set()
+        _, events = await running
+        if pause == "stop":
+            assert events[-1]["code"] == "RUN_CANCELLED"
+            follow_up = {"forwardedProps": {"continue": True}}
+        else:
+            reply = "照这个办" if pause == "question" else {"type": "reject"}
+            follow_up = {"resume": answer(events, reply)}
+
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        _, done = await run(client, thread, **follow_up)
+        assert done[-1]["outcome"]["type"] == "success"
+        assert dynamic(model)["data"]["fields"] == CLIENT
+        assert sum(m.text.endswith("按我改的地点") for m in model.calls[-1]) == 1
+        detail = await thread_detail(client, thread)
+        assert data(detail["canvases"][0]) == CLIENT
+        assert [i.get("content") for i in detail["timeline"]].count("按我改的地点") == 1
+        await run(client, thread, "看一下")
+        assert dynamic(model)["revision"] == 2
+
+
+async def test_stop_during_canvas_sync_retains_the_edit_and_its_message(agent, monkeypatch):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    async def pause(*args):
+        entered.set()
+        await release.wait()
+
+    monkeypatch.setattr("campusbridge_agent.harness.control.emit_canvas", pause)
+    async with asyncio.timeout(20):
+        task = asyncio.create_task(
+            run(client, thread, "按我改的地点", runId="editing", forwardedProps=sync(CLIENT))
+        )
+        await entered.wait()
+        try:
+            response = await client.post(
+                f"{PREFIX}/threads/{thread}/runs/editing/cancel", headers=auth_headers()
+            )
+            assert response.status_code == 200
+        finally:
+            release.set()
+        _, stopped = await task
+    assert stopped[-1]["code"] == "RUN_CANCELLED"
+    _, done = await run(client, thread, forwardedProps={"continue": True})
+    assert done[-1]["outcome"]["type"] == "success"
+    assert dynamic(model)["data"]["fields"] == CLIENT
+    assert sum(m.text.endswith("按我改的地点") for m in model.calls[-1]) == 1
+
+
+async def test_edits_on_a_partial_reply_survive_until_the_remaining_answer(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    model.enqueue(
+        AIMessage(
+            content="", tool_calls=[question_call(key).tool_calls[0] for key in ("one", "two")]
+        )
+    )
+    _, start = await run(client, thread, "分别问两个问题")
+    _, partial = await run(
+        client, thread, resume=answer(start, "第一条"), forwardedProps=sync(CLIENT)
+    )
+    assert len(partial[-1]["outcome"]["interrupts"]) == 1
+    _, done = await run(client, thread, resume=answer(partial, "第二条"))
+    assert done[-1]["outcome"]["type"] == "success"
+    assert dynamic(model)["data"]["fields"] == CLIENT
 
 
 @pytest.mark.parametrize("both_edit", [True, False])

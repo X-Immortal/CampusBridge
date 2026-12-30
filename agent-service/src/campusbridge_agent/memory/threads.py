@@ -10,12 +10,13 @@ from sqlalchemy.sql import ColumnElement
 from campusbridge_agent.memory.schema import ThreadStatus, threads
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiModel, PageResult
+from campusbridge_agent.ui.canvas import CanvasEdit
 
 
 class ThreadView(ApiModel):
     thread_id: str
     title: str | None
-    pending_inputs: list[HumanMessage] = Field(default_factory=list, exclude=True)
+    pending_inputs: list[HumanMessage | CanvasEdit] = Field(default_factory=list, exclude=True)
     status: ThreadStatus
     last_message_preview: str | None
     created_at: datetime
@@ -90,12 +91,16 @@ class Threads:
         async with self.engine.begin() as connection:
             return (await connection.execute(statement)).scalar_one_or_none() is not None
 
-    async def append_input(self, context: AgentRuntimeContext, message: HumanMessage) -> None:
+    async def append_inputs(
+        self, context: AgentRuntimeContext, *items: HumanMessage | CanvasEdit
+    ) -> None:
         statement = (
             update(threads)
             .where(*self._owned(context), threads.c.thread_id == context.thread_id)
             .values(
-                pending_inputs=threads.c.pending_inputs.concat([message.model_dump(mode="json")])
+                pending_inputs=threads.c.pending_inputs.concat(
+                    [item.model_dump(mode="json") for item in items]
+                )
             )
             .returning(threads.c.thread_id)
         )
@@ -111,7 +116,10 @@ class Threads:
             )
             .values(
                 updated_at=func.now(),
-                pending_inputs=[m.model_dump(mode="json") for m in context.run.inbox],
+                pending_inputs=[
+                    item.model_dump(mode="json")
+                    for item in (*context.run.inbox, *context.run.canvas_edits)
+                ],
             )
             .returning(threads.c.thread_id)
         )

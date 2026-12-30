@@ -4,7 +4,6 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Path, Request
 from fastapi.responses import StreamingResponse
-from langchain_core.messages import HumanMessage
 
 from campusbridge_agent.api.dependencies import OwnedThread, Services, ThreadRuntime
 from campusbridge_agent.api.inputs import (
@@ -19,7 +18,6 @@ from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.state import InterruptReason, graph_config
-from campusbridge_agent.runtime import RunState
 from campusbridge_agent.schemas import ApiModel, Identifier
 from campusbridge_agent.ui.canvas import CanvasEdit, canvas_edits
 
@@ -29,14 +27,6 @@ router = APIRouter(prefix="/threads", tags=["runs"])
 class CancelResult(ApiModel):
     run_id: str
     cancelled: bool
-
-
-def enqueue_steer(run: RunState, message: HumanMessage) -> None:
-    # Pending inputs from a stopped run precede the current request and any new Steer.
-    run.canvas_edits.extend(
-        CanvasEdit.model_validate(edit) for edit in message.response_metadata.pop("canvasEdits", [])
-    )
-    run.inbox.append(message)
 
 
 @router.post(
@@ -61,9 +51,12 @@ async def run_stream(
     )
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     recorded = {message.id for message in snapshot.values.get("messages", [])}
-    for message in thread.pending_inputs:
-        if message.id not in recorded:
-            enqueue_steer(context.run, message)
+    for item in thread.pending_inputs:
+        if isinstance(item, CanvasEdit):
+            if item.message_id is None or item.message_id not in recorded:
+                context.run.canvas_edits.append(item)
+        elif item.id not in recorded:
+            context.run.inbox.append(item)
     run = prepare_input(body, context, snapshot)
     return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
 
@@ -90,6 +83,9 @@ async def steer_run(
     async with run.input_lock:
         if active.task.done() or not run.accepting or run.stopping:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "运行已结束，请在会话中发送新消息")
+        context.run.questions = run.questions.copy()
+        message = user_input(body.messages[0] if body.messages else None, props, context.run)
+        assert message.id
         edits = []
         if props and props.a2ui_client_data_model:
             snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
@@ -97,16 +93,13 @@ async def steer_run(
                 snapshot.values.get("canvases", {}),
                 props.a2ui_client_data_model,
                 props.canvas_revisions,
+                message_id=message.id,
             )
-        context.run.questions = run.questions.copy()
-        message = user_input(body.messages[0] if body.messages else None, props, context.run)
-        assert message.id
-        if edits:
-            message.response_metadata["canvasEdits"] = [edit.model_dump() for edit in edits]
-        await services.threads.append_input(context, message)
+        await services.threads.append_inputs(context, message, *edits)
         if question_id := message.response_metadata.get("questionId"):
             run.questions.pop(str(question_id), None)
-        enqueue_steer(run, message)
+        run.inbox.append(message)
+        run.canvas_edits.extend(edits)
     return reply(request, SteerResult(run_id=run_id, message_id=message.id))
 
 

@@ -226,14 +226,6 @@ def prepare_input(
         for m in snapshot.values.get("messages", [])
         if "surfaceId" in m.response_metadata
     }
-    if props:
-        run.canvas_edits.extend(
-            canvas_edits(
-                snapshot.values.get("canvases", {}),
-                props.a2ui_client_data_model,
-                props.canvas_revisions,
-            )
-        )
     run.questions = unanswered_questions(snapshot.values.get("messages", []))
     for message in run.inbox:
         if question_id := message.response_metadata.get("questionId"):
@@ -271,6 +263,16 @@ def prepare_input(
         run.inbox.append(message)
         assert message.id
         latest = UserMessage(id=message.id, content=message.text)
+
+    if props and props.a2ui_client_data_model:
+        run.canvas_edits.extend(
+            canvas_edits(
+                snapshot.values.get("canvases", {}),
+                props.a2ui_client_data_model,
+                props.canvas_revisions,
+                message_id=latest.id if latest else None,
+            )
+        )
 
     return PreparedRun(
         input=RunAgentInput(

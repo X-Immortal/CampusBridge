@@ -152,7 +152,9 @@ def thread_detail(
     replies: dict[str, str | None] = {}
     messages = values.get("messages", [])
     recorded = {m.id for m in messages}
-    pending = [m for m in thread.pending_inputs if m.id not in recorded]
+    pending = [
+        m for m in thread.pending_inputs if isinstance(m, HumanMessage) and m.id not in recorded
+    ]
     for index, message in enumerate([*messages, *pending]):
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:

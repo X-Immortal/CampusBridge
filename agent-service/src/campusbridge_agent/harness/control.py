@@ -31,8 +31,8 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
             if not run.inbox and not run.canvas_edits:
                 return None
             batch = run.inbox.copy()
+            edit_count = len(run.canvas_edits)
             edits = {edit.surface_id: edit for edit in run.canvas_edits}
-            run.canvas_edits.clear()
         updates: dict[str, Any] = {"messages": batch} if batch else {}
         for message in batch:
             metadata = message.response_metadata
@@ -45,6 +45,9 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
                 canvas = apply_edit(state.get("canvases", {})[key], edit)
                 canvases[key] = canvas
                 await emit_canvas(key, canvas, [canvas["operations"][-1]])
+        # Stop can cancel an emission. Only consume the edits in this batch once
+        # it is ready, leaving any later Steer data for the next model step.
+        del run.canvas_edits[:edit_count]
         if canvases:
             updates["canvases"] = canvases
         return updates
