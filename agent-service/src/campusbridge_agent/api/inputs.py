@@ -1,10 +1,11 @@
 import json
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cached_property
 from typing import Annotated, Self
 from uuid import uuid4
 
-from a2ui.core.schema.v0_9.client_to_server import A2uiClientDataModel
+from a2ui.core.schema.v0_9.client_to_server import A2uiClientAction, A2uiClientDataModel
 from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
 from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
@@ -26,11 +27,11 @@ from campusbridge_agent.schemas import (
     ApiInput,
     ApiModel,
     Identifier,
+    JsonObject,
     PositiveId,
     ViewedRecords,
 )
 from campusbridge_agent.ui.canvas import canvas_edits
-from campusbridge_agent.ui.components import UserAction
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,
@@ -41,6 +42,23 @@ from campusbridge_agent.ui.questions import (
 USER_TEXT = TypeAdapter(
     Annotated[str, StringConstraints(strict=True, max_length=INPUT_LIMIT, pattern=r"\S")]
 )
+
+
+class UserAction(A2uiClientAction):
+    """Clients may omit the action timestamp and empty context."""
+
+    timestamp: str = ""
+    context: JsonObject = Field(default_factory=dict)
+
+    @cached_property
+    def content(self) -> str:
+        return self.model_dump_json(by_alias=True, exclude_unset=True)
+
+    @model_validator(mode="after")
+    def check_size(self) -> Self:
+        if len(self.content) > INPUT_LIMIT:
+            raise ValueError("A2UI 动作数据过长")
+        return self
 
 
 class ForwardedProps(ApiModel):

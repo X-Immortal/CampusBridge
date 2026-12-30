@@ -161,7 +161,12 @@ async def test_account_and_fulfillments_match_business_api(services):
             {
                 "surface_id": "tasks",
                 "components": [
-                    {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
+                    {
+                        "id": "root",
+                        "component": "List",
+                        "children": {"componentId": "title", "path": "/items"},
+                    },
+                    {"id": "title", "component": "Text", "text": {"path": "title"}},
                 ],
                 "data_model": tasks,
             },

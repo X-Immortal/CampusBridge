@@ -11,7 +11,10 @@ from campusbridge_agent.ui import catalog
 PROJECT = Path(__file__).resolve().parents[1]
 
 TOOL_GUIDE = """用 show_ui 在一条消息中展示内容，用 open_canvas 与用户共同编辑，后续用 update_canvas 局部更新。
-组件在 components 中平铺，根组件编号为 root，父组件用编号引用子组件。用 {"path":"/字段名"} 绑定 data_model 中的值。
+根据用户关心的内容组织 data_model，选择布局、文字和输入控件。用 {"path":"/字段名"} 绑定数据。
+组件在 components 中平铺，根组件编号为 root，父组件用编号引用子组件。List 的 children 可用 {"componentId":"row","path":"/items"} 逐项套用行布局。
+行内用 {"path":"name"} 读取本行的 name，用 {"path":"/title"} 读取整个界面的 title。
+编辑区用 data_path 定位字段，提供 value 写入，省略 value 删除该字段。
 按钮可以通过 event 发送结构化选择，context 中的路径在用户操作时读取。
 
 例如，以下 show_ui 参数让用户填写地点并提交。

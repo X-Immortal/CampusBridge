@@ -72,8 +72,8 @@ async def test_compare_applicants_then_approve_selection(agent):
     client, model, stub = agent
     stub.task["matchingMode"] = "APPLICATION"
     stub.routes[("GET", "/tasks/69/applications")] = [
-        {"applicationId": 7, "applicantId": 202, "status": "PENDING", "message": "我在东校区"},
-        {"applicationId": 8, "applicantId": 203, "status": "PENDING", "message": "下午能到"},
+        {"applicationId": 7, "applicantId": 202, "status": "PENDING", "message": "14:00 能到"},
+        {"applicationId": 8, "applicantId": 203, "status": "PENDING", "message": "13:30 能到"},
     ]
     for candidate, name in zip(
         stub.routes[("GET", "/tasks/69/applications")], ("小桥", "小舟"), strict=True
@@ -95,15 +95,17 @@ async def test_compare_applicants_then_approve_selection(agent):
                 "components": [
                     {
                         "id": "root",
-                        "component": "ApplicantComparison",
-                        "taskId": 69,
-                        "applicants": {"path": "/applicants"},
-                    }
+                        "component": "List",
+                        "children": {"componentId": "row", "path": "/arrivals"},
+                    },
+                    {"id": "row", "component": "Row", "children": ["who", "when"]},
+                    {"id": "who", "component": "Text", "text": {"path": "name"}},
+                    {"id": "when", "component": "Text", "text": {"path": "time"}},
                 ],
                 "data_model": {
-                    "applicants": [
-                        {"applicationId": 7, "nickname": "小桥"},
-                        {"applicationId": 8, "nickname": "小舟"},
+                    "arrivals": [
+                        {"name": "小舟", "time": "13:30"},
+                        {"name": "小桥", "time": "14:00"},
                     ]
                 },
             },
@@ -116,12 +118,11 @@ async def test_compare_applicants_then_approve_selection(agent):
         ),
     )
     thread = await create_thread(client)
-    _, events = await run(client, thread, "对比一下，然后选小桥")
-    assert any(
-        "ApplicantComparison" in str(event)
-        for event in events
-        if event["type"] == "ACTIVITY_SNAPSHOT"
-    )
+    _, events = await run(client, thread, "按到达先后只列昵称和时间，然后选小桥")
+    ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
+    assert ops[-1]["updateDataModel"]["value"] == {
+        "arrivals": [{"name": "小舟", "time": "13:30"}, {"name": "小桥", "time": "14:00"}]
+    }
     candidates = next(
         json.loads(e["content"])
         for e in events

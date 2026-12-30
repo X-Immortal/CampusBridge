@@ -24,8 +24,20 @@ EDITOR = {
     "surface_id": "draft",
     "components": [
         {"id": "root", "component": "Column", "children": ["editor", "label"]},
-        {"id": "editor", "component": "TaskDraftEditor", "fields": {"path": "/fields"}},
-        {"id": "label", "component": "Text", "text": {"path": "/fields/location"}},
+        {
+            "id": "editor",
+            "component": "TextField",
+            "label": "地点",
+            "value": {"path": "/fields/location"},
+        },
+        {
+            "id": "label",
+            "component": "Slider",
+            "label": "报酬",
+            "min": 0,
+            "max": 50,
+            "value": {"path": "/fields/rewardAmount"},
+        },
     ],
     "data_model": {"fields": INITIAL},
 }
@@ -142,18 +154,19 @@ async def test_canvas_sync_on_component_action_and_continue(agent, action):
     assert not stub.calls
 
 
-async def test_canvas_edits_distinguish_json_boolean_from_numeric_reward(agent):
+async def test_canvas_preserves_model_defined_fields_and_json_types(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    one = {**INITIAL, "rewardAmount": 1}
-    await run(client, thread, "报酬一块", forwardedProps=sync(one))
-    response, _ = await run(
-        client, thread, "检查", forwardedProps=sync({**one, "rewardAmount": True}, 2)
-    )
-    assert response.status_code == 400
+    values = {**INITIAL, "selection": {"value": 1, "notes": ["东门碰头"]}}
+    await run(client, thread, "我的选择", forwardedProps=sync(values))
+    values["selection"]["value"] = True
+    response, _ = await run(client, thread, "调整选择", forwardedProps=sync(values, 2))
+    assert response.status_code == 200
     (editor,) = (await thread_detail(client, thread))["canvases"]
-    assert data(editor)["rewardAmount"] == 1 and editor["revision"] == 2
+    assert editor["revision"] == 3
+    assert data(editor)["selection"]["value"] is True
+    assert dynamic(model)["data"]["fields"] == values
 
 
 async def test_parallel_changes_keep_both_canvas_fields(agent):

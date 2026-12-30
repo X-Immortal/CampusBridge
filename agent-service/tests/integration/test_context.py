@@ -106,9 +106,9 @@ async def test_a2ui_skill_is_loaded_on_demand(agent):
     _, events = await run(client, thread, "帮我画一张任务卡片")
     assert events[-1]["outcome"]["type"] == "success"
     initial = "\n".join(m.text for m in model.calls[0])
-    assert path in initial and "TaskDraftEditor" not in initial
+    assert path in initial and "---END A2UI JSON SCHEMA---" not in initial
     result = next(m.text for m in model.calls[-1] if isinstance(m, ToolMessage))
-    assert "TaskDraftEditor" in result and "ApplicantComparison" in result
+    assert "TextField" in result and "Button" in result
     assert "---END A2UI JSON SCHEMA---" in result
 
 

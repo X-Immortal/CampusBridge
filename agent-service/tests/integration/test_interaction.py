@@ -11,8 +11,8 @@ from scripted import (
     ScriptedModel,
     answer,
     app_with_model,
+    button_action,
     create_thread,
-    first_card_action,
     http_client,
     question_call,
     run,
@@ -185,7 +185,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
                 {
                     "surface_id": "tasks",
                     "components": [
-                        {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
+                        {"id": "root", "component": "Text", "text": {"path": "/items/0/title"}}
                     ],
                     "data_model": {"items": [{"taskId": 69, "title": "old"}], "total": 1},
                 },
@@ -291,10 +291,11 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
                     "components": [
                         {
                             "id": "root",
-                            "component": "TaskList",
-                            "items": {"path": "/items"},
-                            "actions": [{"event": event}],
-                        }
+                            "component": "Button",
+                            "child": "label",
+                            "action": {"event": event},
+                        },
+                        {"id": "label", "component": "Text", "text": {"path": "/items/0/title"}},
                     ],
                     "data_model": {
                         "items": [{"taskId": 69, "title": "代取快递"}],
@@ -310,7 +311,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         memories = app.state.services.memories
         memories.recall = AsyncMock(return_value={})
         memories.schedule = Mock()
-        action = first_card_action(first)
+        action = button_action(first)
         assert action["context"] == {"task_id": 69, **extra}
         response, events = await run(
             client,
@@ -457,7 +458,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert not app.state.services.active_threads
 
 
-async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
+async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     event = {"name": "view", "context": {"taskId": 69, "note": '地点\n"东门"'}}
@@ -467,13 +468,21 @@ async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
     args = {
         "surface_id": "tasks",
         "components": [
-            {"id": "root", "component": "TaskList", "items": [], "actions": {"path": "/actions"}}
+            {
+                "id": "root",
+                "component": "Button",
+                "child": "caption",
+                "action": {
+                    "event": {"name": "view", "context": {"taskId": 69, "note": {"path": "/note"}}}
+                },
+            },
+            {"id": "caption", "component": "Text", "text": "查看"},
         ],
-        "data_model": {"actions": [{"event": event}]},
+        "data_model": {"note": event["context"]["note"]},
     }
     model.enqueue(tool_call("show_ui", args, "boundary"))
     _, shown = await run(client, thread, "显示列表")
-    returned = first_card_action(shown)
+    returned = button_action(shown)
     assert returned == action
     response, _ = await run(client, thread, forwardedProps={"userAction": returned})
     assert response.status_code == 200
@@ -482,26 +491,6 @@ async def test_surface_and_user_action_share_the_serialized_size_limit(agent):
     response, _ = await run(client, thread, forwardedProps={"userAction": returned})
     assert response.status_code == 400
     assert response.json()["code"] == "VALIDATION_FAILED"
-    model.enqueue(
-        tool_call(
-            "update_canvas",
-            {
-                "surface_id": "tasks",
-                "data_path": "/actions/0/event/context/note",
-                "value": returned["context"]["note"],
-            },
-            "oversize",
-        )
-    )
-    _, updates = await run(client, thread, "更新列表")
-    assert not any(e["type"] == "ACTIVITY_SNAPSHOT" for e in updates)
-    assert any(
-        isinstance(msg, ToolMessage) and msg.tool_call_id == "oversize" and "Canvas" in msg.text
-        for msg in model.calls[-1]
-    )
-    detail = await thread_detail(client, thread)
-    (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
-    assert snapshot["operations"][-1]["updateDataModel"]["value"] == args["data_model"]
 
 
 async def test_invalid_component_returns_a_tool_error_and_allows_correction(agent):
@@ -531,7 +520,7 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
     assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
 
 
-async def test_candidate_card_and_text_can_bind_the_same_tool_result(agent):
+async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     stub.routes["GET", "/tasks/69/applications"] = [
@@ -554,12 +543,9 @@ async def test_candidate_card_and_text_can_bind_the_same_tool_result(agent):
                 "components": [
                     {"id": "root", "component": "Column", "children": ["date", "list"]},
                     {"id": "date", "component": "Text", "text": {"path": "/people/0/createdAt"}},
-                    {
-                        "id": "list",
-                        "component": "ApplicantComparison",
-                        "taskId": 69,
-                        "applicants": {"path": "/people"},
-                    },
+                    {"id": "list", "component": "Row", "children": ["college", "bio"]},
+                    {"id": "college", "component": "Text", "text": {"path": "/people/0/college"}},
+                    {"id": "bio", "component": "Text", "text": {"path": "/people/0/bio"}},
                 ],
                 "data_model": {"people": people},
             },
@@ -580,7 +566,10 @@ async def test_candidate_card_and_text_can_bind_the_same_tool_result(agent):
     assert rejected[-1]["outcome"]["type"] == "success"
     assert not any(event["type"] in {"ACTIVITY_SNAPSHOT", "STATE_DELTA"} for event in rejected)
     assert any(
-        isinstance(m, ToolMessage) and m.tool_call_id == "conflict" and "Canvas" in m.text
+        isinstance(m, ToolMessage)
+        and m.tool_call_id == "conflict"
+        and m.status == "error"
+        and "Canvas" in m.text
         for m in model.calls[-1]
     )
     detail = await thread_detail(client, thread)

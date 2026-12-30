@@ -1,17 +1,17 @@
 from datetime import UTC, datetime
+from typing import Annotated
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 from langgraph.types import Command
-from pydantic import JsonValue
+from pydantic import JsonValue, StringConstraints
 
 from campusbridge_agent.harness.state import CampusBridgeAgentState
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.canvas import Canvas, emit_canvas
 from campusbridge_agent.ui.catalog import AgentComponents
-from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
     commit_surface,
     component_update,
@@ -20,6 +20,7 @@ from campusbridge_agent.ui.operations import (
     surface_operations,
 )
 
+Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
 UIRuntime = ToolRuntime[AgentRuntimeContext, CampusBridgeAgentState]
 
 
@@ -81,20 +82,20 @@ async def open_canvas(
     runtime: UIRuntime,
     components: AgentComponents | None = None,
     data_model: JsonObject | None = None,
-) -> Command[str] | str:
+) -> Command[str]:
     """打开独立编辑区。新建时提供组件列表和初始数据，重开已有内容时只传 surface_id。"""
     current = runtime.context.run.canvas_writes.get(surface_id) or runtime.state.get(
         "canvases", {}
     ).get(surface_id)
     if current:
         if components or data_model is not None:
-            return "该编辑区已有内容。只传编号可重开，修改内容请使用 update_canvas。"
+            raise ToolException("该编辑区已有内容。只传编号可重开，修改内容请使用 update_canvas。")
         revision = current["revision"] + int(not current["open"])
         return await _canvas_result(
             runtime, surface_id, {**current, "open": True, "revision": revision}
         )
     if not components or surface_id in runtime.context.run.inline_ids:
-        return "请为新编辑区提供独立编号和组件。"
+        raise ToolException("请为新编辑区提供独立编号和组件。")
     operations = _render(
         surface_id,
         surface_operations(surface_id, components, data_model or {}, presentation="canvas"),
@@ -118,13 +119,15 @@ async def update_canvas(
     data_path: Pointer | None = None,
     value: JsonValue = None,
     components: AgentComponents | None = None,
-) -> Command[str] | str:
-    """局部修改打开的编辑区。按 JSON Pointer 指定 data_path 和 value，或提供变动组件，可同时修改结构与数据。"""
+) -> Command[str]:
+    """局部更新已打开的编辑区。components 指定变动的组件。
+    data_path 用 JSON Pointer 定位字段，提供 value 写入，省略 value 删除该字段。两种更新可以一起提交。
+    """
     current = runtime.context.run.canvas_writes.get(surface_id) or runtime.state.get(
         "canvases", {}
     ).get(surface_id)
     if not current or not current["open"]:
-        return "请先打开要编辑的 Canvas。"
+        raise ToolException("请先打开要编辑的 Canvas。")
     changes = []
     if components:
         changes.append(component_update(surface_id, components))
@@ -137,10 +140,10 @@ async def update_canvas(
             or data_path.startswith(path + "/")
             for path in current["conflicts"]
         ):
-            return "该字段有同时编辑的两个值，请先由用户核对。"
+            raise ToolException("该字段有同时编辑的两个值，请先由用户核对。")
         changes.append(patch_operation(surface_id, data_path, value))
     if not changes:
-        return "请指定修改的字段或组件。"
+        raise ToolException("请指定修改的字段或组件。")
     operations = _render(surface_id, changes, previous=current)
     updated = Canvas(
         operations=operations,

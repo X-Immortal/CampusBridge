@@ -278,21 +278,18 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
     return response, events
 
 
-def first_card_action(events):
+def button_action(events):
     snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
     content = snapshot["content"]
     renderer = RendererState([CAMPUS])
     renderer.commit(content["a2ui_operations"])
     surface = renderer.get_surface(content["surfaceId"])
-    root = next(iter(surface.components_model.values))
-    actions = root.properties["actions"]
-    if isinstance(actions, dict):
-        actions = surface.data_model.get(actions["path"])
-    action = DataContext(surface).resolve_action(actions[0])
+    button = next(c for c in surface.components_model.values if c.type == "Button")
+    action = DataContext(surface).resolve_action(button.properties["action"])
     return {
         **action["event"],
         "surfaceId": content["surfaceId"],
-        "sourceComponentId": root.id,
+        "sourceComponentId": button.id,
     }
 
 

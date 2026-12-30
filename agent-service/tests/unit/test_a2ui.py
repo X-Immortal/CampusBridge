@@ -2,12 +2,13 @@ import json
 from pathlib import Path
 
 import pytest
+from a2ui.core.basic_catalog.v0_9 import BasicCatalog
 from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
+from campusbridge_agent.api.inputs import UserAction
 from campusbridge_agent.ui import catalog
-from campusbridge_agent.ui.components import UserAction
 from campusbridge_agent.ui.operations import (
     Operations,
     commit_surface,
@@ -27,8 +28,8 @@ def test_client_and_model_tools_share_the_sdk_catalog():
     exported = json.loads(path.read_text())
     assert exported == catalog.CAMPUS.to_json()
     allowed = set(exported["components"])
-    assert {"Column", "TextField", "TaskCard", "TaskDraftEditor", "ApplicantComparison"} <= allowed
-    assert "ApprovalConfirmPanel" not in allowed
+    assert {"Column", "List", "Text", "TextField", "Button"} <= allowed
+    assert allowed <= set(BasicCatalog().components)
     for tool in (show_ui, open_canvas, update_canvas):
         schema = convert_to_openai_tool(tool)["function"]["parameters"]["properties"]["components"]
         array = schema.get("anyOf", [schema])[0]
@@ -60,7 +61,7 @@ def test_skill_example_accepts_an_empty_field_and_submits_the_actual_value():
         [{"id": "root", "component": "Column", "children": ["missing"]}],
         [{"id": "root", "component": "Column", "children": ["root"]}],
         [{"id": "root", "component": "Text", "text": "标题", "unknown": True}],
-        [{"id": "root", "component": "TaskDraftEditor", "missingFields": []}],
+        [{"id": "root", "component": "TextField", "value": 123}],
         [{"id": "root", "component": "Text", "text": "重复"}] * 2,
         [
             {"id": "root", "component": "Text", "text": "主标题"},
@@ -73,45 +74,15 @@ def test_renderer_rejects_invalid_catalog_entries_and_topology(components):
         render(components)
 
 
-@pytest.mark.parametrize(
-    ("component", "field", "invalid"),
-    [
-        ({"component": "TaskCard", "title": "取件"}, "taskId", False),
-        ({"component": "TaskCard", "title": "取件", "taskId": 69}, "status", "UNKNOWN"),
-        ({"component": "TaskList"}, "items", [{"id": 1, "taskId": 2, "title": "取件"}]),
-        (
-            {"component": "TaskList", "items": []},
-            "actions",
-            [{"functionCall": {"call": "unknown", "args": {}}}],
-        ),
-        ({"component": "TaskDraftEditor"}, "fields", {"rewardAmount": "ten"}),
-        ({"component": "ApplicantComparison", "taskId": 69}, "applicants", [{"applicationId": 0}]),
-        ({"component": "UserCreditBadge", "nickname": "小桥", "userId": 1}, "mutualFollow", 0),
-        (
-            {"component": "FulfillmentTracker", "taskId": 69, "status": "OPEN"},
-            "latestProof",
-            {"id": True},
-        ),
-    ],
-)
-def test_campus_component_values_are_checked_when_present(component, field, invalid):
-    for value, data in [(invalid, {}), ({"path": "/field"}, {"field": invalid})]:
-        with pytest.raises(ValueError):
-            render([{"id": "root", **component, field: value}], data)
-
-
-def test_catalog_checks_local_functions_and_accepts_dynamic_event_context():
+def test_catalog_checks_functions_and_accepts_dynamic_event_context():
     def button(action):
         return [
             {"id": "root", "component": "Button", "action": action, "child": "caption"},
             {"id": "caption", "component": "Text", "text": "查看凭证"},
         ]
 
-    render(
-        button({"functionCall": {"call": "navigateNative", "args": {"page": "fulfillmentDetail"}}})
-    )
     with pytest.raises(ValueError):
-        render(button({"functionCall": {"call": "navigateNative", "args": {"page": "unknown"}}}))
+        render(button({"functionCall": {"call": "unknown", "args": {}}}))
     event = {"name": "choose", "context": {"proofId": {"path": "/selected"}}}
     ops = render(button({"event": event}), {"selected": 7})
     assert ops[1]["updateComponents"]["components"][0]["action"] == {"event": event}
@@ -127,7 +98,14 @@ def test_catalog_checks_local_functions_and_accepts_dynamic_event_context():
 def test_canvas_patch_is_replayable_and_preserves_the_previous_snapshot():
     components = [
         {"id": "root", "component": "Column", "children": ["editor", "text"]},
-        {"id": "editor", "component": "TaskDraftEditor", "fields": {"path": "/fields"}},
+        {
+            "id": "editor",
+            "component": "Slider",
+            "label": "报酬",
+            "min": 0,
+            "max": 50,
+            "value": {"path": "/fields/rewardAmount"},
+        },
         {"id": "text", "component": "Text", "text": {"path": "/a~1b/~0note_text"}},
     ]
     fields = {"rewardAmount": 10, "deadline": "2027-01-01T05:00:00Z", "requiresProof": False}
@@ -147,8 +125,8 @@ def test_canvas_patch_is_replayable_and_preserves_the_previous_snapshot():
     }
     assert original[-1]["updateDataModel"]["value"]["fields"]["rewardAmount"] == 10
     assert original[1]["updateComponents"]["components"][2]["text"] == {"path": "/a~1b/~0note_text"}
-    with pytest.raises(ValueError):
-        commit_surface(
-            "demo", [patch_operation("demo", "/fields/rewardAmount", False)], previous=updated
-        )
+    remove = patch_operation("demo", "/fields/rewardAmount", None)
+    assert "value" not in remove["updateDataModel"]
+    cleared = commit_surface("demo", [remove], previous=updated)
+    assert "rewardAmount" not in cleared[-1]["updateDataModel"]["value"]["fields"]
     assert updated[-1]["updateDataModel"]["value"]["fields"]["rewardAmount"] == 15
