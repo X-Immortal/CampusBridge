@@ -6,7 +6,6 @@ from typing import TypedDict
 from a2ui.core.schema.v0_9.client_to_server import A2uiClientDataModel
 from pydantic import JsonValue
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.schemas import ApiModel, JsonObject
 from campusbridge_agent.ui.operations import (
@@ -58,7 +57,6 @@ def canvas_edits(
     current: dict[str, Canvas],
     data_model: A2uiClientDataModel | None,
     revisions: dict[str, int],
-    bearer_token: str,
 ) -> list[CanvasEdit]:
     edits = []
     if data_model is None:
@@ -75,10 +73,9 @@ def canvas_edits(
             raise ApiError(
                 AgentErrorCode.BUSINESS_CONFLICT, "编辑区已更新，请保留本地修改并核对最新内容"
             )
-        data = json.loads(strip_credentials(json.dumps(posted, ensure_ascii=False), bearer_token))
         try:
             validated = compact_surface(
-                key, [*canvas["operations"], patch_operation(key, "", data)]
+                key, [*canvas["operations"], patch_operation(key, "", posted)]
             )
         except ValueError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "编辑数据与界面字段不匹配") from exc

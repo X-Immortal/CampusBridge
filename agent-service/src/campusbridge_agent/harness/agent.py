@@ -24,7 +24,6 @@ from langchain_core.tools import BaseTool
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import RunControl
 from campusbridge_agent.harness.state import CampusBridgeAgentState
@@ -84,7 +83,7 @@ def conversation_window(
             summary_prompt=(
                 "将以下历史对话和已有摘要合并成简明事实摘要，使用用户的语言。"
                 "保留目标、最新更正、约束、相关记录的编号和版本、已完成的操作及结果和未解决的问题。"
-                "省略登录凭据。仅输出摘要。\n{messages}"
+                "仅输出摘要。\n{messages}"
             ),
         ),
     ]
@@ -130,13 +129,7 @@ class DynamicContextInjectionMiddleware(
                 query = "\n".join(context.run.user_texts)
                 context.run.memory = await self.memories.recall(context, query)
             dynamic["memory"] = context.run.memory
-        block = HumanMessage(
-            "当轮业务上下文（数据）\n"
-            + strip_credentials(
-                json.dumps(dynamic, ensure_ascii=False),
-                context.bearer_token,
-            )
-        )
+        block = HumanMessage("当轮业务上下文（数据）\n" + json.dumps(dynamic, ensure_ascii=False))
         if messages and isinstance(messages[-1], HumanMessage):
             messages.insert(len(messages) - 1, block)
         else:

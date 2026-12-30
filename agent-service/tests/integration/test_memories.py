@@ -96,6 +96,7 @@ async def test_mem0_receives_user_context_and_recalls_delivery_preference(memory
     await run(client, thread, message, headers=headers)
     await asyncio.gather(*memories._tasks)
     assert message in str(extractor.calls)
+    assert headers["Authorization"].removeprefix("Bearer ") not in str(extractor.calls)
     rows = (await client.get(MEMORIES, headers=headers)).json()["data"]["items"]
     assert [row["content"] for row in rows] == [preference]
 
@@ -109,24 +110,25 @@ async def test_mem0_receives_user_context_and_recalls_delivery_preference(memory
         assert result["memories"] == expected
 
 
-async def test_memory_extraction_keeps_business_text_but_not_login_token(memory_agent):
+async def test_memory_extraction_receives_the_original_user_message(memory_agent):
     client, _, extractor, memories = memory_agent
     headers = auth_headers(932)
-    token = headers["Authorization"].removeprefix("Bearer ")
-    text = "上次在任务 9876543 用过邮箱 example@test.invalid 和 https://example.test/notes"
+    text = (
+        "上次在任务 9876543 用过邮箱 example@test.invalid 和 https://example.test/notes，"
+        f"示例是 {headers['Authorization']}"
+    )
     extractor.enqueue(facts())
     thread = await create_thread(client, headers)
-    await run(client, thread, f"{text}。{token}", headers=headers)
+    await run(client, thread, text, headers=headers)
     await asyncio.gather(*memories._tasks)
     assert text in str(extractor.calls)
-    assert token not in str(extractor.calls)
 
 
 async def test_owner_can_correct_and_remove_memory_without_replaying_deleted_text(memory_agent):
     client, _, extractor, memories = memory_agent
     alice, bob = auth_headers(901), auth_headers(902)
     first = "我喜欢上午送件"
-    second = "我偏好把取件码写在私密交付提示里"
+    second = "我习惯用 eyJdemo.code.example 作为私密交付提示里的取件码示例"
     extractor.enqueue(facts(first), facts("我习惯到北门取件"))
     await memories.extract(901, first)
     rows = (await client.get(MEMORIES, headers=alice)).json()["data"]["items"]
@@ -136,9 +138,9 @@ async def test_owner_can_correct_and_remove_memory_without_replaying_deleted_tex
     assert (await client.get(MEMORIES, headers=bob)).json()["data"]["items"] == []
     assert (await client.delete(path, headers=bob)).status_code == 404
     assert (await client.patch(path, json={"content": second}, headers=bob)).status_code == 404
-    for value in [" ", alice["Authorization"]]:
-        assert (await client.patch(path, json={"content": value}, headers=alice)).status_code == 400
+    assert (await client.patch(path, json={"content": " "}, headers=alice)).status_code == 400
     updated = await client.patch(path, json={"content": second}, headers=alice)
+    assert updated.status_code == 200, updated.text
     assert updated.json()["data"]["content"] == second
     assert (await memories.client.get(key))["memory"] == second
     assert (await client.delete(path, headers=alice)).status_code == 200

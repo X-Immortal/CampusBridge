@@ -82,7 +82,6 @@ class CanvasChange(ApiInput):
 async def change_canvas(
     request: Request,
     services: Services,
-    context: ThreadRuntime,
     thread: OwnedThread,
     surface_id: Annotated[Identifier, Path(alias="surfaceId")],
     body: CanvasChange,
@@ -102,7 +101,6 @@ async def change_canvas(
             canvases,
             A2uiClientDataModel(surfaces={surface_id: body.data}),
             {surface_id: body.revision},
-            context.bearer_token,
         )
         if edits:
             canvas = apply_edit(canvas, edits[0])

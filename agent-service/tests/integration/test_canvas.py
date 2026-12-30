@@ -118,24 +118,26 @@ async def test_canvas_sync_on_component_action_and_continue(agent, action):
     client, model, stub = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
+    edited = {**CLIENT, "description": "帮我检查示例 Bearer eyJdemo.payload.example 的格式"}
     extra = (
         {
             "userAction": {
                 "name": "preview",
                 "surfaceId": "draft",
                 "sourceComponentId": "editor",
-                "context": {},
+                "context": {"description": edited["description"]},
             }
         }
         if action
         else {"continue": True}
     )
-    _, events = await run(client, thread, forwardedProps=sync(CLIENT, **extra))
+    _, events = await run(client, thread, forwardedProps=sync(edited, **extra))
     assert events[-1]["outcome"]["type"] == "success", events
-    assert dynamic(model)["data"]["fields"] == CLIENT
+    assert dynamic(model)["data"]["fields"] == edited
     state = await thread_detail(client, thread)
-    assert data(state["canvases"][0]) == CLIENT
-    assert [m["kind"] for m in state["timeline"]].count("form_reply") == int(action)
+    assert data(state["canvases"][0]) == edited
+    replies = [m["payload"] for m in state["timeline"] if m["kind"] == "form_reply"]
+    assert replies == ([extra["userAction"]] if action else [])
     assert not stub.calls
 
 

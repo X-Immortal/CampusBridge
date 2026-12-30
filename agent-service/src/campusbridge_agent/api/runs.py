@@ -84,10 +84,9 @@ async def steer_run(
                 snapshot.values.get("canvases", {}),
                 props.a2ui_client_data_model,
                 props.canvas_revisions,
-                context.bearer_token,
             )
         context.run.questions = run.questions.copy()
-        message = user_input(body.messages[0] if body.messages else None, props, context)
+        message = user_input(body.messages[0] if body.messages else None, props, context.run)
         assert message.id
         await services.threads.append_input(context, message)
         if question_id := message.response_metadata.get("questionId"):

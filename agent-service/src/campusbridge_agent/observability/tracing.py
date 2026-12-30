@@ -11,10 +11,12 @@ from langfuse import Langfuse
 from langfuse.langchain import CallbackHandler
 from langfuse.types import MaskOtelSpansParams, MaskOtelSpansResult, OtelSpanPatch
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.config import Settings
 
 TRACE_ID = re.compile(r"[0-9a-f]{32}")
+TRACE_CREDENTIAL = re.compile(
+    r"(?i)\b(?:Bearer\s+)?eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+"
+)
 KEEP_ATTRIBUTES = {
     "user.id",
     "session.id",
@@ -141,7 +143,7 @@ class Tracing:
     ) -> list[BaseCallbackHandler]:
         if self.client is None:
             return []
-        trace_id = strip_credentials(trace_id)
+        trace_id = TRACE_CREDENTIAL.sub("[credential]", trace_id)
         effective_id = (
             trace_id if TRACE_ID.fullmatch(trace_id) else self.client.create_trace_id(seed=trace_id)
         )

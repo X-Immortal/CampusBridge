@@ -10,7 +10,6 @@ from langchain_core.messages import ToolMessage
 from langchain_core.tools import BaseTool
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.clients.business_api import BusinessApiError, or_else
 from campusbridge_agent.clients.generated.types import Unset
 from campusbridge_agent.errors import AgentErrorCode
@@ -60,7 +59,7 @@ def result_message(
     call_id: str, data: ToolData, *, status: Literal["success", "error"] = "success"
 ) -> ToolMessage:
     content = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return ToolMessage(strip_credentials(content), tool_call_id=call_id, status=status)
+    return ToolMessage(content, tool_call_id=call_id, status=status)
 
 
 def tool_result(runtime: BusinessRuntime, data: ToolData) -> ToolMessage:

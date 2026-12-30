@@ -18,16 +18,14 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentRuntimeContext, RunState
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
     ApiModel,
     Identifier,
-    JsonObject,
     PositiveId,
     ViewedRecords,
 )
@@ -101,45 +99,43 @@ class PreparedRun:
     snapshot: StateSnapshot
 
 
-def read_text(value: object, context: AgentRuntimeContext) -> str:
+def read_text(value: object) -> str:
     try:
-        text = USER_TEXT.validate_python(value)
+        return USER_TEXT.validate_python(value)
     except ValidationError as exc:
         raise ApiError(
             AgentErrorCode.VALIDATION_FAILED, f"消息须为 1 至 {INPUT_LIMIT} 字的文本"
         ) from exc
-    return strip_credentials(text, context.bearer_token)
 
 
-def read_answer(card: QuestionCard, value: object, context: AgentRuntimeContext) -> JsonValue:
+def read_answer(card: QuestionCard, value: object) -> Answer:
     try:
         answer = TypeAdapter(Answer).validate_python(value)
         card.check_answer(answer)
     except ValueError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "答复与问题不匹配") from exc
     if isinstance(answer, str):
-        return read_text(answer, context)
-    encoded = json.dumps(answer, ensure_ascii=False)
-    if len(encoded) > INPUT_LIMIT:
+        return read_text(answer)
+    if len(json.dumps(answer, ensure_ascii=False)) > INPUT_LIMIT:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "答复过长")
-    return json.loads(strip_credentials(encoded, context.bearer_token))
+    return answer
 
 
 def user_input(
     message: UserMessage | None,
     props: ForwardedProps | None,
-    context: AgentRuntimeContext,
+    run: RunState,
 ) -> HumanMessage:
     action = props.user_action if props else None
-    metadata: JsonObject = {}
+    metadata: dict[str, JsonValue | Answer] = {}
     if props and props.references:
         metadata["references"] = props.references.model_dump(by_alias=True, exclude_none=True)
     if isinstance(action, QuestionAnswer):
-        original = context.run.questions.get(action.question_id)
+        original = run.questions.get(action.question_id)
         if original is None:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
         card = QuestionCard.model_validate(original)
-        answer = read_answer(card, action.answer, context)
+        answer = read_answer(card, action.answer)
         metadata.update(questionId=action.question_id, answer=answer)
         text = "用户答复\n" + json.dumps(
             {
@@ -149,17 +145,16 @@ def user_input(
             },
             ensure_ascii=False,
         )
-        context.run.questions.pop(action.question_id)
+        run.questions.pop(action.question_id)
     elif action:
-        payload = strip_credentials(action.content, context.bearer_token)
-        metadata["userAction"] = json.loads(payload)
-        text = "界面操作数据\n" + payload
+        metadata["userAction"] = action.model_dump(by_alias=True, exclude_unset=True)
+        text = "界面操作数据\n" + action.content
     else:
         assert message
-        text = read_text(message.content, context)
-    if context.run.canvas_edits:
-        metadata["canvasEdits"] = [edit.model_dump() for edit in context.run.canvas_edits]
-        context.run.canvas_edits.clear()
+        text = read_text(message.content)
+    if run.canvas_edits:
+        metadata["canvasEdits"] = [edit.model_dump() for edit in run.canvas_edits]
+        run.canvas_edits.clear()
     return HumanMessage(
         id=f"user_{uuid4().hex}",
         content=text,
@@ -170,7 +165,7 @@ def user_input(
 def prepare_questions(
     pending: dict[str, Interrupt],
     entries: list[ResumeEntry],
-    context: AgentRuntimeContext,
+    run: RunState,
 ) -> list[ResumeEntry]:
     ids = {item.interrupt_id for item in entries}
     if len(ids) != len(entries) or any(
@@ -181,27 +176,25 @@ def prepare_questions(
     replies = []
     for entry in entries:
         question = QuestionCard.model_validate(pending[entry.interrupt_id].value["question"])
-        payload = (
-            None if entry.status == "cancelled" else read_answer(question, entry.payload, context)
-        )
+        payload = None if entry.status == "cancelled" else read_answer(question, entry.payload)
         replies.append(
             ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
         )
     text = "\n".join(item.payload for item in replies if isinstance(item.payload, str))
     if text:
-        context.run.add_text(text)
+        run.add_text(text)
     return replies
 
 
-def prepare_approval(entry: ResumeEntry, context: AgentRuntimeContext, call_id: str) -> ResumeEntry:
+def prepare_approval(entry: ResumeEntry, run: RunState, call_id: str) -> ResumeEntry:
     try:
         answer = ApprovalReply.model_validate(entry.payload)
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
-    if answer.approval_id != context.run.approvals[call_id].approval_id:
+    if answer.approval_id != run.approvals[call_id].approval_id:
         raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "确认编号与本次调用不符")
     decision = ApprovalDecision.REJECT if entry.status == "cancelled" else answer.decisions[0].type
-    context.run.decision = decision
+    run.decision = decision
     return ResumeEntry(
         interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}
     )
@@ -213,23 +206,23 @@ def prepare_input(
     snapshot: StateSnapshot,
 ) -> PreparedRun:
     props = body.forwarded_props
-    context.run.continuing = bool(props and props.continuing)
-    context.run.inline_ids = {
+    run = context.run
+    run.continuing = bool(props and props.continuing)
+    run.inline_ids = {
         m.response_metadata["surfaceId"]
         for m in snapshot.values.get("messages", [])
         if "surfaceId" in m.response_metadata
     }
     if props:
-        context.run.canvas_edits = canvas_edits(
+        run.canvas_edits = canvas_edits(
             snapshot.values.get("canvases", {}),
             props.a2ui_client_data_model,
             props.canvas_revisions,
-            context.bearer_token,
         )
-    context.run.questions = unanswered_questions(snapshot.values.get("messages", []))
-    for message in context.run.inbox:
+    run.questions = unanswered_questions(snapshot.values.get("messages", []))
+    for message in run.inbox:
         if question_id := message.response_metadata.get("questionId"):
-            context.run.questions.pop(question_id, None)
+            run.questions.pop(question_id, None)
     pending = {item.id: item for item in snapshot.interrupts}
     resume = body.resume
     latest = None
@@ -242,23 +235,23 @@ def prepare_input(
         raw = pending.get(resume[0].interrupt_id)
         if not raw:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
-        context.run.approvals = {
+        run.approvals = {
             item.value["tool_call_id"]: approval_detail(item)
             for item in pending.values()
             if item.value["type"] == InterruptReason.TOOL_APPROVAL
         }
         if raw.value["type"] == InterruptReason.ASK_USER:
-            resume = prepare_questions(pending, resume, context)
+            resume = prepare_questions(pending, resume, run)
         elif len(resume) == 1:
-            resume = [prepare_approval(resume[0], context, raw.value["tool_call_id"])]
+            resume = [prepare_approval(resume[0], run, raw.value["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
-    elif context.run.continuing:
+    elif run.continuing:
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
     else:
-        message = user_input(body.user_message, props, context)
-        context.run.inbox.append(message)
+        message = user_input(body.user_message, props, run)
+        run.inbox.append(message)
         assert message.id
         latest = UserMessage(id=message.id, content=message.text)
 

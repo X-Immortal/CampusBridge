@@ -14,7 +14,6 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool
 from pydantic import Field, StringConstraints
 
-from campusbridge_agent.auth.privacy import strip_credentials
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentError, AgentErrorCode
 from campusbridge_agent.memory.settings import AccountSettings
@@ -117,7 +116,7 @@ class MemoryService:
                 return {}
             user_id = str(context.user_id)
             result = await self.client.search(
-                strip_credentials(query, context.bearer_token),
+                query,
                 filters={"user_id": user_id},
                 top_k=5,
             )
@@ -157,7 +156,7 @@ class MemoryService:
         try:
             if (await self.accounts.get(user_id)).memory_enabled:
                 with memory_write(self.client) as writer:
-                    await writer.add(strip_credentials(text), user_id=str(user_id))
+                    await writer.add(text, user_id=str(user_id))
         except Exception as exc:
             logger.warning("Memory extraction failed error_type=%s", type(exc).__name__)
 
@@ -192,8 +191,6 @@ class MemoryService:
     ) -> MemoryView:
         key = str(memory_id)
         await self._owned(context, key)
-        if strip_credentials(content, context.bearer_token) != content:
-            raise AgentError(AgentErrorCode.VALIDATION_FAILED, "记忆内容包含登录凭据")
         with memory_write(self._configured()) as writer:
             await writer.update(key, text=content)
         return await self._owned(context, key)
