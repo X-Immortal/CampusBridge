@@ -44,11 +44,19 @@ from .api.tasks import (
     task_overview,
     update_task_draft,
 )
-from .api.users import get_user_homepage, search_users
+from .api.users import get_my_profile, get_user_homepage, search_users
 from .api.verifications import get_my_verification
 from .types import UNSET
 
 OPERATIONS: dict[str, Operation] = {
+    "get_my_profile": Operation(
+        summary="查询本人资料",
+        writing=False,
+        schema={"type": "object", "properties": {}, "required": [], "additionalProperties": False},
+        invoke=lambda client, args: get_my_profile.asyncio_detailed(
+            client=client,
+        ),
+    ),
     "get_my_points": Operation(
         summary="查询本人积分账户",
         writing=False,
@@ -276,7 +284,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "list_my_task_drafts": Operation(
-        summary="分页查询本人任务草稿",
+        summary="分页查询本人任务草稿。需要完成校园实名认证",
         writing=False,
         schema={
             "type": "object",
@@ -313,7 +321,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "get_task_draft": Operation(
-        summary="读取本人任务草稿",
+        summary="读取本人任务草稿。需要完成校园实名认证",
         writing=False,
         schema={
             "type": "object",
@@ -329,7 +337,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "create_task_draft": Operation(
-        summary="保存新任务草稿",
+        summary="保存新任务草稿。需要完成校园实名认证",
         writing=True,
         schema={
             "type": "object",
@@ -387,7 +395,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "update_task_draft": Operation(
-        summary="更新本人任务草稿",
+        summary="更新本人任务草稿。需要完成校园实名认证。全量替换草稿内容，请一并提交需要保留的字段",
         writing=True,
         schema={
             "type": "object",
@@ -459,7 +467,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "delete_task_draft": Operation(
-        summary="删除本人任务草稿",
+        summary="删除本人任务草稿。需要完成校园实名认证",
         writing=True,
         schema={
             "type": "object",
@@ -477,7 +485,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "publish_task_draft": Operation(
-        summary="发布本人任务草稿",
+        summary="发布本人任务草稿。需要完成校园实名认证。提交发布时的完整任务内容",
         writing=True,
         schema={
             "type": "object",
@@ -562,7 +570,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "publish_task": Operation(
-        summary="发布任务",
+        summary="发布任务。需要完成校园实名认证",
         writing=True,
         schema={
             "type": "object",
@@ -631,7 +639,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "edit_task": Operation(
-        summary="修改招募中的任务约定",
+        summary="修改招募中的任务约定。需要完成校园实名认证。提交修改后的完整任务约定",
         writing=True,
         schema={
             "type": "object",
@@ -943,7 +951,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "accept_task_directly": Operation(
-        summary="直接接单",
+        summary="直接接单。需要完成校园实名认证",
         writing=True,
         schema={
             "type": "object",
@@ -970,7 +978,7 @@ OPERATIONS: dict[str, Operation] = {
         ),
     ),
     "submit_task_application": Operation(
-        summary="提交接单申请",
+        summary="提交接单申请。需要完成校园实名认证",
         writing=True,
         schema={
             "type": "object",

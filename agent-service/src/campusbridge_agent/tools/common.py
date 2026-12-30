@@ -40,17 +40,16 @@ def result_message(
 
 
 def business_tool(name: str, operation: Operation, business: BusinessApi) -> StructuredTool:
-    timestamps = [
-        key
-        for key, field in operation.schema["properties"].items()
-        if field.get("format") == "date-time"
-    ]
+    fields = operation.schema["properties"]
 
     async def invoke(runtime: ToolRuntime[AgentRuntimeContext], **args: Any) -> ToolMessage:
         assert runtime.tool_call_id
-        for key in timestamps:
-            if key in args:
-                args[key] = business_time(datetime.fromisoformat(args[key])).isoformat()
+        for key, value in args.items():
+            if fields[key].get("format") == "date-time":
+                args[key] = business_time(datetime.fromisoformat(value)).isoformat()
+            elif fields[key].get("type") == "integer" and isinstance(value, float):
+                # JSON Schema accepts 7.0 as an integer. Path and query parameters need "7".
+                args[key] = int(value)
         data = await business.call(runtime.context, operation.invoke(business.client, args))
         return result_message(runtime.tool_call_id, {"code": "SUCCESS"} if data is None else data)
 

@@ -8,9 +8,7 @@ from pydantic import BaseModel, TypeAdapter
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Deadline
-from campusbridge_agent.tools.catalog import VERIFIED_ONLY
 from campusbridge_agent.tools.common import business_tool
 
 WRITE_TOOLS = frozenset(name for name, op in OPERATIONS.items() if op.writing)
@@ -39,7 +37,6 @@ def strict_inputs(tool: BaseTool) -> BaseTool:
 class ToolRegistry:
     tools: dict[str, BaseTool]
     validators: dict[str, Draft202012Validator]
-    verified_only: frozenset[str] = VERIFIED_ONLY
 
     @classmethod
     def build(cls, business: BusinessApi) -> "ToolRegistry":
@@ -51,11 +48,7 @@ class ToolRegistry:
             },
         )
 
-    def validate(self, name: str, args: dict[str, Any], context: AgentRuntimeContext) -> None:
-        if name in self.verified_only and not context.verified:
-            raise BusinessApiError(
-                AgentErrorCode.ACCESS_DENIED, "请先完成实名认证，已通过审核时请刷新登录资格"
-            )
+    def validate(self, name: str, args: dict[str, Any]) -> None:
         # LangChain forwards JSON Schema arguments unchanged. Check them before any approval.
         if error := next(self.validators[name].iter_errors(args), None):
             raise BusinessApiError(

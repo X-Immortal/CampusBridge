@@ -123,6 +123,23 @@ def result(events):
     return data
 
 
+async def test_my_profile_and_verification_error_match_the_signed_in_account(services):
+    client, model, core, _ = services
+    headers = await login(core, "caixi")
+    thread = await create_thread(client, headers)
+    model.enqueue(tool_call("get_my_profile", {}, "profile"))
+    _, events = await run(client, thread, "我的个人资料是什么？", headers=headers)
+    profile = (await core.get("/users/me/profile", headers=headers)).json()["data"]
+    assert result(events) == {key: value for key, value in profile.items() if value is not None}
+    assert profile["verified"] is False
+
+    model.enqueue(tool_call("create_task_draft", {"title": "校园取件"}, "draft"))
+    _, events = await run(client, thread, "帮我存成草稿", headers=headers)
+    error = result(events)
+    assert error["code"] == "VERIFICATION_REQUIRED"
+    assert error["message"] == "请先完成校园实名"
+
+
 async def test_account_and_fulfillments_match_business_api(services):
     client, model, core, headers = services
     thread = await create_thread(client, headers)

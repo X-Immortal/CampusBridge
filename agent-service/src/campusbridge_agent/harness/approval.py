@@ -62,7 +62,7 @@ class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntim
         pending = context.run.approvals.get(call_id)
         started = perf_counter()
         try:
-            self.registry.validate(name, call["args"], context)
+            self.registry.validate(name, call["args"])
             if pending or (
                 name in self.interrupt_on
                 and (await self.accounts.get(context.user_id)).confirm_important_actions

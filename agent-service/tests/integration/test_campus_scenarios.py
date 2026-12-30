@@ -55,21 +55,17 @@ async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_quest
     assert published["rewardAmount"] == 13
 
 
-async def test_unverified_user_cannot_call_restricted_tools(agent):
+async def test_business_service_decides_eligibility_even_with_a_stale_claim(agent):
     client, model, stub = agent
     headers = auth_headers(verified=False)
     thread = await create_thread(client, headers)
-    for name, args in [
-        ("get_task_draft", {"draftId": 100}),
-        ("create_task_draft", {"title": "校园取件"}),
-        ("publish_task", task_fields()),
-        ("accept_task_directly", {"taskId": 69, "termsVersion": 3}),
-    ]:
-        model.enqueue(tool_call(name, args, name))
-        _, events = await run(client, thread, "我还没实名，能操作吗", headers=headers)
-        assert "请先完成实名认证" in str(events)
-        assert events[-1]["outcome"]["type"] == "success"
-    assert not stub.calls
+    stub.save(100, {"title": "校园取件"})
+    model.enqueue(tool_call("get_task_draft", {"draftId": 100.0}, "draft"))
+    _, events = await run(client, thread, "实名刚通过，现在能看到草稿了吗", headers=headers)
+    assert [c[:2] for c in stub.calls] == [("GET", "/task-drafts/100")]
+    assert events[-1]["outcome"]["type"] == "success"
+    (reply,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+    assert json.loads(reply.text)["title"] == "校园取件"
 
 
 async def test_compare_applicants_then_approve_selection(agent):

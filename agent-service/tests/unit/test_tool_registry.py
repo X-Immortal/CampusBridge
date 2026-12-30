@@ -40,7 +40,6 @@ async def test_all_business_tools_and_approve_or_reject_registry():
         registry = ToolRegistry.build(business)
         assert set(registry.tools) == set(EXPOSED_OPERATIONS.values())
         assert len(registry.tools) == len(EXPOSED_OPERATIONS)
-        assert registry.verified_only <= registry.tools.keys()
         for name, tool in registry.tools.items():
             schema = OPERATIONS[name].schema
             Draft202012Validator.check_schema(schema)

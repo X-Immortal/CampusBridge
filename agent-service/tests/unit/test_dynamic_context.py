@@ -2,12 +2,11 @@ from types import SimpleNamespace
 
 from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import AIMessage, HumanMessage, SystemMessage, ToolMessage
+from langchain_core.tools import Tool
 
-from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
 from campusbridge_agent.harness.agent import DynamicContextInjectionMiddleware
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.tools.registry import ToolRegistry
 
 
 async def test_dynamic_context_preserves_native_anthropic_request_format():
@@ -17,7 +16,7 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
             1,
             "test-session",
             UserViewRole.USER,
-            True,
+            False,
             "sensitive-test-token",
             "trace",
         )
@@ -41,11 +40,13 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
         runtime=runtime,
         state={},
         messages=messages,
-        tools=[],
-        override=lambda **changes: changes,
+        tools=[Tool(name="list_my_task_drafts", func=list, description="查询我的草稿")],
+        override=lambda **changes: {**vars(request), **changes},
     )
 
     async def render(prepared):
+        assert prepared["tools"] == request.tools
+        assert '"verified": false' in prepared["messages"][-2].text
         return SimpleNamespace(
             result=[],
             payload=model._get_request_payload(
@@ -53,50 +54,8 @@ async def test_dynamic_context_preserves_native_anthropic_request_format():
             ),
         )
 
-    payload = (
-        await DynamicContextInjectionMiddleware(frozenset()).awrap_model_call(request, render)
-    ).payload
+    payload = (await DynamicContextInjectionMiddleware().awrap_model_call(request, render)).payload
     assert payload["system"] == "静态提示词"
     assert "Asia/Shanghai" in str(payload["messages"][-1]["content"])
     assert "sensitive-test-token" not in str(payload)
     assert "继续" in str(payload["messages"][-1]["content"])
-
-
-async def test_unverified_users_can_access_community_but_not_drafts_or_recruitment():
-    business = BusinessApi("http://business")
-    try:
-        registry = ToolRegistry.build(business)
-        request = SimpleNamespace(
-            runtime=SimpleNamespace(
-                context=AgentRuntimeContext(
-                    1, "session", UserViewRole.USER, False, "token", "trace"
-                )
-            ),
-            state={},
-            tools=list(registry.tools.values()),
-            messages=[HumanMessage("我能做什么")],
-            override=lambda **changes: changes,
-        )
-
-        async def names(prepared):
-            return SimpleNamespace(result=[], names={tool.name for tool in prepared["tools"]})
-
-        visible = (
-            await DynamicContextInjectionMiddleware(registry.verified_only).awrap_model_call(
-                request, names
-            )
-        ).names
-        assert {"get_my_points", "publish_community_post", "search_open_tasks"} <= visible
-        assert not visible.intersection(
-            {
-                "create_task_draft",
-                "update_task_draft",
-                "publish_task_draft",
-                "publish_task",
-                "edit_task",
-                "accept_task_directly",
-                "submit_task_application",
-            }
-        )
-    finally:
-        await business.close()

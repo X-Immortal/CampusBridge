@@ -1,6 +1,7 @@
-"""User-facing OpenAPI operations, model tool names and account permissions."""
+"""User-facing OpenAPI operations, model guidance and confirmation settings."""
 
 EXPOSED_OPERATIONS = {
+    "getMyProfile": "get_my_profile",
     "account": "get_my_points",
     "getMyVerification": "get_my_verification",
     "getUserHomepage": "get_user_public_profile",
@@ -46,20 +47,14 @@ EXPOSED_OPERATIONS = {
     "createReply": "reply_to_post",
 }
 
-VERIFIED_ONLY = frozenset(
-    {
-        "list_my_task_drafts",
-        "get_task_draft",
-        "create_task_draft",
-        "update_task_draft",
-        "delete_task_draft",
-        "publish_task_draft",
-        "publish_task",
-        "edit_task",
-        "accept_task_directly",
-        "submit_task_application",
-    }
-)
+# Additional guidance for the model where the OpenAPI summary is terse.
+TOOL_NOTES = {
+    "acceptDirect": "需要完成校园实名认证",
+    "createApplication": "需要完成校园实名认证",
+    "editTask": "需要完成校园实名认证。提交修改后的完整任务约定",
+    "updateTaskDraft": "全量替换草稿内容，请一并提交需要保留的字段",
+    "publishTaskDraft": "提交发布时的完整任务内容",
+}
 
 # Titles and consequences shown by the trusted client, indexed by the gated tool.
 CONFIRMATIONS = {

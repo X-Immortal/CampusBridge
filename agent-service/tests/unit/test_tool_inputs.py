@@ -30,6 +30,8 @@ async def registry():
         ("list_notifications", {"types": ["unknown"]}),
         ("create_task_draft", {"draftId": 1}),
         ("get_my_points", {"userId": 1}),
+        ("get_my_profile", {"userId": 1}),
+        ("get_task_draft", {"draftId": 7.5}),
     ],
 )
 async def test_openapi_input_rejects_invalid_arguments(registry, name, arguments):
@@ -54,6 +56,13 @@ async def test_model_sees_the_same_required_parameters_as_the_validator(registry
     tool = convert_to_openai_tool(registry.tools[name])["function"]
     assert tool["parameters"] == registry.validators[name].schema
     assert set(tool["parameters"]["required"]) == required
+
+
+async def test_tool_descriptions_explain_eligibility_and_full_updates(registry):
+    draft = convert_to_openai_tool(registry.tools["update_task_draft"])["function"]
+    assert "校园实名认证" in draft["description"]
+    assert "全量替换" in draft["description"]
+    assert "校园实名认证" in registry.tools["accept_task_directly"].description
 
 
 async def test_direct_and_draft_publication_share_only_the_task_fields(registry):

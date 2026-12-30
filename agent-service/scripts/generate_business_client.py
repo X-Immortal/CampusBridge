@@ -10,7 +10,7 @@ from openapi_python_client import GeneratorData, GeneratorError, Project
 from openapi_python_client.config import Config, ConfigFile, MetaType
 from openapi_python_client.strings import PythonIdentifier
 
-from campusbridge_agent.tools.catalog import EXPOSED_OPERATIONS
+from campusbridge_agent.tools.catalog import EXPOSED_OPERATIONS, TOOL_NOTES
 
 PROJECT = Path(__file__).resolve().parents[1]
 TARGET = PROJECT / "src/campusbridge_agent/clients/generated"
@@ -125,7 +125,13 @@ def generate_operations(project: Project, document: dict) -> None:
         key = PythonIdentifier(identifier, prefix=project.config.field_prefix)
         endpoint = endpoints[operation["tags"][0], key]
         schema = tool_schema(operation, document["components"]["schemas"])
-        operations[name] = (endpoint, schema)
+        description = [operation["summary"]]
+        permission = operation["responses"].get("403", {}).get("description")
+        if permission and permission != "无权执行此操作":
+            description.append(permission)
+        if note := TOOL_NOTES.get(identifier):
+            description.append(note)
+        operations[name] = (endpoint, schema, "。".join(description))
     template = project.env.get_template("operations.py.jinja")
     text = template.render(operations=operations)
     path = project.package_dir / "operations.py"
