@@ -106,7 +106,7 @@
 
 `a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1，组件定义见[项目组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
 
-**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时通过 `forwardedProps.userAction` 回传原界面、组件和所选内容。这条消息表达用户选择，工具确认另由执行层发起。
+**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，`context` 携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
 例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
 

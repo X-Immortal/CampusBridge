@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.2 · **更新日期：** 2026-12-30
+**版本：** 1.3 · **更新日期：** 2026-12-30
 
 用户能回看完整协作过程，模型每次获得与当前请求相关的内容。会话与执行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -20,7 +20,7 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 
 先为回复和工具调用预留空间。以模型可用上下文的高水位作为整理触发点，低水位作为整理后的输入目标。两次整理之间复用已确定的摘要边界，减少每轮移动历史窗口造成的缓存失效。
 
-1. **精简旧工具结果**。LangChain [`ContextEditingMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/context_editing/ContextEditingMiddleware) 的 `ClearToolUsesEdit` 在模型请求中清理较早的长篇工具正文。保留调用与结果的对应关系、最近的工具结果和仍在使用的决策依据。
+1. **精简旧工具结果**。LangChain [`ContextEditingMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/context_editing/ContextEditingMiddleware) 的 `ClearToolUsesEdit` 按上下文预算精简较早的工具结果。模型输入保留近期结果的正文，以及每次调用与结果的对应关系。
 2. **滚动摘要**。整理后仍超预算时，由 Deep Agents [`SummarizationMiddleware`](https://reference.langchain.com/python/deepagents/middleware/summarization/create_summarization_middleware) 调用同一主模型，把上次摘要与新移出的完整对话段合并。摘要保留目标、约束、更正、已执行的动作、相关引用和未完成的请求。沿用中间件记录的覆盖位置与摘要，原消息留在会话状态中。
 3. **继续推理**。后续请求使用已有摘要和边界之后的完整消息组。摘要失败时，本轮直接向客户端报告错误并结束，已保存的历史和办理结果仍可查看。
 
@@ -32,7 +32,7 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 
 [Mem0 OSS 与 `pgvector`](https://docs.mem0.ai/components/vectordbs/dbs/pgvector) 管理同一组自然语言记忆。账号标识来自认证上下文，读写和检索都限定在该账号。用户可以在设置中查看、修正、删除条目。当前明确要求优先于过往记忆。
 
-- **写入**。服务端按 [FR-AGENT-03](../srs.md#43-个性化与多层记忆) 筛选可用于记忆的对话内容，再交给 Mem0 提取。用户的偏好与经历可随使用积累。隐私限制同时覆盖提取输入、中间消息、变更历史和向量数据。
+- **写入**。开启长期记忆后，服务端将用户发言交给 Mem0。提取模型按[个性化协助](../srs.md#43-个性化与多层记忆)的目标和提取指令，结合语境判断哪些信息值得跨会话保留。
 - **召回**。按本次用户文字自动检索相关记忆，结果可在连续的工具循环中复用。运行中追加文字后，下一次推理按最新输入重新检索。推理中出现新线索时，模型还可主动检索。例如见到一位候选人后，再查看用户提过的合作经历。当前申请与评价由业务工具查询。
 - **纠正和删除**。按条目更新或删除，并使相关召回缓存失效。后续检索使用更新后的结果。用户清除记忆时一并处理可能让旧信息再次进入召回的派生数据。
 
