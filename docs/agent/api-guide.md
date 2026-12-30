@@ -85,7 +85,9 @@
 }
 ```
 
-**工具确认**按账号设置和操作类型触发，使用 `reason: tool_approval`。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。每次只答复一个调用，`decisions` 中仅传一个 `approve` 或 `reject`。工具授权以该面板上的 `approvalId` 和中断标识为准。
+**工具确认**按账号设置和操作类型触发，使用 `reason: tool_approval`。每个中断对应一次工具调用。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。
+
+每次答复一个调用。将中断的 `id` 作为 `interruptId`，在 `payload.type` 中填写 `approve` 或 `reject`。重新打开会话时，可从 `pendingInterrupts` 读取对应的 `interruptId` 和确认内容。
 
 ```json
 {
@@ -95,16 +97,16 @@
   "resume": [{
     "interruptId": "interrupt_publish",
     "status": "resolved",
-    "payload": {"approvalId": "appr_publish", "decisions": [{"type": "approve"}]}
+    "payload": {"type": "approve"}
   }]
 }
 ```
 
-服务端按中断标识和 `approvalId` 将决定交给对应的待确认调用。确认后使用原调用参数，拒绝后将拒绝结果交还模型。已处理的决定和办理结果可从会话详情查看。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
+确认后按原调用参数执行，拒绝后将拒绝结果交还模型。其他待确认调用各自等待答复。会话详情按 `toolCallId` 关联原调用、用户决定和办理结果。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
 
 ## 5. 界面与编辑数据
 
-`a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1，组件定义见[项目组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
+`a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1。每个 Surface 的组件树和绑定数据由模型按需组织。客户端依据[组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)渲染各组件，按绑定路径读取和更新数据。
 
 **内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
