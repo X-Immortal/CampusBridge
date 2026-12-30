@@ -10,8 +10,6 @@
 docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 ```
 
-服务首次启动时创建 `vector` 扩展。应用账号权限有限时，由数据库管理员预先安装。
-
 配置通过环境变量或本地 `agent-service/.env` 提供。凭据仅存于本机或部署平台的密钥配置中。
 
 | 变量 | 用途 |
@@ -52,7 +50,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 | 消息、工具调用与结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。提取过程中的原始消息历史只在本次操作期间保留 |
 
-[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)用于空库建表。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
+[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)在空库中启用 `vector` 扩展并创建 `agent_threads` 和 `agent_account_settings` 两张应用表。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
 
 ## 3. 验证与生成文件
 

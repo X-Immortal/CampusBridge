@@ -38,8 +38,6 @@ async def open_database(
             max_size=10,
             kwargs={"autocommit": True, "prepare_threshold": 0, "row_factory": dict_row},
         ) as pool:
-            async with pool.connection() as connection:
-                await connection.execute("CREATE EXTENSION IF NOT EXISTS vector")
             checkpointer = AsyncPostgresSaver(pool)
             await checkpointer.setup()
             yield Database(pool, checkpointer, engine)

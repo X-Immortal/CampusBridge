@@ -1,4 +1,4 @@
-"""Create account settings and conversation threads."""
+"""Enable pgvector and create account settings and conversation threads."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -9,6 +9,7 @@ down_revision = None
 
 
 def upgrade() -> None:
+    op.execute("CREATE EXTENSION IF NOT EXISTS vector")
     op.create_table(
         "agent_account_settings",
         sa.Column("user_id", sa.BigInteger, primary_key=True, autoincrement=False),
