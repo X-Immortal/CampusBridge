@@ -1,3 +1,4 @@
+import asyncio
 import json
 from collections import deque
 from datetime import UTC, datetime, timedelta
@@ -62,6 +63,22 @@ class ScriptedModel(BaseChatModel):
                     ],
                 )
             )
+
+
+def paused_model(before_call=0, partial=None):
+    entered, release = asyncio.Event(), asyncio.Event()
+
+    class Paused(ScriptedModel):
+        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+            if len(self.calls) == before_call and not entered.is_set():
+                if partial:
+                    yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
+                entered.set()
+                await release.wait()
+            async for item in super()._astream(messages, stop, run_manager, **kwargs):
+                yield item
+
+    return Paused(), entered, release
 
 
 def tool_call(name, args, call_id="scripted-tool"):

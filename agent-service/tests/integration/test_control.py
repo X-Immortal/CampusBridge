@@ -3,8 +3,7 @@ import json
 from unittest.mock import AsyncMock, Mock
 
 import pytest
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
-from langchain_core.outputs import ChatGenerationChunk
+from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -13,6 +12,7 @@ from scripted import (
     app_with_model,
     create_thread,
     http_client,
+    paused_model,
     question_call,
     run,
     thread_detail,
@@ -39,22 +39,6 @@ def stop(client, thread):
 
 def proceed(client, thread):
     return run(client, thread, forwardedProps={"continue": True})
-
-
-def paused_model(before_call=0, partial=None):
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    class Paused(ScriptedModel):
-        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
-            if len(self.calls) == before_call and not entered.is_set():
-                if partial:
-                    yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
-                entered.set()
-                await release.wait()
-            async for item in super()._astream(messages, stop, run_manager, **kwargs):
-                yield item
-
-    return Paused(), entered, release
 
 
 async def test_steer_near_completion_enters_original_stream_as_a_new_user_message(settings):

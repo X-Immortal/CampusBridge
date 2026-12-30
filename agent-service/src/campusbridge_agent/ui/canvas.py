@@ -46,6 +46,10 @@ class CanvasEdit(ApiModel):
     base: JsonObject
     data: JsonObject
 
+    @property
+    def changed(self) -> bool:
+        return not _same_value(self.base, self.data)
+
 
 def canvas_data(canvas: Canvas) -> JsonObject:
     update = canvas["operations"][-1]["updateDataModel"]
@@ -68,6 +72,8 @@ def canvas_edits(
         revision = canvas["revision"]
         base = canvas_data(canvas)
         if _same_value(base, posted):
+            # Returning to the last saved value supersedes an earlier queued edit.
+            edits.append(CanvasEdit(surface_id=key, base=base, data=base))
             continue
         if revisions.get(key, 1) != revision:
             raise ApiError(

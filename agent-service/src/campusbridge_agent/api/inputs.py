@@ -152,9 +152,6 @@ def user_input(
     else:
         assert message
         text = read_text(message.content)
-    if run.canvas_edits:
-        metadata["canvasEdits"] = [edit.model_dump() for edit in run.canvas_edits]
-        run.canvas_edits.clear()
     return HumanMessage(
         id=f"user_{uuid4().hex}",
         content=text,
@@ -214,10 +211,12 @@ def prepare_input(
         if "surfaceId" in m.response_metadata
     }
     if props:
-        run.canvas_edits = canvas_edits(
-            snapshot.values.get("canvases", {}),
-            props.a2ui_client_data_model,
-            props.canvas_revisions,
+        run.canvas_edits.extend(
+            canvas_edits(
+                snapshot.values.get("canvases", {}),
+                props.a2ui_client_data_model,
+                props.canvas_revisions,
+            )
         )
     run.questions = unanswered_questions(snapshot.values.get("messages", []))
     for message in run.inbox:

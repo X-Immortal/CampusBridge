@@ -10,6 +10,7 @@ from scripted import (
     app_with_model,
     create_thread,
     http_client,
+    paused_model,
     run,
     thread_detail,
     tool_call,
@@ -219,21 +220,59 @@ async def test_canvas_can_close_reopen_and_change_structure(agent):
     assert not stub.calls
 
 
+@pytest.mark.parametrize("resume", [False, True])
+async def test_last_canvas_snapshot_wins_across_steer_and_continue(settings, resume):
+    model, entered, release = paused_model(before_call=2)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
+        thread = await create_thread(client)
+        await open_editor(client, model, thread)
+        path = f"{PREFIX}/threads/{thread}/runs/editing"
+
+        async def steer(location):
+            response = await client.post(
+                f"{path}/steer",
+                json={
+                    "messages": [{"id": location, "role": "user", "content": location}],
+                    "forwardedProps": sync({**INITIAL, "location": location}),
+                },
+                headers=auth_headers(),
+            )
+            assert response.status_code == 200, response.text
+
+        running = asyncio.create_task(run(client, thread, "核对地点", runId="editing"))
+        await entered.wait()
+        try:
+            await steer("北门")
+            if resume:
+                assert (
+                    await client.post(f"{path}/cancel", headers=auth_headers())
+                ).status_code == 200
+                _, stopped = await running
+                assert stopped[-1]["code"] == "RUN_CANCELLED"
+                expected = {**INITIAL, "location": "南门"}
+                _, events = await run(
+                    client, thread, forwardedProps=sync(expected, **{"continue": True})
+                )
+            else:
+                await steer("东门")
+                expected = INITIAL
+                release.set()
+                _, events = await running
+        finally:
+            release.set()
+        assert events[-1]["outcome"]["type"] == "success"
+        assert dynamic(model)["data"]["fields"] == expected
+        (editor,) = (await thread_detail(client, thread))["canvases"]
+        assert data(editor) == expected
+        assert editor["revision"] == (2 if resume else 1)
+
+
 @pytest.mark.parametrize("both_edit", [True, False])
 async def test_concurrent_edit_in_steer_preserves_fields_and_exposes_conflicting_values(
     settings, both_edit
 ):
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    class Waiting(ScriptedModel):
-        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
-            if len(self.calls) == 2:
-                entered.set()
-                await release.wait()
-            async for item in super()._astream(messages, stop, run_manager, **kwargs):
-                yield item
-
-    model = Waiting()
+    model, entered, release = paused_model(before_call=2)
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
         thread = await create_thread(client)

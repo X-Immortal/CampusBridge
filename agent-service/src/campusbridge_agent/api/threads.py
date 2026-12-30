@@ -102,7 +102,7 @@ async def change_canvas(
             A2uiClientDataModel(surfaces={surface_id: body.data}),
             {surface_id: body.revision},
         )
-        if edits:
+        if edits and edits[0].changed:
             canvas = apply_edit(canvas, edits[0])
         canvas = {**canvas, "conflicts": {}}
     updated = {**canvas, "open": body.open, "revision": body.revision + 1}

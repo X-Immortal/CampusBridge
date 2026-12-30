@@ -10,7 +10,7 @@ from langgraph.types import StateSnapshot
 
 from campusbridge_agent.harness.state import CampusBridgeAgentState, InterruptReason, graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.ui.canvas import Canvas, CanvasEdit, apply_edit, emit_canvas
+from campusbridge_agent.ui.canvas import Canvas, apply_edit, emit_canvas
 
 
 class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
@@ -31,27 +31,22 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
             run.acknowledge(state["messages"])
             if not run.inbox and not run.canvas_edits:
                 return None
-            batch = [
-                m.model_copy(update={"response_metadata": m.response_metadata.copy()})
-                for m in run.inbox
-            ]
+            batch = run.inbox.copy()
+            edits = {edit.surface_id: edit for edit in run.canvas_edits}
+            run.canvas_edits.clear()
         updates: dict[str, Any] = {"messages": batch} if batch else {}
-        edits = {edit.surface_id: edit for edit in run.canvas_edits}
-        run.canvas_edits.clear()
         for message in batch:
             metadata = message.response_metadata
-            for entry in metadata.pop("canvasEdits", []):
-                edit = CanvasEdit.model_validate(entry)
-                edits[edit.surface_id] = edit
             content = metadata.get("userAction", metadata.get("answer", message.text))
             if isinstance(content, str):
                 run.add_text(content)
-        if edits:
-            canvases: dict[str, Canvas] = {}
-            for key, edit in edits.items():
+        canvases: dict[str, Canvas] = {}
+        for key, edit in edits.items():
+            if edit.changed:
                 canvas = apply_edit(state.get("canvases", {})[key], edit)
                 canvases[key] = canvas
                 await emit_canvas(key, canvas, [canvas["operations"][-1]])
+        if canvases:
             updates["canvases"] = canvases
         return updates
 
