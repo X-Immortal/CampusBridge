@@ -22,6 +22,7 @@ docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 | `MAIN_AGENT_FALLBACK` | 可选，主推理请求失败时使用的备用模型 |
 | `EMBEDDING`、`EMBEDDING_DIMS` | OpenAI 兼容的向量模型及维度，默认 1,536 维。需与数据库向量列及所选模型一致 |
 | `MEMORY_EXTRACTION` | 可选，Mem0 提取记忆所用的模型，默认复用 `MAIN_AGENT`。提取与向量模型均可用时启用长期记忆 |
+| `MEMORY_EXTRACTION_TURNS`、`MEMORY_IDLE_SECONDS` | 长期记忆批量提取的新增轮数和空闲秒数，默认分别为 5 和 1,800。达到任一条件后，后台从上次成功处理的位置读取新增对话 |
 | `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`、`LANGFUSE_BASE_URL` | 自托管 Langfuse 项目凭据与服务地址。追踪保留调用、耗时和用量等信息，屏蔽输入输出正文 |
 
 对话模型使用 JSON 对象，`provider` 支持 `openai` 和 `anthropic`，默认 `openai`。向量配置使用同样的 `name`、`api_key` 和可选的 `base_url` 字段。下面的示例使用占位值。
@@ -50,7 +51,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 | 消息、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](design/context-engineering.md) |
 
-[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)负责在空库中启用 `vector` 扩展并创建应用表。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
+[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)负责在空库中启用 `vector` 扩展并创建应用表。[记忆进度迁移](../../agent-service/migrations/versions/0002_memory_progress.py)为账号增加召回版本和记忆起始时间，为会话增加提取进度。已完成初始迁移的数据库直接执行 `alembic upgrade head`，从升级后的新增对话开始批量提取。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
 
 ## 3. 验证与生成文件
 

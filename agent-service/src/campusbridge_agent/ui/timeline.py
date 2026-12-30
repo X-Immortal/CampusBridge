@@ -116,6 +116,8 @@ def conversation_item(
             decision=message.response_metadata["decision"],
         )
     metadata = message.response_metadata
+    if metadata.get("control"):
+        return None
     reply = metadata.get("userAction", metadata.get("answer"))
     if isinstance(message, ToolMessage) and metadata.get("userReply"):
         reply = json.loads(message.text)

@@ -1,7 +1,7 @@
 import asyncio
 import json
 from contextlib import suppress
-from unittest.mock import AsyncMock, Mock
+from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -29,10 +29,6 @@ async def test_question_keeps_each_user_text_once(settings, mode):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
-        schedule = Mock()
-        recall = AsyncMock(return_value={})
-        app.state.services.memories.schedule = schedule
-        app.state.services.memories.recall = recall
         thread = await create_thread(client)
         model.enqueue(question_call(mode=mode))
         first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
@@ -46,8 +42,6 @@ async def test_question_keeps_each_user_text_once(settings, mode):
             _, events = await run(client, thread, forwardedProps={"userAction": reply})
         _, events = await run(client, thread, resume=answer(events, {"value": "上午"}))
         assert events[-1]["outcome"]["type"] == "success"
-        assert [call.args[1] for call in schedule.call_args_list] == [first, second]
-        assert [call.args[1] for call in recall.await_args_list] == [first, second]
         detail = await thread_detail(client, thread)
         assert detail["lastMessagePreview"] == second
         assert [
@@ -313,9 +307,6 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         _, first = await run(client, thread, "帮我看看附近任务")
         assert first[-1]["outcome"]["type"] == "success"
 
-        memories = app.state.services.memories
-        memories.recall = AsyncMock(return_value={})
-        memories.schedule = Mock()
         action = button_action(first)
         refs = [{"type": "post", "postId": 125}]
         assert action["context"] == {"task_id": 69, **extra}
@@ -330,9 +321,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         )
         assert response.status_code == 200, response.text
         assert events[-1]["outcome"]["type"] == "success", events
-        memories.recall.assert_not_awaited()
-        memories.schedule.assert_not_called()
-        action_message = model.calls[-1][-1].text.split("\n", 1)[-1]
+        action_message = model.calls[-1][-2].text.split("\n", 1)[-1]
         assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
         detail = await thread_detail(client, thread)
@@ -433,9 +422,6 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert detail["lastMessagePreview"] == "帮我接 69 号任务"
         assert detail["pendingInterrupts"][0]["interruptId"] == interrupt["id"]
 
-        memories = app.state.services.memories
-        memories.recall = AsyncMock(return_value={})
-        memories.schedule = Mock()
         _, approved = await run(
             client,
             thread,
@@ -448,9 +434,6 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
             ],
         )
         assert approved[-1]["outcome"]["type"] == "success", approved
-
-        memories.recall.assert_not_awaited()
-        memories.schedule.assert_not_called()
 
         model.enqueue(question_call("sync-question"))
         _, asked = await run(client, thread, "帮我发个跑腿")
@@ -628,7 +611,7 @@ async def test_business_references_stay_in_order_on_their_own_message(agent):
     )
     assert events[-1]["outcome"]["type"] == "success"
     assert not stub.calls
-    source, plain = model.calls[-1][-1].text.split("\n", 1)
+    source, plain = model.calls[-1][-2].text.split("\n", 1)
     assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"
     await run(client, thread, "现在说另一件事", forwardedProps={"references": []})
     assert [

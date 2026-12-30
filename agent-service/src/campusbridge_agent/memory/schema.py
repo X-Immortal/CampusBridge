@@ -28,6 +28,8 @@ account_settings = Table(
     Column("user_id", BigInteger, primary_key=True, autoincrement=False),
     Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
     Column("memory_enabled", Boolean, nullable=False, server_default="true"),
+    Column("memory_revision", BigInteger, nullable=False, server_default="0"),
+    Column("memory_since", DateTime(timezone=True)),
 )
 threads = Table(
     "agent_threads",
@@ -50,11 +52,21 @@ threads = Table(
         server_default=ThreadStatus.ACTIVE,
     ),
     Column("last_message_preview", String(160)),
+    Column("memory_cursor", BigInteger, nullable=False, server_default="0"),
+    Column("memory_end", BigInteger, nullable=False, server_default="0"),
+    Column("memory_turns", BigInteger, nullable=False, server_default="0"),
+    Column("memory_last_at", DateTime(timezone=True)),
     Column("created_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
     Column("updated_at", DateTime(timezone=True), nullable=False, server_default=func.now()),
 )
 Index(
     "ix_agent_threads_owner_updated", threads.c.user_id, threads.c.updated_at, threads.c.thread_id
+)
+
+Index(
+    "ix_agent_threads_memory_pending",
+    threads.c.memory_last_at,
+    postgresql_where=threads.c.memory_last_at.is_not(None),
 )
 
 canvases = Table(

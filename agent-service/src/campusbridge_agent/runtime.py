@@ -8,7 +8,7 @@ from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
-from campusbridge_agent.schemas import AssistantSettings, JsonObject
+from campusbridge_agent.schemas import JsonObject
 
 if TYPE_CHECKING:
     from campusbridge_agent.harness.state import ApprovalDecision
@@ -21,11 +21,8 @@ class RunState:
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stopping: bool = False
-    input_context: JsonObject = field(default_factory=dict)
     write_started: bool = False
-    user_texts: list[str] = field(default_factory=list, repr=False)
     surface_ids: set[str] = field(default_factory=set)
-    memory: JsonObject | None = None
     questions: dict[str, JsonObject] = field(default_factory=dict)
     authentication_required: bool = False
 
@@ -33,10 +30,6 @@ class RunState:
         if self.inbox:
             recorded = {message.id for message in messages}
             self.inbox = [m for m in self.inbox if m.id not in recorded]
-
-    def add_text(self, text: str) -> None:
-        self.user_texts.append(text)
-        self.memory = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -49,7 +42,6 @@ class AgentRuntimeContext:
     trace_id: str
     thread_id: str | None = None
     run_id: str | None = None
-    settings: AssistantSettings = field(default_factory=AssistantSettings)
     run: SkipJsonSchema[InstanceOf[RunState]] = field(
         default_factory=RunState, compare=False, repr=False
     )

@@ -1,43 +1,49 @@
 import asyncio
 import logging
 import os
-from collections.abc import Iterator
-from contextlib import closing, contextmanager
-from copy import copy
 from datetime import datetime
-from typing import TYPE_CHECKING, Annotated
+from typing import TYPE_CHECKING, Annotated, TypedDict
 from uuid import UUID
 
 from langchain.tools import ToolRuntime, tool
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
-from langchain_core.tools import BaseTool
-from pydantic import Field, StringConstraints
+from langchain_core.tools import BaseTool, ToolException
+from pydantic import BaseModel, Field, StringConstraints
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentError, AgentErrorCode
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject, PageResult
+from campusbridge_agent.schemas import JsonObject
 
 if TYPE_CHECKING:
     from mem0 import AsyncMemory
 
 logger = logging.getLogger(__name__)
 
-INSTRUCTIONS = """以用户发言为资料，结合语境判断哪些信息对今后的校园协作有用。
-用用户的语言记录可跨会话复用的偏好、习惯和约束。记录过往经历时保留时间与情境。"""
+INSTRUCTIONS = """用用户的语言记录有助于今后校园协作的生活环境、技能、时间安排、偏好、习惯、长期需求和经历。
+结合发言人、时间和上下文，区分用户事实、临时条件和助手建议。经历保留时间和情境。
+以本批新增对话为依据，按用户最新表述理解更正和遗忘要求。已有记忆和近期对话只提供背景。"""
+
+type MemoryText = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1)]
 
 
-class MemoryPatch(ApiInput):
-    content: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
-
-
-class MemoryView(ApiModel):
+class MemoryView(BaseModel):
     memory_id: UUID = Field(validation_alias="id")
     content: str = Field(validation_alias="memory")
     created_at: datetime
-    updated_at: datetime
+    updated_at: datetime | None = None
+
+
+class Recall(TypedDict):
+    revision: int
+    since: str | None
+    items: list[JsonObject]
+
+
+def entry(row: JsonObject) -> JsonObject:
+    return MemoryView.model_validate(row).model_dump(mode="json")
 
 
 def connect_memory(
@@ -71,21 +77,10 @@ def connect_memory(
     return client
 
 
-@contextmanager
-def memory_write(client: "AsyncMemory") -> Iterator["AsyncMemory"]:
-    """Share providers and pgvector, but scope Mem0's raw message history to this call."""
-    from mem0.memory.storage import SQLiteManager
-
-    with closing(copy(client)) as writer:
-        writer.db = SQLiteManager(":memory:")
-        yield writer
-
-
 class MemoryService:
     def __init__(self, client: "AsyncMemory | None", accounts: AccountSettings) -> None:
         self.client = client
         self.accounts = accounts
-        self._tasks: set[asyncio.Task[None]] = set()
 
     @classmethod
     async def open(
@@ -101,102 +96,109 @@ class MemoryService:
         return cls(client, accounts)
 
     async def close(self) -> None:
-        if self._tasks:
-            await asyncio.gather(*self._tasks)
         if self.client:
             self.client.close()
             for store in (self.client.vector_store, self.client.entity_store):
                 await asyncio.to_thread(store.connection_pool.close)
 
-    async def recall(self, context: AgentRuntimeContext, query: str) -> JsonObject:
-        if not self.client or not context.settings.memory_enabled or not query.strip():
-            return {}
-        try:
-            if not (await self.accounts.get(context.user_id)).memory_enabled:
-                return {}
-            user_id = str(context.user_id)
-            result = await self.client.search(
-                query,
-                filters={"user_id": user_id},
-                top_k=5,
-            )
-            return {
-                "memories": [
-                    item["memory"] for item in result["results"] if item["user_id"] == user_id
-                ]
-            }
-        except Exception as exc:
-            logger.warning(
-                "Memory lookup failed trace_id=%s error_type=%s",
-                context.trace_id,
-                type(exc).__name__,
-            )
-            return {}
-
-    def search_tool(self) -> BaseTool:
-        @tool
-        async def search_memories(
-            query: str, runtime: ToolRuntime[AgentRuntimeContext]
-        ) -> JsonObject:
-            """按新线索查找本账号的长期偏好和经历。当前任务、资格和余额由业务工具查询。"""
-            return await self.recall(runtime.context, query)
-
-        return search_memories
-
-    def schedule(self, context: AgentRuntimeContext, content: str) -> None:
-        if not self.client or not context.settings.memory_enabled:
-            return
-        task = asyncio.create_task(self.extract(context.user_id, content))
-        self._tasks.add(task)
-        task.add_done_callback(self._tasks.discard)
-
-    async def extract(self, user_id: int, text: str) -> None:
-        if not self.client or not text.strip():
-            return
-        try:
-            if (await self.accounts.get(user_id)).memory_enabled:
-                with memory_write(self.client) as writer:
-                    await writer.add(text, user_id=str(user_id))
-        except Exception as exc:
-            logger.warning("Memory extraction failed error_type=%s", type(exc).__name__)
-
-    def _configured(self) -> "AsyncMemory":
+    def configured(self) -> "AsyncMemory":
         if not self.client:
             raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "长期记忆尚未配置")
         return self.client
 
-    async def list(
-        self, context: AgentRuntimeContext, page: int, size: int
-    ) -> PageResult[MemoryView]:
-        end = page * size
-        result = await self._configured().get_all(
-            filters={"user_id": str(context.user_id)}, top_k=end + 1
-        )
-        rows = result["results"]
-        return PageResult[MemoryView](
-            items=[MemoryView.model_validate(row) for row in rows[end - size : end]],
-            page=page,
-            size=size,
-            has_more=len(rows) > end,
-        )
+    async def _search(self, user_id: int, query: str) -> list[JsonObject]:
+        result = await self.configured().search(query, filters={"user_id": str(user_id)}, top_k=5)
+        return [entry(row) for row in result["results"] if row["user_id"] == str(user_id)]
 
-    async def _owned(self, context: AgentRuntimeContext, key: str) -> MemoryView:
-        row = await self._configured().get(key)
-        if not row or row["user_id"] != str(context.user_id):
-            raise AgentError(AgentErrorCode.RESOURCE_NOT_FOUND, "记忆不存在")
-        return MemoryView.model_validate(row)
+    async def _get(self, user_id: int, key: str) -> JsonObject | None:
+        row = await self.configured().get(key)
+        return entry(row) if row and row["user_id"] == str(user_id) else None
 
-    async def update(
-        self, context: AgentRuntimeContext, memory_id: UUID, content: str
-    ) -> MemoryView:
-        key = str(memory_id)
-        await self._owned(context, key)
-        with memory_write(self._configured()) as writer:
-            await writer.update(key, text=content)
-        return await self._owned(context, key)
+    async def recall(self, user_id: int, query: str, previous: Recall | None) -> Recall | None:
+        settings = await self.accounts.memory(user_id)
+        if not settings.enabled:
+            return None
+        since = settings.since.isoformat() if settings.since else None
+        if previous is not None and previous["since"] == since:
+            if previous["revision"] == settings.revision:
+                return previous
+            current = await asyncio.gather(
+                *(self._get(user_id, str(item["memory_id"])) for item in previous["items"])
+            )
+            items = [item for item in current if item]
+        else:
+            items = await self._search(user_id, query) if query.strip() else []
+        return Recall(revision=settings.revision, since=since, items=items)
 
-    async def delete(self, context: AgentRuntimeContext, memory_id: UUID) -> None:
-        key = str(memory_id)
-        await self._owned(context, key)
-        with memory_write(self._configured()) as writer:
-            await writer.delete(key)
+    async def clear(self, user_id: int) -> None:
+        client = self.configured()
+        async with self.accounts.memory_lock(user_id):
+            await client.delete_all(user_id=str(user_id))
+            # Mem0 can log individual deletion failures and still return success.
+            remaining = await client.get_all(filters={"user_id": str(user_id)}, top_k=1)
+            await self.accounts.memory_changed(user_id, clear=True)
+            if remaining["results"]:
+                raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "部分长期记忆未能清空，请重试")
+
+    async def _enabled(self, user_id: int) -> "AsyncMemory":
+        if not (await self.accounts.memory(user_id)).enabled:
+            raise ToolException("账号已关闭长期记忆")
+        return self.configured()
+
+    async def _owned(self, user_id: int, key: str) -> JsonObject:
+        item = await self._get(user_id, key)
+        if not item:
+            raise ToolException("未找到这条记忆")
+        return item
+
+    def tools(self) -> list[BaseTool]:
+        @tool
+        async def search_memories(
+            query: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
+        ) -> dict[str, list[JsonObject]]:
+            """查找本账号的长期记忆，返回记忆编号、内容和时间。"""
+            user_id = runtime.context.user_id
+            await self._enabled(user_id)
+            return {"memories": await self._search(user_id, query)}
+
+        @tool
+        async def add_memory(
+            content: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
+        ) -> JsonObject:
+            """直接保存一条整理好的长期记忆。"""
+            user_id = runtime.context.user_id
+            async with self.accounts.memory_lock(user_id):
+                client = await self._enabled(user_id)
+                saved = await client.add(content, user_id=str(user_id), infer=False)
+                return await self._owned(user_id, saved["results"][0]["id"])
+
+        @tool
+        async def update_memory(
+            memory_id: UUID, content: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
+        ) -> JsonObject:
+            """用新内容纠正指定记忆。"""
+            user_id, key = runtime.context.user_id, str(memory_id)
+            async with self.accounts.memory_lock(user_id):
+                client = await self._enabled(user_id)
+                await self._owned(user_id, key)
+                await client.update(key, text=content)
+                await self.accounts.memory_changed(user_id)
+                return await self._owned(user_id, key)
+
+        @tool
+        async def delete_memory(
+            memory_id: UUID, runtime: ToolRuntime[AgentRuntimeContext]
+        ) -> JsonObject:
+            """删除本账号的指定记忆。"""
+            user_id, key = runtime.context.user_id, str(memory_id)
+            async with self.accounts.memory_lock(user_id):
+                client = await self._enabled(user_id)
+                await self._owned(user_id, key)
+                await client.delete(key)
+                await self.accounts.memory_changed(user_id)
+                return {"deleted": key}
+
+        tools = [search_memories, add_memory, update_memory, delete_memory]
+        for action in tools:
+            action.handle_tool_error = True
+        return tools

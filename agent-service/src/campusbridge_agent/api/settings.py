@@ -18,7 +18,4 @@ async def get_settings(
 async def update_settings(
     request: Request, services: Services, context: Runtime, patch: AssistantSettings
 ) -> ApiResponse[AssistantSettings]:
-    settings = await services.accounts.update(context.user_id, patch)
-    if "memory_enabled" in patch.model_fields_set:
-        services.invalidate_memory(context.user_id)
-    return reply(request, settings)
+    return reply(request, await services.accounts.update(context.user_id, patch))

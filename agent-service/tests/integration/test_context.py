@@ -1,4 +1,5 @@
-from unittest.mock import AsyncMock
+import json
+import re
 
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -9,6 +10,7 @@ from scripted import (
     ScriptedModel,
     app_with_model,
     create_thread,
+    fill_history,
     http_client,
     run,
     thread_detail,
@@ -17,28 +19,52 @@ from scripted import (
 from support import PNG, auth_headers
 
 
-async def fill_history(app, thread):
-    config = {"configurable": {"thread_id": thread}}
-    early = [
-        message
-        for i in range(35)
-        for message in (
-            HumanMessage(content=f"history-{i} " + "a" * 3700),
-            AIMessage(content=f"reply-{i}"),
+async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("list_my_task_drafts", {}, "drafts"))
+    await run(client, thread, "帮我看看", headers=auth_headers(verified=False))
+    await run(client, thread, "继续看看", headers=auth_headers(verified=True))
+    await run(client, thread, forwardedProps={"continue": True})
+    await run(client, thread, "下一步")
+    assert len(model.calls) == 5
+    for before, after in zip(model.calls, model.calls[1:], strict=False):
+        assert [(m.type, m.content) for m in before[:-1]] == [
+            (m.type, m.content) for m in after[: len(before) - 1]
+        ]
+    for call in model.calls:
+        assert re.fullmatch(
+            r"当前时间 \d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+08:00（Asia/Shanghai）", call[-1].text
         )
+        assert all(not m.text.startswith("当前时间 ") for m in call[:-1])
+        assert "Bearer " not in str(call)
+    assert isinstance(model.calls[1][-2], ToolMessage)
+    headers = [
+        json.loads(m.text.split("\n", 1)[0])
+        for m in model.calls[-1]
+        if m.response_metadata.get("verified") is not None
     ]
-    early[0].response_metadata.update(
-        createdAt="2026-04-27T10:00:00+08:00",
-        references=[{"type": "draft", "draftId": 42, "draftVersion": 3}],
+    assert [h["verified"] for h in headers] == [False, True, True, True]
+    assert all(h["createdAt"] for h in headers)
+    assert (
+        len(
+            [
+                i
+                for i in (await thread_detail(client, thread))["timeline"]
+                if i.get("role") == "user"
+            ]
+        )
+        == 3
     )
-    await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
-    return early
+    state = await client._transport.app.state.services.graph.aget_state(
+        {"configurable": {"thread_id": thread}}
+    )
+    assert all(not m.text.startswith("当前时间 ") for m in state.values["messages"])
 
 
-async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
+async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     client, model, _ = agent
     services = client._transport.app.state.services
-    services.memories.recall = AsyncMock(return_value={"memories": ["图书馆"]})
     thread = await create_thread(client)
     config = {"configurable": {"thread_id": thread}}
     early = await fill_history(client._transport.app, thread)
@@ -63,12 +89,10 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     }
     for call in turns:
         assert all("history-0 " not in m.text for m in call)
-        assert any("图书馆" in m.text for m in call)
         assert any("东校区取件草稿" in m.text for m in call)
 
     saved = (await services.graph.aget_state(config)).values["messages"]
     assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
-    assert services.memories.recall.await_count == 1
     cold = (
         await client.get(
             f"{PREFIX}/threads/{thread}",
@@ -81,7 +105,6 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     model.calls.clear()
     _, following = await run(client, thread, "再查一次")
     assert following[-1]["outcome"]["type"] == "success"
-    assert services.memories.recall.await_count == 2
     assert any("东校区取件草稿" in m.text for m in model.calls[-1])
     assert all("history-0 " not in m.text for call in model.calls for m in call)
 

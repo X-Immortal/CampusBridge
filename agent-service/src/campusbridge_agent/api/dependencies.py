@@ -13,6 +13,7 @@ from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.memory.database import Database
+from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.memory.threads import Threads, ThreadView
@@ -38,15 +39,11 @@ class AppServices:
     business: BusinessApi
     business_tools: frozenset[str]
     memories: MemoryService
+    extraction: MemoryExtraction
     tracing: Tracing
     graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]
     runs: dict[str, ActiveRun] = field(default_factory=dict)
     active_threads: set[tuple[int, str]] = field(default_factory=set)
-
-    def invalidate_memory(self, user_id: int) -> None:
-        for active in self.runs.values():
-            if active.context.user_id == user_id:
-                active.context.run.memory = None
 
 
 def app_services(request: Request) -> AppServices:

@@ -9,7 +9,7 @@ import httpx2
 from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import PrivateAttr
 from support import auth_headers
@@ -240,6 +240,24 @@ def app_with_model(settings, model, stub):
 
 def http_client(app):
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent")
+
+
+async def fill_history(app, thread):
+    config = {"configurable": {"thread_id": thread}}
+    early = [
+        message
+        for i in range(35)
+        for message in (
+            HumanMessage(content=f"history-{i} " + "a" * 3700),
+            AIMessage(content=f"reply-{i}"),
+        )
+    ]
+    early[0].response_metadata.update(
+        createdAt="2026-04-27T10:00:00+08:00",
+        references=[{"type": "draft", "draftId": 42, "draftVersion": 3}],
+    )
+    await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+    return early
 
 
 async def create_thread(client, headers=None, **body):

@@ -150,7 +150,7 @@ async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
         ]
         _, done = await run(client, thread, forwardedProps=reply(second, "暂时待定"))
         assert done[-1]["outcome"]["type"] == "success"
-        assert second["questionId"] in model.calls[-1][-1].text
+        assert second["questionId"] in model.calls[-1][-2].text
         assert (await run(client, thread, forwardedProps=reply(second, "重复")))[
             0
         ].status_code == 409

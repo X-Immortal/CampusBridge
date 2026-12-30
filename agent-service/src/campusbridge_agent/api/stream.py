@@ -38,7 +38,6 @@ async def produce_events(
         context,
         config={"callbacks": callbacks},
     )
-    texts = context.run.user_texts
     message_id = None
     tokens: list[str] = []
     failure = None
@@ -55,8 +54,6 @@ async def produce_events(
                     async with context.run.input_lock:
                         context.run.accepting = False
                     terminal = encoder.encode(event)
-                    if texts and isinstance(event, RunFinishedEvent):
-                        services.memories.schedule(context, "\n".join(texts))
                     continue
                 if isinstance(event, TextMessageContentEvent):
                     if event.message_id != message_id:
@@ -91,13 +88,24 @@ async def produce_events(
                     else None
                 )
                 agent.final_state = await close_incomplete_turn(
-                    services.graph, input.thread_id, partial, failure=failure
+                    services.graph,
+                    input.thread_id,
+                    partial,
+                    failure=failure,
+                    pending=context.run.inbox,
                 )
         if agent.final_state is not None:
-            context.run.acknowledge(agent.final_state.values.get("messages", []))
-            preview = texts[-1][:160] if texts else None
+            messages = agent.final_state.values.get("messages", [])
+            context.run.acknowledge(messages)
             try:
-                await services.threads.touch(context, preview)
+                turns = await services.threads.touch(
+                    context,
+                    messages,
+                    len(run.snapshot.values.get("messages", [])),
+                    track_memory=services.memories.client is not None,
+                )
+                if turns >= services.extraction.turns:
+                    services.extraction.wakeup.set()
             except SQLAlchemyError as exc:
                 logger.warning(
                     "Thread index update failed trace_id=%s error_type=%s",

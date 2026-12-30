@@ -190,19 +190,33 @@ def read_answer(card: QuestionCard, value: object) -> Answer:
     return answer
 
 
-def user_input(
-    message: UserMessage | None,
-    props: ForwardedProps | None,
-    run: RunState,
-) -> HumanMessage:
-    action = props.user_action if props else None
-    metadata: dict[str, JsonValue | Answer] = {}
+def input_metadata(context: AgentRuntimeContext, props: ForwardedProps | None) -> JsonObject:
+    metadata: JsonObject = {
+        "createdAt": datetime.now(UTC).isoformat(),
+        "verified": context.verified,
+    }
     if props:
         metadata.update(props.input_context())
         if props.references:
             metadata["references"] = [
                 ref.model_dump(by_alias=True, exclude_none=True) for ref in props.references
             ]
+    return metadata
+
+
+def user_input(
+    message: UserMessage | None,
+    props: ForwardedProps | None,
+    context: AgentRuntimeContext,
+    *,
+    steer: bool = False,
+) -> HumanMessage:
+    action = props.user_action if props else None
+    run = context.run
+    metadata: dict[str, JsonValue | Answer] = {**input_metadata(context, props)}
+    if steer:
+        metadata["steer"] = True
+    message_id = f"user_{uuid4().hex}"
     if isinstance(action, QuestionAnswer):
         original = run.questions.get(action.question_id)
         if original is None:
@@ -226,22 +240,15 @@ def user_input(
         assert message
         if isinstance(message.content, list):
             return HumanMessage(
-                id=f"user_{uuid4().hex}",
-                content_blocks=read_blocks(message),
-                response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
+                id=message_id, content_blocks=read_blocks(message), response_metadata=metadata
             )
         text = read_text(message.content)
-    return HumanMessage(
-        id=f"user_{uuid4().hex}",
-        content=text,
-        response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
-    )
+    return HumanMessage(id=message_id, content=text, response_metadata=metadata)
 
 
 def prepare_questions(
     pending: dict[str, Interrupt],
     entries: list[ResumeEntry],
-    run: RunState,
 ) -> list[ResumeEntry]:
     ids = {item.interrupt_id for item in entries}
     if len(ids) != len(entries) or any(
@@ -256,9 +263,6 @@ def prepare_questions(
         replies.append(
             ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
         )
-    text = "\n".join(item.payload for item in replies if isinstance(item.payload, str))
-    if text:
-        run.add_text(text)
     return replies
 
 
@@ -311,26 +315,31 @@ def prepare_input(
             if item.value["type"] == InterruptReason.TOOL_APPROVAL
         }
         if raw.value["type"] == InterruptReason.ASK_USER:
-            resume = prepare_questions(pending, resume, run)
+            resume = prepare_questions(pending, resume)
         elif len(resume) == 1:
             resume = [prepare_approval(resume[0], run, raw.value["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
-    elif props and props.continuing:
+    if resume or (props and props.continuing):
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
+        control = "resume" if resume else "continue"
+        run.inbox.append(
+            HumanMessage(
+                id=f"{control}_{uuid4().hex}",
+                content="用户已答复本次交互。"
+                if resume
+                else "用户点击了继续。结合已有结果和本次输入判断下一步。",
+                response_metadata={**input_metadata(context, props), "control": control},
+            )
+        )
     else:
-        message = user_input(body.user_message, props, run)
+        message = user_input(body.user_message, props, context)
         run.inbox.append(message)
         assert message.id
         latest = UserMessage(
             id=message.id, content=body.user_message.content if body.user_message else message.text
         )
-
-    if props and (resume or props.continuing):
-        run.input_context = props.input_context()
-        if props.continuing:
-            run.input_context["userIntent"] = "用户点击了继续。结合已有结果和本次输入判断下一步。"
 
     return PreparedRun(
         input=RunAgentInput(

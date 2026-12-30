@@ -1,6 +1,5 @@
 import asyncio
 import json
-from unittest.mock import AsyncMock, Mock
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -46,9 +45,6 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
     model.enqueue(AIMessage(content="已查到"), AIMessage(content="只看今晚"))
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
-        memory = app.state.services.memories
-        memory.recall = AsyncMock(side_effect=[{}, {"memories": ["晚间偏好"]}])
-        memory.schedule = Mock()
         thread = await create_thread(client)
         running = asyncio.create_task(run(client, thread, "找任务", runId="current"))
         await entered.wait()
@@ -71,11 +67,9 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             release.set()
         _, events = await running
         assert events[-1]["outcome"]["type"] == "success", events
-        assert memory.recall.await_count == 2
-        assert memory.recall.await_args.args[1] == "找任务\n只看今晚的\n只看仙林"
-        assert "晚间偏好" in str(model.calls[-1])
-        memory.schedule.assert_called_once()
-        assert memory.schedule.call_args.args[1] == "找任务\n只看今晚的\n只看仙林"
+        assert [m.content for m in model.calls[0][:-1]] == [
+            m.content for m in model.calls[-1][: len(model.calls[0]) - 1]
+        ]
         assert (
             sum(e["type"] == "RUN_STARTED" for e in events)
             == sum(e["type"] == "RUN_FINISHED" for e in events)
@@ -141,7 +135,7 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
         assert len(stub.calls) == 1
         inputs = model.calls[-1]
         assert any(isinstance(m, ToolMessage) and "69" in m.text for m in inputs)
-        assert "鼓楼" in inputs[-1].text
+        assert "鼓楼" in inputs[-2].text and inputs[-1].text.startswith("当前时间 ")
         detail = await thread_detail(client, thread)
         assert (
             next(i["status"] for i in detail["timeline"] if i["kind"] == "question") == "answered"
@@ -390,7 +384,7 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         messages = [
             m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
-            if isinstance(m, HumanMessage) and not m.text.startswith("当轮业务上下文")
+            if isinstance(m, HumanMessage) and m.response_metadata.get("createdAt")
         ]
         assert messages == ["查找任务", "只看今晚", "改成明天上午"]
         detail = await thread_detail(client, thread)

@@ -1,3 +1,4 @@
+import asyncio
 from collections.abc import AsyncIterator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Literal
@@ -20,6 +21,7 @@ from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
 from campusbridge_agent.memory.database import open_database
+from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.memory.threads import Threads
@@ -103,6 +105,11 @@ def create_app(
                 accounts=accounts,
                 memories=memories,
             )
+            extraction = MemoryExtraction(resolved, memories, graph)
+            if memories.client:
+                tasks = await resources.enter_async_context(asyncio.TaskGroup())
+                tasks.create_task(extraction.run())
+                resources.callback(extraction.stop)
             app.state.services = AppServices(
                 settings=resolved,
                 models=registry,
@@ -113,6 +120,7 @@ def create_app(
                 business=business,
                 business_tools=frozenset(tools.tools),
                 memories=memories,
+                extraction=extraction,
                 tracing=tracing,
                 graph=graph,
             )

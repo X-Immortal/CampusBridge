@@ -82,7 +82,8 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
                     call_id, {"code": "REJECTED", "message": "用户拒绝了本次操作"}, status="error"
                 )
             result.response_metadata.update(
-                approval=approval.model_dump(by_alias=True), decision=decision
+                approval=approval.model_dump(mode="json", by_alias=True),
+                decision=decision.value,
             )
         result.name = name
         result.response_metadata["createdAt"] = datetime.now(UTC).isoformat()

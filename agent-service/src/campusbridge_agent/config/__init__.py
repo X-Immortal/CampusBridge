@@ -38,6 +38,8 @@ class Settings(BaseSettings):
     memory_extraction: ChatModelSettings | None = None
     embedding: EmbeddingSettings | None = None
     embedding_dims: int = Field(default=1536, gt=0)
+    memory_extraction_turns: int = Field(default=5, gt=0)
+    memory_idle_seconds: int = Field(default=1800, gt=0)
     langfuse_public_key: str | None = None
     langfuse_secret_key: SecretStr | None = None
     langfuse_base_url: AnyHttpUrl | None = None

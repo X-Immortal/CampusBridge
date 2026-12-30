@@ -45,9 +45,7 @@ async def run_stream(
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请求中的会话编号与路径不一致")
     if services.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
-    context = replace(
-        context, run_id=body.run_id, settings=await services.accounts.get(context.user_id)
-    )
+    context = replace(context, run_id=body.run_id)
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     recorded = {message.id for message in snapshot.values.get("messages", [])}
     context.run.inbox = [message for message in thread.pending_inputs if message.id not in recorded]
@@ -79,7 +77,9 @@ async def steer_run(
         if active.task.done() or not run.accepting or run.stopping:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "运行已结束，请在会话中发送新消息")
         context.run.questions = run.questions.copy()
-        message = user_input(body.messages[0] if body.messages else None, props, context.run)
+        message = user_input(
+            body.messages[0] if body.messages else None, props, context, steer=True
+        )
         assert message.id
         await services.threads.append_input(context, message)
         if question_id := message.response_metadata.get("questionId"):

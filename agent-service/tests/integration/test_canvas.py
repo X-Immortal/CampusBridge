@@ -72,9 +72,9 @@ def frames(events):
     return [e["content"] for e in events if e.get("activityType") == "a2ui-surface"]
 
 
-def dynamic(model, call=-1):
-    context = next(m.text for m in model.calls[call] if m.text.startswith("当轮业务上下文"))
-    return json.loads(context.split("\n", 1)[1])["canvases"]["draft"]
+def control_canvas(model):
+    source = next(m for m in reversed(model.calls[-1]) if m.response_metadata.get("control"))
+    return json.loads(source.text.split("\n", 1)[0])["canvases"]["draft"]
 
 
 def message_canvas(model, text, surface="draft"):
@@ -190,7 +190,7 @@ async def test_action_and_continue_carry_context_without_writing_canvas(agent):
     assert message_canvas(model, "界面操作数据") == {"revision": 1, "data": {"fields": INITIAL}}
     _, events = await run(client, thread, forwardedProps=sync(CLIENT, 2, **{"continue": True}))
     assert not frames(events)
-    assert dynamic(model) == {"revision": 2, "data": {"fields": CLIENT}}
+    assert control_canvas(model) == {"revision": 2, "data": {"fields": CLIENT}}
     state = await thread_detail(client, thread)
     assert state["canvases"] == [saved]
     assert [m["payload"] for m in state["timeline"] if m["kind"] == "form_reply"] == [action]
@@ -431,7 +431,7 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
         assert done[-1]["outcome"]["type"] == "success" and not frames(done)
         assert message_canvas(model, "按我改的地点")["data"]["fields"] == CLIENT
         if saved["open"]:
-            assert dynamic(model)["data"]["fields"] == south
+            assert control_canvas(model)["data"]["fields"] == south
         detail = await thread_detail(client, thread)
         assert [i.get("content") for i in detail["timeline"]].count("按我改的地点") == 1
         assert detail["canvases"] == [saved]

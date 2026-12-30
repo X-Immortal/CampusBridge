@@ -155,6 +155,10 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
     assert first["stream"] and second["stream"]
     assert first["tools"] == second["tools"]
     messages = second["messages"]
+    assert "当前时间" in str(messages[-1]["content"]) and "Asia/Shanghai" in str(
+        messages[-1]["content"]
+    )
+    assert "verified" in str(first["messages"])
     if provider == "anthropic":
         assert first["system"] == second["system"]
         assert first["system"][-1]["cache_control"]["type"] == "ephemeral"
