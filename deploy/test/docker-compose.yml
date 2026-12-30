@@ -136,6 +136,16 @@ services:
       LANGFUSE_PUBLIC_KEY: ${LANGFUSE_PUBLIC_KEY:-}
       LANGFUSE_SECRET_KEY: ${LANGFUSE_SECRET_KEY:-}
       LANGFUSE_BASE_URL: ${LANGFUSE_BASE_URL:-}
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/agent/v1/health', timeout=3).close()"
+      interval: 3s
+      timeout: 5s
+      retries: 20
+      start_period: 15s
     depends_on:
       agent-postgres:
         condition: service_healthy

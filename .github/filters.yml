@@ -18,9 +18,18 @@ frontend:
 agent_service:
   - 'agent-service/**'
   - 'docs/openapi.yaml'
+  - 'core-service/src/main/**'
+  - 'core-service/pom.xml'
+  - 'core-service/Dockerfile'
+  - 'core-service/.dockerignore'
+  - 'deploy/test/docker-compose.yml'
+  - 'deploy/test/.env.example'
+  - 'deploy/mysql/my.cnf'
+  - 'deploy/mysql/reseed_demo_data.sql'
+  - 'deploy/demo-files/**'
+  - '.github/workflows/agent-service.yml'
   - '.github/workflows/ci.yml'
   - '.github/filters.yml'
-  - '!**/*.md'
 
 config:
   - '.github/**'
