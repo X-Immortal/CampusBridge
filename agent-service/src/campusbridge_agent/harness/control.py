@@ -43,8 +43,9 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
             for entry in metadata.pop("canvasEdits", []):
                 edit = CanvasEdit.model_validate(entry)
                 edits[edit.surface_id] = edit
-            if "userAction" not in metadata and "questionId" not in metadata:
-                run.add_text(message.text)
+            content = metadata.get("userAction", metadata.get("answer", message.text))
+            if isinstance(content, str):
+                run.add_text(content)
         if edits:
             canvases: dict[str, Canvas] = {}
             for key, edit in edits.items():
