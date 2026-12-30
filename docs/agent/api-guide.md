@@ -117,6 +117,8 @@
 | `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
 
+`RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。
+
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
 ## 4. 提问与审批

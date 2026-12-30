@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.8 · **更新日期：** 2026-12-31
+**版本：** 1.9 · **更新日期：** 2026-12-31
 
 会话保存一次协作的完整过程。长期记忆让同一账号在不同会话中复用偏好和经历。模型输入以会话历史为基础，按上下文预算保留近期原文和较早内容的摘要。运行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -65,14 +65,18 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 | --- | --- |
 | 触发阈值 | 默认按输入上限的 85% 触发。估算时计入系统提示、工具定义及有效对话。框架还会为输出预留空间，实际触发可能提前 |
 | 近期原文 | 以输入上限的 10% 为保留预算。框架按完整消息划分，切分点遇到工具结果时连同对应调用一起保留 |
-| 摘要输入 | `trim_tokens_to_summarize=None`，将已有摘要和本次移出的完整消息段交给主模型，包含工具调用与结果 |
-| 摘要请求 | `reuse_agent_prompt=False`，主模型独立生成摘要，近期原文、会话召回和当前时间在后续推理时单独提供 |
+| 提示复用 | `reuse_agent_prompt=True`，采用 Deep Agents [原生摘要调用](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L800-L812)（`summarizer=None`），沿用主模型的系统提示、工具定义和有效消息 |
+| 独立摘要输入 | `trim_tokens_to_summarize=None`，独立请求保留已有摘要和本次移出的消息段，包含工具调用与结果 |
 
 ### 2.2 摘要生成与历史恢复
 
-摘要保留用户目标、约束、最新更正、相关记录的编号与版本、已执行的动作及结果和未完成的请求。摘要只用于后续推理。框架的摘要调用最终失败时，通过 `RUN_ERROR` 结束本轮。
+Deep Agents [复用当前模型请求](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L945-L959)，在有效消息末尾追加摘要指令，使摘要请求与先前推理共享尽可能长的提示前缀。主模型能看到已有摘要、较早消息和近期原文。框架按保留预算决定摘要覆盖位置，近期消息在压缩后仍以原文接续。
 
-中间件将摘要及其覆盖位置写入会话状态，后续从该位置接续原始消息。再次压缩时，主模型合并上次摘要与新移出的消息。Deep Agents 的原文归档按账号和会话隔离，沿用会话的访问和删除规则。用户回看历史时，仍从 LangGraph Checkpointer 读取原始图文消息、工具执行记录、提问与答复及内嵌界面。
+摘要保留用户目标、约束、最新更正、相关记录的编号与版本、已执行的动作及结果和未完成的请求。内容只用于后续推理，调用用量按[内部模型调用规则](../architecture.md#内部模型调用与用量统计)汇总。
+
+当请求超出可用预算、要求特定工具或结构化输出，或复用调用失败、未返回有效文本时，框架可改用主模型发起独立摘要请求。摘要生成最终失败时，通过 `RUN_ERROR` 结束本轮。
+
+中间件将摘要及其覆盖位置写入会话状态，再次压缩时沿用上次摘要。Deep Agents 的原文归档按账号和会话隔离，沿用会话的访问和删除规则。用户回看历史时，仍从 LangGraph Checkpointer 读取原始图文消息、工具执行记录、提问与答复及内嵌界面。
 
 例如用户先比较多条跑腿任务，后来只问“第二条现在还招人吗”。列表引用帮助定位当时排在第二位的任务，工具查询 1.0 获取当前招募状态，原列表仍可在会话中回看。
 
@@ -80,9 +84,9 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 
 LangChain 的[近似计数器](https://reference.langchain.com/python/langchain-core/messages/utils/count_tokens_approximately)默认每张图片计 85 Token。该值用于估算。结合实际模型、图片尺寸和供应商报告的输入用量校准 `tokens_per_image`，按图文合计预算触发同一次滚动摘要。
 
-近期消息保留图片块。对于移出窗口的消息，Deep Agents 的[媒体归档](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L1412-L1446)将内嵌图片写入会话归档，在待摘要消息中留下路径。主模型需要看到图片本身才能提炼其中的内容。
+复用提示时，视觉主模型直接读取当前有效消息中的用户图片和工具图片，提炼与任务有关的细节。近期消息保留原有图片块。Deep Agents 同时将移出窗口的图片写入[会话媒体归档](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L1412-L1446)。
 
-通过中间件的 [`summarizer`](https://reference.langchain.com/python/deepagents/middleware/summarization/create_summarization_middleware) 扩展点组装图文摘要请求。读取本批消息中由框架生成的会话媒体引用，通过同一归档后端还原图片块，连同已有摘要、相关文字和工具结果一起交给视觉主模型。消息切分、归档、摘要覆盖位置和后续上下文重建沿用中间件。摘要结果作为内部文本保存。
+独立摘要请求收到的是归档路径，主模型只能依据已有文字和工具说明整理图片相关信息。需要核对具体画面时，用户可回看原消息，模型可通过业务工具重新读取有权访问的图片。
 
 例如核对交付照片时，摘要可以记录“凭证 52 的照片中，纸袋放在北门值班室窗台”，便于后续讨论。需要辨认更细的标识时，模型可按凭证和图片编号再次读取。
 
@@ -147,7 +151,9 @@ LangChain 的[近似计数器](https://reference.langchain.com/python/langchain-
 | 工具循环、Steer 和 Continue | 对照检索次数与实际输入，验证空结果复用、输入时间和附件顺序，以及每次新增的工具调用和结果是否配对 |
 | 连续两次压缩 | 核对阈值前后的请求、近期消息组和摘要覆盖位置。第二次摘要请求包含上次摘要与新移出的内容。两次压缩之间持续复用同一摘要，工具结果正文保持完整 |
 | 压缩后的协作与恢复 | 检查模型能否定位原列表、理解更正、辨认已完成的写入。冷启动后核对原始历史、摘要和后续消息能否完整恢复 |
-| 摘要流式事件与失败 | 检查客户端文字流只包含面向用户的回复。摘要生成失败时核对 `RUN_ERROR`，确认原始历史和已完成的操作仍可查看 |
+| 内部调用与正常输出交错 | 用带 `TAG_NOSTREAM` 的摘要和其他内部调用验证事件隔离。检查内部正文、推理和工具片段均未进入客户端事件流，正常的工具调用、回执和助手回复仍完整有序 |
+| 内部调用用量 | 分别验证流式片段上报、仅模型结束时上报及两处同时上报。对照各次调用与终态用量，核对内部调用计入一次，缺失用量按未报告处理 |
+| 摘要复用与失败 | 检查复用请求的系统提示、工具定义与有效历史，核对摘要状态和原始历史。覆盖改发独立请求及摘要最终失败后返回 `RUN_ERROR` 的情形 |
 
 ### 4.2 多模态与增量持久化
 
@@ -156,14 +162,14 @@ LangChain 的[近似计数器](https://reference.langchain.com/python/langchain-
 | 首次发送、Steer 与历史翻页 | 验证纯图片、多图与文字混排，核对图片字节、媒体类型、内容顺序和所附引用。对照 AG-UI 实时工具回执与历史记录中的图片块 |
 | 业务图片读取 | 核对授权成功、无权访问及图片不可用时的响应。普通查询只带引用，模型选中的图片进入对应工具结果。核对模型供应商实际收到的图文内容 |
 | 消息更新与恢复 | 对照普通通道和增量通道的写入量、快照体积和恢复耗时。覆盖同编号更新、快照前后冷启动、中断恢复与已有会话读取，核对消息顺序、编号和工具配对 |
-| 图片跨越压缩边界 | 分别在较早消息和近期消息放入可区分的图片。检查摘要请求能否看到早期图片，视觉摘要能否保留关键细节，近期图片能否继续参与推理，完整历史能否恢复 |
+| 图片跨越压缩边界 | 分别在较早消息和近期消息放入可区分的图片。检查复用请求能否读取早期图片并提炼关键细节，独立请求能否区分图片引用与已知事实。核对近期图片与完整历史的恢复结果 |
 | 存储与输入用量 | 分别统计消息写入、周期快照和框架媒体归档的体积。比较不同尺寸和数量图片的估算与实际输入 Token |
 
 ### 4.3 提示缓存
 
 使用相同模型和同一组长对话，比较首次请求、连续推理、工具循环和压缩前后的实际请求。逐次对比供应商收到的工具定义、系统提示和消息前缀，定位最早发生变化的位置。将摘要更新和记忆变更引起的前缀变化与日常追加分开统计。
 
-通过真实模型调用记录缓存读取、缓存写入和总输入 Token，以及首个 Token 延迟和总耗时。按供应商原始用量口径计算，未报告的指标标为不可用。
+在相同模型和对话样本上，比较复用提示与独立请求两种方式生成的摘要，核对近期更正和已完成的操作。通过真实模型调用分别记录摘要请求和整轮推理的缓存读取、缓存写入、总输入 Token、首个 Token 延迟和总耗时。按供应商原始用量口径计算，未报告的指标标为不可用。
 
 - [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) 沿用自动缓存。Responses API 的 `input_tokens` 已含 `input_tokens_details.cached_tokens`。
 - [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) 使用 `AnthropicPromptCachingMiddleware` 标记缓存位置。原始用量中的 `input_tokens`、`cache_read_input_tokens` 和 `cache_creation_input_tokens` 相加得到总输入量。
