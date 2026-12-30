@@ -1,5 +1,5 @@
 import logging
-from collections.abc import AsyncGenerator, AsyncIterator
+from collections.abc import AsyncGenerator, AsyncIterator, Generator
 from typing import Any
 
 from ag_ui.core import (
@@ -26,6 +26,7 @@ from langchain.agents import AgentState
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
+from langgraph.constants import TAG_NOSTREAM
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
@@ -35,6 +36,7 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts
 from campusbridge_agent.ui.preview import InlinePreview
+from campusbridge_agent.ui.receipts import tool_receipt
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -78,6 +80,21 @@ class CampusUiAgent(LangGraphAgent):
     async def _handle_single_event(
         self, event: Any, state: Any
     ) -> AsyncGenerator[ProcessedEvents, None]:
+        # ag-ui-langgraph recognizes the legacy internal-call marker only.
+        if TAG_NOSTREAM in (event.get("tags") or ()) and event["event"].startswith(
+            "on_chat_model_"
+        ):
+            kind = event["event"]
+            if kind in ("on_chat_model_stream", "on_chat_model_end"):
+                streamed = kind == "on_chat_model_stream"
+                data = event["data"].get("chunk" if streamed else "output")
+                usage = (
+                    data.get("usage_metadata")
+                    if isinstance(data, dict)
+                    else getattr(data, "usage_metadata", None)
+                )
+                self._record_usage(event, usage, streamed=streamed)
+            return
         # Some providers send the first arguments with the tool name. The adapter
         # currently turns that chunk into START alone, losing the opening JSON.
         initial = None
@@ -99,6 +116,13 @@ class CampusUiAgent(LangGraphAgent):
                 initial = None
         if initial:
             yield initial
+
+    def _tool_result_events(
+        self, tool_msg: ToolMessage, event: Any
+    ) -> Generator[ProcessedEvents, None, None]:
+        # Project before AG-UI serializes multimodal blocks. Keep the graph message intact.
+        receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
+        yield from super()._tool_result_events(receipt, event)
 
     async def get_state_and_messages_snapshots(
         self, config: RunnableConfig
@@ -178,7 +202,7 @@ class CampusUiAgent(LangGraphAgent):
                             yield ToolCallResultEvent(
                                 tool_call_id=message.tool_call_id,
                                 message_id=message.id or message.tool_call_id,
-                                content=message.text,
+                                content=tool_receipt(message),
                                 role="tool",
                             )
                     if self.context.run.authentication_required:

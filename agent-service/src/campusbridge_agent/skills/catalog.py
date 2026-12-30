@@ -4,6 +4,8 @@ from deepagents.backends import CompositeBackend, FilesystemBackend, StateBacken
 from deepagents.middleware.filesystem import FilesystemMiddleware
 from deepagents.middleware.skills import SkillsMiddleware
 
+FILE_TOOLS = ("ls", "glob", "grep", "read_file")
+
 EXPECTED_SKILLS = frozenset(
     {
         "a2ui",
@@ -33,7 +35,8 @@ def skill_index(backend: CompositeBackend) -> SkillsMiddleware:
         backend=backend,
         sources=["/skills/"],
         system_prompt=(
-            "可按需通过 read_file 阅读技能说明及其中引用的文件，引用路径相对于技能目录。"
+            "通过 ls、glob、grep 和 read_file 查阅 /skills/ 下的技能及参考资料，"
+            "或回查 /conversation_history/ 下本会话已归档的原文和图片。"
             "\n{skills_locations}\n{skills_load_warnings}\n{skills_list}"
         ),
     )
@@ -42,7 +45,7 @@ def skill_index(backend: CompositeBackend) -> SkillsMiddleware:
 def read_only_files(backend: CompositeBackend) -> FilesystemMiddleware:
     return FilesystemMiddleware(
         backend=backend,
-        tools=["read_file"],
+        tools=list(FILE_TOOLS),
         system_prompt="",
         tool_token_limit_before_evict=None,
         human_message_token_limit_before_evict=None,

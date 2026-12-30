@@ -20,6 +20,7 @@ def chat_model(
         timeout=timeout,
         temperature=temperature,
         max_retries=0,
+        profile={"max_input_tokens": config.max_input_tokens} if config.max_input_tokens else None,
         base_url=str(config.base_url) if config.base_url else None,
     )
 

@@ -167,6 +167,9 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
         names = {tool["function"]["name"] for tool in first["tools"]}
     assert {
         TOOL,
+        "ls",
+        "glob",
+        "grep",
         "read_file",
         "show_ui",
         "ask_user",

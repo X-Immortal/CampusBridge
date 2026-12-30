@@ -13,9 +13,11 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject
+from campusbridge_agent.skills.catalog import FILE_TOOLS
 from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
+from campusbridge_agent.ui.receipts import tool_receipt
 
 
 class TimelineItem(ApiModel):
@@ -152,6 +154,7 @@ def thread_detail(
     business_tools: frozenset[str],
     canvases: list[Canvas],
 ) -> ThreadDetail:
+    visible_tools = business_tools.union(FILE_TOOLS)
     values = snapshot.values
     items: list[HistoryItem] = []
     cards: dict[str, QuestionCard] = {}
@@ -165,7 +168,7 @@ def thread_detail(
             created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
         if isinstance(message, AIMessage):
             for call in message.tool_calls:
-                if call["name"] in business_tools and call["id"]:
+                if call["name"] in visible_tools and call["id"]:
                     items.append(
                         ToolCallItem(
                             item_id=f"call:{message.id}:{call['id']}",
@@ -176,7 +179,7 @@ def thread_detail(
                             arguments=call["args"],
                         )
                     )
-        if isinstance(message, ToolMessage) and message.name in business_tools:
+        if isinstance(message, ToolMessage) and message.name in visible_tools:
             items.append(
                 ToolResultItem(
                     item_id=f"result:{message.id}",
@@ -184,7 +187,7 @@ def thread_detail(
                     created_at=created_at,
                     tool_call_id=message.tool_call_id,
                     status=message.status,
-                    content=message.text,
+                    content=tool_receipt(message),
                 )
             )
         if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):

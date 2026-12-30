@@ -10,6 +10,7 @@ class ChatModelSettings(BaseModel):
     name: str
     base_url: AnyHttpUrl | None = None
     api_key: SecretStr
+    max_input_tokens: int | None = Field(default=None, gt=0)
 
 
 class EmbeddingSettings(BaseModel):

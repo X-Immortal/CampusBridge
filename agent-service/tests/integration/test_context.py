@@ -1,7 +1,19 @@
 from unittest.mock import AsyncMock
 
+from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
-from scripted import PREFIX, create_thread, run, tool_call
+from langgraph.channels.delta import DeltaChannel
+from scripted import (
+    PREFIX,
+    BusinessStub,
+    ScriptedModel,
+    app_with_model,
+    create_thread,
+    http_client,
+    run,
+    thread_detail,
+    tool_call,
+)
 from support import auth_headers
 
 
@@ -41,7 +53,10 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     assert "history-0 " not in str(events)
     summary_input = next(m.text for call in model.calls for m in call if "history-0 " in m.text)
     assert "2026-04-27T10:00:00+08:00" in summary_input and "draftVersion" in summary_input
-    turns = [call for call in model.calls if any(m.text.endswith("帮我看看") for m in call)]
+    summary_call, *turns = model.calls
+    assert summary_call[0].text == turns[0][0].text
+    assert any(m.text.endswith("帮我看看") for m in summary_call)
+    assert len(turns) == 3
     assert {m.tool_call_id for m in turns[-1] if isinstance(m, ToolMessage)} == {
         "notices",
         "drafts",
@@ -112,6 +127,77 @@ async def test_a2ui_skill_is_loaded_on_demand(agent):
     result = next(m.text for m in model.calls[-1] if isinstance(m, ToolMessage))
     assert "TextField" in result and "Button" in result
     assert "---END A2UI JSON SCHEMA---" in result
+
+
+async def test_archived_messages_are_searchable_only_in_their_own_thread(agent, settings):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    app = client._transport.app
+    for n in (1, 2):
+        await fill_history(app, thread)
+        model.enqueue(AIMessage(f"摘要 {n}"), AIMessage("完成"))
+        _, events = await run(client, thread, f"在这里标记第{n}批")
+        assert events[-1]["type"] == "RUN_FINISHED"
+        assert f"摘要 {n}" not in str(events)
+    state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
+    (path,) = [key for key in state.values["files"] if key.endswith(".md")]
+    assert any(path in msg.text for msg in model.calls[-1])
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        model.enqueue(
+            tool_call("ls", {"path": "/"}, "folders"),
+            tool_call("glob", {"path": "/skills/", "pattern": "**/SKILL.md"}, "skills"),
+            tool_call(
+                "grep", {"pattern": "history-0 ", "path": path, "output_mode": "content"}, "find"
+            ),
+            tool_call("read_file", {"file_path": path, "offset": 1, "limit": 4}, "read"),
+            tool_call("grep", {"pattern": "missing-text", "path": path}, "missing"),
+            AIMessage("已找到原文"),
+        )
+        _, events = await run(client, thread, "查一下最早的说明")
+        assert events[-1]["type"] == "RUN_FINISHED"
+        results = {m.tool_call_id: m.text for m in model.calls[-1] if isinstance(m, ToolMessage)}
+        assert "/conversation_history/" in results["folders"]
+        assert "/skills/task-publishing/SKILL.md" in results["skills"]
+        assert results["find"].count("history-0 ") == 2
+        assert "history-0 " in results["read"]
+        receipts = {
+            e["toolCallId"]: e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
+        }
+        assert set(receipts) == set(results)
+        assert "未找到" in receipts["missing"]
+        assert "history-0 aaaa" not in str(events) and "task-publishing" not in str(events)
+        items = (await thread_detail(client, thread))["timeline"]
+        assert receipts == {
+            i["toolCallId"]: i["content"] for i in items if i["kind"] == "tool_result"
+        }
+        other = await create_thread(client)
+        model.enqueue(tool_call("read_file", {"file_path": path}))
+        _, events = await run(client, other, "查看资料")
+        assert "history-0 " not in str(events)
+        assert next(m for m in model.calls[-1] if isinstance(m, ToolMessage)).status == "error"
+
+
+async def test_delta_history_recovers_old_checkpoints_and_id_updates(app):
+    services = app.state.services
+    graph = services.graph
+    assert isinstance(graph.channels["messages"], DeltaChannel)
+    async with http_client(app) as client:
+        thread = await create_thread(client)
+    config = {"configurable": {"thread_id": thread}}
+    legacy = create_agent(model=ScriptedModel(), checkpointer=services.database.checkpointer)
+    await legacy.aupdate_state(
+        config, {"messages": [HumanMessage("最初", id="first")]}, as_node="__start__"
+    )
+    assert (await graph.aget_state(config)).values["messages"][0].text == "最初"
+    size = graph.channels["messages"].snapshot_frequency
+    for i in range(size + 2):
+        msg = HumanMessage("修正", id="first") if i == 1 else AIMessage(str(i), id=str(i))
+        await graph.aupdate_state(config, {"messages": [msg]}, as_node="__start__")
+    history = (await graph.aget_state(config)).values["messages"]
+    assert history[0].text == "修正"
+    assert [m.text for m in history[1:]] == [str(i) for i in range(size + 2) if i != 1]
 
 
 async def test_multi_step_comparison_reaches_final_response(agent):

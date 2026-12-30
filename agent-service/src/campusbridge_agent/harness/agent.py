@@ -3,8 +3,12 @@ from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
 from typing import Any
 
+from deepagents import DeepAgentState
 from deepagents.backends import CompositeBackend
-from deepagents.middleware.summarization import SummarizationMiddleware
+from deepagents.middleware.summarization import (
+    SummarizationMiddleware,
+    compute_summarization_defaults,
+)
 from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
@@ -14,7 +18,6 @@ from langchain.agents.middleware import (
     ModelRetryMiddleware,
     wrap_model_call,
 )
-from langchain.agents.middleware.context_editing import ClearToolUsesEdit, ContextEditingMiddleware
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
 from langchain_core.callbacks import CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -66,29 +69,20 @@ async def message_context(
     return await handler(request.override(messages=messages))
 
 
-def conversation_window(
-    model: BaseChatModel, backend: CompositeBackend
-) -> list[AgentMiddleware[Any, Any, Any]]:
-    """Compact the model view while retaining original messages in the checkpoint."""
-    limit = (model.profile or {}).get("max_input_tokens") or 32000
-    return [
-        ContextEditingMiddleware(
-            edits=[ClearToolUsesEdit(trigger=int(limit * 0.6), exclude_tools=["ask_user"])]
+def rolling_summary(model: BaseChatModel, backend: CompositeBackend) -> SummarizationMiddleware:
+    """Summarize the model view and archive earlier messages in the thread's filesystem."""
+    return SummarizationMiddleware(
+        model=model,
+        backend=backend,
+        **compute_summarization_defaults(model),
+        trim_tokens_to_summarize=None,
+        reuse_agent_prompt=True,
+        summary_prompt=(
+            "将以下历史对话和已有摘要合并成简明事实摘要，使用用户的语言。"
+            "保留目标、最新更正、约束、相关记录的编号和版本、已完成的操作及结果和未解决的问题。"
+            "仅输出摘要。\n{messages}"
         ),
-        SummarizationMiddleware(
-            model=model,
-            backend=backend,
-            trigger=("tokens", int(limit * 0.8)),
-            keep=("tokens", int(limit * 0.3)),
-            trim_tokens_to_summarize=None,
-            reuse_agent_prompt=False,
-            summary_prompt=(
-                "将以下历史对话和已有摘要合并成简明事实摘要，使用用户的语言。"
-                "保留目标、最新更正、约束、相关记录的编号和版本、已完成的操作及结果和未解决的问题。"
-                "仅输出摘要。\n{messages}"
-            ),
-        ),
-    ]
+    )
 
 
 class DynamicContextInjectionMiddleware(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
@@ -168,7 +162,7 @@ def build_agent(
         read_only_files(skills),
         skill_index(skills),
         message_context,
-        *conversation_window(model, skills),
+        rolling_summary(model, skills),
         DynamicContextInjectionMiddleware(memories),
         ModelRetryMiddleware(max_retries=2, on_failure="error"),
         *([fallback] if fallback else []),
@@ -180,6 +174,7 @@ def build_agent(
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
         context_schema=AgentRuntimeContext,
+        state_schema=DeepAgentState,
         checkpointer=checkpointer,
         middleware=stack,
     )

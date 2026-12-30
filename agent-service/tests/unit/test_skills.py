@@ -11,7 +11,7 @@ def test_default_skill_path_is_independent_of_working_directory(monkeypatch, tmp
     settings = Settings(agent_database_url="postgresql://localhost/test", jwt_secret=JWT_SECRET)
     backend = knowledge_backend(settings.skill_path())
     middleware = read_only_files(backend)
-    assert [tool.name for tool in middleware.tools] == ["read_file"]
+    assert {tool.name for tool in middleware.tools} == {"ls", "glob", "grep", "read_file"}
     assert backend.read("/skills/task-publishing/SKILL.md").file_data
     with pytest.raises(ValueError, match="traversal"):
         backend.read("/skills/../pyproject.toml")

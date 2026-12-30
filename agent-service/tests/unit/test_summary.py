@@ -5,18 +5,18 @@ from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from scripted import ScriptedModel
 
-from campusbridge_agent.harness.agent import conversation_window
+from campusbridge_agent.harness.agent import rolling_summary
 from campusbridge_agent.skills.catalog import knowledge_backend, read_only_files
 
 SKILL_ROOT = Path(__file__).resolve().parents[2] / "skills"
 
 
-async def test_clear_old_tool_results_only_in_model_input():
+async def test_original_tool_results_are_preserved_between_summaries():
     backend = knowledge_backend(SKILL_ROOT)
     model = ScriptedModel()
     graph = create_agent(
         model=model,
-        middleware=[read_only_files(backend), *conversation_window(model, backend)],
+        middleware=[read_only_files(backend), rolling_summary(model, backend)],
         checkpointer=InMemorySaver(),
     )
     history = [HumanMessage("先看候选")]
@@ -36,8 +36,7 @@ async def test_clear_old_tool_results_only_in_model_input():
     config = {"configurable": {"thread_id": "clear-tools"}}
     result = await graph.ainvoke({"messages": [*history, HumanMessage("现在呢")]}, config)
     visible = {m.tool_call_id: m.text for m in model.calls[-1] if isinstance(m, ToolMessage)}
-    assert "候选任务" not in visible.pop("search")
-    assert visible == {key: text for key, _, text in calls if key != "search"}
+    assert visible == {key: text for key, _, text in calls}
     saved = {m.tool_call_id: m.text for m in result["messages"] if isinstance(m, ToolMessage)}
     assert saved == {key: text for key, _, text in calls}
 
@@ -46,7 +45,7 @@ async def test_short_history_keeps_original_prefix():
     backend = knowledge_backend(SKILL_ROOT)
     model = ScriptedModel()
     graph = create_agent(
-        model=model, middleware=conversation_window(model, backend), checkpointer=InMemorySaver()
+        model=model, middleware=[rolling_summary(model, backend)], checkpointer=InMemorySaver()
     )
     config = {"configurable": {"thread_id": "stable"}}
     await graph.ainvoke({"messages": [HumanMessage("第一轮")]}, config)
