@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.10 · **更新日期：** 2026-12-31
+**版本：** 1.11 · **更新日期：** 2026-12-31
 
 会话保存一次协作的完整过程。长期记忆让同一账号在不同会话中复用偏好和经历。模型输入以会话历史为基础，按上下文预算保留近期原文和较早内容的摘要。运行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -28,8 +28,6 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 收到 Steer    静态前缀  摘要  召回  用户提问  工具调用  工具结果  追加输入  [当前时间]
 ```
 
-**领域知识。** Deep Agents [`SkillsMiddleware`](https://reference.langchain.com/python/deepagents/middleware/skills/SkillsMiddleware) 提供技能索引，模型通过 `FilesystemMiddleware` 的 `read_file` 按需读取只读的 `SKILL.md` 和 Markdown 参考资料。读取结果随工具历史保留。工具规模与选择效果的评估条件见[后续演进事项](../open-questions.md#22-工具动态加载与大规模文档检索演进)。
-
 ### 1.1 多模态消息与增量持久化
 
 文字和图片按原顺序进入 [LangChain 消息](https://docs.langchain.com/oss/python/langchain/messages)。对话与模型适配层分别使用各自的标准内容块，转换规则见[助手接口指南](../api-guide.md#23-图文消息)。
@@ -45,6 +43,28 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 在 `create_agent` 的 `state_schema` 中将 `messages` 声明为 LangGraph [`DeltaChannel`](https://docs.langchain.com/oss/python/langgraph/checkpointers)（Beta），使用框架的消息归并语义。新消息按序追加，更新消息沿用原编号。PostgreSQL Checkpointer 保存增量写入并按框架默认周期生成快照。恢复时从最近的快照重放后续写入，首次快照前从起点重放。
 
 增量持久化针对整个消息通道，涵盖纯文本、图文、工具调用和回执。快照控制恢复时的重放量，滚动摘要控制模型输入长度。完整快照和压缩时生成的媒体归档也会占用存储空间。历史翻页、执行恢复和后台记忆提取读取框架还原的会话状态。
+
+### 1.2 虚拟文件系统与历史检索
+
+Deep Agents [`CompositeBackend`](https://docs.langchain.com/oss/python/deepagents/backends) 按路径选择存储后端。`FilesystemMiddleware`、`SkillsMiddleware` 和 `SummarizationMiddleware` 共用这套文件系统。
+
+| 虚拟路径 | 后端 | 内容与归属 |
+| --- | --- | --- |
+| `/skills/` | `FilesystemBackend`，以发布的技能目录为虚拟根目录 | 各会话共享的 `SKILL.md`、领域知识和参考资料。[`SkillsMiddleware`](https://reference.langchain.com/python/deepagents/middleware/skills/SkillsMiddleware) 将索引加入系统提示 |
+| `/conversation_history/` | 默认后端 `StateBackend` | 当前会话压缩时归档的消息、工具调用与结果，以及 `media/` 下的图片。随该会话的检查点保存和恢复 |
+
+`FilesystemMiddleware` 向模型开放四个原生只读工具。模型根据问题选择路径、工具和读取范围。
+
+| 工具 | 用途 |
+| --- | --- |
+| `ls` | 浏览目录 |
+| `glob` | 按路径和文件名模式查找文件 |
+| `grep` | 在文本中搜索关键词，使用 `output_mode="content"` 获取匹配行和行号 |
+| `read_file` | 通过 `offset` 和 `limit` 分页阅读文本，或按图片路径读取多模态内容块 |
+
+例如，用户问“最早约在北门的哪个亭子旁边？”模型可以在摘要指向的归档文件中搜索“北门”，阅读匹配行附近的对话，再按文中的图片路径查看当时的照片。读取结果作为工具消息进入上下文，客户端收到[简短回执](../api-guide.md#25-文件工具回执)。
+
+跨会话的偏好与经历通过 [Mem0](#3-账号长期记忆) 检索。要了解任务现在的约定和状态，模型可通过 [1.0 业务工具](../architecture.md#41-业务工具与领域知识)查询。工具规模与检索效果的评估条件见[后续演进事项](../open-questions.md#22-工具动态加载与大规模文档检索演进)。
 
 ## 2. 单级滚动摘要
 
@@ -76,7 +96,9 @@ Deep Agents [复用当前模型请求](https://github.com/langchain-ai/deepagent
 
 当请求超出可用预算、要求特定工具或结构化输出，或复用调用失败、未返回有效文本时，框架可改用主模型发起独立摘要请求。摘要生成最终失败时，通过 `RUN_ERROR` 结束本轮。
 
-中间件将摘要及其覆盖位置写入会话状态，再次压缩时沿用上次摘要。Deep Agents 的原文归档按账号和会话隔离，沿用会话的访问和删除规则。历史接口从 LangGraph Checkpointer 恢复用户图文消息、工具调用与回执、提问与答复及内嵌界面。
+每次压缩时，中间件将本次移出窗口的消息追加到同一份 Markdown 归档。归档成功后，框架在摘要消息中附上文件路径。摘要及其覆盖位置写入会话状态，再次压缩时沿用上次摘要。
+
+归档按账号和会话隔离，沿用会话的访问和删除规则。客户端历史接口从 LangGraph Checkpointer 恢复原始图文消息、工具调用与回执、提问与答复及内嵌界面。
 
 例如用户先比较多条跑腿任务，后来只问“第二条现在还招人吗”。列表引用帮助定位当时排在第二位的任务，工具查询 1.0 获取当前招募状态，原列表仍可在会话中回看。
 
@@ -86,9 +108,9 @@ LangChain 的[近似计数器](https://reference.langchain.com/python/langchain-
 
 复用提示时，视觉主模型直接读取当前有效消息中的用户图片和工具图片，提炼与任务有关的细节。近期消息保留原有图片块。Deep Agents 同时将移出窗口的图片写入[会话媒体归档](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L1412-L1446)。
 
-独立摘要请求收到的是归档路径，主模型只能依据已有文字和工具说明整理图片相关信息。需要核对具体画面时，用户可回看原消息，模型可通过业务工具重新读取有权访问的图片。
+独立摘要请求收到的是归档路径，主模型依据已有文字和工具说明整理图片相关信息。用户发送的图片和工具读取的图片均可通过归档中的路径回读。
 
-例如核对交付照片时，摘要可以记录“凭证 52 的照片中，纸袋放在北门值班室窗台”，便于后续讨论。需要辨认更细的标识时，模型可按凭证和图片编号再次读取。
+例如摘要记录了“纸袋放在北门值班室窗台”。用户追问当时窗台上的标识时，模型可用 `read_file` 查看归档照片。用户想核对最新提交的凭证时，模型可通过业务工具查询并读取对应图片。
 
 ## 3. 账号长期记忆
 
@@ -150,6 +172,8 @@ LangChain 的[近似计数器](https://reference.langchain.com/python/langchain-
 | 纠正、删除、关闭再开启 | 从已加载记忆的旧会话继续，检查下一次模型输入。分别在原发言尚待提取、仍在 SDK 近期消息中时触发下一批，验证旧内容不会仅因再次处理历史对话而恢复，关闭期间的发言不参与提取 |
 | 工具循环、Steer 和 Continue | 对照检索次数与实际输入，验证空结果复用、输入时间和附件顺序，以及每次新增的工具调用和结果是否配对 |
 | 连续两次压缩 | 核对阈值前后的请求、近期消息组和摘要覆盖位置。第二次摘要请求包含上次摘要与新移出的内容。两次压缩之间持续复用同一摘要，工具结果正文保持完整 |
+| 文件检索与隔离 | 用 `ls` 和 `glob` 查找共享技能。连续压缩两次并恢复会话后，用 `grep` 定位两批原文，用 `read_file` 分页阅读并回读早期图片。验证同账号其他会话及其他账号均读不到该归档 |
+| 文件工具回执 | 检查模型收到的原文和图片块，对照实时、补发及历史回执中的简短结果。覆盖搜索命中、无匹配和文件读取失败 |
 | 压缩后的协作与恢复 | 检查模型能否定位原列表、理解更正、辨认已完成的写入。冷启动后核对原始历史、摘要和后续消息能否完整恢复 |
 | 内部调用与正常输出交错 | 用带 `TAG_NOSTREAM` 的摘要和其他内部调用验证事件隔离。检查内部正文、推理和工具片段均未进入客户端事件流，正常的工具调用、回执和助手回复仍完整有序 |
 | 内部调用用量 | 分别验证流式片段上报、仅模型结束时上报及两处同时上报。对照各次调用与终态用量，核对内部调用计入一次，缺失用量按未报告处理 |

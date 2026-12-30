@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.31 · **更新日期：** 2026-12-31
+**版本：** 1.32 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -88,11 +88,11 @@ flowchart TB
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
 
-**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供领域资料读取和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
+**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
 
 | 能力 | 采用的中间件 | 配置边界 |
 | --- | --- | --- |
-| 领域资料 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 加载技能目录，文件读取范围限于发布的技能及参考资料 |
+| 技能与历史检索 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 技能索引常驻。模型通过[只读文件工具](design/context-engineering.md#12-虚拟文件系统与历史检索)查找和阅读共享资料及本会话归档 |
 | 长对话 | Deep Agents `SummarizationMiddleware` | 消息及工具结果依次追加，接近输入上限时主模型生成[滚动摘要](design/context-engineering.md#2-单级滚动摘要)，框架按摘要覆盖位置恢复后续原文 |
 | 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
 | 模型可用性 | LangChain `ModelRetryMiddleware`，有备用模型时使用 `ModelFallbackMiddleware` | 用于主推理请求的暂时性故障。摘要失败直接向本轮返回错误 |
@@ -121,7 +121,9 @@ flowchart TB
 flowchart LR
     User["用户"] -->|图文消息、表单答复、业务对象引用| Input["消息与上下文"]
     Input --> Model["主模型"]
-    Skills["Skills 索引与领域资料"] --> Input
+    Skills["Skills 索引"] --> Input
+    Model --> Files["只读文件工具"]
+    Files -->|领域资料、历史原文和图片| Input
     Memory["Memory Service"] -->|自动召回| Input
     Model --> MemoryTools["记忆工具"]
     MemoryTools <--> Memory
@@ -160,7 +162,7 @@ Agent Service 将引用保存在所属消息的元数据中。中间件按原顺
 | Canvas 上下文 | 用户发出本次输入时，已打开的各个 Canvas 的 `surfaceId`、完整绑定数据与所见修订号 |
 | 业务页或助手选择器 | 每个引用各自携带对象类型、定位信息和适用的所见版本，排列顺序帮助模型理解“第二位”等指代 |
 | Skills 与参考资料 | 业务规则、适用条件、操作后果、工具用法和处理建议 |
-| 会话历史 | 先前的讨论、工具调用及结果，压缩后的历史摘要 |
+| 会话历史 | 近期消息与滚动摘要直接进入上下文。模型按需从当前会话归档查回较早的原文、工具结果和图片 |
 | 长期记忆 | 当前账号的相关偏好与经历。模型可按需检索、添加、纠正和删除记忆 |
 | 业务工具结果 | 当前账号可见的业务数据、按需读取的图片和操作回执 |
 
@@ -224,7 +226,9 @@ flowchart TB
 
 ### 4.1 业务工具与领域知识
 
-模型按需读取 `agent-service/skills/` 中的业务规则、判断依据与常用做法，结合用户目标选择工具和调用顺序。认证、管理和业务附件上传由对应业务端承担。
+模型按需查阅业务规则、判断依据与常用做法，结合用户目标选择工具和调用顺序。认证、管理和业务附件上传由对应业务端承担。
+
+**只读文件工具。** `CompositeBackend` 将 `/skills/` 映射到 `agent-service/skills/`，默认后端 `StateBackend` 随会话保存 `/conversation_history/` 下的历史归档。模型通过 `ls`、`glob`、`grep` 和 `read_file` 查阅这两处资料。[文件工具回执](api-guide.md#25-文件工具回执)向客户端报告操作结果，完整内容随工具消息保存在会话中。
 
 **业务图片读取。** 普通查询返回图片引用及定位信息。模型按需选择对应的图片读取工具，显式传入业务接口所需的编号。工具通过生成的 SDK 携带当前账号凭据读取图片，成功时在同一条 `ToolMessage` 中写入简短回执文本块和标准图片块，失败时返回接口错误。访问权限由 1.0 裁决。
 

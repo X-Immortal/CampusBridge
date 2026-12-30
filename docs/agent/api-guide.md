@@ -121,13 +121,19 @@
 
 用户点开图片引用时，客户端用回执中的编号调用 1.0 业务 SDK。当前账号已失去访问权限或图片已不可用时，客户端提示原图无法查看，历史回执仍反映助手当时的操作。
 
+### 2.5 文件工具回执
+
+客户端按 `toolCallId` 关联文件工具的进度和结果。`ls`、`glob` 用于浏览目录和查找文件，`grep` 用于搜索内容，`read_file` 用于阅读文本或查看图片。执行中可显示“正在查找资料”或“正在检索会话历史”。
+
+`TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用同一条简短文本，例如“已找到 2 处匹配内容”“已查看历史图片”。没有匹配项时说明未找到，读取失败时说明原因。目录清单、匹配原文、文件正文和图片数据留在模型的工具结果中。
+
 ## 3. 读取事件
 
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
 | `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新运行状态及待确认摘要。历史记录通过会话详情分页加载 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
-| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执，图片读取见[业务图片读取回执](#24-业务图片读取回执) |
+| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
 | `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
