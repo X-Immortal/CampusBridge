@@ -125,13 +125,15 @@ jobs:
           version: '0.12.15'
           python-version: '3.13'
           cache-dependency-glob: agent-service/uv.lock
-      - name: Regenerate Business API client
+      - name: Check generated business tools and A2UI catalog
         working-directory: agent-service
         run: |
           uv sync --locked
           uv run --locked python scripts/generate_business_client.py
-          git diff --exit-code -- src/campusbridge_agent/clients/generated
-          test -z "$(git status --porcelain -- src/campusbridge_agent/clients/generated)"
+          uv run --locked python scripts/generate_ui_catalog.py
+          generated=(src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/campus_catalog.json skills/a2ui)
+          git diff --exit-code -- "${generated[@]}"
+          test -z "$(git status --porcelain -- "${generated[@]}")"
       - name: Check style and test with temporary PostgreSQL
         run: bash agent-service/test-postgres.sh
       - name: Build agent image

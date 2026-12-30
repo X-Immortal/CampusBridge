@@ -1,8 +1,6 @@
 """Data displayed by CampusBridge's native A2UI components."""
 
-from datetime import datetime
-
-from pydantic import StrictBool, StrictFloat, StrictInt, field_serializer, field_validator
+from pydantic import StrictBool, StrictFloat, StrictInt
 
 from campusbridge_agent.clients.generated.models.create_task_request_campus import (
     CreateTaskRequestCampus,
@@ -36,49 +34,33 @@ from campusbridge_agent.clients.generated.models.task_detail_view_reward_type im
     TaskDetailViewRewardType,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
-from campusbridge_agent.schemas import BUSINESS_ZONE, ApiInput, Deadline, PositiveId, business_time
+from campusbridge_agent.schemas import ApiInput, ApiModel, PositiveId
 
 
-class BusinessDraftFields(ApiInput):
+# A component reads its own props from a record which other bindings can also use.
+class DraftFields(ApiModel, extra="allow"):
     matching_mode: MatchingMode | None = None
     delivery_location: str | None = None
     reward_amount: StrictInt | None = None
     reward_description: str | None = None
     route_hint: str | None = None
-
     category: Category | None = None
     title: str | None = None
     description: str | None = None
     campus: CreateTaskRequestCampus | None = None
     location: str | None = None
-    deadline: Deadline | None = None
-    delivery_deadline: Deadline | None = None
+    deadline: str | None = None
+    delivery_deadline: str | None = None
     reward_type: RewardType | None = None
     completion_standard: str | None = None
     requires_proof: StrictBool | None = None
 
-    @field_serializer(
-        "deadline", "delivery_deadline", check_fields=False, when_used="json-unless-none"
-    )
-    def serialize_deadline(self, value: datetime) -> str:
-        return business_time(value).isoformat()
 
-    @field_validator("deadline", "delivery_deadline", mode="before")
-    @classmethod
-    def local_business_time(cls, value: object) -> object:
-        # Draft reads use local wall time. The tool input still requires an offset.
-        if isinstance(value, str):
-            parsed = datetime.fromisoformat(value)
-            return parsed if parsed.tzinfo else parsed.replace(tzinfo=BUSINESS_ZONE)
-        return value
-
-
-class Applicant(ApiInput):
+class Applicant(ApiModel, extra="allow"):
     verified: StrictBool | None = None
     completed_count: StrictInt | None = None
     positive_rate: StrictFloat | None = None
     review_count: StrictInt | None = None
-
     application_id: PositiveId
     applicant_id: PositiveId | None = None
     message: str | None = None
@@ -89,7 +71,7 @@ class Applicant(ApiInput):
     avatar_url: str | None = None
 
 
-class ProofSummary(ApiInput):
+class ProofSummary(ApiModel, extra="allow"):
     id: PositiveId
     task_id: PositiveId | None = None
     delivery_deadline: str | None = None

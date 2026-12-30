@@ -6,6 +6,7 @@ from deepagents.middleware.skills import SkillsMiddleware
 
 EXPECTED_SKILLS = frozenset(
     {
+        "a2ui",
         "task-publishing",
         "task-discovery-and-matching",
         "fulfillment-and-dispute",
@@ -32,7 +33,7 @@ def skill_index(backend: CompositeBackend) -> SkillsMiddleware:
         backend=backend,
         sources=["/skills/"],
         system_prompt=(
-            "可按需通过 read_file 阅读领域说明及其中引用的文件，引用路径相对于技能目录。"
+            "可按需通过 read_file 阅读技能说明及其中引用的文件，引用路径相对于技能目录。"
             "\n{skills_locations}\n{skills_load_warnings}\n{skills_list}"
         ),
     )

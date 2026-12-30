@@ -6,7 +6,8 @@ from uuid import uuid4
 
 import httpx
 import httpx2
-from a2ui.core.state.data_model import DataModel
+from a2ui.core.resolution.data_context import DataContext
+from a2ui.utils.renderer_state import RendererState
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
@@ -15,6 +16,7 @@ from support import auth_headers
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
+from campusbridge_agent.ui.catalog import CAMPUS
 
 PREFIX = "/api/agent/v1"
 
@@ -285,16 +287,19 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
 
 def first_card_action(events):
     snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
-    _, components, data = snapshot["content"]["a2ui_operations"]
-    update = components["updateComponents"]
-    component = update["components"][0]
-    actions = component["actions"]
+    content = snapshot["content"]
+    renderer = RendererState([CAMPUS])
+    renderer.commit(content["a2ui_operations"])
+    surface = renderer.get_surface(content["surfaceId"])
+    root = next(iter(surface.components_model.values))
+    actions = root.properties["actions"]
     if isinstance(actions, dict):
-        actions = DataModel(data["updateDataModel"]["value"]).get(actions["path"])
+        actions = surface.data_model.get(actions["path"])
+    action = DataContext(surface).resolve_action(actions[0])
     return {
-        **actions[0]["event"],
-        "surfaceId": update["surfaceId"],
-        "sourceComponentId": component["id"],
+        **action["event"],
+        "surfaceId": content["surfaceId"],
+        "sourceComponentId": root.id,
     }
 
 

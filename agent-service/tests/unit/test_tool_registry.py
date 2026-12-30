@@ -8,7 +8,6 @@ from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.tools.catalog import EXPOSED_OPERATIONS
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
-from campusbridge_agent.ui.catalog import client_catalog
 
 LOW_RISK_TOOLS = {"create_task_draft", "update_task_draft"}
 HIGH_IMPACT_TOOLS = {
@@ -58,14 +57,3 @@ async def test_all_business_tools_and_approve_or_reject_registry():
         )
     finally:
         await business.close()
-
-
-def test_all_business_components_are_catalogued():
-    assert {
-        "TaskCard",
-        "TaskList",
-        "TaskDraftEditor",
-        "ApplicantComparison",
-        "UserCreditBadge",
-        "FulfillmentTracker",
-    } <= client_catalog()["components"].keys()

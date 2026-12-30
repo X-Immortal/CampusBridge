@@ -6,12 +6,14 @@ from a2ui.inference_formats.direct_json.json_reader import (
     PartialReadCache,
     read_partial_message_items,
 )
+from a2ui.utils.renderer_state import RendererState
 from ag_ui.core import ActivitySnapshotEvent
 from ag_ui_langgraph import A2UI_OPERATIONS_KEY
 from pydantic import TypeAdapter
 
 from campusbridge_agent.schemas import Identifier
-from campusbridge_agent.ui.operations import surface_operations
+from campusbridge_agent.ui.catalog import CAMPUS
+from campusbridge_agent.ui.operations import component_update, surface_operations
 
 SURFACE_ID = TypeAdapter(Identifier)
 
@@ -20,6 +22,7 @@ SURFACE_ID = TypeAdapter(Identifier)
 class InlinePreview:
     buffer: str = ""
     cache: PartialReadCache = field(default_factory=PartialReadCache)
+    renderer: RendererState = field(default_factory=lambda: RendererState([CAMPUS]))
     displayed: int = 0
 
     def feed(self, delta: str, used: set[str]) -> ActivitySnapshotEvent | None:
@@ -43,9 +46,13 @@ class InlinePreview:
                 or not isinstance(data, dict)
             ):
                 return None
-            operations = surface_operations(key, components, data, building=True)
+            operations = surface_operations(key, components, data)
+            if self.displayed:
+                self.renderer.apply(component_update(key, components[self.displayed :]))
+            else:
+                self.renderer.apply(operations)
         except (ValueError, RecursionError):
-            # Incomplete bindings and references are checked again by the final tool.
+            # The final tool commits the complete batch and checks its topology.
             return None
         self.displayed = len(components)
         return ActivitySnapshotEvent(

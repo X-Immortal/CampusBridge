@@ -1,19 +1,19 @@
 from datetime import UTC, datetime
 
-from a2ui.core.state.data_model import DataModel
 from langchain.tools import ToolRuntime, tool
 from langchain_core.messages import ToolMessage
+from langchain_core.tools import ToolException
 from langgraph.types import Command
 from pydantic import JsonValue
 
 from campusbridge_agent.harness.state import CampusBridgeAgentState
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import Identifier, JsonObject
-from campusbridge_agent.ui.canvas import Canvas, canvas_data, emit_canvas
+from campusbridge_agent.ui.canvas import Canvas, emit_canvas
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.components import Pointer
 from campusbridge_agent.ui.operations import (
-    compact_surface,
+    commit_surface,
     component_update,
     emit_surface,
     patch_operation,
@@ -21,6 +21,17 @@ from campusbridge_agent.ui.operations import (
 )
 
 UIRuntime = ToolRuntime[AgentRuntimeContext, CampusBridgeAgentState]
+
+
+def _render(
+    surface_id: str, operations: list[JsonObject], *, previous: Canvas | None = None
+) -> list[JsonObject]:
+    try:
+        return commit_surface(
+            surface_id, operations, previous=previous["operations"] if previous else None
+        )
+    except ValueError as exc:
+        raise ToolException(str(exc)) from exc
 
 
 @tool
@@ -39,7 +50,7 @@ async def show_ui(
         or surface_id in runtime.context.run.canvas_writes
     ):
         surface_id = f"inline_{runtime.execution_info.task_id}"
-    operations = surface_operations(surface_id, components, data_model)
+    operations = _render(surface_id, surface_operations(surface_id, components, data_model))
     used.add(surface_id)
     result = ToolMessage(
         f"已显示界面 {surface_id}",
@@ -84,7 +95,10 @@ async def open_canvas(
         )
     if not components or surface_id in runtime.context.run.inline_ids:
         return "请为新编辑区提供独立编号和组件。"
-    operations = surface_operations(surface_id, components, data_model or {}, presentation="canvas")
+    operations = _render(
+        surface_id,
+        surface_operations(surface_id, components, data_model or {}, presentation="canvas"),
+    )
     return await _canvas_result(
         runtime,
         surface_id,
@@ -127,14 +141,15 @@ async def update_canvas(
         changes.append(patch_operation(surface_id, data_path, value))
     if not changes:
         return "请指定修改的字段或组件。"
-    operations = compact_surface(surface_id, [*current["operations"], *changes])
+    operations = _render(surface_id, changes, previous=current)
     updated = Canvas(
         operations=operations,
         revision=current["revision"] + 1,
         open=True,
         conflicts=current["conflicts"],
     )
-    if data_path is not None:
-        data = DataModel(canvas_data(updated))
-        changes[-1] = patch_operation(surface_id, data_path, data.get(data_path))
     return await _canvas_result(runtime, surface_id, updated, changes)
+
+
+for ui_tool in (show_ui, open_canvas, update_canvas):
+    ui_tool.handle_tool_error = True

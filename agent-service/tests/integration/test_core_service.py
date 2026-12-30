@@ -136,7 +136,24 @@ async def test_account_and_fulfillments_match_business_api(services):
     page = await core.get("/users/me/tasks", params={"status": "IN_PROGRESS", "size": 5})
     rows = page.json()["data"]["items"]
     assert rows
-    assert [item["id"] for item in result(events)["items"]] == [row["id"] for row in rows]
+    tasks = result(events)
+    assert [item["id"] for item in tasks["items"]] == [row["id"] for row in rows]
+    model.enqueue(
+        tool_call(
+            "show_ui",
+            {
+                "surface_id": "tasks",
+                "components": [
+                    {"id": "root", "component": "TaskList", "items": {"path": "/items"}}
+                ],
+                "data_model": tasks,
+            },
+            "list",
+        )
+    )
+    _, events = await run(client, thread, "把这些任务列出来", headers=headers)
+    shown = next(e["content"] for e in events if e.get("activityType") == "a2ui-surface")
+    assert shown["a2ui_operations"][-1]["updateDataModel"]["value"] == tasks
 
 
 @pytest.fixture

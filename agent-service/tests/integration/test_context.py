@@ -98,6 +98,20 @@ async def test_skill_directory_and_reference_read(agent):
     )
 
 
+async def test_a2ui_skill_is_loaded_on_demand(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    path = "/skills/a2ui/SKILL.md"
+    model.enqueue(tool_call("read_file", {"file_path": path}))
+    _, events = await run(client, thread, "帮我画一张任务卡片")
+    assert events[-1]["outcome"]["type"] == "success"
+    initial = "\n".join(m.text for m in model.calls[0])
+    assert path in initial and "TaskDraftEditor" not in initial
+    result = next(m.text for m in model.calls[-1] if isinstance(m, ToolMessage))
+    assert "TaskDraftEditor" in result and "ApplicantComparison" in result
+    assert "---END A2UI JSON SCHEMA---" in result
+
+
 async def test_multi_step_comparison_reaches_final_response(agent):
     client, model, business = agent
     thread = await create_thread(client)

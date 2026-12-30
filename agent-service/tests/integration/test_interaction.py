@@ -279,7 +279,10 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         extra = {"filters": {"campus_name": "仙林", "types": ["取件", None]}}
-        event = {"name": "select_task", "context": {"task_id": 69, **extra}}
+        event = {
+            "name": "select_task",
+            "context": {"task_id": {"path": "/items/0/taskId"}, "filters": {"path": "/filters"}},
+        }
         model.enqueue(
             tool_call(
                 "show_ui",
@@ -293,7 +296,11 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
                             "actions": [{"event": event}],
                         }
                     ],
-                    "data_model": {"items": [{"taskId": 69, "title": "代取快递"}], "total": 1},
+                    "data_model": {
+                        "items": [{"taskId": 69, "title": "代取快递"}],
+                        "total": 1,
+                        **extra,
+                    },
                 },
             )
         )
@@ -304,7 +311,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         memories.recall = AsyncMock(return_value={})
         memories.schedule = Mock()
         action = first_card_action(first)
-        assert action["context"] == {"taskId": 69, **extra}
+        assert action["context"] == {"task_id": 69, **extra}
         response, events = await run(
             client,
             thread,
@@ -525,9 +532,21 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
     assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
 
 
-async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
-    client, model, _ = agent
+async def test_candidate_card_and_text_can_bind_the_same_tool_result(agent):
+    client, model, stub = agent
     thread = await create_thread(client)
+    stub.routes["GET", "/tasks/69/applications"] = [
+        {
+            "applicationId": 7,
+            "createdAt": "2026-05-07T12:00:00Z",
+            "college": "软件学院",
+            "bio": "周末有空",
+        }
+    ]
+    model.enqueue(tool_call("list_task_applications", {"taskId": 69}, "people"))
+    _, listed = await run(client, thread, "有哪些人申请了？")
+    people = next(json.loads(e["content"]) for e in listed if e["type"] == "TOOL_CALL_RESULT")
+    assert people[0]["college"] == "软件学院" and people[0]["bio"] == "周末有空"
     model.enqueue(
         tool_call(
             "show_ui",
@@ -543,22 +562,18 @@ async def test_candidate_snapshot_round_trip_uses_one_nested_contract(agent):
                         "applicants": {"path": "/people"},
                     },
                 ],
-                "data_model": {
-                    "people": [{"application_id": 7, "created_at": "2026-05-07T12:00:00Z"}]
-                },
+                "data_model": {"people": people},
             },
         )
     )
     _, events = await run(client, thread, "查看候选人")
     ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
-    assert ops[-1]["updateDataModel"]["value"] == {
-        "people": [{"applicationId": 7, "createdAt": "2026-05-07T12:00:00Z"}]
-    }
+    assert ops[-1]["updateDataModel"]["value"] == {"people": people}
 
     model.enqueue(
         tool_call(
             "update_canvas",
-            {"surface_id": "compare", "data_path": "/people/0/application_id", "value": 8},
+            {"surface_id": "compare", "data_path": "/people/0/applicationId", "value": 8},
             "conflict",
         )
     )

@@ -35,7 +35,6 @@ from campusbridge_agent.schemas import BUSINESS_ZONE
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.ui.canvas import canvas_data
-from campusbridge_agent.ui.catalog import component_reference
 from campusbridge_agent.ui.questions import ask_user
 from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
 
@@ -199,7 +198,7 @@ def build_agent(
     return create_agent(
         model=model,
         tools=tools,
-        system_prompt=f"{SYSTEM_PROMPT}\n\n{component_reference()}",
+        system_prompt=SYSTEM_PROMPT,
         state_schema=CampusBridgeAgentState,
         context_schema=AgentRuntimeContext,
         checkpointer=checkpointer,

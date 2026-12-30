@@ -106,7 +106,7 @@
 
 `a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1，组件定义见[项目组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
 
-**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，`context` 携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
+**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
 例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
 
@@ -121,7 +121,7 @@
 
 **独立编辑区**使用 `presentation: canvas`，`sendDataModel` 开启。客户端按 `surfaceId` 持有编辑区和 `revision`。完整界面带 `createSurface`。局部更新带 `baseRevision`，只有本地版本匹配时才应用，并将修订号更新为返回的 `revision`。版本不匹配时先从会话详情获取最新快照，保留本机未发出的编辑。
 
-用户编辑后，随下一条文字、组件动作、答复、追加或继续请求，在 `forwardedProps` 中一并传入完整绑定数据和所见修订号。
+用户编辑后，随下一条文字、组件动作、答复、追加或继续请求，在 `forwardedProps` 中一并传入完整绑定数据和所见修订号。同一编辑区在下一次模型调用前收到多份数据时，以最后送达的完整内容为准。
 
 ```json
 {

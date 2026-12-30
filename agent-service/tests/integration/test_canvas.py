@@ -2,7 +2,7 @@ import asyncio
 import json
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -218,6 +218,46 @@ async def test_canvas_can_close_reopen_and_change_structure(agent):
     assert data(detail["canvases"][0]) == CLIENT
     assert detail["canvases"][0]["open"] and "送达地点" in str(detail["canvases"][0])
     assert not stub.calls
+
+
+async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    root = {"id": "root", "component": "Column"}
+    model.enqueue(
+        tool_call(
+            "update_canvas",
+            {
+                "surface_id": "draft",
+                "components": [{**root, "children": ["missing"]}],
+                "data_path": "/fields/location",
+                "value": "错误的地点",
+            },
+            "invalid",
+        ),
+        tool_call(
+            "update_canvas",
+            {"surface_id": "draft", "components": [{**root, "children": ["editor"]}]},
+            "replace",
+        ),
+    )
+    _, events = await run(client, thread, "只保留编辑器")
+    assert events[-1]["outcome"]["type"] == "success"
+    failed = next(
+        m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "invalid"
+    )
+    assert failed.status == "error" and "missing" in failed.text
+    (patch,) = frames(events)
+    assert patch["revision"] == 2 and patch["baseRevision"] == 1
+    (editor,) = (await thread_detail(client, thread))["canvases"]
+    components = editor["operations"][1]["updateComponents"]["components"]
+    assert [c["id"] for c in components] == ["root", "editor"]
+    assert data(editor) == INITIAL
+    model.enqueue(amount())
+    _, events = await run(client, thread, "把报酬改成 15")
+    assert frames(events)[0]["revision"] == 3
+    assert dynamic(model)["data"]["fields"] == {**INITIAL, "rewardAmount": 15}
 
 
 @pytest.mark.parametrize("resume", [False, True])

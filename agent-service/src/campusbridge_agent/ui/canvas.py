@@ -4,13 +4,15 @@ import json
 from typing import TypedDict
 
 from a2ui.core.schema.v0_9.client_to_server import A2uiClientDataModel
+from a2ui.core.state.data_model import DataModel
 from pydantic import JsonValue
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.schemas import ApiModel, JsonObject
 from campusbridge_agent.ui.operations import (
     Operation,
-    compact_surface,
+    check_component_data,
+    commit_surface,
     emit_surface,
     patch_operation,
 )
@@ -79,19 +81,13 @@ def canvas_edits(
             raise ApiError(
                 AgentErrorCode.BUSINESS_CONFLICT, "编辑区已更新，请保留本地修改并核对最新内容"
             )
+        update = canvas["operations"][1]["updateComponents"]
+        assert isinstance(update, dict) and isinstance(update["components"], list)
         try:
-            validated = compact_surface(
-                key, [*canvas["operations"], patch_operation(key, "", posted)]
-            )
+            check_component_data(update["components"], DataModel(posted))
         except ValueError as exc:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "编辑数据与界面字段不匹配") from exc
-        edits.append(
-            CanvasEdit(
-                surface_id=key,
-                base=base,
-                data=canvas_data({**canvas, "operations": validated}),
-            )
-        )
+        edits.append(CanvasEdit(surface_id=key, base=base, data=posted))
     return edits
 
 
@@ -129,8 +125,8 @@ def _merge_edits(
 def apply_edit(canvas: Canvas, edit: CanvasEdit) -> Canvas:
     conflicts = canvas["conflicts"].copy()
     data = _merge_edits(edit.base, edit.data, canvas_data(canvas), conflicts)
-    operations = compact_surface(
-        edit.surface_id, [*canvas["operations"], patch_operation(edit.surface_id, "", data)]
+    operations = commit_surface(
+        edit.surface_id, [patch_operation(edit.surface_id, "", data)], previous=canvas["operations"]
     )
     return Canvas(
         operations=operations, revision=canvas["revision"] + 1, open=True, conflicts=conflicts

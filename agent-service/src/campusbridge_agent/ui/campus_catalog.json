@@ -848,7 +848,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -858,7 +858,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -881,7 +881,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -904,7 +904,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -914,7 +914,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -924,7 +924,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -949,7 +949,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -961,17 +961,17 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
         "fields": {
           "oneOf": [
             {
-              "$ref": "#/$defs/BusinessDraftFields"
+              "$ref": "#/$defs/DraftFields"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -984,7 +984,7 @@
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1005,7 +1005,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1015,7 +1015,7 @@
               "$ref": "#/$defs/TaskDetailViewCategory"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1025,7 +1025,7 @@
               "$ref": "#/$defs/TaskDetailViewMatchingMode"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1035,7 +1035,7 @@
               "$ref": "#/$defs/TaskDetailViewRewardType"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1045,7 +1045,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1055,7 +1055,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1065,7 +1065,7 @@
               "$ref": "#/$defs/TaskDetailViewCampus"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1075,7 +1075,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1085,7 +1085,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1095,7 +1095,7 @@
               "$ref": "#/$defs/TaskDetailViewStatus"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1105,7 +1105,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1120,7 +1120,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1130,7 +1130,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1157,7 +1157,7 @@
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1170,7 +1170,7 @@
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1180,7 +1180,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1190,7 +1190,7 @@
               "type": "boolean"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1198,19 +1198,12 @@
           "oneOf": [
             {
               "items": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/EventAction"
-                  },
-                  {
-                    "$ref": "#/$defs/LocalAction"
-                  }
-                ]
+                "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Action"
               },
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1235,7 +1228,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1248,7 +1241,7 @@
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1256,19 +1249,12 @@
           "oneOf": [
             {
               "items": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/EventAction"
-                  },
-                  {
-                    "$ref": "#/$defs/LocalAction"
-                  }
-                ]
+                "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Action"
               },
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1289,7 +1275,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1299,7 +1285,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1309,7 +1295,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1319,7 +1305,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1329,7 +1315,7 @@
               "type": "number"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1339,7 +1325,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1349,7 +1335,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1359,7 +1345,7 @@
               "type": "number"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1369,7 +1355,7 @@
               "type": "number"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1384,7 +1370,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1394,7 +1380,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1404,7 +1390,7 @@
               "type": "boolean"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1414,7 +1400,7 @@
               "type": "boolean"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1424,7 +1410,7 @@
               "type": "boolean"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1450,7 +1436,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1460,7 +1446,7 @@
               "$ref": "#/$defs/TaskDetailViewStatus"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1470,7 +1456,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1480,7 +1466,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1490,7 +1476,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1500,7 +1486,7 @@
               "type": "boolean"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1512,7 +1498,7 @@
               "type": "integer"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1522,7 +1508,7 @@
               "$ref": "#/$defs/ProofSummary"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1532,7 +1518,7 @@
               "type": "string"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         },
@@ -1540,19 +1526,12 @@
           "oneOf": [
             {
               "items": {
-                "oneOf": [
-                  {
-                    "$ref": "#/$defs/EventAction"
-                  },
-                  {
-                    "$ref": "#/$defs/LocalAction"
-                  }
-                ]
+                "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/Action"
               },
               "type": "array"
             },
             {
-              "$ref": "#/$defs/Binding"
+              "$ref": "https://a2ui.org/specification/v0_9/common_types.json#/$defs/DataBinding"
             }
           ]
         }
@@ -1654,22 +1633,40 @@
         }
       }
     },
-    "Binding": {
-      "additionalProperties": false,
-      "properties": {
-        "path": {
-          "maxLength": 300,
-          "pattern": "^(?:/(?:[^~]|~[01])*)?$",
-          "type": "string"
-        }
-      },
-      "required": [
-        "path"
+    "CreateTaskRequestCampus": {
+      "enum": [
+        "仙林",
+        "浦口",
+        "苏州",
+        "鼓楼"
       ],
-      "type": "object"
+      "type": "string"
     },
-    "BusinessDraftFields": {
-      "additionalProperties": false,
+    "CreateTaskRequestCategory": {
+      "enum": [
+        "AGENCY",
+        "ERRAND",
+        "TUTORING"
+      ],
+      "type": "string"
+    },
+    "CreateTaskRequestMatchingMode": {
+      "enum": [
+        "APPLICATION",
+        "DIRECT_ACCEPT"
+      ],
+      "type": "string"
+    },
+    "CreateTaskRequestRewardType": {
+      "enum": [
+        "FREE",
+        "OFFLINE",
+        "ONLINE"
+      ],
+      "type": "string"
+    },
+    "DraftFields": {
+      "additionalProperties": true,
       "properties": {
         "matchingMode": {
           "$ref": "#/$defs/CreateTaskRequestMatchingMode"
@@ -1702,11 +1699,9 @@
           "type": "string"
         },
         "deadline": {
-          "format": "date-time",
           "type": "string"
         },
         "deliveryDeadline": {
-          "format": "date-time",
           "type": "string"
         },
         "rewardType": {
@@ -1720,38 +1715,6 @@
         }
       },
       "type": "object"
-    },
-    "CreateTaskRequestCampus": {
-      "enum": [
-        "仙林",
-        "浦口",
-        "苏州",
-        "鼓楼"
-      ],
-      "type": "string"
-    },
-    "CreateTaskRequestCategory": {
-      "enum": [
-        "AGENCY",
-        "ERRAND",
-        "TUTORING"
-      ],
-      "type": "string"
-    },
-    "CreateTaskRequestMatchingMode": {
-      "enum": [
-        "APPLICATION",
-        "DIRECT_ACCEPT"
-      ],
-      "type": "string"
-    },
-    "CreateTaskRequestRewardType": {
-      "enum": [
-        "FREE",
-        "OFFLINE",
-        "ONLINE"
-      ],
-      "type": "string"
     },
     "TaskDetailViewCampus": {
       "enum": [
@@ -1798,150 +1761,6 @@
       ],
       "type": "string"
     },
-    "Event": {
-      "additionalProperties": false,
-      "properties": {
-        "name": {
-          "pattern": "^[A-Za-z0-9_-]{1,80}$",
-          "type": "string"
-        },
-        "context": {
-          "$ref": "#/$defs/EventContext"
-        }
-      },
-      "required": [
-        "name"
-      ],
-      "type": "object"
-    },
-    "EventAction": {
-      "additionalProperties": false,
-      "properties": {
-        "event": {
-          "$ref": "#/$defs/Event"
-        }
-      },
-      "required": [
-        "event"
-      ],
-      "type": "object"
-    },
-    "EventContext": {
-      "additionalProperties": {
-        "$ref": "#/$defs/JsonValue"
-      },
-      "description": "Business references and component-specific JSON sent back with the action.",
-      "properties": {
-        "draftId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "draftVersion": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "taskId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "termsVersion": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "proofId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "applicationId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "negotiationId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        }
-      },
-      "type": "object"
-    },
-    "JsonObject": {
-      "additionalProperties": {
-        "$ref": "#/$defs/JsonValue"
-      },
-      "type": "object"
-    },
-    "JsonValue": {},
-    "LocalAction": {
-      "additionalProperties": false,
-      "properties": {
-        "functionCall": {
-          "discriminator": {
-            "mapping": {
-              "navigateNative": "#/$defs/NavigateNative",
-              "toggle": "#/$defs/Toggle"
-            },
-            "propertyName": "call"
-          },
-          "oneOf": [
-            {
-              "$ref": "#/$defs/Toggle"
-            },
-            {
-              "$ref": "#/$defs/NavigateNative"
-            }
-          ]
-        }
-      },
-      "required": [
-        "functionCall"
-      ],
-      "type": "object"
-    },
-    "NativePage": {
-      "enum": [
-        "verification",
-        "privateChat",
-        "taskDrafts",
-        "taskDetail",
-        "fulfillmentDetail"
-      ],
-      "type": "string"
-    },
-    "NavigateNative": {
-      "additionalProperties": false,
-      "properties": {
-        "call": {
-          "const": "navigateNative",
-          "type": "string"
-        },
-        "args": {
-          "$ref": "#/$defs/NavigationArgs"
-        }
-      },
-      "required": [
-        "call",
-        "args"
-      ],
-      "type": "object"
-    },
-    "NavigationArgs": {
-      "additionalProperties": true,
-      "properties": {
-        "page": {
-          "$ref": "#/$defs/NativePage"
-        }
-      },
-      "required": [
-        "page"
-      ],
-      "type": "object"
-    },
     "TaskDetailViewCancellationReason": {
       "enum": [
         "BREACH_REFUND",
@@ -1956,7 +1775,7 @@
       "type": "string"
     },
     "TaskListItem": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "termsVersion": {
           "exclusiveMaximum": 9223372036854775808,
@@ -2055,24 +1874,8 @@
       ],
       "type": "object"
     },
-    "Toggle": {
-      "additionalProperties": false,
-      "properties": {
-        "call": {
-          "const": "toggle",
-          "type": "string"
-        },
-        "args": {
-          "$ref": "#/$defs/JsonObject"
-        }
-      },
-      "required": [
-        "call"
-      ],
-      "type": "object"
-    },
     "Applicant": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "verified": {
           "type": "boolean"
@@ -2140,7 +1943,7 @@
       "type": "string"
     },
     "ProofSummary": {
-      "additionalProperties": false,
+      "additionalProperties": true,
       "properties": {
         "id": {
           "exclusiveMaximum": 9223372036854775808,
@@ -2173,6 +1976,35 @@
       },
       "required": [
         "id"
+      ],
+      "type": "object"
+    },
+    "JsonObject": {
+      "additionalProperties": {
+        "$ref": "#/$defs/JsonValue"
+      },
+      "type": "object"
+    },
+    "JsonValue": {},
+    "NativePage": {
+      "enum": [
+        "verification",
+        "privateChat",
+        "taskDrafts",
+        "taskDetail",
+        "fulfillmentDetail"
+      ],
+      "type": "string"
+    },
+    "NavigationArgs": {
+      "additionalProperties": true,
+      "properties": {
+        "page": {
+          "$ref": "#/$defs/NativePage"
+        }
+      },
+      "required": [
+        "page"
       ],
       "type": "object"
     },

@@ -4,10 +4,10 @@ from enum import StrEnum
 from functools import cached_property
 from typing import Annotated, Literal, Self
 
-from a2ui.core.basic_catalog import v0_9 as basic
+from a2ui.core.schema.common_types import DataBinding
+from a2ui.core.schema.v0_9.common_types import Action
 from pydantic import (
     Field,
-    JsonValue,
     StrictBool,
     StrictInt,
     StringConstraints,
@@ -22,11 +22,10 @@ from campusbridge_agent.schemas import (
     Identifier,
     JsonObject,
     PositiveId,
-    ViewedRecords,
 )
 from campusbridge_agent.ui.fields import (
     Applicant,
-    BusinessDraftFields,
+    DraftFields,
     ProofSummary,
     ReviewStats,
     TaskFields,
@@ -37,31 +36,14 @@ from campusbridge_agent.ui.fields import (
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
 
 
-class Binding(ApiInput):
-    path: Pointer
+class UserAction(ApiInput):
+    """AG-UI carries a submitted value with the source component identifiers."""
 
-
-class EventContext(ViewedRecords, extra="allow"):
-    """Business references and component-specific JSON sent back with the action."""
-
-    __pydantic_extra__: dict[str, JsonValue] = Field(init=False)  # pyright: ignore[reportIncompatibleVariableOverride]
-
-    @model_validator(mode="after")
-    def unique_references(self) -> Self:
-        # An alias and its Python name together would leave the latter in the extra data.
-        if self.model_extra and self.model_extra.keys() & type(self).model_fields.keys():
-            raise ValueError("Duplicate action reference")
-        return self
-
-
-class Event(ApiInput):
     name: Identifier
-    context: EventContext = Field(default_factory=EventContext)
-
-
-class UserAction(Event):
     surface_id: Identifier
     source_component_id: Identifier
+    context: JsonObject = Field(default_factory=dict)
+    timestamp: str | None = None
 
     @cached_property
     def content(self) -> str:
@@ -72,10 +54,6 @@ class UserAction(Event):
         if len(self.content) > INPUT_LIMIT:
             raise ValueError("A2UI 动作数据过长")
         return self
-
-
-class EventAction(ApiInput):
-    event: Event
 
 
 class NativePage(StrEnum):
@@ -100,51 +78,43 @@ class Toggle(ApiInput):
     args: JsonObject = Field(default_factory=dict)
 
 
-class LocalAction(ApiInput):
-    function_call: Annotated[Toggle | NavigateNative, Field(discriminator="call")]
-
-
-Action = EventAction | LocalAction
-ActionList = list[Action]
-
-
-class Node(ApiInput):
+class CampusComponent(ApiInput):
     id: Identifier
 
 
-class Badge(Node):
+class Badge(CampusComponent):
     component: Literal["Badge"]
-    text: str | Binding
-    variant: str | Binding | None = None
+    text: str | DataBinding
+    variant: str | DataBinding | None = None
 
 
-class Markdown(Node):
+class Markdown(CampusComponent):
     component: Literal["Markdown"]
-    text: str | Binding
+    text: str | DataBinding
 
 
-class AlertBanner(Node):
+class AlertBanner(CampusComponent):
     component: Literal["AlertBanner"]
-    text: str | Binding
-    title: str | Binding | None = None
-    variant: str | Binding | None = None
+    text: str | DataBinding
+    title: str | DataBinding | None = None
+    variant: str | DataBinding | None = None
 
 
-class TaskDraftEditor(Node):
+class TaskDraftEditor(CampusComponent):
     component: Literal["TaskDraftEditor"]
-    draft_id: PositiveId | Binding | None = None
-    draft_version: PositiveId | Binding | None = None
-    fields: BusinessDraftFields | Binding | None = None
-    missing_required_fields: list[str] | Binding | None = None
+    draft_id: PositiveId | DataBinding | None = None
+    draft_version: PositiveId | DataBinding | None = None
+    fields: DraftFields | DataBinding | None = None
+    missing_required_fields: list[str] | DataBinding | None = None
 
 
-class TaskCard(Node, TaskProgress[Binding], TaskFields[Binding]):
+class TaskCard(CampusComponent, TaskProgress[DataBinding], TaskFields[DataBinding]):
     component: Literal["TaskCard"]
-    task_id: PositiveId | Binding
-    title: str | Binding
+    task_id: PositiveId | DataBinding
+    title: str | DataBinding
 
 
-class TaskListItem(TaskSummary):
+class TaskListItem(TaskSummary, extra="allow"):
     task_id: PositiveId | None = None
 
     @model_validator(mode="after")
@@ -157,72 +127,53 @@ class TaskListItem(TaskSummary):
         return self
 
 
-class TaskList(Node):
+class TaskList(CampusComponent):
     component: Literal["TaskList"]
-    items: list[TaskListItem] | Binding
-    match_reasons: list[str] | Binding | None = None
-    total: StrictInt | Binding | None = None
-    has_more: StrictBool | Binding | None = None
-    actions: ActionList | Binding | None = None
+    items: list[TaskListItem] | DataBinding
+    match_reasons: list[str] | DataBinding | None = None
+    total: StrictInt | DataBinding | None = None
+    has_more: StrictBool | DataBinding | None = None
+    actions: list[Action] | DataBinding | None = None
 
 
-class ApplicantComparison(Node):
+class ApplicantComparison(CampusComponent):
     component: Literal["ApplicantComparison"]
-    task_id: PositiveId | Binding
-    applicants: list[Applicant] | Binding
-    actions: ActionList | Binding | None = None
+    task_id: PositiveId | DataBinding
+    applicants: list[Applicant] | DataBinding
+    actions: list[Action] | DataBinding | None = None
 
 
-class UserCreditBadge(Node, ReviewStats[Binding]):
+class UserCreditBadge(CampusComponent, ReviewStats[DataBinding]):
     component: Literal["UserCreditBadge"]
-    user_id: PositiveId | Binding
-    nickname: str | Binding
-    verified: StrictBool | Binding | None = None
-    followed_by_current_user: StrictBool | Binding | None = None
-    mutual_follow: StrictBool | Binding | None = None
+    user_id: PositiveId | DataBinding
+    nickname: str | DataBinding
+    verified: StrictBool | DataBinding | None = None
+    followed_by_current_user: StrictBool | DataBinding | None = None
+    mutual_follow: StrictBool | DataBinding | None = None
 
 
-class FulfillmentTracker(Node):
+class FulfillmentTracker(CampusComponent):
     component: Literal["FulfillmentTracker"]
-    task_id: PositiveId | Binding
-    status: TaskDetailViewStatus | Binding
-    delivery_deadline: str | Binding | None = None
-    reminder_at: str | Binding | None = None
-    auto_confirm_at: str | Binding | None = None
-    route_hint_available: StrictBool | Binding | None = None
-    proof_id: PositiveId | Binding | None = None
-    latest_proof: ProofSummary | Binding | None = None
-    reject_reason: str | Binding | None = None
-    actions: ActionList | Binding | None = None
+    task_id: PositiveId | DataBinding
+    status: TaskDetailViewStatus | DataBinding
+    delivery_deadline: str | DataBinding | None = None
+    reminder_at: str | DataBinding | None = None
+    auto_confirm_at: str | DataBinding | None = None
+    route_hint_available: StrictBool | DataBinding | None = None
+    proof_id: PositiveId | DataBinding | None = None
+    latest_proof: ProofSummary | DataBinding | None = None
+    reject_reason: str | DataBinding | None = None
+    actions: list[Action] | DataBinding | None = None
 
 
-BusinessComponent = (
-    Badge
-    | Markdown
-    | AlertBanner
-    | TaskDraftEditor
-    | TaskCard
-    | TaskList
-    | ApplicantComparison
-    | UserCreditBadge
-    | FulfillmentTracker
+CAMPUS_COMPONENTS = (
+    Badge,
+    Markdown,
+    AlertBanner,
+    TaskDraftEditor,
+    TaskCard,
+    TaskList,
+    ApplicantComparison,
+    UserCreditBadge,
+    FulfillmentTracker,
 )
-BasicComponent = (
-    basic.ColumnComponent
-    | basic.RowComponent
-    | basic.CardComponent
-    | basic.ListComponent
-    | basic.TabsComponent
-    | basic.DividerComponent
-    | basic.TextComponent
-    | basic.IconComponent
-    | basic.ImageComponent
-    | basic.TextFieldComponent
-    | basic.CheckBoxComponent
-    | basic.ChoicePickerComponent
-    | basic.DateTimeInputComponent
-    | basic.SliderComponent
-    | basic.ButtonComponent
-)
-Component = Annotated[BasicComponent | BusinessComponent, Field(discriminator="component")]
-type ComponentList[T] = Annotated[list[T], Field(min_length=1, max_length=50)]
