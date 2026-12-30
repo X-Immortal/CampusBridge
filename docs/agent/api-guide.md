@@ -209,7 +209,9 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 | `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，原有待确认调用仍需答复 |
 | `GET /memories?page=1&size=20` | 按账号分页，每页最多 50 条。条目含 `memoryId`、`content`、`createdAt`、`updatedAt` |
 | `PATCH /memories/{memoryId}` | 传 `{"content":"常驻鼓楼校区"}` 纠正记忆，正文限 1 至 1,000 字 |
-| `DELETE /memories/{memoryId}` | 删除指定记忆。关闭长期记忆后暂停提取和召回，仍可管理已有条目 |
+| `DELETE /memories/{memoryId}` | 删除当前账号的指定记忆 |
+
+助手的记忆工具和设置页管理同一组条目。修改和删除会使已有会话中对应的召回结果失效，原聊天记录保留。`memoryEnabled` 关闭时，助手暂停后台提取、自动召回和记忆工具读写，设置页的查询、修改和删除仍可使用。
 
 ## 7. 请求异常
 

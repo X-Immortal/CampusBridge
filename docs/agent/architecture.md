@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.26 · **更新日期：** 2026-12-31
+**版本：** 1.27 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -35,11 +35,15 @@ flowchart TB
         FastAPI["Python · FastAPI · AG-UI 1.0 端点"]
         Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills"]
         Canvas["Canvas Service"]
+        Memory["Memory Service · Mem0 OSS"]
         SDK["OpenAPI 生成的 Python Business Client"]
         PG[("PostgreSQL + pgvector<br/>Checkpointer · 会话与设置 · Canvas · Mem0")]
         FastAPI --> Harness
         FastAPI -->|Canvas API| Canvas
         Harness -->|Canvas 工具| Canvas
+        FastAPI -->|记忆管理 API| Memory
+        Harness -->|召回与记忆工具| Memory
+        Memory --> PG
         Canvas --> PG
         Harness --> PG
         Harness --> SDK
@@ -53,7 +57,8 @@ flowchart TB
     Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
     Gateway -->|/api/agent/v1/*| FastAPI
     SDK -->|受控 HTTP REST + 用户 Bearer 透传| Spring
-    Harness -->|推理及记忆服务调用| LLM
+    Harness -->|推理与摘要| LLM
+    Memory -->|提取与向量化| LLM
 ```
 
 ### 1.2 三端职责与数据归属
@@ -77,13 +82,13 @@ flowchart TB
 | 业务服务 | Java 17、Spring Boot、Spring Security、MyBatis-Plus、MySQL、Redis | 账号、业务规则、事务、实时通知与私信 |
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
-| 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端，封装用户侧工具，按需读取领域资料 |
-| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引、Canvas 和账号设置 |
-| 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号提取、检索、修正和删除自然语言记忆 |
+| 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端。业务工具和助手基础工具全量常驻，Skills 索引常驻，正文与参考资料按需读取 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引、提取进度、Canvas 和账号设置 |
+| 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号管理自然语言记忆，支持后台批量提取、会话首次召回和模型主动读写 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
 
-**中间件按能力接入同一个 Agent。** LangChain 提供工具结果精简、逐次审批和模型请求重试。Deep Agents 提供领域资料读取和保留原消息的摘要能力。项目通过模型调用前后的钩子接收追加输入，将消息所附的业务引用、编辑内容和相关记忆提供给模型。
+**中间件按能力接入同一个 Agent。** LangChain 提供工具结果精简、逐次审批和模型请求重试。Deep Agents 提供领域资料读取和保留原消息的摘要能力。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
 
 | 能力 | 采用的中间件 | 配置边界 |
 | --- | --- | --- |
@@ -116,7 +121,11 @@ flowchart TB
 flowchart LR
     User["用户"] -->|文字、表单答复、业务对象引用| Input["消息与上下文"]
     Input --> Model["主模型"]
-    Skills["领域知识与记忆"] --> Input
+    Skills["Skills 索引与领域资料"] --> Input
+    Memory["Memory Service"] -->|自动召回| Input
+    Model --> MemoryTools["记忆工具"]
+    MemoryTools <--> Memory
+    MemoryTools -->|结构化结果| Input
     Model -->|文字或界面描述| Output["流式消息与生成式 UI"]
     Output --> User
     Model -->|工具名与参数| Auth["授权中间件"]
@@ -144,11 +153,13 @@ Agent Service 将引用保存在所属消息的元数据中。中间件按原顺
 | 来源 | 表达的内容 |
 | --- | --- |
 | 文字、表单提交、提问答复 | 用户的请求与更正。表单提交携带字段值及界面和组件的标识，提问答复关联原问题 |
-| 运行环境 | 当前日期、时间、时区及登录令牌中的实名状态（`verified`）。消息发送时间帮助模型理解“昨天”“今晚”等相对时间 |
+| 输入时的环境 | 保存用户发言时间和当时的实名状态（`verified`）。发送时间帮助模型理解发言中的“昨天”“今晚”等相对时间 |
+| 推理时的环境 | 本次推理的日期、时间和时区，供模型判断距离约定还有多久 |
 | Canvas 上下文 | 用户发出本次输入时，已打开的各个 Canvas 的 `surfaceId`、完整绑定数据与所见修订号 |
 | 业务页或助手选择器 | 每个引用各自携带对象类型、定位信息和适用的所见版本，排列顺序帮助模型理解“第二位”等指代 |
 | Skills 与参考资料 | 业务规则、适用条件、操作后果、工具用法和处理建议 |
-| 历史消息与长期记忆 | 用户的偏好、经历和先前讨论过的内容 |
+| 会话历史 | 先前的讨论、工具调用及结果，压缩后的历史摘要 |
+| 长期记忆 | 当前账号的相关偏好与经历。模型可按需检索、添加、纠正和删除记忆 |
 | 业务工具结果 | 按当前账号权限返回的结构化业务数据和执行结果 |
 
 ### 3.2 生成式 UI 与提问
@@ -184,7 +195,8 @@ A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验
 ```mermaid
 flowchart TB
     API["接入与协议"] --> Core["推理循环与运行时"]
-    API --> Memory["会话、设置与记忆"]
+    API --> Session["会话与账号设置"]
+    API -->|记忆管理| Memory["Memory Service"]
     API --> UIAdapter["AG-UI 事件映射"]
     API -->|Canvas API| Canvas["Canvas Service"]
     Core --> CanvasTools["Canvas 工具"]
@@ -194,7 +206,12 @@ flowchart TB
     Core --> Inline["内嵌界面工具"]
     Inline --> A2UI
     Core --> Domain["业务工具与领域知识"]
-    Core --> Memory
+    Core --> Session
+    Core -->|自动召回与记忆工具| Memory
+    Batch["后台批量提取"] -->|新增对话与提取进度| Session
+    Batch --> Memory
+    Memory -->|记忆开关| Session
+    Memory --> Mem0["Mem0 OSS · pgvector"]
     Core --> ModelAdapter["模型适配"]
     Domain --> SDK["OpenAPI 生成的业务 SDK"]
 ```
@@ -219,11 +236,15 @@ flowchart TB
 
 | 内容 | 保存与使用方式 |
 | --- | --- |
-| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存原消息、工具调用与结果、摘要进度及中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存消息及其附加上下文、工具调用与结果、摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
+| 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。摘要和初始召回结果之后按时间追加消息，末尾附上当前时间 |
 | 长对话 | 压缩作用于模型输入，历史可完整回看。主模型同时负责推理和摘要，摘要失败时通过 `RUN_ERROR` 结束本轮 |
-| 个性化 | Mem0 OSS 负责自然语言记忆的提取和向量化，使用 `pgvector` 做语义检索。应用负责账号隔离、记忆开关和条目管理接口 |
+| 长期记忆 | Memory Service 从登录身份取得 `user_id`，统一检查开关和条目归属。Mem0 OSS 负责提取、向量化和检索。设置页和模型工具管理同一组账号记忆 |
+| 后台提取 | 按会话记录提取进度。达到轮数或空闲时长后，从已有历史读取新增的用户与助手对话，交给 Mem0 提取。提取模型默认复用主模型 |
 | Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
 | 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
+
+每个会话首次推理时召回相关记忆。后续输入、工具循环、Steer 和 Continue 沿用已加载的内容。模型可根据新线索主动检索。纠正、删除或关闭记忆时，受影响的会话在下次推理前更新已加载的内容。
 
 记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
@@ -309,7 +330,7 @@ Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 
 | **ADR-04** | Skills、Markdown References 与 1.0 业务契约 | 领域知识按需加载，业务裁决集中在 1.0 |
 | **ADR-05** | Agent Service 使用 PostgreSQL 与 `pgvector` | 会话、Canvas、记忆与向量检索共用存储，校园互助记录经 1.0 接口读取 |
 | **ADR-06** | AG-UI、A2UI、AGenUI 与 FluidMarkdown | 流式事件、原生组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
-| **ADR-07** | 单主模型负责推理与摘要，Mem0 OSS 管理长期记忆 | 摘要沿用主模型的理解能力，历史偏好与经历通过同一接口查看、修正和删除 |
+| **ADR-07** | 单主模型负责推理与摘要，Mem0 OSS 管理长期记忆 | 会话历史支持压缩和恢复，账号记忆支持跨会话复用。自动提取和主动管理共用同一组条目 |
 | **ADR-08** | 内嵌界面随消息保存，Canvas 由 2.0 独立管理，个人草稿箱归 1.0 | 用户和模型可以在不同时间修改同一份内容，保存与恢复独立于推理和中断 |
 | **ADR-09** | 1.0 原生令牌认证，Agent Service 本地验签并透传，客户端单飞刷新 | 两种入口共用账号权限，避免并发轮换刷新令牌 |
 | **ADR-10** | HarmonyOS NEXT、ArkUI、MVVM、State Management V2 与原生导航 | 传统业务与助手共享组件、身份与导航体系 |
