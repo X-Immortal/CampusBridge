@@ -1,13 +1,12 @@
 """Run both provider SDKs offline and inspect their actual SSE requests."""
 
 import json
+from functools import partial
 
 import httpx
 import httpx2
 import pytest
-from langchain_anthropic import ChatAnthropic
 from langchain_core.messages import HumanMessage, ToolMessage
-from langchain_openai import ChatOpenAI
 from scripted import (
     BusinessStub,
     app_with_model,
@@ -19,9 +18,28 @@ from scripted import (
 )
 from support import PNG
 
+from campusbridge_agent.config import ChatModelSettings
+from campusbridge_agent.models import registry
+
 TOOL = "list_my_task_drafts"
 ANSWER = "目前没有草稿。"
 CALL_ID = "draft_list_1"
+
+
+def provider_model(provider, transport, monkeypatch, *, use_responses_api=None):
+    monkeypatch.setattr(
+        registry, "init_chat_model", partial(registry.init_chat_model, http_async_client=transport)
+    )
+    config = ChatModelSettings.model_validate(
+        {
+            "provider": provider,
+            "name": "claude-sonnet-4-5" if provider == "anthropic" else "gpt-4.1-mini",
+            "api_key": "test-only",
+            "base_url": "https://example.invalid/v1",
+            "use_responses_api": use_responses_api,
+        }
+    )
+    return registry.chat_model(config, timeout=10, temperature=0)
 
 
 def chat_completions(tool):
@@ -109,7 +127,7 @@ def anthropic_messages(tool):
 
 
 @pytest.mark.parametrize("provider", ["anthropic", "openai"])
-async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider):
+async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider, monkeypatch):
     calls = []
     transport_sdk = httpx2 if provider == "anthropic" else httpx
 
@@ -125,17 +143,7 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
     async with transport_sdk.AsyncClient(
         transport=transport_sdk.MockTransport(respond)
     ) as transport:
-        config = dict(
-            api_key="unused-example",
-            base_url="https://example.invalid/v1",
-            http_async_client=transport,
-            max_retries=0,
-        )
-        model = (
-            ChatAnthropic(model="claude-sonnet-4-5", **config)
-            if provider == "anthropic"
-            else ChatOpenAI(model="gpt-4.1-mini", **config)
-        )
+        model = provider_model(provider, transport, monkeypatch)
         stub = BusinessStub()
         app = app_with_model(settings, model, stub)
         async with app.router.lifespan_context(app), http_client(app) as client:
@@ -194,7 +202,7 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
 
 
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
-async def test_provider_sdk_encodes_both_user_and_tool_images(provider):
+async def test_provider_sdk_encodes_both_user_and_tool_images(provider, monkeypatch):
     requests = []
     transport_sdk = httpx2 if provider == "anthropic" else httpx
 
@@ -232,16 +240,11 @@ async def test_provider_sdk_encodes_both_user_and_tool_images(provider):
     async with transport_sdk.AsyncClient(
         transport=transport_sdk.MockTransport(respond)
     ) as transport:
-        config = dict(
-            api_key="test-only",
-            base_url="https://example.invalid/v1",
-            http_async_client=transport,
-            max_retries=0,
-        )
-        model = (
-            ChatAnthropic(model="claude-sonnet-4-5", **config)
-            if provider == "anthropic"
-            else ChatOpenAI(model="gpt-4.1-mini", use_responses_api=True, **config)
+        model = provider_model(
+            provider,
+            transport,
+            monkeypatch,
+            use_responses_api=True if provider == "openai" else None,
         )
         image = {"type": "image", "mime_type": "image/png", "base64": PNG}
         result = await model.ainvoke(

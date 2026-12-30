@@ -25,7 +25,9 @@ docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 | `MEMORY_EXTRACTION_TURNS`、`MEMORY_IDLE_SECONDS` | 长期记忆批量提取的新增轮数和空闲秒数，默认分别为 5 和 1,800。达到任一条件后，后台从上次成功处理的位置读取新增对话 |
 | `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`、`LANGFUSE_BASE_URL` | 自托管 Langfuse 项目凭据与服务地址。追踪保留调用、耗时和用量等信息，屏蔽输入输出正文 |
 
-对话模型使用 JSON 对象，`provider` 支持 `openai` 和 `anthropic`，默认 `openai`。向量配置使用同样的 `name`、`api_key` 和可选的 `base_url` 字段。下面的示例使用占位值。
+对话模型使用 JSON 对象，`provider` 支持 `openai` 和 `anthropic`，默认 `openai`。向量配置使用同样的 `name`、`api_key` 和可选的 `base_url` 字段。
+
+使用支持[图片工具结果](https://developers.openai.com/api/docs/guides/function-calling)的 OpenAI Responses 端点时，在对话模型配置中设置 [`"use_responses_api": true`](https://docs.langchain.com/oss/python/integrations/chat/openai)。省略时沿用 SDK 的端点选择。下面的示例使用占位值。
 
 ```dotenv
 MAIN_AGENT='{"provider":"openai","name":"chat-model","api_key":"replace-me","base_url":"https://model.example.invalid/v1"}'

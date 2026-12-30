@@ -13,6 +13,11 @@ def chat_model(
 ) -> BaseChatModel | None:
     if config is None:
         return None
+    options = (
+        config.model_dump(include={"use_responses_api"}, exclude_none=True)
+        if config.provider == "openai"
+        else {}
+    )
     return init_chat_model(
         config.name,
         model_provider=config.provider,
@@ -22,6 +27,7 @@ def chat_model(
         max_retries=0,
         profile={"max_input_tokens": config.max_input_tokens} if config.max_input_tokens else None,
         base_url=str(config.base_url) if config.base_url else None,
+        **options,
     )
 
 

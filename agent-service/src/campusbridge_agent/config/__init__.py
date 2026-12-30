@@ -11,6 +11,7 @@ class ChatModelSettings(BaseModel):
     base_url: AnyHttpUrl | None = None
     api_key: SecretStr
     max_input_tokens: int | None = Field(default=None, gt=0)
+    use_responses_api: bool | None = None
 
 
 class EmbeddingSettings(BaseModel):
