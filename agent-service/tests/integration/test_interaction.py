@@ -406,7 +406,6 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         thread = await create_thread(client)
         _, first = await run(client, thread, "帮我接 69 号任务")
         interrupt = first[-1]["outcome"]["interrupts"][0]
-        approval_id = interrupt["metadata"]["approvalId"]
 
         action = {
             "name": "open_detail",
@@ -436,7 +435,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
                 {
                     "interruptId": interrupt["id"],
                     "status": "resolved",
-                    "payload": {"approvalId": approval_id, "decisions": [{"type": "reject"}]},
+                    "payload": {"type": "reject"},
                 }
             ],
         )

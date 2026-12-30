@@ -21,15 +21,11 @@ class PendingInterrupt(ApiModel):
     reason: InterruptReason
     message: str
     question: QuestionCard | None = Field(default=None, exclude_if=lambda value: value is None)
-    approval_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
     approval: ApprovalDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def approval_detail(item: Interrupt) -> ApprovalDetail:
-    """Render exactly the arguments held by LangGraph for this pending call."""
-    value = item.value
-    name = value["name"]
-    summary: JsonObject = value["args"]
+def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDetail:
+    """Describe the same tool call in the pending panel and the timeline."""
     title, effect = CONFIRMATIONS[name]
     if name in {"publish_task", "publish_task_draft"} and summary.get("rewardType") == "ONLINE":
         amount = summary.get("rewardAmount")
@@ -42,8 +38,7 @@ def approval_detail(item: Interrupt) -> ApprovalDetail:
         title = "拒绝解除任务" if summary["action"] == "REJECT" else "撤回解除申请"
         effect = "任务继续履行，交付期限不变。"
     return ApprovalDetail(
-        approval_id=f"appr_{item.id}",
-        tool_call_id=value["tool_call_id"],
+        tool_call_id=call_id,
         action_name=name,
         action_title=title,
         summary=summary,
@@ -61,12 +56,11 @@ def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
             message=value["question"]["questions"][0]["prompt"],
             question=QuestionCard.model_validate(value["question"]),
         )
-    approval = approval_detail(raw)
+    approval = approval_detail(value["tool_call_id"], value["name"], value["args"])
     return PendingInterrupt(
         interrupt_id=raw.id,
         reason=InterruptReason.TOOL_APPROVAL,
         message=approval.action_title,
-        approval_id=approval.approval_id,
         approval=approval,
     )
 
@@ -98,6 +92,4 @@ class Interrupts:
                 **info.approval.model_dump(by_alias=True),
                 "allowedDecisions": list(ApprovalDecision),
             }
-            schema = ApprovalReply.model_json_schema()
-            schema["properties"]["approvalId"]["const"] = info.approval_id
-            item.response_schema = schema
+            item.response_schema = ApprovalReply.model_json_schema()

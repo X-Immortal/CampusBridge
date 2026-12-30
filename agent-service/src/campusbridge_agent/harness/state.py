@@ -3,7 +3,6 @@ from typing import Annotated, NotRequired
 
 from langchain.agents import AgentState
 from langchain_core.runnables import RunnableConfig
-from pydantic import Field
 
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 from campusbridge_agent.ui.canvas import Canvas, merge_canvases
@@ -18,13 +17,8 @@ class ApprovalDecision(StrEnum):
     REJECT = "reject"
 
 
-class Decision(ApiInput):
-    type: ApprovalDecision
-
-
 class ApprovalReply(ApiInput):
-    approval_id: str = Field(min_length=1, max_length=64)
-    decisions: Annotated[list[Decision], Field(min_length=1, max_length=1)]
+    type: ApprovalDecision
 
 
 class InterruptReason(StrEnum):
@@ -37,7 +31,6 @@ class CampusBridgeAgentState(AgentState):
 
 
 class ApprovalDetail(ApiModel):
-    approval_id: str
     tool_call_id: str
     action_name: str
     action_title: str

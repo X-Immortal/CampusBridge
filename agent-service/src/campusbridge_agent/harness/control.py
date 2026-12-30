@@ -22,7 +22,6 @@ class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, An
         assert context
         run = context.run
         run.approvals.clear()
-        run.decision = None
         run.write_started = False
         run.canvas_writes.clear()
         async with run.input_lock:

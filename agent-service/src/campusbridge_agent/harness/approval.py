@@ -21,6 +21,7 @@ from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
+from campusbridge_agent.ui.interrupts import approval_detail
 
 logger = logging.getLogger(__name__)
 
@@ -59,11 +60,11 @@ class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntim
             return await handler(request)
         context = request.runtime.context
         assert isinstance(context, AgentRuntimeContext) and call_id is not None
-        pending = context.run.approvals.get(call_id)
+        approvals = context.run.approvals
         started = perf_counter()
         try:
             self.registry.validate(name, call["args"])
-            if pending or (
+            if call_id in approvals or (
                 name in self.interrupt_on
                 and (await self.accounts.get(context.user_id)).confirm_important_actions
             ):
@@ -73,14 +74,15 @@ class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntim
             assert isinstance(result, ToolMessage)
         except BusinessApiError as exc:
             result = business_error(call_id, exc, writing=name in WRITE_TOOLS)
-        if pending:
-            decision = context.run.decision
+        decision = approvals.get(call_id)
+        if decision:
+            approval = approval_detail(call_id, name, call["args"])
             if decision == ApprovalDecision.REJECT:
                 result = result_message(
                     call_id, {"code": "REJECTED", "message": "用户拒绝了本次操作"}, status="error"
                 )
             result.response_metadata.update(
-                approval=pending.model_dump(by_alias=True), decision=decision
+                approval=approval.model_dump(by_alias=True), decision=decision
             )
         result.name = name
         result.response_metadata["createdAt"] = datetime.now(UTC).isoformat()
@@ -89,7 +91,7 @@ class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntim
             context.trace_id,
             name,
             call_id,
-            context.run.decision if pending else None,
+            decision,
             result.status,
             (perf_counter() - started) * 1000,
         )

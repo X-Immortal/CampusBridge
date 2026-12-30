@@ -11,14 +11,13 @@ from campusbridge_agent.clients.generated.models.user_view_role import UserViewR
 from campusbridge_agent.schemas import AssistantSettings, JsonObject
 
 if TYPE_CHECKING:
-    from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
+    from campusbridge_agent.harness.state import ApprovalDecision
     from campusbridge_agent.ui.canvas import Canvas, CanvasEdit
 
 
 @dataclass(slots=True)
 class RunState:
-    approvals: dict[str, "ApprovalDetail"] = field(default_factory=dict)
-    decision: "ApprovalDecision | None" = None
+    approvals: dict[str, "ApprovalDecision | None"] = field(default_factory=dict)
     inbox: list[HumanMessage] = field(default_factory=list)
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True

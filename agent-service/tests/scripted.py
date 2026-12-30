@@ -297,17 +297,5 @@ def first_card_action(events):
 
 
 def approval(events, decision="approve"):
-    finished = events[-1]
-    assert finished["type"] == "RUN_FINISHED", events
-    assert finished["outcome"]["type"] == "interrupt", events
-    interrupt = finished["outcome"]["interrupts"][0]
-    return [
-        {
-            "interruptId": interrupt["id"],
-            "status": "resolved",
-            "payload": {
-                "approvalId": interrupt["metadata"]["approvalId"],
-                "decisions": [{"type": decision}],
-            },
-        }
-    ]
+    assert events[-1]["outcome"]["interrupts"][0]["reason"] == "tool_approval", events
+    return answer(events, {"type": decision})

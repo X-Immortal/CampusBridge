@@ -31,7 +31,6 @@ from campusbridge_agent.schemas import (
 )
 from campusbridge_agent.ui.canvas import canvas_edits
 from campusbridge_agent.ui.components import UserAction
-from campusbridge_agent.ui.interrupts import approval_detail
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,
@@ -185,13 +184,12 @@ def prepare_questions(
 
 def prepare_approval(entry: ResumeEntry, run: RunState, call_id: str) -> ResumeEntry:
     try:
-        answer = ApprovalReply.model_validate(entry.payload)
+        decision = ApprovalReply.model_validate(entry.payload).type
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
-    if answer.approval_id != run.approvals[call_id].approval_id:
-        raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "确认编号与本次调用不符")
-    decision = ApprovalDecision.REJECT if entry.status == "cancelled" else answer.decisions[0].type
-    run.decision = decision
+    if entry.status == "cancelled":
+        decision = ApprovalDecision.REJECT
+    run.approvals[call_id] = decision
     return ResumeEntry(
         interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}
     )
@@ -234,8 +232,10 @@ def prepare_input(
         raw = pending.get(resume[0].interrupt_id)
         if not raw:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
+        # LangGraph can re-enter sibling calls on a partial resume. Their original
+        # interrupts still require a decision even if the account setting changed.
         run.approvals = {
-            item.value["tool_call_id"]: approval_detail(item)
+            item.value["tool_call_id"]: None
             for item in pending.values()
             if item.value["type"] == InterruptReason.TOOL_APPROVAL
         }

@@ -43,7 +43,9 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         history = await thread_detail(client, thread)
-        assert history["pendingInterrupts"][0]["approval"]["summary"] == panel["summary"]
+        history_panel = history["pendingInterrupts"][0]["approval"]
+        assert history_panel["summary"] == panel["summary"]
+        assert history_panel["toolCallId"] == panel["toolCallId"] == "post"
         consent = approval(start)
         denied, _ = await run(client, thread, resume=consent, headers=auth_headers(102))
         assert denied.status_code == 404 and not stub.calls
@@ -64,7 +66,7 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
             item for item in history["timeline"] if item.get("toolCallId") == "post"
         ]
         assert call["arguments"]["draftId"] == 100
-        assert decision["approval"]["approvalId"] == panel["approvalId"]
+        assert decision["approval"] == history_panel
         assert decision["decision"] == "approve"
         assert receipt["status"] == "success" and json.loads(receipt["content"])["id"] == 69
 
@@ -144,23 +146,21 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
         assert "TASK_STATE_CONFLICT" in str(output) and "当前任务状态不允许此操作" in str(output)
 
 
-async def test_approval_response_schema_matches_validation_and_current_id(agent):
-    from campusbridge_agent.harness.state import ApprovalReply
-
-    client, model, _ = agent
+async def test_approval_accepts_only_a_single_decision_for_the_pending_call(agent):
+    client, model, stub = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("cancel_task", {"taskId": 69}))
     _, events = await run(client, thread, "取消任务")
     item = events[-1]["outcome"]["interrupts"][0]
     schema = item["responseSchema"]
-    expected = ApprovalReply.model_json_schema()
-    expected["properties"]["approvalId"]["const"] = item["metadata"]["approvalId"]
-    assert schema == expected
+    assert list(schema["properties"]) == schema["required"] == ["type"]
     assert schema["additionalProperties"] is False
-    consent = approval(events)
-    consent[0]["payload"]["decisions"][0]["taskId"] = 70
-    response, _ = await run(client, thread, resume=consent)
-    assert response.status_code == 400
+    for payload in [{"type": "approve", "taskId": 70}, {"type": "edit"}, {}]:
+        consent = approval(events)
+        consent[0]["payload"] = payload
+        response, _ = await run(client, thread, resume=consent)
+        assert response.status_code == 400
+    assert not stub.calls
     await run(client, thread, resume=approval(events, decision="reject"))
 
 
@@ -294,18 +294,23 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
             {
                 "interruptId": item["interruptId"],
                 "status": "resolved",
-                "payload": {"approvalId": item["approvalId"], "decisions": [{"type": decision}]},
+                "payload": {"type": decision},
             }
         ]
 
-    swapped = decide(first, "approve")
-    swapped[0]["interruptId"] = second["interruptId"]
-    assert (await run(client, thread, resume=swapped))[0].status_code == 409
-    _, partial = await run(client, thread, resume=decide(second, "approve"))
-    assert partial[-1]["outcome"]["type"] == "interrupt", partial
-    assert set(stub.drafts) == {100}
-    assert (await thread_detail(client, thread))["pendingInterrupts"] == [first]
-    _, done = await run(client, thread, resume=decide(first, "reject"))
+    both = decide(first, "approve") + decide(second, "approve")
+    assert (await run(client, thread, resume=both))[0].status_code == 400
+    settings = f"{PREFIX}/settings"
+    await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": False})
+    try:
+        _, partial = await run(client, thread, resume=decide(second, "approve"))
+        assert partial[-1]["outcome"]["type"] == "interrupt", partial
+        assert set(stub.drafts) == {100}
+        assert (await thread_detail(client, thread))["pendingInterrupts"] == [first]
+        assert (await run(client, thread, resume=decide(second, "approve")))[0].status_code == 409
+        _, done = await run(client, thread, resume=decide(first, "reject"))
+    finally:
+        await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": True})
     assert done[-1]["outcome"]["type"] == "success", done
     assert set(stub.drafts) == {100}
     assert sum(call[0] == "DELETE" for call in stub.calls) == 1

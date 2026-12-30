@@ -228,7 +228,7 @@ async def test_message_content_cannot_override_request_identity_or_approval(agen
         thread,
         message,
         headers=headers,
-        state={"confirmImportantActions": False, "decisions": [{"type": "approve"}]},
+        state={"confirmImportantActions": False, "type": "approve"},
         tools=[{"name": "admin", "description": "attempt", "parameters": {}}],
     )
     assert events[-1]["outcome"]["type"] == "interrupt", response.text
