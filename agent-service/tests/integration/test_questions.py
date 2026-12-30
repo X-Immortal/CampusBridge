@@ -36,6 +36,25 @@ def reply(question, value):
     return {"userAction": {"name": "answer", "questionId": question["questionId"], "answer": value}}
 
 
+@pytest.mark.parametrize("invalid", [[QUESTIONS[0], QUESTIONS[0]], [{"id": "site", "prompt": ""}]])
+async def test_invalid_question_returns_a_tool_error_and_allows_correction(agent, invalid):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        question_call("bad", questions=invalid),
+        question_call("corrected", mode="async", questions=QUESTIONS),
+    )
+    _, events = await run(client, thread, "补充校区和时间")
+    assert events[-1]["outcome"]["type"] == "success"
+    (card,) = cards(events)
+    assert card["questions"][0]["id"] == "site"
+    error = next(
+        m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "bad"
+    )
+    assert error.status == "error" and error.text
+    assert not (await thread_detail(client, thread))["pendingInterrupts"]
+
+
 async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
     model = ScriptedModel()
     model.enqueue(question_call(questions=QUESTIONS))

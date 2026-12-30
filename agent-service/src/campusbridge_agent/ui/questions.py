@@ -8,6 +8,7 @@ from typing import Annotated, Literal, Self
 from langchain.tools import ToolRuntime, tool
 from langchain_core.callbacks.manager import adispatch_custom_event
 from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.tools import ToolException
 from langgraph.types import Command, interrupt
 from pydantic import Field, StrictBool, StringConstraints, model_validator
 
@@ -89,7 +90,7 @@ async def ask_user(
 ) -> Command[str]:
     """提问卡片。sync 等待关键答复，async 发出后可继续。每题有 id 和 prompt，可给 options、multiple 和 allowFreeText。"""
     if len({question.id for question in questions}) != len(questions):
-        raise ValueError("问题编号重复")
+        raise ToolException("问题编号重复")
     assert runtime.tool_call_id and runtime.execution_info
     origin = runtime.state["messages"][-1]
     card = QuestionCard(
@@ -120,3 +121,6 @@ async def ask_user(
         response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
     )
     return Command(update={"messages": [message]})
+
+
+ask_user.handle_tool_error = True
