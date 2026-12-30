@@ -1,5 +1,5 @@
 import logging
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Any, Protocol
@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field, ValidationError
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import AuthenticatedClient
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
-from campusbridge_agent.clients.generated.types import Unset
+from campusbridge_agent.clients.generated.types import File, Unset
 from campusbridge_agent.errors import AgentErrorCode, BusinessCode, FieldIssue
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
@@ -38,7 +38,10 @@ class OperationResponse[T](Protocol):
     def status_code(self) -> int: ...
 
     @property
-    def parsed(self) -> DataEnvelope[T] | ErrorResponse | None: ...
+    def parsed(self) -> DataEnvelope[T] | ErrorResponse | File | None: ...
+
+    @property
+    def headers(self) -> Mapping[str, str]: ...
 
 
 @dataclass(frozen=True)
@@ -128,13 +131,21 @@ class BusinessApi:
         self,
         context: AgentRuntimeContext | None,
         operation: Awaitable[OperationResponse[T]],
-    ) -> T | None:
+    ) -> T | File | None:
         marker = _request_context.set(context)
         try:
             response = await operation
             if response.status_code == 204:
                 return None
             envelope = response.parsed
+            if isinstance(envelope, File):
+                # The SDK exposes the payload and Content-Type separately.
+                envelope.mime_type = (
+                    response.headers.get("content-type", "").partition(";")[0].strip().lower()
+                )
+                if not envelope.mime_type.startswith("image/"):
+                    raise invalid_response()
+                return envelope
             if (
                 envelope is None
                 or isinstance(envelope, ErrorResponse)

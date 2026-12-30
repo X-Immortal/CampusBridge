@@ -1,6 +1,7 @@
 """Adapt SDK calls and JSON results to LangChain's tool boundary."""
 
 import json
+from base64 import b64encode
 from datetime import date, datetime
 from typing import Any, Literal
 
@@ -12,9 +13,17 @@ from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.clients.business_api import BusinessApi, Operation
 from campusbridge_agent.clients.generated.models.file_view import FileView
-from campusbridge_agent.clients.generated.types import Unset
+from campusbridge_agent.clients.generated.types import File, Unset
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import business_time, business_timestamp
+
+IMAGE_RECEIPTS = {
+    "read_user_avatar": "已查看用户头像",
+    "read_message_image": "已查看私聊图片",
+    "read_post_image": "已查看帖子图片",
+    "read_completion_image": "已查看交付凭证图片",
+    "read_dispute_image": "已查看争议举证图片",
+}
 
 
 def _wire_value(value: Any) -> object:
@@ -51,6 +60,20 @@ def business_tool(name: str, operation: Operation, business: BusinessApi) -> Str
                 # JSON Schema accepts 7.0 as an integer. Path and query parameters need "7".
                 args[key] = int(value)
         data = await business.call(runtime.context, operation.invoke(business.client, args))
+        if isinstance(data, File):
+            assert data.mime_type
+            receipt = json.dumps({"message": IMAGE_RECEIPTS[name], **args}, ensure_ascii=False)
+            return ToolMessage(
+                content_blocks=[
+                    {"type": "text", "text": receipt},
+                    {
+                        "type": "image",
+                        "mime_type": data.mime_type,
+                        "base64": b64encode(data.payload.read()).decode("ascii"),
+                    },
+                ],
+                tool_call_id=runtime.tool_call_id,
+            )
         return result_message(runtime.tool_call_id, {"code": "SUCCESS"} if data is None else data)
 
     return StructuredTool.from_function(

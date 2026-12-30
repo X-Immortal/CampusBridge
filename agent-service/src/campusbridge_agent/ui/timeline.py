@@ -2,6 +2,8 @@ import json
 from datetime import timedelta
 from typing import Annotated, Literal
 
+from ag_ui.core import ImagePart, TextPart
+from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
@@ -46,7 +48,7 @@ class ConversationItem(TimelineItem):
 class MessageItem(ConversationItem):
     kind: Literal["message"]
     role: Literal["user", "assistant"]
-    content: str
+    content: str | list[TextPart | ImagePart]
 
 
 class FormReply(ConversationItem):
@@ -129,6 +131,13 @@ def conversation_item(
                 question_id=metadata.get("questionId"),
             )
         text = reply
+    elif isinstance(message, HumanMessage) and isinstance(message.content, list):
+        # The history API excludes unset fields. Keep AG-UI's default discriminators on the wire.
+        text = [
+            part.model_copy(update={"type": part.type})
+            for part in convert_langchain_multimodal_to_agui(message.content)
+            if isinstance(part, (ImagePart, TextPart))
+        ]
     elif isinstance(message, (HumanMessage, AIMessage)):
         text = message.text
     else:

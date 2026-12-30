@@ -1,14 +1,17 @@
 import json
+from base64 import b64decode
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cached_property
+from io import BytesIO
 from typing import Annotated, Self
 from uuid import uuid4
 
 from a2ui.core.schema.v0_9.client_to_server import A2uiClientAction, A2uiClientDataModel
-from ag_ui.core import ResumeEntry, RunAgentInput, UserMessage
-from langchain_core.messages import HumanMessage
+from ag_ui.core import DataSource, ImagePart, ResumeEntry, RunAgentInput, TextPart, UserMessage
+from langchain_core.messages import ContentBlock, HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
+from PIL import Image
 from pydantic import (
     Field,
     JsonValue,
@@ -141,6 +144,39 @@ def read_text(value: object) -> str:
         ) from exc
 
 
+def read_blocks(message: UserMessage) -> list[ContentBlock]:
+    """Convert AG-UI inline media once, retaining the order of text and images."""
+    assert isinstance(message.content, list)
+    blocks: list[ContentBlock] = []
+    text_size = 0
+    for part in message.content:
+        if isinstance(part, TextPart):
+            text_size += len(part.text)
+            blocks.append({"type": "text", "text": part.text})
+        elif isinstance(part, ImagePart) and isinstance(part.source, DataSource):
+            source = part.source
+            try:
+                with Image.open(BytesIO(b64decode(source.value, validate=True))) as image:
+                    if (
+                        not source.mime_type.startswith("image/")
+                        or image.get_format_mimetype() != source.mime_type
+                    ):
+                        raise ValueError("图片媒体类型不匹配")
+                    image.verify()
+            except (ValueError, OSError, SyntaxError, Image.DecompressionBombError) as exc:
+                raise ApiError(AgentErrorCode.VALIDATION_FAILED, "图片数据或媒体类型无效") from exc
+            blocks.append({"type": "image", "mime_type": source.mime_type, "base64": source.value})
+        else:
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "消息只支持文字和内嵌图片")
+    if text_size > INPUT_LIMIT or not any(
+        b["type"] == "image" or (b["type"] == "text" and b["text"].strip()) for b in blocks
+    ):
+        raise ApiError(
+            AgentErrorCode.VALIDATION_FAILED, f"请发送图片或文字，文字合计不超过 {INPUT_LIMIT} 字"
+        )
+    return blocks
+
+
 def read_answer(card: QuestionCard, value: object) -> Answer:
     try:
         answer = TypeAdapter(Answer).validate_python(value)
@@ -188,6 +224,12 @@ def user_input(
         text = "界面操作数据\n" + action.content
     else:
         assert message
+        if isinstance(message.content, list):
+            return HumanMessage(
+                id=f"user_{uuid4().hex}",
+                content_blocks=read_blocks(message),
+                response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
+            )
         text = read_text(message.content)
     return HumanMessage(
         id=f"user_{uuid4().hex}",
@@ -281,7 +323,9 @@ def prepare_input(
         message = user_input(body.user_message, props, run)
         run.inbox.append(message)
         assert message.id
-        latest = UserMessage(id=message.id, content=message.text)
+        latest = UserMessage(
+            id=message.id, content=body.user_message.content if body.user_message else message.text
+        )
 
     if props and (resume or props.continuing):
         run.input_context = props.input_context()

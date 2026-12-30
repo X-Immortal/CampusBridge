@@ -14,7 +14,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import PNG, auth_headers
 
 
 async def fill_history(app, thread):
@@ -177,6 +177,35 @@ async def test_archived_messages_are_searchable_only_in_their_own_thread(agent, 
         _, events = await run(client, other, "查看资料")
         assert "history-0 " not in str(events)
         assert next(m for m in model.calls[-1] if isinstance(m, ToolMessage)).status == "error"
+
+
+async def test_summary_sees_images_and_history_can_reopen_the_original(agent, settings):
+    client, model, _ = agent
+    app = client._transport.app
+    thread = await create_thread(client)
+    photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
+    await run(client, thread, [photo])
+    await fill_history(app, thread)
+    model.calls.clear()
+    model.enqueue(AIMessage("照片里有一张纸条"), AIMessage("好的"))
+    _, events = await run(client, thread, "再看这张图")
+    assert events[-1]["type"] == "RUN_FINISHED", events[-1]
+    assert PNG in str(model.calls[0]) and PNG not in str(model.calls[-1])
+    assert PNG not in str(events) and "照片里有一张纸条" not in str(events)
+    state = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
+    (media,) = [key for key in state.values["files"] if "/media/" in key]
+    model = ScriptedModel()
+    cold = app_with_model(settings, model, BusinessStub())
+    async with cold.router.lifespan_context(cold), http_client(cold) as client:
+        model.enqueue(tool_call("read_file", {"file_path": media}, "open"))
+        _, events = await run(client, thread, "当时的纸条是什么颜色？")
+        receipt = next(e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT")
+        assert receipt == "已查看历史图片" and PNG not in str(events)
+        picture = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
+        assert PNG in str(picture.content_blocks)
+        items = (await thread_detail(client, thread))["timeline"]
+        assert any(i.get("content") == [photo] for i in items)
+        assert next(i for i in items if i["kind"] == "tool_result")["content"] == receipt
 
 
 async def test_delta_history_recovers_old_checkpoints_and_id_updates(app):

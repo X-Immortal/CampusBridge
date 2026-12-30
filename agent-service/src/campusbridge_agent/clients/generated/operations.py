@@ -1,6 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
 from ..business_api import Operation
+from .api.chat import read_message_image
 from .api.community import (
     create_post_with_images,
     create_reply,
@@ -9,8 +10,9 @@ from .api.community import (
     list_posts,
     list_replies,
     locate_reply,
+    read_image_1,
 )
-from .api.disputes import evidence, open_with_images
+from .api.disputes import evidence, image, open_with_images
 from .api.follows import followers, following
 from .api.notifications import get_notification, list_1, unread_count
 from .api.points import account
@@ -41,16 +43,105 @@ from .api.tasks import (
     pending_task_count,
     propose_negotiation,
     publish_task_draft,
+    read_completion_image,
     reject_completion,
     submit_completion_with_images,
     task_overview,
     update_task_draft,
 )
-from .api.users import get_my_profile, get_user_homepage, search_users
+from .api.users import get_my_profile, get_user_homepage, read_avatar, search_users
 from .api.verifications import get_my_verification
 from .types import UNSET
 
 OPERATIONS: dict[str, Operation] = {
+    "read_user_avatar": Operation(
+        summary="读取用户头像",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {"userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "required": ["userId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: read_avatar.asyncio_detailed(
+            client=client,
+            user_id=args["userId"],
+        ),
+    ),
+    "read_message_image": Operation(
+        summary="读取私聊图片",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "conversationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "messageId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+            },
+            "required": ["conversationId", "messageId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: read_message_image.asyncio_detailed(
+            client=client,
+            conversation_id=args["conversationId"],
+            message_id=args["messageId"],
+        ),
+    ),
+    "read_post_image": Operation(
+        summary="读取帖子图片",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+            },
+            "required": ["postId", "fileId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: read_image_1.asyncio_detailed(
+            client=client,
+            post_id=args["postId"],
+            file_id=args["fileId"],
+        ),
+    ),
+    "read_completion_image": Operation(
+        summary="读取完成凭证图片",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "proofId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+            },
+            "required": ["taskId", "proofId", "fileId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: read_completion_image.asyncio_detailed(
+            client=client,
+            task_id=args["taskId"],
+            proof_id=args["proofId"],
+            file_id=args["fileId"],
+        ),
+    ),
+    "read_dispute_image": Operation(
+        summary="读取争议举证图片",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "id": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+            },
+            "required": ["id", "fileId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: image.asyncio_detailed(
+            client=client,
+            id=args["id"],
+            file_id=args["fileId"],
+        ),
+    ),
     "get_my_profile": Operation(
         summary="查询本人资料",
         writing=False,

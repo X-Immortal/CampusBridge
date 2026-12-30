@@ -1,6 +1,11 @@
 """User-facing OpenAPI operations, model guidance and confirmation settings."""
 
 EXPOSED_OPERATIONS = {
+    "readAvatar": "read_user_avatar",
+    "readMessageImage": "read_message_image",
+    "readImage_1": "read_post_image",
+    "readCompletionImage": "read_completion_image",
+    "image": "read_dispute_image",
     "getMyProfile": "get_my_profile",
     "account": "get_my_points",
     "getMyVerification": "get_my_verification",

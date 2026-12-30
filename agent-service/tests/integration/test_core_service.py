@@ -3,6 +3,7 @@
 import json
 import os
 import subprocess
+from base64 import b64decode
 from datetime import datetime, timedelta
 from pathlib import Path
 from secrets import token_hex
@@ -10,6 +11,7 @@ from zoneinfo import ZoneInfo
 
 import httpx
 import pytest
+from langchain_core.messages import ToolMessage
 from pydantic import AnyHttpUrl
 from scripted import (
     PREFIX,
@@ -21,7 +23,7 @@ from scripted import (
     task_fields,
     tool_call,
 )
-from support import JWT_SECRET
+from support import JWT_SECRET, PNG
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
@@ -487,9 +489,7 @@ async def test_new_applicant_does_not_change_pending_selection(services):
     assert (await core.get(path)).json()["data"]["providerId"] == first["applicantId"]
 
 
-async def test_replacement_proof_requires_its_own_call(services):
-    client, model, core, owner = services
-    thread = await create_thread(client, owner)
+async def accepted_task(core):
     provider = await login(core, "liangfan")
     response = await core.post("/tasks", json=native_task_fields())
     assert response.is_success, response.text
@@ -499,6 +499,53 @@ async def test_replacement_proof_requires_its_own_call(services):
         path + "/accept", headers=provider, json={"termsVersion": task["termsVersion"]}
     )
     accepted.raise_for_status()
+    return task["id"], provider
+
+
+async def test_proof_image_permissions_and_receipt_match_core_service(services):
+    client, model, core, owner = services
+    task_id, provider = await accepted_task(core)
+    path = f"/tasks/{task_id}"
+    uploaded = await core.post(
+        path + "/completion",
+        headers=provider,
+        files={
+            "data": (None, json.dumps({"description": "北门值班室"}), "application/json"),
+            "files": ("delivery.png", b64decode(PNG), "image/png"),
+        },
+    )
+    assert uploaded.is_success, uploaded.text
+    thread = await create_thread(client, owner)
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "detail"))
+    _, events = await run(client, thread, "查看交付记录", headers=owner)
+    (submission,) = result(events)["submissions"]
+    (image,) = submission["attachments"]
+    ids = {"taskId": task_id, "proofId": submission["proof"]["id"], "fileId": image["id"]}
+    model.enqueue(tool_call("read_completion_image", ids, "photo"))
+    _, events = await run(client, thread, "照片上是什么？", headers=owner)
+    assert result(events) == {"message": "已查看交付凭证图片", **ids}
+    assert PNG not in str(events)
+    photo = next(
+        m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "photo"
+    )
+    assert photo.content_blocks[-1]["base64"] == PNG
+    other = await login(core, "caixi")
+    thread = await create_thread(client, other)
+    model.enqueue(tool_call("read_completion_image", ids, "refused"))
+    _, events = await run(client, thread, "查看照片", headers=other)
+    forbidden = await core.get(
+        f"{path}/completion/{ids['proofId']}/images/{image['id']}", headers=other
+    )
+    assert forbidden.status_code in (403, 404)
+    assert result(events)["code"] == forbidden.json()["code"]
+    assert PNG not in str(model.calls[-1])
+
+
+async def test_replacement_proof_requires_its_own_call(services):
+    client, model, core, owner = services
+    thread = await create_thread(client, owner)
+    task_id, provider = await accepted_task(core)
+    path = f"/tasks/{task_id}"
 
     async def submit(description):
         response = await core.post(
@@ -508,7 +555,7 @@ async def test_replacement_proof_requires_its_own_call(services):
         return response.json()["data"]["id"]
 
     original = await submit("已送到")
-    args = {"taskId": task["id"], "proofId": original}
+    args = {"taskId": task_id, "proofId": original}
     model.enqueue(tool_call("confirm_completion", args, "first"))
     _, waiting = await run(client, thread, "确认这份交付", headers=owner)
     rejected = await core.post(
@@ -519,7 +566,7 @@ async def test_replacement_proof_requires_its_own_call(services):
     _, stale = await run(client, thread, resume=approval(waiting), headers=owner)
     assert result(stale)["code"] == "TASK_STATE_CONFLICT"
 
-    model.enqueue(tool_call("get_task_detail", {"taskId": task["id"]}, "check"))
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "check"))
     _, detail = await run(client, thread, "看下补交的说明", headers=owner)
     current = result(detail)
     assert current["status"] == "PENDING_CONFIRMATION"

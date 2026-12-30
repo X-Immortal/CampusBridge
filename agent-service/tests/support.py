@@ -4,6 +4,8 @@ from datetime import UTC, datetime, timedelta
 import jwt
 from langchain_core.embeddings import Embeddings
 
+PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+
 JWT_SECRET = "test-only-jwt-secret-for-campusbridge"
 
 
