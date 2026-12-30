@@ -1,4 +1,4 @@
-"""Enable pgvector and create account settings and conversation threads."""
+"""Enable pgvector and create account settings, conversation threads and canvases."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -38,7 +38,22 @@ def upgrade() -> None:
         ["user_id", "updated_at", "thread_id"],
     )
 
+    op.create_table(
+        "agent_canvases",
+        sa.Column(
+            "thread_id",
+            sa.String(64),
+            sa.ForeignKey("agent_threads.thread_id", ondelete="CASCADE"),
+            primary_key=True,
+        ),
+        sa.Column("surface_id", sa.String(80), primary_key=True),
+        sa.Column("operations", JSONB, nullable=False),
+        sa.Column("revision", sa.BigInteger, nullable=False, server_default="1"),
+        sa.Column("open", sa.Boolean, nullable=False, server_default="true"),
+    )
+
 
 def downgrade() -> None:
+    op.drop_table("agent_canvases")
     op.drop_table("agent_threads")
     op.drop_table("agent_account_settings")

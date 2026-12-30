@@ -12,7 +12,6 @@ from campusbridge_agent.schemas import AssistantSettings, JsonObject
 
 if TYPE_CHECKING:
     from campusbridge_agent.harness.state import ApprovalDecision
-    from campusbridge_agent.ui.canvas import Canvas, CanvasEdit
 
 
 @dataclass(slots=True)
@@ -22,12 +21,10 @@ class RunState:
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stopping: bool = False
-    continuing: bool = False
+    input_context: JsonObject = field(default_factory=dict)
     write_started: bool = False
     user_texts: list[str] = field(default_factory=list, repr=False)
-    inline_ids: set[str] = field(default_factory=set)
-    canvas_edits: list["CanvasEdit"] = field(default_factory=list)
-    canvas_writes: dict[str, "Canvas"] = field(default_factory=dict)
+    surface_ids: set[str] = field(default_factory=set)
     memory: JsonObject | None = None
     questions: dict[str, JsonObject] = field(default_factory=dict)
     authentication_required: bool = False

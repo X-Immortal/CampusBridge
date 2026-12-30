@@ -1,4 +1,4 @@
-"""Bridge A2UI renderer state, checkpoint snapshots and AG-UI events."""
+"""Bridge A2UI renderer state, surface snapshots and AG-UI events."""
 
 from typing import Final, Literal
 
@@ -63,7 +63,7 @@ def surface_operations(
 def commit_surface(
     surface_id: str, operations: list[JsonObject], *, previous: list[JsonObject] | None = None
 ) -> list[JsonObject]:
-    """Keep a replayable SDK snapshot in the LangGraph checkpoint."""
+    """Validate the batch and return a replayable A2UI snapshot."""
     state = RendererState([CAMPUS])
     if previous:
         state.commit(previous)

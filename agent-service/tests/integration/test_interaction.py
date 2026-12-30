@@ -195,7 +195,12 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         model.enqueue(
             tool_call(
                 "update_canvas",
-                {"surface_id": "tasks", "data_path": "/items/0/title", "value": "new"},
+                {
+                    "surface_id": "tasks",
+                    "revision": 1,
+                    "data_path": "/items/0/title",
+                    "value": "new",
+                },
                 "refresh",
             )
         )
@@ -558,7 +563,12 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
     model.enqueue(
         tool_call(
             "update_canvas",
-            {"surface_id": "compare", "data_path": "/people/0/applicationId", "value": 8},
+            {
+                "surface_id": "compare",
+                "revision": 1,
+                "data_path": "/people/0/applicationId",
+                "value": 8,
+            },
             "conflict",
         )
     )

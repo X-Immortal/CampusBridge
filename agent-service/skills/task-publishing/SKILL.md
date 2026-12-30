@@ -3,7 +3,7 @@ name: task-publishing
 description: 澄清校园互助需求、同步草稿、任务发布与取消后重发。
 ---
 
-用户和助手共同编辑时，可用 open_canvas 展示任务内容。按最新编辑值用 update_canvas 修改相关字段，保留用户的其他输入。编辑区可以暂存尚未保存的内容。
+与用户共同起草任务时，可用 open_canvas 打开编辑区。get_canvas 读取最新内容，update_canvas 按编辑区的修订号局部修改。编辑区保存在助手服务，写入个人草稿箱另用草稿工具。
 
 新建草稿时，用 create_task_draft 保存已知内容。更新已有草稿时，用 update_task_draft 提交草稿编号、所见版本和修改后的完整草稿，包括要保留的字段。缺少原稿内容或版本时，可用 get_task_draft 查询。
 

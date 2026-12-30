@@ -6,6 +6,7 @@ from sqlalchemy import (
     Column,
     DateTime,
     Enum,
+    ForeignKey,
     Index,
     MetaData,
     String,
@@ -54,4 +55,19 @@ threads = Table(
 )
 Index(
     "ix_agent_threads_owner_updated", threads.c.user_id, threads.c.updated_at, threads.c.thread_id
+)
+
+canvases = Table(
+    "agent_canvases",
+    metadata,
+    Column(
+        "thread_id",
+        String(64),
+        ForeignKey(threads.c.thread_id, ondelete="CASCADE"),
+        primary_key=True,
+    ),
+    Column("surface_id", String(80), primary_key=True),
+    Column("operations", JSONB, nullable=False),
+    Column("revision", BigInteger, nullable=False, server_default="1"),
+    Column("open", Boolean, nullable=False, server_default="true"),
 )

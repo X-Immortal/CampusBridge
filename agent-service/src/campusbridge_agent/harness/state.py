@@ -1,11 +1,8 @@
 from enum import StrEnum
-from typing import Annotated, NotRequired
 
-from langchain.agents import AgentState
 from langchain_core.runnables import RunnableConfig
 
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
-from campusbridge_agent.ui.canvas import Canvas, merge_canvases
 
 
 def graph_config(thread_id: str) -> RunnableConfig:
@@ -24,10 +21,6 @@ class ApprovalReply(ApiInput):
 class InterruptReason(StrEnum):
     ASK_USER = "ask_user"
     TOOL_APPROVAL = "tool_approval"
-
-
-class CampusBridgeAgentState(AgentState):
-    canvases: NotRequired[Annotated[dict[str, Canvas], merge_canvases]]
 
 
 class ApprovalDetail(ApiModel):

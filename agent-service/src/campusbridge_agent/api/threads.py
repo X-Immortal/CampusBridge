@@ -1,9 +1,7 @@
 from typing import Annotated
 
-from a2ui.core.schema.v0_9.client_to_server import A2uiClientDataModel
-from fastapi import APIRouter, Depends, Path, Query, Request
-from langgraph.graph import END, START
-from pydantic import Field, StrictBool
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import Field
 
 from campusbridge_agent.api.dependencies import OwnedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, reply
@@ -11,14 +9,7 @@ from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.memory.threads import ThreadView
-from campusbridge_agent.schemas import (
-    ApiInput,
-    Identifier,
-    JsonObject,
-    PageResult,
-    PositiveId,
-)
-from campusbridge_agent.ui.canvas import CanvasDetail, apply_edit, canvas_edits
+from campusbridge_agent.schemas import ApiInput, PageResult
 from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
 
 router = APIRouter(prefix="/threads", tags=["threads"])
@@ -56,7 +47,10 @@ async def get_thread(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-    return reply(request, thread_detail(snapshot, thread, before, limit, services.business_tools))
+    canvases = await services.canvases.list_for_thread(thread.thread_id)
+    return reply(
+        request, thread_detail(snapshot, thread, before, limit, services.business_tools, canvases)
+    )
 
 
 @router.delete("/{threadId}", dependencies=[Depends(exclusive_thread)])
@@ -66,46 +60,3 @@ async def archive_thread(
     if not await services.threads.archive(context):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
     return reply(request, None)
-
-
-class CanvasChange(ApiInput):
-    revision: PositiveId
-    open: StrictBool
-    data: JsonObject | None = None
-
-
-@router.patch(
-    "/{threadId}/canvases/{surfaceId}",
-    dependencies=[Depends(exclusive_thread)],
-    response_model_exclude_unset=True,
-)
-async def change_canvas(
-    request: Request,
-    services: Services,
-    thread: OwnedThread,
-    surface_id: Annotated[Identifier, Path(alias="surfaceId")],
-    body: CanvasChange,
-) -> ApiResponse[CanvasDetail]:
-    config = graph_config(thread.thread_id)
-    snapshot = await services.graph.aget_state(config)
-    canvases = snapshot.values.get("canvases", {})
-    canvas = canvases.get(surface_id)
-    if not canvas:
-        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "编辑区不存在")
-    if snapshot.interrupts:
-        raise ApiError(AgentErrorCode.INTERRUPT_PENDING, "请先处理本次提问或确认")
-    if canvas["revision"] != body.revision:
-        raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "编辑区已更新，请先核对当前内容")
-    if body.data is not None:
-        edits = canvas_edits(
-            canvases,
-            A2uiClientDataModel(surfaces={surface_id: body.data}),
-            {surface_id: body.revision},
-        )
-        if edits and edits[0].changed:
-            canvas = apply_edit(canvas, edits[0])
-        canvas = {**canvas, "conflicts": {}}
-    updated = {**canvas, "open": body.open, "revision": body.revision + 1}
-    await services.graph.aupdate_state(config, {"canvases": {surface_id: updated}}, as_node=START)
-    await services.graph.aupdate_state(config, None, as_node=END)
-    return reply(request, CanvasDetail.model_validate({"surfaceId": surface_id, **updated}))

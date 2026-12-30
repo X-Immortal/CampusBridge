@@ -1,6 +1,7 @@
 from datetime import UTC, datetime
 from typing import Any
 
+from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain_core.messages import AIMessage, BaseMessage, ToolMessage
 from langgraph.graph import END, START
@@ -8,53 +9,37 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import StateSnapshot
 
-from campusbridge_agent.harness.state import CampusBridgeAgentState, InterruptReason, graph_config
+from campusbridge_agent.harness.state import InterruptReason, graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.ui.canvas import Canvas, apply_edit, emit_canvas
 
 
-class RunControl(AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
+class RunControl(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
     @hook_config(can_jump_to=["end"])
     async def abefore_model(
-        self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
+        self, state: AgentState, runtime: Runtime[AgentRuntimeContext]
     ) -> dict[str, Any] | None:
         context = runtime.context
         assert context
         run = context.run
         run.approvals.clear()
         run.write_started = False
-        run.canvas_writes.clear()
         async with run.input_lock:
             if run.stopping or run.authentication_required:
                 return {"jump_to": "end"}
             run.acknowledge(state["messages"])
-            if not run.inbox and not run.canvas_edits:
+            if not run.inbox:
                 return None
             batch = run.inbox.copy()
-            edit_count = len(run.canvas_edits)
-            edits = {edit.surface_id: edit for edit in run.canvas_edits}
-        updates: dict[str, Any] = {"messages": batch} if batch else {}
         for message in batch:
             metadata = message.response_metadata
             content = metadata.get("userAction", metadata.get("answer", message.text))
             if isinstance(content, str):
                 run.add_text(content)
-        canvases: dict[str, Canvas] = {}
-        for key, edit in edits.items():
-            if edit.changed:
-                canvas = apply_edit(state.get("canvases", {})[key], edit)
-                canvases[key] = canvas
-                await emit_canvas(key, canvas, [canvas["operations"][-1]])
-        # Stop can cancel an emission. Only consume the edits in this batch once
-        # it is ready, leaving any later Steer data for the next model step.
-        del run.canvas_edits[:edit_count]
-        if canvases:
-            updates["canvases"] = canvases
-        return updates
+        return {"messages": batch}
 
     @hook_config(can_jump_to=["model", "end"])
     async def aafter_model(
-        self, state: CampusBridgeAgentState, runtime: Runtime[AgentRuntimeContext]
+        self, state: AgentState, runtime: Runtime[AgentRuntimeContext]
     ) -> dict[str, Any] | None:
         context = runtime.context
         assert context

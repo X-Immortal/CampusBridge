@@ -22,6 +22,7 @@ from ag_ui.core import (
 from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
 from ag_ui_langgraph.agent import ProcessedEvents
+from langchain.agents import AgentState
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
@@ -29,7 +30,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.state import CampusBridgeAgentState, graph_config
+from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts
@@ -71,7 +72,7 @@ class CampusUiAgent(LangGraphAgent):
         # New messages and Steer share RunControl's input order. Only resume
         # commands re-enter a suspended tool. Continue starts a fresh model step.
         if not isinstance(options["input"], Command):
-            options["input"] = CampusBridgeAgentState(messages=[])
+            options["input"] = AgentState(messages=[])
         return options
 
     async def _handle_single_event(
@@ -125,12 +126,7 @@ class CampusUiAgent(LangGraphAgent):
                 preview := previews.get(event.tool_call_id)
             ):
                 yield event
-                if frame := preview.feed(
-                    event.delta,
-                    self.context.run.inline_ids
-                    | self.context.run.canvas_writes.keys()
-                    | values.get("canvases", {}).keys(),
-                ):
+                if frame := preview.feed(event.delta, self.context.run.surface_ids):
                     yield frame
                 continue
             elif isinstance(event, ToolCallResultEvent):

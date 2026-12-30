@@ -8,6 +8,7 @@ from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from langgraph.graph.state import CompiledStateGraph
 
 from campusbridge_agent.auth import authenticate
+from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
@@ -23,7 +24,7 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 @dataclass(frozen=True, slots=True)
 class ActiveRun:
     context: AgentRuntimeContext
-    task: asyncio.Task[None]
+    task: asyncio.Task[str | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,12 +34,13 @@ class AppServices:
     database: Database
     accounts: AccountSettings
     threads: Threads
+    canvases: CanvasService
     business: BusinessApi
     business_tools: frozenset[str]
     memories: MemoryService
     tracing: Tracing
     graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]
-    runs: dict[tuple[int, str, str], ActiveRun] = field(default_factory=dict)
+    runs: dict[str, ActiveRun] = field(default_factory=dict)
     active_threads: set[tuple[int, str]] = field(default_factory=set)
 
     def invalidate_memory(self, user_id: int) -> None:

@@ -7,12 +7,14 @@ from fastapi import APIRouter, FastAPI, Request
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
 
+from campusbridge_agent.api.canvases import router as canvas_router
 from campusbridge_agent.api.dependencies import AppServices, Services
 from campusbridge_agent.api.memories import router as memory_router
 from campusbridge_agent.api.responses import ApiResponse, ErrorResponse, install_responses, reply
 from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.settings import router as settings_router
 from campusbridge_agent.api.threads import router as threads_router
+from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentErrorCode, ApiError
@@ -32,6 +34,7 @@ router = APIRouter(
     responses={"4XX": {"model": ErrorResponse}, "5XX": {"model": ErrorResponse}},
 )
 router.include_router(threads_router)
+router.include_router(canvas_router)
 router.include_router(runs_router)
 router.include_router(memory_router)
 router.include_router(settings_router)
@@ -90,7 +93,9 @@ def create_app(
             )
             resources.push_async_callback(memories.close)
             tools = ToolRegistry.build(business)
+            canvases = CanvasService(database.engine)
             graph = build_agent(
+                canvases=canvases,
                 checkpointer=database.checkpointer,
                 models=registry,
                 business_tools=tools,
@@ -103,6 +108,7 @@ def create_app(
                 models=registry,
                 database=database,
                 threads=Threads(database.engine),
+                canvases=canvases,
                 accounts=accounts,
                 business=business,
                 business_tools=frozenset(tools.tools),

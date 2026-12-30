@@ -19,6 +19,8 @@ from scripted import (
 )
 from support import auth_headers
 
+from campusbridge_agent.harness.state import graph_config
+
 INITIAL = {"location": "东门", "rewardAmount": 10}
 CLIENT = {"location": "北门", "rewardAmount": 10}
 UPDATED = {"location": "北门", "rewardAmount": 15}
@@ -53,10 +55,15 @@ def sync(values, revision=1, **kwargs):
     }
 
 
-def amount(value=15):
+def amount(revision, value=15):
     return tool_call(
         "update_canvas",
-        {"surface_id": "draft", "data_path": "/fields/rewardAmount", "value": value},
+        {
+            "surface_id": "draft",
+            "revision": revision,
+            "data_path": "/fields/rewardAmount",
+            "value": value,
+        },
         "add",
     )
 
@@ -68,6 +75,11 @@ def frames(events):
 def dynamic(model, call=-1):
     context = next(m.text for m in model.calls[call] if m.text.startswith("当轮业务上下文"))
     return json.loads(context.split("\n", 1)[1])["canvases"]["draft"]
+
+
+def message_canvas(model, text, surface="draft"):
+    (header,) = [m.text.split("\n", 1)[0] for m in model.calls[-1] if "\n" + text in m.text]
+    return json.loads(header)["canvases"][surface]
 
 
 def data(canvas):
@@ -87,20 +99,46 @@ async def open_editor(client, model, thread):
     assert initial["updateDataModel"]["value"] == EDITOR["data_model"]
 
 
-async def test_user_edits_and_agent_patches_survive_restart_before_saving(settings):
+def canvas_url(thread, surface="draft"):
+    return f"{PREFIX}/threads/{thread}/canvases/{surface}"
+
+
+async def read_canvas(client, thread, surface="draft"):
+    response = await client.get(canvas_url(thread, surface), headers=auth_headers())
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+async def change_canvas(client, thread, revision, **changes):
+    response = await client.patch(
+        canvas_url(thread), json={"revision": revision, **changes}, headers=auth_headers()
+    )
+    assert response.status_code == 200, response.text
+    return response.json()["data"]
+
+
+def receipt(model, call_id):
+    return next(
+        message
+        for message in model.calls[-1]
+        if isinstance(message, ToolMessage) and message.tool_call_id == call_id
+    )
+
+
+async def test_saved_canvas_and_model_patch_survive_restart_without_a_checkpoint(settings):
     model, stub = ScriptedModel(), BusinessStub()
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         await open_editor(client, model, thread)
-        model.enqueue(amount())
-        _, events = await run(client, thread, "报酬再加五块", forwardedProps=sync(CLIENT))
+        saved = await change_canvas(client, thread, 1, data={"fields": CLIENT})
+        assert saved["open"] and saved["revision"] == 2
+        model.enqueue(amount(2))
+        _, events = await run(client, thread, "报酬再加五块", forwardedProps=sync(CLIENT, 2))
         assert events[-1]["outcome"]["type"] == "success", events
-        assert dynamic(model, -2)["data"]["fields"] == CLIENT
-        assert dynamic(model)["data"]["fields"] == UPDATED
-        posted, patch = frames(events)
-        assert posted["revision"] == patch["baseRevision"] == 2
-        assert patch["revision"] == 3
+        assert message_canvas(model, "报酬再加五块") == {"revision": 2, "data": {"fields": CLIENT}}
+        (patch,) = frames(events)
+        assert patch["open"] and patch["baseRevision"] == 2 and patch["revision"] == 3
         assert patch["a2ui_operations"] == [
             {
                 "version": "v0.9.1",
@@ -111,115 +149,134 @@ async def test_user_edits_and_agent_patches_survive_restart_before_saving(settin
                 },
             }
         ]
+        result = json.loads(receipt(model, "add").text)
+        assert result["operations"] == patch["a2ui_operations"] and result["revision"] == 3
         assert not stub.calls
+        snapshot = await app.state.services.graph.aget_state(graph_config(thread))
+        assert "canvases" not in snapshot.values
+        await app.state.services.database.checkpointer.adelete_thread(thread)
+
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         detail = await thread_detail(client, thread)
-        assert not any(i["kind"] == "surface" for i in detail["timeline"])
+        assert not detail["timeline"]
         (editor,) = detail["canvases"]
+        assert editor == await read_canvas(client, thread)
         assert data(editor) == UPDATED and editor["revision"] == 3
-        assert (await run(client, thread, "覆盖", forwardedProps=sync(CLIENT)))[
-            0
-        ].status_code == 409
-        assert not stub.calls
+        model.enqueue(tool_call("get_canvas", {"surface_id": "draft"}, "read"))
+        _, events = await run(client, thread, "看看当前编辑区")
+        assert not frames(events) and not stub.calls
+        assert json.loads(receipt(model, "read").text) == editor
+
         model.enqueue(tool_call("create_task_draft", UPDATED, "save"))
-        _, saved = await run(client, thread, "保存")
+        _, saved = await run(client, thread, "保存到草稿箱")
         assert saved[-1]["outcome"]["type"] == "success", saved
         assert stub.drafts[100]["location"] == "北门" and stub.drafts[100]["rewardAmount"] == 15
 
 
-@pytest.mark.parametrize("action", [True, False])
-async def test_canvas_sync_on_component_action_and_continue(agent, action):
-    client, model, stub = agent
+async def test_action_and_continue_carry_context_without_writing_canvas(agent):
+    client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    edited = {**CLIENT, "description": "帮我检查示例 Bearer eyJdemo.payload.example 的格式"}
-    extra = (
-        {
-            "userAction": {
-                "name": "preview",
-                "surfaceId": "draft",
-                "sourceComponentId": "editor",
-                "context": {"description": edited["description"]},
-            }
-        }
-        if action
-        else {"continue": True}
-    )
-    _, events = await run(client, thread, forwardedProps=sync(edited, **extra))
-    assert events[-1]["outcome"]["type"] == "success", events
-    assert dynamic(model)["data"]["fields"] == edited
+    saved = await change_canvas(client, thread, 1, data={"fields": CLIENT})
+    action = {
+        "name": "preview",
+        "surfaceId": "draft",
+        "sourceComponentId": "editor",
+        "context": {"location": INITIAL["location"]},
+    }
+    _, events = await run(client, thread, forwardedProps=sync(INITIAL, 1, userAction=action))
+    assert not frames(events)
+    assert message_canvas(model, "界面操作数据") == {"revision": 1, "data": {"fields": INITIAL}}
+    _, events = await run(client, thread, forwardedProps=sync(CLIENT, 2, **{"continue": True}))
+    assert not frames(events)
+    assert dynamic(model) == {"revision": 2, "data": {"fields": CLIENT}}
     state = await thread_detail(client, thread)
-    assert data(state["canvases"][0]) == edited
-    replies = [m["payload"] for m in state["timeline"] if m["kind"] == "form_reply"]
-    assert replies == ([extra["userAction"]] if action else [])
-    assert not stub.calls
+    assert state["canvases"] == [saved]
+    assert [m["payload"] for m in state["timeline"] if m["kind"] == "form_reply"] == [action]
 
 
-async def test_canvas_preserves_model_defined_fields_and_json_types(agent):
+async def test_whole_data_replacement_and_independent_open_state(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    values = {**INITIAL, "selection": {"value": 1, "notes": ["东门碰头"]}}
-    await run(client, thread, "我的选择", forwardedProps=sync(values))
-    values["selection"]["value"] = True
-    response, _ = await run(client, thread, "调整选择", forwardedProps=sync(values, 2))
-    assert response.status_code == 200
-    (editor,) = (await thread_detail(client, thread))["canvases"]
-    assert editor["revision"] == 3
-    assert data(editor)["selection"]["value"] is True
-    assert dynamic(model)["data"]["fields"] == values
+    first = await change_canvas(client, thread, 1, open=False)
+    assert data(first) == INITIAL and not first["open"]
+    values = {"selection": {"value": True, "notes": ["东门碰头", 1, None]}}
+    result = await change_canvas(client, thread, 2, data=values)
+    assert result["operations"][-1]["updateDataModel"]["value"] == values
+    assert result["operations"][:2] == first["operations"][:2]
+    assert not result["open"]
+    reopened = await change_canvas(client, thread, 3, open=True)
+    assert reopened["open"] and reopened["operations"] == result["operations"]
+    cleared = await change_canvas(client, thread, 4, data={})
+    assert cleared["operations"][-1]["updateDataModel"]["value"] == {}
+    for body in ({"revision": 5}, {"revision": 5, "changes": []}, {"open": False}):
+        response = await client.patch(canvas_url(thread), json=body, headers=auth_headers())
+        assert response.status_code == 400
+    assert await read_canvas(client, thread) == cleared
 
 
-async def test_parallel_changes_keep_both_canvas_fields(agent):
+async def test_one_of_two_concurrent_saves_wins_even_on_different_fields(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    model.enqueue(
-        AIMessage(
-            content="",
-            tool_calls=[
-                {
-                    "name": "update_canvas",
-                    "id": key,
-                    "args": {
-                        "surface_id": "draft",
-                        "data_path": f"/fields/{key}",
-                        "value": value,
-                    },
-                }
-                for key, value in UPDATED.items()
-            ],
+    responses = await asyncio.gather(
+        *(
+            client.patch(
+                canvas_url(thread),
+                json={"revision": 1, "data": {"fields": fields}},
+                headers=auth_headers(),
+            )
+            for fields in (CLIENT, {**INITIAL, "rewardAmount": 15})
         )
     )
-    _, events = await run(client, thread, "改到北门，报酬加五块")
-    assert events[-1]["outcome"]["type"] == "success", events
-    assert sorted(f["revision"] for f in frames(events)) == [2, 3]
-    (editor,) = (await thread_detail(client, thread))["canvases"]
-    assert data(editor) == UPDATED and editor["revision"] == 3
-    assert dynamic(model)["data"]["fields"] == UPDATED
+    saved, rejected = sorted(responses, key=lambda response: response.status_code)
+    assert saved.status_code == 200
+    assert rejected.status_code == 409 and rejected.json()["code"] == "BUSINESS_CONFLICT"
+    latest = await read_canvas(client, thread)
+    assert latest == saved.json()["data"] and latest["revision"] == 2
+    assert data(latest) in (CLIENT, {**INITIAL, "rewardAmount": 15})
+
+    model.enqueue(amount(1), tool_call("get_canvas", {"surface_id": "draft"}, "read"))
+    _, events = await run(client, thread, "调整报酬")
+    assert not frames(events)
+    assert receipt(model, "add").status == "error"
+    assert "BUSINESS_CONFLICT" in receipt(model, "add").text
+    assert json.loads(receipt(model, "read").text) == latest
 
 
-async def test_canvas_can_close_reopen_and_change_structure(agent):
-    client, model, stub = agent
+async def test_canvas_is_scoped_to_an_owned_active_thread(agent):
+    client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    path = f"{PREFIX}/threads/{thread}/canvases/draft"
-    close = {"revision": 1, "open": False, "data": {"fields": CLIENT}}
-    assert (await client.patch(path, json=close, headers=auth_headers(202))).status_code == 404
-    closed = await client.patch(path, json=close, headers=auth_headers())
-    assert closed.status_code == 200, closed.text
-    assert not closed.json()["data"]["open"]
-    assert (await client.patch(path, json=close, headers=auth_headers())).status_code == 409
-    model.enqueue(amount())
-    _, events = await run(client, thread, "试一下")
-    assert frames(events) == [] and dynamic(model) == {"closed": True}
+    path = canvas_url(thread)
+    assert (await client.get(path, headers=auth_headers(202))).status_code == 404
+    edit = {"revision": 1, "open": False}
+    assert (await client.patch(path, headers=auth_headers(202), json=edit)).status_code == 404
+    other = await create_thread(client)
+    assert (await client.get(canvas_url(other), headers=auth_headers())).status_code == 404
+    await open_editor(client, model, other)
+    await change_canvas(client, other, 1, data={"fields": CLIENT})
+    assert data(await read_canvas(client, thread)) == INITIAL
+    await client.delete(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+    assert (await client.get(path, headers=auth_headers())).status_code == 404
+    assert (await client.patch(path, headers=auth_headers(), json=edit)).status_code == 404
+    assert data(await read_canvas(client, other)) == CLIENT
+
+
+async def test_reopen_keeps_fields_and_publishes_component_updates(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    await change_canvas(client, thread, 1, data={"fields": CLIENT}, open=False)
     model.enqueue(
         tool_call("open_canvas", {"surface_id": "draft"}, "reopen"),
         tool_call(
             "update_canvas",
             {
                 "surface_id": "draft",
+                "revision": 3,
                 "components": [{"id": "label", "component": "Text", "text": "送达地点"}],
             },
             "label",
@@ -227,12 +284,29 @@ async def test_canvas_can_close_reopen_and_change_structure(agent):
     )
     _, events = await run(client, thread, "重新打开，改改标题")
     reopened, patch = frames(events)
+    assert reopened["open"] and reopened["revision"] == patch["baseRevision"] == 3
     assert len(reopened["a2ui_operations"]) == 3 and len(patch["a2ui_operations"]) == 1
     assert "updateComponents" in patch["a2ui_operations"][0]
-    detail = await thread_detail(client, thread)
-    assert data(detail["canvases"][0]) == CLIENT
-    assert detail["canvases"][0]["open"] and "送达地点" in str(detail["canvases"][0])
-    assert not stub.calls
+    editor = await read_canvas(client, thread)
+    assert data(editor) == CLIENT and editor["revision"] == 4
+    assert editor["open"] and "送达地点" in str(editor)
+
+
+async def test_invalid_creation_allows_retry_with_the_same_surface_id(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    invalid = {
+        **EDITOR,
+        "components": [{"id": "root", "component": "Column", "children": ["missing"]}],
+    }
+    model.enqueue(
+        tool_call("open_canvas", invalid, "invalid"), tool_call("open_canvas", EDITOR, "retry")
+    )
+    _, events = await run(client, thread, "创建编辑区")
+    assert receipt(model, "invalid").status == "error"
+    assert receipt(model, "retry").status == "success"
+    (created,) = frames(events)
+    assert created["surfaceId"] == "draft" and created["revision"] == 1
 
 
 async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
@@ -245,6 +319,7 @@ async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
             "update_canvas",
             {
                 "surface_id": "draft",
+                "revision": 1,
                 "components": [{**root, "children": ["missing"]}],
                 "data_path": "/fields/location",
                 "value": "错误的地点",
@@ -253,7 +328,11 @@ async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
         ),
         tool_call(
             "update_canvas",
-            {"surface_id": "draft", "components": [{**root, "children": ["editor"]}]},
+            {
+                "surface_id": "draft",
+                "revision": 1,
+                "components": [{**root, "children": ["editor"]}],
+            },
             "replace",
         ),
     )
@@ -269,67 +348,42 @@ async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
     components = editor["operations"][1]["updateComponents"]["components"]
     assert [c["id"] for c in components] == ["root", "editor"]
     assert data(editor) == INITIAL
-    model.enqueue(amount())
+    model.enqueue(amount(2))
     _, events = await run(client, thread, "把报酬改成 15")
     assert frames(events)[0]["revision"] == 3
-    assert dynamic(model)["data"]["fields"] == {**INITIAL, "rewardAmount": 15}
+    assert data(await read_canvas(client, thread)) == {**INITIAL, "rewardAmount": 15}
 
 
-@pytest.mark.parametrize("resume", [False, True])
-async def test_last_canvas_snapshot_wins_across_steer_and_continue(settings, resume):
-    model, entered, release = paused_model(before_call=2)
+async def test_user_can_save_immediately_on_interrupt_before_sse_closes(settings):
+    model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
+    async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         await open_editor(client, model, thread)
-        path = f"{PREFIX}/threads/{thread}/runs/editing"
+        model.enqueue(question_call())
 
-        async def steer(location):
-            response = await client.post(
-                f"{path}/steer",
-                json={
-                    "messages": [{"id": location, "role": "user", "content": location}],
-                    "forwardedProps": sync({**INITIAL, "location": location}),
-                },
-                headers=auth_headers(),
-            )
-            assert response.status_code == 200, response.text
+        async def observe_stream(scope, receive, send):
+            async def save_on_interrupt(event):
+                if b'"RUN_FINISHED"' in event.get("body", b""):
+                    await change_canvas(client, thread, 1, data={"fields": CLIENT})
+                await send(event)
 
-        running = asyncio.create_task(run(client, thread, "核对地点", runId="editing"))
-        await entered.wait()
-        try:
-            await steer("北门")
-            if resume:
-                assert (
-                    await client.post(f"{path}/cancel", headers=auth_headers())
-                ).status_code == 200
-                _, stopped = await running
-                assert stopped[-1]["code"] == "RUN_CANCELLED"
-                expected = {**INITIAL, "location": "南门"}
-                _, events = await run(
-                    client, thread, forwardedProps=sync(expected, **{"continue": True})
-                )
-            else:
-                await steer("东门")
-                expected = INITIAL
-                release.set()
-                _, events = await running
-        finally:
-            release.set()
-        assert events[-1]["outcome"]["type"] == "success"
-        assert dynamic(model)["data"]["fields"] == expected
-        (editor,) = (await thread_detail(client, thread))["canvases"]
-        assert data(editor) == expected
-        assert editor["revision"] == (2 if resume else 1)
+            await app(scope, receive, save_on_interrupt)
+
+        async with http_client(observe_stream) as streaming_client:
+            _, events = await run(streaming_client, thread, "核对地点")
+        assert events[-1]["outcome"]["type"] == "interrupt"
+        assert data(await read_canvas(client, thread)) == CLIENT
 
 
 @pytest.mark.parametrize("pause", ["stop", "question", "approval"])
-async def test_steered_edits_reach_the_next_model_step_after_restart(settings, pause):
+async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer(settings, pause):
     model, entered, release = paused_model(before_call=2)
     app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
         await open_editor(client, model, thread)
+        await change_canvas(client, thread, 1, data={"fields": CLIENT})
         if pause == "question":
             model.enqueue(question_call())
         if pause == "approval":
@@ -338,12 +392,17 @@ async def test_steered_edits_reach_the_next_model_step_after_restart(settings, p
         await entered.wait()
         path = f"{PREFIX}/threads/{thread}/runs/editing"
         try:
+            assert data(await read_canvas(client, thread)) == CLIENT
+            response = await client.patch(
+                canvas_url(thread), json={"revision": 2, "open": False}, headers=auth_headers()
+            )
+            assert response.status_code == 409 and response.json()["code"] == "RUN_ALREADY_ACTIVE"
             response = await client.post(
                 f"{path}/steer",
                 headers=auth_headers(),
                 json={
                     "messages": [{"id": "u", "role": "user", "content": "按我改的地点"}],
-                    "forwardedProps": sync(CLIENT),
+                    "forwardedProps": sync(CLIENT, 2),
                 },
             )
             assert response.status_code == 200
@@ -360,121 +419,59 @@ async def test_steered_edits_reach_the_next_model_step_after_restart(settings, p
         else:
             reply = "照这个办" if pause == "question" else {"type": "reject"}
             follow_up = {"resume": answer(events, reply)}
+        south = {**CLIENT, "location": "南门"}
+        saved = await change_canvas(client, thread, 2, data={"fields": south}, open=pause != "stop")
+        if saved["open"]:
+            follow_up["forwardedProps"] = sync(south, 3)
 
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, **follow_up)
-        assert done[-1]["outcome"]["type"] == "success"
-        assert dynamic(model)["data"]["fields"] == CLIENT
-        assert sum(m.text.endswith("按我改的地点") for m in model.calls[-1]) == 1
+        assert done[-1]["outcome"]["type"] == "success" and not frames(done)
+        assert message_canvas(model, "按我改的地点")["data"]["fields"] == CLIENT
+        if saved["open"]:
+            assert dynamic(model)["data"]["fields"] == south
         detail = await thread_detail(client, thread)
-        assert data(detail["canvases"][0]) == CLIENT
         assert [i.get("content") for i in detail["timeline"]].count("按我改的地点") == 1
-        await run(client, thread, "看一下")
-        assert dynamic(model)["revision"] == 2
+        assert detail["canvases"] == [saved]
+        assert saved["revision"] == 3 and data(saved) == south
+        if pause == "stop":
+            assert not saved["open"]
+            assert data(await change_canvas(client, thread, 3, open=True)) == south
 
 
-async def test_stop_during_canvas_sync_retains_the_edit_and_its_message(agent, monkeypatch):
+async def test_multiple_canvases_and_independent_revisions(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    async def pause(*args):
-        entered.set()
-        await release.wait()
-
-    monkeypatch.setattr("campusbridge_agent.harness.control.emit_canvas", pause)
-    async with asyncio.timeout(20):
-        task = asyncio.create_task(
-            run(client, thread, "按我改的地点", runId="editing", forwardedProps=sync(CLIENT))
-        )
-        await entered.wait()
-        try:
-            response = await client.post(
-                f"{PREFIX}/threads/{thread}/runs/editing/cancel", headers=auth_headers()
-            )
-            assert response.status_code == 200
-        finally:
-            release.set()
-        _, stopped = await task
-    assert stopped[-1]["code"] == "RUN_CANCELLED"
-    _, done = await run(client, thread, forwardedProps={"continue": True})
-    assert done[-1]["outcome"]["type"] == "success"
-    assert dynamic(model)["data"]["fields"] == CLIENT
-    assert sum(m.text.endswith("按我改的地点") for m in model.calls[-1]) == 1
-
-
-async def test_edits_on_a_partial_reply_survive_until_the_remaining_answer(agent):
-    client, model, _ = agent
-    thread = await create_thread(client)
-    await open_editor(client, model, thread)
+    second = {
+        "surface_id": "comparison",
+        "components": [{"id": "root", "component": "Text", "text": {"path": "/name"}}],
+        "data_model": {"name": "甲"},
+    }
+    model.enqueue(tool_call("open_canvas", second, "create_comparison"))
+    await run(client, thread, "再做个对比表")
+    props = sync(INITIAL)
+    props["a2uiClientDataModel"]["surfaces"]["comparison"] = second["data_model"]
+    props["canvasRevisions"]["comparison"] = 1
     model.enqueue(
-        AIMessage(
-            content="", tool_calls=[question_call(key).tool_calls[0] for key in ("one", "two")]
+        tool_call(
+            "update_canvas",
+            {"surface_id": "comparison", "revision": 1, "data_path": "/name", "value": "乙"},
+            "change",
         )
     )
-    _, start = await run(client, thread, "分别问两个问题")
-    _, partial = await run(
-        client, thread, resume=answer(start, "第一条"), forwardedProps=sync(CLIENT)
-    )
-    assert len(partial[-1]["outcome"]["interrupts"]) == 1
-    _, done = await run(client, thread, resume=answer(partial, "第二条"))
-    assert done[-1]["outcome"]["type"] == "success"
-    assert dynamic(model)["data"]["fields"] == CLIENT
-
-
-@pytest.mark.parametrize("both_edit", [True, False])
-async def test_concurrent_edit_in_steer_preserves_fields_and_exposes_conflicting_values(
-    settings, both_edit
-):
-    model, entered, release = paused_model(before_call=2)
-    app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(25):
-        thread = await create_thread(client)
-        await open_editor(client, model, thread)
-        model.enqueue(amount())
-        running = asyncio.create_task(run(client, thread, "加五块", runId="editing"))
-        await entered.wait()
-        try:
-            values = {**CLIENT, "rewardAmount": 18} if both_edit else CLIENT
-            request = {
-                "forwardedProps": sync(values),
-                "messages": [{"id": "u", "role": "user", "content": "我也改了"}],
-            }
-            response = await client.post(
-                f"{PREFIX}/threads/{thread}/runs/editing/steer",
-                json=request,
-                headers=auth_headers(),
-            )
-            assert response.status_code == 200, response.text
-        finally:
-            release.set()
-        _, events = await running
-        assert events[-1]["outcome"]["type"] == "success", events
-        expected = values if both_edit else UPDATED
-        conflict = {"/fields/rewardAmount": {"user": 18, "assistant": 15}} if both_edit else {}
-        assert dynamic(model)["data"]["fields"] == expected
-        assert dynamic(model)["conflicts"] == conflict
-        assert frames(events)[-1]["conflicts"] == conflict
-        (editor,) = (await thread_detail(client, thread))["canvases"]
-        assert data(editor) == expected and editor["conflicts"] == conflict
-
-        if both_edit:
-            model.enqueue(amount(20))
-            _, blocked = await run(
-                client, thread, "看看这两个值", forwardedProps=sync(expected, editor["revision"])
-            )
-            assert frames(blocked) == []
-            result = await client.patch(
-                f"{PREFIX}/threads/{thread}/canvases/draft",
-                json={"revision": editor["revision"], "open": True, "data": {"fields": UPDATED}},
-                headers=auth_headers(),
-            )
-            assert result.status_code == 200, result.text
-            chosen = result.json()["data"]
-            assert data(chosen) == UPDATED and chosen["conflicts"] == {}
+    _, events = await run(client, thread, "只调整对比表", forwardedProps=props)
+    (frame,) = frames(events)
+    assert frame["surfaceId"] == "comparison"
+    assert message_canvas(model, "只调整对比表", "comparison")["data"] == second["data_model"]
+    assert message_canvas(model, "只调整对比表")["data"]["fields"] == INITIAL
+    by_id = {item["surfaceId"]: item for item in (await thread_detail(client, thread))["canvases"]}
+    comparison = by_id["comparison"]
+    assert comparison["revision"] == 2
+    assert comparison["operations"][-1]["updateDataModel"]["value"] == {"name": "乙"}
+    assert by_id["draft"]["revision"] == 1 and data(by_id["draft"]) == INITIAL
 
 
 async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
@@ -505,7 +502,7 @@ async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
     assert len([i for i in detail["timeline"] if i["kind"] == "surface"]) == 14
     assert detail["canvases"] == []
     invalid = {"a2uiClientDataModel": {"surfaces": {"card": {"x": 1}}}}
-    assert (await run(client, thread, "修改", forwardedProps=invalid))[0].status_code == 409
+    assert (await run(client, thread, "修改", forwardedProps=invalid))[0].status_code == 400
     assert not stub.calls
 
 

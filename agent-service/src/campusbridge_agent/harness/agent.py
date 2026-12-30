@@ -5,7 +5,7 @@ from typing import Any
 
 from deepagents.backends import CompositeBackend
 from deepagents.middleware.summarization import SummarizationMiddleware
-from langchain.agents import create_agent
+from langchain.agents import AgentState, create_agent
 from langchain.agents.middleware import (
     AgentMiddleware,
     ModelFallbackMiddleware,
@@ -23,9 +23,10 @@ from langchain_core.outputs import ChatResult
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.graph.state import CompiledStateGraph
 
+from campusbridge_agent.canvas.service import CanvasService
+from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import RunControl
-from campusbridge_agent.harness.state import CampusBridgeAgentState
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.models.registry import ModelRegistry
@@ -33,9 +34,8 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
-from campusbridge_agent.ui.canvas import canvas_data
 from campusbridge_agent.ui.questions import ask_user
-from campusbridge_agent.ui.tools import open_canvas, show_ui, update_canvas
+from campusbridge_agent.ui.tools import show_ui
 
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手，帮助用户表达需求、查找信息、比较方案，并在委托范围内办理业务。
 按需要使用文字、领域资料、工具和界面。根据用户的最新要求判断下一步，说明办理结果和影响。
@@ -49,12 +49,16 @@ async def message_context(
     request: ModelRequest[AgentRuntimeContext],
     handler: Callable[[ModelRequest[AgentRuntimeContext]], Awaitable[ModelResponse[Any]]],
 ) -> ModelResponse[Any]:
-    """Keep each user's timestamp and references with their text, including during summarization."""
+    """Attach the context seen at the time of each user message."""
     messages: list[AnyMessage] = []
     for message in request.messages:
         if isinstance(message, HumanMessage):
             metadata = message.response_metadata
-            source = {key: metadata[key] for key in ("createdAt", "references") if key in metadata}
+            source = {
+                key: metadata[key]
+                for key in ("createdAt", "references", "canvases")
+                if key in metadata
+            }
             if source:
                 header = json.dumps(source, ensure_ascii=False)
                 message = message.model_copy(update={"content": f"{header}\n{message.text}"})
@@ -87,9 +91,7 @@ def conversation_window(
     ]
 
 
-class DynamicContextInjectionMiddleware(
-    AgentMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]
-):
+class DynamicContextInjectionMiddleware(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
     def __init__(self, memories: MemoryService | None = None) -> None:
         self.memories = memories
 
@@ -105,19 +107,7 @@ class DynamicContextInjectionMiddleware(
             "timeZone": BUSINESS_ZONE.key,
             "verified": context.verified,
         }
-        if canvases := request.state.get("canvases"):
-            dynamic["canvases"] = {
-                sid: {
-                    "revision": canvas["revision"],
-                    "data": canvas_data(canvas),
-                    "conflicts": canvas["conflicts"],
-                }
-                if canvas["open"]
-                else {"closed": True}
-                for sid, canvas in canvases.items()
-            }
-        if context.run.continuing:
-            dynamic["userIntent"] = "用户点击了继续。结合已有结果和最新编辑内容判断下一步。"
+        dynamic.update(context.run.input_context)
         messages = list(request.messages)
         if self.memories and context.settings.memory_enabled and context.run.user_texts:
             if context.run.memory is None:
@@ -156,6 +146,7 @@ class UnavailableChatModel(BaseChatModel):
 def build_agent(
     *,
     checkpointer: BaseCheckpointSaver[Any],
+    canvases: CanvasService,
     models: ModelRegistry,
     business_tools: ToolRegistry,
     skills: CompositeBackend,
@@ -164,7 +155,7 @@ def build_agent(
 ) -> CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]:
     tools = [
         *business_tools.tools.values(),
-        *(strict_inputs(t) for t in (show_ui, open_canvas, update_canvas, ask_user)),
+        *(strict_inputs(t) for t in (show_ui, *canvas_tools(canvases), ask_user)),
     ]
     if memories.client:
         tools.append(strict_inputs(memories.search_tool()))
@@ -188,7 +179,6 @@ def build_agent(
         model=model,
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
-        state_schema=CampusBridgeAgentState,
         context_schema=AgentRuntimeContext,
         checkpointer=checkpointer,
         middleware=stack,

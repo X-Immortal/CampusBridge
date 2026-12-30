@@ -1,13 +1,13 @@
 ---
 name: "a2ui"
-description: "\u7528 show_ui\u3001open_canvas \u548C update_canvas \u7EC4\u5408\u754C\u9762\uFF0C\u67E5\u9605\u7EC4\u4EF6\u5C5E\u6027\u3001\u6570\u636E\u7ED1\u5B9A\u548C\u8868\u5355\u63D0\u4EA4\u793A\u4F8B\u3002"
+description: "\u7528 show_ui \u7EC4\u5408\u5185\u5D4C\u754C\u9762\uFF0C\u7528 open_canvas\u3001get_canvas \u548C update_canvas \u534F\u540C\u7F16\u8F91\uFF0C\u67E5\u9605\u7EC4\u4EF6\u5C5E\u6027\u3001\u6570\u636E\u7ED1\u5B9A\u548C\u8868\u5355\u63D0\u4EA4\u793A\u4F8B\u3002"
 ---
 
-用 show_ui 在一条消息中展示内容，用 open_canvas 与用户共同编辑，后续用 update_canvas 局部更新。
+用 show_ui 在一条消息中展示内容，用 open_canvas 创建或重新打开一份可跨轮次编辑的 Canvas。
 根据用户关心的内容组织 data_model，选择布局、文字和输入控件。用 {"path":"/字段名"} 绑定数据。
 组件在 components 中平铺，根组件编号为 root，父组件用编号引用子组件。List 的 children 可用 {"componentId":"row","path":"/items"} 逐项套用行布局。
 行内用 {"path":"name"} 读取本行的 name，用 {"path":"/title"} 读取整个界面的 title。
-编辑区用 data_path 定位字段，提供 value 写入，省略 value 删除该字段。
+用 get_canvas 查询指定 surface_id 的最新内容。update_canvas 传 surface_id 和所见 revision，用 components 修改组件，用 data_path 定位字段，提供 value 写入，省略 value 删除。
 按钮可以通过 event 发送结构化选择，context 中的路径在用户操作时读取。
 
 例如，以下 show_ui 参数让用户填写地点并提交。

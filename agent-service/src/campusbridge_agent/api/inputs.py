@@ -31,7 +31,6 @@ from campusbridge_agent.schemas import (
     PositiveId,
     ViewedRecords,
 )
-from campusbridge_agent.ui.canvas import canvas_edits
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,
@@ -69,6 +68,23 @@ class ForwardedProps(ApiModel):
     )
     canvas_revisions: dict[Identifier, PositiveId] = Field(default_factory=dict)
     continuing: StrictBool = Field(default=False, alias="continue")
+
+    @model_validator(mode="after")
+    def check_revisions(self) -> Self:
+        surfaces = self.a2ui_client_data_model.surfaces if self.a2ui_client_data_model else {}
+        if surfaces.keys() != self.canvas_revisions.keys():
+            raise ValueError("请为每份 Canvas 数据提供所见修订号")
+        return self
+
+    def input_context(self) -> JsonObject:
+        if not self.a2ui_client_data_model:
+            return {}
+        return {
+            "canvases": {
+                key: {"revision": self.canvas_revisions[key], "data": data}
+                for key, data in self.a2ui_client_data_model.surfaces.items()
+            }
+        }
 
 
 class SteerInput(ApiInput):
@@ -145,6 +161,8 @@ def user_input(
 ) -> HumanMessage:
     action = props.user_action if props else None
     metadata: dict[str, JsonValue | Answer] = {}
+    if props:
+        metadata.update(props.input_context())
     if props and props.references:
         metadata["references"] = props.references.model_dump(by_alias=True, exclude_none=True)
     if isinstance(action, QuestionAnswer):
@@ -220,8 +238,7 @@ def prepare_input(
 ) -> PreparedRun:
     props = body.forwarded_props
     run = context.run
-    run.continuing = bool(props and props.continuing)
-    run.inline_ids = {
+    run.surface_ids |= {
         m.response_metadata["surfaceId"]
         for m in snapshot.values.get("messages", [])
         if "surfaceId" in m.response_metadata
@@ -255,7 +272,7 @@ def prepare_input(
             resume = [prepare_approval(resume[0], run, raw.value["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
-    elif run.continuing:
+    elif props and props.continuing:
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
     else:
@@ -264,15 +281,10 @@ def prepare_input(
         assert message.id
         latest = UserMessage(id=message.id, content=message.text)
 
-    if props and props.a2ui_client_data_model:
-        run.canvas_edits.extend(
-            canvas_edits(
-                snapshot.values.get("canvases", {}),
-                props.a2ui_client_data_model,
-                props.canvas_revisions,
-                message_id=latest.id if latest else None,
-            )
-        )
+    if props and (resume or props.continuing):
+        run.input_context = props.input_context()
+        if props.continuing:
+            run.input_context["userIntent"] = "用户点击了继续。结合已有结果和本次输入判断下一步。"
 
     return PreparedRun(
         input=RunAgentInput(

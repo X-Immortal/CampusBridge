@@ -19,7 +19,6 @@ from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.state import InterruptReason, graph_config
 from campusbridge_agent.schemas import ApiModel, Identifier
-from campusbridge_agent.ui.canvas import CanvasEdit, canvas_edits
 
 router = APIRouter(prefix="/threads", tags=["runs"])
 
@@ -51,12 +50,8 @@ async def run_stream(
     )
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     recorded = {message.id for message in snapshot.values.get("messages", [])}
-    for item in thread.pending_inputs:
-        if isinstance(item, CanvasEdit):
-            if item.message_id is None or item.message_id not in recorded:
-                context.run.canvas_edits.append(item)
-        elif item.id not in recorded:
-            context.run.inbox.append(item)
+    context.run.inbox = [message for message in thread.pending_inputs if message.id not in recorded]
+    context.run.surface_ids = await services.canvases.surface_ids(thread.thread_id)
     run = prepare_input(body, context, snapshot)
     return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
 
@@ -75,8 +70,8 @@ async def steer_run(
     run_id: Annotated[Identifier, Path(alias="runId")],
     body: SteerInput,
 ) -> ApiResponse[SteerResult]:
-    active = services.runs.get((context.user_id, thread.thread_id, run_id))
-    if not active:
+    active = services.runs.get(thread.thread_id)
+    if active is None or active.context.run_id != run_id:
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行已结束，请在会话中发送新消息")
     run = active.context.run
     props = body.forwarded_props
@@ -86,20 +81,10 @@ async def steer_run(
         context.run.questions = run.questions.copy()
         message = user_input(body.messages[0] if body.messages else None, props, context.run)
         assert message.id
-        edits = []
-        if props and props.a2ui_client_data_model:
-            snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-            edits = canvas_edits(
-                snapshot.values.get("canvases", {}),
-                props.a2ui_client_data_model,
-                props.canvas_revisions,
-                message_id=message.id,
-            )
-        await services.threads.append_inputs(context, message, *edits)
+        await services.threads.append_input(context, message)
         if question_id := message.response_metadata.get("questionId"):
             run.questions.pop(str(question_id), None)
         run.inbox.append(message)
-        run.canvas_edits.extend(edits)
     return reply(request, SteerResult(run_id=run_id, message_id=message.id))
 
 
@@ -111,8 +96,8 @@ async def cancel_run(
     thread: OwnedThread,
     run_id: Annotated[Identifier, Path(alias="runId")],
 ) -> ApiResponse[CancelResult]:
-    active = services.runs.get((context.user_id, thread.thread_id, run_id))
-    if active and not active.task.done():
+    active = services.runs.get(thread.thread_id)
+    if active and active.context.run_id == run_id and not active.task.done():
         state = active.context.run
         if not state.stopping:
             state.stopping = True

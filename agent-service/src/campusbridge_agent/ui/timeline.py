@@ -6,13 +6,13 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
 
+from campusbridge_agent.canvas.service import Canvas
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
 )
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel, JsonObject, ViewedRecords
-from campusbridge_agent.ui.canvas import CanvasDetail
 from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
@@ -89,7 +89,7 @@ type HistoryItem = (
 
 class ThreadDetail(ThreadView):
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
-    canvases: list[CanvasDetail]
+    canvases: list[Canvas]
     has_more: bool
     next_before: str | None
     pending_interrupts: list[PendingInterrupt]
@@ -145,6 +145,7 @@ def thread_detail(
     before: str | None,
     limit: int,
     business_tools: frozenset[str],
+    canvases: list[Canvas],
 ) -> ThreadDetail:
     values = snapshot.values
     items: list[HistoryItem] = []
@@ -152,9 +153,7 @@ def thread_detail(
     replies: dict[str, str | None] = {}
     messages = values.get("messages", [])
     recorded = {m.id for m in messages}
-    pending = [
-        m for m in thread.pending_inputs if isinstance(m, HumanMessage) and m.id not in recorded
-    ]
+    pending = [m for m in thread.pending_inputs if m.id not in recorded]
     for index, message in enumerate([*messages, *pending]):
         created_at = message.response_metadata.get("createdAt")
         if created_at is None:
@@ -230,10 +229,7 @@ def thread_detail(
     return ThreadDetail(
         **thread.model_dump(),
         pending_interrupts=list(screen.interrupts.values()),
-        canvases=[
-            CanvasDetail.model_validate({"surfaceId": sid, **data})
-            for sid, data in values.get("canvases", {}).items()
-        ],
+        canvases=canvases,
         timeline=page,
         has_more=more,
         next_before=page[0].cursor if more else None,

@@ -4,6 +4,7 @@ from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any
 
+from langchain.agents import AgentState
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
@@ -13,7 +14,6 @@ from campusbridge_agent.clients.business_api import BusinessApiError, WriteNotSe
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
-    CampusBridgeAgentState,
 )
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
@@ -37,7 +37,7 @@ def business_error(call_id: str, exc: BusinessApiError, *, writing: bool) -> Too
     return result_message(call_id, payload, status="error")
 
 
-class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntimeContext, Any]):
+class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, Any]):
     def __init__(self, registry: ToolRegistry, accounts: AccountSettings) -> None:
         self.registry = registry
         self.accounts = accounts
