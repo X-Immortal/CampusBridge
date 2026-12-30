@@ -6,8 +6,18 @@ import httpx
 import httpx2
 import pytest
 from langchain_anthropic import ChatAnthropic
+from langchain_core.messages import HumanMessage, ToolMessage
 from langchain_openai import ChatOpenAI
-from scripted import BusinessStub, app_with_model, create_thread, http_client, run, thread_detail
+from scripted import (
+    BusinessStub,
+    app_with_model,
+    create_thread,
+    http_client,
+    run,
+    thread_detail,
+    tool_call,
+)
+from support import PNG
 
 TOOL = "list_my_task_drafts"
 ANSWER = "目前没有草稿。"
@@ -181,6 +191,85 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
         "get_canvas",
         "update_canvas",
     } <= names
+
+
+@pytest.mark.parametrize("provider", ["openai", "anthropic"])
+async def test_provider_sdk_encodes_both_user_and_tool_images(provider):
+    requests = []
+    transport_sdk = httpx2 if provider == "anthropic" else httpx
+
+    def respond(request):
+        requests.append(json.loads(request.content))
+        if provider == "anthropic":
+            body = {
+                "id": "msg_img",
+                "type": "message",
+                "role": "assistant",
+                "model": "claude-sonnet-4-5",
+                "content": [{"type": "text", "text": "看到了"}],
+                "stop_reason": "end_turn",
+                "usage": {"input_tokens": 12, "output_tokens": 3},
+            }
+        else:
+            body = {
+                "id": "resp_img",
+                "object": "response",
+                "created_at": 1234567890,
+                "model": "gpt-4.1-mini",
+                "status": "completed",
+                "output": [
+                    {
+                        "id": "msg_img",
+                        "type": "message",
+                        "role": "assistant",
+                        "status": "completed",
+                        "content": [{"type": "output_text", "text": "看到了", "annotations": []}],
+                    }
+                ],
+            }
+        return transport_sdk.Response(200, json=body)
+
+    async with transport_sdk.AsyncClient(
+        transport=transport_sdk.MockTransport(respond)
+    ) as transport:
+        config = dict(
+            api_key="test-only",
+            base_url="https://example.invalid/v1",
+            http_async_client=transport,
+            max_retries=0,
+        )
+        model = (
+            ChatAnthropic(model="claude-sonnet-4-5", **config)
+            if provider == "anthropic"
+            else ChatOpenAI(model="gpt-4.1-mini", use_responses_api=True, **config)
+        )
+        image = {"type": "image", "mime_type": "image/png", "base64": PNG}
+        result = await model.ainvoke(
+            [
+                HumanMessage(content_blocks=[{"type": "text", "text": "比较两张照片"}, image]),
+                tool_call("read_user_avatar", {"userId": 42}, CALL_ID),
+                ToolMessage(
+                    content_blocks=[{"type": "text", "text": "已查看用户头像"}, image],
+                    tool_call_id=CALL_ID,
+                ),
+            ]
+        )
+    assert result.text == "看到了"
+    (body,) = requests
+    if provider == "anthropic":
+        user, _, reply = body["messages"]
+        (tool,) = reply["content"]
+        assert tool["type"] == "tool_result" and tool["tool_use_id"] == CALL_ID
+        blocks = [user["content"][-1], tool["content"][-1]]
+        assert all(block["type"] == "image" and block["source"]["data"] == PNG for block in blocks)
+    else:
+        user, _, reply = body["input"]
+        assert reply["type"] == "function_call_output" and reply["call_id"] == CALL_ID
+        blocks = [user["content"][-1], reply["output"][-1]]
+        assert all(
+            block["type"] == "input_image" and block["image_url"] == "data:image/png;base64," + PNG
+            for block in blocks
+        )
 
 
 async def test_model_exhaustion_returns_a_public_error_without_saving_exception_text(

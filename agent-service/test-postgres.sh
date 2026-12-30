@@ -1,8 +1,15 @@
 #!/usr/bin/env bash
-# 使用临时 PostgreSQL 运行后端验收。传入 -k test_core_service 可单独验证双服务交互。
+# 无参数运行完整验收，传入 pytest 参数时只运行所选测试。
 set -euo pipefail
 
 cd "$(dirname "${BASH_SOURCE[0]}")"
+uv sync --locked
+if (( $# == 0 )); then
+    uv run --locked ruff format --check
+    uv run --locked ruff check
+    uv run --locked pyright
+fi
+
 container_id=
 cleanup() {
     if [[ -n "$container_id" ]]; then
@@ -34,9 +41,14 @@ binding="$(docker port "$container_id" 5432/tcp)"
 export AGENT_DATABASE_URL="postgresql://postgres:$test_password@127.0.0.1:${binding##*:}/campusbridge_agent"
 export JWT_SECRET=ci-example-jwt-secret-at-least-32-bytes
 export EMBEDDING_DIMS=8
-uv sync --locked
 uv run --locked alembic upgrade head
-uv run --locked ruff check
-uv run --locked pyright
-uv run --locked pytest "$@"
-uv run --locked alembic check
+if (( $# )); then
+    uv run --locked pytest "$@"
+else
+    mkdir -p reports
+    uv run --locked coverage run -m pytest --junitxml=reports/pytest.xml
+    uv run --locked coverage report --skip-covered
+    uv run --locked coverage xml
+    uv run --locked coverage html
+    uv run --locked alembic check
+fi

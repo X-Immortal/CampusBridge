@@ -55,6 +55,18 @@ def test_input_and_history_share_discriminated_business_references():
     assert {item["$ref"] for item in union["oneOf"]} == set(variants.values())
 
 
+def test_only_account_clear_is_exposed_for_memories_and_history_supports_image_parts():
+    document = create_app().openapi()
+    paths = {
+        path: set(methods) for path, methods in document["paths"].items() if "/memories" in path
+    }
+    assert paths == {"/api/agent/v1/memories": {"delete"}}
+    content = document["components"]["schemas"]["MessageItem"]["properties"]["content"]
+    text, parts = content["anyOf"]
+    assert text["type"] == "string" and parts["type"] == "array"
+    assert {p["$ref"].split("/")[-1] for p in parts["items"]["anyOf"]} == {"TextPart", "ImagePart"}
+
+
 def test_openapi_declares_route_parameters_and_bearer_authentication():
     schema = create_app().openapi()
     schemes = schema["components"]["securitySchemes"]

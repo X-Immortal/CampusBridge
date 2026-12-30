@@ -1,14 +1,39 @@
 from pathlib import Path
 
+from deepagents.middleware.summarization import compute_summarization_defaults
 from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.checkpoint.memory import InMemorySaver
 from scripted import ScriptedModel
+from support import JWT_SECRET
 
+from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.agent import rolling_summary
+from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.skills.catalog import knowledge_backend, read_only_files
 
 SKILL_ROOT = Path(__file__).resolve().parents[2] / "skills"
+
+
+def test_gateway_model_uses_declared_window_and_shared_extraction_model():
+    gateway = {"base_url": "https://example.invalid/v1", "api_key": "test-only"}
+    settings = Settings(
+        _env_file=None,
+        agent_database_url="postgresql://localhost/test",
+        jwt_secret=JWT_SECRET,
+        main_agent={**gateway, "name": "campus-vision", "max_input_tokens": 250000},
+        main_agent_fallback=None,
+        memory_extraction=None,
+        embedding={**gateway, "name": "campus-embedding"},
+        embedding_dims=8,
+    )
+    registry = ModelRegistry.from_settings(settings)
+    assert registry.main_agent.profile["max_input_tokens"] == 250000
+    assert registry.memory_extraction is registry.main_agent
+    assert registry.embedding.dimensions == 8
+    defaults = compute_summarization_defaults(registry.main_agent)
+    assert defaults["trigger"] == ("fraction", 0.85)
+    assert defaults["keep"] == ("fraction", 0.1)
 
 
 async def test_original_tool_results_are_preserved_between_summaries():

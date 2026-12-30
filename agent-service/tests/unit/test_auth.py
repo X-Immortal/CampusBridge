@@ -27,6 +27,10 @@ def test_valid_jwt_creates_immutable_runtime_context():
     ("token", "error"),
     [
         (access_token(role="UNKNOWN"), jwt.InvalidTokenError),
+        (access_token(user_id=0), jwt.InvalidTokenError),
+        (access_token(user_id=2**63), jwt.InvalidTokenError),
+        (access_token(sid=""), jwt.InvalidTokenError),
+        (access_token(verified="false"), jwt.InvalidTokenError),
         (access_token(seconds=-1), jwt.ExpiredSignatureError),
         (access_token(secret="x" * 32), jwt.InvalidSignatureError),
         ("not-a-token", jwt.InvalidTokenError),

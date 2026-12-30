@@ -91,6 +91,20 @@ async def test_invalid_media_and_total_text_limit_rejected_before_inference(agen
     assert events[-1]["type"] == "RUN_FINISHED"
 
 
+async def test_business_response_with_a_non_image_content_type_is_an_error(agent):
+    client, model, business = agent
+    thread = await create_thread(client)
+    business.routes[("GET", "/users/42/avatar")] = httpx2.Response(
+        200, content=b"not an image", headers={"Content-Type": "text/html"}
+    )
+    model.enqueue(tool_call("read_user_avatar", {"userId": 42}, "image"))
+    _, events = await run(client, thread, "头像里有什么？")
+    result = next(e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT")
+    assert json.loads(result)["code"] == "BUSINESS_API_INVALID_RESPONSE"
+    assert "not an image" not in str(events)
+    assert next(m for m in model.calls[-1] if isinstance(m, ToolMessage)).status == "error"
+
+
 async def test_business_image_tools_use_generated_paths_and_only_publish_receipts(settings):
     headers = auth_headers()
     cases = [

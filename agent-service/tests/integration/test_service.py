@@ -1,10 +1,51 @@
 from uuid import uuid4
 
+import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.base import empty_checkpoint
-from scripted import PREFIX, create_thread, http_client
+from scripted import PREFIX, create_thread, http_client, run, success
 from support import access_token, auth_headers
+
+from campusbridge_agent.main import create_app
+from campusbridge_agent.models.registry import ModelRegistry
+
+
+async def test_unconfigured_models_keep_history_available_and_reject_runs_and_clear(app):
+    async with http_client(app) as client:
+        thread = await create_thread(client)
+        mismatch, _ = await run(client, thread, "查询", threadId="different")
+        assert mismatch.status_code == 400
+        unavailable, _ = await run(client, thread, "查询")
+        assert (
+            unavailable.status_code == 503 and unavailable.json()["code"] == "SERVICE_UNAVAILABLE"
+        )
+        clear = await client.delete(f"{PREFIX}/memories", headers=auth_headers())
+        assert clear.status_code == 503 and clear.json()["code"] == "SERVICE_UNAVAILABLE"
+        detail = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
+        assert detail.json()["data"]["timeline"] == []
+
+
+@pytest.mark.parametrize("available", [True, False])
+async def test_health_reports_optional_business_probe_without_account_credentials(
+    settings, available
+):
+    settings.business_health_check = True
+
+    def respond(request):
+        assert request.url.path == "/api/v1/content"
+        assert "authorization" not in request.headers
+        if available:
+            return success({"items": [], "page": 1, "size": 1, "total": 0})
+        raise httpx2.ConnectError("offline")
+
+    app = create_app(
+        settings, models=ModelRegistry(), business_transport=httpx2.MockTransport(respond)
+    )
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        health = await client.get(f"{PREFIX}/health")
+        assert health.is_success
+        assert health.json()["data"]["businessService"] is available
 
 
 async def test_authenticated_session_directory_and_trace(app):

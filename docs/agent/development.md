@@ -55,16 +55,25 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 ## 3. 验证与生成文件
 
-从仓库根目录运行测试。脚本通过 Docker 创建临时 PostgreSQL，统一运行单元测试和集成测试。校园业务场景使用脚本模型，双服务联调另行启动 Java、MySQL 和 Redis。测试结束后脚本会清理临时容器和数据。
+在仓库根目录按验证范围选择入口。
 
-脚本模型用于验证指定调用的参数、授权和回执。评估模型能否自行选择目标、切换任务和处理不确定结果时，按[核心能力验收条件](srs.md#48-核心能力验收条件)给出用户请求和业务数据，检查实际办理结果及回复。
+| 验证范围 | 命令 |
+| --- | --- |
+| 单元测试，验证认证、工具契约、消息和流式事件等 | `(cd agent-service && uv run --locked pytest tests/unit)` |
+| 指定集成测试，例如记忆提取与召回 | `bash agent-service/test-postgres.sh tests/integration/test_memories.py` |
+| 对接真实 1.0 服务 | `bash agent-service/test-postgres.sh tests/integration/test_core_service.py` |
+| 完整验收 | `bash agent-service/test-postgres.sh` |
 
-```bash
-bash agent-service/test-postgres.sh
-```
+单元测试可直接在本地运行。集成测试脚本通过 Docker 启动独立的 PostgreSQL 和 pgvector，执行 Alembic 迁移。双服务测试另行启动 Java 业务服务、MySQL 和 Redis，验证账号权限、版本冲突、写入结果与图片访问。脚本退出时清理临时环境。传入 pytest 路径或 `-k` 筛选表达式即可定向验证。
 
-- `bash agent-service/test-postgres.sh -k test_core_service` 只跑对接真实 1.0 服务的场景。脚本还会检查 Ruff、Pyright 和 Alembic 元数据。
-- `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
+完整验收包含 Ruff 格式与静态检查、Pyright、单元和集成测试、Alembic 元数据比对。在 `agent-service/reports/` 中查看 `pytest.xml`、`coverage.xml` 和 `html/index.html`。覆盖率统计助手服务源码的行和分支，排除 OpenAPI 生成的客户端。
+
+默认测试使用脚本模型和本地向量替身。供应商 SDK 测试使用模拟 HTTP 响应，检查实际请求体和事件转换。脚本模型验证指定调用的参数、授权和回执。模型能否自行选择目标、切换任务和处理不确定结果，按[核心能力验收条件](srs.md#48-核心能力验收条件)另行评测。
+
+`CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
+
+### 3.1 生成文件
+
 - [业务接口定义](../openapi.yaml)或[业务工具目录](../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
 - 调整 A2UI 组件后重新导出客户端目录和[模型可读的组件说明](../../agent-service/skills/a2ui/SKILL.md)。两份生成物共用[组件目录定义](../../agent-service/src/campusbridge_agent/ui/catalog.py)。
 

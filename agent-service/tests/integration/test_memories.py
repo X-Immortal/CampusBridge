@@ -419,7 +419,7 @@ async def test_account_changes_while_tool_is_running_apply_at_next_inference(
     async def pause(request):
         entered.set()
         await release.wait()
-        return BusinessStub().respond(request)
+        return await BusinessStub().respond(request)
 
     business_route.side_effect = pause
     thread = await create_thread(client, headers)
@@ -446,11 +446,25 @@ async def test_account_changes_while_tool_is_running_apply_at_next_inference(
             release.set()
         _, events = await running
     assert events[-1]["type"] == "RUN_FINISHED"
+    points = next(
+        m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "points"
+    )
+    assert points.status == "success" and json.loads(points.text)["balance"] == 50
     loaded = recalled(model.calls[-1])
     if action == "update":
         assert [item["content"] for item in loaded] == ["我平时在鼓楼校区取件"]
     else:
         assert loaded == []
+
+
+async def test_partial_sdk_clear_is_not_reported_as_success(memory_agent, uid):
+    client, _, _, services = memory_agent
+    sdk = services.memories.client
+    await sdk.add("周六练琴", user_id=str(uid), infer=False)
+    sdk.delete_all = AsyncMock(return_value={"message": "Memories deleted successfully!"})
+    response = await client.delete(MEMORIES, headers=auth_headers(uid))
+    assert response.status_code == 503 and response.json()["code"] == "SERVICE_UNAVAILABLE"
+    sdk.delete_all.assert_awaited_once_with(user_id=str(uid))
 
 
 async def test_disabled_account_and_clear_all_preserve_history_and_other_users(memory_agent, uid):
