@@ -13,7 +13,7 @@
 | `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
 
-时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 在 `content` 中返回原文，`form_reply` 在 `payload` 中返回结构化答复。用户消息或结构化答复附有[业务对象引用](#21-业务对象引用)时，对应项的 `references` 保留原顺序和各自的所见版本。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
+时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户消息或结构化答复附有[业务对象引用](#21-业务对象引用)时，对应项的 `references` 保留原顺序和各自的所见版本。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
@@ -72,6 +72,39 @@
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
 
 当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，可从会话详情查看已有回复、办理结果和待答中断，再决定是否继续。
+
+### 2.3 图文消息
+
+新消息与 Steer 共用 [AG-UI 用户消息](https://docs.ag-ui.com/concepts/messages)格式。纯文字的 `content` 沿用字符串。有图片时，`content` 是按发送顺序排列的内容块数组，支持单独发图、图文混排和多张图片。文字块合计沿用 8,000 字限制。业务对象引用和 Canvas 上下文仍放在 `forwardedProps` 中。
+
+| 内容块 | 数据 |
+| --- | --- |
+| `text` | `text` 保存文字 |
+| `image` | `source.type` 为 `data`，`source.mimeType` 表示图片实际媒体类型，`source.value` 为图片字节的 Base64 编码，省去 `data:` 前缀 |
+
+以下为一条用户消息的编码示例。
+
+```json
+{
+  "id": "msg_photo_1",
+  "role": "user",
+  "content": [
+    {"type": "text", "text": "这张图里能看出什么？"},
+    {
+      "type": "image",
+      "source": {
+        "type": "data",
+        "mimeType": "image/png",
+        "value": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+      }
+    }
+  ]
+}
+```
+
+模型调用[业务图片读取工具](architecture.md#41-业务工具与领域知识)时，`TOOL_CALL_RESULT.content` 用同一组内容块返回图片及相关说明。`toolCallId` 关联调用与结果。普通查询中的图片引用仍是业务数据。
+
+历史接口的 `message.content` 和 `tool_result.content` 沿用对应消息或回执的格式。客户端按内容块顺序恢复图文，回看的是当时保存在会话里的图片。重新打开业务原图时，通过 1.0 读取当前账号可见的内容。
 
 ## 3. 读取事件
 

@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.28 · **更新日期：** 2026-12-31
+**版本：** 1.29 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -49,7 +49,7 @@ flowchart TB
         Harness --> SDK
     end
 
-    LLM["模型供应商<br/>主模型（推理与摘要）· 记忆提取 · 向量化"]
+    LLM["模型供应商<br/>主模型（图文推理与摘要）· 记忆提取 · 向量化"]
 
     HM -->|业务 API / 图片读写 / SSE / WS| Gateway
     HM -->|会话管理 / Canvas API / AG-UI 流式交互| Gateway
@@ -67,7 +67,7 @@ flowchart TB
 | --- | --- | --- |
 | Business Service（1.0） | 提供业务 API，按账号、角色、资源归属及当前状态处理请求，在写事务内核对版本与目标记录 | MySQL 中的业务记录、Redis 中的会话与实时通道数据、受控文件 |
 | Agent Service（2.0） | 提供助手对话与协同编辑，向模型提供上下文、领域知识和工具，按用户设置检查授权 | PostgreSQL 中的会话与检查点、Canvas、账号设置和长期记忆 |
-| 客户端 | 鸿蒙端共享登录身份和原生控件，传统页面和图片读写直连 1.0，助手会话与编辑区连接 2.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
+| 客户端 | 鸿蒙端共享登录身份和原生控件，传统页面与业务附件读写直连 1.0，助手图文对话与编辑区连接 2.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
 
 ### 1.3 部署范围
 
@@ -83,7 +83,7 @@ flowchart TB
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
 | 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端。业务工具和助手基础工具全量常驻，Skills 索引常驻，正文与参考资料按需读取 |
-| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引、提取进度、Canvas 和账号设置 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、`DeltaChannel`、psycopg、SQLAlchemy Core、Alembic | 框架管理消息增量、快照与执行恢复，应用管理会话索引、提取进度、Canvas 和账号设置 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号管理自然语言记忆，支持后台批量提取、会话首次召回和模型主动读写 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
@@ -119,7 +119,7 @@ flowchart TB
 
 ```mermaid
 flowchart LR
-    User["用户"] -->|文字、表单答复、业务对象引用| Input["消息与上下文"]
+    User["用户"] -->|图文消息、表单答复、业务对象引用| Input["消息与上下文"]
     Input --> Model["主模型"]
     Skills["Skills 索引与领域资料"] --> Input
     Memory["Memory Service"] -->|自动召回| Input
@@ -146,13 +146,15 @@ flowchart LR
 
 会话按时间保存交流内容。模型结合对话、工具结果、领域知识与记忆理解指代。同步提问恢复时，模型从原对话和本次答复中判断用户的选择。
 
+[图文消息](api-guide.md#23-图文消息)使用 AG-UI 内容块。Agent Service 将用户发送的文字和图片按顺序放入 LangChain `HumanMessage`。图片读取工具把图片放入与调用配对的 `ToolMessage`。两种消息共用[多模态上下文与增量持久化](design/context-engineering.md#11-多模态消息与增量持久化)。协议适配层从工具消息的内容块构造实时回执和历史记录，保留图片及其在消息中的位置。
+
 [业务对象引用](api-guide.md#21-业务对象引用)是用户消息的有序附件。客户端将[从业务页带入或在助手页选中的对象](harmonyos-product-design.md#在消息中引用业务对象)放入 `forwardedProps.references`。Agent Service 按对象类型分别定义 Pydantic 输入模型，用 `type` 作为 `BusinessReference` 联合类型的判别字段。请求与历史消息共用 `list[BusinessReference]`，OpenAPI 在数组元素上通过 `oneOf` 和 `discriminator` 描述各类型。
 
 Agent Service 将引用保存在所属消息的元数据中。中间件按原顺序将引用与消息正文一起提供给模型，历史接口从同一条消息读取引用。模型决定是否查询详情，调用工具时显式指定目标和必要参数。
 
 | 来源 | 表达的内容 |
 | --- | --- |
-| 文字、表单提交、提问答复 | 用户的请求与更正。表单提交携带字段值及界面和组件的标识，提问答复关联原问题 |
+| 图文消息、表单提交、提问答复 | 用户的请求与更正。表单提交携带字段值及界面和组件的标识，提问答复关联原问题 |
 | 输入时的环境 | 保存用户发言时间和当时的实名状态（`verified`）。发送时间帮助模型理解发言中的“昨天”“今晚”等相对时间 |
 | 推理时的环境 | 本次推理的日期、时间和时区，供模型判断距离约定还有多久 |
 | Canvas 上下文 | 用户发出本次输入时，已打开的各个 Canvas 的 `surfaceId`、完整绑定数据与所见修订号 |
@@ -160,7 +162,7 @@ Agent Service 将引用保存在所属消息的元数据中。中间件按原顺
 | Skills 与参考资料 | 业务规则、适用条件、操作后果、工具用法和处理建议 |
 | 会话历史 | 先前的讨论、工具调用及结果，压缩后的历史摘要 |
 | 长期记忆 | 当前账号的相关偏好与经历。模型可按需检索、添加、纠正和删除记忆 |
-| 业务工具结果 | 按当前账号权限返回的结构化业务数据和执行结果 |
+| 业务工具结果 | 当前账号可见的业务数据、按需读取的图片和操作回执 |
 
 ### 3.2 生成式 UI 与提问
 
@@ -222,7 +224,17 @@ flowchart TB
 
 ### 4.1 业务工具与领域知识
 
-模型按需读取 `agent-service/skills/` 中的业务规则、判断依据与常用做法，结合用户目标选择工具和调用顺序。认证、管理与二进制传输由对应业务端承担。图片由客户端按当前权限读取。
+模型按需读取 `agent-service/skills/` 中的业务规则、判断依据与常用做法，结合用户目标选择工具和调用顺序。认证、管理和业务附件上传由对应业务端承担。
+
+**业务图片读取。** 普通查询返回图片引用及定位信息。模型按需选择对应的图片读取工具，显式传入业务接口所需的编号。工具通过生成的 SDK 携带当前账号凭据读取图片，将成功响应的媒体类型与图片字节转换为标准图片块，失败时返回接口错误。访问权限由 1.0 裁决。
+
+| 图片来源 | [1.0 读取接口](../openapi.yaml)（相对于 `/api/v1`） |
+| --- | --- |
+| 交付凭证 | `GET /tasks/{taskId}/completion/{proofId}/images/{fileId}` |
+| 帖子配图 | `GET /posts/{postId}/images/{fileId}` |
+| 争议举证 | `GET /disputes/{id}/images/{fileId}` |
+| 私聊图片 | `GET /conversations/{conversationId}/messages/{messageId}/image` |
+| 用户头像 | `GET /users/{userId}/avatar` |
 
 - **访问权限**。1.0 按当前账号和业务关系决定返回哪些字段。模型可按委托使用返回的私密交付提示（`routeHint`），全量提交时将其放在对应的私密字段中。
 - **查询与分页**。本人资料通过 `getMyProfile`（`GET /users/me/profile`）查询，积分、实名记录、待办和未读通知各有独立接口。连续翻页保持筛选、排序与页大小一致。
@@ -236,7 +248,7 @@ flowchart TB
 
 | 内容 | 保存与使用方式 |
 | --- | --- |
-| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存消息及其附加上下文、工具调用与结果、摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
 | 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。摘要和初始召回结果之后按时间追加消息，末尾附上当前时间 |
 | 长对话 | 主模型通过独立请求合并已有摘要和较早的消息组，近期原文继续参与推理。完整历史可供回看。摘要生成失败时通过 `RUN_ERROR` 结束本轮 |
 | 长期记忆 | Memory Service 从登录身份取得 `user_id`，统一检查开关和条目归属。Mem0 OSS 负责提取、向量化和检索。设置页和模型工具管理同一组账号记忆 |
@@ -256,7 +268,7 @@ Agent Service 的接口前缀为 `/api/agent/v1`。会话、Canvas、助手设�
 
 | 用户动作 | 传输与处理 |
 | --- | --- |
-| 发言、提交表单、回答异步卡片 | 文字通过新增用户消息传入，结构化交互通过 `forwardedProps.userAction` 携带来源和答复。服务端统一作为用户消息处理 |
+| 发言、提交表单、回答异步卡片 | 文字和图片通过新增用户消息传入，结构化交互通过 `forwardedProps.userAction` 携带来源和答复。服务端统一作为用户消息处理 |
 | 运行中追加（Steer） | `POST /threads/{threadId}/runs/{runId}/steer` 向当前执行追加输入，由原流继续返回结果 |
 | 回答同步卡片、确认或拒绝工具调用 | `resume` 按中断标识提交答复或授权决定，恢复相应调用。服务端按中断类型校验内容 |
 | 停止（Stop） | `POST /threads/{threadId}/runs/{runId}/cancel` 停止生成及未发出的调用，保留已有回复与工具结果。已发出的业务写入按实际结果处理 |
