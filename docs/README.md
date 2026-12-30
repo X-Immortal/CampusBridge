@@ -19,7 +19,7 @@
 | --- | --- |
 | [2.0 需求规格](agent/srs.md) | 协作场景、三种交互形式、执行控制、账号授权与验收条件 |
 | [2.0 总体架构](agent/architecture.md) | 双后端与客户端分工、SDK 与中间件选型、运行控制和工具授权 |
-| [助手接口指南](agent/api-guide.md) | 会话和设置接口、AG-UI 事件、运行控制、提问与工具确认、Canvas 编辑同步 |
+| [助手接口指南](agent/api-guide.md) | 会话和设置接口、AG-UI 事件、运行控制、提问与工具确认、Canvas 保存与编辑上下文 |
 | [助手服务开发与运行](agent/development.md) | 服务配置、迁移、启动、验证和接口代码生成 |
 | [上下文工程设计](agent/design/context-engineering.md) | 模型输入、工具结果清理、主模型滚动摘要与 Mem0 长期记忆 |
 | [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |

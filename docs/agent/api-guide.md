@@ -17,7 +17,7 @@
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
-会话详情的 `canvases` 提供编辑区快照，`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
+会话详情的 `canvases` 由 Canvas Service 提供，包含本会话各个 Canvas 的最新快照和打开状态。`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
 
 ## 2. 开始、追加、停止与继续
 
@@ -38,9 +38,9 @@
 
 | 操作 | 请求和响应 |
 | --- | --- |
-| 运行中追加 | `POST /threads/{threadId}/runs/{runId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。可一并传递编辑数据。返回 `runId` 和 `messageId`，回答仍从原流接收 |
+| 运行中追加 | `POST /threads/{threadId}/runs/{runId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。有打开的 Canvas 时，按[编辑上下文约定](#53-随输入携带编辑上下文)传递所见内容。返回 `runId` 和 `messageId`，回答仍从原流接收 |
 | 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。客户端立即停止显示新内容。响应 `cancelled: true` 表示已受理，已经提交的业务操作按实际结果处理 |
-| 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和最新编辑内容重新推理，时间线保留已有内容 |
+| 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
 
 当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，可从会话详情查看已有回复、办理结果和待答中断，再决定是否继续。
@@ -108,7 +108,9 @@
 
 `a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1。每个 Surface 的组件树和绑定数据由模型按需组织。客户端依据[组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)渲染各组件，按绑定路径读取和更新数据。
 
-**内嵌界面**使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
+### 5.1 内嵌界面
+
+内嵌界面使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
 例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
 
@@ -121,9 +123,35 @@
 }
 ```
 
-**独立编辑区**使用 `presentation: canvas`，`sendDataModel` 开启。客户端按 `surfaceId` 持有编辑区和 `revision`。完整界面带 `createSurface`。局部更新带 `baseRevision`，只有本地版本匹配时才应用，并将修订号更新为返回的 `revision`。版本不匹配时先从会话详情获取最新快照，保留本机未发出的编辑。
+### 5.2 Canvas 查询与保存
 
-用户编辑后，随下一条文字、组件动作、答复、追加或继续请求，在 `forwardedProps` 中一并传入完整绑定数据和所见修订号。同一编辑区在下一次模型调用前收到多份数据时，以最后送达的完整内容为准。
+一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。以下接口可在助手运行、等待答复或确认以及空闲时使用。
+
+| 方法与路径 | 用法 |
+| --- | --- |
+| `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、可重放的 `operations`、修订号 `revision`、打开状态 `open` 和冲突 `conflicts` |
+| `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，按需提交字段修改 `changes` 或打开状态 `open`。返回保存后的快照 |
+
+用户输入先更新本地绑定，客户端防抖后自动保存变化的字段。`changes` 中每项沿用 [A2UI `updateDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#updatedatamodel) 的 `path` 和 `value` 语义。`path` 是 JSON Pointer，省略 `value` 表示删除该字段。
+
+例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
+
+```json
+{
+  "revision": 1,
+  "changes": [{"path": "/fields/location", "value": "北门"}]
+}
+```
+
+关闭和重新打开分别提交 `open: false` 和 `open: true`，可单独操作。收起面板只改变本机显示。保存 Canvas 仅更新 2.0 的记录，写入个人草稿箱和发布任务分别调用对应的 1.0 业务工具。
+
+### 5.3 随输入携带编辑上下文
+
+Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发送文字、追加要求、点击继续、提交组件动作或答复前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
+
+在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
+
+例如，地点保存成功后修订号为 2，用户接着要求调整报酬。
 
 ```json
 {
@@ -140,7 +168,13 @@
 }
 ```
 
-同一字段在双方编辑时产生冲突，`conflicts` 以 JSON Pointer 为键，列出 `user` 和 `assistant` 两个值。客户端保留用户输入，展示差异供核对。空闲时通过 `PATCH /threads/{threadId}/canvases/{surfaceId}` 提交 `revision`、`open` 和可选的完整 `data`。提交 `data` 表示用户已核对当前冲突。只收起本机面板时由客户端保存显示状态。关闭和重开分别提交 `open: false` 和 `open: true`。保存到个人草稿箱或发布任务由业务工具另行办理。
+### 5.4 更新事件与并发编辑
+
+模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision`、`open` 和 `conflicts`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送已生效的 A2UI 操作，`baseRevision` 表示应用这些操作前的服务端版本。
+
+客户端持有的版本与 `baseRevision` 一致时应用增量，并更新到 `revision`。断线或版本不匹配时通过 Canvas API 读取最新快照。本地待保存的改动保留编辑时所见的修订号，供服务端合并。
+
+提交的修订号早于当前版本时，服务端合并双方对不同字段的修改。同一字段产生冲突时，`conflicts` 按 JSON Pointer 列出双方的值。例如，`{"/fields/location":{"user":"南门","assistant":"北门"}}` 表示用户和助手分别修改了地点。编辑区保留用户值，用户核对后以最新 `revision` 提交对应路径和选定值。保存其他字段时保留待核对的冲突。
 
 ## 6. 账号设置与记忆
 
@@ -159,4 +193,4 @@
 | --- | --- |
 | `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口 |
 | `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
-| `BUSINESS_CONFLICT` | 核对问题答复状态、当前执行或编辑区的最新修订号 |
+| `BUSINESS_CONFLICT` | 核对问题答复状态或当前执行。Canvas 请求的修订号无效时，保留本地修改并读取最新快照 |

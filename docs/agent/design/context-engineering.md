@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.3 · **更新日期：** 2026-12-30
+**版本：** 1.4 · **更新日期：** 2026-12-31
 
 用户能回看完整协作过程，模型每次获得与当前请求相关的内容。会话与执行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -12,7 +12,8 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 | --- | --- |
 | 公共指令与工具定义 | 保持前缀稳定。Anthropic 模型通过 `AnthropicPromptCachingMiddleware` 标记缓存位置，其他供应商沿用各自的缓存机制 |
 | 近期对话与工具调用 | 保留完整的调用和结果配对。运行中追加的消息在下一次推理前进入上下文 |
-| 业务引用与编辑区 | 关联本次输入所指的记录和所见版本。编辑区带入最新的临时值，已保存版本单独标识 |
+| 业务引用 | 关联本次输入所指的 1.0 记录和所见版本 |
+| Canvas | Middleware 按 `surfaceId` 将本次输入所附的完整绑定数据和修订号提供给模型，反映用户交互时所见的内容。后续修改以工具回执为依据，模型可用 `get_canvas` 查询最新版本 |
 | 领域知识 | Deep Agents [`SkillsMiddleware`](https://reference.langchain.com/python/deepagents/middleware/skills/SkillsMiddleware) 提供技能索引，模型通过 `FilesystemMiddleware` 的 `read_file` 按需读取只读的 `SKILL.md` 和参考资料 |
 | 长期记忆 | 检索与当前请求相关的偏好和经历。身份凭据及授权设置留在执行层 |
 

@@ -1,8 +1,8 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.23 · **更新日期：** 2026-12-30
+**版本：** 1.24 · **更新日期：** 2026-12-31
 
-校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
+Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
 业务与授权规则见 [2.0 需求规格](srs.md)，上下文管理见[上下文工程设计](design/context-engineering.md)。客户端交互与技术方案分别见[鸿蒙客户端产品设计](harmonyos-product-design.md)和[鸿蒙客户端架构](harmonyos-client.md)。
 
@@ -33,10 +33,14 @@ flowchart TB
 
     subgraph Agent["Agent Service（2.0，agent-service/）"]
         FastAPI["Python · FastAPI · AG-UI 1.0 端点"]
-        Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills · A2UI"]
+        Harness["Agent Harness<br/>LangChain · LangGraph · Middleware<br/>Tools · Skills"]
+        Canvas["Canvas Service"]
         SDK["OpenAPI 生成的 Python Business Client"]
-        PG[("PostgreSQL + pgvector<br/>Checkpointer · 会话与设置 · Mem0")]
+        PG[("PostgreSQL + pgvector<br/>Checkpointer · 会话与设置 · Canvas · Mem0")]
         FastAPI --> Harness
+        FastAPI -->|Canvas API| Canvas
+        Harness -->|Canvas 工具| Canvas
+        Canvas --> PG
         Harness --> PG
         Harness --> SDK
     end
@@ -44,7 +48,7 @@ flowchart TB
     LLM["模型供应商<br/>主模型（推理与摘要）· 记忆提取 · 向量化"]
 
     HM -->|业务 API / 图片读写 / SSE / WS| Gateway
-    HM -->|会话管理 / AG-UI 流式交互| Gateway
+    HM -->|会话管理 / Canvas API / AG-UI 流式交互| Gateway
     Web -->|页面 / 业务 API / SSE / WS| Gateway
     Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
     Gateway -->|/api/agent/v1/*| FastAPI
@@ -57,7 +61,7 @@ flowchart TB
 | 组件 | 职责 | 管理的数据 |
 | --- | --- | --- |
 | Business Service（1.0） | 提供业务 API，按账号、角色、资源归属及当前状态处理请求，在写事务内核对版本与目标记录 | MySQL 中的业务记录、Redis 中的会话与实时通道数据、受控文件 |
-| Agent Service（2.0） | 向模型提供对话上下文、领域知识和工具，向客户端输出消息与界面，按用户设置检查授权 | PostgreSQL 中的会话与检查点、账号设置和长期记忆 |
+| Agent Service（2.0） | 提供助手对话与协同编辑，向模型提供上下文、领域知识和工具，按用户设置检查授权 | PostgreSQL 中的会话与检查点、Canvas、账号设置和长期记忆 |
 | 客户端 | 鸿蒙端共享登录身份和原生控件，传统页面和图片读写直连 1.0，助手会话与编辑区连接 2.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
 
 ### 1.3 部署范围
@@ -74,7 +78,7 @@ flowchart TB
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
 | 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端，封装用户侧工具，按需读取领域资料 |
-| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引和账号设置 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、psycopg、SQLAlchemy Core、Alembic | 框架管理执行检查点，应用管理会话索引、Canvas 和账号设置 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号提取、检索、修正和删除自然语言记忆 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
@@ -117,7 +121,11 @@ flowchart LR
     Output --> User
     Model -->|工具名与参数| Auth["授权中间件"]
     Auth <-->|按需确认| User
-    Auth -->|执行| Tools["业务工具"]
+    Auth -->|执行| Tools["1.0 业务工具"]
+    Model --> CanvasTools["Canvas 工具"]
+    CanvasTools <--> Canvas["Canvas Service"]
+    User <-->|Canvas API| Canvas
+    CanvasTools -->|结构化结果| Input
     Tools <-->|参数与响应| SDK["OpenAPI 生成的 SDK"]
     SDK <-->|HTTP| Business["1.0 业务服务"]
     Tools -->|结构化结果| Input
@@ -133,7 +141,7 @@ flowchart LR
 | --- | --- |
 | 文字、表单提交、提问答复 | 用户的请求与更正。表单提交携带字段值及界面和组件的标识，提问答复关联原问题 |
 | 运行环境 | 当前日期、时间、时区及登录令牌中的实名状态（`verified`）。消息发送时间帮助模型理解“昨天”“今晚”等相对时间 |
-| 编辑区当前内容 | 随输入附带的临时数据，包括用户手工修改且尚未保存的字段 |
+| Canvas 上下文 | 用户发出本次输入时，已打开的各个 Canvas 的 `surfaceId`、完整绑定数据与所见修订号 |
 | 业务页面、列表或卡片 | 附在输入上的记录标识和所见版本，用于理解“这条”“第二位”等指代 |
 | Skills 与参考资料 | 业务规则、适用条件、操作后果、工具用法和处理建议 |
 | 历史消息与长期记忆 | 用户的偏好、经历和先前讨论过的内容 |
@@ -141,24 +149,25 @@ flowchart LR
 
 ### 3.2 生成式 UI 与提问
 
-模型可以直接用文字澄清，也可以调用下列工具。前三个工具共用 A2UI 的 Surface（可独立渲染的界面）和组件目录。模型为每个 Surface 组织数据，选择布局和控件，绑定显示值、输入字段和操作参数。SDK 从同一目录导出客户端组件定义和供模型按需读取的 A2UI 技能。
+模型可以直接用文字澄清，也可以调用下列工具。内嵌界面和 Canvas 共用 A2UI 的 Surface（可独立渲染的界面）和组件目录。模型为每个 Surface 组织数据，选择布局和控件，绑定显示值、输入字段和操作参数。SDK 从同一目录导出客户端组件定义和供模型按需读取的 A2UI 技能。
 
 | 工具 | 用途 | 内容归属与更新范围 |
 | --- | --- | --- |
 | `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 随消息流式构建，完成时保留该版本。用户可以继续局部交互，助手的新回复使用新消息 |
-| `open_canvas` | 创建或重新打开独立编辑区 | 同一会话内按 `surfaceId` 定位，跨轮次保留，客户端提供独立容器 |
-| `update_canvas` | 按用户要求修改已打开的内容 | `updateComponents` 调整结构。`updateDataModel` 按路径写入数据，指定字段路径并省略 `value` 时删除该字段 |
+| `open_canvas` | 创建或重新打开 Canvas | 新建时提供组件和初始数据，重开时按 `surfaceId` 恢复已有内容 |
+| `get_canvas` | 查询指定 Canvas | 返回最新的界面、数据、修订号、打开状态与待核对的冲突 |
+| `update_canvas` | 修改指定 Canvas 的组件或数据 | 指定 `surfaceId` 和所见修订号，使用 `updateComponents` 调整结构，使用 `updateDataModel` 按路径局部修改数据 |
 | `ask_user` | 用统一卡片提出一个或多个问题，支持单选、多选和自由填写 | 卡片随消息保存。每张卡片有独立问题标识，模型通过 `mode` 选择 `sync` 或 `async` |
 
 例如，用户只关心谁能先到时，模型可以将申请人的昵称和留言中承诺的到达时间按早晚排成列表。用户想进一步比较履约经验时，模型可以在下一条回复中加入完成数和评价依据。
 
-A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验组件树并应用数据更新。会话保存可重放的界面快照。编辑区先恢复已提交的快照，再应用最新补丁。应用负责消息归属、编辑修订号和并发修改的冲突处理。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
+A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验组件树并应用数据更新。内嵌界面的最终快照随回复保存。Canvas 工具直接调用 [Canvas Service](#45-canvas-的存储与协同编辑)。修改后将实际生效的内容、修订号与冲突信息交给模型。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
 
 **同步提问**通过 LangGraph `interrupt()` 等待，用户答复按中断标识恢复该调用。**异步提问**立即返回问题标识，模型可继续或结束。用户回复时，客户端携带原问题引用，按普通结构化消息投递。多张卡片可以分开、乱序作答。普通文字按对话上下文理解，只有明确关联的答复才更新对应卡片。
 
 ### 3.3 工具执行
 
-每个业务工具封装一个 1.0 接口。项目按 `operationId` 选择接口，配置工具名称和执行前确认范围。生成脚本从 [OpenAPI](../openapi.yaml) 生成 Python SDK、工具参数定义和 SDK 调用映射。路径参数、查询参数和 JSON 正文在工具输入中并列，沿用接口字段名。
+每个面向 1.0 的业务工具封装一个业务接口。项目按 `operationId` 选择接口，配置工具名称和执行前确认范围。生成脚本从 [OpenAPI](../openapi.yaml) 生成 Python SDK、工具参数定义和 SDK 调用映射。路径参数、查询参数和 JSON 正文在工具输入中并列，沿用接口字段名。
 
 工具描述沿用接口说明，补充适用条件和提交语义。例如，直接接单需要校园实名认证，更新草稿会全量替换原内容。模型结合用户委托、实名状态和已有业务信息选择工具并提供参数。
 
@@ -173,7 +182,13 @@ flowchart TB
     API["接入与协议"] --> Core["推理循环与运行时"]
     API --> Memory["会话、设置与记忆"]
     API --> UIAdapter["AG-UI 事件映射"]
-    Core --> UI["界面工具与 A2UI SDK"]
+    API -->|Canvas API| Canvas["Canvas Service"]
+    Core --> CanvasTools["Canvas 工具"]
+    CanvasTools --> Canvas
+    Canvas --> CanvasTable[("Canvas 表")]
+    Canvas --> A2UI["A2UI SDK"]
+    Core --> Inline["内嵌界面工具"]
+    Inline --> A2UI
     Core --> Domain["业务工具与领域知识"]
     Core --> Memory
     Core --> ModelAdapter["模型适配"]
@@ -197,10 +212,11 @@ flowchart TB
 
 | 内容 | 保存与使用方式 |
 | --- | --- |
-| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存原消息、工具调用与结果、摘要进度及中断。应用按会话组织历史、界面快照和编辑区，按账号管理设置 |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 保存原消息、工具调用与结果、摘要进度及中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
 | 长对话 | 压缩作用于模型输入，历史可完整回看。主模型同时负责推理和摘要，摘要失败时通过 `RUN_ERROR` 结束本轮 |
 | 个性化 | Mem0 OSS 负责自然语言记忆的提取和向量化，使用 `pgvector` 做语义检索。应用负责账号隔离、记忆开关和条目管理接口 |
-| 草稿 | Canvas 暂存协作内容，1.0 草稿箱保存正式写入的版本。传统页面直连 1.0，助手通过业务工具保存或发布 |
+| Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
+| 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
 记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
@@ -208,7 +224,7 @@ flowchart TB
 
 #### 输入与执行控制
 
-Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。请求示例、事件字段和异常处理见[助手接口指南](api-guide.md)。
+Agent Service 的接口前缀为 `/api/agent/v1`。会话、Canvas、助手设置和记忆管理使用 REST。`POST /threads/{threadId}/runs/stream` 接收 AG-UI `RunAgentInput`，通过 SSE 返回 AG-UI 事件。客户端发送本次新增内容，服务端从会话读取历史。请求示例、事件字段和异常处理见[助手接口指南](api-guide.md)。
 
 | 用户动作 | 传输与处理 |
 | --- | --- |
@@ -216,7 +232,7 @@ Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置�
 | 运行中追加（Steer） | `POST /threads/{threadId}/runs/{runId}/steer` 向当前执行追加输入，由原流继续返回结果 |
 | 回答同步卡片、确认或拒绝工具调用 | `resume` 按中断标识提交答复或授权决定，恢复相应调用。服务端按中断类型校验内容 |
 | 停止（Stop） | `POST /threads/{threadId}/runs/{runId}/cancel` 停止生成及未发出的调用，保留已有回复与工具结果。已发出的业务写入按实际结果处理 |
-| 点击继续（Continue） | 通过 `forwardedProps.continue` 表达继续意图，在原会话发起新一轮推理，使用先前成果和最新编辑内容。保留原时间线，不添加用户发言 |
+| 点击继续（Continue） | 通过 `forwardedProps.continue` 表达继续意图，在原会话发起新一轮推理，结合先前成果和本次输入所附的上下文。保留原时间线，不添加用户发言 |
 
 运行中追加和点击继续是 CampusBridge 在 AG-UI 之上的应用语义。Steer 只需要在推理循环的两个位置接入。`before_model` 把追加内容交给下一次推理，正在执行的工具先返回结果。`after_model` 在模型准备结束且还有新输入时回到模型调用。运行结束后收到的输入自然开启下一轮。助手回复随生成过程显示，最后一段回复可以直接结束本轮。
 
@@ -227,10 +243,8 @@ Agent Service 的接口前缀为 `/api/agent/v1`。会话管理、助手设置�
 AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首次下发时在 A2UI 消息数组 `a2ui_operations` 外标注 `presentation: inline | canvas`，后续按 `surfaceId` 关联。快照包含可独立还原的界面，实时局部更新遵循 A2UI 操作语义。
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
-- **独立编辑区**开启 `sendDataModel`。用户编辑时先更新本地绑定。下次发言、点击继续或触发交互时，客户端用 `forwardedProps` 传递 `a2uiClientDataModel` 和 `canvasRevisions`，服务端将当前编辑内容加入模型上下文。更新以发出请求时的内容为依据，保留此后用户修改的字段。同一字段发生冲突时展示双方的值供用户选择。
-- **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原文字、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。服务端一并保存尚未处理的追加输入和随附的编辑数据，供恢复后的下一次推理使用。编辑区恢复最近同步内容并合并本机尚未发出的编辑。同步提问和待确认调用从检查点中的中断恢复。
-
-例如，用户在编辑区把送达地点改为北门，再输入“报酬再加五块”。模型按最新编辑内容计算报酬，只更新编辑区的报酬字段。用户要求更新已有草稿时，模型将包含北门和新报酬的完整草稿连同草稿编号和所见版本提交给保存工具。
+- **Canvas** 开启 `sendDataModel`。用户发言、追加、点击继续或提交交互时，客户端先通过 Canvas API 保存待提交的修改，再通过 `forwardedProps` 传递所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
+- **历史恢复**通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原文字、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
 
 #### 授权与写入
 
@@ -253,7 +267,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 | 资源 | 约定 |
 | --- | --- |
 | 会话 | `POST /threads`、`GET /threads`、`GET /threads/{threadId}`、`DELETE /threads/{threadId}` |
-| 编辑区 | `PATCH /threads/{threadId}/canvases/{surfaceId}` 按修订号关闭、重开或提交核对后的编辑数据 |
+| Canvas | `GET` 和 `PATCH /threads/{threadId}/canvases/{surfaceId}` 查询、保存、关闭或重新打开指定编辑区，见[助手接口指南](api-guide.md#5-界面与编辑数据) |
 | 助手设置 | `GET /settings`、`PATCH /settings` 按登录账号读取和修改操作确认与记忆开关 |
 | 长期记忆 | `GET /memories`、`PATCH /memories/{memoryId}`、`DELETE /memories/{memoryId}`，统一按本人记忆条目管理 |
 | 健康检查与响应 | `GET /health`。非流式接口沿用 1.0 的 `code`、`message`、`data`、`meta.requestId` 响应结构 |
@@ -264,6 +278,23 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 - **身份透传**。Agent Service 用共享的 `JWT_SECRET` 本地校验 HS256 JWT，将 `user_id`、`session_id`、`role`、`verified` 与 Bearer 令牌注入运行时。调用 1.0 时透传原令牌。令牌只在请求执行环境中使用，排除在检查点、记忆和日志之外。
 - **会话并发**。每个会话同一时刻运行一次推理循环，追加输入投递给当前执行。中断时由检查点保存现场，释放流连接，用户答复后重新接入。
 
+### 4.5 Canvas 的存储与协同编辑
+
+Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 Canvas，每个 Canvas 对应一个独立的 A2UI Surface。Canvas API 和模型工具共用 Canvas Service。服务按登录账号核对会话归属，在会话内用唯一的 `surfaceId` 定位记录，统一处理读取、修改和并发冲突。
+
+**持久化。** Canvas Service 统一读写 PostgreSQL 中独立的 Canvas 表。每条记录保存会话归属、`surfaceId`、可重放的 Surface 快照（JSONB）、修订号、打开状态及待核对的冲突。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
+
+**并发修改。** 用户与模型提交所见修订号和本次改动。Canvas Service 在一个事务内锁定目标记录，读取最新快照，合并修改并提交新版本。服务按数据路径记录最近一次变更的修订号，判断从所见版本至今双方的修改是否重叠。只有显式打开或关闭才改变打开状态。
+
+- 双方修改不同字段时分别生效。同一字段改成相同值时直接合并。
+- 同一字段出现不同值时，编辑区保留用户输入，同时记录双方的值供用户核对。用户提交选择后解除对应冲突，其他字段仍可继续编辑。
+
+**运行与恢复。** Canvas API 可在推理、工具执行和等待答复期间独立使用。模型修改提交后，工具返回实际结果，AG-UI 推送已生效的 A2UI 更新。
+
+Stop、Continue、Steer、提问和审批沿用通用消息与执行机制。待处理输入保留用户消息及其上下文，LangGraph 检查点恢复推理进度和工具调用。Canvas 的内容和打开状态始终从 Canvas Service 读取。
+
+例如，用户把地点改为北门，随后说“报酬再加五块”。地点先保存到 Canvas，模型收到带北门和原报酬的上下文，调用 `update_canvas` 只改报酬。用户要求存入已有任务草稿时，模型再按 1.0 接口提交完整内容、草稿编号和草稿版本。
+
 ## 5. 关键架构决策记录（ADR）
 
 | 编号 | 决策 | 依据 |
@@ -272,10 +303,10 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 | **ADR-02** | LangChain `create_agent()` 与 Middleware、LangGraph、FastAPI、Pydantic | 复用工具循环、模型适配、持久化与中断恢复，模型根据用户目标决定行动 |
 | **ADR-03** | 业务工具按 1.0 接口语义封装 OpenAPI 生成的 Python SDK | 模型负责选择工具和提供参数，SDK 统一处理 HTTP 通信 |
 | **ADR-04** | Skills、Markdown References 与 1.0 业务契约 | 领域知识按需加载，业务裁决集中在 1.0 |
-| **ADR-05** | Agent Service 使用 PostgreSQL 与 `pgvector` | 会话、记忆与向量检索共用存储，业务数据经 1.0 接口读取 |
+| **ADR-05** | Agent Service 使用 PostgreSQL 与 `pgvector` | 会话、Canvas、记忆与向量检索共用存储，校园互助记录经 1.0 接口读取 |
 | **ADR-06** | AG-UI、A2UI、AGenUI 与 FluidMarkdown | 流式事件、原生组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
 | **ADR-07** | 单主模型负责推理与摘要，Mem0 OSS 管理长期记忆 | 摘要沿用主模型的理解能力，历史偏好与经历通过同一接口查看、修正和删除 |
-| **ADR-08** | 消息保留生成时的界面，Canvas 跨轮次编辑，1.0 保存业务版本 | 用户既能回看当时的判断依据，也能与助手持续修改同一份草稿 |
+| **ADR-08** | 内嵌界面随消息保存，Canvas 由 2.0 独立管理，个人草稿箱归 1.0 | 用户和模型可以在不同时间修改同一份内容，保存与恢复独立于推理和中断 |
 | **ADR-09** | 1.0 原生令牌认证，Agent Service 本地验签并透传，客户端单飞刷新 | 两种入口共用账号权限，避免并发轮换刷新令牌 |
 | **ADR-10** | HarmonyOS NEXT、ArkUI、MVVM、State Management V2 与原生导航 | 传统业务与助手共享组件、身份与导航体系 |
 | **ADR-11** | 业务 REST 走 OpenAPI SDK，AG-UI 流优先扩展 `AbstractAgent` | 分别复用业务契约和流式事件处理，适配鸿蒙网络能力 |

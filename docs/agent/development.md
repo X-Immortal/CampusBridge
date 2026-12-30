@@ -46,11 +46,11 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录与待处理消息、账号设置 | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
-| 消息、工具调用与结果、界面、编辑区、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
+| 会话目录与待处理消息、账号设置、Canvas | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
+| 消息、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。提取过程中的原始消息历史只在本次操作期间保留 |
 
-[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)在空库中启用 `vector` 扩展并创建 `agent_threads` 和 `agent_account_settings` 两张应用表。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
+[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)负责在空库中启用 `vector` 扩展并创建应用表。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
 
 ## 3. 验证与生成文件
 
