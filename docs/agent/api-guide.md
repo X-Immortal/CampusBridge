@@ -13,7 +13,7 @@
 | `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
 
-时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 保存文字及所附业务引用，`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
+时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 在 `content` 中返回原文，用户消息的 `references` 按原顺序返回[业务对象引用](#21-业务对象引用)，保留各自的所见版本。`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
@@ -23,18 +23,46 @@
 
 `POST /threads/{threadId}/runs/stream` 接收 JSON，客户端用 `Accept: text/event-stream` 读取 AG-UI 1.0 事件。正文的 `threadId` 与路径一致。每次新执行使用新的 `runId`，由 1 至 80 个英文字母、数字、下划线或短横线组成。客户端只发送新增内容。
 
-从任务详情发言时，可在 `forwardedProps.references` 附上所见记录及版本。引用属于这条消息，帮助模型理解指代。下面以引用一条任务为例。
+每次请求在新增一条用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。
+
+### 2.1 业务对象引用
+
+新发消息或通过 Steer 追加消息时，用 `forwardedProps.references` 按显示顺序附上本条消息的引用。同一类型可有多项，也可混合多种类型。省略该字段等同于传 `[]`。
+
+| `type` | 对象 | 必填定位字段 | 可选的所见版本 |
+| --- | --- | --- | --- |
+| `task` | 任务 | `taskId` | `termsVersion` |
+| `draft` | 任务草稿 | `draftId` | `draftVersion` |
+| `application` | 接单申请 | `taskId`、`applicationId` | — |
+| `proof` | 交付凭证 | `taskId`、`proofId` | — |
+| `negotiation` | 解除申请 | `taskId`、`negotiationId` | — |
+| `post` | 社区帖子 | `postId` | — |
+| `reply` | 社区回复 | `postId`、`replyId` | — |
+| `user` | 用户 | `userId` | — |
+| `notification` | 站内通知 | `notificationId` | — |
+
+每项必填 `type`，编号和版本均为正整数。例如，同一任务的两份申请各自携带 `taskId` 和不同的 `applicationId`。任务和草稿有可用的版本号时，附上用户当时所见的版本。
+
+下面的消息依次引用两条任务和一篇帖子。
 
 ```json
 {
   "threadId": "th_demo",
-  "runId": "run_deadline",
-  "messages": [{"id": "msg_1", "role": "user", "content": "这条任务几点前要送到？"}],
-  "forwardedProps": {"references": {"taskId": 69, "termsVersion": 3}}
+  "runId": "run_compare",
+  "messages": [{"id": "msg_1", "role": "user", "content": "这两个任务哪个更符合这篇帖子里的需求？"}],
+  "forwardedProps": {
+    "references": [
+      {"type": "task", "taskId": 69, "termsVersion": 3},
+      {"type": "task", "taskId": 72, "termsVersion": 1},
+      {"type": "post", "postId": 125}
+    ]
+  }
 }
 ```
 
-每次请求在新增用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。业务引用也可指向草稿、凭证、接单申请或解除申请。单条记录的字段见 `ViewedRecords`，多条记录的表达方式见[待决事项](open-questions.md#13-消息中的业务引用)。
+后续发言只附上本次选择的对象。例如，用户接着问“第二个任务还招人吗”，助手可以根据原消息的引用顺序定位任务 72。
+
+### 2.2 执行控制
 
 | 操作 | 请求和响应 |
 | --- | --- |
