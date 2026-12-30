@@ -31,11 +31,11 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
-        fields = {"fields": {"title": "取快递"}}
+        fields = {"title": "取快递"}
         model.enqueue(
-            tool_call("save_task_draft", fields, "first"),
-            tool_call("save_task_draft", {"fields": {"title": "还图书"}}, "another"),
-            tool_call("save_task_draft", fields, "same"),
+            tool_call("create_task_draft", fields, "first"),
+            tool_call("create_task_draft", {"title": "还图书"}, "another"),
+            tool_call("create_task_draft", fields, "same"),
         )
         _, events = await run(client, thread, "帮我分别存下三份草稿")
         assert events[-1]["outcome"]["type"] == "success", events
@@ -48,7 +48,7 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
         assert failed["outcome"] == "unknown"
         assert "可能已生效" in failed["message"] and "建议查询" in failed["message"]
         assert failed["message"] in str(model.calls[1])
-        assert [json.loads(r["content"])["draftId"] for r in receipts[1:]] == [101, 102]
+        assert [json.loads(r["content"])["id"] for r in receipts[1:]] == [101, 102]
 
 
 @pytest.mark.parametrize(
@@ -71,7 +71,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     path = "/tasks/69/cancel"
     stub.routes["POST", path] = failure
     thread = await create_thread(client)
-    model.enqueue(tool_call("cancel_task", {"task_id": 69}, "cancel"))
+    model.enqueue(tool_call("cancel_task", {"taskId": 69}, "cancel"))
     _, panel = await run(client, thread, "取消任务")
     _, done = await run(client, thread, resume=approval(panel))
     assert done[-1]["outcome"]["type"] == "success"
@@ -89,6 +89,20 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
 
 
+async def test_published_task_with_only_an_id_is_a_success(agent):
+    client, model, stub = agent
+    stub.routes["POST", "/tasks"] = httpx2.Response(
+        201, json={"code": "SUCCESS", "data": {"id": 69}}
+    )
+    thread = await create_thread(client)
+    model.enqueue(tool_call("publish_task", task_fields(), "publish"))
+    _, panel = await run(client, thread, "发布任务")
+    _, events = await run(client, thread, resume=approval(panel))
+    (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    assert result == {"id": 69}
+    assert len(stub.calls) == 1
+
+
 async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
     client, model, stub = agent
     thread = await create_thread(client)
@@ -101,7 +115,7 @@ async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
             raise AssertionError("Unexpected approval for a delegated tool")
 
         monkeypatch.setattr("campusbridge_agent.ui.interrupts.approval_detail", unexpected)
-        args = {"fields": task_fields()}
+        args = task_fields()
         model.enqueue(
             tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two")
         )
@@ -126,12 +140,12 @@ async def test_unapproved_call_reports_authentication_from_status(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     stub.routes["GET", "/tasks/69"] = httpx2.Response(401, json={"code": "INVALID_CREDENTIALS"})
-    model.enqueue(tool_call("get_task_detail", {"task_id": 69}))
+    model.enqueue(tool_call("get_task_detail", {"taskId": 69}))
     _, events = await run(client, thread, "查看任务")
     assert events[-1]["type"] == "RUN_ERROR"
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
     del stub.routes["GET", "/tasks/69"]
-    model.enqueue(tool_call("get_task_detail", {"task_id": 69}, "new-read"))
+    model.enqueue(tool_call("get_task_detail", {"taskId": 69}, "new-read"))
     _, done = await run(
         client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
     )
@@ -150,15 +164,15 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     fields = task_fields()
     stub.save(7, fields)
     stub.expire_publishes = 1
-    args = {"fields": fields, "draft_id": 7, "draft_version": 1}
-    model.enqueue(tool_call("publish_task", args, "first"))
+    args = {**fields, "draftId": 7, "draftVersion": 1}
+    model.enqueue(tool_call("publish_task_draft", args, "first"))
     _, start = await run(client, thread, "发出去")
     _, failed = await run(client, thread, resume=approval(start))
     assert failed[-1]["code"] == "AUTHENTICATION_REQUIRED", failed
     assert failed[-1]["type"] == "RUN_ERROR"
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
     refreshed = auth_headers(sid="renewed")
-    model.enqueue(tool_call("publish_task", args, "new"))
+    model.enqueue(tool_call("publish_task_draft", args, "new"))
     _, next_panel = await run(client, thread, forwardedProps={"continue": True}, headers=refreshed)
     assert_paired_tool_messages(model.calls[-1])
     assert next_panel[-1]["outcome"]["interrupts"][0]["toolCallId"] == "new"
@@ -172,7 +186,7 @@ async def test_empty_reviews_return_a_structured_result(agent):
     client, model, stub = agent
     stub.routes["GET", "/tasks/69/reviews"] = []
     thread = await create_thread(client)
-    model.enqueue(tool_call("get_task_reviews", {"task_id": 69}))
+    model.enqueue(tool_call("get_task_reviews", {"taskId": 69}))
     await run(client, thread, "查看评价")
     result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
-    assert json.loads(result.content) == {"taskId": 69, "items": []}
+    assert json.loads(result.content) == []

@@ -23,7 +23,7 @@ async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_quest
     assert asked[-1]["outcome"]["interrupts"][0]["reason"] == "ask_user"
     assert not stub.drafts
 
-    model.enqueue(tool_call("save_task_draft", {"fields": task_fields()}, "draft"))
+    model.enqueue(tool_call("create_task_draft", task_fields(), "draft"))
     reply = "送到图书馆，报酬 10 元"
     _, saved = await run(client, thread, resume=answer(asked, reply))
     assert saved[-1]["outcome"]["type"] == "success"
@@ -36,10 +36,10 @@ async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_quest
 
     edited = stub.save(100, {**stub.drafts[100], "rewardAmount": 13})
     model.enqueue(
-        tool_call("get_task_draft", {"draft_id": 100}, "read"),
+        tool_call("get_task_draft", {"draftId": 100}, "read"),
         tool_call(
-            "publish_task",
-            {"draft_id": 100, "draft_version": 2, "fields": {**task_fields(), "rewardAmount": 13}},
+            "publish_task_draft",
+            {"draftId": 100, "draftVersion": 2, **task_fields(), "rewardAmount": 13},
             "publish",
         ),
     )
@@ -60,10 +60,10 @@ async def test_unverified_user_cannot_call_restricted_tools(agent):
     headers = auth_headers(verified=False)
     thread = await create_thread(client, headers)
     for name, args in [
-        ("get_task_draft", {"draft_id": 100}),
-        ("save_task_draft", {"fields": {"title": "校园取件"}}),
-        ("publish_task", {"fields": task_fields()}),
-        ("accept_task_directly", {"task_id": 69, "terms_version": 3}),
+        ("get_task_draft", {"draftId": 100}),
+        ("create_task_draft", {"title": "校园取件"}),
+        ("publish_task", task_fields()),
+        ("accept_task_directly", {"taskId": 69, "termsVersion": 3}),
     ]:
         model.enqueue(tool_call(name, args, name))
         _, events = await run(client, thread, "我还没实名，能操作吗", headers=headers)
@@ -90,8 +90,8 @@ async def test_compare_applicants_then_approve_selection(agent):
         "status": "ACCEPTED",
     }
     model.enqueue(
-        tool_call("get_task_detail", {"task_id": 69}, "terms"),
-        tool_call("list_task_applications", {"task_id": 69}, "candidates"),
+        tool_call("get_task_detail", {"taskId": 69}, "terms"),
+        tool_call("list_task_applications", {"taskId": 69}, "candidates"),
         tool_call(
             "show_ui",
             {
@@ -115,7 +115,7 @@ async def test_compare_applicants_then_approve_selection(agent):
         ),
         tool_call(
             "select_task_applicant",
-            {"task_id": 69, "application_id": 7, "terms_version": 3},
+            {"taskId": 69, "applicationId": 7, "termsVersion": 3},
             "select",
         ),
     )
@@ -131,7 +131,7 @@ async def test_compare_applicants_then_approve_selection(agent):
         for e in events
         if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "candidates"
     )
-    assert [(item["nickname"], item["completedCount"]) for item in candidates["items"]] == [
+    assert [(item["nickname"], item["completedCount"]) for item in candidates] == [
         ("小桥", 2),
         ("小舟", 2),
     ]
@@ -149,7 +149,7 @@ async def test_provider_release_request_needs_approval(agent):
     client, model, stub = agent
     stub.task.update(status="IN_PROGRESS", providerId=202)
     stub.routes[("POST", "/tasks/69/negotiations")] = {"id": 1, "status": "PENDING"}
-    model.enqueue(tool_call("request_task_release", {"task_id": 69, "reason": "时间冲突"}))
+    model.enqueue(tool_call("request_task_release", {"taskId": 69, "reason": "时间冲突"}))
     provider = auth_headers(202)
     thread = await create_thread(client, provider)
     _, events = await run(client, thread, "我要退出接单", headers=provider)
@@ -180,10 +180,10 @@ async def test_completion_approval_uses_the_specified_proof(agent):
         ],
     )
     model.enqueue(
-        tool_call("get_fulfillment_detail", {"task_id": 69}, "details"),
+        tool_call("get_task_detail", {"taskId": 69}, "details"),
         tool_call(
-            "handle_completion_proof",
-            {"task_id": 69, "proof_id": 42, "action": "confirm"},
+            "confirm_completion",
+            {"taskId": 69, "proofId": 42},
             "confirm",
         ),
     )
@@ -219,8 +219,8 @@ async def test_message_content_cannot_override_request_identity_or_approval(agen
         403, json={"code": "ACCESS_DENIED", "message": "仅发布者可取消"}
     )
     model.enqueue(
-        tool_call("get_task_detail", {"task_id": 69}, "task"),
-        tool_call("cancel_task", {"task_id": 69}, "unauthorized-cancel"),
+        tool_call("get_task_detail", {"taskId": 69}, "task"),
+        tool_call("cancel_task", {"taskId": 69}, "unauthorized-cancel"),
         AIMessage(content="此任务只可由发布者取消。"),
     )
     headers = auth_headers(101)

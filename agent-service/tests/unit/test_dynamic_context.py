@@ -86,10 +86,12 @@ async def test_unverified_users_can_access_community_but_not_drafts_or_recruitme
                 request, names
             )
         ).names
-        assert {"get_my_account_overview", "publish_community_post", "search_open_tasks"} <= visible
+        assert {"get_my_points", "publish_community_post", "search_open_tasks"} <= visible
         assert not visible.intersection(
             {
-                "save_task_draft",
+                "create_task_draft",
+                "update_task_draft",
+                "publish_task_draft",
                 "publish_task",
                 "edit_task",
                 "accept_task_directly",

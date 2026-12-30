@@ -107,7 +107,7 @@ async def test_user_edits_and_agent_patches_survive_restart_before_saving(settin
             0
         ].status_code == 409
         assert not stub.calls
-        model.enqueue(tool_call("save_task_draft", {"fields": UPDATED}, "save"))
+        model.enqueue(tool_call("create_task_draft", UPDATED, "save"))
         _, saved = await run(client, thread, "保存")
         assert saved[-1]["outcome"]["type"] == "success", saved
         assert stub.drafts[100]["location"] == "北门" and stub.drafts[100]["rewardAmount"] == 15

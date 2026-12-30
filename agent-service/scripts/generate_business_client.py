@@ -6,6 +6,11 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 
 import yaml
+from openapi_python_client import GeneratorData, GeneratorError, Project
+from openapi_python_client.config import Config, ConfigFile, MetaType
+from openapi_python_client.strings import PythonIdentifier
+
+from campusbridge_agent.tools.catalog import EXPOSED_OPERATIONS
 
 PROJECT = Path(__file__).resolve().parents[1]
 TARGET = PROJECT / "src/campusbridge_agent/clients/generated"
@@ -82,28 +87,75 @@ def adapt_response_models(output: Path) -> None:
         model.write_text(text, encoding="utf-8")
 
 
+def tool_schema(operation: dict, schemas: dict) -> dict:
+    """Expose path, query and JSON fields as one model-facing argument object."""
+    parameters = operation.get("parameters", [])
+    properties = {p["name"]: p["schema"] for p in parameters}
+    required = [p["name"] for p in parameters if p.get("required")]
+    if body := operation.get("requestBody"):
+        reference = body["content"]["application/json"]["schema"]["$ref"]
+        fields = schemas[reference.removeprefix("#/components/schemas/")]
+        if properties.keys() & fields["properties"].keys():
+            raise ValueError(f"{operation['operationId']} 的请求参数与正文字段重名")
+        properties.update(fields["properties"])
+        required.extend(fields.get("required", []))
+    return {
+        "type": "object",
+        "properties": properties,
+        "required": required,
+        "additionalProperties": False,
+    }
+
+
+def generate_operations(project: Project, document: dict) -> None:
+    endpoints = {
+        (tag, endpoint.name): endpoint
+        for tag, group in project.openapi.endpoint_collections_by_tag.items()
+        for endpoint in group.endpoints
+    }
+    spec = {
+        op["operationId"]: op
+        for path in document["paths"].values()
+        for op in path.values()
+        if isinstance(op, dict) and "operationId" in op
+    }
+    operations = {}
+    for identifier, name in EXPOSED_OPERATIONS.items():
+        operation = spec[identifier]
+        key = PythonIdentifier(identifier, prefix=project.config.field_prefix)
+        endpoint = endpoints[operation["tags"][0], key]
+        schema = tool_schema(operation, document["components"]["schemas"])
+        operations[name] = (endpoint, schema)
+    template = project.env.get_template("operations.py.jinja")
+    text = template.render(operations=operations)
+    path = project.package_dir / "operations.py"
+    path.write_text(text, encoding="utf-8")
+    subprocess.run(["ruff", "check", "--select", "I", "--fix", str(path)], check=True)
+    subprocess.run(["ruff", "format", str(path)], check=True)
+
+
 def main() -> None:
-    document = yaml.safe_load((PROJECT.parent / "docs/openapi.yaml").read_text(encoding="utf-8"))
+    source = PROJECT.parent / "docs/openapi.yaml"
+    document = yaml.safe_load(source.read_text(encoding="utf-8"))
     normalize(document)
     with TemporaryDirectory() as directory:
-        temp = Path(directory)
-        spec = temp / "openapi.yaml"
-        spec.write_text(yaml.safe_dump(document, allow_unicode=True), encoding="utf-8")
-        output = temp / "generated"
-        subprocess.run(
-            [
-                "openapi-python-client",
-                "generate",
-                "--path",
-                str(spec),
-                "--meta",
-                "none",
-                "--fail-on-warning",
-                "--output-path",
-                str(output),
-            ],
-            check=True,
+        output = Path(directory) / "generated"
+        config = Config.from_sources(
+            config_file=ConfigFile(),
+            meta_type=MetaType.NONE,
+            document_source=source,
+            output_path=output,
+            file_encoding="utf-8",
+            overwrite=False,
         )
+        data = GeneratorData.from_dict(document, config=config)
+        if isinstance(data, GeneratorError):
+            raise ValueError(data)
+        project = Project(openapi=data, config=config, custom_template_path=PROJECT / "scripts")
+        if errors := project.build():
+            raise ValueError(errors)
+        project.env.filters["repr"] = repr
+        generate_operations(project, document)
         fix_optional_multi_media_body_imports(output)
         adapt_response_models(output)
         for generated_file in output.rglob("*.py"):

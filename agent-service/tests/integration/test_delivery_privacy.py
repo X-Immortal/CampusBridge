@@ -33,8 +33,8 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
     model = ScriptedModel()
     stub.task["routeHint"] = "发布者的测试取件口令"
     model.enqueue(
-        tool_call("get_task_detail", {"task_id": 69}, "task"),
-        tool_call("get_fulfillment_detail", {"task_id": 70}, "fulfillment"),
+        tool_call("get_task_detail", {"taskId": 69}, "task"),
+        tool_call("get_task_detail", {"taskId": 70}, "fulfillment"),
     )
     app = app_with_model(settings, model, stub)
     secret = stub.routes[("GET", "/tasks/70")]["routeHint"]
@@ -46,7 +46,10 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
         ]
         assert [row["routeHint"] for row in results] == [stub.task["routeHint"], secret]
         assert results[-1]["submissions"] == [
-            {"id": 44, "taskId": 70, "description": proof_text, "attachmentCount": 1}
+            {
+                "proof": {"id": 44, "taskId": 70, "description": proof_text},
+                "attachments": [{"id": 7}],
+            }
         ]
         cold = await client.get(f"/api/agent/v1/threads/{thread}", headers=auth_headers())
         for value in (events, cold.text, model.calls[-1]):

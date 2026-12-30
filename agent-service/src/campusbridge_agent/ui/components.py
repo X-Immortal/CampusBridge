@@ -14,17 +14,7 @@ from pydantic import (
     model_validator,
 )
 
-from campusbridge_agent.clients.drafts import BusinessDraftFields
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
-from campusbridge_agent.clients.views import (
-    Applicant,
-    FulfillmentSummary,
-    ProofSummary,
-    ReviewStats,
-    TaskFields,
-    TaskProgress,
-    TaskSummary,
-)
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
@@ -33,6 +23,15 @@ from campusbridge_agent.schemas import (
     JsonObject,
     PositiveId,
     ViewedRecords,
+)
+from campusbridge_agent.ui.fields import (
+    Applicant,
+    BusinessDraftFields,
+    ProofSummary,
+    ReviewStats,
+    TaskFields,
+    TaskProgress,
+    TaskSummary,
 )
 
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
@@ -145,7 +144,7 @@ class TaskCard(Node, TaskProgress[Binding], TaskFields[Binding]):
     title: str | Binding
 
 
-class TaskListItem(TaskSummary, FulfillmentSummary):
+class TaskListItem(TaskSummary):
     task_id: PositiveId | None = None
 
     @model_validator(mode="after")

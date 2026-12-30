@@ -116,7 +116,9 @@ async def services(core_url, settings, monkeypatch):
 
 
 def result(events):
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert events[-1]["type"] == "RUN_FINISHED" and events[-1]["outcome"]["type"] == "success", (
+        events
+    )
     (data,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     return data
 
@@ -124,12 +126,12 @@ def result(events):
 async def test_account_and_fulfillments_match_business_api(services):
     client, model, core, headers = services
     thread = await create_thread(client, headers)
-    model.enqueue(tool_call("get_my_account_overview", {}, "account"))
+    model.enqueue(tool_call("get_my_points", {}, "account"))
     _, events = await run(client, thread, "我还有多少积分？", headers=headers)
     points = await core.get("/points")
-    assert result(events)["balance"] == points.json()["data"]["balance"]
+    assert result(events) == points.json()["data"]
 
-    model.enqueue(tool_call("list_my_fulfillments", {}, "tasks"))
+    model.enqueue(tool_call("list_my_tasks", {"status": "IN_PROGRESS", "size": 5}, "tasks"))
     _, events = await run(client, thread, "有哪些正在履约的任务？", headers=headers)
     page = await core.get("/users/me/tasks", params={"status": "IN_PROGRESS", "size": 5})
     rows = page.json()["data"]["items"]
@@ -146,16 +148,16 @@ async def pending_publish(services):
         "deliveryLocation": "图书馆东门",
         "title": "帮忙取件" + token_hex(4),
     }
-    model.enqueue(tool_call("save_task_draft", {"fields": fields}, "draft"))
+    model.enqueue(tool_call("create_task_draft", fields, "draft"))
     _, events = await run(client, thread, "帮我起草取件任务", headers=headers)
     draft = result(events)
     model.enqueue(
         tool_call(
-            "publish_task",
+            "publish_task_draft",
             {
-                "draft_id": draft["draftId"],
-                "draft_version": draft["draftVersion"],
-                "fields": fields,
+                "draftId": draft["id"],
+                "draftVersion": draft["draftVersion"],
+                **fields,
             },
             "publish",
         )
@@ -189,7 +191,7 @@ async def test_approval_authorizes_only_its_pending_call(services, pending_publi
 async def test_core_rejects_an_outdated_draft_version_after_confirmation(services, pending_publish):
     client, _, core, headers = services
     thread, draft, fields, consent = pending_publish
-    path = f"/task-drafts/{draft['draftId']}"
+    path = f"/task-drafts/{draft['id']}"
     stored = (await core.get(path)).json()["data"]
     edited = {key: stored[key] for key in fields}
     edited["title"] += "（已修改）"
@@ -210,15 +212,18 @@ async def test_two_identical_calls_create_distinct_drafts_against_core(services)
     client, model, core, headers = services
     thread = await create_thread(client, headers)
     title = "代取图书" + token_hex(4)
-    args = {"fields": {"title": title}}
+    args = {"title": title}
     model.enqueue(
-        tool_call("save_task_draft", args, "first"), tool_call("save_task_draft", args, "second")
+        tool_call("create_task_draft", args, "first"),
+        tool_call("create_task_draft", args, "second"),
     )
     _, events = await run(client, thread, "先存两份一样的草稿", headers=headers)
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert events[-1]["type"] == "RUN_FINISHED" and events[-1]["outcome"]["type"] == "success", (
+        events
+    )
     created = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     assert len(created) == 2
-    ids = {item["draftId"] for item in created}
+    ids = {item["id"] for item in created}
     assert len(ids) == 2
     page = await core.get("/task-drafts/page", params={"keyword": title})
     assert {d["id"] for d in page.json()["data"]["items"]} == ids
@@ -238,7 +243,7 @@ async def test_direct_publication_and_account_visibility_against_core(services):
     change = await client.patch(settings, headers=headers, json={"confirmImportantActions": False})
     assert change.json()["data"]["confirmImportantActions"] is False
     try:
-        model.enqueue(tool_call("publish_task", {"fields": fields}, "direct"))
+        model.enqueue(tool_call("publish_task", fields, "direct"))
         _, events = await run(client, thread, "直接发新任务", headers=headers)
         task = result(events)
         assert task["status"] == "OPEN", task
@@ -246,12 +251,12 @@ async def test_direct_publication_and_account_visibility_against_core(services):
             "total"
         ] == 0
         task_id = task["id"]
-        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "owner"))
+        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "owner"))
         _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
         assert result(owner)["routeHint"] == fields["routeHint"]
         other = await login(core, "liangfan")
         other_thread = await create_thread(client, other)
-        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "visitor"))
+        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
         _, visitor = await run(client, other_thread, "查看任务", headers=other)
         assert result(visitor)["id"] == task_id
         assert fields["routeHint"] not in str(visitor)
@@ -259,14 +264,14 @@ async def test_direct_publication_and_account_visibility_against_core(services):
         model.enqueue(
             tool_call(
                 "accept_task_directly",
-                {"task_id": task_id, "terms_version": task["termsVersion"]},
+                {"taskId": task_id, "termsVersion": task["termsVersion"]},
                 "accept",
             )
         )
         _, panel = await run(client, other_thread, "接下这单", headers=other)
         _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
         assert result(accepted)["status"] == "IN_PROGRESS"
-        model.enqueue(tool_call("get_task_detail", {"task_id": task_id}, "provider"))
+        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "provider"))
         _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
         assert result(provider)["routeHint"] == fields["routeHint"]
     finally:
@@ -287,13 +292,13 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     assert response.is_success, response.text
     original = response.json()["data"]
     draft_id = original["id"]
-    model.enqueue(tool_call("get_task_draft", {"draft_id": draft_id}, "read"))
+    model.enqueue(tool_call("get_task_draft", {"draftId": draft_id}, "read"))
     _, events = await run(client, thread, "看一下刚才那份草稿", headers=headers)
     draft = result(events)
     updated = {key: draft[key] for key in fields}
     updated["rewardAmount"] += 5
-    args = {"fields": updated, "draft_id": draft_id, "draft_version": draft["draftVersion"]}
-    model.enqueue(tool_call("save_task_draft", args, "update"))
+    args = {**updated, "draftId": draft_id, "draftVersion": draft["draftVersion"]}
+    model.enqueue(tool_call("update_task_draft", args, "update"))
     _, saved = await run(client, thread, "报酬加五元，其余照旧", headers=headers)
     current = result(saved)
     assert current.get("draftVersion") == draft["draftVersion"] + 1, current
@@ -302,7 +307,9 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     assert all(stored[key] == original[key] for key in fields if key != "rewardAmount")
 
     model.enqueue(
-        tool_call("publish_task", {**args, "draft_version": current["draftVersion"]}, "publish")
+        tool_call(
+            "publish_task_draft", {**args, "draftVersion": current["draftVersion"]}, "publish"
+        )
     )
     before = (await core.get("/points")).json()["data"]
     _, waiting = await run(client, thread, "把这份草稿发出去", headers=headers)
@@ -313,7 +320,7 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
     assert after["balance"] == before["balance"] - 15
     assert after["frozenBalance"] == before["frozenBalance"] + 15
     assert (await core.get(f"/task-drafts/{draft_id}")).status_code == 404
-    model.enqueue(tool_call("get_task_detail", {"task_id": task["id"]}, "terms"))
+    model.enqueue(tool_call("get_task_detail", {"taskId": task["id"]}, "terms"))
     _, detail = await run(client, thread, "现在的约定呢", headers=headers)
     terms = result(detail)
     assert terms["routeHint"] == fields["routeHint"]
@@ -321,9 +328,10 @@ async def test_reprice_draft_and_edit_task_using_account_visible_content(service
         tool_call(
             "edit_task",
             {
-                "task_id": terms["id"],
-                "terms_version": terms["termsVersion"],
-                "fields": {**{k: terms[k] for k in fields}, "location": "东门"},
+                "taskId": terms["id"],
+                "termsVersion": terms["termsVersion"],
+                **{k: terms[k] for k in fields},
+                "location": "东门",
             },
             "edit",
         )
@@ -357,9 +365,9 @@ async def test_new_applicant_does_not_change_pending_selection(services):
 
     first = await apply("liangfan", "五点到")
     args = {
-        "task_id": task["id"],
-        "application_id": first["id"],
-        "terms_version": task["termsVersion"],
+        "taskId": task["id"],
+        "applicationId": first["id"],
+        "termsVersion": task["termsVersion"],
     }
     model.enqueue(tool_call("select_task_applicant", args, "select"))
     _, waiting = await run(client, thread, "选说五点到的那位", headers=owner)
@@ -391,8 +399,8 @@ async def test_replacement_proof_requires_its_own_call(services):
         return response.json()["data"]["id"]
 
     original = await submit("已送到")
-    args = {"task_id": task["id"], "proof_id": original, "action": "confirm"}
-    model.enqueue(tool_call("handle_completion_proof", args, "first"))
+    args = {"taskId": task["id"], "proofId": original}
+    model.enqueue(tool_call("confirm_completion", args, "first"))
     _, waiting = await run(client, thread, "确认这份交付", headers=owner)
     rejected = await core.post(
         path + "/completion/reject", json={"proofId": original, "reason": "放在哪里了？"}
@@ -402,14 +410,14 @@ async def test_replacement_proof_requires_its_own_call(services):
     _, stale = await run(client, thread, resume=approval(waiting), headers=owner)
     assert result(stale)["code"] == "TASK_STATE_CONFLICT"
 
-    model.enqueue(tool_call("get_fulfillment_detail", {"task_id": task["id"]}, "check"))
+    model.enqueue(tool_call("get_task_detail", {"taskId": task["id"]}, "check"))
     _, detail = await run(client, thread, "看下补交的说明", headers=owner)
     current = result(detail)
     assert current["status"] == "PENDING_CONFIRMATION"
-    proof = next(item for item in current["submissions"] if item["id"] == new)
+    proof = next(s["proof"] for s in current["submissions"] if s["proof"]["id"] == new)
     assert proof["description"] == "放在图书馆东门服务台" and proof["submittedAt"]
-    model.enqueue(tool_call("handle_completion_proof", {**args, "proof_id": proof["id"]}, "second"))
+    model.enqueue(tool_call("confirm_completion", {**args, "proofId": proof["id"]}, "second"))
     _, panel = await run(client, thread, "按新说明验收", headers=owner)
     _, done = await run(client, thread, resume=approval(panel), headers=owner)
-    assert result(done)["proofId"] == new
+    assert result(done) == {"code": "SUCCESS"}
     assert (await core.get(path)).json()["data"]["status"] == "COMPLETED"

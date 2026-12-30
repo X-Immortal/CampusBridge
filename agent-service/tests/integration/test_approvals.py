@@ -25,8 +25,8 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
     stub.save(100, fields)
     model.enqueue(
         tool_call(
-            "publish_task",
-            {"draft_id": 100, "draft_version": 1, "fields": {**fields, "rewardAmount": 15}},
+            "publish_task_draft",
+            {"draftId": 100, "draftVersion": 1, **fields, "rewardAmount": 15},
             "post",
         )
     )
@@ -63,7 +63,7 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
         call, decision, receipt = [
             item for item in history["timeline"] if item.get("toolCallId") == "post"
         ]
-        assert call["arguments"]["draft_id"] == 100
+        assert call["arguments"]["draftId"] == 100
         assert decision["approval"]["approvalId"] == panel["approvalId"]
         assert decision["decision"] == "approve"
         assert receipt["status"] == "success" and json.loads(receipt["content"])["id"] == 69
@@ -72,8 +72,8 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
 async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    first = {"task_id": 69, "application_id": 7, "terms_version": 3}
-    second = {**first, "application_id": 8}
+    first = {"taskId": 69, "applicationId": 7, "termsVersion": 3}
+    second = {**first, "applicationId": 8}
     stub.routes["POST", "/tasks/69/applications/8/accept"] = {
         "id": 8,
         "taskId": 69,
@@ -110,7 +110,7 @@ async def test_edit_task_forwards_full_content_without_loading_task(agent):
     client, model, stub = agent
     fields = {**task_fields(), "location": "北门", "routeHint": "交接处蓝色箱子"}
     thread = await create_thread(client)
-    model.enqueue(tool_call("edit_task", {"task_id": 69, "terms_version": 3, "fields": fields}))
+    model.enqueue(tool_call("edit_task", {"taskId": 69, "termsVersion": 3, **fields}))
     _, events = await run(client, thread, "取件位置改成北门")
     assert not stub.calls
     _, done = await run(client, thread, resume=approval(events))
@@ -128,9 +128,7 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
     stub.routes["POST", "/tasks/69/completion/confirm"] = httpx2.Response(
         409, json={"code": "TASK_STATE_CONFLICT", "message": "当前任务状态不允许此操作"}
     )
-    model.enqueue(
-        tool_call("handle_completion_proof", {"task_id": 69, "proof_id": 41, "action": "confirm"})
-    )
+    model.enqueue(tool_call("confirm_completion", {"taskId": 69, "proofId": 41}))
     _, panel = await run(
         client,
         thread,
@@ -151,7 +149,7 @@ async def test_approval_response_schema_matches_validation_and_current_id(agent)
 
     client, model, _ = agent
     thread = await create_thread(client)
-    model.enqueue(tool_call("cancel_task", {"task_id": 69}))
+    model.enqueue(tool_call("cancel_task", {"taskId": 69}))
     _, events = await run(client, thread, "取消任务")
     item = events[-1]["outcome"]["interrupts"][0]
     schema = item["responseSchema"]
@@ -182,10 +180,10 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
     path = "/tasks/69/negotiations/7/decision"
     stub.routes["POST", path] = {"id": 7, "status": status}
     thread = await create_thread(client)
-    args = {"task_id": 69, "negotiation_id": 7, "action": action}
+    args = {"taskId": 69, "negotiationId": 7, "action": action}
     body = {"action": action}
     if action == "REJECT":
-        body["rejectionReason"] = args["rejection_reason"] = "仍需交付"
+        body["rejectionReason"] = args["rejectionReason"] = "仍需交付"
     model.enqueue(tool_call("handle_task_release", args))
     _, events = await run(client, thread, "处理解除申请")
     assert not stub.calls
@@ -195,22 +193,27 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
     _, done = await run(client, thread, resume=approval(events))
     assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
     result = next(json.loads(e["content"]) for e in done if e["type"] == "TOOL_CALL_RESULT")
-    assert result == {"id": 7, "taskId": 69, "status": status}
+    assert result == {"id": 7, "status": status}
 
 
 async def test_invalid_write_fields_do_not_open_an_approval(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     for name, args in [
-        ("submit_task_application", {"message": "   ", "terms_version": 3}),
-        ("submit_completion_proof", {"description": "甲" * 1001}),
-        ("manage_task_dispute", {"mode": "open", "text": "  "}),
-        ("submit_fulfillment_review", {"rating": 6}),
-        ("extend_task_deadline", {"delivery_deadline": 1780000000}),
-        ("cancel_task", {"unexpected": True}),
+        ("submit_task_application", {"taskId": 69, "message": "", "termsVersion": 3}),
+        ("submit_completion_proof", {"taskId": 69, "description": "甲" * 1001}),
+        ("open_task_dispute", {"taskId": 69, "reason": ""}),
+        ("submit_fulfillment_review", {"taskId": 69, "rating": 6}),
+        ("extend_task_deadline", {"taskId": 69, "deliveryDeadline": 1780000000}),
+        ("publish_task_draft", {**task_fields(), "draftId": 81}),
+        ("reject_completion", {"taskId": 69, "proofId": 42}),
+        ("add_dispute_evidence", {"note": "补充举证"}),
+        ("reply_to_post", {"content": "下周可以"}),
+        ("cancel_task", {"taskId": 69, "unexpected": True}),
     ]:
-        model.enqueue(tool_call(name, {"task_id": 69, **args}, name))
+        model.enqueue(tool_call(name, args, name))
         _, events = await run(client, thread, "提交")
+        assert events[-1]["outcome"]["type"] == "success"
         assert "VALIDATION_FAILED" in str(events)
     assert not stub.calls
 
@@ -221,8 +224,8 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
     thread = await create_thread(client)
     model.enqueue(
         tool_call(
-            "publish_task",
-            {"draft_id": 100, "draft_version": 1, "fields": task_fields()},
+            "publish_task_draft",
+            {"draftId": 100, "draftVersion": 1, **task_fields()},
             "waiting",
         )
     )
@@ -238,8 +241,8 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
         assert not stub.publish_requests
         model.enqueue(
             tool_call(
-                "publish_task",
-                {"draft_id": 100, "draft_version": 1, "fields": task_fields()},
+                "publish_task_draft",
+                {"draftId": 100, "draftVersion": 1, **task_fields()},
                 "delegated",
             )
         )
@@ -251,7 +254,7 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
         await client.patch(
             f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": True}
         )
-    model.enqueue(tool_call("cancel_task", {"task_id": 69}, "again"))
+    model.enqueue(tool_call("cancel_task", {"taskId": 69}, "again"))
     _, next_action = await run(client, thread, "取消任务")
     approval(next_action)
 
@@ -267,15 +270,15 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
             tool_calls=[
                 {
                     "name": "delete_task_draft",
-                    "args": {"draft_id": 100, "draft_version": 1},
+                    "args": {"draftId": 100, "draftVersion": 1},
                     "id": "first",
                 },
                 {
                     "name": "delete_task_draft",
-                    "args": {"draft_id": 101, "draft_version": 1},
+                    "args": {"draftId": 101, "draftVersion": 1},
                     "id": "second",
                 },
-                {"name": "get_task_detail", "args": {"task_id": 69}, "id": "third"},
+                {"name": "get_task_detail", "args": {"taskId": 69}, "id": "third"},
             ],
         )
     )

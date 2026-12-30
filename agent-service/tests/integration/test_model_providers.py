@@ -38,7 +38,7 @@ def chat_completions(tool):
                 "index": 1,
                 "id": "task_lookup",
                 "type": "function",
-                "function": {"name": "get_task_detail", "arguments": '{"task_id":'},
+                "function": {"name": "get_task_detail", "arguments": '{"taskId":'},
             }
         )
         parts[1]["tool_calls"].append({"index": 1, "function": {"arguments": "69}"}})
@@ -137,7 +137,7 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider)
     paths = ["/task-drafts/page"]
     if provider == "openai":
         # A single SSE frame may carry argument fragments for parallel tools.
-        expected["task_lookup"] = {"task_id": 69}
+        expected["task_lookup"] = {"taskId": 69}
         paths.append("/tasks/69")
     assert sorted((method, path) for method, path, *_ in stub.calls) == [
         ("GET", path) for path in paths

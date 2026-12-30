@@ -220,7 +220,6 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     client, model, extractor, memories = memory_agent
     stub = BusinessStub()
     stub.balance = 0
-    stub.routes["GET", "/users/101/profile"] = {"userId": 101, "verified": True}
     stub.routes["GET", "/verifications"] = {"status": "VERIFIED"}
     fields = task_fields()
     stub.save(99, fields)
@@ -228,10 +227,8 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
         409, json={"code": "INSUFFICIENT_POINTS", "message": "积分不足"}
     )
     model.enqueue(
-        tool_call("get_my_account_overview", {}, "balance"),
-        tool_call(
-            "publish_task", {"draft_id": 99, "draft_version": 1, "fields": fields}, "publish"
-        ),
+        tool_call("get_my_points", {}, "balance"),
+        tool_call("publish_task_draft", {"draftId": 99, "draftVersion": 1, **fields}, "publish"),
     )
 
     business_route.side_effect = stub.respond

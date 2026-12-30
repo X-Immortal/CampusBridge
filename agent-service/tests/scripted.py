@@ -107,6 +107,7 @@ def task_fields():
 class BusinessStub:
     def __init__(self):
         self.calls = []
+        self.queries = []
         self.drafts = {}
         self.publish_requests = []
         self.expire_publishes = 0
@@ -136,6 +137,7 @@ class BusinessStub:
         method = request.method
         path = request.url.path.removeprefix("/api/v1")
         kwargs = json.loads(request.content) if request.content else {}
+        self.queries.append(request.url.params)
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
         if (method, path) in self.routes:
             result = self.routes[(method, path)]

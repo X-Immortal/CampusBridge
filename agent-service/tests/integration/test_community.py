@@ -31,18 +31,18 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
     )
     model = ScriptedModel()
     model.enqueue(
-        tool_call("search_community_posts", {"mode": "detail", "post_id": 73}, "detail"),
+        tool_call("get_post_detail", {"postId": 73}, "detail"),
+        tool_call("list_post_replies", {"postId": 73}, "replies"),
         tool_call(
-            "search_community_posts",
-            {"mode": "reply_children", "post_id": 73, "root_reply_id": 11},
+            "list_reply_children",
+            {"postId": 73, "rootReplyId": 11},
             "children",
         ),
         tool_call(
-            "publish_community_post",
+            "reply_to_post",
             {
-                "mode": "reply",
-                "post_id": 73,
-                "parent_reply_id": 12,
+                "postId": 73,
+                "parentReplyId": 12,
                 "content": "多谢提醒",
             },
             "reply",
@@ -54,7 +54,11 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         _, events = await run(client, thread, "查看置顶答复后回复楼中楼")
         assert "pinnedReply" in str(events) and "周末也开" in str(events)
         assert post["content"] in str(events)
-        assert not [call for call in stub.calls if call[0] == "POST"]
+        assert [c[1] for c in stub.calls] == [
+            "/posts/73",
+            "/posts/73/replies",
+            "/posts/73/replies/11/children",
+        ]
         _, final = await run(client, thread, resume=approval(events))
         assert final[-1]["outcome"]["type"] == "success"
         assert any(
@@ -67,7 +71,7 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         ]
 
 
-async def test_post_approval_preserves_unicode_tags_and_removes_duplicates(settings):
+async def test_post_approval_preserves_arguments_including_duplicate_tags(settings):
     stub = BusinessStub()
     stub.routes["POST", "/posts"] = success(
         {"id": 74, "status": "PUBLISHED", "tags": []}, status=201
@@ -77,22 +81,25 @@ async def test_post_approval_preserves_unicode_tags_and_removes_duplicates(setti
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         tag = "🎓" * 20
-        args = {"mode": "post", "title": "咨询校车", "content": "周末是否开行"}
-        for index, tags in enumerate([[tag + "甲"], [" "], ["甲"] * 6]):
+        args = {"title": "咨询校车", "content": "周末是否开行"}
+        for index, tags in enumerate([[tag + "甲"], [""], ["甲"] * 6]):
             model.enqueue(
                 tool_call("publish_community_post", {**args, "tags": tags}, f"bad{index}")
             )
             _, events = await run(client, thread, "发帖")
             assert "VALIDATION_FAILED" in str(events)
-        model.enqueue(
-            tool_call("publish_community_post", {**args, "tags": [f" {tag} ", tag, "校车"]})
-        )
+        model.enqueue(tool_call("publish_community_post", {**args, "tags": [tag, tag, "校车"]}))
         _, events = await run(client, thread, "确认这条帖子")
         assert not stub.calls
+        assert events[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["tags"] == [
+            tag,
+            tag,
+            "校车",
+        ]
         _, posted = await run(client, thread, resume=approval(events))
         assert any(e["type"] == "TOOL_CALL_RESULT" and "PUBLISHED" in e["content"] for e in posted)
         assert stub.calls[0][:3] == (
             "POST",
             "/posts",
-            {"title": "咨询校车", "content": "周末是否开行", "tags": [tag, "校车"]},
+            {"title": "咨询校车", "content": "周末是否开行", "tags": [tag, tag, "校车"]},
         )

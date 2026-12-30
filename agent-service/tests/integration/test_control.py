@@ -126,7 +126,7 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
             return await super().respond(request)
 
     model, stub = ScriptedModel(), Waiting()
-    model.enqueue(question_call(mode="async"), tool_call("get_task_detail", {"task_id": 69}))
+    model.enqueue(question_call(mode="async"), tool_call("get_task_detail", {"taskId": 69}))
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -291,8 +291,8 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
             return result
 
     model, stub = ScriptedModel(), Waiting()
-    args = {"fields": task_fields()}
-    model.enqueue(tool_call("save_task_draft", args, "save"))
+    args = task_fields()
+    model.enqueue(tool_call("create_task_draft", args, "save"))
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
         thread = await create_thread(client)
@@ -307,7 +307,7 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
         await running
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
-        assert json.loads(saved["content"])["draftId"] == 100
+        assert json.loads(saved["content"])["id"] == 100
         _, events = await proceed(client, thread)
         assert events[-1]["outcome"]["type"] == "success", events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
@@ -352,9 +352,9 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
             return result
 
     model, stub = ScriptedModel(), Waiting()
-    model.enqueue(tool_call("save_task_draft", {"fields": task_fields()}, "save"))
+    model.enqueue(tool_call("create_task_draft", task_fields(), "save"))
     if not pause_write:
-        model.enqueue(tool_call("get_task_detail", {"task_id": 69}, "read"))
+        model.enqueue(tool_call("get_task_detail", {"taskId": 69}, "read"))
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -370,7 +370,7 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         assert not model.calls
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
-        assert json.loads(saved["content"])["draftId"] == 100
+        assert json.loads(saved["content"])["id"] == 100
         _, done = await proceed(client, thread)
         assert done[-1]["outcome"]["type"] == "success", done
         assert len(stub.drafts) == 1

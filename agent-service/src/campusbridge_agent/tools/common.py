@@ -1,110 +1,59 @@
-import json
-from collections.abc import Callable
-from dataclasses import dataclass
-from datetime import datetime
-from enum import StrEnum
-from typing import Literal, Protocol
+"""Adapt SDK calls and JSON results to LangChain's tool boundary."""
 
+import json
+from datetime import date, datetime
+from typing import Any, Literal
+
+import attrs
 from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
-from langchain_core.tools import BaseTool
+from langchain_core.tools import StructuredTool
 from pydantic.alias_generators import to_camel
 
-from campusbridge_agent.clients.business_api import BusinessApiError, or_else
+from campusbridge_agent.clients.business_api import BusinessApi, Operation
+from campusbridge_agent.clients.generated.models.file_view import FileView
 from campusbridge_agent.clients.generated.types import Unset
-from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import JsonObject, business_timestamp
-
-BusinessRuntime = ToolRuntime[AgentRuntimeContext]
-
-type ToolData = JsonObject
+from campusbridge_agent.schemas import business_time, business_timestamp
 
 
-class PageView[T](Protocol):
-    @property
-    def items(self) -> list[T] | Unset: ...
-
-    @property
-    def page(self) -> int | Unset: ...
-
-    @property
-    def size(self) -> int | Unset: ...
-
-    @property
-    def total(self) -> int | Unset: ...
-
-
-def json_fields(
-    **values: str | int | float | bool | datetime | list[str] | Unset | None,
-) -> ToolData:
-    """Project explicitly selected client fields without serializing the rest of the response."""
-    result: ToolData = {}
-    for name, value in values.items():
-        if isinstance(value, Unset):
-            continue
-        key = to_camel(name)
-        if isinstance(value, datetime):
-            result[key] = business_timestamp(value)
-        elif isinstance(value, StrEnum):
-            result[key] = value.value
-        elif isinstance(value, list):
-            result[key] = [*value]
-        else:
-            result[key] = value
-    return result
-
-
-def result_message(
-    call_id: str, data: ToolData, *, status: Literal["success", "error"] = "success"
-) -> ToolMessage:
-    content = json.dumps(data, ensure_ascii=False, separators=(",", ":"))
-    return ToolMessage(content, tool_call_id=call_id, status=status)
-
-
-def tool_result(runtime: BusinessRuntime, data: ToolData) -> ToolMessage:
-    assert runtime.tool_call_id is not None
-    return result_message(runtime.tool_call_id, data)
-
-
-@dataclass(frozen=True)
-class BusinessTool:
-    tool: BaseTool
-    verified_only: bool = False
-
-
-def paged[T](data: PageView[T], project_item: Callable[[T], ToolData], *, size: int) -> ToolData:
-    result = json_fields(total=data.total, page=data.page, size=data.size)
-    if (
-        not isinstance(data.total, Unset)
-        and not isinstance(data.page, Unset)
-        and not isinstance(data.size, Unset)
-    ):
-        result["hasMore"] = data.page * data.size < data.total
-    result["items"] = [project_item(item) for item in or_else(data.items, [])[:size]]
-    return result
-
-
-def task_page[T](
-    task_id: int, rows: list[T], page: int, size: int, project_item: Callable[[T], ToolData]
-) -> ToolData:
-    start = (page - 1) * size
+def _wire_value(value: Any) -> object:
+    """Serialize declared SDK fields, retaining the 1.0 time zone and file references."""
+    if isinstance(value, datetime):
+        return business_timestamp(value)
+    if isinstance(value, date):
+        return value.isoformat()
+    if isinstance(value, FileView):
+        return {"id": value.id} if not isinstance(value.id, Unset) else {}
     return {
-        "taskId": task_id,
-        "page": page,
-        "size": size,
-        "total": len(rows),
-        "hasMore": start + size < len(rows),
-        "items": [project_item(row) for row in rows[start : start + size]],
+        to_camel(key.removesuffix("_")): field
+        for key, field in attrs.asdict(value, recurse=False).items()
+        if key != "additional_properties" and not isinstance(field, Unset)
     }
 
 
-def invalid(message: str) -> BusinessApiError:
-    return BusinessApiError(AgentErrorCode.VALIDATION_FAILED, message)
+def result_message(
+    call_id: str, data: object, *, status: Literal["success", "error"] = "success"
+) -> ToolMessage:
+    content = json.dumps(data, default=_wire_value, ensure_ascii=False, separators=(",", ":"))
+    return ToolMessage(content, tool_call_id=call_id, status=status)
 
 
-def require_verified(context: AgentRuntimeContext) -> None:
-    if not context.verified:
-        raise BusinessApiError(
-            AgentErrorCode.ACCESS_DENIED, "请先完成实名认证，已通过审核时请刷新登录资格"
-        )
+def business_tool(name: str, operation: Operation, business: BusinessApi) -> StructuredTool:
+    timestamps = [
+        key
+        for key, field in operation.schema["properties"].items()
+        if field.get("format") == "date-time"
+    ]
+
+    async def invoke(runtime: ToolRuntime[AgentRuntimeContext], **args: Any) -> ToolMessage:
+        assert runtime.tool_call_id
+        for key in timestamps:
+            if key in args:
+                args[key] = business_time(datetime.fromisoformat(args[key])).isoformat()
+        data = await business.call(runtime.context, operation.invoke(business.client, args))
+        return result_message(runtime.tool_call_id, {"code": "SUCCESS"} if data is None else data)
+
+    return StructuredTool.from_function(
+        name=name, description=operation.summary, args_schema=operation.schema, coroutine=invoke
+    )

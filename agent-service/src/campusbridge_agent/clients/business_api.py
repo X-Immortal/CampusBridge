@@ -1,7 +1,8 @@
 import logging
-from collections.abc import Awaitable
+from collections.abc import Awaitable, Callable
 from contextvars import ContextVar
-from typing import Literal, Protocol, overload
+from dataclasses import dataclass
+from typing import Any, Protocol
 
 import httpx2
 from pydantic import BaseModel, Field, ValidationError
@@ -40,18 +41,18 @@ class OperationResponse[T](Protocol):
     def parsed(self) -> DataEnvelope[T] | ErrorResponse | None: ...
 
 
+@dataclass(frozen=True)
+class Operation:
+    """A generated binding between one tool schema and one SDK operation."""
+
+    summary: str
+    writing: bool
+    schema: dict[str, Any]
+    invoke: Callable[[AuthenticatedClient, dict[str, Any]], Awaitable[OperationResponse[object]]]
+
+
 def invalid_response() -> BusinessApiError:
     return BusinessApiError(AgentErrorCode.BUSINESS_API_INVALID_RESPONSE, "校园服务响应格式异常")
-
-
-def required[T](value: T | Unset) -> T:
-    if isinstance(value, Unset):
-        raise invalid_response()
-    return value
-
-
-def or_else[T](value: T | Unset, default: T) -> T:
-    return default if isinstance(value, Unset) else value
 
 
 class BusinessFailure(BaseModel):
@@ -123,35 +124,15 @@ class BusinessApi:
     async def close(self) -> None:
         await self.http.aclose()
 
-    @overload
     async def call[T](
         self,
         context: AgentRuntimeContext | None,
         operation: Awaitable[OperationResponse[T]],
-        *,
-        optional: Literal[False] = False,
-    ) -> T: ...
-
-    @overload
-    async def call[T](
-        self,
-        context: AgentRuntimeContext | None,
-        operation: Awaitable[OperationResponse[T]],
-        *,
-        optional: Literal[True],
-    ) -> T | None: ...
-
-    async def call[T](
-        self,
-        context: AgentRuntimeContext | None,
-        operation: Awaitable[OperationResponse[T]],
-        *,
-        optional: bool = False,
     ) -> T | None:
         marker = _request_context.set(context)
         try:
             response = await operation
-            if optional and response.status_code == 204:
+            if response.status_code == 204:
                 return None
             envelope = response.parsed
             if (
@@ -160,9 +141,7 @@ class BusinessApi:
                 or envelope.code != "SUCCESS"
             ):
                 raise invalid_response()
-            if optional and isinstance(envelope.data, Unset):
-                return None
-            return required(envelope.data)
+            return None if isinstance(envelope.data, Unset) else envelope.data
         except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout) as exc:
             raise WriteNotSent(AgentErrorCode.SERVICE_UNAVAILABLE, "未能连接校园服务") from exc
         except httpx2.RequestError as exc:

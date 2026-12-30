@@ -8,10 +8,9 @@ from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.messages import ToolMessage
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
-from pydantic import BaseModel, ValidationError
 
 from campusbridge_agent.clients.business_api import BusinessApiError, WriteNotSent
-from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
+from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     CampusBridgeAgentState,
@@ -19,8 +18,9 @@ from campusbridge_agent.harness.state import (
 from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
-from campusbridge_agent.tools.registry import CONFIRMATIONS, WRITE_TOOLS, ToolRegistry
+from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
 
 logger = logging.getLogger(__name__)
 
@@ -62,33 +62,17 @@ class BusinessTools(HumanInTheLoopMiddleware[CampusBridgeAgentState, AgentRuntim
         pending = context.run.approvals.get(call_id)
         started = perf_counter()
         try:
-            self.registry.check_access(name, context)
+            self.registry.validate(name, call["args"], context)
             if pending or (
                 name in self.interrupt_on
                 and (await self.accounts.get(context.user_id)).confirm_important_actions
             ):
-                schema = self.registry.tools[name].tool_call_schema
-                assert isinstance(schema, type) and issubclass(schema, BaseModel)
-                schema.model_validate(call["args"])
                 result = await super().awrap_tool_call(request, handler)
             else:
                 result = await handler(request)
             assert isinstance(result, ToolMessage)
         except BusinessApiError as exc:
             result = business_error(call_id, exc, writing=name in WRITE_TOOLS)
-        except ValidationError as exc:
-            result = result_message(
-                call_id,
-                {
-                    "code": AgentErrorCode.VALIDATION_FAILED,
-                    "message": "工具参数不符合约束",
-                    "errors": [
-                        {"field": ".".join(map(str, e["loc"])), "message": e["msg"]}
-                        for e in exc.errors()
-                    ],
-                },
-                status="error",
-            )
         if pending:
             decision = context.run.decision
             if decision == ApprovalDecision.REJECT:

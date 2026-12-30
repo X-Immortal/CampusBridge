@@ -87,7 +87,7 @@ async def test_an_empty_verification_is_valid_optional_data():
         )
         assert (
             await business.call(
-                context, get_my_verification.asyncio_detailed(client=business.client), optional=True
+                context, get_my_verification.asyncio_detailed(client=business.client)
             )
             is None
         )

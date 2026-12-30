@@ -1,0 +1,45 @@
+"""Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
+
+from ..business_api import Operation
+from .types import UNSET
+{% for name, (endpoint, schema) in operations.items() %}
+from .api.{{ endpoint.tags[0] }} import {{ endpoint.name }}
+{% endfor %}
+
+OPERATIONS: dict[str, Operation] = {
+{% for name, (endpoint, schema) in operations.items() %}
+    {{ name|repr }}: Operation(
+        summary={{ endpoint.summary.get_untrusted_value()|repr }},
+        writing={{ endpoint.method != 'get' }},
+        schema={{ schema|repr }},
+        invoke=lambda client, args: {{ endpoint.name }}.asyncio_detailed(
+            client=client,
+            {% for _, param in endpoint.iter_all_parameters() %}
+            {% set key = param.name.get_untrusted_value()|repr %}
+            {{ param.python_name }}=
+                {% if param.class_info is defined %}
+                {{ endpoint.name }}.{{ param.class_info.name }}(args[{{ key }}])
+                {% elif param.inner_property is defined and param.inner_property.class_info is defined %}
+                [{{ endpoint.name }}.{{ param.inner_property.class_info.name }}(item) for item in args[{{ key }}]]
+                {% else %}
+                args[{{ key }}]
+                {% endif %}
+                {% if not param.required %} if {{ key }} in args else UNSET{% endif %},
+            {% endfor %}
+            {% for body in endpoint.bodies if body.body_type == "json" %}
+            body={{ endpoint.name }}.{{ body.prop.class_info.name }}.from_dict(
+                {% if endpoint.path_parameters or endpoint.query_parameters %}
+                {key: value for key, value in args.items() if key not in {
+                    {% for _, param in endpoint.iter_all_parameters() %}
+                    {{ param.name.get_untrusted_value()|repr }},
+                    {% endfor %}
+                }}
+                {% else %}
+                args
+                {% endif %}
+            ),
+            {% endfor %}
+        ),
+    ),
+{% endfor %}
+}

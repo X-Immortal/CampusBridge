@@ -392,7 +392,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
     model = ScriptedModel()
     stub.task["requesterId"] = 202
     model.enqueue(
-        tool_call("accept_task_directly", {"task_id": 69, "terms_version": 3}, "call_accept")
+        tool_call("accept_task_directly", {"taskId": 69, "termsVersion": 3}, "call_accept")
     )
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:

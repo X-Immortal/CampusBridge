@@ -1,26 +1,27 @@
-"""Account-visible business projections shared by tools and A2UI."""
+"""Data displayed by CampusBridge's native A2UI components."""
 
 from datetime import datetime
 
-from pydantic import StrictBool, StrictFloat, StrictInt, field_validator
+from pydantic import StrictBool, StrictFloat, StrictInt, field_serializer, field_validator
 
-from campusbridge_agent.clients.business_api import or_else, required
-from campusbridge_agent.clients.generated.models.applied_task_view import AppliedTaskView
-from campusbridge_agent.clients.generated.models.completion_proof_view import CompletionProofView
-from campusbridge_agent.clients.generated.models.completion_submission_view import (
-    CompletionSubmissionView,
+from campusbridge_agent.clients.generated.models.create_task_request_campus import (
+    CreateTaskRequestCampus,
 )
-from campusbridge_agent.clients.generated.models.review_summary import (
-    ReviewSummary as ReviewSummaryRecord,
+from campusbridge_agent.clients.generated.models.create_task_request_category import (
+    CreateTaskRequestCategory as Category,
 )
-from campusbridge_agent.clients.generated.models.task_candidate_view import TaskCandidateView
+from campusbridge_agent.clients.generated.models.create_task_request_matching_mode import (
+    CreateTaskRequestMatchingMode as MatchingMode,
+)
+from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
+    CreateTaskRequestRewardType as RewardType,
+)
 from campusbridge_agent.clients.generated.models.task_candidate_view_campus import (
     TaskCandidateViewCampus,
 )
 from campusbridge_agent.clients.generated.models.task_candidate_view_status import (
     TaskCandidateViewStatus,
 )
-from campusbridge_agent.clients.generated.models.task_detail_view import TaskDetailView
 from campusbridge_agent.clients.generated.models.task_detail_view_campus import TaskDetailViewCampus
 from campusbridge_agent.clients.generated.models.task_detail_view_cancellation_reason import (
     TaskDetailViewCancellationReason,
@@ -28,55 +29,56 @@ from campusbridge_agent.clients.generated.models.task_detail_view_cancellation_r
 from campusbridge_agent.clients.generated.models.task_detail_view_category import (
     TaskDetailViewCategory,
 )
-from campusbridge_agent.clients.generated.models.task_detail_view_escrow_status import (
-    TaskDetailViewEscrowStatus,
-)
 from campusbridge_agent.clients.generated.models.task_detail_view_matching_mode import (
     TaskDetailViewMatchingMode,
-)
-from campusbridge_agent.clients.generated.models.task_detail_view_my_role import (
-    TaskDetailViewMyRole,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_reward_type import (
     TaskDetailViewRewardType,
 )
 from campusbridge_agent.clients.generated.models.task_detail_view_status import TaskDetailViewStatus
-from campusbridge_agent.clients.generated.models.task_list_item_view import TaskListItemView
-from campusbridge_agent.clients.generated.models.task_reputation import TaskReputation
-from campusbridge_agent.clients.generated.models.task_view import TaskView
-from campusbridge_agent.clients.generated.types import UNSET
-from campusbridge_agent.schemas import ApiInput, JsonObject, PositiveId, business_timestamp
+from campusbridge_agent.schemas import BUSINESS_ZONE, ApiInput, Deadline, PositiveId, business_time
 
 
-class BusinessView[Record](ApiInput):
+class BusinessDraftFields(ApiInput):
+    matching_mode: MatchingMode | None = None
+    delivery_location: str | None = None
+    reward_amount: StrictInt | None = None
+    reward_description: str | None = None
+    route_hint: str | None = None
+
+    category: Category | None = None
+    title: str | None = None
+    description: str | None = None
+    campus: CreateTaskRequestCampus | None = None
+    location: str | None = None
+    deadline: Deadline | None = None
+    delivery_deadline: Deadline | None = None
+    reward_type: RewardType | None = None
+    completion_standard: str | None = None
+    requires_proof: StrictBool | None = None
+
+    @field_serializer(
+        "deadline", "delivery_deadline", check_fields=False, when_used="json-unless-none"
+    )
+    def serialize_deadline(self, value: datetime) -> str:
+        return business_time(value).isoformat()
+
+    @field_validator("deadline", "delivery_deadline", mode="before")
     @classmethod
-    def project(cls, record: Record) -> JsonObject:
-        """Read only declared attributes from a generated client record."""
-        return cls.model_validate(record, from_attributes=True).payload()
-
-    def payload(self) -> JsonObject:
-        return self.model_dump(mode="json", by_alias=True, exclude_none=True)
-
-    @field_validator("*", mode="before")
-    @classmethod
-    def client_value(cls, value: object) -> object:
-        if value is UNSET:
-            return None
-        return business_timestamp(value) if isinstance(value, datetime) else value
+    def local_business_time(cls, value: object) -> object:
+        # Draft reads use local wall time. The tool input still requires an offset.
+        if isinstance(value, str):
+            parsed = datetime.fromisoformat(value)
+            return parsed if parsed.tzinfo else parsed.replace(tzinfo=BUSINESS_ZONE)
+        return value
 
 
-class ReputationFields(ApiInput):
+class Applicant(ApiInput):
     verified: StrictBool | None = None
     completed_count: StrictInt | None = None
     positive_rate: StrictFloat | None = None
     review_count: StrictInt | None = None
 
-
-class ParticipantReputation(ReputationFields, BusinessView[TaskReputation]):
-    user_id: PositiveId | None = None
-
-
-class Applicant(ReputationFields, BusinessView[TaskCandidateView]):
     application_id: PositiveId
     applicant_id: PositiveId | None = None
     message: str | None = None
@@ -87,7 +89,7 @@ class Applicant(ReputationFields, BusinessView[TaskCandidateView]):
     avatar_url: str | None = None
 
 
-class ProofSummary(BusinessView[CompletionProofView]):
+class ProofSummary(ApiInput):
     id: PositiveId
     task_id: PositiveId | None = None
     delivery_deadline: str | None = None
@@ -96,12 +98,6 @@ class ProofSummary(BusinessView[CompletionProofView]):
     rejected_at: str | None = None
     reject_reason: str | None = None
     attachment_count: StrictInt | None = None
-
-    @classmethod
-    def from_submission(cls, submission: CompletionSubmissionView) -> JsonObject:
-        summary = cls.model_validate(required(submission.proof), from_attributes=True)
-        summary.attachment_count = len(or_else(submission.attachments, []))
-        return summary.payload()
 
 
 class TaskFields[Binding](ApiInput):
@@ -123,29 +119,14 @@ class TaskProgress[Binding](ApiInput):
     delivery_deadline: str | Binding | None = None
 
 
-type TaskRecord = TaskListItemView | TaskDetailView | AppliedTaskView | TaskView
-
-
-class TaskHeader(TaskProgress[None], BusinessView[TaskRecord]):
+class TaskSummary(TaskProgress[None], TaskFields[None]):
     id: PositiveId | None = None
     title: str
-
-
-class TaskParticipants(ApiInput):
     requester_id: PositiveId | None = None
     provider_id: PositiveId | None = None
-
-
-class FulfillmentSummary(TaskHeader, TaskParticipants):
     accepted_at: str | None = None
-
-
-class TaskBrief(TaskHeader, TaskFields[None]):
     delivery_location: str | None = None
     requires_proof: StrictBool | None = None
-
-
-class TaskSummary(TaskBrief, TaskParticipants):
     candidate_count: StrictInt | None = None
     rejection_reason: str | None = None
     cancellation_reason: TaskDetailViewCancellationReason | None = None
@@ -154,16 +135,6 @@ class TaskSummary(TaskBrief, TaskParticipants):
     requester_name: str | None = None
     provider_name: str | None = None
     created_at: str | None = None
-
-
-class TaskDetails(TaskSummary):
-    route_hint: str | None = None
-    escrow_status: TaskDetailViewEscrowStatus | None = None
-    auto_confirm_at: str | None = None
-    cancellation_at: str | None = None
-    my_role: TaskDetailViewMyRole | None = None
-    requester_reputation: ParticipantReputation | None = None
-    provider_reputation: ParticipantReputation | None = None
 
 
 class ReviewStats[Binding](ApiInput):
@@ -176,7 +147,3 @@ class ReviewStats[Binding](ApiInput):
     provider_completed_count: StrictInt | Binding | None = None
     requester_positive_rate: StrictFloat | Binding | None = None
     provider_positive_rate: StrictFloat | Binding | None = None
-
-
-class ReviewSummary(ReviewStats[None], BusinessView[ReviewSummaryRecord]):
-    """Public review statistics returned by the account and user tools."""

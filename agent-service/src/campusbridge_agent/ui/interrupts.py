@@ -3,7 +3,6 @@ from dataclasses import dataclass
 from ag_ui.core import Interrupt as UiInterrupt
 from langgraph.types import Interrupt, StateSnapshot
 from pydantic import Field
-from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
@@ -12,7 +11,7 @@ from campusbridge_agent.harness.state import (
     InterruptReason,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject
-from campusbridge_agent.tools.registry import CONFIRMATIONS
+from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.ui.questions import QuestionCard
 
 
@@ -30,30 +29,18 @@ def approval_detail(item: Interrupt) -> ApprovalDetail:
     """Render exactly the arguments held by LangGraph for this pending call."""
     value = item.value
     name = value["name"]
-    args = value["args"]
-    summary: JsonObject = {to_camel(k): v for k, v in args.items() if k != "fields"}
-    if fields := args.get("fields"):
-        summary.update({to_camel(k): v for k, v in fields.items()})
+    summary: JsonObject = value["args"]
     title, effect = CONFIRMATIONS[name]
-    if name == "publish_task":
-        if summary.get("rewardType") == "ONLINE":
-            amount = summary.get("rewardAmount")
-            effect += (
-                f"线上报酬将冻结 {amount} 积分。"
-                if amount is not None
-                else "线上报酬按金额冻结等额积分。"
-            )
-        if summary.get("draftId") is not None:
-            effect += "发布成功后移除原草稿。"
-    elif name == "handle_completion_proof" and args["action"] == "reject":
-        title, effect = "退回完成凭证", "退回后由接单者补交凭证。"
-    elif name == "handle_task_release" and args["action"] != "ACCEPT":
-        title = "拒绝解除任务" if args["action"] == "REJECT" else "撤回解除申请"
+    if name in {"publish_task", "publish_task_draft"} and summary.get("rewardType") == "ONLINE":
+        amount = summary.get("rewardAmount")
+        effect += (
+            f"线上报酬将冻结 {amount} 积分。"
+            if amount is not None
+            else "线上报酬按金额冻结等额积分。"
+        )
+    elif name == "handle_task_release" and summary["action"] != "ACCEPT":
+        title = "拒绝解除任务" if summary["action"] == "REJECT" else "撤回解除申请"
         effect = "任务继续履行，交付期限不变。"
-    elif name == "manage_task_dispute" and args["mode"] == "add_evidence":
-        title, effect = "补充争议举证", "补充说明将写入争议记录。"
-    elif name == "publish_community_post" and args["mode"] == "reply":
-        title, effect = "回复社区帖子", "回复将公开展示。"
     return ApprovalDetail(
         approval_id=f"appr_{item.id}",
         tool_call_id=value["tool_call_id"],

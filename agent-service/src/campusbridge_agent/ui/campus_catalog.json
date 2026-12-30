@@ -1958,16 +1958,6 @@
     "TaskListItem": {
       "additionalProperties": false,
       "properties": {
-        "requesterId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
-        "providerId": {
-          "exclusiveMaximum": 9223372036854775808,
-          "exclusiveMinimum": 0,
-          "type": "integer"
-        },
         "termsVersion": {
           "exclusiveMaximum": 9223372036854775808,
           "exclusiveMinimum": 0,
@@ -2010,6 +2000,16 @@
         },
         "title": {
           "type": "string"
+        },
+        "requesterId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
+        },
+        "providerId": {
+          "exclusiveMaximum": 9223372036854775808,
+          "exclusiveMinimum": 0,
+          "type": "integer"
         },
         "acceptedAt": {
           "type": "string"

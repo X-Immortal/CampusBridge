@@ -66,7 +66,8 @@ bash agent-service/test-postgres.sh
 
 - `bash agent-service/test-postgres.sh -k test_core_service` 只跑对接真实 1.0 服务的场景。脚本还会检查 Ruff、Pyright 和 Alembic 元数据。
 - `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
-- [业务接口定义](../openapi.yaml)更新后重新生成 Python 客户端。调整 A2UI 组件后重新导出客户端目录。生成脚本与生成物一并核对。
+- [业务接口定义](../openapi.yaml)或[业务工具目录](../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
+- 调整 A2UI 组件后重新导出客户端目录。生成脚本与生成物一并核对。
 
 ```bash
 cd agent-service

@@ -31,7 +31,7 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
     early = await fill_history(client._transport.app, thread)
     model.enqueue(
         AIMessage(content="历史摘要：用户此前讨论过东校区取件草稿"),
-        tool_call("list_unread_notifications", {}, "notices"),
+        tool_call("list_notifications", {"unreadOnly": True}, "notices"),
         tool_call("list_my_task_drafts", {}, "drafts"),
     )
     _, events = await run(client, thread, "帮我看看")
@@ -93,7 +93,8 @@ async def test_skill_directory_and_reference_read(agent):
     assert events[-1]["outcome"]["type"] == "success"
     assert any("/skills/task-publishing/SKILL.md" in m.text for m in model.calls[0])
     assert any(
-        isinstance(m, ToolMessage) and "save_task_draft" in str(m.content) for m in model.calls[-1]
+        isinstance(m, ToolMessage) and "create_task_draft" in str(m.content)
+        for m in model.calls[-1]
     )
 
 
@@ -104,7 +105,7 @@ async def test_multi_step_comparison_reaches_final_response(agent):
         business.save(draft_id, {"title": f"草稿 {draft_id}"})
     model.enqueue(
         tool_call("list_my_task_drafts", {}, "drafts"),
-        *(tool_call("get_task_draft", {"draft_id": i}, f"draft-{i}") for i in (7, 8, 9)),
+        *(tool_call("get_task_draft", {"draftId": i}, f"draft-{i}") for i in (7, 8, 9)),
         AIMessage(content="三份草稿都没有填报酬。"),
     )
     _, events = await run(client, thread, "比较草稿箱里三份草稿的报酬")
