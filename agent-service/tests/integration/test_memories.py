@@ -220,7 +220,6 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     client, model, extractor, memories = memory_agent
     stub = BusinessStub()
     stub.balance = 0
-    stub.routes["GET", "/verifications"] = {"status": "VERIFIED"}
     fields = task_fields()
     stub.save(99, fields)
     stub.routes[("POST", "/task-drafts/99/publish")] = httpx2.Response(
@@ -238,13 +237,13 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     thread = await create_thread(client)
     _, start = await run(client, thread, "查一下我的积分余额，再帮我发布草稿")
     assert any(history in message.text for message in model.calls[0])
-    overview = next(
+    points = next(
         json.loads(e["content"])
         for e in start
         if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "balance"
     )
-    assert overview["balance"] == 0
-    assert all(method == "GET" for method, *_ in stub.calls)
+    assert points["balance"] == 0
+    assert [call[:2] for call in stub.calls] == [("GET", "/points")]
     _, events = await run(client, thread, resume=approval(start))
     assert events[-1]["outcome"]["type"] == "success"
     assert any(

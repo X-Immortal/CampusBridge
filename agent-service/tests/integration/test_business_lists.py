@@ -71,6 +71,30 @@ async def test_notifications_are_only_read_on_request(settings):
         assert '"relatedId":69' in last_call
 
 
+async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
+    client, model, stub = agent
+    path = "/task-applications/mine/page"
+    page = {
+        "items": [
+            {
+                "application": {"id": 81, "taskId": 69, "status": "PENDING", "message": "五点到"},
+                "task": {"id": 69, "title": "取快递"},
+            }
+        ],
+        "page": 2,
+        "size": 1,
+        "total": 2,
+    }
+    stub.routes["GET", path] = page
+    args = {"status": "PENDING", "keyword": "快递", "sortBy": "OLDEST", "page": 2, "size": 1}
+    model.enqueue(tool_call("list_my_applications", args))
+    _, events = await run(client, await create_thread(client), "按申请时间正序看第二条快递申请")
+    (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    assert result == page
+    assert [call[:2] for call in stub.calls] == [("GET", path)]
+    assert dict(stub.queries[0]) == {key: str(value) for key, value in args.items()}
+
+
 async def test_fulfillments_use_one_page_of_business_summaries(settings):
     stub = BusinessStub()
     rows = [

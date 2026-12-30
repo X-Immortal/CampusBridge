@@ -131,7 +131,6 @@ class BusinessStub:
         self.publish_requests = []
         self.expire_publishes = 0
         self.balance = 50
-        self.checked_in_today = True
         self.routes = {}
         self.task = {
             **task_fields(),
@@ -163,12 +162,8 @@ class BusinessStub:
             if isinstance(result, Exception):
                 raise result
             return result if isinstance(result, httpx2.Response) else success(result)
-        if path == "/notifications/unread-count":
-            return success({"unreadCount": 0})
-        if path in {"/notifications", "/users/me/tasks"}:
-            return success({"items": [], "page": 1, "size": 10, "total": 0})
-        if path == "/task-applications/mine":
-            return success([])
+        if path == "/notifications":
+            return success({"items": [], "page": 1, "size": 20, "total": 0})
         if path == "/task-drafts" and method == "POST":
             return success(self.save(100 + len(self.drafts), kwargs), status=201)
         if path == "/task-drafts/page":
@@ -177,11 +172,9 @@ class BusinessStub:
                     "items": list(self.drafts.values()),
                     "total": len(self.drafts),
                     "page": 1,
-                    "size": 5,
+                    "size": 20,
                 }
             )
-        if path == "/task-drafts" and method == "GET":
-            return success(list(self.drafts.values()))
         if path.startswith("/task-drafts/"):
             draft_id = int(path.split("/")[2])
             if draft_id not in self.drafts:
@@ -211,7 +204,7 @@ class BusinessStub:
                 {
                     "balance": self.balance,
                     "frozenBalance": 0,
-                    "checkedInToday": self.checked_in_today,
+                    "checkedInToday": True,
                 }
             )
         if method == "POST" and path == "/tasks":
