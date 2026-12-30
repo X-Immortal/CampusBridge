@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.27 · **更新日期：** 2026-12-31
+**版本：** 1.28 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -88,12 +88,12 @@ flowchart TB
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
 
-**中间件按能力接入同一个 Agent。** LangChain 提供工具结果精简、逐次审批和模型请求重试。Deep Agents 提供领域资料读取和保留原消息的摘要能力。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
+**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供领域资料读取和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
 
 | 能力 | 采用的中间件 | 配置边界 |
 | --- | --- | --- |
 | 领域资料 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 加载技能目录，文件读取范围限于发布的技能及参考资料 |
-| 长对话 | LangChain `ContextEditingMiddleware` 与 Deep Agents `SummarizationMiddleware` | 先精简旧工具结果，再由主模型按预算摘要，详见[上下文工程设计](design/context-engineering.md) |
+| 长对话 | Deep Agents `SummarizationMiddleware` | 消息及工具结果依次追加，接近输入上限时主模型生成[滚动摘要](design/context-engineering.md#2-单级滚动摘要)，框架按摘要覆盖位置恢复后续原文 |
 | 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
 | 模型可用性 | LangChain `ModelRetryMiddleware`，有备用模型时使用 `ModelFallbackMiddleware` | 用于主推理请求的暂时性故障。摘要失败直接向本轮返回错误 |
 
@@ -238,7 +238,7 @@ flowchart TB
 | --- | --- |
 | 会话与运行 | LangGraph PostgreSQL Checkpointer 保存消息及其附加上下文、工具调用与结果、摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
 | 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。摘要和初始召回结果之后按时间追加消息，末尾附上当前时间 |
-| 长对话 | 压缩作用于模型输入，历史可完整回看。主模型同时负责推理和摘要，摘要失败时通过 `RUN_ERROR` 结束本轮 |
+| 长对话 | 主模型通过独立请求合并已有摘要和较早的消息组，近期原文继续参与推理。完整历史可供回看。摘要生成失败时通过 `RUN_ERROR` 结束本轮 |
 | 长期记忆 | Memory Service 从登录身份取得 `user_id`，统一检查开关和条目归属。Mem0 OSS 负责提取、向量化和检索。设置页和模型工具管理同一组账号记忆 |
 | 后台提取 | 按会话记录提取进度。达到轮数或空闲时长后，从已有历史读取新增的用户与助手对话，交给 Mem0 提取。提取模型默认复用主模型 |
 | Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |

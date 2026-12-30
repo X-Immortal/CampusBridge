@@ -78,7 +78,7 @@
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
 | `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新运行状态及待确认摘要。历史记录通过会话详情分页加载 |
-| `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染文字 |
+| `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
 | `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执 |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
 | `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |

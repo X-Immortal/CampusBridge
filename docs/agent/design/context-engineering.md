@@ -1,6 +1,6 @@
 # CampusBridge 2.0 上下文工程设计
 
-**版本：** 1.6 · **更新日期：** 2026-12-31
+**版本：** 1.7 · **更新日期：** 2026-12-31
 
 会话保存一次协作的完整过程。长期记忆让同一账号在不同会话中复用偏好和经历。模型输入以会话历史为基础，按上下文预算保留近期原文和较早内容的摘要。运行控制见[总体架构](../architecture.md#43-会话交互与工具授权)。
 
@@ -30,15 +30,33 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 
 **领域知识。** Deep Agents [`SkillsMiddleware`](https://reference.langchain.com/python/deepagents/middleware/skills/SkillsMiddleware) 提供技能索引，模型通过 `FilesystemMiddleware` 的 `read_file` 按需读取只读的 `SKILL.md` 和 Markdown 参考资料。读取结果随工具历史保留。工具规模与选择效果的评估条件见[后续演进事项](../open-questions.md#22-工具动态加载与大规模文档检索演进)。
 
-## 2. 长对话的分段压缩
+## 2. 单级滚动摘要
 
-先为回复和工具调用预留空间，估算输入时计入工具定义和会话召回结果。以下比例按模型输入预算计算，可根据长对话评测调整。分段整理让近期对话尽量保留原文，减少每轮移动历史窗口造成的缓存失效。
+业务工具按接口返回完整结果。对支持分页的查询，模型根据需要选择页码和每页条数。两次压缩之间，消息、工具调用和结果依次追加，已有内容和顺序保持稳定，便于供应商复用提示缓存。接近输入上限时，Deep Agents [`SummarizationMiddleware`](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L1967-L2109) 将较早的消息组一起压缩，随后复用新的摘要和近期原文。
 
-1. **精简旧工具结果。** 输入达到约 60% 时，LangChain [`ContextEditingMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/context_editing/ContextEditingMiddleware) 通过 `ClearToolUsesEdit` 精简较早的工具结果。保留近期结果正文、提问卡片及调用与结果的对应关系。
-2. **滚动摘要。** 精简后仍达到约 80% 时，Deep Agents [`SummarizationMiddleware`](https://reference.langchain.com/python/deepagents/middleware/summarization/create_summarization_middleware) 保留约 30% 的预算给近期消息组。主模型将已有摘要与新移出的完整对话段合并，保留目标、约束、更正、相关引用、已执行的动作与结果和未完成的请求。会话召回结果和推理时钟单独提供，摘要只覆盖对话历史。
-3. **继续推理。** 后续请求复用中间件保存的摘要与覆盖位置，将新的对话追加在保留的消息之后。摘要失败时通过 `RUN_ERROR` 报错结束本轮，原始历史和已完成的办理结果仍可查看。
+```text
+压缩前  静态前缀  已有摘要  会话召回  较早消息与工具结果  近期消息与工具结果  当前时间
+压缩后  静态前缀  新的摘要  会话召回  近期消息与工具结果  当前时间
+```
 
-如中间件归档被压缩的原文，归档按账号和会话隔离，沿用会话的访问与删除规则。技能资料与用户会话分别存放。
+### 2.1 输入预算与压缩边界
+
+以主模型 Profile 的 `max_input_tokens` 为输入上限。LangChain 根据模型标识加载 Profile。兼容接口使用自定义别名或网关限制了可用容量时，在模型接入配置中提供实际输入上限，通过 `init_chat_model` 的 `profile` 参数补充或覆盖该值。
+
+采用 Deep Agents [`compute_summarization_defaults()`](https://github.com/langchain-ai/deepagents/blob/e01fa8682445afd1c7a383612f45fb20a25c6f33/libs/deepagents/deepagents/middleware/summarization.py#L325-L357) 的比例配置。缺少输入上限时，框架采用固定的 170,000 Token 触发阈值并保留最近 6 条消息。对于窗口小于该阈值的模型，显式提供容量可让框架在请求超限前按比例压缩。
+
+| 参数 | 取值与含义 |
+| --- | --- |
+| 触发阈值 | 默认按输入上限的 85% 触发。估算时计入系统提示、工具定义及有效对话。框架还会为输出预留空间，实际触发可能提前 |
+| 近期原文 | 以输入上限的 10% 为保留预算。框架按完整消息划分，切分点遇到工具结果时连同对应调用一起保留 |
+| 摘要输入 | `trim_tokens_to_summarize=None`，将已有摘要和本次移出的完整消息段交给主模型，包含工具调用与结果 |
+| 摘要请求 | `reuse_agent_prompt=False`，主模型独立生成摘要，近期原文、会话召回和当前时间在后续推理时单独提供 |
+
+### 2.2 摘要生成与历史恢复
+
+摘要保留用户目标、约束、最新更正、相关记录的编号与版本、已执行的动作及结果和未完成的请求。摘要只用于后续推理。框架的摘要调用最终失败时，通过 `RUN_ERROR` 结束本轮。
+
+中间件将摘要及其覆盖位置写入会话状态，后续从该位置接续原始消息。再次压缩时，主模型合并上次摘要与新移出的消息。Deep Agents 的原文归档按账号和会话隔离，沿用会话的访问和删除规则。用户回看历史时，仍从 LangGraph Checkpointer 读取原始对话、工具执行记录、提问与答复及内嵌界面。
 
 例如用户先比较多条跑腿任务，后来只问“第二条现在还招人吗”。列表引用帮助定位当时排在第二位的任务，工具查询 1.0 获取当前招募状态，原列表仍可在会话中回看。
 
@@ -100,15 +118,18 @@ LangGraph [Checkpointer](https://docs.langchain.com/oss/python/langgraph/persist
 | 连续多轮、短会话、重启后空闲 | 对照 5 轮连续对话和 2 轮后空闲 30 分钟的会话，各触发一次提取，核对角色顺序与批次范围。轮数和空闲同时满足时处理同一份增量。空结果推进进度，失败后仍能读取原批次 |
 | 同账号跨会话、不同账号 | 验证跨会话检索、模型主动增删改查与设置页互通，检查主动添加时提取模型调用次数为零。其他账号检索不到该条目，按编号修改、删除时被拒绝 |
 | 纠正、删除、关闭再开启 | 从已加载记忆的旧会话继续，检查下一次模型输入。分别在原发言尚待提取、仍在 SDK 近期消息中时触发下一批，验证旧内容不会仅因再次处理历史对话而恢复，关闭期间的发言不参与提取 |
-| 工具循环、Steer、Continue、压缩与恢复 | 对照检索次数与模型实际收到的消息，验证空结果复用、工具配对、输入时间和附件顺序。检查压缩后能否正确定位原列表、理解更正、辨认已完成的写入，以及冷启动后能否回看完整历史 |
+| 工具循环、Steer 和 Continue | 对照检索次数与实际输入，验证空结果复用、输入时间和附件顺序，以及每次新增的工具调用和结果是否配对 |
+| 连续两次压缩 | 核对阈值前后的请求、近期消息组和摘要覆盖位置。第二次摘要请求包含上次摘要与新移出的内容。两次压缩之间持续复用同一摘要，工具结果正文保持完整 |
+| 压缩后的协作与恢复 | 检查模型能否定位原列表、理解更正、辨认已完成的写入。冷启动后核对原始历史、摘要和后续消息能否完整恢复 |
+| 摘要流式事件与失败 | 检查客户端文字流只包含面向用户的回复。摘要生成失败时核对 `RUN_ERROR`，确认原始历史和已完成的操作仍可查看 |
 
 ### 4.2 提示缓存
 
-使用相同模型和同一组长对话，比较首次请求、连续推理、工具循环和压缩前后的实际请求。逐次对比供应商收到的工具定义、系统提示和消息前缀，定位最早发生变化的位置。将工具清理、摘要更新和记忆变更引起的前缀变化与日常追加分开统计。
+使用相同模型和同一组长对话，比较首次请求、连续推理、工具循环和压缩前后的实际请求。逐次对比供应商收到的工具定义、系统提示和消息前缀，定位最早发生变化的位置。将摘要更新和记忆变更引起的前缀变化与日常追加分开统计。
 
 通过真实模型调用记录缓存读取、缓存写入和总输入 Token，以及首个 Token 延迟和总耗时。按供应商原始用量口径计算，未报告的指标标为不可用。
 
 - [OpenAI](https://developers.openai.com/api/docs/guides/prompt-caching) 沿用自动缓存。Responses API 的 `input_tokens` 已含 `input_tokens_details.cached_tokens`。
 - [Anthropic](https://platform.claude.com/docs/en/build-with-claude/prompt-caching) 使用 `AnthropicPromptCachingMiddleware` 标记缓存位置。原始用量中的 `input_tokens`、`cache_read_input_tokens` 和 `cache_creation_input_tokens` 相加得到总输入量。
 
-结合任务完成质量、工具选择准确率和缓存读取占比调整压缩阈值、近期消息保留量与旧工具结果清理范围。
+若实测有足够的输出空间，可将触发阈值从 85% 调至 90% 做对照。比较整段对话的摘要次数、缓存读取占比、超限情况、响应延迟和任务完成质量。
