@@ -41,7 +41,11 @@ async def test_framework_checkpoint_roundtrip(app):
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
     checkpoint["channel_values"] = {
-        "messages": [HumanMessage("看看这条", response_metadata={"references": {"taskId": 69}})]
+        "messages": [
+            HumanMessage(
+                "看看这条", response_metadata={"references": [{"type": "task", "taskId": 69}]}
+            )
+        ]
     }
     checkpoint["channel_versions"] = {"messages": "1"}
     new_config = await database.checkpointer.aput(

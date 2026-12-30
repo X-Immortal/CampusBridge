@@ -47,7 +47,12 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
         client,
         thread,
         "比较两份，给甲加五块，地点再改成北门",
-        forwardedProps={"references": {"draftId": 8, "draftVersion": 1}},
+        forwardedProps={
+            "references": [
+                {"type": "draft", "draftId": 7, "draftVersion": 1},
+                {"type": "draft", "draftId": 8, "draftVersion": 1},
+            ]
+        },
     )
     assert events[-1]["outcome"]["type"] == "success", events
     assert [(m, path) for m, path, *_ in stub.calls] == [
@@ -161,21 +166,13 @@ async def test_question_reply_can_refer_to_another_draft(agent):
         client,
         thread,
         "改一下校区",
-        forwardedProps={"references": {"draftId": 7, "draftVersion": 1}},
+        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
     )
     _, events = await run(client, thread, resume=answer(asked, "改的是 8 号草稿，鼓楼"))
     assert events[-1]["outcome"]["type"] == "success", events
     assert [c[:2] for c in stub.calls] == [("PUT", "/task-drafts/8")]
     assert stub.drafts[8]["campus"] == "鼓楼"
     assert any("改一下校区" in m.text and '"draftId": 7' in m.text for m in model.calls[-1])
-
-
-@pytest.mark.parametrize("ref", [{"proofId": 3}, {"draftVersion": 4}, {"termsVersion": 5}])
-async def test_version_or_proof_requires_its_own_record_id(agent, ref):
-    client, _, _ = agent
-    thread = await create_thread(client)
-    response, _ = await run(client, thread, "查看", forwardedProps={"references": ref})
-    assert response.status_code == 400
 
 
 @pytest.mark.parametrize(
@@ -186,7 +183,10 @@ async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
     thread = await create_thread(client)
     model.enqueue(tool_call("update_task_draft", {**args, "title": "取件"}))
     _, events = await run(
-        client, thread, "更新草稿", forwardedProps={"references": {"draftId": 7, "draftVersion": 1}}
+        client,
+        thread,
+        "更新草稿",
+        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
     )
     assert events[-1]["outcome"]["type"] == "success", events
     assert not stub.calls

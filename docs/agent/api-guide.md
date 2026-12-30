@@ -13,7 +13,7 @@
 | `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
 
-时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 在 `content` 中返回原文，用户消息的 `references` 按原顺序返回[业务对象引用](#21-业务对象引用)，保留各自的所见版本。`form_reply` 保存结构化答复，`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
+时间线每页按发生顺序排列，较早的一页接到列表顶部。按 `itemId` 识别同一项。`message` 在 `content` 中返回原文，`form_reply` 在 `payload` 中返回结构化答复。用户消息或结构化答复附有[业务对象引用](#21-业务对象引用)时，对应项的 `references` 保留原顺序和各自的所见版本。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 

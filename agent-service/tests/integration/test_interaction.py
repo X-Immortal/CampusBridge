@@ -317,6 +317,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         memories.recall = AsyncMock(return_value={})
         memories.schedule = Mock()
         action = button_action(first)
+        refs = [{"type": "post", "postId": 125}]
         assert action["context"] == {"task_id": 69, **extra}
         response, events = await run(
             client,
@@ -325,7 +326,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
                 {"id": "hist-user", "role": "user", "content": "帮我看看附近任务"},
                 {"id": "hist-ai", "role": "assistant", "content": "处理完成"},
             ],
-            forwardedProps={"userAction": action},
+            forwardedProps={"userAction": action, "references": refs},
         )
         assert response.status_code == 200, response.text
         assert events[-1]["outcome"]["type"] == "success", events
@@ -344,6 +345,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
             "assistant",
         ]
         assert detail["timeline"][-2]["payload"] == action
+        assert detail["timeline"][-2]["references"] == refs
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
         assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
 
@@ -587,10 +589,40 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
     assert snapshot["operations"] == ops
 
 
-async def test_native_page_can_add_references_to_text_without_a_forced_lookup(agent):
+async def test_invalid_business_references_are_rejected_before_execution(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    refs = {"taskId": 69, "termsVersion": 3, "applicationId": 21}
+    task = {"type": "task", "taskId": 69}
+    for refs in (
+        {"taskId": 69},
+        [{"taskId": 69}],
+        [{"type": "unknown", "taskId": 69}],
+        [task, {"type": "application", "applicationId": 21}],
+        [{"type": "proof", "proofId": 3}],
+        [{"type": "reply", "replyId": 7}],
+        [{"type": "draft", "draftVersion": 4}],
+        [{"type": "task", "termsVersion": 5}],
+        [{**task, "termsVersion": 0}],
+        [{**task, "draftId": 4}],
+    ):
+        response, _ = await run(client, thread, "查看", forwardedProps={"references": refs})
+        assert response.status_code == 400, refs
+        assert response.json()["code"] == "VALIDATION_FAILED"
+    assert not model.calls and not stub.calls
+    assert not (await thread_detail(client, thread))["timeline"]
+
+
+async def test_business_references_stay_in_order_on_their_own_message(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    refs = [
+        {"type": "task", "taskId": 72, "termsVersion": 1},
+        {"type": "task", "taskId": 69, "termsVersion": 3},
+        {"type": "post", "postId": 125},
+        {"type": "draft", "draftId": 18},
+        {"type": "application", "taskId": 69, "applicationId": 21},
+        {"type": "application", "taskId": 69, "applicationId": 8},
+    ]
     _, events = await run(
         client, thread, "先不用查询，看看这条引用", forwardedProps={"references": refs}
     )
@@ -598,9 +630,12 @@ async def test_native_page_can_add_references_to_text_without_a_forced_lookup(ag
     assert not stub.calls
     source, plain = model.calls[-1][-1].text.split("\n", 1)
     assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"
-    await run(client, thread, "现在说另一件事")
-    prompts = [m.text for m in model.calls[-1] if m.type == "human" and "applicationId" in m.text]
-    assert len(prompts) == 1 and "先不用查询" in prompts[0]
+    await run(client, thread, "现在说另一件事", forwardedProps={"references": []})
+    assert [
+        json.loads(m.text.split("\n", 1)[0]).get("references")
+        for m in model.calls[-1]
+        if m.type == "human" and m.response_metadata.get("createdAt")
+    ] == [refs, None]
     timeline = (await thread_detail(client, thread))["timeline"]
     assert json.loads(source)["createdAt"] == timeline[0]["createdAt"]
     assert timeline[0]["references"] == refs

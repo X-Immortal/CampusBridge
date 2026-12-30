@@ -12,7 +12,7 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
 )
 from campusbridge_agent.memory.threads import ThreadView
-from campusbridge_agent.schemas import ApiModel, JsonObject, ViewedRecords
+from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject
 from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
@@ -34,16 +34,20 @@ class QuestionItem(TimelineItem):
     reply_id: str | None = None
 
 
-class MessageItem(TimelineItem):
-    references: ViewedRecords | None = Field(default=None, exclude_if=lambda value: value is None)
+class ConversationItem(TimelineItem):
+    references: list[BusinessReference] = Field(
+        default_factory=list, exclude_if=lambda refs: not refs
+    )
     question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+
+
+class MessageItem(ConversationItem):
     kind: Literal["message"]
     role: Literal["user", "assistant"]
     content: str
 
 
-class FormReply(TimelineItem):
-    question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+class FormReply(ConversationItem):
     kind: Literal["form_reply"]
     role: Literal["user"]
     payload: JsonValue
@@ -119,6 +123,7 @@ def conversation_item(
                 created_at=created_at,
                 role="user",
                 payload=reply,
+                references=metadata.get("references", []),
                 question_id=metadata.get("questionId"),
             )
         text = reply
@@ -135,7 +140,7 @@ def conversation_item(
         role="assistant" if isinstance(message, AIMessage) else "user",
         content=text,
         question_id=metadata.get("questionId"),
-        references=metadata.get("references"),
+        references=metadata.get("references", []),
     )
 
 

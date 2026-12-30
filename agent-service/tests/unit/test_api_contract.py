@@ -32,6 +32,29 @@ def test_openapi_describes_agent_responses_and_stream():
     }
 
 
+def test_input_and_history_share_discriminated_business_references():
+    schemas = create_app().openapi()["components"]["schemas"]
+    for model in ("ForwardedProps", "MessageItem", "FormReply"):
+        refs = schemas[model]["properties"]["references"]
+        assert refs["type"] == "array"
+        assert refs["items"]["$ref"] == "#/components/schemas/BusinessReference"
+    union = schemas["BusinessReference"]
+    assert union["discriminator"]["propertyName"] == "type"
+    variants = union["discriminator"]["mapping"]
+    assert set(variants) == {
+        "task",
+        "draft",
+        "application",
+        "proof",
+        "negotiation",
+        "post",
+        "reply",
+        "user",
+        "notification",
+    }
+    assert {item["$ref"] for item in union["oneOf"]} == set(variants.values())
+
+
 def test_openapi_declares_route_parameters_and_bearer_authentication():
     schema = create_app().openapi()
     schemes = schema["components"]["securitySchemes"]

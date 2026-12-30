@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Annotated, Self
+from typing import Annotated, Literal
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -11,7 +11,6 @@ from pydantic import (
     JsonValue,
     StrictBool,
     StringConstraints,
-    model_validator,
 )
 from pydantic.alias_generators import to_camel
 
@@ -65,24 +64,67 @@ def _parse_deadline(value: object) -> datetime:
 Deadline = Annotated[AwareDatetime, BeforeValidator(_parse_deadline)]
 
 
-class ViewedRecords(ApiInput):
-    """Business references attached to a single user message."""
-
-    draft_id: PositiveId | None = None
-    draft_version: PositiveId | None = None
-    task_id: PositiveId | None = None
+class TaskReference(ApiInput):
+    type: Literal["task"]
+    task_id: PositiveId
     terms_version: PositiveId | None = None
-    proof_id: PositiveId | None = None
-    application_id: PositiveId | None = None
-    negotiation_id: PositiveId | None = None
-
-    @model_validator(mode="after")
-    def check_references(self) -> Self:
-        if self.draft_version and not self.draft_id:
-            raise ValueError("草稿版本须关联草稿编号")
-        if (self.proof_id or self.terms_version) and not self.task_id:
-            raise ValueError("凭证和约定版本须关联任务编号")
-        return self
 
 
+class DraftReference(ApiInput):
+    type: Literal["draft"]
+    draft_id: PositiveId
+    draft_version: PositiveId | None = None
+
+
+class ApplicationReference(ApiInput):
+    type: Literal["application"]
+    task_id: PositiveId
+    application_id: PositiveId
+
+
+class ProofReference(ApiInput):
+    type: Literal["proof"]
+    task_id: PositiveId
+    proof_id: PositiveId
+
+
+class NegotiationReference(ApiInput):
+    type: Literal["negotiation"]
+    task_id: PositiveId
+    negotiation_id: PositiveId
+
+
+class PostReference(ApiInput):
+    type: Literal["post"]
+    post_id: PositiveId
+
+
+class ReplyReference(ApiInput):
+    type: Literal["reply"]
+    post_id: PositiveId
+    reply_id: PositiveId
+
+
+class UserReference(ApiInput):
+    type: Literal["user"]
+    user_id: PositiveId
+
+
+class NotificationReference(ApiInput):
+    type: Literal["notification"]
+    notification_id: PositiveId
+
+
+type BusinessReference = Annotated[
+    TaskReference
+    | DraftReference
+    | ApplicationReference
+    | ProofReference
+    | NegotiationReference
+    | PostReference
+    | ReplyReference
+    | UserReference
+    | NotificationReference,
+    Field(discriminator="type"),
+]
 type JsonObject = dict[str, JsonValue]

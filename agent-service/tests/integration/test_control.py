@@ -173,7 +173,15 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
         running = asyncio.create_task(run(client, thread, "找人", runId="current"))
         await entered.wait()
         try:
-            assert (await steer(client, thread, "只考虑今晚")).status_code == 200
+            refs = [
+                {"type": "user", "userId": 202},
+                {"type": "user", "userId": 101},
+            ]
+            body = {**text_input("只考虑这两位"), "forwardedProps": {"references": refs}}
+            response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
+            assert response.status_code == 200
+            pending = (await thread_detail(client, thread))["timeline"]
+            assert pending[-1]["references"] == refs
         finally:
             release.set()
         _, events = await running
@@ -183,10 +191,11 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, resume=answer(events, "鼓楼"))
         assert done[-1]["outcome"]["type"] == "success", done
-        assert sum(m.text.endswith("只考虑今晚") for m in model.calls[-1]) == 1
-        assert [i.get("content") for i in (await thread_detail(client, thread))["timeline"]].count(
-            "只考虑今晚"
-        ) == 1
+        (steered,) = [m for m in model.calls[-1] if m.text.endswith("只考虑这两位")]
+        assert json.loads(steered.text.split("\n", 1)[0])["references"] == refs
+        timeline = (await thread_detail(client, thread))["timeline"]
+        (message,) = [item for item in timeline if item.get("content") == "只考虑这两位"]
+        assert message["references"] == refs
 
 
 async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):

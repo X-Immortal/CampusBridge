@@ -81,17 +81,14 @@ async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
         "taskId": 69,
         "status": "ACCEPTED",
     }
+    refs = [{"type": "application", "taskId": 69, "applicationId": 7}]
     model.enqueue(tool_call("select_task_applicant", first, "first"))
-    _, asked = await run(
-        client, thread, "选甲", forwardedProps={"references": {"taskId": 69, "applicationId": 7}}
-    )
+    _, asked = await run(client, thread, "选甲", forwardedProps={"references": refs})
     _, declined = await run(client, thread, resume=approval(asked, "reject"))
     assert not stub.calls
     assert any(e["type"] == "TOOL_CALL_RESULT" and "REJECTED" in e["content"] for e in declined)
     model.enqueue(tool_call("select_task_applicant", second, "second"))
-    _, new = await run(
-        client, thread, "改选乙", forwardedProps={"references": {"taskId": 69, "applicationId": 7}}
-    )
+    _, new = await run(client, thread, "改选乙", forwardedProps={"references": refs})
     pending = new[-1]["outcome"]["interrupts"][0]["metadata"]
     assert pending["summary"] == {"taskId": 69, "applicationId": 8, "termsVersion": 3}
     assert (await run(client, thread, resume=approval(asked)))[0].status_code == 409
@@ -135,7 +132,7 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
         client,
         thread,
         "按刚才的说明验收",
-        forwardedProps={"references": {"taskId": 69, "proofId": 42}},
+        forwardedProps={"references": [{"type": "proof", "taskId": 69, "proofId": 42}]},
     )
     assert panel[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["proofId"] == 41
     _, events = await run(client, thread, resume=approval(panel))

@@ -26,10 +26,10 @@ from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
     ApiModel,
+    BusinessReference,
     Identifier,
     JsonObject,
     PositiveId,
-    ViewedRecords,
 )
 from campusbridge_agent.ui.questions import (
     Answer,
@@ -62,7 +62,7 @@ class UserAction(A2uiClientAction):
 
 class ForwardedProps(ApiModel):
     user_action: UserAction | QuestionAnswer | None = None
-    references: ViewedRecords | None = None
+    references: list[BusinessReference] = Field(default_factory=list)
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
@@ -163,8 +163,10 @@ def user_input(
     metadata: dict[str, JsonValue | Answer] = {}
     if props:
         metadata.update(props.input_context())
-    if props and props.references:
-        metadata["references"] = props.references.model_dump(by_alias=True, exclude_none=True)
+        if props.references:
+            metadata["references"] = [
+                ref.model_dump(by_alias=True, exclude_none=True) for ref in props.references
+            ]
     if isinstance(action, QuestionAnswer):
         original = run.questions.get(action.question_id)
         if original is None:

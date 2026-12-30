@@ -16,7 +16,8 @@ async def fill_history(app, thread):
         )
     ]
     early[0].response_metadata.update(
-        createdAt="2026-04-27T10:00:00+08:00", references={"draftId": 42, "draftVersion": 3}
+        createdAt="2026-04-27T10:00:00+08:00",
+        references=[{"type": "draft", "draftId": 42, "draftVersion": 3}],
     )
     await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
     return early
@@ -60,7 +61,8 @@ async def test_rolling_summary_preserves_history_and_reuses_recall(agent):
             headers=auth_headers(),
         )
     ).json()["data"]["timeline"]
-    assert any("history-0 " in item.get("content", "") for item in cold)
+    original = next(item for item in cold if "history-0 " in item.get("content", ""))
+    assert original["references"] == early[0].response_metadata["references"]
     model.calls.clear()
     _, following = await run(client, thread, "再查一次")
     assert following[-1]["outcome"]["type"] == "success"
