@@ -29,7 +29,7 @@ export const useAgentDrafts = defineStore('agentDrafts', () => {
   function assignNew(id: string) {
     drafts.set(id, draft(''))
     drafts.delete('')
-    active.value = id
+    if (!active.value) active.value = id
   }
 
   return { active, target, draft, assignNew, attach, discard: (id: string) => drafts.delete(id) }

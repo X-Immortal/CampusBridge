@@ -1,3 +1,4 @@
+import { useRouter } from 'vue-router'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, watch } from 'vue'
 import { archiveThread, createThread, listThreads, type AgentSchema } from '@/api/agent'
@@ -8,6 +9,7 @@ import { useAgentDrafts } from './agentDrafts'
 
 export const useAgentStore = defineStore('agent', () => {
   const session = useSessionStore()
+  const router = useRouter()
   const drafts = useAgentDrafts()
   const threads = ref<AgentSchema<'ThreadView'>[]>([])
   const conversations = shallowReactive(new Map<string, Conversation>())
@@ -65,6 +67,9 @@ export const useAgentStore = defineStore('agent', () => {
 
   async function archive(id: string) {
     await archiveThread(id)
+    if (router.currentRoute.value.params.threadId === id) {
+      await router.replace({ name: 'agent', params: { threadId: '' } })
+    }
     conversations.get(id)?.dispose()
     conversations.delete(id)
     drafts.discard(id)

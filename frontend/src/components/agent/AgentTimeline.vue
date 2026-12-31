@@ -160,6 +160,7 @@ onBeforeUnmount(() => observer.disconnect())
 .text { display: block; white-space: pre-wrap; }
 .el-image { width: 120px; height: 100px; margin: 4px; border-radius: var(--radius-control); }
 .assistant { line-height: 1.75; overflow-x: auto; }
+.assistant :deep(.paragraph-node) { margin-block: 0.5em; }
 .assistant :deep(a) { color: var(--color-brand); text-decoration: underline; }
 .assistant :deep(pre) { overflow: auto; }
 .latest { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: var(--color-surface); box-shadow: var(--shadow-sm); }

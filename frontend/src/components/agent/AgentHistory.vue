@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { Archive, Settings, SquarePen } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
-import { useRouter } from 'vue-router'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import { useAction } from '@/composables/useRequest'
@@ -9,7 +8,6 @@ import { useAction } from '@/composables/useRequest'
 const emit = defineEmits<{ select: []; settings: [] }>()
 const store = useAgentStore()
 const drafts = useAgentDrafts()
-const router = useRouter()
 const { busy, run } = useAction()
 
 async function archive(id: string) {
@@ -17,10 +15,8 @@ async function archive(id: string) {
     confirmButtonText: '归档', cancelButtonText: '取消'
   }).catch(() => false)
   if (!confirmed) return
-  await run(async () => {
-    await store.archive(id)
-    if (router.currentRoute.value.params.threadId === id) await router.replace({ name: 'agent', params: { threadId: '' } })
-  }, '对话已归档')
+  const archived = await run(() => store.archive(id), '对话已归档')
+  if (archived) emit('select')
 }
 </script>
 

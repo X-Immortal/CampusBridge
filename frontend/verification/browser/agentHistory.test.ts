@@ -177,3 +177,28 @@ browserTest('草稿与发布回执按返回编号打开业务记录，详情采�
   await page.getByText('招募中', { exact: true }).waitFor()
   assert.equal(await page.getByText('未填写', { exact: true }).count(), 0)
 })
+
+browserTest('归档当前会话后返回新对话，不再请求已归档的详情', async page => {
+  let archived = false
+  let readsAfterArchive = 0
+  const state = detail({ timeline: [{ kind: 'message', itemId: 'message:task', role: 'user', content: '帮我比较任务' }] })
+  await page.route(api + '/threads?*', route => result(route, { items: archived ? [] : [state], page: 1, hasMore: false }))
+  await page.route(thread + '?*', route => {
+    if (archived) readsAfterArchive++
+    return result(route, state)
+  })
+  await page.route(thread, route => {
+    archived = route.request().method() === 'DELETE'
+    return result(route, null)
+  })
+  await page.goto(url)
+  await message(page).fill('未发送的内容')
+  await button(page, '归档对话').click()
+  await button(page, '归档').click()
+  await page.waitForURL('**/workspace/agent')
+  await page.getByText('对话已归档').waitFor()
+  assert.ok(archived)
+  assert.equal(readsAfterArchive, 0)
+  assert.equal(await message(page).inputValue(), '')
+  assert.equal(await page.getByText('帮我比较任务').count(), 0)
+})

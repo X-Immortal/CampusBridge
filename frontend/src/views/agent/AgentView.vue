@@ -41,27 +41,26 @@ function send() {
     references: input.references.map(toRaw)
   }
   void run(async () => {
-    let target = thread.value
-    if (!target) {
-      target = await store.start()
-      if (route.name === 'agent' && !id.value) await router.replace(drafts.target)
-    }
+    const first = !thread.value
+    const target = thread.value ?? await store.start()
     target.view.follow = true
     void target.send({
       type: 'message', message,
       accepted() {
         input.text = ''
         input.pictures = []
-        input.references = []
+        input.references.splice(0, message.references.length)
       }
     })
+    if (first && route.name === 'agent' && !id.value) await router.replace(drafts.target)
   })
 }
 
 watch(thread, value => {
+  if (route.name !== 'agent') return
   drafts.active = id.value
   history.value = false
-  if (value && !value.view.busy && (!value.view.loaded || value.view.title)) void value.refresh()
+  if (value && !value.view.busy) void value.refresh()
 }, { immediate: true })
 
 function refreshVisible() {
