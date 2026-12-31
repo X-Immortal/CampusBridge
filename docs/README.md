@@ -11,9 +11,9 @@
 | [开发与运行](core/development.md) | 配置、启动、数据库迁移及验证命令 |
 | [待决事项](core/open-questions.md) | 密钥轮换、材料留存、词库维护、草稿管理与扩容运维 |
 
-## 2.0 Agent 与鸿蒙客户端
+## 2.0 Agent 与 Web、鸿蒙客户端
 
-2.0 校园助手通过 1.0 业务接口协助用户表达需求、比较方案和办理业务。鸿蒙应用同时提供业务页面和助手对话。
+2.0 校园助手通过 1.0 业务接口协助用户表达需求、比较方案和办理业务。Web 用户端与鸿蒙应用共用会话、编辑区和账号设置。
 
 | 2.0 核心文档 | 内容 |
 | --- | --- |
@@ -22,6 +22,8 @@
 | [助手接口指南](agent/api-guide.md) | 会话和设置接口、图文消息、业务对象引用、AG-UI 事件、运行控制、提问与工具确认、Canvas 保存与编辑上下文 |
 | [助手服务开发与运行](agent/development.md) | 服务配置、迁移、启动、验证和接口代码生成 |
 | [上下文工程设计](agent/design/context-engineering.md) | 多模态消息与增量持久化、提示缓存、滚动摘要、Mem0 批量提取与记忆工具 |
+| [Web 助手产品设计](agent/web-product-design.md) | 业务入口、对话与编辑区布局、跨标签页操作与恢复 |
+| [Web 助手接入架构](agent/web-client.md) | Vue、AG-UI、A2UI Web Core 与 Lit、流式 Markdown 和集成验证 |
 | [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |
 | [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | ArkUI 与 MVVM、业务 SDK、AG-UI 传输、AGenUI 数据同步与恢复 |
 | [鸿蒙客户端开发与运行](agent/harmonyos-development.md) | SDK 生成、依赖安装、模拟器联调、网关配置与发布构建 |

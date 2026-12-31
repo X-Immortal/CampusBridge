@@ -1,0 +1,48 @@
+# CampusBridge 2.0 Web 助手接入架构
+
+**版本：** 1.0 · **更新日期：** 2027-01-01
+
+[Web 助手产品设计](web-product-design.md)定义页面与交互。[助手接口指南](api-guide.md)定义请求、事件和恢复契约。Web 用户端与鸿蒙端共用同一个 Agent Service 和同一份 [A2UI 组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
+
+## 1. 技术选型与职责
+
+| 依赖 | 职责 | 接入边界 |
+| --- | --- | --- |
+| [`@ag-ui/core`](https://www.npmjs.com/package/@ag-ui/core) | AG-UI 1.0 消息与事件类型 | 与客户端 SDK 使用匹配的版本 |
+| [`@ag-ui/client`](https://docs.ag-ui.com/sdk/js/client/http-agent) | `HttpAgent` 发起 POST 流请求、解析 SSE、拼接消息并通知订阅者 | 应用构造本次新增输入，管理执行控制与历史恢复 |
+| [`@a2ui/web_core`](https://a2ui.org/concepts/sdks/) | 处理 A2UI v0.9.1 操作，维护 Surface、组件树与绑定数据 | 按共享目录标识注册支持的基础控件 |
+| [`@a2ui/lit`](https://www.npmjs.com/package/@a2ui/lit) | 以 Web Components 渲染 Surface | Vue 管理容器与生命周期，将 Surface 模型通过 DOM property 传入 |
+| [`markstream-vue`](https://www.npmjs.com/package/markstream-vue) | 渲染助手流式 Markdown 和历史正文 | 使用聊天模式，消息完成后切换到最终渲染状态 |
+
+Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。Vue Router 负责业务导航。Pinia 按账号、会话管理执行状态、时间线与订阅，组件卸载时保留仍在执行的会话。退出或切换账号时解除旧订阅并清理私有状态。
+
+## 2. 请求与执行控制
+
+普通请求沿用 [Axios 请求处理](../../frontend/src/api/http.ts)和[登录会话管理](../../frontend/src/stores/session.ts)。业务接口使用 `/api/v1`，助手 REST 和事件流使用 `/api/agent/v1`。本地开发时，在 [Vite 配置](../../frontend/vite.config.ts)的通用 `/api` 代理前添加 `/api/agent/` 规则，指向[助手服务](development.md)（默认 `http://127.0.0.1:8000`）。部署时由同源网关分流。
+
+每次请求从当前会话取得内存中的 Bearer 令牌。REST 和事件流共用续期机制。运行中收到 `AUTHENTICATION_REQUIRED` 时，本轮已结束，续期后重新读取会话详情。流中断后先核对历史和执行状态，避免重复提交已受理的输入。
+
+每个标签页创建独立的随机 UUID，路由切换时沿用。按[窗口标识约定](api-guide.md#1-登录与会话)发送 `X-Window-Id`。重新载入后以详情中的 `executionState` 和 `isInitiator` 判断可用操作。会话仍在执行且没有事件流时，在查看期间定期刷新详情。
+
+| 用户操作 | 客户端处理 |
+| --- | --- |
+| 新消息 | 只发送本次用户图文消息，按显示顺序附上 `forwardedProps.references`。SDK 保存的历史留在客户端 |
+| 表单提交或异步答复 | 按[提问与审批](api-guide.md#4-提问与审批)和[内嵌界面](api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
+| 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。按服务端返回的消息编号与历史合并 |
+| 停止或继续 | 停止调用会话 Stop 接口。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
+| 同步答复或工具审批 | 使用新 `runId`，按 `interruptId` 逐项提交 `resume`，省略 `forwardedProps` |
+
+## 3. 消息渲染与编辑同步
+
+按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。业务图片通过 1.0 的受保护接口读取。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
+
+收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。界面事件按 `presentation` 选择内嵌容器或 Canvas，将 `a2ui_operations` 交给 SDK。内嵌历史使用时间线中的 `operations`，Canvas 从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
+
+Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。收到增量时核对 `baseRevision`，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
+
+## 4. 集成验证
+
+- 使用服务端实际生成的快照和增量，检查共享目录的全部控件、双向绑定、动作参数与两套 Web 主题。
+- 手动修改地点后收起 Canvas，直接发送“报酬再加五块”。核对请求中的地点与修订号、助手修改后的金额和重新打开的内容。
+- 用 Playwright 在两个标签页验证执行控制、断流恢复、部分答复和审批后的控制权转移。核对刷新后已受理的消息只出现一次。
+- 分片输入中文、表格、链接和未闭合代码块，核对流式结束、用户停止和历史回看时的排版与滚动位置。

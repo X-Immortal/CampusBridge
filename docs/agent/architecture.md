@@ -1,10 +1,10 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.40 · **更新日期：** 2026-12-31
+**版本：** 1.41 · **更新日期：** 2027-01-01
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
-业务与授权规则见 [2.0 需求规格](srs.md)，上下文管理见[上下文工程设计](design/context-engineering.md)。客户端交互与技术方案分别见[鸿蒙客户端产品设计](harmonyos-product-design.md)和[鸿蒙客户端架构](harmonyos-client.md)。
+业务与授权规则见 [2.0 需求规格](srs.md)，上下文管理见[上下文工程设计](design/context-engineering.md)。Web 端见[助手产品设计](web-product-design.md)和[接入架构](web-client.md)，鸿蒙端见[鸿蒙客户端产品设计](harmonyos-product-design.md)和[鸿蒙客户端架构](harmonyos-client.md)。
 
 ## 1. 系统整体架构与三端职责
 
@@ -16,7 +16,7 @@ Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手
 flowchart TB
     subgraph Clients["客户端"]
         HM["HarmonyOS 客户端<br/>ArkTS · ArkUI · MVVM · State V2<br/>@ag-ui/client · FluidMarkdown · AGenUI"]
-        Web["Web 客户端（1.0 既有）<br/>Vue 3 · TypeScript · 管理端与业务端"]
+        Web["Web 客户端<br/>Vue 3 · TypeScript · Pinia<br/>@ag-ui/client · markstream-vue · Lit"]
     end
 
     Gateway["Nginx 网关"]
@@ -53,7 +53,7 @@ flowchart TB
 
     HM -->|业务 API / 图片读写 / SSE / WS| Gateway
     HM -->|会话管理 / Canvas API / AG-UI 流式交互| Gateway
-    Web -->|页面 / 业务 API / SSE / WS| Gateway
+    Web -->|页面 / 业务 API / WS / SSE / 助手 REST 与 AG-UI| Gateway
     Gateway -->|/api/v1/*（含 /api/v1/ws/chat）| Spring
     Gateway -->|/api/agent/v1/*| FastAPI
     SDK -->|受控 HTTP REST + 用户 Bearer 透传| Spring
@@ -67,7 +67,7 @@ flowchart TB
 | --- | --- | --- |
 | Business Service（1.0） | 提供业务 API，按账号、角色、资源归属及当前状态处理请求，在写事务内核对版本与目标记录 | MySQL 中的业务记录、Redis 中的会话与实时通道数据、受控文件 |
 | Agent Service（2.0） | 提供助手对话与协同编辑，向模型提供上下文、领域知识和工具，按用户设置检查授权 | PostgreSQL 中的会话与检查点、Canvas、账号设置和长期记忆 |
-| 客户端 | 鸿蒙端共享登录身份和原生控件，传统页面与业务附件读写直连 1.0，助手图文对话与编辑区连接 2.0。Web 承担 1.0 用户业务与管理后台 | 页面导航、阅读位置、本地输入和渲染状态 |
+| 客户端 | Web 用户端与鸿蒙端通过 1.0 办理业务和读写业务附件，通过 2.0 进行助手对话与协作编辑。管理后台由 Web 承载 | 页面导航、阅读位置、本地输入和渲染状态 |
 
 ### 1.3 部署范围
 
@@ -99,19 +99,21 @@ flowchart TB
 
 主模型推理或摘要请求失败时，本次执行直接返回错误。会话保留已输出的回复和实际工具结果，用户可以点击继续或发送新消息。
 
-### 2.2 HarmonyOS 客户端选型概要
+### 2.2 客户端选型概要
+
+Web 用户端沿用 Vue 3、TypeScript、Pinia、Vue Router 和 Element Plus。Axios 负责普通 REST 请求，AG-UI 的 `HttpAgent` 负责流式执行。详见[Web 助手接入架构](web-client.md)。
 
 原生 Stage 应用使用 ArkTS 与 TypeScript 混编、ArkUI、MVVM、State Management V2 和 `Navigation`。业务 SDK 由 OpenAPI Generator 的 `typescript-axios` 模板生成，接入 `@ohos/axios`。助手流通过 Network Kit、`eventsource-parser` 和 RxJS 连接 AG-UI 客户端。详见[鸿蒙客户端架构](harmonyos-client.md)。
 
 ### 2.3 助手通信与生成式 UI
 
-| 分工 | Agent Service | 鸿蒙客户端 |
-| --- | --- | --- |
-| AG-UI 事件传输 | [`ag-ui-protocol`](https://pypi.org/project/ag-ui-protocol/) 提供消息、事件类型与编码，[`ag-ui-langgraph`](https://pypi.org/project/ag-ui-langgraph/) 将图执行转换为事件流 | `@ag-ui/client` 与 `@ag-ui/core` 处理协议，`HarmonyAgent` 适配鸿蒙网络 |
-| A2UI 声明与渲染 | 官方 [`a2ui-agent-sdk`](https://pypi.org/project/a2ui-agent-sdk/) 负责组件目录、协议解析、校验与 Surface 操作 | AGenUI（`@agenui/agenui`）负责原生渲染、双向绑定与局部更新 |
-| 对话与原生控件 | 输出流式文字、问题和工具审批请求 | FluidMarkdown 渲染文字，ArkUI 承载会话、提问卡片和可信确认面板 |
+| 分工 | Agent Service | 鸿蒙客户端 | Web 用户端 |
+| --- | --- | --- | --- |
+| AG-UI 事件传输 | [`ag-ui-protocol`](https://pypi.org/project/ag-ui-protocol/) 提供消息、事件类型与编码，[`ag-ui-langgraph`](https://pypi.org/project/ag-ui-langgraph/) 将图执行转换为事件流 | `@ag-ui/client` 与 `@ag-ui/core` 处理协议，`HarmonyAgent` 适配鸿蒙网络 | `@ag-ui/client` 与 `@ag-ui/core` 处理浏览器端 HTTP 事件流及消息 |
+| A2UI 声明与渲染 | 官方 [`a2ui-agent-sdk`](https://pypi.org/project/a2ui-agent-sdk/) 负责组件目录、协议解析、校验与 Surface 操作 | AGenUI（`@agenui/agenui`）负责原生渲染、双向绑定与局部更新 | `@a2ui/web_core` 管理 Surface 与绑定，`@a2ui/lit` 渲染 Web Components |
+| 对话与应用控件 | 输出流式文字、问题和工具审批请求 | FluidMarkdown 渲染文字，ArkUI 承载会话、提问卡片和可信确认面板 | `markstream-vue` 渲染文字，Vue 承载会话、提问卡片和可信确认面板 |
 
-组件目录提供可独立组合的布局、文字、输入和操作控件。优先复用 A2UI SDK 的基础组件，按客户端实际支持的原生控件扩展。目录描述单个组件的属性、绑定和交互能力，客户端负责原生实现。
+组件目录提供可独立组合的布局、文字、输入和操作控件。优先复用 A2UI SDK 的基础组件，按两端实际支持的控件扩展。目录描述单个组件的属性、绑定和交互能力，各端负责渲染与交互。
 
 助手服务将 A2UI 消息装入 AG-UI 事件并标明展示位置。客户端按 [A2UI v0.9.1](https://a2ui.org/specification/v0.9.1-a2ui/) 的数据绑定与回传约定传递交互和编辑数据。
 
@@ -396,7 +398,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 ### 4.4 跨服务认证与并发控制
 
-- **原生登录**。1.0 为 Web 提供 Cookie 与 CSRF 认证，为鸿蒙端提供 `/api/v1/auth/token/{login,refresh,logout}`。两端复用 Redis 刷新会话、原子轮换与重放撤销。鸿蒙端将刷新令牌存入 Asset Store Kit，访问令牌仅驻留内存，并发续期共用一次刷新。
+- **客户端登录**。Web 通过 1.0 登录，使用 HttpOnly Cookie 与 CSRF 凭据刷新会话，为鸿蒙端提供 `/api/v1/auth/token/{login,refresh,logout}`。两端复用 Redis 刷新会话、原子轮换与重放撤销。鸿蒙端将刷新令牌存入 Asset Store Kit，两端的访问令牌仅驻留内存，并发续期共用一次刷新。
 - **身份透传**。Agent Service 用共享的 `JWT_SECRET` 本地校验 HS256 JWT，将 `user_id`、`session_id`、`role`、`verified` 与 Bearer 令牌注入运行时。调用 1.0 时透传原令牌。令牌仅供当前请求及其发起的执行任务使用，排除在检查点、记忆和日志之外。
 - **会话并发**。单进程按 `thread_id` 登记执行任务、运行上下文及发起窗口标识。登记和移除同时管理执行互斥。开始或恢复时核对会话归属和当前状态，只有成功登记的请求可以执行。运行中先校验账号和登录会话，再通过 [`X-Window-Id`](api-guide.md#1-登录与会话) 区分同一登录会话的不同窗口。任务移除时释放窗口独占权，进入等待后按检查点中的中断处理答复或停止。
 
@@ -423,10 +425,10 @@ Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 
 | **ADR-03** | 业务工具按 1.0 接口语义封装 OpenAPI 生成的 Python SDK | 模型负责选择工具和提供参数，SDK 统一处理 HTTP 通信 |
 | **ADR-04** | Skills、Markdown References 与 1.0 业务契约 | 领域知识按需加载，业务裁决集中在 1.0 |
 | **ADR-05** | Agent Service 使用 PostgreSQL 与 `pgvector` | 会话、Canvas、记忆与向量检索共用存储，校园互助记录经 1.0 接口读取 |
-| **ADR-06** | AG-UI、A2UI、AGenUI 与 FluidMarkdown | 流式事件、原生组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
+| **ADR-06** | 两端共用 AG-UI 和 A2UI，分别选择界面与 Markdown 渲染器 | 流式事件、组件渲染和富文本各自独立，表单答复与文字共用消息语义 |
 | **ADR-07** | 单主模型负责推理与摘要，Mem0 OSS 管理长期记忆 | 会话历史支持压缩和恢复，账号记忆支持跨会话复用。自动提取和主动管理共用同一组条目 |
 | **ADR-08** | 内嵌界面随消息保存，Canvas 由 2.0 独立管理，个人草稿箱归 1.0 | 用户和模型可以在不同时间修改同一份内容，保存与恢复独立于推理和中断 |
-| **ADR-09** | 1.0 原生令牌认证，Agent Service 本地验签并透传，客户端单飞刷新 | 两种入口共用账号权限，避免并发轮换刷新令牌 |
+| **ADR-09** | 两端复用 1.0 访问令牌，Agent Service 本地验签并透传，客户端单飞刷新 | 两种入口共用账号权限，避免并发轮换刷新令牌 |
 | **ADR-10** | HarmonyOS NEXT、ArkUI、MVVM、State Management V2 与原生导航 | 传统业务与助手共享组件、身份与导航体系 |
-| **ADR-11** | 业务 REST 走 OpenAPI SDK，AG-UI 流优先扩展 `AbstractAgent` | 分别复用业务契约和流式事件处理，适配鸿蒙网络能力 |
+| **ADR-11** | 鸿蒙业务 REST 走 OpenAPI SDK，AG-UI 流优先扩展 `AbstractAgent` | 分别复用业务契约和流式事件处理，适配鸿蒙网络能力 |
 | **ADR-12** | 同一会话串行推理，同步答复恢复原调用，点击继续发起新推理 | 追加要求可沿用当前执行，停止后由模型根据实际进度重新判断 |

@@ -20,7 +20,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 | `frontend/` | Vue 3 + Vite Web 客户端 |
 | `app/` | HarmonyOS 原生客户端与接口代码生成工具 |
 | `deploy/` | 演示数据脚本及 Docker Compose（`dev` / `test` / `prod` / `database`）配置 |
-| `docs/` | 1.0 核心文档、2.0 Agent 与鸿蒙架构文档、工程评审、课程材料和历史归档 |
+| `docs/` | 1.0 核心文档、2.0 助手与双端接入文档、工程评审、课程材料和历史归档 |
 | `evidence/` | 课程阶段联调与答辩留存证据 |
 | `scripts/` | 演示数据灌入、答辩材料生成与辅助脚本 |
 
@@ -39,7 +39,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 
 [OpenAPI](docs/openapi.yaml) 与 [Flyway 迁移脚本](core-service/src/main/resources/db/migration/) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
-2.0 业务场景与系统分工见 [2.0 需求规格](docs/agent/srs.md)和 [2.0 总体架构](docs/agent/architecture.md)。鸿蒙端页面与交互见[鸿蒙客户端产品设计](docs/agent/harmonyos-product-design.md)，实现方案见[鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。
+2.0 业务场景与系统分工见 [2.0 需求规格](docs/agent/srs.md)和 [2.0 总体架构](docs/agent/architecture.md)。Web 端见[助手产品设计](docs/agent/web-product-design.md)和[助手接入架构](docs/agent/web-client.md)。鸿蒙端页面与交互见[鸿蒙客户端产品设计](docs/agent/harmonyos-product-design.md)，实现方案见[鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。
 
 M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
