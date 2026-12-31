@@ -1,30 +1,12 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { cardData, cardEvent, catalogItem, contentState, controlState, fieldUpdate, nativeTarget, taskBrief } from '../../entry/src/main/ets/agent/cards'
+import { cardEvent, catalogItem, contentState, controlState, fieldUpdate, nativeTarget } from '../../entry/src/main/ets/agent/cards'
 import { readAction } from '../../entry/src/main/ets/agent/projection'
 
-test('草稿卡只读取编号与引用版本，字段及缺项由当前草稿决定', () => {
-  const card = cardData('TaskDraftEditor', { draftId: '2', draftVersion: '4',
-    fields: { title: '旧标题', routeHint: '私密备注' }, missingRequiredFields: ['unknown'] })
-  assert.equal(card.draftId, 2)
-  assert.equal(card.draftVersion, 4)
-  assert.doesNotMatch(JSON.stringify(card), /旧标题|私密备注|unknown/)
-  assert.equal(cardData('TaskDraftEditor', { draftId: -1 }).draftId, undefined)
-})
-
-test('卡片和列表沿用发现页字段，只投影公开任务信息', () => {
-  const task = { taskId: 1, title: '代取图书', rewardType: 'ONLINE', rewardAmount: 5, status: 'OPEN',
-    campus: '仙林', category: 'ERRAND', routeHint: '私密信息', deadline: '2026-12-26T18:00:00' }
-  const list = cardData('TaskList', { items: JSON.stringify([task, task, { id: 3, title: '咨询' }, 'invalid']),
-    matchReasons: ['同校区'], hasMore: true })
-  assert.deepEqual(list.tasks.map(v => v.item.sourceId), [1, 3])
-  assert.equal(list.tasks[0].reason, '同校区')
-  assert.equal(list.tasks[0].item.rewardAmount, 5)
-  assert.equal(list.tasks[0].item.category, 'ERRAND')
-  assert.ok(!JSON.stringify(list).includes('私密'))
-  assert.equal(list.tasks[1].item.matchingMode, undefined)
-  assert.equal(taskBrief({ ...task, status: 'COMPLETED' })?.item.deadline, undefined)
-  assert.equal(taskBrief({ taskId: -1, title: '无效' }), undefined)
+test('模型只能下发共享目录的基础组件，审批和业务页面由本机管理', () => {
+  for (const component of ['ApprovalConfirmPanel', 'TaskCard', 'TaskDraftEditor', 'Markdown', 'AlertBanner', 'Badge']) {
+    assert.equal(catalogItem({ component }), undefined)
+  }
 })
 
 test('跳转限定本机业务页面与合法编号，不透传其他命令或私密内容', () => {
@@ -39,26 +21,14 @@ test('跳转限定本机业务页面与合法编号，不透传其他命令或�
   }
   const button = (call: string) => catalogItem({ id: 'root', component: 'Button', child: 'label',
     action: { functionCall: { call, args: { page: 'taskDrafts' } } } })
-  assert.deepEqual(button('navigateNative')?.action, { event: { name: 'navigateNative', context: { page: 'taskDrafts' } } })
+  assert.equal(button('navigateNative'), undefined)
   assert.equal(button('runScript'), undefined)
   assert.equal(catalogItem({ component: 'Web' }), undefined)
   assert.equal(catalogItem({ component: 'RichText' }), undefined)
 })
 
-test('卡片保留提醒标题、标签及 Markdown 的数据绑定', () => {
-  for (const component of ['AlertBanner', 'Badge', 'Markdown']) {
-    const node = catalogItem({ id: 'notice', component, title: '请核对', text: { path: '/text' }, variant: 'warning' })!
-    assert.equal(node.component, 'CampusContent')
-    assert.deepEqual(node.text, { path: '/text' })
-    const content = contentState({ ...node, text: '**请核对交付地点**' })
-    assert.equal(content.body, '**请核对交付地点**')
-    assert.equal(content.title, component === 'AlertBanner' ? '请核对' : '')
-    assert.equal(content.variant, 'warning')
-  }
-})
-
 test('助手图片仅展示公开帖子和头像，其他图片保留替代说明', () => {
-  const image = (url: string) => contentState(catalogItem({ id: 'picture', component: 'Image', url, alt: '配图说明' })!)
+  const image = (url: string) => contentState(catalogItem({ id: 'picture', component: 'Image', url, description: '配图说明' })!)
   for (const url of ['/api/v1/posts/4/images/5', '/api/v1/users/3/avatar']) {
     assert.equal(image(url).image, url)
   }
@@ -83,4 +53,13 @@ test('原生表单控件只写入当前卡片绑定的字段，保留布尔值�
   assert.equal(controlState({ value: '0', min: '0', max: 5 }).amount, 0)
   assert.equal(controlState({ min: 1, max: 5, value: '8' }).amount, 5)
   assert.equal(catalogItem({ component: 'CampusField', bindingPath: '/other' }), undefined)
+})
+
+test('选择器保留显示名与回传值，文本输入保留前后空格', () => {
+  const node = catalogItem({ id: 'sites', component: 'ChoicePicker', variant: 'multipleSelection',
+    options: [{ label: '仙林', value: 'xl' }], value: { path: '/sites' } })
+  const field = controlState({ ...node, value: '["xl"]' })
+  assert.deepEqual(field.choices, [{ label: '仙林', value: 'xl' }])
+  assert.deepEqual(field.selected, ['xl'])
+  assert.equal(controlState({ value: ' 附注 ' }).value, ' 附注 ')
 })

@@ -1,11 +1,8 @@
-import { type FeedItem, campuses, categories, rewardTypes, taskState } from '../business/format'
 import type { UserAction } from './HarmonyAgent'
 
 const nativePages = new Set(['verification', 'privateChat', 'taskDrafts', 'taskDetail', 'fulfillmentDetail'])
-export const customCards = ['TaskCard', 'TaskList', 'UserCreditBadge', 'FulfillmentTracker', 'ApplicantComparison',
-  'TaskDraftEditor', 'ApprovalConfirmPanel']
 const basics = new Set(['Column', 'Row', 'Card', 'List', 'Tabs', 'Divider', 'Text', 'Icon', 'Button', 'TextField',
-  'CheckBox', 'ChoicePicker', 'DateTimeInput', 'Slider', ...customCards])
+  'CheckBox', 'ChoicePicker', 'DateTimeInput', 'Slider'])
 
 type Fields = Record<string, unknown>
 
@@ -76,12 +73,12 @@ export function contentState(raw: object): ContentState {
 export function catalogItem(value: unknown): Fields | undefined {
   const item = fields(value)
   const type = text(item.component)
-  if (type === 'Badge' || type === 'AlertBanner' || type === 'Markdown' || type === 'Image') {
+  if (type === 'Image') {
     return { id: item.id, component: 'CampusContent', kind: type, text: item.text, title: item.title,
-      variant: item.variant, url: item.url, alt: item.alt, fit: item.fit }
+      variant: item.variant, url: item.url, alt: item.description, fit: item.fit }
   }
   if (!basics.has(type)) return
-  if (type === 'CheckBox' || type === 'Slider' || type === 'DateTimeInput') {
+  if (type === 'TextField' || type === 'ChoicePicker' || type === 'CheckBox' || type === 'Slider' || type === 'DateTimeInput') {
     const path = fields(item.value).path
     if (typeof path === 'string' && /^\/(?:[^~]|~[01])+$/.test(path)) {
       return { ...item, component: 'CampusField', control: type, bindingPath: path,
@@ -92,20 +89,23 @@ export function catalogItem(value: unknown): Fields | undefined {
   const button = { ...item, styles: { height: '84vp', 'border-radius': '18vp', 'background-color': '#F5EDF8',
     'justify-content': 'center', 'align-items': 'center', 'margin-top': '16vp' } }
   const action = fields(item.action)
-  if (action.event) return button
-  const local = fields(action.functionCall)
-  if (local.call === 'toggle') return button
-  const args = fields(local.args)
-  if (local.call !== 'navigateNative' || !nativePages.has(text(args.page))) return
-  return { ...button, action: { event: { name: 'navigateNative', context: args } } }
+  return fields(action.event).name && !action.functionCall ? button : undefined
 }
 
-export type FieldValue = string | boolean | number
+export type FieldValue = string | boolean | number | string[]
+
+export interface Choice {
+  label: string
+  value: string
+}
 
 export interface Control {
   type: string
   path: string
   label: string
+  choices: Choice[]
+  selected: string[]
+  variant: string
   checked: boolean
   amount: number
   min: number
@@ -127,78 +127,20 @@ export function controlState(raw: object): Control {
   const step = numeric(data.step, 1)
   return {
     type: text(data.control), path: text(data.bindingPath), label: text(data.label),
+    choices: list(data.options).map(entry => ({ label: text(fields(entry).label), value: text(fields(entry).value) })),
+    selected: list(data.value).filter((v): v is string => typeof v === 'string'),
+    variant: text(data.variant),
     checked: data.value === true || data.value === 'true',
     amount: Math.min(max, Math.max(min, numeric(data.value, min))), min, max,
     step: step > 0 && step <= max - min ? step : 1,
     date: data.enableDate !== false && data.enableDate !== 'false',
     time: data.enableTime !== false && data.enableTime !== 'false',
-    value: text(data.value)
+    value: typeof data.value === 'string' ? data.value : ''
   }
 }
 
 export function fieldUpdate(surfaceId: string, path: string, value: FieldValue): string {
   return JSON.stringify({ version: 'v0.9', updateDataModel: { surfaceId, path, value } })
-}
-
-export interface TaskBrief {
-  item: FeedItem
-  status: string
-  reason: string
-}
-
-export function taskBrief(raw: unknown, reason = ''): TaskBrief | undefined {
-  const data = fields(raw)
-  const sourceId = identifier(data.taskId ?? data.id)
-  const title = text(data.title)
-  if (!sourceId || !title) return
-  const status = taskState(text(data.status)) ? text(data.status) : ''
-  const rewardType = rewardTypes.find(key => key === data.rewardType)
-  const matchingMode = data.matchingMode
-  return {
-    item: {
-      itemType: 'TASK', sourceId, title, tags: [],
-      category: categories.find(key => key === data.category),
-      campus: campuses.find(key => key === data.campus),
-      matchingMode: matchingMode === 'APPLICATION' || matchingMode === 'DIRECT_ACCEPT' ? matchingMode : undefined,
-      location: text(data.location), deliveryLocation: text(data.deliveryLocation),
-      deadline: !status || status === 'OPEN' ? text(data.deadline) : undefined,
-      rewardType, rewardAmount: rewardType === 'ONLINE' ? identifier(data.rewardAmount) : undefined,
-      rewardDescription: text(data.rewardDescription)
-    },
-    status, reason: reason || text(data.matchReason)
-  }
-}
-
-export interface CardData {
-  taskId?: number
-  userId?: number
-  proofId?: number
-  draftId?: number
-  draftVersion?: number
-  interruptId?: string
-  approvalId?: string
-  tasks: TaskBrief[]
-  hasMore: boolean
-  applicationIds: number[]
-}
-
-export function cardData(type: string, raw: object): CardData {
-  const data = fields(raw)
-  const items = type === 'TaskList' ? list(data.items) : [data]
-  const reasons = list(data.matchReasons)
-  const tasks: TaskBrief[] = []
-  for (const [i, item] of items.entries()) {
-    const brief = taskBrief(item, text(reasons[i]))
-    if (brief && !tasks.some(existing => existing.item.sourceId === brief.item.sourceId)) tasks.push(brief)
-  }
-  const applicationIds = list(data.applicants).map(item => identifier(fields(item).applicationId))
-    .filter((id): id is number => id !== undefined)
-  return {
-    taskId: identifier(data.taskId), userId: identifier(data.userId), proofId: identifier(data.proofId),
-    draftId: identifier(data.draftId), draftVersion: identifier(data.draftVersion),
-    interruptId: text(data.interruptId) || undefined, approvalId: text(data.approvalId) || undefined,
-    tasks, hasMore: data.hasMore === true, applicationIds
-  }
 }
 
 export function cardEvent(surfaceId: string, sourceComponentId: string, name: string, context: object = {}): string {

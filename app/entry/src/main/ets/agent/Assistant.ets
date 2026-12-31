@@ -1,3 +1,4 @@
+import { CanvasPanel } from './CanvasPanel'
 import { addPictures, PhotoStrip } from '../ui/Attachments'
 import { Attachment } from './context'
 import { ReviewSession } from './ReviewSession'
@@ -56,6 +57,7 @@ struct Dialogue {
   @Param reconnect: (() => void) | undefined = undefined
   @Param prompts: string[] = questions
   @Local private follow: boolean = true
+  @Local private sheetOpen: boolean = false
   private scroller: ListScroller = new ListScroller()
   private scrolling: boolean = false
   private mounted: boolean = false
@@ -193,6 +195,26 @@ struct Dialogue {
     }.width('100%').layoutWeight(1)
   }
 
+  @Monitor('chat.canvasModel.expanded', 'chat.app.wide', 'chat')
+  updateSheet(): void {
+    this.sheetOpen = !!this.chat.canvasModel?.expanded && !this.chat.app?.wide
+  }
+
+  @Builder
+  editor() {
+    if (this.chat.canvasModel) {
+      CanvasPanel({ chat: this.chat, model: this.chat.canvasModel })
+    }
+  }
+
+  @Computed
+  get editorLabel(): string {
+    const model = this.chat.canvasModel
+    if (!model?.selected) return ''
+    const dirty = model.editors.find(editor => model.status.get(editor.id)?.dirty)
+    return '编辑区 · ' + model.status.get((dirty ?? model.selected).id)?.label
+  }
+
   private async addImage(): Promise<void> {
     const chat = this.chat
     try {
@@ -205,6 +227,21 @@ struct Dialogue {
 
   @Builder
   input() {
+    if (this.editorLabel || (this.chat.threadId && this.chat.lines.length && !this.chat.busy && !this.chat.running && !this.chat.waiting)) {
+      Row({ space: 4 }) {
+        if (this.editorLabel) {
+          Button(this.editorLabel).fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft).height(32)
+            .onClick(() => {
+              if (this.chat.canvasModel) this.chat.canvasModel.expanded = true
+            })
+        }
+        Blank()
+        if (this.chat.threadId && this.chat.lines.length && !this.chat.busy && !this.chat.running && !this.chat.waiting) {
+          Button('继续').fontSize(14).height(32).fontColor(Ink.brand).backgroundColor(Color.Transparent)
+            .enabled(this.chat.writable).onClick(() => this.chat.resume())
+        }
+      }.width('100%')
+    }
     if (this.chat.running || this.chat.waiting) {
       Row({ space: 6 }) {
         Text(this.chat.stopping ? '正在停止' : this.chat.waiting ? '请处理待答事项' :
@@ -217,12 +254,6 @@ struct Dialogue {
           Button('刷新').fontSize(14).fontColor(Ink.brand).backgroundColor(Ink.soft).onClick(() => this.chat.refresh())
         }
       }.width('100%').padding({ left: 10, right: 6 })
-    } else if (this.chat.threadId && this.chat.lines.length && !this.chat.busy) {
-      Row() {
-        Blank()
-        Button('继续').fontSize(14).height(32).fontColor(Ink.brand).backgroundColor(Color.Transparent)
-          .enabled(this.chat.writable).onClick(() => this.chat.resume())
-      }.width('100%')
     }
     if (!this.chat.waiting) {
       if (this.chat.references.length) {
@@ -297,7 +328,11 @@ struct Dialogue {
       Column() {
         this.input()
       }.padding({ left: 12, right: 12 }).width('100%')
-    }.width('100%').height('100%')
+    }.width('100%').height('100%').bindSheet($$this.sheetOpen, this.editor(), {
+      height: SheetSize.LARGE, backgroundColor: Ink.paper, onDisappear: () => {
+        if (this.chat.canvasModel && !this.chat.app?.wide) this.chat.canvasModel.expanded = false
+      }
+    })
   }
 }
 
@@ -393,7 +428,11 @@ export struct Assistant {
       GridCol({ span: { xs: 0, sm: this.app.userId ? 1 : 0 } }) {
         if (this.app.wide && this.app.userId) {
           Row() {
-            ChatHistory({ app: this.app, space: this.space }).layoutWeight(1)
+            if (this.space.current?.canvasModel?.expanded) {
+              CanvasPanel({ chat: this.space.current, model: this.space.current.canvasModel }).layoutWeight(1)
+            } else {
+              ChatHistory({ app: this.app, space: this.space }).layoutWeight(1)
+            }
             Divider().vertical(true).height('100%').color(Ink.line)
           }.height('100%').width('100%')
         }
@@ -449,8 +488,13 @@ export struct TaskAssistant {
     Column() {
       Header({ app: this.app, title: '校园助手' })
       if (this.chat) {
-        Dialogue({ chat: this.chat, keyboard: this.space.keyboard, prompts: sourcePrompts(this.route.focus) }).layoutWeight(1)
-          .constraintSize({ maxWidth: 760 })
+        Row() {
+          Dialogue({ chat: this.chat, keyboard: this.space.keyboard, prompts: sourcePrompts(this.route.focus) })
+            .layoutWeight(1).constraintSize({ maxWidth: 760 })
+          if (this.app.wide && this.chat.canvasModel?.expanded) {
+            CanvasPanel({ chat: this.chat, model: this.chat.canvasModel }).layoutWeight(1)
+          }
+        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center)
       }
     }.width('100%').height('100%')
   }

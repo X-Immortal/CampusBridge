@@ -1,3 +1,4 @@
+import { ChoiceGroup } from './ChoiceGroup'
 import { Control, FieldValue } from '../agent/cards'
 import { clock, localTime, pickerTime } from '../business/format'
 import { Ink, toast } from './Common'
@@ -32,7 +33,28 @@ export struct AssistantField {
 
   build() {
     Column() {
-      if (this.field.type === 'CheckBox') {
+      if (this.field.type === 'TextField') {
+        Column({ space: 4 }) {
+          Text(this.field.label).fontSize(14).fontColor(Ink.secondary)
+          if (this.field.variant === 'longText') {
+            TextArea({ text: this.field.value }).maxLines(6).onChange((value: string) => this.update(value))
+          } else {
+            TextInput({ text: this.field.value })
+              .type(this.field.variant === 'number' ? InputType.NUMBER_DECIMAL :
+                this.field.variant === 'obscured' ? InputType.Password : InputType.Normal)
+              .onChange((value: string) => this.update(value))
+          }
+        }.alignItems(HorizontalAlign.Start).width('100%').padding({ top: 6, bottom: 6 })
+      } else if (this.field.type === 'ChoicePicker') {
+        ChoiceGroup({ title: this.field.label, options: this.field.choices.map(item => item.label),
+          checked: this.field.choices.filter(item => this.field.selected.includes(item.value)).map(item => item.label),
+          choose: (i: number) => {
+            const option = this.field.choices[i].value
+            const selected = this.field.selected
+            this.update(selected.includes(option) ? selected.filter(v => v !== option) :
+              this.field.variant === 'multipleSelection' ? selected.concat(option) : [option])
+          } })
+      } else if (this.field.type === 'CheckBox') {
         Row({ space: 10 }) {
           Checkbox().select(this.field.checked).selectedColor(Ink.brand).width(21).height(21)
             .onChange((value: boolean) => {

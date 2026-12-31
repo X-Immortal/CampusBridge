@@ -1,3 +1,4 @@
+import { LocalCanvases } from './CanvasDrafts'
 import { Network } from './Network'
 import { apiOrigin } from '../business/Platform'
 import { common } from '@kit.AbilityKit'
@@ -21,6 +22,7 @@ export class AssistantSpace {
   private readonly network: Network = new Network(apiOrigin)
   private app?: Campus
   private context?: common.UIAbilityContext
+  private owner: number = 0
   private generation: number = 0
   private running: Set<ChatModel> = new Set()
   private scoped: Set<ChatModel> = new Set()
@@ -32,6 +34,8 @@ export class AssistantSpace {
   }
 
   clear(): void {
+    if (this.owner && this.context && !this.app?.userId) LocalCanvases.clear(this.context.filesDir, this.owner)
+    this.owner = 0
     this.generation++
     this.starting = false
     this.keyboard = false
@@ -75,6 +79,7 @@ export class AssistantSpace {
   create(source?: ThreadSource, id: string = ''): ChatModel {
     const chat = new ChatModel(this.network)
     if (this.context && this.app?.userId) {
+      this.owner = this.app.userId
       chat.open(this.context, this.app, source, id)
       if (source) this.scoped.add(chat)
       else {
@@ -123,6 +128,7 @@ export class AssistantSpace {
   }
 
   deleted(id: string): void {
+    if (this.context && this.owner) LocalCanvases.clear(this.context.filesDir, this.owner, id)
     this.unread.delete(id)
     this.drafts.delete(id)
     if (this.current?.threadId === id) {

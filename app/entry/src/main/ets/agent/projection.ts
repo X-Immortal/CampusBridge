@@ -165,40 +165,47 @@ export class Timeline {
   }
 
   private apply(id: string, raw: unknown) {
-    if (!identifier.test(id) || !Array.isArray(raw) || !raw.length) return this.view.error('无效的 A2UI 快照')
-    const chunks: string[] = []
-    const created = !this.surfaces.has(id)
-    let exists = !created
-    for (const op of raw) {
-      const data = op?.createSurface ?? op?.updateComponents ?? op?.updateDataModel ?? op?.deleteSurface
-      if (op?.version !== 'v0.9.1' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
-        return this.view.error('A2UI 版本或 Surface 标识不匹配')
-      }
-      if (op.createSurface) {
-        if (data.catalogId !== catalogId) return this.view.error('未知的 A2UI 目录')
-        if (exists) continue
-        exists = true
-      } else if (op.deleteSurface) {
-        if (raw.length !== 1) return this.view.error('删除 Surface 必须单独下发')
+    try {
+      const created = !this.surfaces.has(id)
+      const chunks = surfaceChunks(id, raw, created)
+      if (chunks.length === 1 && JSON.parse(chunks[0]).deleteSurface) {
         this.surfaces.delete(id)
-        this.view.remove(id, JSON.stringify(op))
-        return
-      } else if (!exists) return this.view.error('尚未创建 Surface')
-      if (op.updateComponents) {
-        if (!Array.isArray(data.components)) return this.view.error('卡片内容不完整')
-        const components = data.components.map(catalogItem)
-        if (components.includes(undefined)) return this.view.error('暂不支持这张卡片')
-        chunks.push(JSON.stringify({ version: 'v0.9', updateComponents: { ...data, components } }))
-        continue
+        this.view.remove(id, chunks[0])
+      } else if (chunks.length) {
+        this.view.surface(id, chunks, created)
+        this.surfaces.add(id)
       }
-      // AGenUI 的根路径使用 /，服务端完整快照使用空 JSON Pointer。
-      if (op.updateDataModel && data.path === '') {
-        chunks.push(JSON.stringify({ version: 'v0.9', updateDataModel: { ...data, path: '/' } }))
-      } else chunks.push(JSON.stringify({ ...op, version: 'v0.9' }))
-    }
-    if (chunks.length) {
-      this.view.surface(id, chunks, created)
-      this.surfaces.add(id)
+    } catch (error) {
+      this.view.error((error as Error).message)
     }
   }
+}
+
+// 服务端使用 v0.9.1，AGenUI 1.10 以 v0.9 和 / 表示对应的操作和根路径。
+export function surfaceChunks(id: string, raw: unknown, created = true): string[] {
+  if (!identifier.test(id) || !Array.isArray(raw) || !raw.length) throw new Error('无效的 A2UI 快照')
+  const chunks: string[] = []
+  let exists = !created
+  for (const op of raw) {
+    const data = op?.createSurface ?? op?.updateComponents ?? op?.updateDataModel ?? op?.deleteSurface
+    if (op?.version !== 'v0.9.1' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
+      throw new Error('A2UI 版本或 Surface 标识不匹配')
+    }
+    if (op.createSurface) {
+      if (data.catalogId !== catalogId) throw new Error('未知的 A2UI 目录')
+      if (exists) continue
+      exists = true
+    } else if (op.deleteSurface) {
+      if (raw.length !== 1) throw new Error('删除 Surface 必须单独下发')
+    } else if (!exists) throw new Error('尚未创建 Surface')
+    if (op.updateComponents) {
+      if (!Array.isArray(data.components)) throw new Error('卡片内容不完整')
+      const components = data.components.map(catalogItem)
+      if (components.includes(undefined)) throw new Error('暂不支持这张卡片')
+      chunks.push(JSON.stringify({ version: 'v0.9', updateComponents: { ...data, components } }))
+    } else if (op.updateDataModel && !data.path) {
+      chunks.push(JSON.stringify({ version: 'v0.9', updateDataModel: { ...data, path: '/' } }))
+    } else chunks.push(JSON.stringify({ ...op, version: 'v0.9' }))
+  }
+  return chunks
 }

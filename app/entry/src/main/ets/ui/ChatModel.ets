@@ -1,3 +1,5 @@
+import { CanvasModel } from '../agent/CanvasModel'
+import { CanvasEvent } from '../agent/projection'
 import { Answer, compose, Content, MessageInput, Picture, QuestionCard, Reference, Submission } from '../agent/messages'
 import { changesBusiness, ResultView, toolResult } from '../agent/results'
 import { readUploads } from './Attachments'
@@ -72,6 +74,8 @@ export class ChatModel implements Projection {
   @Trace needsSync: boolean = false
   @Trace source?: ThreadSource
   @Trace streaming: string = ''
+  @Trace canvasModel?: CanvasModel
+  private directory: string = ''
   @Trace reviews: ReviewSession[] = []
   @Trace references: Attachment[] = []
   @Trace images: string[] = []
@@ -127,6 +131,7 @@ export class ChatModel implements Projection {
   private closed: boolean = false
 
   open(context: common.UIAbilityContext, app?: Campus, source?: ThreadSource, id: string = ''): void {
+    this.directory = context.filesDir
     this.app = app
     this.user = app?.userId ?? 0
     this.source = source
@@ -134,7 +139,7 @@ export class ChatModel implements Projection {
     this.threadId = id
     const manager = new SurfaceManager(context)
     this.manager = manager
-    attachCards(manager.getInstanceId(), app, (event: string) => this.action(event),
+    attachCards(manager.getInstanceId(), app,
       (id: string, path: string, value: FieldValue) => {
         if (this.valid() && this.byId.has(id)) this.render([fieldUpdate(id, path, value)])
       })
@@ -154,7 +159,7 @@ export class ChatModel implements Projection {
     manager.addListener(listener)
     if (app) {
       if (id) {
-        this.conversation = new Conversation(id, this.network, app.api, this)
+        this.connect(app)
         this.refresh()
       }
     } else {
@@ -162,6 +167,15 @@ export class ChatModel implements Projection {
         (value: string) => util.TextEncoder.create().encodeInto(value).buffer as ArrayBuffer, this)
       this.send('附近有什么互助任务？')
     }
+  }
+
+  private connect(app: Campus): void {
+    this.conversation = new Conversation(this.threadId, this.network, app.api, this)
+    this.canvasModel = new CanvasModel(app.api.assistant, this.directory, this.user, this.threadId)
+  }
+
+  canvas(event: CanvasEvent): void {
+    this.canvasModel?.receive(event).catch(() => this.error('编辑区更新中断，请重新查询'))
   }
 
   private valid(): boolean {
@@ -302,6 +316,7 @@ export class ChatModel implements Projection {
 
   private restore(detail: ThreadDetail): void {
     this.snapshot = detail
+    this.canvasModel?.restore(detail.canvases, detail.executionState === 'idle')
     const restored: Line[] = []
     this.restoring = restored
     try {
@@ -399,7 +414,10 @@ export class ChatModel implements Projection {
 
   private dispatch(input: Submission, accepted?: () => void): void {
     if (this.running) this.steer(input, accepted)
-    else this.perform((chat: Conversation) => chat.submit(input), accepted)
+    else this.perform(async (chat: Conversation) => {
+      const context = await this.canvasModel?.context(true)
+      if (this.valid()) await chat.submit(input, context)
+    }, accepted)
   }
 
   private async steer(input: Submission, accepted?: () => void): Promise<void> {
@@ -409,7 +427,9 @@ export class ChatModel implements Projection {
     }
     this.sending = true
     try {
-      const body = compose(input, () => this.network.id())
+      const context = await this.canvasModel?.context(false)
+      if (!this.valid() || !this.canControl || this.stopping) return
+      const body = compose(input, () => this.network.id(), context)
       const result = await this.app.api.assistant.steer(this.threadId, this.network.windowId, body)
       if (!this.valid()) return
       accepted?.()
@@ -439,7 +459,7 @@ export class ChatModel implements Projection {
     }
   }
 
-  private action(event: string): void {
+  action(event: string): void {
     try {
       const action = readAction(event)
       const app = this.app
@@ -478,6 +498,7 @@ export class ChatModel implements Projection {
 
   close(): void {
     this.closed = true
+    this.canvasModel?.close()
     clearTimeout(this.poll)
     this.reviews.forEach((review: ReviewSession) => review.pause())
     this.finished = undefined
@@ -507,11 +528,12 @@ export class ChatModel implements Projection {
         const created = await this.app.api.assistant.create(this.references.length ? this.source : undefined)
         if (!this.valid()) return
         this.threadId = created.threadId
-        this.conversation = new Conversation(this.threadId, this.network, this.app.api, this)
+        this.connect(this.app)
       }
       if (this.conversation) await run(this.conversation)
     } catch (error) {
       if (error instanceof ServiceError && error.code === 'RUN_CANCELLED') this.stopped = true
+      else if (this.canvasModel?.editors.some(item => item.dirty)) this.notice = '编辑区尚未保存，请先核对修改'
       else this.notice = assistantIssue(error as Error)
     } finally {
       this.live = false

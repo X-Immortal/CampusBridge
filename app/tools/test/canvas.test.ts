@@ -1,0 +1,133 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import { Editor, canvasContext, patch, type LocalEdit } from '../../entry/src/main/ets/agent/canvas'
+import { catalogId, surfaceChunks } from '../../entry/src/main/ets/agent/projection'
+import type { Canvas, CanvasChange } from '../../entry/src/main/ets/agent/assistantApi'
+import { compose } from '../../entry/src/main/ets/agent/messages'
+
+const surfaceId = 'draft'
+const initial = { fields: { location: '东门', rewardAmount: 10 } }
+const version = 'v0.9.1'
+function snapshot(revision: number, value: object = initial, open = true): Canvas {
+  return { surfaceId, revision, open, operations: [
+    { version, createSurface: { surfaceId, catalogId, sendDataModel: true } },
+    { version, updateComponents: { surfaceId, components: [
+      { id: 'root', component: 'TextField', value: { path: '/fields/location' }, label: '地点' }
+    ] } },
+    { version, updateDataModel: { surfaceId, path: '', value } }
+  ] }
+}
+
+function fixture(save?: (change: CanvasChange) => Promise<Canvas>) {
+  const changes: CanvasChange[] = []
+  let persisted: LocalEdit | undefined
+  let fetched = 0
+  const create = () => new Editor(snapshot(1), {
+    async saveCanvas(thread, id, change) {
+      assert.equal(thread, 't')
+      assert.equal(id, surfaceId)
+      changes.push(change)
+      return save ? save(change) : snapshot(change.revision + 1, change.data, change.open)
+    },
+    async canvas() { fetched++; return snapshot(4, { fields: { location: '西门', rewardAmount: 20 } }) }
+  }, 't', {
+    read: () => persisted,
+    write: (_, value) => { persisted = value }
+  }, () => {})
+  return { create, changes, fetched: () => fetched }
+}
+
+test('编辑后重开恢复本机输入，发送前提交完整绑定，收起不关闭，关闭后不附带上下文', async () => {
+  const { create, changes } = fixture()
+  const first = create()
+  first.edit('/fields/location', '北门')
+  first.dispose()
+  const editor = create()
+  const expected = { fields: { location: '北门', rewardAmount: 10 } }
+  assert.deepEqual(editor.data, expected)
+  assert.equal(JSON.parse(surfaceChunks(editor.id, editor.operations())[1]).updateComponents.components[0].component, 'CampusField')
+  await editor.flush()
+  assert.deepEqual(changes, [{ revision: 1, data: expected, open: undefined }])
+  assert.equal(editor.dirty, false)
+  const context = canvasContext([editor])
+  assert.deepEqual(compose({ continue: true }, () => 'm', context).forwardedProps, {
+    continue: true, canvasRevisions: { draft: 2 }, a2uiClientDataModel: { version, surfaces: { draft: expected } }
+  })
+  await editor.flush(false)
+  assert.deepEqual(canvasContext([editor]), {})
+  await editor.flush(true)
+  assert.equal(canvasContext([editor]).canvasRevisions?.draft, 4)
+})
+
+test('保存期间发生新编辑时按最新版本串行保存，早期响应不能清空后来的输入', async () => {
+  const { create, changes } = fixture()
+  const editor = create()
+  editor.edit('/fields/location', '南门')
+  const first = editor.flush()
+  editor.edit('/fields/location', '北门')
+  await Promise.all([first, editor.flush()])
+  assert.deepEqual(changes.map(c => c.revision), [1, 2])
+  assert.equal(editor.revision, 3)
+  assert.deepEqual(editor.data, { fields: { location: '北门', rewardAmount: 10 } })
+  assert.equal(editor.dirty, false)
+})
+
+test('修订冲突保留本机更改，用户决定保留时只覆盖自己改过的字段', async () => {
+  const { create, fetched } = fixture(async change => {
+    if (change.revision === 1) throw { status: 409, code: 'BUSINESS_CONFLICT' }
+    return snapshot(5, change.data)
+  })
+  const editor = create()
+  editor.edit('/fields/location', '北门')
+  await assert.rejects(editor.flush())
+  assert.equal(fetched(), 1)
+  assert.equal(editor.conflict, true)
+  await assert.rejects(editor.flush(), /核对/)
+  assert.deepEqual(editor.data, { fields: { location: '北门', rewardAmount: 20 } })
+  editor.resolve(true)
+  await editor.flush()
+  assert.equal(editor.dirty, false)
+  assert.equal(editor.revision, 5)
+})
+
+test('只应用基准修订匹配的更新，断档查询最新快照，旧事件不回退', async () => {
+  const { create, fetched } = fixture()
+  const editor = create()
+  const event = { surfaceId, revision: 2, baseRevision: 1, open: true,
+    a2ui_operations: [{ version, updateDataModel: { surfaceId, path: '/fields/rewardAmount', value: 15 } }] }
+  await editor.receive(event)
+  assert.deepEqual(editor.data, { fields: { location: '东门', rewardAmount: 15 } })
+  await editor.receive({ ...event, baseRevision: 3, revision: 4 })
+  await editor.receive(event)
+  assert.equal(fetched(), 1)
+  assert.equal(editor.revision, 4)
+  assert.deepEqual(editor.data, { fields: { location: '西门', rewardAmount: 20 } })
+})
+
+test('JSON Pointer 支持转义键、数组和删除，不能改写继承属性', () => {
+  const data = { 'a/b': { '~': [1, 2] } }
+  assert.deepEqual(patch(data, '/a~1b/~0/0'), { 'a/b': { '~': [2] } })
+  assert.deepEqual(patch(data, '/a~1b/~0/0', false), { 'a/b': { '~': [false, 2] } })
+  patch({}, '/__proto__/unexpected', 1)
+  assert.equal('unexpected' in {}, false)
+  assert.throws(() => patch(data, '/a~1b/~0/22', true))
+})
+
+test('打开编辑器时回传相同字段不产生无效版本，网络失败后可以继续保存', async () => {
+  let online = false
+  const { changes, create } = fixture(async change => {
+    if (!online) throw new Error('断网')
+    return snapshot(2, change.data)
+  })
+  const editor = create()
+  editor.edit('/fields/rewardAmount', 10)
+  await editor.flush()
+  assert.equal(changes.length, 0)
+  editor.edit('/fields/location', '北门')
+  await assert.rejects(editor.flush())
+  assert.equal(editor.dirty, true)
+  online = true
+  await editor.flush()
+  assert.equal(editor.dirty, false)
+  assert.equal(changes.length, 2)
+})
