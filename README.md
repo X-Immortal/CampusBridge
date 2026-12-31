@@ -9,7 +9,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
 - **2.0 Agent 服务（`agent-service/`）** 使用 Python 3.13、FastAPI、LangChain 和 LangGraph。AG-UI 1.0 通过 SSE 传输对话与 A2UI v0.9.1 界面。PostgreSQL 保存会话，Mem0 OSS 与 pgvector 管理长期记忆。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
-- **鸿蒙客户端（`app/`）**：使用 ArkTS 和 ArkUI，默认打开“发现”。普通校园用户可直接使用 1.0 业务。模拟器联调范围见[验证记录](docs/reviews/harmonyos-2026-12-26.md)，助手接口兼容情况见[客户端说明](app/README.md)。
+- **鸿蒙客户端（`app/`）**：使用 ArkTS 和 ArkUI，默认打开“发现”。普通校园用户可直接使用 1.0 业务。助手接入情况见[接口适配评审](docs/reviews/harmonyos-agent-2027-01-01.md)。
 
 ## 仓库结构
 
@@ -81,7 +81,7 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 
 ### 鸿蒙客户端
 
-用 DevEco Studio 打开 [app/](app/README.md)，按说明生成业务 SDK、安装依赖并连接模拟器。单独启动 1.0 服务即可使用发现、任务、消息和个人中心。
+用 DevEco Studio 打开 [app/](app/)，按[鸿蒙客户端开发与运行](docs/agent/harmonyos-development.md)生成业务 SDK、安装依赖并连接模拟器。单独启动 1.0 服务即可使用发现、任务、消息和个人中心。
 
 ## 验证入口
 

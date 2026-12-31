@@ -1,12 +1,12 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.15 · **更新日期：** 2026-12-31
+**版本：** 1.16 · **更新日期：** 2027-01-01
 
 [2.0 需求规格](srs.md)定义用户能力与验收条件，[总体架构](architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
 
 ## 1. 客户端职责
 
-鸿蒙应用面向游客与普通校园用户，管理后台由 Web 端承载。业务页面与助手共享登录身份、页面导航、视觉资源和原生业务组件。
+鸿蒙应用面向游客与普通校园用户，管理后台由 Web 端承载。业务页面与助手共享登录身份、页面导航、视觉资源和业务数据访问层。
 
 - **业务页面**沿用 [Web 产品设计](../core/web-product-design.md) 的字段、状态和操作条件，直接调用 1.0 服务完成任务、社区、私信、通知和个人中心操作。
 - **助手页面**接收图文消息和结构化输入，显示流式回复、内嵌界面、独立编辑区与提问卡片。模型推理及工具授权由 Agent Service 负责，1.0 按当前账号和业务记录裁决请求。
@@ -51,7 +51,7 @@
 | 流式 Markdown 渲染 | FluidMarkdown（`fluid-markdown`） | 推荐方案 | 增量呈现助手文字 |
 | 生成式 UI 协议 | A2UI | 已确定 | 采用 v0.9.1 的 Surface、双向绑定、数据回传与局部更新语义 |
 | 生成式 UI 渲染器 | AGenUI（`@agenui/agenui`） | 已确定 | 将声明式界面渲染为 ArkUI 原生组件 |
-| 通用与领域业务组件 | ArkUI 可复用组件 + AGenUI 自定义组件注册 | 已确定 | 固定页面与生成式 UI 共享同一套业务组件 |
+| A2UI 组件目录 | [共享组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json) | 已确定 | 模型组合目录中的基础控件，客户端负责原生渲染、数据绑定和动作回传 |
 | 视觉与自适应布局 | 统一 Design Tokens / 主题 + ArkUI 原生布局与断点机制 | 已确定 | 业务页面和助手共用配色、字号及布局规则 |
 
 ### 2.4 数据存储与安全
@@ -122,7 +122,7 @@ Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typ
 
 ### 5.1 扩展官方 `AbstractAgent`
 
-`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。官方 SDK 处理[流式事件](api-guide.md#3-读取事件)。`RUN_FINISHED` 省略 `outcome` 或返回 `success` 时正常结束。中断时从 `outcome.interrupts` 读取同步提问和待确认调用。
+`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。官方 SDK 处理[流式事件](api-guide.md#3-读取事件)。`RUN_FINISHED` 省略 `outcome` 或 `outcome.type` 为 `success` 时正常结束。中断时从 `outcome.interrupts` 读取同步提问和待确认调用。
 
 ### 5.2 技术链路
 
@@ -166,7 +166,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 `HarmonyAgent` 接收 AG-UI 事件。客户端读取 `ACTIVITY_SNAPSHOT` 外层应用载荷的 `presentation` 字段，在 `inline` 和 `canvas` 中选择容器，交由 AGenUI 解析其中的 `a2ui_operations`。后续按 `surfaceId` 更新对应实例。组件结构使用 `updateComponents`，字段值使用 `updateDataModel`。
 
-布局、文字、选择器和输入框优先使用 SDK 基础组件。任务卡片、合作记录、申请人对比等复用业务页的 ArkUI 组件，按需注册到双方约定的目录。模型可按用户需要自由组合目录中的组件。提问和工具确认由应用根据对应事件绘制，授权只接受来自原生确认面板的决定。
+内嵌界面和 Canvas 共用同一份目录。模型用布局、文字、图片、输入和操作控件组合任务摘要、申请人对比或草稿表单。客户端按目录中的属性和绑定路径渲染，沿用业务页的主题与排版规则。提问和工具确认由应用根据对应事件绘制，授权只接受来自原生确认面板的决定。
 
 ### 6.3 输入与答复
 
@@ -185,9 +185,11 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 独立编辑区开启 `sendDataModel`。会话空闲时，用户编辑后防抖保存，发送消息或点击继续前等待保存完成。普通消息、组件动作、Steer 和 Continue 按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)携带已打开的 Canvas 数据和修订号。同步答复和审批通过 `resume` 关联原调用，沿用本轮上下文。
 
-所有窗口按 `executionState` 切换编辑权限。`running` 和 `waiting` 时，编辑区只读，按修订号应用服务端更新。收到带中断的 `RUN_FINISHED` 后保持只读，回到 `idle` 时恢复编辑。版本冲突时保留本地输入并读取最新快照。
+所有窗口按 `executionState` 切换编辑权限。`running` 和 `waiting` 时，编辑区只读，收到局部更新时，只有本地修订号与 `baseRevision` 一致才应用增量并记录 `revision`。断线或版本不匹配时按[实时更新约定](api-guide.md#54-交替编辑与实时更新)读取最新快照。收到带中断的 `RUN_FINISHED` 后保持只读，回到 `idle` 时恢复编辑。版本冲突时保留本地输入并读取最新快照。
 
 应用在前台切换栏目或打开详情时可保持订阅。关闭页面或网络断开后，服务端继续执行。返回时通过 `GET /threads/{threadId}` 读取 `executionState` 和 `isInitiator`，分页读取 `timeline`，从 `canvases` 恢复各编辑区。若仍在执行且没有事件流，停留在会话期间定期刷新详情，直到进入等待或空闲。进入等待后按 `pendingInterrupts` 恢复所有待答项。
+
+Canvas 的 `revision` 和 1.0 草稿的 `draftVersion` 分别管理。业务页保存草稿后，客户端保留原 Canvas。用户可在业务页查看最新草稿，或委托助手读取并比较两个版本。
 
 尚未保存的编辑按账号、会话和 `surfaceId` 暂存在本机，保存成功或明确放弃后清除。切换账号或退出登录时清理原账号的私有缓存。
 
@@ -196,6 +198,12 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 验收和退回针对具体任务与本轮 `proofId`。助手可依照委托读取本轮凭证照片，结合文字说明核对交付情况。用户可从对话打开原生履约详情。返回会话时从 `pendingInterrupts` 恢复待确认调用，按 `interruptId` 提交决定。业务服务依据提交的凭证编号和当前任务状态处理调用。
 
 用户发送的图片作为 AG-UI 用户消息内容块提交给 Agent Service，历史页从原消息恢复图片。助手读取业务图片时，客户端从 `TOOL_CALL_RESULT` 和历史 `tool_result` 读取[简短回执与图片引用](api-guide.md#24-业务图片读取回执)。用户点开引用时，客户端与传统页面共用 1.0 业务 SDK，按当前权限读取原图。
+
+### 6.6 工具进度与结果恢复
+
+客户端按 `toolCallId` 关联调用、审批决定与回执。`TOOL_CALL_END` 表示参数生成完毕。实时结果读取 `TOOL_CALL_RESULT`，重开会话后从时间线的 `decision` 和 `tool_result` 分别恢复用户决定和办理结果。[文件工具回执](api-guide.md#25-文件工具回执)直接展示简短文本，业务图片按上节处理。
+
+服务重启后，客户端刷新会话详情，按 `pendingInterrupts` 恢复仍待处理的事项。已经同意的调用保留决定。写入回执为 `outcome: "unknown"` 时，提示用户操作可能已生效，提供查看相关业务记录的入口。客户端不自动重发写入。
 
 ## 7. 状态边界、本地存储与统一认证
 
@@ -266,9 +274,10 @@ flowchart LR
 | AG-UI 事件 | 检查中文跨片解码、图文消息、图片工具回执、追加输入、停止与继续。验证冷启动后同步问题和审批能恢复，异步问题可乱序回答 |
 | 业务对象引用 | 从业务页带入一项，再在选择器内跨类别多选、移除一项。核对普通消息和 Steer 请求中的顺序、归属编号及版本，冷启动后按原消息回看 |
 | AGenUI 双向绑定 | 检查目标 SDK 的 `sendDataModel`、局部更新和数据读取。用户改地点后分别通过文字和组件操作要求增加报酬，核对两条路径的请求元数据、模型所见内容和最终字段值 |
+| 工具结果恢复 | 核对文件检索的文本回执、审批决定与业务结果的关联。模拟同意后服务重启，核对结果不明的提示和其余待答项 |
 | 跨窗口操作 | 验证断线后任务继续执行、其他窗口只读、跨窗口答复后控制权转移和停止后继续 |
 | 交互恢复 | 核对历史内嵌快照、临时编辑、Canvas 在执行和等待期间只读、回到空闲后恢复编辑及修订号冲突处理、1.0 草稿版本冲突。检查旋转、收起、重新打开及退出登录后的数据边界 |
-| 渲染与设备 | 验证原生业务组件注册、FluidMarkdown 混排、长列表滚动与局部刷新，在签名真机上通过 HTTPS 网关验证实际模型流与工具调用 |
+| 渲染与设备 | 验证共享目录中各控件的渲染和动作回传、FluidMarkdown 混排、长列表滚动与局部刷新，在签名真机上通过 HTTPS 网关验证实际模型流与工具调用 |
 
 ### 9.2 页面与服务的衔接
 

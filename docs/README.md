@@ -24,6 +24,7 @@
 | [上下文工程设计](agent/design/context-engineering.md) | 多模态消息与增量持久化、提示缓存、滚动摘要、Mem0 批量提取与记忆工具 |
 | [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |
 | [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | ArkUI 与 MVVM、业务 SDK、AG-UI 传输、AGenUI 数据同步与恢复 |
+| [鸿蒙客户端开发与运行](agent/harmonyos-development.md) | SDK 生成、依赖安装、模拟器联调、网关配置与发布构建 |
 | [2.0 待决与后续演进事项](agent/open-questions.md) | 课程要求、端侧兼容性、图文消息与增量检查点验证及后续扩展条件 |
 
 ## 其他资料
