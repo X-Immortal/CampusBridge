@@ -130,6 +130,9 @@ jobs:
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
           AGENT_POSTGRES_PASSWORD: ${{ secrets.AGENT_POSTGRES_PASSWORD }}
+          AGENT_POSTGRES_HOST: ${{ vars.AGENT_POSTGRES_HOST }}
+          AGENT_POSTGRES_PORT: ${{ vars.AGENT_POSTGRES_PORT }}
+          AGENT_POSTGRES_NETWORK: ${{ vars.AGENT_POSTGRES_NETWORK }}
           MAIN_AGENT: ${{ secrets.MAIN_AGENT }}
           MEMORY_EXTRACTION: ${{ secrets.MEMORY_EXTRACTION }}
           EMBEDDING: ${{ secrets.EMBEDDING }}
@@ -157,11 +160,12 @@ jobs:
           : "${AGENT_POSTGRES_PASSWORD:?AGENT_POSTGRES_PASSWORD is required}"
           remote="$SERVER_USER@$SERVER_HOST"
           printf -v remote_dir '%q' "$PROJECT_DIR"
-          tar --exclude='.env' --exclude='.deployed-images.env' -cf - deploy/prod deploy/mysql deploy/demo-files \
+          tar --exclude='.env' --exclude='.deployed-images.env' -cf - deploy/prod deploy/mysql deploy/postgres/reset_demo.sql deploy/demo-files \
             | ssh -o BatchMode=yes "$remote" "tar -xf - -C $remote_dir"
           {
             for key in PROJECT_DIR CORE_SERVICE_IMAGE FRONTEND_IMAGE AGENT_SERVICE_IMAGE GHCR_USER GHCR_TOKEN RESET_DEMO_DB \
-                       AGENT_POSTGRES_PASSWORD MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
+                       AGENT_POSTGRES_PASSWORD AGENT_POSTGRES_NETWORK AGENT_POSTGRES_HOST AGENT_POSTGRES_PORT \
+                       MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
                        MEMORY_EXTRACTION_TURNS MEMORY_IDLE_SECONDS EMBEDDING_DIMS \
                        LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL \
                        MYSQL_PASSWORD JWT_SECRET CAMPUSBRIDGE_IDENTITY_SECRET MYSQL_URL MYSQL_USERNAME \

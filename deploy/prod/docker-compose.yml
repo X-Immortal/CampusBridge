@@ -52,22 +52,6 @@ services:
       - database
     logging: *logging
 
-  agent-postgres:
-    image: pgvector/pgvector:pg16
-    restart: unless-stopped
-    environment:
-      POSTGRES_USER: campusbridge
-      POSTGRES_DB: campusbridge_agent
-      POSTGRES_PASSWORD: ${AGENT_POSTGRES_PASSWORD:?请在 .env 中填写 AGENT_POSTGRES_PASSWORD}
-    volumes:
-      - agent-pg-data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "campusbridge", "-d", "campusbridge_agent"]
-      interval: 5s
-      timeout: 3s
-      retries: 20
-    logging: *logging
-
   agent-service:
     image: ${AGENT_SERVICE_IMAGE:-campusbridge-agent-service:demo}
     build: ../../agent-service
@@ -75,7 +59,7 @@ services:
     ports:
       - "127.0.0.1:18102:8000"
     environment:
-      AGENT_DATABASE_URL: postgresql://campusbridge:${AGENT_POSTGRES_PASSWORD}@agent-postgres:5432/campusbridge_agent
+      AGENT_DATABASE_URL: postgresql://campusbridge_agent:${AGENT_POSTGRES_PASSWORD:?请填写 AGENT_POSTGRES_PASSWORD}@${AGENT_POSTGRES_HOST:-agent-postgres}:${AGENT_POSTGRES_PORT:-5432}/campusbridge_agent
       BUSINESS_API_BASE_URL: http://core-service:8080
       JWT_SECRET: ${JWT_SECRET:?请在 .env 中填写至少 32 字节的 JWT_SECRET}
       BUSINESS_HEALTH_CHECK: ${BUSINESS_HEALTH_CHECK:-false}
@@ -98,9 +82,9 @@ services:
       timeout: 5s
       retries: 20
       start_period: 15s
-    depends_on:
-      agent-postgres:
-        condition: service_healthy
+    networks:
+      - default
+      - agent-database
     logging: *logging
 
   frontend:
@@ -117,11 +101,13 @@ services:
     logging: *logging
 
 volumes:
-  agent-pg-data:
   redis-data:
   uploads:
 
 networks:
   database:
     name: ${MYSQL_DOCKER_NETWORK:-campusbridge-database}
+    external: true
+  agent-database:
+    name: ${AGENT_POSTGRES_NETWORK:-campusbridge-agent-database}
     external: true

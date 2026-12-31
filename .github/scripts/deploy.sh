@@ -12,6 +12,10 @@ if [[ ! "$AGENT_POSTGRES_PASSWORD" =~ ^[a-zA-Z0-9._~-]+$ ]]; then
   printf 'AGENT_POSTGRES_PASSWORD 必须使用 URL 安全字符，请用 openssl rand -hex 32 生成。\n' >&2
   exit 1
 fi
+pg_password="$AGENT_POSTGRES_PASSWORD"
+pg_network="${AGENT_POSTGRES_NETWORK:-campusbridge-agent-database}"
+pg_host="${AGENT_POSTGRES_HOST:-agent-postgres}"
+pg_port="${AGENT_POSTGRES_PORT:-5432}"
 reset_demo_db="${RESET_DEMO_DB:-false}"
 if [[ "$reset_demo_db" != true && "$reset_demo_db" != false ]]; then
   printf 'RESET_DEMO_DB 必须为 true 或 false。\n' >&2
@@ -70,7 +74,8 @@ write_env_value() {
   write_env_value CAMPUSBRIDGE_IDENTITY_SECRET "$CAMPUSBRIDGE_IDENTITY_SECRET"
   write_env_value CAMPUSBRIDGE_MAIL_API_BASE "${CAMPUSBRIDGE_MAIL_API_BASE:-}"
   write_env_value CAMPUSBRIDGE_MAIL_API_KEY "${CAMPUSBRIDGE_MAIL_API_KEY:-}"
-  for key in AGENT_POSTGRES_PASSWORD MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
+  for key in AGENT_POSTGRES_PASSWORD AGENT_POSTGRES_NETWORK AGENT_POSTGRES_HOST AGENT_POSTGRES_PORT \
+             MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
              MEMORY_EXTRACTION_TURNS MEMORY_IDLE_SECONDS EMBEDDING_DIMS \
              LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL; do
     write_env_value "$key" "${!key:-}"
@@ -107,6 +112,14 @@ mysql_client() {
   MYSQL_PWD="$mysql_password" docker run --rm -i --network "$mysql_network" -e MYSQL_PWD \
     mysql:9.7.4 "$client" --protocol=TCP --host="$mysql_host" --port="$mysql_port" \
     --user="$mysql_user" --default-character-set=utf8mb4 "$@"
+}
+
+postgres_client() {
+  local client="$1"
+  shift
+  PGPASSWORD="$pg_password" docker run --rm -i --network "$pg_network" -e PGPASSWORD \
+    pgvector/pgvector:pg16 "$client" --host="$pg_host" --port="$pg_port" \
+    --username=campusbridge_agent --dbname=campusbridge_agent "$@"
 }
 
 wait_for_backend() {
@@ -151,12 +164,13 @@ if (( ${#services[@]} > 0 )); then
 fi
 unset registry_token
 
-compose up -d --no-build --pull missing --wait agent-postgres
-backup_database campusbridge-agent dump compose exec -T agent-postgres pg_dump -U campusbridge -d campusbridge_agent -Fc
+backup_database campusbridge-agent dump postgres_client pg_dump -Fc </dev/null
 
 if [[ "$reset_demo_db" == true ]]; then
   test -r "$project_dir/deploy/mysql/reseed_demo_data.sql"
-  compose stop core-service
+  test -r "$project_dir/deploy/postgres/reset_demo.sql"
+  compose stop agent-service core-service
+  postgres_client psql -X -v ON_ERROR_STOP=1 < "$project_dir/deploy/postgres/reset_demo.sql"
   drop_tables="$(mysql_client mysql --database="$mysql_database" --binary-mode --batch --raw --skip-column-names <<'SQL'
 SELECT CONCAT('DROP TABLE ', CHAR(96), REPLACE(table_name, CHAR(96), REPEAT(CHAR(96), 2)), CHAR(96), ';')
 FROM information_schema.tables

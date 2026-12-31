@@ -163,18 +163,34 @@ jobs:
           if-no-files-found: error
       - name: Start the production agent stack with an empty database
         env:
+          POSTGRES_ADMIN_PASSWORD: ci-example-admin-password
           AGENT_POSTGRES_PASSWORD: ci-example-agent-pg-password
           MYSQL_DOCKER_NETWORK: bridge
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
         run: |
           set -euo pipefail
-          stack=(docker compose -p "agent-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --env-file deploy/prod/.env.example -f deploy/prod/docker-compose.yml)
-          trap '"${stack[@]}" down --volumes --rmi local' EXIT
+          project="agent-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          export AGENT_POSTGRES_NETWORK="$project-database"
+          database=(docker compose -p "$project-db" --env-file deploy/database/.env.example -f deploy/database/postgres.yml)
+          stack=(docker compose -p "$project" --env-file deploy/prod/.env.example -f deploy/prod/docker-compose.yml)
+          trap '"${stack[@]}" down --volumes --rmi local; "${database[@]}" down --volumes' EXIT
+          "${database[@]}" up -d --wait --wait-timeout 120 agent-postgres
           "${stack[@]}" up --build -d --wait --wait-timeout 120 agent-service || {
             "${stack[@]}" logs agent-service
             exit 1
           }
+          export PGPASSWORD="$AGENT_POSTGRES_PASSWORD"
+          client=(docker run --rm -i --network "$AGENT_POSTGRES_NETWORK" -e PGPASSWORD pgvector/pgvector:pg16)
+          connection=(-h agent-postgres -U campusbridge_agent -d campusbridge_agent)
+          "${client[@]}" pg_dump "${connection[@]}" -Fc > /dev/null
+          sql=("${client[@]}" psql "${connection[@]}" -X -v ON_ERROR_STOP=1 -At)
+          test "$("${sql[@]}" -c "SELECT to_regclass('public.agent_threads') IS NOT NULL")" = t
+          test "$("${sql[@]}" -c "SELECT rolsuper FROM pg_roles WHERE rolname = current_user")" = f
+          "${stack[@]}" stop agent-service
+          "${sql[@]}" < deploy/postgres/reset_demo.sql
+          test "$("${sql[@]}" -c "SELECT to_regclass('public.agent_threads') IS NULL")" = t
+          "${stack[@]}" up -d --wait --wait-timeout 120 agent-service
 
   config:
     name: Validate workflow and deployment configuration
@@ -192,6 +208,7 @@ jobs:
           shellcheck core-service/test-mysql.sh agent-service/test-postgres.sh .github/scripts/deploy.sh
       - name: Validate Compose files
         env:
+          POSTGRES_ADMIN_PASSWORD: ci-example-admin-password
           AGENT_POSTGRES_PASSWORD: ci-example-agent-pg-password
           MYSQL_ROOT_PASSWORD: ci-example-root-password
           MYSQL_PASSWORD: ci-example-app-password
@@ -201,6 +218,7 @@ jobs:
             docker compose --env-file "deploy/$environment/.env.example" \
               -f "deploy/$environment/docker-compose.yml" config --quiet
           done
+          docker compose --env-file deploy/database/.env.example -f deploy/database/postgres.yml config --quiet
           images_env="$RUNNER_TEMP/campusbridge-deployed-images.env"
           printf '%s\n' CORE_SERVICE_IMAGE=campusbridge-core-service:ci FRONTEND_IMAGE=campusbridge-frontend:ci \
             AGENT_SERVICE_IMAGE=campusbridge-agent-service:ci > "$images_env"

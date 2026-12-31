@@ -22,6 +22,8 @@ agent_service:
   - 'core-service/pom.xml'
   - 'core-service/Dockerfile'
   - 'core-service/.dockerignore'
+  - 'deploy/database/**'
+  - 'deploy/postgres/**'
   - 'deploy/prod/docker-compose.yml'
   - 'deploy/prod/.env.example'
   - '.github/workflows/deploy.yml'
@@ -72,6 +74,7 @@ agent_service_image:
 
 deployment:
   - 'deploy/prod/**'
+  - 'deploy/postgres/reset_demo.sql'
   - 'deploy/mysql/reseed_demo_data.sql'
   - 'deploy/demo-files/**'
   - '.github/scripts/deploy.sh'

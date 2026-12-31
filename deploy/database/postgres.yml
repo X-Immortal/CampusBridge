@@ -1,0 +1,37 @@
+name: campusbridge-agent-database
+
+services:
+  agent-postgres:
+    image: pgvector/pgvector:pg16
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: campusbridge_agent
+      POSTGRES_PASSWORD: ${POSTGRES_ADMIN_PASSWORD:?请填写 POSTGRES_ADMIN_PASSWORD}
+      AGENT_POSTGRES_PASSWORD: ${AGENT_POSTGRES_PASSWORD:?请填写 AGENT_POSTGRES_PASSWORD}
+    volumes:
+      - agent-pg-data:/var/lib/postgresql/data
+      - ../postgres/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - >-
+          PGPASSWORD="$${AGENT_POSTGRES_PASSWORD}" psql -h 127.0.0.1 -U campusbridge_agent
+          -d campusbridge_agent -c 'SELECT NULL::vector'
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      start_period: 40s
+    networks:
+      - agent-database
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+volumes:
+  agent-pg-data:
+
+networks:
+  agent-database:
+    name: ${AGENT_POSTGRES_NETWORK:-campusbridge-agent-database}
