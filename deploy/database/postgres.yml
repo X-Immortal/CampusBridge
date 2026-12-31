@@ -35,3 +35,6 @@ volumes:
 networks:
   agent-database:
     name: ${AGENT_POSTGRES_NETWORK:-campusbridge-agent-database}
+    ipam:
+      config:
+        - subnet: ${AGENT_POSTGRES_SUBNET:-10.239.1.0/28}
