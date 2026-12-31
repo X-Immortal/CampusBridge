@@ -5,12 +5,17 @@ import com.campusbridge.task.enums.DisputeRuling;
 import com.campusbridge.task.enums.DisputeStatus;
 import com.campusbridge.task.enums.TaskRole;
 import com.campusbridge.task.enums.TaskStatus;
+import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 
-public record TaskDisputeView(Long id, Long taskId, Long initiatorId,
-        TaskRole initiatorRole, String reason, DisputeStatus status, TaskStatus taskStatus, DisputeRuling ruling,
-        String rulingNote, Long handlerId, LocalDateTime createdAt, LocalDateTime handledAt) {
-    public static TaskDisputeView from(TaskDispute row) {
+@Schema(description = "履约争议。管理列表仅返回摘要，发起人、发起角色和原因均为 null")
+public record TaskDisputeView(Long id, Long taskId, @Nullable Long initiatorId,
+        @Schema(enumAsRef = true) @Nullable TaskRole initiatorRole, @Nullable String reason,
+        DisputeStatus status, @Schema(enumAsRef = true) @Nullable TaskStatus taskStatus,
+        @Schema(enumAsRef = true) @Nullable DisputeRuling ruling, @Nullable String rulingNote,
+        @Nullable Long handlerId, LocalDateTime createdAt, @Nullable LocalDateTime handledAt) {
+    public static @Nullable TaskDisputeView from(@Nullable TaskDispute row) {
         if (row == null) {
             return null;
         }

@@ -4,29 +4,31 @@ import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.community.enums.ReplyStatus;
 import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDateTime;
 import java.util.List;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "帖子回复")
-public record ReplyView(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
-                        String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
-                        String authorName, String authorAvatarUrl, String parentAuthorName,
-                        boolean likedByCurrentUser, long childCount, List<ReplyView> childPreview,
+public record ReplyView(Long id, Long postId, Long authorId, @Nullable Long rootReplyId,
+                        @Nullable Long parentReplyId, String content, ReplyStatus status, Integer likeCount,
+                        LocalDateTime createdAt, @Nullable String authorName, @Nullable String authorAvatarUrl,
+                        @Nullable String parentAuthorName, boolean likedByCurrentUser, long childCount,
+                        List<ReplyView> childPreview,
                         @JsonInclude(JsonInclude.Include.NON_NULL)
                         @Schema(description = "我的回复中直接引用的可见评论摘要", maxLength = 160)
-                        String parentContentPreview) {
-    public ReplyView(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
+                        @Nullable String parentContentPreview) {
+    public ReplyView(Long id, Long postId, Long authorId, @Nullable Long rootReplyId, @Nullable Long parentReplyId,
                      String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
-                     String authorName, String authorAvatarUrl, String parentAuthorName, boolean likedByCurrentUser) {
+                     @Nullable String authorName, @Nullable String authorAvatarUrl,
+                     @Nullable String parentAuthorName, boolean likedByCurrentUser) {
         this(id, postId, authorId, rootReplyId, parentReplyId, content, status, likeCount, createdAt,
                 authorName, authorAvatarUrl, parentAuthorName, likedByCurrentUser, 0, List.of(), null);
     }
 
-    public record Row(Long id, Long postId, Long authorId, Long rootReplyId, Long parentReplyId,
+    public record Row(Long id, Long postId, Long authorId, @Nullable Long rootReplyId, @Nullable Long parentReplyId,
                       String content, ReplyStatus status, Integer likeCount, LocalDateTime createdAt,
-                      String authorName, Long avatarFileId, String parentAuthorName, boolean likedByCurrentUser,
-                      String parentContentPreview) {
+                      @Nullable String authorName, @Nullable Long avatarFileId, @Nullable String parentAuthorName,
+                      boolean likedByCurrentUser, @Nullable String parentContentPreview) {
         public ReplyView toView(ApiPaths apiPaths) {
             return toView(apiPaths, 0, List.of());
         }

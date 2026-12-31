@@ -1,12 +1,13 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.27 · **更新日期：** 2026-12-24
+**版本：** 1.28 · **更新日期：** 2026-12-31
 
 HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误契约、认证调用顺序、文件与动态载荷约定、版本防冲突机制及实时通道协议；业务规则见 [SRS](srs.md)，全部端点路径、请求参数、字段校验与响应模型以代码导出的 [OpenAPI](../openapi.yaml) 为唯一权威来源。
 
 ## 1. 公共响应、序列化与错误契约
 
-- **响应外层结构**：成功 JSON 响应包含 `code`（`SUCCESS`）、`message`、`data` 与 `meta`；错误响应包含 `code`、`message`、`errors` 与 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 一致。无内容响应返回 HTTP `204`；图片读取返回对应媒体字节；通知流使用 `text/event-stream`。
+- **成功 JSON 响应**始终包含 `code`（`SUCCESS`）、`message`、`data` 与 `meta`。没有业务数据时返回 `"data": null`。错误响应始终包含 `code`、`message`、`errors` 与 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 一致。HTTP `204` 无响应体。图片读取返回对应媒体字节，通知流使用 `text/event-stream`。
+- **字段缺失与空值**在 OpenAPI 中分别由 `required` 和字段的取值类型表达。未填写标题的草稿仍返回 `"title": null`。任务详情仅在调用者有权查看履约记录时返回 `history`、`submissions` 等履约字段。
 - **严格类型序列化**：整数字段（星级、积分、金额等）仅接受整数，枚举字段仅接受名称字符串；传入小数或数字枚举返回 HTTP `400`。认证相关接口返回 `Cache-Control: no-store`。
 - **分页与游标**：常规列表返回 `PagedResult`（`items`、`page`、`size`、`total`）；私聊消息使用 `beforeId`（向前翻页）与 `afterId`（向后增量补拉）互斥游标，返回 `items` 与 `hasMore`。
 

@@ -4,6 +4,7 @@ import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ErrorResponse;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.core.converter.ModelConverters;
 import io.swagger.v3.oas.models.Components;
 import io.swagger.v3.oas.models.OpenAPI;
@@ -23,7 +24,9 @@ import java.util.List;
 import java.util.Set;
 import org.springdoc.core.customizers.OpenApiCustomizer;
 import org.springdoc.core.customizers.OperationCustomizer;
+import org.springdoc.core.providers.ObjectMapperProvider;
 import org.springdoc.core.utils.SpringDocUtils;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpStatus;
@@ -63,6 +66,12 @@ public class OpenApiConfig {
                         .description("由 Controller 与 DTO 生成。业务规则见 docs/core/srs.md。"))
                 .servers(List.of(new Server().url(apiPaths.serverUrl())))
                 .components(components);
+    }
+
+    @Bean
+    @ConditionalOnProperty(name = "springdoc.api-docs.enabled", matchIfMissing = true)
+    JsonResponseModelConverter jsonResponseModelConverter(ObjectMapperProvider provider, ObjectMapper json) {
+        return new JsonResponseModelConverter(provider, json);
     }
 
     @Bean

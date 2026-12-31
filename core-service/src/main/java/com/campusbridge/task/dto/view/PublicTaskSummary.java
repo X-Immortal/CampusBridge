@@ -8,6 +8,7 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "公开主页上的任务摘要")
 public record PublicTaskSummary(
@@ -18,11 +19,11 @@ public record PublicTaskSummary(
         MatchingMode matchingMode,
         TaskStatus status,
         RewardType rewardType,
-        @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
-        String rewardDescription,
+        @Schema(description = "线上支付报酬金额（元）") @Nullable Integer rewardAmount,
+        @Nullable String rewardDescription,
         Campus campus,
         String location,
-        String deliveryLocation,
+        @Nullable String deliveryLocation,
         LocalDateTime deadline,
         LocalDateTime deliveryDeadline,
         LocalDateTime createdAt) {

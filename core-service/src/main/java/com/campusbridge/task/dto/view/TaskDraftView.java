@@ -2,32 +2,32 @@ package com.campusbridge.task.dto.view;
 
 import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.entity.TaskDraft;
-import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.MatchingMode;
+import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
-
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 
 public record TaskDraftView(
         Long id,
         Long requesterId,
-        @Schema(requiredMode = Schema.RequiredMode.REQUIRED, minimum = "1") int draftVersion,
-        TaskCategory category,
-        MatchingMode matchingMode,
-        String title,
-        String description,
-        Campus campus,
-        String location,
-        String deliveryLocation,
-        LocalDateTime deadline,
-        LocalDateTime deliveryDeadline,
-        RewardType rewardType,
-        String rewardDescription,
-        @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
-        String completionStandard,
+        @Schema(minimum = "1") int draftVersion,
+        @Schema(enumAsRef = true) @Nullable TaskCategory category,
+        @Schema(enumAsRef = true) @Nullable MatchingMode matchingMode,
+        @Nullable String title,
+        @Nullable String description,
+        @Schema(enumAsRef = true) @Nullable Campus campus,
+        @Nullable String location,
+        @Nullable String deliveryLocation,
+        @Nullable LocalDateTime deadline,
+        @Nullable LocalDateTime deliveryDeadline,
+        @Schema(enumAsRef = true) @Nullable RewardType rewardType,
+        @Nullable String rewardDescription,
+        @Schema(description = "线上支付报酬金额（元）") @Nullable Integer rewardAmount,
+        @Nullable String completionStandard,
         Boolean requiresProof,
-        String routeHint,
+        @Nullable String routeHint,
         LocalDateTime createdAt,
         LocalDateTime updatedAt) {
 
