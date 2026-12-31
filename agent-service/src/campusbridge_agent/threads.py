@@ -1,15 +1,15 @@
-import json
 from collections.abc import Sequence
 from datetime import datetime
 from typing import NamedTuple
 from uuid import uuid4
 
-from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
 from campusbridge_agent.database.schema import ThreadStatus, pending_inputs, threads
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiModel, PageResult
 
@@ -28,17 +28,15 @@ _thread_index = select(*(threads.c[name] for name in ThreadView.model_fields))
 
 def last_user_text(messages: Sequence[BaseMessage]) -> str | None:
     for message in reversed(messages):
-        meta = message.response_metadata
+        meta = MessageMetadata.of(message)
+        text = meta.reply(message)
         if (
-            isinstance(message, HumanMessage)
-            and not meta.get("control")
-            and "userAction" not in meta
+            text is None
+            and isinstance(message, HumanMessage)
+            and not meta.control
+            and meta.user_action is None
         ):
-            text = meta.get("answer", message.text)
-        elif isinstance(message, ToolMessage) and meta.get("userReply"):
-            text = json.loads(message.text)
-        else:
-            continue
+            text = message.text
         if isinstance(text, str):
             return text or "[图片]"
     return None

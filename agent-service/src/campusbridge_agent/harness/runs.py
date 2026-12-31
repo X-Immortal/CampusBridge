@@ -6,7 +6,6 @@ import math
 from collections.abc import Awaitable, Callable
 from contextlib import nullcontext, suppress
 from dataclasses import dataclass
-from datetime import UTC, datetime
 from uuid import UUID
 from weakref import WeakValueDictionary
 
@@ -24,7 +23,13 @@ from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.inputs import SteerInput, StreamInput, prepare_input, user_input
-from campusbridge_agent.harness.state import ExecutionState, graph_config
+from campusbridge_agent.harness.state import (
+    ExecutionState,
+    graph_config,
+    snapshot_messages,
+    steer_offset,
+)
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext, PreparedRun
 from campusbridge_agent.threads import PendingInput, Threads
@@ -75,7 +80,7 @@ class ThreadRuns:
         thread_id = context.thread_id
         assert thread_id
         snapshot = await self.graph.aget_state(graph_config(thread_id))
-        queued = await self.threads.read_after(thread_id, snapshot.values.get("steer_offset", 0))
+        queued = await self.threads.read_after(thread_id, steer_offset(snapshot))
         active = self.active.get(thread_id)
         if active:
             return snapshot, queued, ExecutionState.RUNNING, active.initiated_by(context, window_id)
@@ -116,8 +121,8 @@ class ThreadRuns:
         )
         assert message.id
         await self.threads.append(thread_id, message)
-        if question_id := message.response_metadata.get("questionId"):
-            run.questions.pop(str(question_id), None)
+        if question_id := MessageMetadata.of(message).question_id:
+            run.questions.pop(question_id, None)
         return message.id
 
     async def start(
@@ -126,9 +131,7 @@ class ThreadRuns:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
-        replies = await self.threads.queued_replies(
-            thread_id, snapshot.values.get("steer_offset", 0)
-        )
+        replies = await self.threads.queued_replies(thread_id, steer_offset(snapshot))
         context.run.surface_ids = await self.canvases.surface_ids(thread_id)
         run = prepare_input(body, context, snapshot, replies)
         run.context.run.input_lock = self.lock(thread_id)
@@ -239,7 +242,7 @@ class ThreadRuns:
                 AIMessage(
                     content="".join(tokens),
                     id=message_id,
-                    response_metadata={"createdAt": datetime.now(UTC).isoformat()},
+                    response_metadata=MessageMetadata().timestamped(),
                 )
                 if tokens and isinstance(terminal, RunErrorEvent)
                 else None
@@ -260,7 +263,7 @@ class ThreadRuns:
         context = run.context
         thread_id = run.input.thread_id
         try:
-            await self.threads.touch(context, snapshot.values.get("messages", []))
+            await self.threads.touch(context, snapshot_messages(snapshot))
         except SQLAlchemyError as exc:
             logger.warning(
                 "Thread index update failed trace_id=%s error_type=%s",
@@ -270,7 +273,7 @@ class ThreadRuns:
         if self.on_finish:
             await self.on_finish(run)
         async with context.run.input_lock:
-            if offset := snapshot.values.get("steer_offset"):
+            if offset := steer_offset(snapshot):
                 try:
                     await self.threads.delete_through(thread_id, offset)
                 except SQLAlchemyError as exc:

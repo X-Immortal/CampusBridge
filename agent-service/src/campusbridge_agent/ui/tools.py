@@ -1,9 +1,8 @@
-from datetime import UTC, datetime
-
 from langchain.tools import tool
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.catalog import AgentComponents
@@ -34,7 +33,7 @@ async def show_ui(
         f"已显示界面 {surface_id}",
         tool_call_id=runtime.tool_call_id,
         artifact=operations,
-        response_metadata={"surfaceId": surface_id, "createdAt": datetime.now(UTC).isoformat()},
+        response_metadata=MessageMetadata(surface_id=surface_id).timestamped(),
     )
 
 

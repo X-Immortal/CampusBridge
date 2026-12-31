@@ -9,8 +9,8 @@ from campusbridge_agent.harness.state import (
     ApprovalReply,
     InterruptReason,
 )
+from campusbridge_agent.messages import InterruptValue, QuestionCard, interrupt_value
 from campusbridge_agent.schemas import ApiModel
-from campusbridge_agent.ui.questions import QuestionCard
 
 
 class PendingInterrupt(ApiModel):
@@ -21,19 +21,18 @@ class PendingInterrupt(ApiModel):
     approval: ApprovalDetail | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
-def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
-    value = raw.value
-    if value["type"] == InterruptReason.ASK_USER:
-        question = QuestionCard.model_validate(value["response_metadata"]["question"])
+def describe_interrupt(interrupt_id: str, value: InterruptValue) -> PendingInterrupt:
+    if value["type"] == "ask_user":
+        question = value["response_metadata"]["question"]
         return PendingInterrupt(
-            interrupt_id=raw.id,
+            interrupt_id=interrupt_id,
             reason=InterruptReason.ASK_USER,
             message=question.questions[0].prompt,
             question=question,
         )
     approval = approval_detail(value["tool_call_id"], value["name"], value["args"])
     return PendingInterrupt(
-        interrupt_id=raw.id,
+        interrupt_id=interrupt_id,
         reason=InterruptReason.TOOL_APPROVAL,
         message=approval.action_title,
         approval=approval,
@@ -41,7 +40,7 @@ def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
 
 
 def stream_interrupt(raw: Interrupt) -> UiInterrupt:
-    info = describe_interrupt(raw)
+    info = describe_interrupt(raw.id, interrupt_value(raw))
     item = UiInterrupt(id=raw.id, reason=info.reason, message=info.message)
     if info.question:
         item.metadata = info.question.model_dump(by_alias=True)

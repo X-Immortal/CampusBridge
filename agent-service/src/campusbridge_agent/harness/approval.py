@@ -1,6 +1,5 @@
 import logging
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from time import perf_counter
 from typing import Any
 
@@ -19,6 +18,7 @@ from campusbridge_agent.clients.generated.models.handle_negotiation_request_acti
 )
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.settings import AccountSettings
@@ -112,20 +112,17 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
         except BusinessApiError as exc:
             result = business_error(call_id, exc, writing=name in WRITE_TOOLS)
         decision = context.run.approvals.get(call_id)
+        metadata = MessageMetadata(decision=decision)
         if decision:
-            approval = approval_detail(call_id, name, call["args"])
+            metadata.approval = approval_detail(call_id, name, call["args"])
             if decision == ApprovalDecision.REJECT:
                 result = result_message(
                     call_id,
                     {"code": "REJECTED", "message": "用户拒绝了本次操作"},
                     status=ToolStatus.ERROR,
                 )
-            result.response_metadata.update(
-                approval=approval.model_dump(mode="json", by_alias=True),
-                decision=decision.value,
-            )
         result.name = name
-        result.response_metadata["createdAt"] = datetime.now(UTC).isoformat()
+        result.response_metadata.update(metadata.timestamped())
         logger.info(
             "Business tool trace_id=%s name=%s call_id=%s decision=%s status=%s duration_ms=%.1f",
             context.trace_id,

@@ -1,7 +1,6 @@
-import json
 from collections.abc import Iterator, Sequence
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 
 from ag_ui.core import ImagePart, TextPart
 from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui  # pyright: ignore[reportMissingTypeStubs]
@@ -14,13 +13,14 @@ from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
     ExecutionState,
+    snapshot_messages,
 )
+from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
 from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
-from campusbridge_agent.ui.questions import QuestionCard
 from campusbridge_agent.ui.receipts import tool_receipt
 
 
@@ -110,23 +110,22 @@ class ThreadDetail(ThreadView):
 
 
 def conversation_item(
-    message: BaseMessage, created_at: str | None
+    message: BaseMessage, metadata: MessageMetadata
 ) -> MessageItem | FormReply | DecisionItem | None:
-    if isinstance(message, ToolMessage) and (panel := message.response_metadata.get("approval")):
+    created_at = metadata.created_at
+    if isinstance(message, ToolMessage) and metadata.approval:
+        assert metadata.decision
         return DecisionItem(
             item_id=f"decision:{message.id}",
             kind="decision",
             created_at=created_at,
             tool_call_id=message.tool_call_id,
-            approval=ApprovalDetail.model_validate(panel),
-            decision=message.response_metadata["decision"],
+            approval=metadata.approval,
+            decision=metadata.decision,
         )
-    metadata = message.response_metadata
-    if metadata.get("control"):
+    if metadata.control:
         return None
-    reply = metadata.get("userAction", metadata.get("answer"))
-    if isinstance(message, ToolMessage) and metadata.get("userReply"):
-        reply = json.loads(message.text)
+    reply = metadata.user_action if metadata.user_action is not None else metadata.reply(message)
     if reply is not None:
         if not isinstance(reply, str):
             return FormReply(
@@ -134,9 +133,10 @@ def conversation_item(
                 kind="form_reply",
                 created_at=created_at,
                 role="user",
-                payload=reply,
-                references=metadata.get("references", []),
-                question_id=metadata.get("questionId"),
+                # Answer dictionaries hold JSON strings and string lists. Dict values are invariant.
+                payload=cast(JsonObject, reply),
+                references=metadata.references,
+                question_id=metadata.question_id,
             )
         text = reply
     elif isinstance(message, HumanMessage) and isinstance(message.content, list):
@@ -158,8 +158,8 @@ def conversation_item(
         created_at=created_at,
         role="assistant" if isinstance(message, AIMessage) else "user",
         content=text,
-        question_id=metadata.get("questionId"),
-        references=metadata.get("references", []),
+        question_id=metadata.question_id,
+        references=metadata.references,
     )
 
 
@@ -171,19 +171,16 @@ def history_backwards(
     """Read towards older pages, encountering each reply before its question."""
     replies: dict[str, str | None] = {}
     for message in reversed(messages):
-        metadata = message.response_metadata
-        created_at = metadata.get("createdAt")
-        item = conversation_item(message, created_at)
-        if question_id := metadata.get("questionId"):
+        metadata = MessageMetadata.of(message)
+        created_at = metadata.created_at
+        item = conversation_item(message, metadata)
+        if question_id := metadata.question_id:
             replies[question_id] = item.item_id if item else None
 
         if isinstance(message, ToolMessage):
-            if card := metadata.get("question"):
-                cards[message.tool_call_id] = QuestionCard.model_validate(card)
-            if (
-                message.name in visible_tools
-                and metadata.get("decision") != ApprovalDecision.REJECT
-            ):
+            if metadata.question:
+                cards[message.tool_call_id] = metadata.question
+            if message.name in visible_tools and metadata.decision != ApprovalDecision.REJECT:
                 yield ToolResultItem(
                     item_id=f"result:{message.id}",
                     kind="tool_result",
@@ -192,7 +189,7 @@ def history_backwards(
                     status=ToolStatus(message.status),
                     content=tool_receipt(message),
                 )
-            if (key := metadata.get("surfaceId")) and message.artifact:
+            if (key := metadata.surface_id) and message.artifact:
                 yield SurfaceItem(
                     item_id=f"surface:{key}",
                     kind="surface",
@@ -244,17 +241,18 @@ def thread_detail(
     execution_state: ExecutionState,
     is_initiator: bool,
 ) -> ThreadDetail:
-    messages = snapshot.values.get("messages", [])
+    messages = snapshot_messages(snapshot)
     if queued:
         messages = [*messages, *(row.message for row in queued)]
     pending: list[PendingInterrupt] = []
     cards: dict[str, QuestionCard] = {}
     if execution_state == ExecutionState.WAITING:
         for raw in snapshot.interrupts:
-            info = describe_interrupt(raw)
+            value = interrupt_value(raw)
+            info = describe_interrupt(raw.id, value)
             pending.append(info)
             if info.question:
-                cards[raw.value["tool_call_id"]] = info.question
+                cards[value["tool_call_id"]] = info.question
     page: list[HistoryItem] = []
     more = False
     for item in history_backwards(messages, business_tools.union(FILE_TOOLS), cards):

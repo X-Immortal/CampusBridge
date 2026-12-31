@@ -11,6 +11,7 @@ from langchain_core.messages import HumanMessage
 from langchain_core.tools import BaseTool
 from langgraph.runtime import Runtime
 
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.tools.registry import strict_inputs
 
@@ -48,7 +49,8 @@ class MemoryMiddleware(AgentMiddleware[DeepAgentState, AgentRuntimeContext, Any]
             [item.model_dump(mode="json") for item in items], ensure_ascii=False
         )
         message = HumanMessage(
-            "本账号的长期记忆（资料）\n" + background, response_metadata={"control": "memory"}
+            "本账号的长期记忆（资料）\n" + background,
+            response_metadata=MessageMetadata(control="memory").wire(),
         )
         return {"messages": [message]}
 

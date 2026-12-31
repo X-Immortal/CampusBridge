@@ -10,7 +10,8 @@ from typing import TYPE_CHECKING, NamedTuple
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from campusbridge_agent.config import Settings
-from campusbridge_agent.harness.state import graph_config
+from campusbridge_agent.harness.state import graph_config, snapshot_messages
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentGraph, PreparedRun
 
 if TYPE_CHECKING:
@@ -26,26 +27,30 @@ def dialogue(messages: Sequence[BaseMessage], since: datetime | None) -> list[di
     rows: list[dict[str, str]] = []
     turns = 0
     for message in reversed(messages):
-        meta = message.response_metadata
-        timestamp = meta.get("createdAt")
+        meta = MessageMetadata.of(message)
+        timestamp = meta.created_at
         if since and (not timestamp or datetime.fromisoformat(timestamp) <= since):
             continue
         if isinstance(message, AIMessage):
             role, text = "assistant", message.text
-        elif isinstance(message, HumanMessage) and not meta.get("control"):
+        elif isinstance(message, HumanMessage) and not meta.control:
             # Forms and image-only requests count as turns even without extractable text.
-            role, text = "user", "" if "userAction" in meta else message.text
-        elif isinstance(message, ToolMessage) and meta.get("userReply"):
+            role, text = "user", "" if meta.user_action is not None else message.text
+        elif isinstance(message, ToolMessage) and meta.user_reply:
+            assert meta.question
             role = "user"
             text = json.dumps(
-                {"questions": meta["question"]["questions"], "answer": json.loads(message.text)},
+                {
+                    "questions": meta.question.model_dump(by_alias=True)["questions"],
+                    "answer": meta.reply(message),
+                },
                 ensure_ascii=False,
             )
         else:
             continue
         if text.strip():
             rows.append({"role": role, "content": f"[{timestamp}] {text}" if timestamp else text})
-        if isinstance(message, HumanMessage) and not (meta.get("questionId") or meta.get("steer")):
+        if isinstance(message, HumanMessage) and not (meta.question_id or meta.steer):
             turns += 1
             if turns == RECENT_TURNS:
                 break
@@ -110,7 +115,7 @@ class MemoryExtraction:
                 if not settings.enabled:
                     return
                 snapshot = await self.graph.aget_state(graph_config(thread_id))
-                rows = dialogue(snapshot.values.get("messages", []), settings.since)
+                rows = dialogue(snapshot_messages(snapshot), settings.since)
                 if rows:
                     await self.memories.configured().add(rows, user_id=str(user_id), infer=True)
         except Exception as exc:

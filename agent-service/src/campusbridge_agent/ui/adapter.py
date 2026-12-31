@@ -30,6 +30,7 @@ from langgraph.types import Command, Interrupt, StateSnapshot
 from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision
+from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.ui.interrupts import stream_interrupt
@@ -141,7 +142,7 @@ class CampusUiAgent(LangGraphAgent):
                         isinstance(msg, ToolMessage)
                         and msg.status == ToolStatus.ERROR
                         and msg.name in OPERATIONS
-                        and msg.response_metadata.get("decision") != ApprovalDecision.REJECT
+                        and MessageMetadata.of(msg).decision != ApprovalDecision.REJECT
                     ):
                         for result in self._tool_result_events(msg, event):
                             yield result
@@ -150,7 +151,7 @@ class CampusUiAgent(LangGraphAgent):
         self, tool_msg: ToolMessage, event: StreamEvent
     ) -> Generator[ProcessedEvents, None, None]:
         # Project before AG-UI serializes multimodal blocks. Keep the graph message intact.
-        if "userReply" in tool_msg.response_metadata:
+        if MessageMetadata.of(tool_msg).user_reply is not None:
             return
         receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
         # The SDK accepts both LangChain ToolMessage and an untyped legacy variant.

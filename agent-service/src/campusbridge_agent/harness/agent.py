@@ -1,6 +1,6 @@
 import json
 from collections.abc import Awaitable, Callable, Sequence
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
 from deepagents import DeepAgentState
@@ -29,6 +29,7 @@ from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import ConversationState, RunControl
+from campusbridge_agent.messages import MessageContext, MessageMetadata
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
@@ -55,15 +56,10 @@ async def message_context(
     """Attach the context seen at the time of each user message."""
     messages: list[AnyMessage] = []
     for message in request.messages:
-        metadata = message.response_metadata
         if not isinstance(message, HumanMessage):
             messages.append(message)
             continue
-        source = {
-            key: metadata[key]
-            for key in ("createdAt", "verified", "references", "canvases")
-            if key in metadata
-        }
+        source = MessageContext.of(message).wire()
         if source:
             header = json.dumps(source, ensure_ascii=False)
             content = message.content
@@ -107,7 +103,7 @@ class SessionContext(AgentMiddleware[DeepAgentState, AgentRuntimeContext, Any]):
         messages.append(HumanMessage(f"当前时间 {now}（{BUSINESS_ZONE.key}）"))
         response = await handler(request.override(messages=messages))
         for message in response.result:
-            message.response_metadata["createdAt"] = datetime.now(UTC).isoformat()
+            message.response_metadata.update(MessageMetadata().timestamped())
         return response
 
 

@@ -17,11 +17,10 @@ from ag_ui.core import (
     UserMessage,
 )
 from langchain_core.messages import ContentBlock, HumanMessage
-from langgraph.types import Interrupt, StateSnapshot
+from langgraph.types import StateSnapshot
 from PIL import Image
 from pydantic import (
     Field,
-    JsonValue,
     StrictBool,
     StringConstraints,
     TypeAdapter,
@@ -30,7 +29,18 @@ from pydantic import (
 )
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ApprovalReply, InterruptReason
+from campusbridge_agent.harness.state import ApprovalReply, snapshot_messages
+from campusbridge_agent.messages import (
+    ANSWER,
+    Answer,
+    CanvasContext,
+    InterruptValue,
+    MessageMetadata,
+    QuestionAnswer,
+    QuestionCard,
+    QuestionMode,
+    interrupt_value,
+)
 from campusbridge_agent.runtime import AgentRuntimeContext, PreparedRun, RunState
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
@@ -39,12 +49,6 @@ from campusbridge_agent.schemas import (
     Identifier,
     JsonObject,
     PositiveId,
-)
-from campusbridge_agent.ui.questions import (
-    Answer,
-    QuestionAnswer,
-    QuestionCard,
-    unanswered_questions,
 )
 
 USER_TEXT = TypeAdapter(
@@ -86,16 +90,6 @@ class ForwardedProps(ApiInput):
         if surfaces.keys() != self.canvas_revisions.keys():
             raise ValueError("请为每份 Canvas 数据提供所见修订号")
         return self
-
-    def input_context(self) -> JsonObject:
-        if not self.a2ui_client_data_model:
-            return {}
-        return {
-            "canvases": {
-                key: {"revision": self.canvas_revisions[key], "data": data}
-                for key, data in self.a2ui_client_data_model.surfaces.items()
-            }
-        }
 
 
 class SteerInput(ApiInput):
@@ -185,7 +179,7 @@ def read_blocks(message: UserMessage) -> list[ContentBlock]:
 
 def read_answer(card: QuestionCard, value: object) -> Answer:
     try:
-        answer = TypeAdapter(Answer).validate_python(value)
+        answer = ANSWER.validate_python(value)
         card.check_answer(answer)
     except ValueError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "答复与问题不匹配") from exc
@@ -196,17 +190,15 @@ def read_answer(card: QuestionCard, value: object) -> Answer:
     return answer
 
 
-def input_metadata(context: AgentRuntimeContext, props: ForwardedProps | None) -> JsonObject:
-    metadata: JsonObject = {
-        "createdAt": datetime.now(UTC).isoformat(),
-        "verified": context.verified,
-    }
+def input_metadata(context: AgentRuntimeContext, props: ForwardedProps | None) -> MessageMetadata:
+    metadata = MessageMetadata(created_at=datetime.now(UTC).isoformat(), verified=context.verified)
     if props:
-        metadata.update(props.input_context())
-        if props.references:
-            metadata["references"] = [
-                ref.model_dump(by_alias=True, exclude_none=True) for ref in props.references
-            ]
+        metadata.references = props.references
+        if props.a2ui_client_data_model:
+            metadata.canvases = {
+                key: CanvasContext(revision=props.canvas_revisions[key], data=data)
+                for key, data in props.a2ui_client_data_model.surfaces.items()
+            }
     return metadata
 
 
@@ -219,16 +211,17 @@ def user_input(
 ) -> HumanMessage:
     action = props.user_action if props else None
     run = context.run
-    metadata: dict[str, JsonValue | Answer] = {**input_metadata(context, props)}
+    metadata = input_metadata(context, props)
     if steer:
-        metadata["steer"] = True
+        metadata.steer = True
     message_id = f"user_{uuid4().hex}"
     if isinstance(action, QuestionAnswer):
         card = run.questions.get(action.question_id)
         if card is None:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
         answer = read_answer(card, action.answer)
-        metadata.update(questionId=action.question_id, answer=answer)
+        metadata.question_id = action.question_id
+        metadata.answer = answer
         text = "用户答复\n" + json.dumps(
             {
                 "questionId": action.question_id,
@@ -240,33 +233,31 @@ def user_input(
         if not steer:
             run.questions.pop(action.question_id)
     elif action:
-        metadata["userAction"] = action.model_dump(by_alias=True, exclude_unset=True)
+        metadata.user_action = action.model_dump(by_alias=True, exclude_unset=True)
         text = "界面操作数据\n" + action.content
     else:
         assert message
         if isinstance(message.content, list):
             return HumanMessage(
-                id=message_id, content_blocks=read_blocks(message), response_metadata=metadata
+                id=message_id,
+                content_blocks=read_blocks(message),
+                response_metadata=metadata.wire(),
             )
         text = read_text(message.content)
-    return HumanMessage(id=message_id, content=text, response_metadata=metadata)
+    return HumanMessage(id=message_id, content=text, response_metadata=metadata.wire())
 
 
 def prepare_questions(
-    pending: dict[str, Interrupt],
+    pending: dict[str, InterruptValue],
     entries: list[ResumeEntry],
 ) -> list[ResumeEntry]:
     ids = {item.interrupt_id for item in entries}
-    if len(ids) != len(entries) or any(
-        key not in pending or pending[key].value.get("type") != InterruptReason.ASK_USER
-        for key in ids
-    ):
-        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "提问中断编号重复或无效")
     replies: list[ResumeEntry] = []
     for entry in entries:
-        question = QuestionCard.model_validate(
-            pending[entry.interrupt_id].value["response_metadata"]["question"]
-        )
+        request = pending.get(entry.interrupt_id)
+        if len(ids) != len(entries) or not request or request["type"] != "ask_user":
+            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "提问中断编号重复或无效")
+        question = request["response_metadata"]["question"]
         payload = None if entry.status == "cancelled" else read_answer(question, entry.payload)
         replies.append(
             ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)
@@ -295,44 +286,49 @@ def prepare_input(
 ) -> PreparedRun:
     props = body.forwarded_props
     run = context.run
-    run.surface_ids |= {
-        m.response_metadata["surfaceId"]
-        for m in snapshot.values.get("messages", [])
-        if "surfaceId" in m.response_metadata
-    }
-    run.questions = unanswered_questions(snapshot.values.get("messages", []))
+    messages = snapshot_messages(snapshot)
+    for message in messages:
+        metadata = MessageMetadata.of(message)
+        if metadata.surface_id:
+            run.surface_ids.add(metadata.surface_id)
+        if (card := metadata.question) and card.mode == QuestionMode.ASYNC:
+            run.questions[card.question_id] = card
+        if metadata.question_id:
+            run.questions.pop(metadata.question_id, None)
     run.preceding_inputs = len(queued_replies)
     for question_id in queued_replies:
         if question_id:
             run.questions.pop(question_id, None)
-    pending = {item.id: item for item in snapshot.interrupts}
     resume = body.resume
     latest = None
-    if pending and not resume:
+    if snapshot.interrupts and not resume:
         raise ApiError(
             AgentErrorCode.INTERRUPT_PENDING,
             "请先处理待答问题和工具确认，或停止本次运行",
         )
     if resume:
+        pending = {item.id: interrupt_value(item) for item in snapshot.interrupts}
         raw = pending.get(resume[0].interrupt_id)
         if not raw:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
         # LangGraph can re-enter sibling calls on a partial resume. Their original
         # interrupts still require a decision even if the account setting changed.
-        run.resuming = {item.value["tool_call_id"]: item for item in pending.values()}
-        if raw.value["type"] == InterruptReason.ASK_USER:
+        run.resuming = {pending[item.id]["tool_call_id"]: item for item in snapshot.interrupts}
+        if raw["type"] == "ask_user":
             resume = prepare_questions(pending, resume)
         elif len(resume) == 1:
-            resume = [prepare_approval(resume[0], run, raw.value["tool_call_id"])]
+            resume = [prepare_approval(resume[0], run, raw["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif props and props.continuing:
-        if not snapshot.values.get("messages"):
+        if not messages:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
+        metadata = input_metadata(context, props)
+        metadata.control = "continue"
         run.initial = HumanMessage(
             id=f"continue_{uuid4().hex}",
             content="用户点击了继续。结合已有结果和本次输入判断下一步。",
-            response_metadata={**input_metadata(context, props), "control": "continue"},
+            response_metadata=metadata.wire(),
         )
     else:
         message = user_input(body.user_message, props, context)

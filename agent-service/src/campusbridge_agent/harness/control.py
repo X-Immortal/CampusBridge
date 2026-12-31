@@ -1,6 +1,5 @@
 import asyncio
 from collections.abc import Awaitable, Callable
-from datetime import UTC, datetime
 from typing import Any, NotRequired
 from uuid import uuid4
 
@@ -16,9 +15,10 @@ from langgraph.types import Command, Interrupt, StateSnapshot
 
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.approval import approval_detail
-from campusbridge_agent.harness.state import ApprovalDecision, graph_config
+from campusbridge_agent.harness.state import ApprovalDecision, graph_config, snapshot_messages
+from campusbridge_agent.messages import MessageMetadata, interrupt_value
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
-from campusbridge_agent.schemas import JsonObject, ToolStatus
+from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS
@@ -125,14 +125,18 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
 
 def cancelled_result(call: ToolCall, pending: Interrupt | None = None) -> ToolMessage:
     assert call["id"]
-    metadata: JsonObject = pending.value.get("response_metadata", {}) if pending else {}
+    metadata = MessageMetadata()
+    if pending and (value := interrupt_value(pending))["type"] == "ask_user":
+        data = value["response_metadata"]
+        metadata.question = data["question"]
+        metadata.question_id = data["questionId"]
     return ToolMessage(
         "本轮已停止，等待中的调用已取消。" if pending else "本轮已停止，工具未执行。",
         id=str(uuid4()),
         name=call["name"],
         tool_call_id=call["id"],
         status=ToolStatus.ERROR.value,
-        response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
+        response_metadata=metadata.timestamped(),
     )
 
 
@@ -151,7 +155,7 @@ def interrupted_result(call: ToolCall, reason: str) -> ToolMessage:
     )
     result.id = str(uuid4())
     result.name = call["name"]
-    result.response_metadata["createdAt"] = datetime.now(UTC).isoformat()
+    result.response_metadata.update(MessageMetadata().timestamped())
     return result
 
 
@@ -176,7 +180,7 @@ async def record_incomplete_tools(
         for task_id, channel, value in checkpoint.pending_writes or ()
         if channel == RESUME and value == [{"type": ApprovalDecision.APPROVE.value}]
     }
-    origin = next(m for m in reversed(snapshot.values["messages"]) if isinstance(m, AIMessage))
+    origin = next(m for m in reversed(snapshot_messages(snapshot)) if isinstance(m, AIMessage))
     for task in missing:
         # create_agent dispatches one Send per tool call. Its path contains the
         # original call index, even when siblings have already returned.
@@ -191,8 +195,7 @@ async def record_incomplete_tools(
         if task.id in approved:
             panel = approval_detail(result.tool_call_id, call["name"], call["args"])
             result.response_metadata.update(
-                approval=panel.model_dump(mode="json", by_alias=True),
-                decision=ApprovalDecision.APPROVE.value,
+                MessageMetadata(approval=panel, decision=ApprovalDecision.APPROVE).wire()
             )
         await saver.aput_writes(snapshot.config, [("messages", [result])], task.id)
     return True
@@ -219,14 +222,16 @@ async def close_incomplete_turn(
     if snapshot.tasks:
         await graph.aupdate_state(config, None, as_node=END)
         snapshot = await graph.aget_state(config)
-    messages = snapshot.values.get("messages", [])
+    messages = snapshot_messages(snapshot)
     last = next(
         (i for i in range(len(messages) - 1, -1, -1) if isinstance(messages[i], AIMessage)), None
     )
     extra: list[BaseMessage] = []
     if last is not None:
         answered = {m.tool_call_id for m in messages[last + 1 :] if isinstance(m, ToolMessage)}
-        for call in messages[last].tool_calls:
+        origin = messages[last]
+        assert isinstance(origin, AIMessage)
+        for call in origin.tool_calls:
             if call["id"] in answered:
                 continue
             extra.append(interrupted_result(call, failure) if failure else cancelled_result(call))

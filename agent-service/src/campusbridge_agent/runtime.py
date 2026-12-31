@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph  # pyright: ignore[reportMissingTypeStubs]
 
     from campusbridge_agent.harness.state import ApprovalDecision
-    from campusbridge_agent.ui.questions import QuestionCard
+    from campusbridge_agent.messages import QuestionCard
 
 
 type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTICATION_REQUIRED]
