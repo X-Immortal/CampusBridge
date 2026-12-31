@@ -19,7 +19,6 @@ docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 | `BUSINESS_API_BASE_URL` | 业务服务根地址，默认 `http://127.0.0.1:8080`，客户端自动拼接 `/api/v1` |
 | `BUSINESS_HEALTH_CHECK` | 设为 `true` 时健康接口一并探测业务服务，默认关闭 |
 | `MAIN_AGENT` | 对话和长对话摘要共用的模型。未配置时可管理会话、检查服务，启动推理返回 503。兼容接口缺少模型规格时，在 JSON 中用 `max_input_tokens` 指定实际输入上限 |
-| `MAIN_AGENT_FALLBACK` | 可选，主推理请求失败时使用的备用模型 |
 | `EMBEDDING`、`EMBEDDING_DIMS` | OpenAI 兼容的向量模型及维度，默认 1,536 维。需与数据库向量列及所选模型一致 |
 | `MEMORY_EXTRACTION` | 可选，Mem0 提取记忆所用的模型，默认复用 `MAIN_AGENT`。提取与向量模型均可用时启用长期记忆 |
 | `MEMORY_EXTRACTION_TURNS`、`MEMORY_IDLE_SECONDS` | 长期记忆提取的触发轮数和空闲秒数，默认分别为 5 和 1,800。达到任一条件后，后台读取[最近几轮有效对话](design/context-engineering.md#32-后台批量提取) |

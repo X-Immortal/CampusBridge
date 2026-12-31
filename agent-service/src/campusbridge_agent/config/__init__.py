@@ -40,7 +40,6 @@ class Settings(BaseSettings):
     skills_dir: Path | None = None
     jwt_secret: SecretStr
     main_agent: ChatModelSettings | None = None
-    main_agent_fallback: ChatModelSettings | None = None
     memory_extraction: ChatModelSettings | None = None
     embedding: EmbeddingSettings | None = None
     embedding_dims: int = Field(default=1536, gt=0)

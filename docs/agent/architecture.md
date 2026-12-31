@@ -88,7 +88,7 @@ flowchart TB
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、Pyright、pytest、场景评测 | 代码与类型检查、单元与业务集成测试、助手行为验证 |
 
-**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要和消息，在本次模型输入末尾提供当前时间。
+**中间件按能力接入同一个 Agent。** LangChain 按工具调用提供逐次审批。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要和消息，在本次模型输入末尾提供当前时间。
 
 | 能力 | 采用的中间件 | 配置边界 |
 | --- | --- | --- |
@@ -96,7 +96,8 @@ flowchart TB
 | 长对话 | Deep Agents `SummarizationMiddleware` | 消息及工具结果依次追加，接近输入上限时主模型生成[滚动摘要](design/context-engineering.md#2-单级滚动摘要)，框架按摘要覆盖位置恢复后续原文 |
 | 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
 | 账号长期记忆 | `memory` 模块提供的 LangChain 中间件 | 按运行上下文中的账号配置提供记忆工具，首次召回的内容随会话保存。运行钩子将对话活动交给模块内部调度 |
-| 模型可用性 | LangChain `ModelRetryMiddleware`，有备用模型时使用 `ModelFallbackMiddleware` | 用于主推理请求的暂时性故障。摘要失败直接向本轮返回错误 |
+
+主模型推理或摘要请求失败时，本次执行直接返回错误。会话保留已输出的回复和实际工具结果，用户可以点击继续或发送新消息。
 
 ### 2.2 HarmonyOS 客户端选型概要
 

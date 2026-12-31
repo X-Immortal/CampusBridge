@@ -39,7 +39,6 @@ class ModelRegistry:
     main_agent: BaseChatModel | None = None
     memory_extraction: BaseChatModel | None = None
     embedding: Embeddings | None = None
-    main_agent_fallback: BaseChatModel | None = None
 
     @classmethod
     def from_settings(cls, settings: Settings) -> "ModelRegistry":
@@ -59,5 +58,4 @@ class ModelRegistry:
             main_agent=main,
             memory_extraction=chat_model(settings.memory_extraction, 20, 0) or main,
             embedding=embedding,
-            main_agent_fallback=chat_model(settings.main_agent_fallback, 60, 0.3),
         )

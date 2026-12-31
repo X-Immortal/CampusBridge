@@ -7,7 +7,7 @@ from functools import partial
 import httpx
 import httpx2
 import pytest
-from langchain_core.messages import HumanMessage, ImageContentBlock, ToolMessage
+from langchain_core.messages import AIMessage, HumanMessage, ImageContentBlock, ToolMessage
 from scripted import (
     BusinessStub,
     app_with_model,
@@ -289,21 +289,34 @@ async def test_provider_sdk_encodes_both_user_and_tool_images(provider, monkeypa
         )
 
 
-async def test_model_exhaustion_returns_a_public_error_without_saving_exception_text(
-    agent, monkeypatch
+@pytest.mark.parametrize("partial", ["", "已经查到"])
+async def test_model_failure_preserves_streamed_text_and_waits_for_continue(
+    agent, monkeypatch, partial
 ):
     client, model, _ = agent
     thread = await create_thread(client)
 
-    def unavailable(*args, **kwargs):
-        raise RuntimeError("internal-provider-key")
+    stream = type(model)._astream
+    model.enqueue(AIMessage(content=partial))
+
+    async def interrupted(*args, **kwargs):
+        async for chunk in stream(*args, **kwargs):
+            yield chunk
+        raise TimeoutError("internal-provider-key")
 
     with monkeypatch.context() as patch:
-        patch.setattr(type(model), "_next", unavailable)
+        patch.setattr(type(model), "_astream", interrupted)
         _, events = await run(client, thread, "看看草稿")
     assert events[-1]["type"] == "RUN_ERROR" and events[-1]["code"] == "AGENT_RUN_FAILED"
     assert "internal-provider-key" not in str(events)
-    assert "internal-provider-key" not in str(await thread_detail(client, thread))
+    assert len(model.calls) == 1
+    assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == partial
+    detail = await thread_detail(client, thread)
+    assert "internal-provider-key" not in str(detail)
+    replies = [item["content"] for item in detail["timeline"] if item.get("role") == "assistant"]
+    assert replies == ([partial] if partial else [])
     _, resumed = await run(client, thread, forwardedProps={"continue": True})
     assert finished(resumed)
+    assert len(model.calls) == 2
     assert "internal-provider-key" not in str(model.calls[-1])
+    assert [m.text for m in model.calls[-1] if isinstance(m, AIMessage)] == replies

@@ -14,10 +14,8 @@ from deepagents.middleware.summarization import (
 from langchain.agents import create_agent  # pyright: ignore[reportUnknownVariableType]
 from langchain.agents.middleware import (
     AgentMiddleware,
-    ModelFallbackMiddleware,
     ModelRequest,
     ModelResponse,
-    ModelRetryMiddleware,
     wrap_model_call,
 )
 from langchain_anthropic.middleware import AnthropicPromptCachingMiddleware
@@ -146,9 +144,6 @@ def build_agent(
         *business_tools.tools.values(),
         *(strict_inputs(t) for t in (show_ui, *canvas_tools(canvases), ask_user)),
     ]
-    fallback = (
-        ModelFallbackMiddleware(models.main_agent_fallback) if models.main_agent_fallback else None
-    )
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [
         RunControl(threads, checkpointer),
@@ -158,8 +153,6 @@ def build_agent(
         message_context,
         rolling_summary(model, skills),
         SessionContext(),
-        ModelRetryMiddleware(max_retries=2, on_failure="error"),
-        *([fallback] if fallback else []),
         AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
         BusinessTools(business_tools, accounts),
     ]
