@@ -11,7 +11,7 @@ import { attachment, Attachment, blocks, DisplayBlock, sources, referenceId } fr
 import { Proposal } from '../agent/approval'
 import { ReviewSession } from '../agent/ReviewSession'
 import { Conversation } from '../agent/conversation'
-import { formAnswer, latestHistory, olderHistory } from '../agent/history'
+import { formAnswer, latestHistory, olderHistory, withToolCalls } from '../agent/history'
 import { Network } from '../agent/Network'
 import { CanvasEvent, Projection, readAction } from '../agent/projection'
 import { fieldUpdate, FieldValue, nativeTarget } from '../agent/cards'
@@ -331,6 +331,7 @@ export class ChatModel implements Projection {
   }
 
   private restore(detail: ThreadDetail): void {
+    if (detail.executionState !== 'idle') this.stopped = false
     this.snapshot = detail
     this.canvasModel?.restore(detail.canvases, detail.executionState === 'idle')
     const restored: Line[] = []
@@ -359,12 +360,29 @@ export class ChatModel implements Projection {
     if (!this.threadId || !app || !this.valid()) return
     const detail = await app.api.assistant.thread(this.threadId, this.network.windowId)
     if (!this.valid()) return
-    this.restore(latestHistory(this.snapshot, detail))
+    await this.restoreHistory(latestHistory(this.snapshot, detail))
+    if (!this.valid()) return
     this.reviews = detail.pendingInterrupts.filter(item => !!item.approval).map(item =>
       this.reviews.find((review: ReviewSession) => review.interruptId === item.interruptId) ??
         new ReviewSession(app, this.network.windowId, item.interruptId, this.source, () => this.threadId,
           () => this.refresh(), (value: Proposal, approve: boolean) => this.decide(value, approve)))
     await Promise.all(this.reviews.map((review: ReviewSession) => review.restore(detail, this.visible)))
+  }
+
+  private async restoreHistory(detail: ThreadDetail): Promise<void> {
+    const app = this.app
+    if (!app) return
+    let complete = detail
+    try {
+      complete = await withToolCalls(detail, (before: string) => {
+        if (!this.valid()) throw new Error('会话已关闭')
+        return app.api.assistant.thread(this.threadId, this.network.windowId, before)
+      })
+    } catch (error) {
+      if (!this.valid()) return
+      this.notice = '部分回执缺少操作详情，可加载更早的消息'
+    }
+    if (this.valid()) this.restore(complete)
   }
 
   recheck(): void {
@@ -393,7 +411,7 @@ export class ChatModel implements Projection {
     this.loading = true
     try {
       const more = await this.app.api.assistant.thread(this.threadId, this.network.windowId, snapshot.nextBefore)
-      if (this.valid() && snapshot === this.snapshot) this.restore(olderHistory(snapshot, more))
+      if (this.valid() && snapshot === this.snapshot) await this.restoreHistory(olderHistory(snapshot, more))
     } catch (error) {
       this.notice = assistantIssue(error as Error)
     } finally {

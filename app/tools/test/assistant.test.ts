@@ -7,7 +7,7 @@ import type { AxiosInstance, AxiosRequestConfig } from '@ohos/axios'
 import { compose, type Reference } from '../../entry/src/main/ets/agent/messages'
 import { draftSource, sources, taskSource } from '../../entry/src/main/ets/agent/context'
 import { Conversation } from '../../entry/src/main/ets/agent/conversation'
-import { formAnswer, latestHistory, olderHistory } from '../../entry/src/main/ets/agent/history'
+import { formAnswer, latestHistory, olderHistory, withToolCalls } from '../../entry/src/main/ets/agent/history'
 import { Wire, send, tokens } from './wire'
 import { AssistantApi, type ThreadDetail } from '../../entry/src/main/ets/agent/assistantApi'
 
@@ -88,6 +88,24 @@ function thread(...ids: string[]): ThreadDetail {
     timeline: ids.map(id => ({ kind: 'message', itemId: id, role: 'user', content: id }))
   }
 }
+
+test('分页拆开图片回执与工具调用时补齐调用，保留旧页游标和当前执行状态', async () => {
+  const latest = thread('receipt', 'response')
+  latest.executionState = 'waiting'
+  latest.timeline[0] = { kind: 'tool_result', itemId: 'receipt', toolCallId: 'photo', status: 'success', content: '{}' }
+  const older = thread('previous', 'read')
+  older.timeline[1] = { kind: 'tool_call', itemId: 'read', toolCallId: 'photo', name: 'read_post_image',
+    arguments: { postId: 1, fileId: 2 } }
+  const linked = await withToolCalls(latest, async before => {
+    assert.equal(before, 'receipt')
+    return older
+  })
+  assert.deepEqual(linked.timeline.map(item => item.itemId), ['read', 'receipt', 'response'])
+  assert.equal(linked.executionState, 'waiting')
+  assert.equal(linked.nextBefore, 'read')
+  assert.equal(await withToolCalls(linked, async () => assert.fail('不应重复读取')), linked)
+  assert.deepEqual(olderHistory(linked, thread('previous')).timeline, [...older.timeline, ...latest.timeline])
+})
 
 test('刷新最新页保留向前翻阅的位置，移除已答复的问题，旧页不能恢复过期审批', () => {
   const current = thread('2', '3')

@@ -32,6 +32,29 @@ export function olderHistory(current: ThreadDetail, page: ThreadDetail): ThreadD
   }
 }
 
+// 工具结果只带调用编号。分页切在调用与结果之间时，补到对应调用为止，保留其余历史的游标。
+export async function withToolCalls(detail: ThreadDetail,
+  earlier: (before: string) => Promise<ThreadDetail>): Promise<ThreadDetail> {
+  const missing = new Set(detail.timeline.flatMap(item => item.kind === 'tool_result' ? [item.toolCallId] : []))
+  for (const item of detail.timeline) {
+    if (item.kind === 'tool_call' || item.kind === 'decision') missing.delete(item.toolCallId)
+  }
+  const cursors = new Set<string>()
+  while (missing.size && detail.hasMore && detail.nextBefore && !cursors.has(detail.nextBefore)) {
+    cursors.add(detail.nextBefore)
+    const page = await earlier(detail.nextBefore)
+    for (let i = page.timeline.length - 1; i >= 0; i--) {
+      const item = page.timeline[i]
+      if (item.kind === 'tool_call') missing.delete(item.toolCallId)
+      if (!missing.size && i > 0) {
+        return olderHistory(detail, { ...page, timeline: page.timeline.slice(i), hasMore: true, nextBefore: item.itemId })
+      }
+    }
+    detail = olderHistory(detail, page)
+  }
+  return detail
+}
+
 const activity: Record<string, string> = {
   ls: '正在浏览目录', glob: '正在查找文件', grep: '正在检索资料', read_file: '正在阅读资料',
   create_task_draft: '正在保存草稿', update_task_draft: '正在更新草稿', publish_task_draft: '正在核对发布信息',
