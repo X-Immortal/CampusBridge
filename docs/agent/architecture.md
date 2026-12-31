@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.35 · **更新日期：** 2026-12-31
+**版本：** 1.36 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -83,12 +83,12 @@ flowchart TB
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
 | 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端。业务工具和助手基础工具全量常驻，Skills 索引常驻，正文与参考资料按需读取 |
-| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、`DeltaChannel`、psycopg、SQLAlchemy Core、Alembic | 框架管理消息增量、快照与执行恢复，应用管理会话索引、提取进度、Canvas 和账号设置 |
+| 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、`DeltaChannel`、psycopg、SQLAlchemy Core、Alembic | 框架管理消息增量、快照与执行恢复，应用管理会话索引、待处理输入、Canvas 和账号设置 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号管理自然语言记忆，支持后台批量提取、会话首次召回和模型主动读写 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
 | 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
 
-**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要、召回结果和消息，在本次模型输入末尾提供当前时间。
+**中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要和消息，在本次模型输入末尾提供当前时间。
 
 | 能力 | 采用的中间件 | 配置边界 |
 | --- | --- | --- |
@@ -212,7 +212,7 @@ flowchart TB
     Core --> Domain["业务工具与领域知识"]
     Core --> Session
     Core -->|自动召回与记忆工具| Memory
-    Batch["后台批量提取"] -->|新增对话与提取进度| Session
+    Batch["进程内提取调度"] -->|近期对话| History["LangGraph Checkpointer"]
     Batch --> Memory
     Memory -->|记忆开关| Session
     Memory --> Mem0["Mem0 OSS · pgvector"]
@@ -256,15 +256,17 @@ flowchart TB
 
 | 内容 | 保存与使用方式 |
 | --- | --- |
-| 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存摘要及覆盖位置、会话召回结果和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
-| 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。摘要和初始召回结果之后按时间追加消息，末尾附上当前时间 |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存摘要、摘要覆盖位置和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
+| 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。在摘要后按会话顺序保留近期消息，首次召回的记忆作为会话内容参与压缩。末尾附上当前时间 |
 | 长对话 | 主模型优先[复用 Agent 提示生成滚动摘要](design/context-engineering.md#22-摘要生成与历史恢复)。框架按覆盖位置接续近期原文，完整历史可供回看。摘要生成最终失败时通过 `RUN_ERROR` 结束本轮 |
 | 长期记忆 | Memory Service 从登录身份取得 `user_id`，按账号开关控制记忆读写，按编号操作时校验条目归属。自动提取、召回与[对话中的记忆工具](design/context-engineering.md#34-模型记忆工具)共用同一账号的 Mem0 OSS 记忆 |
-| 后台提取 | 按会话记录提取进度。达到轮数或空闲时长后，从已有历史读取新增的用户与助手对话，交给 Mem0 提取。提取模型默认复用主模型 |
+| 后台提取 | 服务进程按会话累计轮数、记录空闲时间。达到任一阈值后从 LangGraph 读取最近几轮对话，交给 Mem0 提取。提取模型默认复用主模型 |
 | Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
 | 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
-开启长期记忆时，每个会话首次推理使用固定语义查询加载账号的个人背景和长期偏好。后续输入、工具循环、Steer 和 Continue 沿用已加载的内容。模型可根据新线索主动检索。用户在对话中纠正、删除记忆或在设置中关闭、清空记忆后，相关会话在下次推理前更新或移除已加载的内容。
+开启长期记忆时，新会话首次推理通过固定语义查询加载账号背景。自动召回和后台提取尽力执行，失败时记录日志，对话照常进行。模型可在需要时主动检索最新记忆。
+
+Mem0 管理账号记忆，LangGraph 保存当时读入会话的内容。记忆变动影响后续检索，已读内容随会话保留和压缩。关闭时暂停记忆读写。关闭或清空时撤销该账号待执行的提取，清空或重新开启后从新的发言开始积累。
 
 记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
