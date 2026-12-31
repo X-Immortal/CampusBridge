@@ -22,6 +22,9 @@ agent_service:
   - 'core-service/pom.xml'
   - 'core-service/Dockerfile'
   - 'core-service/.dockerignore'
+  - 'deploy/prod/docker-compose.yml'
+  - 'deploy/prod/.env.example'
+  - '.github/workflows/deploy.yml'
   - 'deploy/test/docker-compose.yml'
   - 'deploy/test/.env.example'
   - 'deploy/mysql/my.cnf'
@@ -54,6 +57,17 @@ frontend_image:
   - 'frontend/Dockerfile'
   - 'frontend/dist-nginx.conf'
   - 'frontend/.dockerignore'
+  - '.github/workflows/deploy.yml'
+
+agent_service_image:
+  - 'agent-service/src/**'
+  - 'agent-service/skills/**'
+  - 'agent-service/migrations/**'
+  - 'agent-service/alembic.ini'
+  - 'agent-service/pyproject.toml'
+  - 'agent-service/uv.lock'
+  - 'agent-service/Dockerfile'
+  - 'agent-service/.dockerignore'
   - '.github/workflows/deploy.yml'
 
 deployment:

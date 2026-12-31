@@ -1,10 +1,12 @@
 # 服务器演示部署
 
-目标域名为 `campusbridge.trueisdui.online`。宿主机 Nginx 负责 HTTPS、API、通知 SSE 和聊天 WebSocket；`frontend` 和 `core-service` 分别绑定 `127.0.0.1:18101`、`127.0.0.1:18100`。服务器部署根目录为 `/home/latrommI/campusbridge`，保留仓库 `deploy/` 的相对结构。
+目标域名为 `campusbridge.trueisdui.online`。宿主机 Nginx 负责 HTTPS、API、通知 SSE 和聊天 WebSocket。三个应用仅绑定宿主机回环地址，Nginx 将 `/api/agent/` 转发到助手（18102，关闭 SSE 缓冲），其余 `/api/` 请求转发到业务服务（18100），页面请求转发到前端（18101）。服务器部署根目录为 `/home/latrommI/campusbridge`，保留仓库 `deploy/` 的相对结构。
 
 ## 共享 MySQL 边界与服务编排
 
-应用编排位于本目录（`deploy/prod/docker-compose.yml`），管理 `core-service`、`frontend` 和本应用专用 `redis`；Redis 数据与上传文件分别持久化到命名卷，容器日志每个服务最多保留三份 10 MB 文件。
+应用编排位于本目录（`deploy/prod/docker-compose.yml`），管理 `core-service`、`agent-service`、`frontend`、`redis` 和 `agent-postgres`。Redis 数据、助手数据库与上传文件分别持久化到命名卷。容器日志每个服务最多保留三份 10 MB 文件。
+
+助手通过 Compose 内网地址 `http://core-service:8080` 调用业务接口，与业务服务共用 `JWT_SECRET`。助手专用 PostgreSQL 16 自带 pgvector，数据保存在 `agent-pg-data`，不映射宿主机端口。助手容器启动时先执行 `alembic upgrade head`，再启动单进程 API 服务。
 
 MySQL 实例独立于应用编排，既可使用仓库内的 `deploy/database/docker-compose.yml` 单独运行，也可接入服务器上与其他应用共享的 MySQL 9.7 LTS 实例（按库隔离）。持续部署**不接管** `deploy/database` 容器启停与全局 `my.cnf` 配置。
 
@@ -16,8 +18,8 @@ MySQL 实例独立于应用编排，既可使用仓库内的 `deploy/database/do
 
 为避免自动同步密钥配置时覆盖未重建服务的镜像标签，生产目录将**环境配置**与**已部署镜像状态**拆分为两个文件：
 
-- `deploy/prod/.env`（`chmod 600`）：仅保存应用密钥、数据库连接及邮件/网络覆盖配置。日常由 CD 从 GitHub Secrets 整份覆盖生成，不再手工上服务器维护；废弃键（如旧 `BACKEND_IMAGE`）会随整份覆盖自然清除。
-- `deploy/prod/.deployed-images.env`（`chmod 600`）：单独记录最近一次健康检查通过的 `CORE_SERVICE_IMAGE` 与 `FRONTEND_IMAGE`（适配按需构建与 `sha-<commit>` 不可变标签）。仅在本次发布健康检查全部通过后更新。
+- `deploy/prod/.env`（`chmod 600`）：保存应用密钥、数据库连接、模型、邮件与网络配置。日常由 CD 从 GitHub Secrets 和 Variables 整份覆盖生成，不再手工上服务器维护；废弃键（如旧 `BACKEND_IMAGE`）会随整份覆盖自然清除。
+- `deploy/prod/.deployed-images.env`（`chmod 600`）：单独记录最近一次健康检查通过的 `CORE_SERVICE_IMAGE`、`AGENT_SERVICE_IMAGE` 与 `FRONTEND_IMAGE`（适配按需构建与 `sha-<commit>` 不可变标签）。仅在本次发布健康检查全部通过后更新。
 
 所有生产 Compose 命令统一显式加载两份文件：
 
@@ -26,6 +28,18 @@ docker compose --env-file .env --env-file .deployed-images.env up -d --no-build 
 ```
 
 实名密钥在演示环境使用与种子数据配套的公开演示值；JWT 和数据库密码应独立使用 `openssl rand -hex 32` 生成。邮件填写 HTTP 发件服务的根地址和授权凭据；留空时预置账号可以登录，但注册、找回密码与换邮箱不能发件。
+
+## 助手配置
+
+首次发布助手前，在仓库 Actions Secrets 中设置 `AGENT_POSTGRES_PASSWORD`，用 `openssl rand -hex 32` 独立生成。密码直接写入数据库连接 URL，可用字符为字母、数字和 `._~-`。PostgreSQL 仅在空卷初始化时创建账号，后续轮换密码需同步修改库内账号。
+
+`MAIN_AGENT` 缺省时，健康检查仍可通过，对话执行返回 HTTP 503。启用对话时将下列格式的单行 JSON 填入同名 Secret，替换模型名、密钥和端点。使用提供方默认端点时可省略 `base_url`。
+
+```json
+{"provider":"openai","name":"example-model","api_key":"example-key","base_url":"https://example.com/v1"}
+```
+
+首次部署成功后，修改 Secrets 或 Variables 可手动运行 `Deploy`（`reset_demo_db=false`）生效，无需重新构建镜像。
 
 ## 数据库迁移与演示数据
 
@@ -53,23 +67,23 @@ sudo nginx -t && sudo systemctl reload nginx
 
 ## 持续部署与演示重置自动化
 
-CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检查成功后调用 `.github/workflows/deploy.yml`，将受影响服务发布为 `ghcr.io/x-immortal/campusbridge-core-service:sha-<commit>` 或 `ghcr.io/x-immortal/campusbridge-frontend:sha-<commit>`，随后通过 SSH 同步部署文件并执行 `.github/scripts/deploy.sh`。发布任务排队执行，不取消进行中的部署。
+CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检查成功后调用 `.github/workflows/deploy.yml`，按改动为 `core-service`、`agent-service` 和 `frontend` 发布 `ghcr.io/x-immortal/campusbridge-<服务名>:sha-<commit>` 镜像，随后通过 SSH 同步部署文件并执行 `.github/scripts/deploy.sh`。发布任务排队执行，不取消进行中的部署。
 
 ### 日常发布流程（`push` 到 `main`）
 
 1. 同步 `deploy/prod`、`deploy/mysql`、`deploy/demo-files` 到服务器部署目录。
-2. 按 GitHub Secrets 整份生成并覆盖 `deploy/prod/.env`（`chmod 600`）；首次部署若缺少 `.deployed-images.env` 则先初始化为空文件。
+2. 按 GitHub Secrets 和 Variables 整份生成并覆盖 `deploy/prod/.env`（`chmod 600`）；首次部署若缺少 `.deployed-images.env` 则先初始化为空文件。
 3. 使用专属最小权限账号对目标单库执行 `mysqldump --no-tablespaces --single-transaction` 备份，压缩保存至 `$PROJECT_DIR/backups/`（`chmod 600`），自动保留最近 5 份。
-4. 登录 GHCR（临时配置结束后删除），拉取本次更新的镜像，使用 `--env-file .env --env-file .deployed-images.env` 执行 `docker compose up -d --no-build --pull never --remove-orphans --wait`；`core-service` 启动时由 Flyway 自动应用新增迁移。
-5. 检查本机后端（`127.0.0.1:18100/api/v1/content?size=1`）与前端（`127.0.0.1:18101/`）就绪后，同步宿主机 Nginx 配置（`nginx -t` 并 `reload`），再验证 `https://campusbridge.trueisdui.online/api/v1/content?size=1`。
+4. 登录 GHCR（临时配置结束后删除），拉取本次更新的镜像。启动助手数据库并等待就绪，执行 `pg_dump -Fc`，在同一备份目录单独保留最近 5 份 `.dump` 文件。使用 `--env-file .env --env-file .deployed-images.env` 执行 `docker compose up -d --no-build --pull never --remove-orphans --wait`；`core-service` 启动时由 Flyway 自动应用新增迁移。
+5. 检查本机业务服务、助手和前端就绪后，同步宿主机 Nginx 配置，执行 `nginx -t` 并重载。通过 HTTPS 检查 `/api/v1/content?size=1` 和 `/api/agent/v1/health`。
 6. 全部检查通过后，将本次发布的镜像标签原子写入 `deploy/prod/.deployed-images.env`。
 
 ### 手动部署与重置演示数据（`workflow_dispatch`）
 
 在 GitHub Actions 中针对 `main` 分支可手动触发部署工作流。日常发布与手动部署共用同一个部署队列。
 
-- **`reset_demo_db=false`**：使用已部署镜像更新应用容器，同步最新仓库配置、GitHub Secrets（`.env`）与 Nginx 配置。
-- **`reset_demo_db=true`**：发布当前 `main` 提交的前后端镜像，并执行演示重置。
+- **`reset_demo_db=false`**：使用已部署镜像更新应用容器，同步最新仓库配置、GitHub Secrets 和 Variables（`.env`）与 Nginx 配置。
+- **`reset_demo_db=true`**：发布当前 `main` 提交的三个应用镜像，重置 MySQL 演示库和 Redis，保留助手的 PostgreSQL 数据。
   1. 对目标单库执行 `mysqldump --no-tablespaces --single-transaction` 备份并保留最近 5 份；
   2. 拉取本次发布的镜像，停止 `core-service`；
   3. 仅删除目标库内所有表（含 `flyway_schema_history`，不执行 `DROP DATABASE`）；
@@ -88,6 +102,10 @@ CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检
 | --- | --- | --- |
 | `SERVER_HOST`、`SERVER_USER`、`SERVER_SSH_KEY`、`SERVER_KNOWN_HOSTS`、`SERVER_PROJECT_DIR` | 必填 | SSH 连接与服务器部署根目录，使用项目专用密钥并固定主机公钥 |
 | `MYSQL_PASSWORD` | 必填 | `campusbridge` 专属数据库账号密码 |
+| `AGENT_POSTGRES_PASSWORD` | 必填 | 助手专用 PostgreSQL 密码 |
+| `MAIN_AGENT`、`MEMORY_EXTRACTION` | 可选 | 主模型和记忆提取模型，各自使用单行 JSON |
+| `EMBEDDING` | 可选 | 向量模型 JSON，填写 `name`、`api_key` 和可选的 `base_url` |
+| `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY` | 可选 | Langfuse 项目密钥 |
 | `JWT_SECRET` | 必填 | 至少 32 字节的 JWT 签名密钥 |
 | `CAMPUSBRIDGE_IDENTITY_SECRET` | 必填 | 实名材料加密与查重密钥（演示数据集使用配套演示密钥） |
 | `MYSQL_URL` | 可选 | 覆盖默认 JDBC 地址（格式为 `jdbc:mysql://host[:port]/database[?options]`，端口省略时为 3306） |
@@ -96,3 +114,7 @@ CI 仅由 `main` 的 push 触发，按改动运行对应检查。所有相关检
 | `CAMPUSBRIDGE_MAIL_API_BASE`、`CAMPUSBRIDGE_MAIL_API_KEY` | 可选 | HTTP 邮件服务根地址与授权凭据 |
 
 镜像发布与远端拉取继续使用该次工作流的 `GITHUB_TOKEN`。
+
+### GitHub Actions Variables
+
+可选变量包括 `BUSINESS_HEALTH_CHECK`（默认 `false`）、`MEMORY_EXTRACTION_TURNS`（默认 5）、`MEMORY_IDLE_SECONDS`（默认 1800）、`EMBEDDING_DIMS`（默认 1536）和 `LANGFUSE_BASE_URL`。向量维度应与所选模型的输出一致。

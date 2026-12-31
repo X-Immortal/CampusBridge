@@ -27,6 +27,7 @@ jobs:
       config: ${{ steps.filter.outputs.config }}
       core_service_image: ${{ steps.filter.outputs.core_service_image }}
       frontend_image: ${{ steps.filter.outputs.frontend_image }}
+      agent_service_image: ${{ steps.filter.outputs.agent_service_image }}
       deployment: ${{ steps.filter.outputs.deployment }}
     steps:
       - uses: actions/checkout@v7
@@ -160,16 +161,15 @@ jobs:
           name: agent-service-reports
           path: agent-service/reports/
           if-no-files-found: error
-      - name: Build and start the agent image with an empty database
+      - name: Start the production agent stack with an empty database
         env:
           AGENT_POSTGRES_PASSWORD: ci-example-agent-pg-password
-          AGENT_POSTGRES_PORT: '0'
-          MYSQL_ROOT_PASSWORD: ci-example-root-password
+          MYSQL_DOCKER_NETWORK: bridge
           MYSQL_PASSWORD: ci-example-app-password
           JWT_SECRET: ci-example-jwt-secret-at-least-32-bytes
         run: |
           set -euo pipefail
-          stack=(docker compose -p "agent-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --env-file /dev/null -f deploy/test/docker-compose.yml)
+          stack=(docker compose -p "agent-ci-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" --env-file deploy/prod/.env.example -f deploy/prod/docker-compose.yml)
           trap '"${stack[@]}" down --volumes --rmi local' EXIT
           "${stack[@]}" up --build -d --wait --wait-timeout 120 agent-service || {
             "${stack[@]}" logs agent-service
@@ -203,7 +203,7 @@ jobs:
           done
           images_env="$RUNNER_TEMP/campusbridge-deployed-images.env"
           printf '%s\n' CORE_SERVICE_IMAGE=campusbridge-core-service:ci FRONTEND_IMAGE=campusbridge-frontend:ci \
-            > "$images_env"
+            AGENT_SERVICE_IMAGE=campusbridge-agent-service:ci > "$images_env"
           docker compose --env-file deploy/prod/.env.example --env-file "$images_env" \
             -f deploy/prod/docker-compose.yml config --quiet
 
@@ -216,6 +216,7 @@ jobs:
       !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') &&
       (needs.changes.outputs.core_service_image == 'true' ||
        needs.changes.outputs.frontend_image == 'true' ||
+       needs.changes.outputs.agent_service_image == 'true' ||
        needs.changes.outputs.deployment == 'true')
     permissions:
       contents: read
@@ -224,4 +225,5 @@ jobs:
     with:
       core_service: ${{ needs.changes.outputs.core_service_image == 'true' }}
       frontend: ${{ needs.changes.outputs.frontend_image == 'true' }}
+      agent_service: ${{ needs.changes.outputs.agent_service_image == 'true' }}
     secrets: inherit

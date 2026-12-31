@@ -15,7 +15,22 @@ on:
       frontend:
         required: true
         type: boolean
+      agent_service:
+        required: true
+        type: boolean
     secrets:
+      AGENT_POSTGRES_PASSWORD:
+        required: true
+      MAIN_AGENT:
+        required: false
+      MEMORY_EXTRACTION:
+        required: false
+      EMBEDDING:
+        required: false
+      LANGFUSE_PUBLIC_KEY:
+        required: false
+      LANGFUSE_SECRET_KEY:
+        required: false
       SERVER_HOST:
         required: true
       SERVER_USER:
@@ -64,32 +79,27 @@ jobs:
     steps:
       - uses: actions/checkout@v7
       - name: Login to GHCR
-        if: inputs.core_service || inputs.frontend || env.RESET_DEMO_DB == 'true'
+        if: inputs.core_service || inputs.frontend || inputs.agent_service || env.RESET_DEMO_DB == 'true'
         env:
           GHCR_TOKEN: ${{ github.token }}
         run: printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
 
       - name: Build and push affected images
         id: images
-        if: inputs.core_service || inputs.frontend || env.RESET_DEMO_DB == 'true'
+        if: inputs.core_service || inputs.frontend || inputs.agent_service || env.RESET_DEMO_DB == 'true'
         env:
           BUILD_CORE_SERVICE: ${{ inputs.core_service }}
+          BUILD_AGENT_SERVICE: ${{ inputs.agent_service }}
           BUILD_FRONTEND: ${{ inputs.frontend }}
         run: |
-          if [[ "$RESET_DEMO_DB" == true ]]; then
-            BUILD_CORE_SERVICE=true
-            BUILD_FRONTEND=true
-          fi
           registry="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}"
-          for component in core-service frontend; do
-            if [ "$component" = core-service ]; then
-              enabled="$BUILD_CORE_SERVICE"
-              output=CORE_SERVICE_IMAGE
-            else
-              enabled="$BUILD_FRONTEND"
-              output=FRONTEND_IMAGE
-            fi
-            [ "$enabled" = true ] || continue
+          for component in core-service frontend agent-service; do
+            case "$component" in
+              core-service) enabled="$BUILD_CORE_SERVICE"; output=CORE_SERVICE_IMAGE ;;
+              frontend) enabled="$BUILD_FRONTEND"; output=FRONTEND_IMAGE ;;
+              agent-service) enabled="$BUILD_AGENT_SERVICE"; output=AGENT_SERVICE_IMAGE ;;
+            esac
+            [[ "$enabled" == true || "$RESET_DEMO_DB" == true ]] || continue
             image="$registry/campusbridge-$component:sha-$GITHUB_SHA"
             if ! docker manifest inspect "$image" >/dev/null 2>&1; then
               docker build --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
@@ -115,9 +125,21 @@ jobs:
           SERVER_USER: ${{ secrets.SERVER_USER }}
           PROJECT_DIR: ${{ secrets.SERVER_PROJECT_DIR }}
           CORE_SERVICE_IMAGE: ${{ steps.images.outputs.CORE_SERVICE_IMAGE }}
+          AGENT_SERVICE_IMAGE: ${{ steps.images.outputs.AGENT_SERVICE_IMAGE }}
           FRONTEND_IMAGE: ${{ steps.images.outputs.FRONTEND_IMAGE }}
           GHCR_USER: ${{ github.actor }}
           GHCR_TOKEN: ${{ github.token }}
+          AGENT_POSTGRES_PASSWORD: ${{ secrets.AGENT_POSTGRES_PASSWORD }}
+          MAIN_AGENT: ${{ secrets.MAIN_AGENT }}
+          MEMORY_EXTRACTION: ${{ secrets.MEMORY_EXTRACTION }}
+          EMBEDDING: ${{ secrets.EMBEDDING }}
+          LANGFUSE_PUBLIC_KEY: ${{ secrets.LANGFUSE_PUBLIC_KEY }}
+          LANGFUSE_SECRET_KEY: ${{ secrets.LANGFUSE_SECRET_KEY }}
+          BUSINESS_HEALTH_CHECK: ${{ vars.BUSINESS_HEALTH_CHECK }}
+          MEMORY_EXTRACTION_TURNS: ${{ vars.MEMORY_EXTRACTION_TURNS }}
+          MEMORY_IDLE_SECONDS: ${{ vars.MEMORY_IDLE_SECONDS }}
+          EMBEDDING_DIMS: ${{ vars.EMBEDDING_DIMS }}
+          LANGFUSE_BASE_URL: ${{ vars.LANGFUSE_BASE_URL }}
           MYSQL_PASSWORD: ${{ secrets.MYSQL_PASSWORD }}
           JWT_SECRET: ${{ secrets.JWT_SECRET }}
           CAMPUSBRIDGE_IDENTITY_SECRET: ${{ secrets.CAMPUSBRIDGE_IDENTITY_SECRET }}
@@ -132,12 +154,16 @@ jobs:
           : "${JWT_SECRET:?JWT_SECRET is required}"
           : "${CAMPUSBRIDGE_IDENTITY_SECRET:?CAMPUSBRIDGE_IDENTITY_SECRET is required}"
           : "${PROJECT_DIR:?SERVER_PROJECT_DIR is required}"
+          : "${AGENT_POSTGRES_PASSWORD:?AGENT_POSTGRES_PASSWORD is required}"
           remote="$SERVER_USER@$SERVER_HOST"
           printf -v remote_dir '%q' "$PROJECT_DIR"
           tar --exclude='.env' --exclude='.deployed-images.env' -cf - deploy/prod deploy/mysql deploy/demo-files \
             | ssh -o BatchMode=yes "$remote" "tar -xf - -C $remote_dir"
           {
-            for key in PROJECT_DIR CORE_SERVICE_IMAGE FRONTEND_IMAGE GHCR_USER GHCR_TOKEN RESET_DEMO_DB \
+            for key in PROJECT_DIR CORE_SERVICE_IMAGE FRONTEND_IMAGE AGENT_SERVICE_IMAGE GHCR_USER GHCR_TOKEN RESET_DEMO_DB \
+                       AGENT_POSTGRES_PASSWORD MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
+                       MEMORY_EXTRACTION_TURNS MEMORY_IDLE_SECONDS EMBEDDING_DIMS \
+                       LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL \
                        MYSQL_PASSWORD JWT_SECRET CAMPUSBRIDGE_IDENTITY_SECRET MYSQL_URL MYSQL_USERNAME \
                        MYSQL_DOCKER_NETWORK CAMPUSBRIDGE_MAIL_API_BASE CAMPUSBRIDGE_MAIL_API_KEY; do
               printf 'export %s=%q\n' "$key" "${!key}"

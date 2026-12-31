@@ -7,6 +7,11 @@ project_dir="$(cd ../.. && pwd)"
 : "${MYSQL_PASSWORD:?MYSQL_PASSWORD is required}"
 : "${JWT_SECRET:?JWT_SECRET is required}"
 : "${CAMPUSBRIDGE_IDENTITY_SECRET:?CAMPUSBRIDGE_IDENTITY_SECRET is required}"
+: "${AGENT_POSTGRES_PASSWORD:?AGENT_POSTGRES_PASSWORD is required}"
+if [[ ! "$AGENT_POSTGRES_PASSWORD" =~ ^[a-zA-Z0-9._~-]+$ ]]; then
+  printf 'AGENT_POSTGRES_PASSWORD 必须使用 URL 安全字符，请用 openssl rand -hex 32 生成。\n' >&2
+  exit 1
+fi
 reset_demo_db="${RESET_DEMO_DB:-false}"
 if [[ "$reset_demo_db" != true && "$reset_demo_db" != false ]]; then
   printf 'RESET_DEMO_DB 必须为 true 或 false。\n' >&2
@@ -65,6 +70,12 @@ write_env_value() {
   write_env_value CAMPUSBRIDGE_IDENTITY_SECRET "$CAMPUSBRIDGE_IDENTITY_SECRET"
   write_env_value CAMPUSBRIDGE_MAIL_API_BASE "${CAMPUSBRIDGE_MAIL_API_BASE:-}"
   write_env_value CAMPUSBRIDGE_MAIL_API_KEY "${CAMPUSBRIDGE_MAIL_API_KEY:-}"
+  for key in AGENT_POSTGRES_PASSWORD MAIN_AGENT MEMORY_EXTRACTION EMBEDDING BUSINESS_HEALTH_CHECK \
+             MEMORY_EXTRACTION_TURNS MEMORY_IDLE_SECONDS EMBEDDING_DIMS \
+             LANGFUSE_PUBLIC_KEY LANGFUSE_SECRET_KEY LANGFUSE_BASE_URL; do
+    write_env_value "$key" "${!key:-}"
+    unset "$key"
+  done
 } > "$staging_dir/app.env"
 mv -f -- "$staging_dir/app.env" .env
 : >> .deployed-images.env
@@ -72,19 +83,17 @@ chmod 600 .env .deployed-images.env
 unset MYSQL_URL MYSQL_USERNAME MYSQL_DOCKER_NETWORK MYSQL_PASSWORD JWT_SECRET \
   CAMPUSBRIDGE_IDENTITY_SECRET CAMPUSBRIDGE_MAIL_API_BASE CAMPUSBRIDGE_MAIL_API_KEY
 
+components=(core-service frontend agent-service)
 services=()
-if [[ -n "${CORE_SERVICE_IMAGE:-}" ]]; then
-  export CORE_SERVICE_IMAGE
-  services+=(core-service)
-else
-  unset CORE_SERVICE_IMAGE
-fi
-if [[ -n "${FRONTEND_IMAGE:-}" ]]; then
-  export FRONTEND_IMAGE
-  services+=(frontend)
-else
-  unset FRONTEND_IMAGE
-fi
+for component in "${components[@]}"; do
+  key="${component^^}"
+  key="${key//-/_}_IMAGE"
+  if [[ -n "${!key:-}" ]]; then
+    services+=("$component")
+  else
+    unset "$key"
+  fi
+done
 registry_token="${GHCR_TOKEN:-}"
 unset GHCR_TOKEN
 
@@ -109,20 +118,29 @@ compose config --quiet
 
 backup_dir="$project_dir/backups"
 mkdir -p -- "$backup_dir"
-backup_tmp="$(mktemp "$backup_dir/.campusbridge-XXXXXX")"
-mysql_client mysqldump --no-tablespaces --single-transaction --skip-lock-tables --set-gtid-purged=OFF --skip-masking-policies \
-  "$mysql_database" </dev/null \
-  | gzip -c > "$backup_tmp"
-backup_file="$backup_dir/campusbridge-$(date -u +%Y%m%dT%H%M%S%NZ).sql.gz"
-mv -- "$backup_tmp" "$backup_file"
-backup_tmp=
-shopt -s nullglob
-backups=("$backup_dir"/campusbridge-*.sql.gz)
-shopt -u nullglob
-if (( ${#backups[@]} > 5 )); then
-  rm -- "${backups[@]:0:${#backups[@]}-5}"
-fi
-printf '已备份数据库 %s 至 %s。\n' "$mysql_database" "$backup_file"
+
+backup_database() {
+  local name="$1" suffix="$2" backup_file
+  local -a backups
+  shift 2
+  backup_tmp="$(mktemp "$backup_dir/.campusbridge-XXXXXX")"
+  "$@" > "$backup_tmp"
+  backup_file="$backup_dir/$name-$(date -u +%Y%m%dT%H%M%S%NZ).$suffix"
+  mv -- "$backup_tmp" "$backup_file"
+  backup_tmp=
+  backups=("$backup_dir/$name"-*."$suffix")
+  if (( ${#backups[@]} > 5 )); then
+    rm -- "${backups[@]:0:${#backups[@]}-5}"
+  fi
+  printf '已备份至 %s。\n' "$backup_file"
+}
+
+dump_mysql() {
+  mysql_client mysqldump --no-tablespaces --single-transaction --skip-lock-tables --set-gtid-purged=OFF --skip-masking-policies \
+    "$mysql_database" </dev/null | gzip -c
+}
+
+backup_database campusbridge sql.gz dump_mysql
 
 if (( ${#services[@]} > 0 )); then
   registry_config="$staging_dir/registry"
@@ -132,6 +150,9 @@ if (( ${#services[@]} > 0 )); then
   DOCKER_CONFIG="$registry_config" compose pull "${services[@]}"
 fi
 unset registry_token
+
+compose up -d --no-build --pull missing --wait agent-postgres
+backup_database campusbridge-agent dump compose exec -T agent-postgres pg_dump -U campusbridge -d campusbridge_agent -Fc
 
 if [[ "$reset_demo_db" == true ]]; then
   test -r "$project_dir/deploy/mysql/reseed_demo_data.sql"
@@ -161,20 +182,21 @@ if [[ "$reset_demo_db" == true ]]; then
 fi
 
 curl --fail --silent --show-error --connect-timeout 3 --max-time 10 http://127.0.0.1:18101/ >/dev/null
+curl --fail --silent --show-error --connect-timeout 3 --max-time 10 http://127.0.0.1:18102/api/agent/v1/health >/dev/null
 
 sudo -n cp nginx/campusbridge.conf /etc/nginx/sites-available/campusbridge
 sudo -n nginx -t
 sudo -n systemctl reload nginx
 curl --fail --silent --show-error --resolve campusbridge.trueisdui.online:443:127.0.0.1 \
   --connect-timeout 3 --max-time 10 'https://campusbridge.trueisdui.online/api/v1/content?size=1' >/dev/null
+curl --fail --silent --show-error --resolve campusbridge.trueisdui.online:443:127.0.0.1 \
+  --connect-timeout 3 --max-time 10 'https://campusbridge.trueisdui.online/api/agent/v1/health' >/dev/null
 
-core_container="$(compose ps -q core-service)"
-frontend_container="$(compose ps -q frontend)"
-core_image="$(docker inspect --format '{{.Config.Image}}' "$core_container")"
-frontend_image="$(docker inspect --format '{{.Config.Image}}' "$frontend_container")"
-{
-  write_env_value CORE_SERVICE_IMAGE "$core_image"
-  write_env_value FRONTEND_IMAGE "$frontend_image"
-} > "$staging_dir/images.env"
+for component in "${components[@]}"; do
+  key="${component^^}"
+  container="$(compose ps -q "$component")"
+  image="$(docker inspect --format '{{.Config.Image}}' "$container")"
+  write_env_value "${key//-/_}_IMAGE" "$image"
+done > "$staging_dir/images.env"
 mv -f -- "$staging_dir/images.env" .deployed-images.env
 printf 'CampusBridge 服务更新与 HTTPS 健康检查完成。\n'
