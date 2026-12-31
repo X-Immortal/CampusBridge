@@ -11,15 +11,15 @@ from campusbridge_agent.auth import authenticate
 from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
+from campusbridge_agent.database import Database
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.memory.database import Database
 from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
-from campusbridge_agent.memory.settings import AccountSettings
-from campusbridge_agent.memory.threads import Threads, ThreadView
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.settings import AccountSettings
+from campusbridge_agent.threads import Threads, ThreadView
 
 
 @dataclass(frozen=True, slots=True)

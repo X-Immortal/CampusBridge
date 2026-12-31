@@ -8,8 +8,8 @@ from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import graph_config
-from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiInput, PageResult
+from campusbridge_agent.threads import ThreadView
 from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
 
 router = APIRouter(prefix="/threads", tags=["threads"])

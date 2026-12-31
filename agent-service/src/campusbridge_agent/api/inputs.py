@@ -146,7 +146,7 @@ class StreamInput(RunAgentInput):
 class PreparedRun:
     input: RunAgentInput
     context: AgentRuntimeContext
-    snapshot: StateSnapshot
+    starts_turn: bool
 
 
 def read_text(value: object) -> str:
@@ -366,5 +366,5 @@ def prepare_input(
             resume=resume,
         ),
         context=context,
-        snapshot=snapshot,
+        starts_turn=latest is not None and not isinstance(body.user_action, QuestionAnswer),
     )

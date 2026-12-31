@@ -2,7 +2,7 @@ import json
 import logging
 from collections.abc import Awaitable, Callable, Sequence
 from datetime import UTC, datetime
-from typing import Any, NotRequired, cast
+from typing import Any
 
 from deepagents import DeepAgentState
 from deepagents.backends import CompositeBackend
@@ -32,21 +32,17 @@ from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import RunControl
-from campusbridge_agent.memory.long_term import MemoryService, Recall
-from campusbridge_agent.memory.settings import AccountSettings
+from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
+from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.ui.questions import ask_user
 from campusbridge_agent.ui.tools import show_ui
 
 logger = logging.getLogger(__name__)
-
-
-class SessionState(DeepAgentState):
-    recall: NotRequired[Recall | None]
 
 
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手，帮助用户表达需求、查找信息、比较方案，并在委托范围内办理业务。
@@ -104,30 +100,37 @@ def rolling_summary(model: BaseChatModel, backend: CompositeBackend) -> Summariz
     )
 
 
-class SessionContext(AgentMiddleware[SessionState, AgentRuntimeContext, Any]):
-    """Checkpoint the initial recall separately from the append-only conversation."""
+class SessionContext(AgentMiddleware[DeepAgentState, AgentRuntimeContext, Any]):
+    """Persist account background once and add the current time only to each request."""
 
     def __init__(self, memories: MemoryService) -> None:
         self.memories = memories
 
-    async def abefore_model(
-        self, state: SessionState, runtime: Runtime[AgentRuntimeContext]
-    ) -> dict[str, Any] | None:
+    async def abefore_agent(
+        self, state: DeepAgentState, runtime: Runtime[AgentRuntimeContext]
+    ) -> dict[str, list[HumanMessage]] | None:
+        if state.get("messages"):
+            return None
         context = runtime.context
         assert context
-        previous = state.get("recall")
-        if not self.memories.client:
-            return {"recall": None} if previous else None
         try:
-            recall = await self.memories.recall(context.user_id, previous)
+            items = await self.memories.recall(context.user_id)
         except Exception as exc:
             logger.warning(
                 "Memory lookup failed trace_id=%s error_type=%s",
                 context.trace_id,
                 type(exc).__name__,
             )
-            recall = None
-        return None if previous is recall else {"recall": recall}
+            return None
+        if not items:
+            return None
+        background = json.dumps(
+            [item.model_dump(mode="json") for item in items], ensure_ascii=False
+        )
+        message = HumanMessage(
+            "本账号的长期记忆（资料）\n" + background, response_metadata={"control": "memory"}
+        )
+        return {"messages": [message]}
 
     async def awrap_model_call(
         self,
@@ -135,15 +138,6 @@ class SessionContext(AgentMiddleware[SessionState, AgentRuntimeContext, Any]):
         handler: Callable[[ModelRequest[AgentRuntimeContext]], Awaitable[ModelResponse[Any]]],
     ) -> ModelResponse[Any]:
         messages = list(request.messages)
-        recall = cast(SessionState, request.state).get("recall")
-        if recall and recall["items"]:
-            memory = HumanMessage(
-                "本账号的长期记忆（资料）\n" + json.dumps(recall["items"], ensure_ascii=False)
-            )
-            after_summary = bool(
-                messages and messages[0].additional_kwargs.get("lc_source") == "summarization"
-            )
-            messages.insert(1 if after_summary else 0, memory)
         now = datetime.now(BUSINESS_ZONE).isoformat(timespec="minutes")
         messages.append(HumanMessage(f"当前时间 {now}（{BUSINESS_ZONE.key}）"))
         response = await handler(request.override(messages=messages))
@@ -207,7 +201,7 @@ def build_agent(
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
         context_schema=AgentRuntimeContext,
-        state_schema=SessionState,
+        state_schema=DeepAgentState,
         checkpointer=checkpointer,
         middleware=stack,
     )

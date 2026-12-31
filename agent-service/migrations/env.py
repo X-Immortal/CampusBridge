@@ -7,8 +7,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 
 from campusbridge_agent.config import Settings
-from campusbridge_agent.memory.database import sqlalchemy_url
-from campusbridge_agent.memory.schema import metadata
+from campusbridge_agent.database import sqlalchemy_url
+from campusbridge_agent.database.schema import metadata
 
 
 def include_name(

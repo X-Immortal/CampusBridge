@@ -4,8 +4,8 @@ from sqlalchemy import select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from campusbridge_agent.database.schema import canvases
 from campusbridge_agent.errors import AgentError, AgentErrorCode
-from campusbridge_agent.memory.schema import canvases
 from campusbridge_agent.schemas import ApiModel, JsonObject
 from campusbridge_agent.ui.operations import (
     Operation,

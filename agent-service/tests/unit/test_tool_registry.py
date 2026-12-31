@@ -5,7 +5,7 @@ from jsonschema import Draft202012Validator
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.harness.approval import BusinessTools
-from campusbridge_agent.memory.settings import AccountSettings
+from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.tools.catalog import EXPOSED_OPERATIONS
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
 

@@ -15,9 +15,9 @@ from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
 )
-from campusbridge_agent.memory.settings import AccountSettings
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry

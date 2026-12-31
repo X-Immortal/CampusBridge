@@ -18,17 +18,17 @@ from campusbridge_agent.api.threads import router as threads_router
 from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
+from campusbridge_agent.database import open_database
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
-from campusbridge_agent.memory.database import open_database
 from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
-from campusbridge_agent.memory.settings import AccountSettings
-from campusbridge_agent.memory.threads import Threads
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.schemas import ApiModel
+from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import knowledge_backend
+from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.registry import ToolRegistry
 
 router = APIRouter(
@@ -105,11 +105,9 @@ def create_app(
                 accounts=accounts,
                 memories=memories,
             )
-            extraction = MemoryExtraction(resolved, memories, graph)
-            if memories.client:
-                tasks = await resources.enter_async_context(asyncio.TaskGroup())
-                tasks.create_task(extraction.run())
-                resources.callback(extraction.stop)
+            tasks = await resources.enter_async_context(asyncio.TaskGroup())
+            extraction = MemoryExtraction(resolved, memories, graph, tasks)
+            resources.callback(extraction.stop)
             app.state.services = AppServices(
                 settings=resolved,
                 models=registry,

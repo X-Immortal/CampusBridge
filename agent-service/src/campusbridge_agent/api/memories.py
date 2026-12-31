@@ -11,4 +11,5 @@ async def clear_memories(
     request: Request, services: Services, context: Runtime
 ) -> ApiResponse[None]:
     await services.memories.clear(context.user_id)
+    services.extraction.discard(context.user_id)
     return reply(request, None)

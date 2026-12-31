@@ -1,7 +1,6 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
-from datetime import timedelta
 from secrets import randbelow
 from unittest.mock import AsyncMock
 from uuid import uuid4
@@ -25,12 +24,10 @@ from scripted import (
     task_fields,
     tool_call,
 )
-from sqlalchemy import func, select, update
 from support import PNG, HashEmbeddings, auth_headers
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.memory.long_term import BACKGROUND_QUERY
-from campusbridge_agent.memory.schema import threads
 from campusbridge_agent.models.registry import ModelRegistry
 
 MEMORIES = f"{PREFIX}/memories"
@@ -123,36 +120,28 @@ async def act(client, model, thread, uid, tool, args, *, error=False):
     return message.text if error else json.loads(message.text)
 
 
-async def progress(services, thread):
-    async with services.database.engine.connect() as conn:
-        return (await conn.execute(select(threads).where(threads.c.thread_id == thread))).one()
+def observe_batches(sdk):
+    completed = asyncio.Event()
+    add = sdk.add
+
+    async def write(*args, **kwargs):
+        try:
+            return await add(*args, **kwargs)
+        finally:
+            completed.set()
+
+    sdk.add = AsyncMock(side_effect=write)
+    return completed
 
 
-async def wait_for_extraction(services, thread):
-    # Observe committed PostgreSQL progress, including a batch resumed on a new app.
-    async with asyncio.timeout(15):
-        while (await progress(services, thread)).memory_last_at is not None:  # noqa: ASYNC110
-            await asyncio.sleep(0.02)
-    row = await progress(services, thread)
-    assert row.memory_cursor == row.memory_end and row.memory_turns == 0
-    return row.memory_cursor
-
-
-async def mark_idle(services, thread):
-    async with services.database.engine.begin() as conn:
-        await conn.execute(
-            update(threads)
-            .where(threads.c.thread_id == thread)
-            .values(memory_last_at=func.now() - timedelta(minutes=31))
-        )
-
-
-async def test_turn_and_idle_batches_process_only_new_dialogue(memory_agent, uid, business_route):
+async def test_turn_batches_include_six_recent_turns_and_question_context(
+    memory_agent, uid, business_route
+):
     client, main, extractor, services = memory_agent
     headers = auth_headers(uid)
     thread = await create_thread(client, headers)
     sdk = services.memories.client
-    sdk.add = AsyncMock(wraps=sdk.add)
+    completed = observe_batches(sdk)
     sdk.search = AsyncMock(wraps=sdk.search)
     business_route.side_effect = BusinessStub().respond
     preference = "我习惯用照片作交付凭证"
@@ -161,13 +150,11 @@ async def test_turn_and_idle_batches_process_only_new_dialogue(memory_agent, uid
     _, pending = await run(client, thread, "看看积分", headers=headers)
     await run(client, thread, headers=headers, resume=answer(pending, "我平常在仙林"))
     await run(client, thread, headers=headers, forwardedProps={"continue": True})
-    assert (await progress(services, thread)).memory_turns == 1
     for msg in ("第三食堂", "晚上六点", "这次取件口令是南风"):
         await run(client, thread, msg, headers=headers)
-    assert (await progress(services, thread)).memory_turns == 4
-    assert not extractor.calls
+    sdk.add.assert_not_awaited()
     await run(client, thread, preference, headers=headers)
-    first_end = await wait_for_extraction(services, thread)
+    await asyncio.wait_for(completed.wait(), timeout=15)
     sdk.search.assert_awaited_once()
     assert len(extractor.calls) == 1
     assert preference in str(extractor.calls[0]) and "南风" in str(extractor.calls[0])
@@ -179,36 +166,67 @@ async def test_turn_and_idle_batches_process_only_new_dialogue(memory_agent, uid
     assert "请补充说明" in batch[1]["content"] and "我平常在仙林" in batch[1]["content"]
     assert all(m["content"].startswith("[") and "T" in m["content"] for m in batch)
     assert "balance" not in str(batch) and "用户点击" not in str(batch)
-    await run(client, thread, "剩余的一轮", headers=headers)
-    await mark_idle(services, thread)
-    services.extraction.wakeup.set()
-    assert await wait_for_extraction(services, thread) > first_end
-    latest = sdk.add.await_args.args[0]
-    assert len(latest) == 2 and "剩余的一轮" in latest[0]["content"] and "南风" not in str(latest)
-    await services.extraction.process_due()
+    completed.clear()
+    for index in range(6, 11):
+        await run(client, thread, f"追加第{index}轮", headers=headers)
+    await asyncio.wait_for(completed.wait(), timeout=15)
     assert sdk.add.await_count == 2
+    latest = sdk.add.await_args.args[0]
+    assert len(latest) == 12 and preference in latest[0]["content"]
+    assert "追加第10轮" in latest[-2]["content"] and "南风" not in str(latest)
     other = await create_thread(client, headers)
     await run(client, other, preference, headers=headers)
     assert [m["content"] for m in recalled(main.calls[-1])] == [preference]
 
 
-async def test_failing_batch_restarts_at_previous_position(settings, uid):
+async def test_idle_batch_after_parallel_resume_includes_answer(settings, uid):
     headers = auth_headers(uid)
+    settings.memory_idle_seconds = 1
+    async with memory_app(settings) as (client, model, extractor, services):
+        sdk = services.memories.client
+        completed = observe_batches(sdk)
+        thread = await create_thread(client, headers)
+        extractor.enqueue(facts(), facts())
+        calls = [question_call("home"), tool_call("get_my_points", {}, "points")]
+        model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+        _, pending = await run(client, thread, "帮我看看积分", headers=headers)
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        completed.clear()
+        await run(client, thread, headers=headers, resume=answer(pending, "我长期住在仙林"))
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        assert sdk.add.await_count == 2
+        rows = sdk.add.await_args.args[0]
+        assert "我长期住在仙林" in rows[1]["content"]
+        assert "请补充说明" in rows[1]["content"]
+        assert "balance" not in str(rows)
+
+
+async def test_failed_extraction_waits_for_the_next_batch_and_restart_drops_timers(
+    settings, uid, caplog
+):
+    headers = auth_headers(uid)
+    settings.memory_extraction_turns = 2
     async with memory_app(settings) as (client, _, _, services):
         thread = await create_thread(client, headers)
-        await run(client, thread, "我平时周五有空", headers=headers)
-        await mark_idle(services, thread)
-        services.memories.client.add = AsyncMock(side_effect=RuntimeError("模型超时"))
-        await services.extraction.process_due()
-        services.memories.client.add.assert_awaited_once()
-        failed = await progress(services, thread)
-        assert failed.memory_cursor == 0 and failed.memory_turns == 1
-    extractor = ScriptedModel()
-    extractor.enqueue(facts())
-    async with memory_app(settings, extractor=extractor) as (_, _, _, services):
-        assert await wait_for_extraction(services, thread) == failed.memory_end
-        assert "我平时周五有空" in str(extractor.calls)
-        assert len(extractor.calls) == 1
+        sdk = services.memories.client
+        sdk.add = AsyncMock(side_effect=TimeoutError())
+        completed = observe_batches(sdk)
+        for turn in ["这周五有空", "上午三节课"]:
+            await run(client, thread, turn, headers=headers)
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        assert "Memory extraction failed" in caplog.text
+        await run(client, thread, "下周一有课", headers=headers)
+        sdk.add.assert_awaited_once()
+    async with memory_app(settings) as (client, _, extractor, services):
+        sdk = services.memories.client
+        completed = observe_batches(sdk)
+        extractor.enqueue(facts())
+        await run(client, thread, "周二没课", headers=headers)
+        sdk.add.assert_not_awaited()
+        await run(client, thread, "周三没课", headers=headers)
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        sdk.add.assert_awaited_once()
+        assert "周三没课" in str(extractor.calls)
 
 
 async def test_stop_and_steer_are_one_idle_batch_and_do_not_trigger_a_second_search(settings, uid):
@@ -221,7 +239,8 @@ async def test_stop_and_steer_are_one_idle_batch_and_do_not_trigger_a_second_sea
         thread = await create_thread(client, headers)
         sdk = services.memories.client
         sdk.search = AsyncMock(wraps=sdk.search)
-        sdk.add = AsyncMock(wraps=sdk.add)
+        completed = observe_batches(sdk)
+        services.extraction.idle = 1
         extractor.enqueue(facts())
         path = f"{PREFIX}/threads/{thread}/runs/active"
         task = asyncio.create_task(run(client, thread, "我在仙林", headers=headers, runId="active"))
@@ -238,79 +257,84 @@ async def test_stop_and_steer_are_one_idle_batch_and_do_not_trigger_a_second_sea
             assert events[-1]["code"] == "RUN_CANCELLED"
         finally:
             release.set()
-        row = await progress(services, thread)
-        assert row.memory_turns == 1 and not row.pending_inputs
-        await mark_idle(services, thread)
-        await services.extraction.process_due()
+        await completed.wait()
+        sdk.add.assert_awaited_once()
         first, second = sdk.add.await_args.args[0]
         assert first["content"].endswith("我在仙林") and second["content"].endswith("周末有时间")
         await run(client, thread, headers=headers, forwardedProps={"continue": True})
         sdk.search.assert_awaited_once()
 
 
-async def test_new_turn_during_extraction_belongs_to_next_batch(settings, uid):
+async def test_clear_waits_for_running_extraction_and_discards_pending_work(settings, uid):
     headers = auth_headers(uid)
+    settings.memory_extraction_turns = 2
     async with memory_app(settings) as (client, _, extractor, services), asyncio.timeout(15):
         thread = await create_thread(client, headers)
+        sdk = services.memories.client
         entered, release = asyncio.Event(), asyncio.Event()
-        extract = services.memories.client.add
+        extract = sdk.add
 
         async def hold(*args, **kwargs):
             entered.set()
             await release.wait()
             return await extract(*args, **kwargs)
 
-        services.memories.client.add = AsyncMock(side_effect=hold)
-        extractor.enqueue(facts(), facts())
-        for msg in ["第一轮", "第二轮", "第三轮", "甲"]:
-            await run(client, thread, msg, headers=headers)
-        await run(client, thread, "乙", headers=headers)
+        sdk.add = AsyncMock(side_effect=hold)
+        extractor.enqueue(facts("我平时周六有空"))
+        await run(client, thread, "我平时周六有空", headers=headers)
+        await run(client, thread, "周日下午也行", headers=headers)
         try:
             await entered.wait()
-            await run(client, thread, "丙", headers=headers)
+            await run(client, thread, "周三上课", headers=headers)
+            clear = asyncio.create_task(client.delete(MEMORIES, headers=headers))
+            await asyncio.sleep(0)
+            assert not clear.done()
         finally:
             release.set()
-        async with services.accounts.memory_lock(uid):
-            row = await progress(services, thread)
-            assert row.memory_turns == 1 and (row.memory_cursor, row.memory_end) == (10, 12)
-        await run(client, thread, "丁", headers=headers)
-        await mark_idle(services, thread)
-        services.extraction.wakeup.set()
-        await wait_for_extraction(services, thread)
-        batches = services.memories.client.add.await_args_list
-        assert len(batches) == 2
-        assert "丙" not in str(batches[0].args) and "丙" in str(batches[1].args)
-        assert "乙" not in str(batches[1].args)
+        assert (await clear).is_success
+        assert not (await sdk.get_all(filters={"user_id": str(uid)}))["results"]
+        assert not services.extraction.pending
+        sdk.add.assert_awaited_once()
 
 
 @pytest.mark.parametrize("control", ["clear", "disable"])
-async def test_reset_discards_older_batches_and_loaded_recall(memory_agent, uid, control):
-    client, main, extractor, services = memory_agent
+async def test_reset_limits_future_batches_and_keeps_existing_context(settings, uid, control):
     headers = auth_headers(uid)
-    sdk = services.memories.client
     text = "之前我住在鼓楼"
-    await sdk.add(text, user_id=str(uid), infer=False)
-    thread = await create_thread(client, headers)
-    await run(client, thread, text, headers=headers)
-    assert recalled(main.calls[-1])
-    if control == "clear":
-        assert (await client.delete(MEMORIES, headers=headers)).status_code == 200
-    else:
-        await client.patch(SETTINGS, json={"memoryEnabled": False}, headers=headers)
-        await run(client, thread, "这段关闭记忆", headers=headers)
-        assert not recalled(main.calls[-1])
-        await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
-    assert await wait_for_extraction(services, thread) > 0
-    query = "现在已经搬家" if control == "clear" else text
-    await run(client, thread, query, headers=headers)
-    assert bool(recalled(main.calls[-1])) == (control == "disable")
-    extractor.enqueue(facts())
-    await mark_idle(services, thread)
-    await services.extraction.process_due()
-    assert len(extractor.calls) == 1
-    assert "这段关闭记忆" not in str(extractor.calls)
-    if control == "clear":
-        assert text not in str(extractor.calls)
+    async with memory_app(settings) as (client, main, _, services):
+        sdk = services.memories.client
+        await sdk.add(text, user_id=str(uid), infer=False)
+        thread = await create_thread(client, headers)
+        await run(client, thread, text, headers=headers)
+        (saved,) = recalled(main.calls[-1])
+        if control == "clear":
+            assert (await client.delete(MEMORIES, headers=headers)).is_success
+        else:
+            assert (
+                await client.patch(SETTINGS, json={"memoryEnabled": False}, headers=headers)
+            ).is_success
+        assert not services.extraction.pending
+        if control == "disable":
+            await run(client, thread, "这段关闭记忆", headers=headers)
+            assert recalled(main.calls[-1]) == [saved]
+            assert (
+                await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
+            ).is_success
+
+    settings.memory_extraction_turns = 1
+    async with memory_app(settings) as (client, main, extractor, services):
+        sdk = services.memories.client
+        completed = observe_batches(sdk)
+        extractor.enqueue(facts(), facts())
+        await run(client, thread, "现在已经搬家", headers=headers)
+        assert recalled(main.calls[-1]) == [saved]
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        rows = sdk.add.await_args.args[0]
+        assert "现在已经搬家" in str(rows)
+        assert text not in str(rows) and "这段关闭记忆" not in str(rows)
+        other = await create_thread(client, headers)
+        await run(client, other, "我住在哪里", headers=headers)
+        assert bool(recalled(main.calls[-1])) == (control == "disable")
 
 
 async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent, uid):
@@ -319,12 +343,17 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
     owned = await create_thread(client, auth_headers(uid))
     unrelated = await create_thread(client, auth_headers(other))
     before, after = "我平时在仙林校区取件", "我平时在鼓楼校区取件"
-    saved = await act(client, model, owned, uid, "add_memory", {"content": before})
-    assert saved["content"] == before
-    assert saved["created_at"] and saved["updated_at"]
-    key = {"memory_id": saved["memory_id"]}
+    sdk = services.memories.client
+    sdk.get = AsyncMock(wraps=sdk.get)
+    added = await act(client, model, owned, uid, "add_memory", {"content": before})
+    sdk.get.assert_not_awaited()
+    (entry,) = added["results"]
+    assert entry["event"] == "ADD" and entry["memory"] == before
+    key = {"memory_id": entry["id"]}
     found = await act(client, model, owned, uid, "search_memories", {"query": before})
-    assert found == {"memories": [saved]}
+    (saved,) = found["memories"]
+    assert saved["memory_id"] == entry["id"] and saved["content"] == before
+    assert saved["created_at"] and saved["updated_at"]
     assert not extractor.calls
     assert (await act(client, model, unrelated, other, "search_memories", {"query": before})) == {
         "memories": []
@@ -332,9 +361,13 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
     for name, args in [("update_memory", {**key, "content": after}), ("delete_memory", key)]:
         assert "未找到" in await act(client, model, unrelated, other, name, args, error=True)
     assert (await services.memories.client.get(saved["memory_id"]))["memory"] == before
+    sdk.get.reset_mock()
     changed = await act(client, model, owned, uid, "update_memory", {**key, "content": after})
-    assert changed["memory_id"] == saved["memory_id"] and changed["content"] == after
-    await act(client, model, owned, uid, "delete_memory", key)
+    assert changed == {"message": "Memory updated successfully!"}
+    sdk.get.assert_awaited_once_with(entry["id"])
+    assert (await sdk.get(entry["id"]))["memory"] == after
+    deleted = await act(client, model, owned, uid, "delete_memory", key)
+    assert deleted == {"message": "Memory deleted successfully!"}
     assert not await services.memories.client.get(saved["memory_id"])
     assert "未找到" in await act(client, model, owned, uid, "delete_memory", key, error=True)
 
@@ -366,7 +399,7 @@ async def test_memory_timeout_returns_a_tool_error_to_the_model(memory_agent, ui
     sdk = services.memories.client
     thread = await create_thread(client, auth_headers(uid))
     saved = await act(client, model, thread, uid, "add_memory", {"content": "周五有空"})
-    key = {"memory_id": saved["memory_id"]}
+    key = {"memory_id": saved["results"][0]["id"]}
     name, args = {
         "search": ("search_memories", {"query": "空闲时间"}),
         "add": ("add_memory", {"content": "平时在鼓楼"}),
@@ -377,6 +410,22 @@ async def test_memory_timeout_returns_a_tool_error_to_the_model(memory_agent, ui
     result = await act(client, model, thread, uid, name, args, error=True)
     assert "超时" in result
     assert ("可能已生效" in result) == (operation != "search")
+
+
+async def test_failed_first_search_keeps_conversation_available_without_repeated_lookups(
+    memory_agent, uid, caplog
+):
+    client, model, _, services = memory_agent
+    sdk = services.memories.client
+    sdk.search = AsyncMock(side_effect=TimeoutError())
+    headers = auth_headers(uid)
+    thread = await create_thread(client, headers)
+    for message in ["看看任务", "接着说"]:
+        _, events = await run(client, thread, message, headers=headers)
+        assert finished(events)
+        assert not recalled(model.calls[-1])
+    sdk.search.assert_awaited_once()
+    assert "Memory lookup failed" in caplog.text
 
 
 async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start(settings, uid):
@@ -398,6 +447,8 @@ async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start
         assert saved["content"] == preference
         assert all(recalled(call) == [saved] for call in model.calls)
         assert saved["memory_id"] not in str(events)
+        history = (await client.get(f"{PREFIX}/threads/{thread}", headers=headers)).json()["data"]
+        assert saved["memory_id"] not in str(history["timeline"])
         await run(client, thread, "第二轮", headers=headers)
         await run(client, thread, forwardedProps={"continue": True}, headers=headers)
         sdk.search.assert_awaited_once_with(
@@ -411,18 +462,22 @@ async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start
         sdk.search.assert_not_awaited()
         other = await create_thread(client, headers)
         key = {"memory_id": saved["memory_id"]}
-        changed = await act(
+        await act(
             client, model, other, uid, "update_memory", {**key, "content": "我平时在鼓楼校区取件"}
         )
         await run(client, thread, "更新后", headers=headers)
-        assert recalled(model.calls[-1]) == [changed]
+        assert recalled(model.calls[-1]) == [saved]
+        latest = await act(client, model, thread, uid, "search_memories", {"query": "取件校区"})
+        assert latest["memories"][0]["content"] == "我平时在鼓楼校区取件"
         await act(client, model, other, uid, "delete_memory", key)
         await run(client, thread, "删除后", headers=headers)
-        assert not recalled(model.calls[-1])
-        assert sdk.search.await_count == 1
+        assert recalled(model.calls[-1]) == [saved]
+        assert sdk.search.await_count == 2
 
 
-async def test_recall_survives_rolling_summary_outside_the_archived_messages(settings, uid):
+async def test_rolling_summary_includes_recall_and_archives_it_with_original_messages(
+    settings, uid
+):
     headers = auth_headers(uid)
     model = ScriptedModel(profile={"max_input_tokens": 48000})
     async with memory_app(settings, model=model) as (client, _, _, services):
@@ -440,18 +495,19 @@ async def test_recall_survives_rolling_summary_outside_the_archived_messages(set
         assert events[-1]["type"] == "RUN_FINISHED"
         call = model.calls[-1]
         assert "旧对话摘要" in call[1].text
-        assert recalled(call[2:3]) == [saved]
+        assert recalled(model.calls[0]) == [saved]
+        assert not recalled(call)
         assert saved["memory_id"] not in str(events)
         state = await services.graph.aget_state({"configurable": {"thread_id": thread}})
-        assert state.values["recall"]["items"] == [saved]
-        assert saved["memory_id"] not in str(state.values["files"])
+        assert recalled(state.values["messages"]) == [saved]
+        assert saved["memory_id"] in str(state.values["files"])
         await run(client, thread, "继续", headers=headers)
-        assert recalled(model.calls[-1]) == [saved]
+        assert not recalled(model.calls[-1])
         sdk.search.assert_awaited_once()
 
 
 @pytest.mark.parametrize("action", ["disable", "clear", "update", "delete"])
-async def test_account_changes_while_tool_is_running_apply_at_next_inference(
+async def test_account_changes_while_tool_is_running_keep_the_same_context(
     memory_agent, business_route, uid, action
 ):
     client, model, _, services = memory_agent
@@ -495,11 +551,7 @@ async def test_account_changes_while_tool_is_running_apply_at_next_inference(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "points"
     )
     assert points.status == "success" and json.loads(points.text)["balance"] == 50
-    loaded = recalled(model.calls[-1])
-    if action == "update":
-        assert [item["content"] for item in loaded] == ["我平时在鼓楼校区取件"]
-    else:
-        assert loaded == []
+    assert recalled(model.calls[-1]) == [saved]
 
 
 async def test_partial_sdk_clear_is_not_reported_as_success(memory_agent, uid):
@@ -533,7 +585,7 @@ async def test_disabled_account_and_clear_all_preserve_history_and_other_users(m
         ("delete_memory", key),
     ]:
         assert "关闭" in await act(client, model, thread, uid, tool, args, error=True)
-        assert not recalled(model.calls[-1])
+        assert recalled(model.calls[-1]) == [saved]
     assert (await sdk.get(saved["memory_id"]))["memory"] == text
     assert (await client.delete(MEMORIES, headers=headers)).status_code == 200
     assert not await sdk.get(saved["memory_id"])
@@ -545,7 +597,7 @@ async def test_disabled_account_and_clear_all_preserve_history_and_other_users(m
     ).status_code == 404
     await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
     await run(client, thread, text, headers=headers)
-    assert not recalled(model.calls[-1])
+    assert recalled(model.calls[-1]) == [saved]
     timeline = (await client.get(f"{PREFIX}/threads/{thread}", headers=headers)).json()["data"][
         "timeline"
     ]

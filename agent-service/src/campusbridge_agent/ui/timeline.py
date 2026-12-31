@@ -14,9 +14,9 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
     interrupted_run_id,
 )
-from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject
 from campusbridge_agent.skills.catalog import FILE_TOOLS
+from campusbridge_agent.threads import ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard

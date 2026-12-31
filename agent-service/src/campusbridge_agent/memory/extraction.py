@@ -1,41 +1,30 @@
-"""Extract only the dialogue added since the last successful Mem0 batch."""
+"""Best-effort extraction from the latest conversation turns in LangGraph."""
 
 import asyncio
 import json
 import logging
 from collections.abc import Sequence
-from datetime import UTC, datetime, timedelta
-from typing import Any
+from datetime import datetime
+from typing import Any, NamedTuple
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.graph.state import CompiledStateGraph
-from sqlalchemy import case, or_, select, update
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.memory.long_term import MemoryService
-from campusbridge_agent.memory.schema import threads
 from campusbridge_agent.runtime import AgentRuntimeContext
 
 logger = logging.getLogger(__name__)
 
-
-def user_text(message: BaseMessage) -> str | None:
-    metadata = message.response_metadata
-    if isinstance(message, HumanMessage):
-        if metadata.get("control") or "userAction" in metadata:
-            return None
-        value = metadata.get("answer", message.text)
-    elif isinstance(message, ToolMessage) and metadata.get("userReply"):
-        value = json.loads(message.text)
-    else:
-        return None
-    return value if isinstance(value, str) else None
+RECENT_TURNS = 6
 
 
 def dialogue(messages: Sequence[BaseMessage], since: datetime | None) -> list[dict[str, str]]:
-    rows = []
-    for message in messages:
+    """Keep replies with their questions and stop at the sixth most recent request."""
+    rows: list[dict[str, str]] = []
+    turns = 0
+    for message in reversed(messages):
         meta = message.response_metadata
         timestamp = meta.get("createdAt")
         if since and (not timestamp or datetime.fromisoformat(timestamp) <= since):
@@ -56,9 +45,20 @@ def dialogue(messages: Sequence[BaseMessage], since: datetime | None) -> list[di
             )
         else:
             continue
-        if text.strip():
-            rows.append({"role": role, "content": f"[{timestamp}] {text}" if timestamp else text})
+        if not text.strip():
+            continue
+        rows.append({"role": role, "content": f"[{timestamp}] {text}" if timestamp else text})
+        if isinstance(message, HumanMessage) and not (meta.get("questionId") or meta.get("steer")):
+            turns += 1
+            if turns == RECENT_TURNS:
+                break
+    rows.reverse()
     return rows
+
+
+class PendingBatch(NamedTuple):
+    turns: int
+    timer: asyncio.TimerHandle
 
 
 class MemoryExtraction:
@@ -67,82 +67,55 @@ class MemoryExtraction:
         settings: Settings,
         memories: MemoryService,
         graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any],
+        tasks: asyncio.TaskGroup,
     ) -> None:
         self.memories = memories
-        self.engine = memories.accounts.engine
         self.graph = graph
+        self.tasks = tasks
         self.turns = settings.memory_extraction_turns
-        self.idle = timedelta(seconds=settings.memory_idle_seconds)
-        self.wakeup = asyncio.Event()
-        self.closing = False
+        self.idle = settings.memory_idle_seconds
+        self.pending: dict[tuple[int, str], PendingBatch] = {}
 
-    async def run(self) -> None:
-        while not self.closing:
-            self.wakeup.clear()
-            try:
-                await self.process_due()
-            except Exception as exc:
-                logger.warning("Memory scheduling failed error_type=%s", type(exc).__name__)
-            try:
-                await asyncio.wait_for(
-                    self.wakeup.wait(), timeout=min(60, self.idle.total_seconds())
-                )
-            except TimeoutError:
-                pass
+    def record(self, user_id: int, thread_id: str, *, new_turn: bool) -> None:
+        key = user_id, thread_id
+        previous = self.pending.pop(key, None)
+        if previous:
+            previous.timer.cancel()
+        turns = (previous.turns if previous else 0) + int(new_turn)
+        if turns >= self.turns:
+            self.tasks.create_task(self._extract(user_id, thread_id))
+        else:
+            timer = asyncio.get_running_loop().call_later(self.idle, self._idle, key)
+            self.pending[key] = PendingBatch(turns, timer)
+
+    def _idle(self, key: tuple[int, str]) -> None:
+        self.pending.pop(key)
+        self.tasks.create_task(self._extract(*key))
+
+    def discard(self, user_id: int) -> None:
+        for key in list(self.pending):
+            if key[0] == user_id:
+                self.pending.pop(key).timer.cancel()
 
     def stop(self) -> None:
-        self.closing = True
-        self.wakeup.set()
+        for batch in self.pending.values():
+            batch.timer.cancel()
+        self.pending.clear()
 
-    async def process_due(self) -> None:
-        c = threads.c
-        cutoff = datetime.now(UTC) - self.idle
-        due = (
-            select(c.thread_id, c.user_id, c.memory_cursor, c.memory_end, c.memory_turns)
-            .where(
-                c.memory_last_at.is_not(None),
-                or_(c.memory_turns >= self.turns, c.memory_last_at <= cutoff),
-            )
-            .order_by(c.memory_last_at)
-        )
-        async with self.engine.connect() as conn:
-            batches = (await conn.execute(due)).all()
-        for batch in batches:
-            if self.closing:
-                return
-            try:
-                await self._extract(*batch)
-            except Exception as exc:
-                logger.warning(
-                    "Memory extraction failed thread_id=%s error_type=%s",
-                    batch.thread_id,
-                    type(exc).__name__,
-                )
-
-    async def _extract(
-        self, thread_id: str, user_id: int, start: int, end: int, turns: int
-    ) -> None:
-        accounts = self.memories.accounts
-        async with accounts.memory_lock(user_id):
-            settings = await accounts.memory(user_id)
-            if settings.enabled:
-                snapshot = await self.graph.aget_state(graph_config(thread_id))
-                messages = snapshot.values["messages"]
-                if len(messages) < end:
-                    raise RuntimeError("Checkpoint has not reached the recorded batch end")
-                rows = dialogue(messages[start:end], settings.since)
+    async def _extract(self, user_id: int, thread_id: str) -> None:
+        try:
+            snapshot = await self.graph.aget_state(graph_config(thread_id))
+            accounts = self.memories.accounts
+            async with accounts.memory_lock(user_id):
+                settings = await accounts.memory(user_id)
+                if not settings.enabled:
+                    return
+                rows = dialogue(snapshot.values.get("messages", []), settings.since)
                 if rows:
                     await self.memories.configured().add(rows, user_id=str(user_id), infer=True)
-            # A new turn can finish while the extraction model is running.
-            c = threads.c
-            done = (
-                update(threads)
-                .where(c.thread_id == thread_id, c.memory_cursor == start)
-                .values(
-                    memory_cursor=end,
-                    memory_turns=c.memory_turns - turns,
-                    memory_last_at=case((c.memory_end == end, None), else_=c.memory_last_at),
-                )
+        except Exception as exc:
+            logger.warning(
+                "Memory extraction failed thread_id=%s error_type=%s",
+                thread_id,
+                type(exc).__name__,
             )
-            async with self.engine.begin() as conn:
-                await conn.execute(done)

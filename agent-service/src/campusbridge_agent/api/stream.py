@@ -97,15 +97,12 @@ async def produce_events(
         if agent.final_state is not None:
             messages = agent.final_state.values.get("messages", [])
             context.run.acknowledge(messages)
-            try:
-                turns = await services.threads.touch(
-                    context,
-                    messages,
-                    len(run.snapshot.values.get("messages", [])),
-                    track_memory=services.memories.client is not None,
+            if services.memories.client:
+                services.extraction.record(
+                    context.user_id, input.thread_id, new_turn=run.starts_turn
                 )
-                if turns >= services.extraction.turns:
-                    services.extraction.wakeup.set()
+            try:
+                await services.threads.touch(context, messages)
             except SQLAlchemyError as exc:
                 logger.warning(
                     "Thread index update failed trace_id=%s error_type=%s",
