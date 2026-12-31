@@ -6,7 +6,7 @@ from datetime import datetime
 from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_core.tools import BaseTool, ToolException
@@ -14,7 +14,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentError, AgentErrorCode
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.settings import AccountSettings
 
@@ -71,7 +71,7 @@ def connect_memory(
                 "provider": "pgvector",
                 "config": {
                     "collection_name": "agent_memories",
-                    "connection_string": str(settings.agent_database_url),
+                    "connection_string": str(settings.agent_database_url.get_secret_value()),
                     "embedding_model_dims": settings.embedding_dims,
                     "hnsw": False,
                 },
@@ -154,7 +154,7 @@ class MemoryService:
     def tools(self) -> list[BaseTool]:
         @tool
         async def search_memories(
-            query: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
+            query: MemoryText, runtime: AgentToolRuntime
         ) -> dict[str, list[JsonObject]]:
             """查找本账号的长期记忆，返回记忆编号、内容和时间。"""
             user_id = runtime.context.user_id
@@ -163,9 +163,7 @@ class MemoryService:
             return {"memories": [item.model_dump(mode="json") for item in items]}
 
         @tool
-        async def add_memory(
-            content: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
-        ) -> JsonObject:
+        async def add_memory(content: MemoryText, runtime: AgentToolRuntime) -> JsonObject:
             """直接保存一条整理好的长期记忆。"""
             user_id = runtime.context.user_id
             async with self.accounts.memory_lock(user_id):
@@ -176,7 +174,7 @@ class MemoryService:
 
         @tool
         async def update_memory(
-            memory_id: UUID, content: MemoryText, runtime: ToolRuntime[AgentRuntimeContext]
+            memory_id: UUID, content: MemoryText, runtime: AgentToolRuntime
         ) -> dict[str, str]:
             """用新内容纠正指定记忆。"""
             user_id, key = runtime.context.user_id, str(memory_id)
@@ -185,9 +183,7 @@ class MemoryService:
                 return await memory_request(client.update(key, text=content), writing=True)
 
         @tool
-        async def delete_memory(
-            memory_id: UUID, runtime: ToolRuntime[AgentRuntimeContext]
-        ) -> dict[str, str]:
+        async def delete_memory(memory_id: UUID, runtime: AgentToolRuntime) -> dict[str, str]:
             """删除本账号的指定记忆。"""
             user_id, key = runtime.context.user_id, str(memory_id)
             async with self.accounts.memory_lock(user_id):

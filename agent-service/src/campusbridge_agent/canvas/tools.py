@@ -1,19 +1,18 @@
 from collections.abc import Awaitable
 from typing import Annotated
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langchain_core.tools import BaseTool, ToolException
 from pydantic import JsonValue, StringConstraints
 
 from campusbridge_agent.canvas.service import Canvas, CanvasService
 from campusbridge_agent.errors import AgentError
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import Identifier, JsonObject, PositiveId
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import component_update, emit_surface, patch_operation
 
 Pointer = Annotated[str, StringConstraints(pattern=r"^(?:/(?:[^~]|~[01])*)?$", max_length=300)]
-CanvasRuntime = ToolRuntime[AgentRuntimeContext]
 
 
 async def _result(
@@ -47,7 +46,7 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
     @tool
     async def open_canvas(
         surface_id: Identifier,
-        runtime: CanvasRuntime,
+        runtime: AgentToolRuntime,
         components: AgentComponents | None = None,
         data_model: JsonObject | None = None,
     ) -> JsonObject:
@@ -68,7 +67,7 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
             raise
 
     @tool
-    async def get_canvas(surface_id: Identifier, runtime: CanvasRuntime) -> JsonObject:
+    async def get_canvas(surface_id: Identifier, runtime: AgentToolRuntime) -> JsonObject:
         """查询指定 Canvas 最新的组件、绑定数据、修订号和打开状态。"""
         assert runtime.context.thread_id
         return await _result(service.get(runtime.context.thread_id, surface_id))
@@ -77,7 +76,7 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
     async def update_canvas(
         surface_id: Identifier,
         revision: PositiveId,
-        runtime: CanvasRuntime,
+        runtime: AgentToolRuntime,
         data_path: Pointer | None = None,
         value: JsonValue = None,
         components: AgentComponents | None = None,
@@ -86,7 +85,7 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
         data_path 按 JSON Pointer 定位字段，提供 value 写入，省略 value 删除。可同时修改组件与数据。
         """
         assert runtime.context.thread_id
-        changes = []
+        changes: list[JsonObject] = []
         if components:
             changes.append(component_update(surface_id, components))
         if data_path is not None:

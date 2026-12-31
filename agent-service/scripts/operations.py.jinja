@@ -2,11 +2,14 @@
 
 from ..business_api import Operation
 from .types import UNSET
+from .models import {{ models|join(', ') }}
 {% for name, (endpoint, schema, description) in operations.items() %}
 from .api.{{ endpoint.tags[0] }} import {{ endpoint.name }}
 {% endfor %}
 
-OPERATIONS: dict[str, Operation] = {
+type BusinessResult = {{ results|join(" | ") }}
+
+OPERATIONS: dict[str, Operation[BusinessResult]] = {
 {% for name, (endpoint, schema, description) in operations.items() %}
     {{ name|repr }}: Operation(
         summary={{ description|repr }},

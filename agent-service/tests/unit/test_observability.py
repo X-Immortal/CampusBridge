@@ -1,5 +1,6 @@
 from types import SimpleNamespace
 from unittest.mock import Mock
+from uuid import uuid4
 
 from langchain_core.messages import HumanMessage
 from langfuse.langchain import CallbackHandler
@@ -49,15 +50,18 @@ def test_scoped_callbacks_exclude_raw_tool_arguments_messages_and_failures(monke
     ):
         monkeypatch.setattr(CallbackHandler, name, getattr(recorder, name))
 
+    run_id = uuid4()
     callback.on_chain_start(None, {"private": 123}, metadata={"token": "private"})
-    callback.on_chain_end({"private": 123}, inputs={"private": 123})
+    callback.on_chain_end({"private": 123}, run_id=run_id, inputs={"private": 123})
     callback.on_chain_error(ValueError("private"))
     callback.on_tool_error(ValueError("private"))
     callback.on_chat_model_start(
         None, [[HumanMessage("private")]], metadata={"ls_model_name": "test", "token": "private"}
     )
-    callback.on_tool_start({}, "private", inputs={"text": "private"}, metadata={"token": "private"})
-    callback.on_tool_end({"private": 123})
+    callback.on_tool_start(
+        {}, "private", run_id=run_id, inputs={"text": "private"}, metadata={"token": "private"}
+    )
+    callback.on_tool_end({"private": 123}, run_id=run_id)
     callback.on_llm_error(RuntimeError("private"))
     assert "private" not in str(recorder.mock_calls)
     assert recorder.on_chat_model_start.call_args.kwargs["metadata"] == {

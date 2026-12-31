@@ -10,7 +10,9 @@ from deepagents.middleware.summarization import (
     SummarizationMiddleware,
     compute_summarization_defaults,
 )
-from langchain.agents import create_agent
+
+# The factory overloads omit some middleware parameters. AgentGraph fixes our state and context.
+from langchain.agents import create_agent  # pyright: ignore[reportUnknownVariableType]
 from langchain.agents.middleware import (
     AgentMiddleware,
     ModelFallbackMiddleware,
@@ -25,7 +27,6 @@ from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatResult
 from langgraph.checkpoint.base import BaseCheckpointSaver
-from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 
 from campusbridge_agent.canvas.service import CanvasService
@@ -34,7 +35,7 @@ from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import RunControl
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
@@ -173,7 +174,7 @@ def build_agent(
     skills: CompositeBackend,
     accounts: AccountSettings,
     memories: MemoryService,
-) -> CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]:
+) -> AgentGraph:
     tools = [
         *business_tools.tools.values(),
         *(strict_inputs(t) for t in (show_ui, *canvas_tools(canvases), ask_user)),

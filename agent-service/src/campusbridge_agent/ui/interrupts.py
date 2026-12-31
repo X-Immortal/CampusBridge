@@ -2,6 +2,12 @@ from ag_ui.core import Interrupt as UiInterrupt
 from langgraph.types import Interrupt
 from pydantic import Field
 
+from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
+    CreateTaskRequestRewardType,
+)
+from campusbridge_agent.clients.generated.models.handle_negotiation_request_action import (
+    HandleNegotiationRequestAction,
+)
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
@@ -25,16 +31,28 @@ class PendingInterrupt(ApiModel):
 def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDetail:
     """Describe the same tool call in the pending panel and the timeline."""
     title, effect = CONFIRMATIONS[name]
-    if name in {"publish_task", "publish_task_draft"} and summary.get("rewardType") == "ONLINE":
+    if (
+        name in {"publish_task", "publish_task_draft"}
+        and summary.get("rewardType") == CreateTaskRequestRewardType.ONLINE
+    ):
         amount = summary.get("rewardAmount")
         effect += (
             f"线上报酬将冻结 {amount} 积分。"
             if amount is not None
             else "线上报酬按金额冻结等额积分。"
         )
-    elif name == "handle_task_release" and summary["action"] != "ACCEPT":
-        title = "拒绝解除任务" if summary["action"] == "REJECT" else "撤回解除申请"
-        effect = "任务继续履行，交付期限不变。"
+    elif name == "handle_task_release":
+        action = summary["action"]
+        if action in (
+            HandleNegotiationRequestAction.REJECT,
+            HandleNegotiationRequestAction.WITHDRAW,
+        ):
+            title = (
+                "拒绝解除任务"
+                if action == HandleNegotiationRequestAction.REJECT
+                else "撤回解除申请"
+            )
+            effect = "任务继续履行，交付期限不变。"
     return ApprovalDetail(
         tool_call_id=call_id,
         action_name=name,

@@ -61,6 +61,10 @@ extend-exclude = ["src/campusbridge_agent/clients/generated"]
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "ASYNC"]
 ignore = ["E501"]
+extend-select = ["ANN401"]
+
+[tool.ruff.lint.flake8-annotations]
+allow-star-arg-any = true
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"
@@ -92,10 +96,8 @@ output = "reports/coverage.xml"
 "skills" = "campusbridge_agent/skills/data"
 
 [tool.pyright]
-include = ["src/campusbridge_agent"]
+include = ["src/campusbridge_agent", "scripts", "migrations", "typings"]
 exclude = ["src/campusbridge_agent/clients/generated"]
 pythonVersion = "3.12"
-typeCheckingMode = "standard"
-reportMissingParameterType = "error"
-reportMissingTypeArgument = "error"
+typeCheckingMode = "strict"
 reportUnnecessaryTypeIgnoreComment = "error"

@@ -1,11 +1,16 @@
 from dataclasses import dataclass
+from typing import TypedDict
 
 from langchain.chat_models import init_chat_model
 from langchain_core.embeddings import Embeddings
 from langchain_core.language_models import BaseChatModel
 from langchain_openai import OpenAIEmbeddings
 
-from campusbridge_agent.config import ChatModelSettings, Settings
+from campusbridge_agent.config import ChatModelSettings, ModelProvider, Settings
+
+
+class ChatOptions(TypedDict, total=False):
+    use_responses_api: bool
 
 
 def chat_model(
@@ -13,11 +18,9 @@ def chat_model(
 ) -> BaseChatModel | None:
     if config is None:
         return None
-    options = (
-        config.model_dump(include={"use_responses_api"}, exclude_none=True)
-        if config.provider == "openai"
-        else {}
-    )
+    options: ChatOptions = {}
+    if config.provider == ModelProvider.OPENAI and config.use_responses_api is not None:
+        options["use_responses_api"] = config.use_responses_api
     return init_chat_model(
         config.name,
         model_provider=config.provider,

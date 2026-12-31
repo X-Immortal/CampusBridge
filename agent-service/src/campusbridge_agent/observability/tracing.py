@@ -4,6 +4,7 @@ import hmac
 import logging
 import re
 from typing import Any
+from uuid import UUID
 
 from langchain_core.callbacks import BaseCallbackHandler
 from langchain_core.messages import BaseMessage
@@ -72,8 +73,9 @@ class ScopedCallback(CallbackHandler):
             **kwargs,
         )
 
-    def on_chain_end(self, outputs: dict[str, Any], **kwargs: Any) -> None:
-        super().on_chain_end({}, **{**kwargs, "inputs": None})
+    def on_chain_end(self, outputs: dict[str, Any], *, run_id: UUID, **kwargs: Any) -> None:
+        kwargs["inputs"] = None
+        super().on_chain_end({}, run_id=run_id, **kwargs)
 
     def on_chat_model_start(
         self,
@@ -100,18 +102,16 @@ class ScopedCallback(CallbackHandler):
         serialized: dict[str, Any] | None,
         input_str: str,
         *,
+        run_id: UUID,
         metadata: dict[str, Any] | None = None,
         **kwargs: Any,
     ) -> None:
-        super().on_tool_start(
-            serialized,
-            "",
-            metadata=self.correlation,
-            **{**kwargs, "inputs": None},
-        )
+        kwargs["inputs"] = None
+        super().on_tool_start(serialized, "", run_id=run_id, metadata=self.correlation, **kwargs)
 
-    def on_tool_end(self, output: object, **kwargs: Any) -> None:
-        super().on_tool_end(None, **{**kwargs, "inputs": None})
+    def on_tool_end(self, output: object, *, run_id: UUID, **kwargs: Any) -> None:
+        kwargs["inputs"] = None
+        super().on_tool_end(None, run_id=run_id, **kwargs)
 
     def on_tool_error(self, error: BaseException, **kwargs: Any) -> None:
         super().on_tool_error(RuntimeError(type(error).__name__), **kwargs)

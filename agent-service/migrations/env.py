@@ -25,7 +25,7 @@ def migrate(connection: Connection) -> None:
 
 
 async def run() -> None:
-    engine = create_async_engine(sqlalchemy_url(Settings()), poolclass=NullPool)
+    engine = create_async_engine(url, poolclass=NullPool)
     try:
         async with engine.connect() as connection:
             await connection.run_sync(migrate)
@@ -33,8 +33,9 @@ async def run() -> None:
         await engine.dispose()
 
 
+url = sqlalchemy_url(Settings.model_validate({}))
 if context.is_offline_mode():
-    context.configure(url=sqlalchemy_url(Settings()), target_metadata=metadata, literal_binds=True)
+    context.configure(url=url, target_metadata=metadata, literal_binds=True)
     with context.begin_transaction():
         context.run_migrations()
 else:

@@ -2,6 +2,7 @@
 
 from langchain_core.messages import ToolMessage
 
+from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
 
 
@@ -9,7 +10,7 @@ def tool_receipt(message: ToolMessage) -> str:
     name = message.name
     if name not in FILE_TOOLS:
         return message.text
-    if message.status == "error":
+    if message.status == ToolStatus.ERROR:
         return message.text.partition("\n")[0][:200] or "读取资料失败"
     if name == "read_file":
         return (

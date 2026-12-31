@@ -14,7 +14,9 @@ from anyio import CancelScope, create_memory_object_stream
 from anyio.abc import ObjectSendStream
 from fastapi.responses import StreamingResponse
 from langchain_core.messages import AIMessage
-from langsmith import tracing_context
+
+# LangSmith leaves optional trace parents untyped. This scope only disables tracing.
+from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import Receive, Scope, Send
 

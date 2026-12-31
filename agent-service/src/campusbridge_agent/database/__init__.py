@@ -1,4 +1,4 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 
@@ -13,7 +13,9 @@ from campusbridge_agent.config import Settings
 
 
 def sqlalchemy_url(settings: Settings) -> URL:
-    return make_url(str(settings.agent_database_url)).set(drivername="postgresql+psycopg")
+    return make_url(str(settings.agent_database_url.get_secret_value())).set(
+        drivername="postgresql+psycopg"
+    )
 
 
 @dataclass(frozen=True)
@@ -26,7 +28,7 @@ class Database:
 @asynccontextmanager
 async def open_database(
     settings: Settings,
-) -> AsyncIterator[Database]:
+) -> AsyncGenerator[Database]:
     url = sqlalchemy_url(settings)
     engine = create_async_engine(url)
     dsn = url.set(drivername="postgresql").render_as_string(hide_password=False)

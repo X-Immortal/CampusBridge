@@ -1,12 +1,17 @@
+from enum import StrEnum
 from pathlib import Path
-from typing import Literal
 
-from pydantic import AnyHttpUrl, BaseModel, Field, PostgresDsn, SecretStr, field_validator
+from pydantic import AnyHttpUrl, BaseModel, Field, PostgresDsn, Secret, SecretStr, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
+class ModelProvider(StrEnum):
+    OPENAI = "openai"
+    ANTHROPIC = "anthropic"
+
+
 class ChatModelSettings(BaseModel):
-    provider: Literal["openai", "anthropic"] = "openai"
+    provider: ModelProvider = ModelProvider.OPENAI
     name: str
     base_url: AnyHttpUrl | None = None
     api_key: SecretStr
@@ -29,7 +34,7 @@ class Settings(BaseSettings):
         hide_input_in_errors=True,
     )
 
-    agent_database_url: PostgresDsn
+    agent_database_url: Secret[PostgresDsn]
     business_api_base_url: AnyHttpUrl = AnyHttpUrl("http://127.0.0.1:8080")
     business_health_check: bool = False
     skills_dir: Path | None = None

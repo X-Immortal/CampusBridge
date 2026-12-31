@@ -1,11 +1,10 @@
 import asyncio
 from dataclasses import dataclass, field, replace
-from typing import Annotated, Any
+from typing import Annotated
 
 import jwt
 from fastapi import Depends, Path, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
-from langgraph.graph.state import CompiledStateGraph
 
 from campusbridge_agent.auth import authenticate
 from campusbridge_agent.canvas.service import CanvasService
@@ -17,7 +16,7 @@ from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.threads import Threads, ThreadView
 
@@ -41,9 +40,9 @@ class AppServices:
     memories: MemoryService
     extraction: MemoryExtraction
     tracing: Tracing
-    graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any]
-    runs: dict[str, ActiveRun] = field(default_factory=dict)
-    active_threads: set[tuple[int, str]] = field(default_factory=set)
+    graph: AgentGraph
+    runs: dict[str, ActiveRun] = field(default_factory=dict[str, ActiveRun])
+    active_threads: set[tuple[int, str]] = field(default_factory=set[tuple[int, str]])
 
 
 def app_services(request: Request) -> AppServices:

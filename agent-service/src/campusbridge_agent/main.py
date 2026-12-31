@@ -1,5 +1,5 @@
 import asyncio
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 from contextlib import AsyncExitStack, asynccontextmanager
 from typing import Literal
 
@@ -77,8 +77,8 @@ def create_app(
     business_transport: httpx2.AsyncBaseTransport | None = None,
 ) -> FastAPI:
     @asynccontextmanager
-    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        resolved = settings or Settings()  # pyright: ignore[reportCallIssue]
+    async def lifespan(app: FastAPI) -> AsyncGenerator[None]:
+        resolved = settings or Settings.model_validate({})
         skills = knowledge_backend(resolved.skill_path())
         registry = models or ModelRegistry.from_settings(resolved)
         async with AsyncExitStack() as resources:

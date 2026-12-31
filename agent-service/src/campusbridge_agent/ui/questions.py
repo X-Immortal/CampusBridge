@@ -3,9 +3,10 @@
 import json
 from collections.abc import Iterable
 from datetime import UTC, datetime
+from enum import StrEnum
 from typing import Annotated, Literal, Self
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langchain_core.callbacks.manager import adispatch_custom_event
 from langchain_core.messages import BaseMessage, ToolMessage
 from langchain_core.tools import ToolException
@@ -13,11 +14,17 @@ from langgraph.types import Command, interrupt
 from pydantic import Field, StrictBool, StringConstraints, model_validator
 
 from campusbridge_agent.harness.state import InterruptReason
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject
 
 type Answer = str | dict[str, str | list[str]]
-type Mode = Literal["sync", "async"]
+
+
+class QuestionMode(StrEnum):
+    SYNC = "sync"
+    ASYNC = "async"
+
+
 Option = Annotated[str, StringConstraints(min_length=1, max_length=200, strip_whitespace=True)]
 
 
@@ -42,7 +49,7 @@ Questions = Annotated[list[Question], Field(min_length=1, max_length=10)]
 
 class QuestionCard(ApiModel):
     question_id: Identifier
-    mode: Mode
+    mode: QuestionMode
     questions: Questions
     created_at: str
 
@@ -71,12 +78,14 @@ class QuestionAnswer(ApiInput):
     answer: Answer
 
 
-def unanswered_questions(messages: Iterable[BaseMessage]) -> dict[str, JsonObject]:
-    cards = {}
+def unanswered_questions(messages: Iterable[BaseMessage]) -> dict[str, QuestionCard]:
+    cards: dict[str, QuestionCard] = {}
     for message in messages:
         metadata = message.response_metadata
-        if (card := metadata.get("question")) and card["mode"] == "async":
-            cards[card["questionId"]] = card
+        if raw := metadata.get("question"):
+            card = QuestionCard.model_validate(raw)
+            if card.mode == QuestionMode.ASYNC:
+                cards[card.question_id] = card
         if question_id := metadata.get("questionId"):
             cards.pop(question_id, None)
     return cards
@@ -84,9 +93,9 @@ def unanswered_questions(messages: Iterable[BaseMessage]) -> dict[str, JsonObjec
 
 @tool
 async def ask_user(
-    mode: Mode,
+    mode: QuestionMode,
     questions: Questions,
-    runtime: ToolRuntime[AgentRuntimeContext],
+    runtime: AgentToolRuntime,
 ) -> Command[str]:
     """提问卡片。sync 等待关键答复，async 发出后可继续。每题有 id 和 prompt，可给 options、multiple 和 allowFreeText。"""
     if len({question.id for question in questions}) != len(questions):
@@ -99,9 +108,9 @@ async def ask_user(
         questions=questions,
         created_at=origin.response_metadata.get("createdAt") or datetime.now(UTC).isoformat(),
     )
-    data = card.model_dump(by_alias=True)
+    data = card.model_dump(mode="json", by_alias=True)
     metadata: JsonObject = {"question": data}
-    if mode == "sync":
+    if mode == QuestionMode.SYNC:
         metadata["questionId"] = card.question_id
         response = interrupt(
             {
@@ -112,7 +121,7 @@ async def ask_user(
         )
         metadata["userReply"] = response is not None
     else:
-        runtime.context.run.questions[card.question_id] = data
+        runtime.context.run.questions[card.question_id] = card
         await adispatch_custom_event("question", data)
         response = {"questionId": card.question_id}
     message = ToolMessage(

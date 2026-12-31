@@ -2,10 +2,28 @@ from dataclasses import FrozenInstanceError
 
 import jwt
 import pytest
-from support import JWT_SECRET, access_token
+from support import JWT_SECRET, OfflineSettings, access_token
 
 from campusbridge_agent.auth import authenticate
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
+
+
+def test_database_credentials_are_hidden_in_settings_output():
+    settings = OfflineSettings.model_validate(
+        {
+            "agent_database_url": "postgresql://test:test-only-password@localhost/demo",
+            "jwt_secret": JWT_SECRET,
+        }
+    )
+    assert settings.agent_database_url.get_secret_value().path == "/demo"
+    for output in (
+        str(settings),
+        repr(settings),
+        str(settings.model_dump()),
+        settings.model_dump_json(),
+    ):
+        assert "test-only-password" not in output
+        assert JWT_SECRET not in output
 
 
 def test_valid_jwt_creates_immutable_runtime_context():

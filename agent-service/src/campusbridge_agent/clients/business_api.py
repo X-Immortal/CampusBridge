@@ -2,7 +2,7 @@ import logging
 from collections.abc import Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
-from typing import Any, Protocol
+from typing import Literal, Protocol, TypedDict
 
 import httpx2
 from pydantic import BaseModel, Field, ValidationError
@@ -14,6 +14,7 @@ from campusbridge_agent.clients.generated.types import File, Unset
 from campusbridge_agent.errors import AgentErrorCode, BusinessCode, FieldIssue
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.schemas import JsonObject
 
 logger = logging.getLogger(__name__)
 _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
@@ -44,14 +45,21 @@ class OperationResponse[T](Protocol):
     def headers(self) -> Mapping[str, str]: ...
 
 
+class ToolSchema(TypedDict):
+    type: Literal["object"]
+    properties: dict[str, JsonObject]
+    required: list[str]
+    additionalProperties: Literal[False]
+
+
 @dataclass(frozen=True)
-class Operation:
+class Operation[T]:
     """A generated binding between one tool schema and one SDK operation."""
 
     summary: str
     writing: bool
-    schema: dict[str, Any]
-    invoke: Callable[[AuthenticatedClient, dict[str, Any]], Awaitable[OperationResponse[object]]]
+    schema: ToolSchema
+    invoke: Callable[[AuthenticatedClient, JsonObject], Awaitable[OperationResponse[T]]]
 
 
 def invalid_response() -> BusinessApiError:

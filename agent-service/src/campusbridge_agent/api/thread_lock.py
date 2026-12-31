@@ -1,10 +1,10 @@
-from collections.abc import AsyncIterator
+from collections.abc import AsyncGenerator
 
 from campusbridge_agent.api.dependencies import Services, ThreadRuntime
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 
 
-async def exclusive_thread(services: Services, context: ThreadRuntime) -> AsyncIterator[None]:
+async def exclusive_thread(services: Services, context: ThreadRuntime) -> AsyncGenerator[None]:
     """Keep mutations exclusive until FastAPI finishes sending the response."""
     active = services.active_threads
     assert context.thread_id is not None

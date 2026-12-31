@@ -3,8 +3,8 @@
 import json
 from pathlib import Path
 
-from a2ui.inference_formats.direct_json.format import DirectJsonFormat
-from a2ui.skill.generator import SkillGenerator
+from a2ui.inference_formats.direct_json.format import DirectJsonFormat  # pyright: ignore[reportMissingTypeStubs]
+from a2ui.skill.generator import SkillGenerator  # pyright: ignore[reportMissingTypeStubs]
 
 from campusbridge_agent.ui import catalog
 

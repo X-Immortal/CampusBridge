@@ -17,7 +17,7 @@ from campusbridge_agent.schemas import ApiModel, PageResult
 class ThreadView(ApiModel):
     thread_id: str
     title: str | None
-    pending_inputs: list[HumanMessage] = Field(default_factory=list, exclude=True)
+    pending_inputs: list[HumanMessage] = Field(default_factory=list[HumanMessage], exclude=True)
     status: ThreadStatus
     last_message_preview: str | None
     created_at: datetime

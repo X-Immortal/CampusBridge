@@ -16,7 +16,7 @@ from campusbridge_agent.harness.state import (
     ApprovalDecision,
 )
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
@@ -34,7 +34,7 @@ def business_error(call_id: str, exc: BusinessApiError, *, writing: bool) -> Too
     }
     if writing and exc.http_status >= 500 and not isinstance(exc, WriteNotSent):
         payload.update(outcome="unknown", message=f"{exc.message}。{UNCERTAIN_WRITE_NOTICE}")
-    return result_message(call_id, payload, status="error")
+    return result_message(call_id, payload, status=ToolStatus.ERROR)
 
 
 class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, Any]):
@@ -58,7 +58,8 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
         name, call_id = call["name"], call["id"]
         if name not in self.registry.tools:
             return await handler(request)
-        context = request.runtime.context
+        # ToolCallRequest exposes ToolRuntime without the graph's state and context parameters.
+        context = request.runtime.context  # pyright: ignore[reportUnknownMemberType]
         assert isinstance(context, AgentRuntimeContext) and call_id is not None
         approvals = context.run.approvals
         started = perf_counter()
@@ -79,7 +80,9 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
             approval = approval_detail(call_id, name, call["args"])
             if decision == ApprovalDecision.REJECT:
                 result = result_message(
-                    call_id, {"code": "REJECTED", "message": "用户拒绝了本次操作"}, status="error"
+                    call_id,
+                    {"code": "REJECTED", "message": "用户拒绝了本次操作"},
+                    status=ToolStatus.ERROR,
                 )
             result.response_metadata.update(
                 approval=approval.model_dump(mode="json", by_alias=True),

@@ -1,6 +1,6 @@
 import logging
 from collections.abc import AsyncGenerator, AsyncIterator, Generator
-from typing import Any
+from typing import Any, TypedDict
 
 from ag_ui.core import (
     ActivitySnapshotEvent,
@@ -17,22 +17,22 @@ from ag_ui.core import (
     ToolCallStartEvent,
 )
 from ag_ui.core import Interrupt as UiInterrupt
-from ag_ui_langgraph import LangGraphAgent
-from ag_ui_langgraph.agent import ProcessedEvents
-from ag_ui_langgraph.types import State
+from ag_ui_langgraph.agent import LangGraphAgent, ProcessedEvents  # pyright: ignore[reportMissingTypeStubs]
+from ag_ui_langgraph.types import State  # pyright: ignore[reportMissingTypeStubs]
 from langchain.agents import AgentState
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, ToolCallChunk, ToolMessage
+from langchain_core.messages.ai import UsageMetadata
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
 from langchain_core.runnables.schema import StreamEvent
 from langgraph.constants import TAG_NOSTREAM
-from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, Interrupt, StateSnapshot
 
 from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
+from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.ui.interrupts import stream_interrupt
 from campusbridge_agent.ui.preview import InlinePreview
 from campusbridge_agent.ui.receipts import tool_receipt
@@ -41,17 +41,26 @@ from campusbridge_agent.ui.receipts import tool_receipt
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
 
 
+class ModelOutput(TypedDict, total=False):
+    """Fields read when LangGraph streams a serialized message."""
+
+    usage_metadata: UsageMetadata | None
+    tool_call_chunks: list[ToolCallChunk]
+
+
 class CampusUiAgent(LangGraphAgent):
     def __init__(
         self,
-        graph: CompiledStateGraph[Any, Any, Any, Any],
+        graph: AgentGraph,
         context: AgentRuntimeContext,
         *,
         config: RunnableConfig | None = None,
     ) -> None:
-        super().__init__(
+        # The SDK annotates the graph without generic arguments, defaulting its context
+        # to None. get_stream_kwargs supplies the runtime context for this graph.
+        super().__init__(  # pyright: ignore[reportUnknownMemberType]
             name="CampusBridge",
-            graph=graph,
+            graph=graph,  # pyright: ignore[reportArgumentType]
             config=merge_configs(graph.config, config),
             enable_legacy_on_interrupt_event=False,
             emit_interrupt_outcome=True,
@@ -90,7 +99,9 @@ class CampusUiAgent(LangGraphAgent):
             kind = event["event"]
             if kind in ("on_chat_model_stream", "on_chat_model_end"):
                 streamed = kind == "on_chat_model_stream"
-                data = event["data"].get("chunk" if streamed else "output")
+                data: AIMessage | ModelOutput | None = event["data"].get(
+                    "chunk" if streamed else "output"
+                )
                 usage = (
                     data.get("usage_metadata")
                     if isinstance(data, dict)
@@ -110,7 +121,7 @@ class CampusUiAgent(LangGraphAgent):
                 isinstance(item, ToolCallStartEvent)
                 and event.get("event") == "on_chat_model_stream"
             ):
-                chunk = event["data"].get("chunk")
+                chunk: AIMessageChunk | ModelOutput | None = event["data"].get("chunk")
                 calls = (
                     chunk.get("tool_call_chunks")
                     if isinstance(chunk, dict)
@@ -125,12 +136,12 @@ class CampusUiAgent(LangGraphAgent):
         # Validation can finish in middleware before on_tool_start. Only inspect
         # this tool node's output when the SDK emitted no result for the error.
         if not handled and event["event"] == "on_chain_end" and event["name"] == "tools":
-            output = event["data"].get("output")
+            output: AgentState | None = event["data"].get("output")
             if isinstance(output, dict):
                 for msg in output.get("messages", ()):
                     if (
                         isinstance(msg, ToolMessage)
-                        and msg.status == "error"
+                        and msg.status == ToolStatus.ERROR
                         and msg.name in OPERATIONS
                         and msg.response_metadata.get("decision") != ApprovalDecision.REJECT
                     ):
@@ -144,14 +155,15 @@ class CampusUiAgent(LangGraphAgent):
         if "userReply" in tool_msg.response_metadata:
             return
         receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
-        yield from super()._tool_result_events(receipt, event)
+        # The SDK accepts both LangChain ToolMessage and an untyped legacy variant.
+        yield from super()._tool_result_events(receipt, event)  # pyright: ignore[reportUnknownMemberType]
 
     async def get_state_and_messages_snapshots(
         self, config: RunnableConfig
     ) -> AsyncGenerator[ProcessedEvents, None]:
         # History is paginated by the thread API. Avoid translating the entire
         # checkpoint into a second copy of the conversation for each SSE stream.
-        self.final_state = await self.graph.aget_state(config)
+        self.final_state = await self.graph.aget_state(config)  # pyright: ignore[reportUnknownMemberType]
         return
         yield  # Keep the SDK's async generator contract without emitting snapshots.
 

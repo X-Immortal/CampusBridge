@@ -1,10 +1,10 @@
 from datetime import UTC, datetime
 
-from langchain.tools import ToolRuntime, tool
+from langchain.tools import tool
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import ToolException
 
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import Identifier, JsonObject
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import commit_surface, emit_surface, surface_operations
@@ -15,7 +15,7 @@ async def show_ui(
     surface_id: Identifier,
     components: AgentComponents,
     data_model: JsonObject,
-    runtime: ToolRuntime[AgentRuntimeContext],
+    runtime: AgentToolRuntime,
 ) -> ToolMessage:
     """在本条回复中展示列表、比较、表单等。使用以 root 为根的扁平组件列表，内容随消息保留。"""
     assert runtime.tool_call_id and runtime.execution_info

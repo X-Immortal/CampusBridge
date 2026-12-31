@@ -5,8 +5,8 @@ from typing import Final, Literal
 from a2ui.core.schema.v0_9 import server_to_client as wire
 from a2ui.core.schema.v0_9.server_to_client import ServerToClientMessage as Operation
 from a2ui.core.validation import ValidationConfig, analyze_topology
-from a2ui.utils.renderer_state import RendererState
-from ag_ui_langgraph import A2UI_OPERATIONS_KEY
+from a2ui.utils.renderer_state import RendererState  # pyright: ignore[reportMissingTypeStubs]
+from ag_ui_langgraph import A2UI_OPERATIONS_KEY  # pyright: ignore[reportMissingTypeStubs]
 from langchain_core.callbacks.manager import adispatch_custom_event
 from pydantic import JsonValue, TypeAdapter
 
@@ -80,7 +80,7 @@ def commit_surface(
         reachable = analyze_topology(nodes, config=ValidationConfig(allow_orphan_components=True))
         nodes = {key: node for key, node in nodes.items() if key in reachable}
     components = [node.component_tree for node in nodes.values()]
-    data = surface.data_model.get("")
+    data: JsonValue = surface.data_model.get("")
     if not isinstance(data, dict):
         raise ValueError("界面数据根节点应为对象")
     return [

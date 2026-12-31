@@ -1,9 +1,10 @@
 import json
 from collections.abc import Iterator, Sequence
+from enum import StrEnum
 from typing import Annotated, Literal
 
 from ag_ui.core import ImagePart, TextPart
-from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui
+from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui  # pyright: ignore[reportMissingTypeStubs]
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
@@ -14,7 +15,7 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
     interrupted_run_id,
 )
-from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject
+from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
 from campusbridge_agent.threads import ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
@@ -28,16 +29,22 @@ class TimelineItem(ApiModel):
     created_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
+class QuestionStatus(StrEnum):
+    PENDING = "pending"
+    ANSWERED = "answered"
+    CANCELLED = "cancelled"
+
+
 class QuestionItem(TimelineItem):
     kind: Literal["question"] = "question"
     question: QuestionCard
-    status: Literal["pending", "answered", "cancelled"]
+    status: QuestionStatus
     reply_id: str | None = None
 
 
 class ConversationItem(TimelineItem):
     references: list[BusinessReference] = Field(
-        default_factory=list, exclude_if=lambda refs: not refs
+        default_factory=list[BusinessReference], exclude_if=lambda refs: not refs
     )
     question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
@@ -70,7 +77,7 @@ class ToolCallItem(TimelineItem):
 class ToolResultItem(TimelineItem):
     kind: Literal["tool_result"]
     tool_call_id: str
-    status: Literal["success", "error"]
+    status: ToolStatus
     content: str
 
 
@@ -180,7 +187,7 @@ def history_backwards(
                     kind="tool_result",
                     created_at=created_at,
                     tool_call_id=message.tool_call_id,
-                    status=message.status,
+                    status=ToolStatus(message.status),
                     content=tool_receipt(message),
                 )
             if (key := metadata.get("surfaceId")) and message.artifact:
@@ -205,11 +212,11 @@ def history_backwards(
                         created_at=question.created_at,
                         question=question,
                         reply_id=reply_id,
-                        status="answered"
+                        status=QuestionStatus.ANSWERED
                         if reply_id
-                        else "cancelled"
+                        else QuestionStatus.CANCELLED
                         if question_id in replies
-                        else "pending",
+                        else QuestionStatus.PENDING,
                     )
                 if call["name"] in visible_tools:
                     yield ToolCallItem(

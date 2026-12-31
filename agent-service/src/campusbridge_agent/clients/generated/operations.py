@@ -51,9 +51,80 @@ from .api.tasks import (
 )
 from .api.users import get_my_profile, get_user_homepage, read_avatar, search_users
 from .api.verifications import get_my_verification
+from .models import (
+    CompletionProofView,
+    DisputeView,
+    MessagePage,
+    NegotiationView,
+    NotificationUnreadView,
+    NotificationView,
+    PagedResultConversationView,
+    PagedResultMyTaskApplicationView,
+    PagedResultNotificationView,
+    PagedResultPostView,
+    PagedResultPublicReviewView,
+    PagedResultReplyView,
+    PagedResultTaskDraftView,
+    PagedResultTaskListItemView,
+    PagedResultTaskOverviewItem,
+    PagedResultUserFollowView,
+    PagedResultUserSearchView,
+    PointAccountView,
+    PostDetailView,
+    PostView,
+    ReplyLocation,
+    ReplyView,
+    ReviewView,
+    TaskApplicationView,
+    TaskCandidateView,
+    TaskDetailView,
+    TaskDisputeView,
+    TaskDraftView,
+    TaskView,
+    UserHomepageView,
+    UserProfileView,
+    VerificationDetail,
+)
 from .types import UNSET
 
-OPERATIONS: dict[str, Operation] = {
+type BusinessResult = (
+    CompletionProofView
+    | DisputeView
+    | MessagePage
+    | NegotiationView
+    | NotificationUnreadView
+    | NotificationView
+    | PagedResultConversationView
+    | PagedResultMyTaskApplicationView
+    | PagedResultNotificationView
+    | PagedResultPostView
+    | PagedResultPublicReviewView
+    | PagedResultReplyView
+    | PagedResultTaskDraftView
+    | PagedResultTaskListItemView
+    | PagedResultTaskOverviewItem
+    | PagedResultUserFollowView
+    | PagedResultUserSearchView
+    | PointAccountView
+    | PostDetailView
+    | PostView
+    | ReplyLocation
+    | ReplyView
+    | ReviewView
+    | TaskApplicationView
+    | TaskDetailView
+    | TaskDisputeView
+    | TaskDraftView
+    | TaskView
+    | UserHomepageView
+    | UserProfileView
+    | VerificationDetail
+    | int
+    | list[ReviewView]
+    | list[TaskCandidateView]
+)
+
+OPERATIONS: dict[str, Operation[BusinessResult]] = {
     "read_user_avatar": Operation(
         summary="读取用户头像",
         writing=False,

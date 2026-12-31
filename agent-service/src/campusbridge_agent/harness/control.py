@@ -5,13 +5,13 @@ from typing import Any
 from langchain.agents import AgentState
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langgraph.graph import END, START
-from langgraph.graph.state import CompiledStateGraph
+from langgraph.constants import END, START
 from langgraph.runtime import Runtime
 from langgraph.types import StateSnapshot
 
 from campusbridge_agent.harness.state import graph_config
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
+from campusbridge_agent.schemas import ToolStatus
 
 
 class RunControl(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
@@ -53,7 +53,7 @@ class RunControl(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
 
 
 async def close_incomplete_turn(
-    graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any],
+    graph: AgentGraph,
     thread_id: str,
     partial: AIMessage | None = None,
     *,
@@ -89,7 +89,7 @@ async def close_incomplete_turn(
                     else (f"{failure}。" if failure else "用户已停止本轮。") + "未收到工具结果。",
                     name=call["name"],
                     tool_call_id=call["id"],
-                    status="error",
+                    status=ToolStatus.ERROR.value,
                     response_metadata={
                         **waiting.get(call["id"], {}),
                         "createdAt": datetime.now(UTC).isoformat(),

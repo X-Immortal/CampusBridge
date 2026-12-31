@@ -5,15 +5,14 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import datetime
-from typing import Any, NamedTuple
+from typing import NamedTuple
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langgraph.graph.state import CompiledStateGraph
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.memory.long_term import MemoryService
-from campusbridge_agent.runtime import AgentRuntimeContext
+from campusbridge_agent.runtime import AgentGraph
 
 logger = logging.getLogger(__name__)
 
@@ -66,7 +65,7 @@ class MemoryExtraction:
         self,
         settings: Settings,
         memories: MemoryService,
-        graph: CompiledStateGraph[Any, AgentRuntimeContext, Any, Any],
+        graph: AgentGraph,
         tasks: asyncio.TaskGroup,
     ) -> None:
         self.memories = memories

@@ -3,19 +3,18 @@
 import json
 from base64 import b64encode
 from datetime import date, datetime
-from typing import Any, Literal
 
 import attrs
-from langchain.tools import ToolRuntime
 from langchain_core.messages import ToolMessage
 from langchain_core.tools import StructuredTool
+from pydantic import JsonValue
 from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.clients.business_api import BusinessApi, Operation
 from campusbridge_agent.clients.generated.models.file_view import FileView
 from campusbridge_agent.clients.generated.types import File, Unset
-from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import business_time, business_timestamp
+from campusbridge_agent.runtime import AgentToolRuntime
+from campusbridge_agent.schemas import ToolStatus, business_time, business_timestamp
 
 IMAGE_RECEIPTS = {
     "read_user_avatar": "已查看用户头像",
@@ -26,7 +25,7 @@ IMAGE_RECEIPTS = {
 }
 
 
-def _wire_value(value: Any) -> object:
+def _wire_value(value: object) -> object:
     """Serialize declared SDK fields, retaining the 1.0 time zone and file references."""
     if isinstance(value, datetime):
         return business_timestamp(value)
@@ -34,6 +33,8 @@ def _wire_value(value: Any) -> object:
         return value.isoformat()
     if isinstance(value, FileView):
         return {"id": value.id} if not isinstance(value.id, Unset) else {}
+    if not attrs.has(type(value)):
+        raise TypeError(f"Unexpected SDK result: {type(value).__name__}")
     return {
         to_camel(key.removesuffix("_")): field
         for key, field in attrs.asdict(value, recurse=False).items()
@@ -42,19 +43,19 @@ def _wire_value(value: Any) -> object:
 
 
 def result_message(
-    call_id: str, data: object, *, status: Literal["success", "error"] = "success"
+    call_id: str, data: object, *, status: ToolStatus = ToolStatus.SUCCESS
 ) -> ToolMessage:
     content = json.dumps(data, default=_wire_value, ensure_ascii=False, separators=(",", ":"))
-    return ToolMessage(content, tool_call_id=call_id, status=status)
+    return ToolMessage(content, tool_call_id=call_id, status=status.value)
 
 
-def business_tool(name: str, operation: Operation, business: BusinessApi) -> StructuredTool:
+def business_tool[T](name: str, operation: Operation[T], business: BusinessApi) -> StructuredTool:
     fields = operation.schema["properties"]
 
-    async def invoke(runtime: ToolRuntime[AgentRuntimeContext], **args: Any) -> ToolMessage:
+    async def invoke(runtime: AgentToolRuntime, **args: JsonValue) -> ToolMessage:
         assert runtime.tool_call_id
         for key, value in args.items():
-            if fields[key].get("format") == "date-time":
+            if fields[key].get("format") == "date-time" and isinstance(value, str):
                 args[key] = business_time(datetime.fromisoformat(value)).isoformat()
             elif fields[key].get("type") == "integer" and isinstance(value, float):
                 # JSON Schema accepts 7.0 as an integer. Path and query parameters need "7".
@@ -77,5 +78,8 @@ def business_tool(name: str, operation: Operation, business: BusinessApi) -> Str
         return result_message(runtime.tool_call_id, {"code": "SUCCESS"} if data is None else data)
 
     return StructuredTool.from_function(
-        name=name, description=operation.summary, args_schema=operation.schema, coroutine=invoke
+        name=name,
+        description=operation.summary,
+        args_schema=dict(operation.schema),
+        coroutine=invoke,
     )

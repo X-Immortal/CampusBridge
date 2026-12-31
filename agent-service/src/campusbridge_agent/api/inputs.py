@@ -72,7 +72,7 @@ class UserAction(A2uiClientAction):
 
 class ForwardedProps(ApiInput):
     user_action: UserAction | QuestionAnswer | None = None
-    references: list[BusinessReference] = Field(default_factory=list)
+    references: list[BusinessReference] = Field(default_factory=list[BusinessReference])
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
@@ -100,7 +100,7 @@ class ForwardedProps(ApiInput):
 
 
 class SteerInput(ApiInput):
-    messages: list[UserMessage] = Field(default_factory=list, max_length=1)
+    messages: list[UserMessage] = Field(default_factory=list[UserMessage], max_length=1)
     forwarded_props: ForwardedProps | None = None
 
     @model_validator(mode="after")
@@ -232,16 +232,15 @@ def user_input(
         metadata["steer"] = True
     message_id = f"user_{uuid4().hex}"
     if isinstance(action, QuestionAnswer):
-        original = run.questions.get(action.question_id)
-        if original is None:
+        card = run.questions.get(action.question_id)
+        if card is None:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
-        card = QuestionCard.model_validate(original)
         answer = read_answer(card, action.answer)
         metadata.update(questionId=action.question_id, answer=answer)
         text = "用户答复\n" + json.dumps(
             {
                 "questionId": action.question_id,
-                "questions": original["questions"],
+                "questions": card.model_dump(by_alias=True)["questions"],
                 "answer": answer,
             },
             ensure_ascii=False,
@@ -270,7 +269,7 @@ def prepare_questions(
         for key in ids
     ):
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "提问中断编号重复或无效")
-    replies = []
+    replies: list[ResumeEntry] = []
     for entry in entries:
         question = QuestionCard.model_validate(
             pending[entry.interrupt_id].value["response_metadata"]["question"]
