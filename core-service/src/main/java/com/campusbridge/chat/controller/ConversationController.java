@@ -120,6 +120,9 @@ public class ConversationController {
 
     @GetMapping("/{conversationId}/messages/{messageId}/image")
     @Operation(summary = "读取私聊图片")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> readMessageImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long conversationId,

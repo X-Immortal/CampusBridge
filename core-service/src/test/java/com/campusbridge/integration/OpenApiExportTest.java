@@ -258,8 +258,16 @@ class OpenApiExportTest {
                 }
             });
         }));
-        assertEquals("binary", contract.path("paths").path("/posts/{postId}/images/{fileId}")
-                .at("/get/responses/200/content/*~1*/schema/format").asText());
+        for (String path : List.of("/posts/{postId}/images/{fileId}", "/users/{userId}/avatar",
+                "/tasks/{taskId}/completion/{proofId}/images/{fileId}", "/disputes/{id}/images/{fileId}",
+                "/conversations/{conversationId}/messages/{messageId}/image")) {
+            var responses = contract.path("paths").path(path).at("/get/responses");
+            assertEquals("binary", responses.at("/200/content/*~1*/schema/format").asText(), path);
+            for (String status : List.of("400", "404")) {
+                assertEquals("#/components/schemas/ErrorResponse",
+                        responses.path(status).at("/content/application~1json/schema/$ref").asText(), path);
+            }
+        }
     }
 
     private void assertTokenAuthContract(JsonNode contract) {

@@ -71,6 +71,9 @@ public class UserController {
 
     @GetMapping("/{userId}/avatar")
     @Operation(summary = "读取用户头像")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> readAvatar(@PathVariable @Positive Long userId) {
         return userProfileService.readAvatar(userId).toResponse();
     }

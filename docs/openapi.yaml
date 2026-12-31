@@ -2851,12 +2851,24 @@ paths:
                 type: string
                 format: binary
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       summary: 读取私聊图片
@@ -3083,12 +3095,24 @@ paths:
                 type: string
                 format: binary
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       summary: 读取争议举证图片
@@ -3911,6 +3935,18 @@ paths:
                 type: string
                 format: binary
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       summary: 读取帖子图片
       tags:
       - 校园社区
@@ -5688,12 +5724,24 @@ paths:
                 type: string
                 format: binary
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
         "401":
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
           description: 未认证或访问令牌无效
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       security:
       - bearerAuth: []
       summary: 读取完成凭证图片
@@ -6554,6 +6602,18 @@ paths:
                 type: string
                 format: binary
           description: OK
+        "400":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求参数错误
+        "404":
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+          description: 请求的资源不存在
       summary: 读取用户头像
       tags:
       - 用户资料

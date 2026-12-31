@@ -145,6 +145,9 @@ public class TaskController {
 
     @GetMapping("/tasks/{taskId}/completion/{proofId}/images/{fileId}")
     @Operation(summary = "读取完成凭证图片")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> readCompletionImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable @Positive Long taskId,

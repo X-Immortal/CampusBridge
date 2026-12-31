@@ -96,6 +96,9 @@ public class DisputeController {
 
     @GetMapping("/disputes/{id}/images/{fileId}")
     @Operation(summary = "读取争议举证图片")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
+    @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> image(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
                                           @PathVariable @Positive long id, @PathVariable @Positive long fileId) {
         return service.image(user.getUserId(), id, fileId).toResponse();
