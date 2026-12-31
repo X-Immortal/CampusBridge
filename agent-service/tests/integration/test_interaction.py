@@ -9,6 +9,7 @@ from scripted import (
     PREFIX,
     BusinessStub,
     ScriptedModel,
+    WireObject,
     answer,
     app_with_model,
     button_action,
@@ -355,12 +356,13 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
 
         user = {"id": "msg1", "role": "user", "content": "第一条"}
         assistant = {"id": "msg2", "role": "assistant", "content": "历史回复"}
-        for body in (
+        malformed: tuple[WireObject, ...] = (
             {"messages": [user, {**user, "id": "msg3"}]},
             {"messages": [assistant], "forwardedProps": {"userAction": action}},
             {"messages": [assistant], "forwardedProps": {"continue": True}},
             {"messages": [user], "forwardedProps": {"referneces": []}},
-        ):
+        )
+        for body in malformed:
             response, _ = await run(client, thread, **body)
             assert response.status_code == 400 and response.json()["code"] == "VALIDATION_FAILED"
         assert not (await thread_detail(client, thread))["timeline"]

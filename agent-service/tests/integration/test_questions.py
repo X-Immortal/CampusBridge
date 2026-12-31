@@ -177,16 +177,13 @@ async def test_card_answer_only_references_the_question(agent, mode):
         card = events[-1]["outcome"]["interrupts"][0]["metadata"]
     else:
         (card,) = cards(events)
-    data = (
-        {"resume": answer(events, "北门")}
-        if mode == "sync"
-        else {"forwardedProps": reply(card, "北门")}
-    )
-    props = data.get("forwardedProps", {})
-    invalid = {**data, "forwardedProps": {**props, "references": [{"type": "task", "taskId": 69}]}}
-    assert (await run(client, thread, **invalid))[0].status_code == 400
+    resume = answer(events, "北门") if mode == "sync" else None
+    props = reply(card, "北门") if mode == "async" else {}
+    invalid = {**props, "references": [{"type": "task", "taskId": 69}]}
+    response, _ = await run(client, thread, resume=resume, forwardedProps=invalid)
+    assert response.status_code == 400
     assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"
-    _, done = await run(client, thread, **data)
+    _, done = await run(client, thread, resume=resume, forwardedProps=props)
     assert finished(done)
     assert all(
         "references" not in item for item in (await thread_detail(client, thread))["timeline"]

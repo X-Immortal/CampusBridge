@@ -1,4 +1,5 @@
 import json
+from collections import Counter
 
 import httpx2
 import pytest
@@ -45,6 +46,10 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
         history = (await thread_detail(client, thread))["timeline"]
         receipts = [r for r in history if r["kind"] == "tool_result"]
         assert [r["toolCallId"] for r in receipts] == ["first", "another", "same"]
+        live = [e for e in events if e["type"] == "TOOL_CALL_RESULT"]
+        assert [(e["toolCallId"], e["content"]) for e in live] == [
+            (r["toolCallId"], r["content"]) for r in receipts
+        ]
         failed = json.loads(receipts[0]["content"])
         assert failed["outcome"] == "unknown"
         assert "可能已生效" in failed["message"] and "建议查询" in failed["message"]
@@ -79,6 +84,8 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     (message,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
     result = json.loads(message.text)
     assert message.status == "error"
+    (receipt,) = [e for e in done if e["type"] == "TOOL_CALL_RESULT"]
+    assert receipt["toolCallId"] == "cancel" and json.loads(receipt["content"]) == result
     if isinstance(failure, httpx2.ConnectTimeout):
         assert result["code"] == "SERVICE_UNAVAILABLE" and "outcome" not in result
     elif failure.status_code == 409:
@@ -134,7 +141,7 @@ async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
 def assert_paired_tool_messages(messages):
     calls = [call["id"] for m in messages if isinstance(m, AIMessage) for call in m.tool_calls]
     results = [m.tool_call_id for m in messages if isinstance(m, ToolMessage)]
-    assert sorted(calls) == sorted(results)
+    assert Counter(calls) == Counter(results)
 
 
 async def test_unapproved_call_reports_authentication_from_status(agent):
@@ -190,4 +197,4 @@ async def test_empty_reviews_return_a_structured_result(agent):
     model.enqueue(tool_call("get_task_reviews", {"taskId": 69}))
     await run(client, thread, "查看评价")
     result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
-    assert json.loads(result.content) == []
+    assert json.loads(result.text) == []

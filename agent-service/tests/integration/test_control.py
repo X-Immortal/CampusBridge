@@ -1,5 +1,6 @@
 import asyncio
 import json
+from collections import Counter
 
 import pytest
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
@@ -216,7 +217,7 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         ]
         _, done = await proceed(client, thread)
         assert finished(done), done
-        assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
+        assert sum(m.text == "已找到三条" for m in model.calls[-1]) == 1
 
 
 async def disconnect_stream(app, thread, disconnected, *, after_text=False, delivered=None):
@@ -263,7 +264,7 @@ async def test_client_disconnect_keeps_text_already_sent(settings):
         ]
         _, events = await proceed(client, thread)
         assert finished(events), events
-        assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
+        assert sum(m.text == "已找到三条" for m in model.calls[-1]) == 1
 
 
 async def test_client_disconnect_waits_for_submitted_draft_write(settings):
@@ -431,7 +432,7 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
         assert len(model.calls) == 2
         assert all(method == "GET" for method, *_ in stub.calls)
         results = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
-        assert sorted(m.tool_call_id for m in results) == sorted(
+        assert Counter(m.tool_call_id for m in results) == Counter(
             c.tool_calls[0]["id"] for c in calls
         )
         for m in results:

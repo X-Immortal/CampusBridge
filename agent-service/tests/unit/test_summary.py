@@ -1,13 +1,17 @@
 from pathlib import Path
+from typing import Any
 
 from deepagents.middleware.summarization import compute_summarization_defaults
 from langchain.agents import create_agent
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain.agents.middleware import AgentMiddleware
+from langchain_core.messages import AIMessage, AnyMessage, HumanMessage, ToolMessage
+from langchain_openai import OpenAIEmbeddings
 from langgraph.checkpoint.memory import InMemorySaver
 from scripted import ScriptedModel
-from support import JWT_SECRET, OfflineSettings
+from support import offline_settings
 
 from campusbridge_agent.harness.agent import rolling_summary
+from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.skills.catalog import knowledge_backend, read_only_files
 
@@ -16,17 +20,16 @@ SKILL_ROOT = Path(__file__).resolve().parents[2] / "skills"
 
 def test_gateway_model_uses_declared_window_and_shared_extraction_model():
     gateway = {"base_url": "https://example.invalid/v1", "api_key": "test-only"}
-    settings = OfflineSettings(
-        agent_database_url="postgresql://localhost/test",
-        jwt_secret=JWT_SECRET,
+    settings = offline_settings(
         main_agent={**gateway, "name": "campus-vision", "max_input_tokens": 250000},
         embedding={**gateway, "name": "campus-embedding"},
         embedding_dims=8,
     )
     registry = ModelRegistry.from_settings(settings)
-    assert registry.main_agent.profile["max_input_tokens"] == 250000
+    assert registry.main_agent and registry.main_agent.profile
+    assert registry.main_agent.profile.get("max_input_tokens") == 250000
     assert registry.memory_extraction is registry.main_agent
-    assert registry.embedding.dimensions == 8
+    assert isinstance(registry.embedding, OpenAIEmbeddings) and registry.embedding.dimensions == 8
     defaults = compute_summarization_defaults(registry.main_agent)
     assert defaults["trigger"] == ("fraction", 0.85)
     assert defaults["keep"] == ("fraction", 0.1)
@@ -35,12 +38,17 @@ def test_gateway_model_uses_declared_window_and_shared_extraction_model():
 async def test_original_tool_results_are_preserved_between_summaries():
     backend = knowledge_backend(SKILL_ROOT)
     model = ScriptedModel()
+    # The two native middleware extend different parts of the graph state.
+    middleware: list[AgentMiddleware[Any, None, Any]] = [
+        read_only_files(backend),
+        rolling_summary(model, backend),
+    ]
     graph = create_agent(
         model=model,
-        middleware=[read_only_files(backend), rolling_summary(model, backend)],
+        middleware=middleware,
         checkpointer=InMemorySaver(),
     )
-    history = [HumanMessage("先看候选")]
+    history: list[AnyMessage] = [HumanMessage("先看候选")]
     large_result = "候选任务：" + "A" * 90000
     calls = [
         ("answer", "ask_user", "只看仙林校区"),
@@ -54,7 +62,7 @@ async def test_original_tool_results_are_preserved_between_summaries():
             AIMessage("", tool_calls=[{"id": call_id, "name": name, "args": {}}]),
             ToolMessage(body, name=name, tool_call_id=call_id),
         ]
-    config = {"configurable": {"thread_id": "clear-tools"}}
+    config = graph_config("tool-history")
     result = await graph.ainvoke({"messages": [*history, HumanMessage("现在呢")]}, config)
     visible = {m.tool_call_id: m.text for m in model.calls[-1] if isinstance(m, ToolMessage)}
     assert visible == {key: text for key, _, text in calls}
@@ -68,7 +76,7 @@ async def test_short_history_keeps_original_prefix():
     graph = create_agent(
         model=model, middleware=[rolling_summary(model, backend)], checkpointer=InMemorySaver()
     )
-    config = {"configurable": {"thread_id": "stable"}}
+    config = graph_config("stable")
     await graph.ainvoke({"messages": [HumanMessage("第一轮")]}, config)
     prefix = model.calls[-1]
     await graph.ainvoke({"messages": [HumanMessage("第二轮")]}, config)

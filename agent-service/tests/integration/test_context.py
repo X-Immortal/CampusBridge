@@ -69,7 +69,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     services = client._transport.app.state.services
     thread = await create_thread(client)
     config = {"configurable": {"thread_id": thread}}
-    early = await fill_history(client._transport.app, thread)
+    early = await fill_history(services, thread)
     model.enqueue(
         AIMessage(content="历史摘要：用户此前讨论过东校区取件草稿"),
         tool_call("list_notifications", {"unreadOnly": True}, "notices"),
@@ -115,7 +115,7 @@ async def test_summary_error_ends_run_with_raw_history(agent, monkeypatch):
     client, model, _ = agent
     app = client._transport.app
     thread = await create_thread(client)
-    early = await fill_history(app, thread)
+    early = await fill_history(app.state.services, thread)
 
     def fail(*args, **kwargs):
         raise RuntimeError("model unavailable")
@@ -159,7 +159,7 @@ async def test_archived_messages_are_searchable_only_in_their_own_thread(agent, 
     thread = await create_thread(client)
     app = client._transport.app
     for n in (1, 2):
-        await fill_history(app, thread)
+        await fill_history(app.state.services, thread)
         model.enqueue(AIMessage(f"摘要 {n}"), AIMessage("完成"))
         _, events = await run(client, thread, f"在这里标记第{n}批")
         assert events[-1]["type"] == "RUN_FINISHED"
@@ -214,7 +214,7 @@ async def test_summary_sees_images_and_history_can_reopen_the_original(agent, se
     thread = await create_thread(client)
     photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
     await run(client, thread, [photo])
-    await fill_history(app, thread)
+    await fill_history(app.state.services, thread)
     model.calls.clear()
     model.enqueue(AIMessage("照片里有一张纸条"), AIMessage("好的"))
     _, events = await run(client, thread, [photo])

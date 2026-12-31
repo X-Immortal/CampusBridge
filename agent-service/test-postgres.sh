@@ -8,6 +8,7 @@ if (( $# == 0 )); then
     uv run --locked ruff format --check
     uv run --locked ruff check
     uv run --locked pyright
+    uv run --locked pyright --project tests
 fi
 
 container_id=

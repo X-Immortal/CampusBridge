@@ -1,19 +1,27 @@
 import asyncio
 import json
 from collections import deque
+from collections.abc import AsyncIterator, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
+from typing import Any, Self
 from uuid import uuid4
 
 import httpx
 import httpx2
 from a2ui.core.resolution.data_context import DataContext
-from a2ui.utils.renderer_state import RendererState
+from a2ui.utils.renderer_state import RendererState  # pyright: ignore[reportMissingTypeStubs]
+from fastapi import FastAPI
+from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
-from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import PrivateAttr
+from starlette.types import ASGIApp
 from support import auth_headers
 
+from campusbridge_agent.api.dependencies import AppServices
+from campusbridge_agent.config import Settings
+from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.ui.catalog import CAMPUS
@@ -21,36 +29,52 @@ from campusbridge_agent.ui.catalog import CAMPUS
 PREFIX = "/api/agent/v1"
 
 
+# Keep raw HTTP and SSE bodies intact so tests can inspect omitted fields and malformed payloads.
+type WireObject = dict[str, Any]
+type Events = list[WireObject]
+
+
 class ScriptedModel(BaseChatModel):
-    _replies: deque = PrivateAttr(default_factory=deque)
-    _calls: list = PrivateAttr(default_factory=list)
+    _replies: deque[AIMessage] = PrivateAttr(default_factory=deque[AIMessage])
+    _calls: list[list[BaseMessage]] = PrivateAttr(default_factory=list[list[BaseMessage]])
 
     @property
-    def _llm_type(self):
+    def _llm_type(self) -> str:
         return "scripted"
 
     @property
-    def calls(self):
+    def calls(self) -> list[list[BaseMessage]]:
         return self._calls
 
-    def enqueue(self, *messages: AIMessage):
+    def enqueue(self, *messages: AIMessage) -> None:
         self._replies.extend(messages)
 
-    def bind_tools(self, tools, **kwargs):
+    def bind_tools(self, tools: Sequence[object], **kwargs: Any) -> Self:
         return self
 
-    def _next(self, messages):
+    def _next(self, messages: list[BaseMessage]) -> AIMessage:
         self._calls.append(messages)
         return self._replies.popleft() if self._replies else AIMessage(content="处理完成")
 
-    def _generate(self, messages, stop=None, run_manager=None, **kwargs):
+    def _generate(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: CallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> ChatResult:
         return ChatResult(generations=[ChatGeneration(message=self._next(messages))])
 
-    async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+    async def _astream(
+        self,
+        messages: list[BaseMessage],
+        stop: list[str] | None = None,
+        run_manager: AsyncCallbackManagerForLLMRun | None = None,
+        **kwargs: Any,
+    ) -> AsyncIterator[ChatGenerationChunk]:
         message = self._next(messages)
-        if message.content:
-            for character in message.content:
-                yield ChatGenerationChunk(message=AIMessageChunk(content=character))
+        for character in message.text:
+            yield ChatGenerationChunk(message=AIMessageChunk(content=character))
         for index, call in enumerate(message.tool_calls):
             yield ChatGenerationChunk(
                 message=AIMessageChunk(
@@ -67,11 +91,19 @@ class ScriptedModel(BaseChatModel):
             )
 
 
-def paused_model(before_call=0, partial=None):
+def paused_model(
+    before_call: int = 0, partial: str | None = None
+) -> tuple[ScriptedModel, asyncio.Event, asyncio.Event]:
     entered, release = asyncio.Event(), asyncio.Event()
 
     class Paused(ScriptedModel):
-        async def _astream(self, messages, stop=None, run_manager=None, **kwargs):
+        async def _astream(
+            self,
+            messages: list[BaseMessage],
+            stop: list[str] | None = None,
+            run_manager: AsyncCallbackManagerForLLMRun | None = None,
+            **kwargs: Any,
+        ) -> AsyncIterator[ChatGenerationChunk]:
             if len(self.calls) == before_call and not entered.is_set():
                 if partial:
                     yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
@@ -83,11 +115,16 @@ def paused_model(before_call=0, partial=None):
     return Paused(), entered, release
 
 
-def tool_call(name, args, call_id="scripted-tool"):
-    return AIMessage(content="", tool_calls=[{"name": name, "args": args, "id": call_id}])
+def tool_call(name: str, args: Mapping[str, object], call_id: str = "scripted-tool") -> AIMessage:
+    return AIMessage(content="", tool_calls=[{"name": name, "args": dict(args), "id": call_id}])
 
 
-def question_call(key="question", *, mode="sync", questions=None):
+def question_call(
+    key: str = "question",
+    *,
+    mode: str = "sync",
+    questions: Sequence[Mapping[str, object]] | None = None,
+) -> AIMessage:
     return tool_call(
         "ask_user",
         {"mode": mode, "questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
@@ -95,16 +132,16 @@ def question_call(key="question", *, mode="sync", questions=None):
     )
 
 
-def answer(events, payload, index=0):
+def answer(events: Events, payload: object, index: int = 0) -> list[WireObject]:
     item = events[-1]["outcome"]["interrupts"][index]
     return [{"interruptId": item["id"], "status": "resolved", "payload": payload}]
 
 
-def success(data, *, status=200):
+def success(data: object, *, status: int = 200) -> httpx2.Response:
     return httpx2.Response(status, json={"code": "SUCCESS", "message": "OK", "data": data})
 
 
-def task_fields():
+def task_fields() -> WireObject:
     return {
         "category": "ERRAND",
         "matchingMode": "DIRECT_ACCEPT",
@@ -124,15 +161,17 @@ def task_fields():
 
 
 class BusinessStub:
-    def __init__(self):
-        self.calls = []
-        self.queries = []
-        self.drafts = {}
-        self.publish_requests = []
+    def __init__(self) -> None:
+        self.calls: list[tuple[str, str, WireObject, str]] = []
+        self.queries: list[httpx2.QueryParams] = []
+        self.drafts: dict[int, WireObject] = {}
+        self.publish_requests: list[WireObject] = []
         self.expire_publishes = 0
         self.balance = 50
-        self.routes = {}
-        self.task = {
+        self.routes: dict[
+            tuple[str, str], WireObject | list[WireObject] | int | Exception | httpx2.Response
+        ] = {}
+        self.task: WireObject = {
             **task_fields(),
             "id": 69,
             "termsVersion": 3,
@@ -140,7 +179,7 @@ class BusinessStub:
             "status": "OPEN",
         }
 
-    def save(self, draft_id, fields):
+    def save(self, draft_id: int, fields: WireObject) -> WireObject:
         fields = {
             **fields,
             "id": draft_id,
@@ -151,10 +190,10 @@ class BusinessStub:
         self.drafts[draft_id] = fields
         return fields
 
-    async def respond(self, request):
+    async def respond(self, request: httpx2.Request) -> httpx2.Response:
         method = request.method
         path = request.url.path.removeprefix("/api/v1")
-        kwargs = json.loads(request.content) if request.content else {}
+        kwargs: WireObject = json.loads(request.content) if request.content else {}
         self.queries.append(request.url.params)
         self.calls.append((method, path, kwargs, request.headers["Authorization"]))
         if (method, path) in self.routes:
@@ -230,7 +269,7 @@ class BusinessStub:
         raise AssertionError(f"Unexpected mock Business API call: {method} {path}")
 
 
-def app_with_model(settings, model, stub):
+def app_with_model(settings: Settings, model: BaseChatModel, stub: BusinessStub) -> FastAPI:
     return create_app(
         settings,
         models=ModelRegistry(main_agent=model),
@@ -238,13 +277,13 @@ def app_with_model(settings, model, stub):
     )
 
 
-def http_client(app):
+def http_client(app: ASGIApp) -> httpx.AsyncClient:
     return httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url="http://agent")
 
 
-async def fill_history(app, thread):
-    config = {"configurable": {"thread_id": thread}}
-    early = [
+async def fill_history(services: AppServices, thread: str) -> list[BaseMessage]:
+    config = graph_config(thread)
+    early: list[BaseMessage] = [
         message
         for i in range(35)
         for message in (
@@ -256,24 +295,34 @@ async def fill_history(app, thread):
         createdAt="2026-04-27T10:00:00+08:00",
         references=[{"type": "draft", "draftId": 42, "draftVersion": 3}],
     )
-    await app.state.services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
+    await services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
     return early
 
 
-async def create_thread(client, headers=None, **body):
+async def create_thread(
+    client: httpx.AsyncClient, headers: Mapping[str, str] | None = None, **body: object
+) -> str:
     response = await client.post(f"{PREFIX}/threads", json=body, headers=headers or auth_headers())
     assert response.status_code == 200, response.text
     return response.json()["data"]["threadId"]
 
 
-async def thread_detail(client, thread):
+async def thread_detail(client: httpx.AsyncClient, thread: str) -> WireObject:
     response = await client.get(f"{PREFIX}/threads/{thread}", headers=auth_headers())
     assert response.status_code == 200
     return response.json()["data"]
 
 
-async def run(client, thread_id, message=None, *, resume=None, headers=None, **body):
-    payload = {
+async def run(
+    client: httpx.AsyncClient,
+    thread_id: str,
+    message: str | Sequence[Mapping[str, object]] | None = None,
+    *,
+    resume: Sequence[Mapping[str, object]] | None = None,
+    headers: Mapping[str, str] | None = None,
+    **body: object,
+) -> tuple[httpx.Response, Events]:
+    payload: WireObject = {
         "threadId": thread_id,
         "runId": f"run_{uuid4().hex}",
         "messages": [{"id": "user-test", "role": "user", "content": message}] if message else [],
@@ -288,7 +337,7 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
     )
     if response.status_code != 200:
         return response, []
-    events = [
+    events: Events = [
         json.loads(line.removeprefix("data: "))
         for line in response.text.splitlines()
         if line.startswith("data: ")
@@ -299,19 +348,20 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
     return response, events
 
 
-def finished(events):
+def finished(events: Events) -> bool:
     last = events[-1]
     return last["type"] == "RUN_FINISHED" and (
         "outcome" not in last or last["outcome"]["type"] == "success"
     )
 
 
-def button_action(events):
+def button_action(events: Events) -> WireObject:
     snapshot = next(e for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
     content = snapshot["content"]
     renderer = RendererState([CAMPUS])
     renderer.commit(content["a2ui_operations"])
     surface = renderer.get_surface(content["surfaceId"])
+    assert surface is not None
     button = next(c for c in surface.components_model.values if c.type == "Button")
     action = DataContext(surface).resolve_action(button.properties["action"])
     return {
@@ -321,6 +371,6 @@ def button_action(events):
     }
 
 
-def approval(events, decision="approve"):
+def approval(events: Events, decision: str = "approve") -> list[WireObject]:
     assert events[-1]["outcome"]["interrupts"][0]["reason"] == "tool_approval", events
     return answer(events, {"type": decision})

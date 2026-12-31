@@ -108,7 +108,7 @@ def recalled(call):
     return []
 
 
-async def act(client, model, thread, uid, tool, args, *, error=False):
+async def memory_result(client, model, thread, uid, tool, args) -> ToolMessage:
     call_id = uuid4().hex
     model.enqueue(tool_call(tool, args, call_id))
     _, events = await run(client, thread, "管理记忆", headers=auth_headers(uid))
@@ -116,8 +116,19 @@ async def act(client, model, thread, uid, tool, args, *, error=False):
     message = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == call_id
     )
-    assert message.status == ("error" if error else "success"), message
-    return message.text if error else json.loads(message.text)
+    return message
+
+
+async def act(client, model, thread, uid, tool, args):
+    message = await memory_result(client, model, thread, uid, tool, args)
+    assert message.status == "success", message
+    return json.loads(message.text)
+
+
+async def memory_error(client, model, thread, uid, tool, args):
+    message = await memory_result(client, model, thread, uid, tool, args)
+    assert message.status == "error", message
+    return message.text
 
 
 def observe_batches(sdk):
@@ -359,7 +370,7 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
         "memories": []
     }
     for name, args in [("update_memory", {**key, "content": after}), ("delete_memory", key)]:
-        assert "未找到" in await act(client, model, unrelated, other, name, args, error=True)
+        assert "未找到" in await memory_error(client, model, unrelated, other, name, args)
     assert (await services.memories.client.get(saved["memory_id"]))["memory"] == before
     sdk.get.reset_mock()
     changed = await act(client, model, owned, uid, "update_memory", {**key, "content": after})
@@ -369,7 +380,7 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
     deleted = await act(client, model, owned, uid, "delete_memory", key)
     assert deleted == {"message": "Memory deleted successfully!"}
     assert not await services.memories.client.get(saved["memory_id"])
-    assert "未找到" in await act(client, model, owned, uid, "delete_memory", key, error=True)
+    assert "未找到" in await memory_error(client, model, owned, uid, "delete_memory", key)
 
 
 async def test_background_search_is_independent_of_input_kind_and_active_query(memory_agent, uid):
@@ -407,7 +418,7 @@ async def test_memory_timeout_returns_a_tool_error_to_the_model(memory_agent, ui
         "delete": ("delete_memory", key),
     }[operation]
     setattr(sdk, operation, AsyncMock(side_effect=TimeoutError()))
-    result = await act(client, model, thread, uid, name, args, error=True)
+    result = await memory_error(client, model, thread, uid, name, args)
     assert "超时" in result
     assert ("可能已生效" in result) == (operation != "search")
 
@@ -488,7 +499,7 @@ async def test_rolling_summary_includes_recall_and_archives_it_with_original_mes
         thread = await create_thread(client, headers)
         await run(client, thread, preference, headers=headers)
         (saved,) = recalled(model.calls[0])
-        await fill_history(client._transport.app, thread)
+        await fill_history(services, thread)
         model.calls.clear()
         model.enqueue(AIMessage("旧对话摘要"), AIMessage("整理好了"))
         _, events = await run(client, thread, "再看一次", headers=headers)
@@ -584,7 +595,7 @@ async def test_disabled_account_and_clear_all_preserve_history_and_other_users(m
         ("update_memory", {**key, "content": "新偏好"}),
         ("delete_memory", key),
     ]:
-        assert "关闭" in await act(client, model, thread, uid, tool, args, error=True)
+        assert "关闭" in await memory_error(client, model, thread, uid, tool, args)
         assert recalled(model.calls[-1]) == [saved]
     assert (await sdk.get(saved["memory_id"]))["memory"] == text
     assert (await client.delete(MEMORIES, headers=headers)).status_code == 200

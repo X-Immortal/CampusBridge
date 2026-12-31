@@ -16,13 +16,14 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
     stub = BusinessStub()
     proof_text = "测试凭证中的交付细节"
     attachment = "https://example.test/private/file.png"
+    secret = "本人可读取的测试取件口令"
     stub.routes[("GET", "/tasks/70")] = {
         "id": 70,
         "requesterId": 202,
         "providerId": 101,
         "status": "IN_PROGRESS",
         "title": "取件",
-        "routeHint": "本人可读取的测试取件口令",
+        "routeHint": secret,
         "submissions": [
             {
                 "proof": {"id": 44, "taskId": 70, "description": proof_text},
@@ -37,7 +38,6 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
         tool_call("get_task_detail", {"taskId": 70}, "fulfillment"),
     )
     app = app_with_model(settings, model, stub)
-    secret = stub.routes[("GET", "/tasks/70")]["routeHint"]
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "查看这次履约的交付方式")

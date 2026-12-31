@@ -1,0 +1,9 @@
+{
+  "include": ["."],
+  "extraPaths": ["../src"],
+  "stubPath": "../typings",
+  "pythonVersion": "3.12",
+  "typeCheckingMode": "standard",
+  "strict": ["conftest.py", "integration/conftest.py", "scripted.py", "support.py"],
+  "reportUnnecessaryTypeIgnoreComment": "error"
+}

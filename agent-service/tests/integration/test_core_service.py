@@ -571,7 +571,8 @@ async def test_proof_image_permissions_and_receipt_match_core_service(services):
     photo = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "photo"
     )
-    assert photo.content_blocks[-1]["base64"] == PNG
+    block = photo.content_blocks[-1]
+    assert block["type"] == "image" and block.get("base64") == PNG
     other = await login(core, "caixi")
     thread = await create_thread(client, other)
     model.enqueue(tool_call("read_completion_image", ids, "refused"))

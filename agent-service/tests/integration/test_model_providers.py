@@ -1,12 +1,13 @@
 """Run both provider SDKs offline and inspect their actual SSE requests."""
 
 import json
+from collections.abc import Callable
 from functools import partial
 
 import httpx
 import httpx2
 import pytest
-from langchain_core.messages import HumanMessage, ToolMessage
+from langchain_core.messages import HumanMessage, ImageContentBlock, ToolMessage
 from scripted import (
     BusinessStub,
     app_with_model,
@@ -27,6 +28,25 @@ ANSWER = "目前没有草稿。"
 CALL_ID = "draft_list_1"
 
 
+def mock_provider_client(
+    provider: str, respond: Callable[[bytes], str], media_type: str
+) -> httpx.AsyncClient | httpx2.AsyncClient:
+    headers = {"content-type": media_type}
+    if provider == "anthropic":
+        return httpx2.AsyncClient(
+            transport=httpx2.MockTransport(
+                lambda request: httpx2.Response(
+                    200, headers=headers, content=respond(request.content)
+                )
+            )
+        )
+    return httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda request: httpx.Response(200, headers=headers, content=respond(request.content))
+        )
+    )
+
+
 def provider_model(provider, transport, monkeypatch, *, use_responses_api=None):
     monkeypatch.setattr(
         registry, "init_chat_model", partial(registry.init_chat_model, http_async_client=transport)
@@ -40,7 +60,9 @@ def provider_model(provider, transport, monkeypatch, *, use_responses_api=None):
             "use_responses_api": use_responses_api,
         }
     )
-    return registry.chat_model(config, timeout=10, temperature=0)
+    model = registry.chat_model(config, timeout=10, temperature=0)
+    assert model is not None
+    return model
 
 
 def chat_completions(tool):
@@ -53,24 +75,25 @@ def chat_completions(tool):
                         "id": CALL_ID,
                         "type": "function",
                         "function": {"arguments": '{"size":', "name": TOOL},
-                    }
+                    },
+                    {
+                        "index": 1,
+                        "id": "task_lookup",
+                        "type": "function",
+                        "function": {"name": "get_task_detail", "arguments": '{"taskId":'},
+                    },
                 ]
             },
-            {"tool_calls": [{"index": 0, "function": {"arguments": "2}"}}]},
+            {
+                "tool_calls": [
+                    {"index": 0, "function": {"arguments": "2}"}},
+                    {"index": 1, "function": {"arguments": "69}"}},
+                ]
+            },
         ]
         if tool
         else [{"content": ANSWER}]
     )
-    if tool:
-        parts[0]["tool_calls"].append(
-            {
-                "index": 1,
-                "id": "task_lookup",
-                "type": "function",
-                "function": {"name": "get_task_detail", "arguments": '{"taskId":'},
-            }
-        )
-        parts[1]["tool_calls"].append({"index": 1, "function": {"arguments": "69}"}})
     for delta in [{"role": "assistant"}, *parts, {}]:
         chunk = {
             "id": "chatcmpl-tool" if tool else "chatcmpl-text",
@@ -130,20 +153,13 @@ def anthropic_messages(tool):
 @pytest.mark.parametrize("provider", ["anthropic", "openai"])
 async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider, monkeypatch):
     calls = []
-    transport_sdk = httpx2 if provider == "anthropic" else httpx
 
-    def respond(request):
-        calls.append(json.loads(request.content))
+    def respond(content: bytes) -> str:
+        calls.append(json.loads(content))
         frames = anthropic_messages if provider == "anthropic" else chat_completions
-        return transport_sdk.Response(
-            200,
-            headers={"content-type": "text/event-stream"},
-            content="".join(frames(len(calls) == 1)),
-        )
+        return "".join(frames(len(calls) == 1))
 
-    async with transport_sdk.AsyncClient(
-        transport=transport_sdk.MockTransport(respond)
-    ) as transport:
+    async with mock_provider_client(provider, respond, "text/event-stream") as transport:
         model = provider_model(provider, transport, monkeypatch)
         stub = BusinessStub()
         app = app_with_model(settings, model, stub)
@@ -205,10 +221,9 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
 @pytest.mark.parametrize("provider", ["openai", "anthropic"])
 async def test_provider_sdk_encodes_both_user_and_tool_images(provider, monkeypatch):
     requests = []
-    transport_sdk = httpx2 if provider == "anthropic" else httpx
 
-    def respond(request):
-        requests.append(json.loads(request.content))
+    def respond(content: bytes) -> str:
+        requests.append(json.loads(content))
         if provider == "anthropic":
             body = {
                 "id": "msg_img",
@@ -236,18 +251,16 @@ async def test_provider_sdk_encodes_both_user_and_tool_images(provider, monkeypa
                     }
                 ],
             }
-        return transport_sdk.Response(200, json=body)
+        return json.dumps(body, ensure_ascii=False)
 
-    async with transport_sdk.AsyncClient(
-        transport=transport_sdk.MockTransport(respond)
-    ) as transport:
+    async with mock_provider_client(provider, respond, "application/json") as transport:
         model = provider_model(
             provider,
             transport,
             monkeypatch,
             use_responses_api=True if provider == "openai" else None,
         )
-        image = {"type": "image", "mime_type": "image/png", "base64": PNG}
+        image: ImageContentBlock = {"type": "image", "mime_type": "image/png", "base64": PNG}
         result = await model.ainvoke(
             [
                 HumanMessage(content_blocks=[{"type": "text", "text": "比较两张照片"}, image]),

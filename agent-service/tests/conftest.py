@@ -1,23 +1,24 @@
 import os
+from collections.abc import AsyncGenerator
 
 import pytest
-from support import JWT_SECRET, OfflineSettings
+from fastapi import FastAPI
+from support import OfflineSettings, offline_settings
 
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
 
 
 @pytest.fixture
-def settings():
-    return OfflineSettings(
+def settings() -> OfflineSettings:
+    return offline_settings(
         agent_database_url=os.environ["AGENT_DATABASE_URL"],
-        jwt_secret=JWT_SECRET,
         embedding_dims=8,
     )
 
 
 @pytest.fixture
-async def app(settings):
+async def app(settings: OfflineSettings) -> AsyncGenerator[FastAPI]:
     app = create_app(settings, models=ModelRegistry())
     async with app.router.lifespan_context(app):
         yield app

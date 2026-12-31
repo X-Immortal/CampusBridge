@@ -1,16 +1,24 @@
-from types import SimpleNamespace
 from unittest.mock import Mock
 from uuid import uuid4
 
 from langchain_core.messages import HumanMessage
 from langfuse.langchain import CallbackHandler
+from langfuse.types import MaskOtelSpansParams, OtelSpanData, OtelSpanIdentifier
 
 from campusbridge_agent.observability.tracing import ScopedCallback, mask_payload, mask_spans
 
 
 def test_trace_export_keeps_usage_and_correlation_without_raw_inputs():
+    key = OtelSpanIdentifier(trace_id="test", span_id="span")
     spans = {
-        "span": SimpleNamespace(
+        key: OtelSpanData(
+            trace_id=key.trace_id,
+            span_id=key.span_id,
+            parent_span_id=None,
+            name="tool",
+            instrumentation_scope_name=None,
+            instrumentation_scope_version=None,
+            resource_attributes={},
             attributes={
                 "session.id": "th_test",
                 "user.id": "pseudonym",
@@ -20,10 +28,11 @@ def test_trace_export_keeps_usage_and_correlation_without_raw_inputs():
                 "langfuse.observation.output": "private route hint",
                 "http.request.header.authorization": "Bearer access-token",
                 "langfuse.observation.metadata.email": "private@example.test",
-            }
+            },
         )
     }
-    patch = mask_spans(params=SimpleNamespace(spans=spans)).span_patches["span"]
+    patch = mask_spans(params=MaskOtelSpansParams(spans=spans)).span_patches[key]
+    assert patch is not None
     assert set(patch.delete_attributes) == {
         "langfuse.observation.input",
         "langfuse.observation.output",
@@ -35,7 +44,7 @@ def test_trace_export_keeps_usage_and_correlation_without_raw_inputs():
 
 def test_scoped_callbacks_exclude_raw_tool_arguments_messages_and_failures(monkeypatch):
     monkeypatch.setattr(CallbackHandler, "__init__", lambda self, **kwargs: None)
-    correlation = {"trace_id": "trace-test", "thread_id": "th_test"}
+    correlation: dict[str, str | None] = {"trace_id": "trace-test", "thread_id": "th_test"}
     callback = ScopedCallback(None, "0" * 32, correlation)
     recorder = Mock()
     for name in (

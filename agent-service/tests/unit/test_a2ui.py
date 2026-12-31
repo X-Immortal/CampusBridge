@@ -10,6 +10,7 @@ from langchain_core.utils.function_calling import convert_to_openai_tool
 
 from campusbridge_agent.api.inputs import UserAction
 from campusbridge_agent.canvas.tools import canvas_tools
+from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui import catalog
 from campusbridge_agent.ui.operations import (
     Operations,
@@ -52,12 +53,12 @@ def test_skill_example_accepts_an_empty_field_and_submits_the_actual_value():
     operations = surface_operations(**args)
     state.commit(Operations.validate_python(operations))
     surface = state.get_surface(args["surface_id"])
-    assert not surface.send_data_model
+    assert surface is not None and not surface.send_data_model
     surface.data_model.set("/location", "东门")
     send = next(c for c in surface.components_model.values if c.type == "Button")
     resolved = DataContext(surface).resolve_action(send.properties["action"])
     action = UserAction(
-        surface_id=args["surface_id"], source_component_id=send.id, **resolved["event"]
+        surfaceId=args["surface_id"], sourceComponentId=send.id, **resolved["event"]
     )
     assert json.loads(action.content)["context"] == {"location": "东门"}
 
@@ -93,18 +94,29 @@ def test_catalog_checks_functions_and_accepts_dynamic_event_context():
         render(button({"functionCall": {"call": "unknown", "args": {}}}))
     event = {"name": "choose", "context": {"proofId": {"path": "/selected"}}}
     ops = render(button({"event": event}), {"selected": 7})
-    assert ops[1]["updateComponents"]["components"][0]["action"] == {"event": event}
+    assert ops[1]["updateComponents"] == {
+        "surfaceId": "demo",
+        "components": button({"event": event}),
+    }
     submitted = UserAction(
         name="choose",
-        surface_id="demo",
-        source_component_id="root",
+        surfaceId="demo",
+        sourceComponentId="root",
         context={"proofId": 7, "extra": {"ids": [8, 9]}},
     )
     assert json.loads(submitted.content)["context"] == submitted.context
 
 
+def replay(operations: list[JsonObject]):
+    state = RendererState([catalog.CAMPUS])
+    state.commit(operations)
+    surface = state.get_surface("demo")
+    assert surface is not None
+    return surface
+
+
 def test_canvas_patch_is_replayable_and_preserves_the_previous_snapshot():
-    components = [
+    components: list[JsonObject] = [
         {"id": "root", "component": "Column", "children": ["editor", "text"]},
         {
             "id": "editor",
@@ -116,8 +128,12 @@ def test_canvas_patch_is_replayable_and_preserves_the_previous_snapshot():
         },
         {"id": "text", "component": "Text", "text": {"path": "/a~1b/~0note_text"}},
     ]
-    fields = {"rewardAmount": 10, "deadline": "2027-01-01T05:00:00Z", "requiresProof": False}
-    data = {"fields": fields, "a/b": {"~note_text": "备注"}}
+    fields: JsonObject = {
+        "rewardAmount": 10,
+        "deadline": "2027-01-01T05:00:00Z",
+        "requiresProof": False,
+    }
+    data: JsonObject = {"fields": fields, "a/b": {"~note_text": "备注"}}
     original = surface_operations("demo", components, data, presentation="canvas")
     changes = [
         patch_operation("demo", "/fields/rewardAmount", 15),
@@ -126,15 +142,20 @@ def test_canvas_patch_is_replayable_and_preserves_the_previous_snapshot():
     ]
     updated = commit_surface("demo", changes, previous=original)
     assert len(updated) == 3 and commit_surface("demo", updated) == updated
-    assert updated[0]["createSurface"]["sendDataModel"] is True
-    assert updated[-1]["updateDataModel"]["value"] == {
+    current = replay(updated)
+    assert current.send_data_model
+    assert current.data_model.get("") == {
         "fields": {**fields, "rewardAmount": 15},
         "a/b": {"~note_text": "补充信息"},
     }
-    assert original[-1]["updateDataModel"]["value"]["fields"]["rewardAmount"] == 10
-    assert original[1]["updateComponents"]["components"][2]["text"] == {"path": "/a~1b/~0note_text"}
+    assert current.components_model.get_all()["text"].properties["text"] == "更新"
+    before = replay(original)
+    assert before.data_model.get("/fields/rewardAmount") == 10
+    assert before.components_model.get_all()["text"].properties["text"] == {
+        "path": "/a~1b/~0note_text"
+    }
     remove = patch_operation("demo", "/fields/rewardAmount", None)
-    assert "value" not in remove["updateDataModel"]
+    assert remove["updateDataModel"] == {"surfaceId": "demo", "path": "/fields/rewardAmount"}
     cleared = commit_surface("demo", [remove], previous=updated)
-    assert "rewardAmount" not in cleared[-1]["updateDataModel"]["value"]["fields"]
-    assert updated[-1]["updateDataModel"]["value"]["fields"]["rewardAmount"] == 15
+    assert "rewardAmount" not in replay(cleared).data_model.get("/fields")
+    assert replay(updated).data_model.get("/fields/rewardAmount") == 15

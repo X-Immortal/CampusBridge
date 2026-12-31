@@ -416,19 +416,21 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
         _, events = await running
         if pause == "stop":
             assert events[-1]["code"] == "RUN_CANCELLED"
-            follow_up = {"forwardedProps": {"continue": True}}
+            resume = None
+            props = {"continue": True}
         else:
             reply = "照这个办" if pause == "question" else {"type": "reject"}
-            follow_up = {"resume": answer(events, reply)}
+            resume = answer(events, reply)
+            props = {}
         south = {**CLIENT, "location": "南门"}
         saved = await change_canvas(client, thread, 2, data={"fields": south}, open=pause != "stop")
         if saved["open"]:
-            follow_up["forwardedProps"] = sync(south, 3)
+            props = sync(south, 3)
 
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
-        _, done = await run(client, thread, **follow_up)
+        _, done = await run(client, thread, resume=resume, forwardedProps=props)
         assert finished(done) and not frames(done)
         assert message_canvas(model, "按我改的地点")["data"]["fields"] == CLIENT
         if saved["open"]:

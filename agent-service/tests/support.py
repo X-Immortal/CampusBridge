@@ -3,6 +3,7 @@ from datetime import UTC, datetime, timedelta
 
 import jwt
 from langchain_core.embeddings import Embeddings
+from pydantic_settings import BaseSettings, PydanticBaseSettingsSource
 
 from campusbridge_agent.config import Settings
 
@@ -15,13 +16,36 @@ class OfflineSettings(Settings):
     """Use only explicit fixture values and the application's defaults."""
 
     @classmethod
-    def settings_customise_sources(cls, settings_cls, init_settings, **kwargs):
+    def settings_customise_sources(
+        cls,
+        settings_cls: type[BaseSettings],
+        init_settings: PydanticBaseSettingsSource,
+        env_settings: PydanticBaseSettingsSource,
+        dotenv_settings: PydanticBaseSettingsSource,
+        file_secret_settings: PydanticBaseSettingsSource,
+    ) -> tuple[PydanticBaseSettingsSource, ...]:
         return (init_settings,)
 
 
+def offline_settings(**overrides: object) -> OfflineSettings:
+    return OfflineSettings.model_validate(
+        {
+            "agent_database_url": "postgresql://localhost/test",
+            "jwt_secret": JWT_SECRET,
+            **overrides,
+        }
+    )
+
+
 def access_token(
-    user_id=101, *, secret=JWT_SECRET, seconds=900, verified=True, sid="test-session", role="USER"
-):
+    user_id: int = 101,
+    *,
+    secret: str = JWT_SECRET,
+    seconds: int = 900,
+    verified: bool | str = True,
+    sid: str = "test-session",
+    role: str = "USER",
+) -> str:
     return jwt.encode(
         {
             "sub": str(user_id),
@@ -35,8 +59,10 @@ def access_token(
     )
 
 
-def auth_headers(user_id=101, **kwargs):
-    return {"Authorization": f"Bearer {access_token(user_id, **kwargs)}"}
+def auth_headers(
+    user_id: int = 101, *, verified: bool = True, sid: str = "test-session"
+) -> dict[str, str]:
+    return {"Authorization": f"Bearer {access_token(user_id, verified=verified, sid=sid)}"}
 
 
 class HashEmbeddings(Embeddings):

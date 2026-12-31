@@ -38,7 +38,7 @@ def test_valid_jwt_creates_immutable_runtime_context():
     )
     assert token not in repr(context)
     with pytest.raises(FrozenInstanceError):
-        context.user_id = 102
+        context.__setattr__("user_id", 102)
 
 
 @pytest.mark.parametrize(
