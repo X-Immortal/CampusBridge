@@ -8,7 +8,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.verification_review_view_status import VerificationReviewViewStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="VerificationReviewView")
 
@@ -17,65 +16,50 @@ T = TypeVar("T", bound="VerificationReviewView")
 class VerificationReviewView:
     """
     Attributes:
-        id (int | Unset):
-        reviewed_at (datetime.datetime | Unset):
-        reviewer_id (int | Unset):
-        status (VerificationReviewViewStatus | Unset): 实名认证审核状态
+        id (int):
+        reviewed_at (datetime.datetime):
+        reviewer_id (int):
+        status (VerificationReviewViewStatus): 实名认证审核状态
     """
 
-    id: int | Unset = UNSET
-    reviewed_at: datetime.datetime | Unset = UNSET
-    reviewer_id: int | Unset = UNSET
-    status: VerificationReviewViewStatus | Unset = UNSET
+    id: int
+    reviewed_at: datetime.datetime
+    reviewer_id: int
+    status: VerificationReviewViewStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         id = self.id
 
-        reviewed_at: str | Unset = UNSET
-        if not isinstance(self.reviewed_at, Unset):
-            reviewed_at = self.reviewed_at.isoformat()
+        reviewed_at = self.reviewed_at.isoformat()
 
         reviewer_id = self.reviewer_id
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if id is not UNSET:
-            field_dict["id"] = id
-        if reviewed_at is not UNSET:
-            field_dict["reviewedAt"] = reviewed_at
-        if reviewer_id is not UNSET:
-            field_dict["reviewerId"] = reviewer_id
-        if status is not UNSET:
-            field_dict["status"] = status
+        field_dict.update(
+            {
+                "id": id,
+                "reviewedAt": reviewed_at,
+                "reviewerId": reviewer_id,
+                "status": status,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        _reviewed_at = d.pop("reviewedAt", UNSET)
-        reviewed_at: datetime.datetime | Unset
-        if isinstance(_reviewed_at, Unset):
-            reviewed_at = UNSET
-        else:
-            reviewed_at = datetime.datetime.fromisoformat(_reviewed_at)
+        reviewed_at = datetime.datetime.fromisoformat(d.pop("reviewedAt"))
 
-        reviewer_id = d.pop("reviewerId", UNSET)
+        reviewer_id = d.pop("reviewerId")
 
-        _status = d.pop("status", UNSET)
-        status: VerificationReviewViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = VerificationReviewViewStatus(_status)
+        status = VerificationReviewViewStatus(d.pop("status"))
 
         verification_review_view = cls(
             id=id,

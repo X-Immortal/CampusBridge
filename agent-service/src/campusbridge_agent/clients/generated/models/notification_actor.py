@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="NotificationActor")
 
@@ -15,23 +13,24 @@ T = TypeVar("T", bound="NotificationActor")
 class NotificationActor:
     """
     Attributes:
-        avatar_url (str | Unset):
-        can_follow (bool | Unset):
-        following (bool | Unset):
-        follows_you (bool | Unset):
-        id (int | Unset):
-        nickname (str | Unset):
+        avatar_url (None | str):
+        can_follow (bool):
+        following (bool):
+        follows_you (bool):
+        id (int):
+        nickname (str):
     """
 
-    avatar_url: str | Unset = UNSET
-    can_follow: bool | Unset = UNSET
-    following: bool | Unset = UNSET
-    follows_you: bool | Unset = UNSET
-    id: int | Unset = UNSET
-    nickname: str | Unset = UNSET
+    avatar_url: None | str
+    can_follow: bool
+    following: bool
+    follows_you: bool
+    id: int
+    nickname: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
         can_follow = self.can_follow
@@ -46,36 +45,39 @@ class NotificationActor:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if can_follow is not UNSET:
-            field_dict["canFollow"] = can_follow
-        if following is not UNSET:
-            field_dict["following"] = following
-        if follows_you is not UNSET:
-            field_dict["followsYou"] = follows_you
-        if id is not UNSET:
-            field_dict["id"] = id
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+                "canFollow": can_follow,
+                "following": following,
+                "followsYou": follows_you,
+                "id": id,
+                "nickname": nickname,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
 
-        can_follow = d.pop("canFollow", UNSET)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        following = d.pop("following", UNSET)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        follows_you = d.pop("followsYou", UNSET)
+        can_follow = d.pop("canFollow")
 
-        id = d.pop("id", UNSET)
+        following = d.pop("following")
 
-        nickname = d.pop("nickname", UNSET)
+        follows_you = d.pop("followsYou")
+
+        id = d.pop("id")
+
+        nickname = d.pop("nickname")
 
         notification_actor = cls(
             avatar_url=avatar_url,

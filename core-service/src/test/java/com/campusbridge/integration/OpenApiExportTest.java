@@ -1,11 +1,30 @@
 package com.campusbridge.integration;
 
+import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.web.ErrorResponse;
+import com.campusbridge.community.dto.request.UpdatePostRequest;
+import com.campusbridge.community.dto.view.ReplyView;
+import com.campusbridge.community.enums.ReplyStatus;
+import com.campusbridge.discovery.dto.view.TaskDetailView;
+import com.campusbridge.discovery.dto.view.TaskListItemView;
+import com.campusbridge.discovery.dto.view.TaskReputation;
+import com.campusbridge.governance.dto.request.PunishReportRequest;
+import com.campusbridge.task.dto.view.TaskDraftView;
+import com.campusbridge.task.dto.view.TaskRecordView;
+import com.campusbridge.task.dto.view.TaskView;
+import com.campusbridge.task.entity.Task;
+import com.campusbridge.task.entity.TaskDraft;
+import com.campusbridge.task.enums.TaskRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.core.util.Yaml31;
+import jakarta.validation.Validator;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.EnabledIfSystemProperty;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -30,6 +49,7 @@ class OpenApiExportTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
+    @Autowired private Validator validator;
 
     @Test
     void exportMatchesTheRunningContract() throws Exception {
@@ -40,6 +60,11 @@ class OpenApiExportTest {
         assertEquals("/api/v1", contract.at("/servers/0/url").asText());
         assertFalse(contract.path("paths").propertyStream()
                 .anyMatch(entry -> entry.getKey().startsWith("/api/v1/")));
+        var schemas = contract.at("/components/schemas");
+        assertNullableEnums(schemas);
+        assertJsonResponses(schemas);
+        assertViewFields(schemas);
+        assertTaskVisibility(schemas);
         assertUploadErrors(contract);
         for (var operation : java.util.List.of("~1posts/post", "~1posts~1{postId}/put",
                 "~1tasks~1{taskId}~1completion/post", "~1tasks~1{taskId}~1disputes/post",
@@ -64,7 +89,8 @@ class OpenApiExportTest {
         assertTokenAuthContract(contract);
         assertRegistrationContract(contract);
         assertPasswordResetContract(contract);
-        assertAccountValidation(contract.at("/components/schemas"));
+        assertAccountValidation(schemas);
+        assertRequestFields(schemas);
         assertCommunityAndAccountContract(contract);
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("submissions"));
@@ -82,6 +108,103 @@ class OpenApiExportTest {
         }
         assertArrayEquals(Files.readAllBytes(CONTRACT), liveYaml,
                 "Run OpenApiExportTest with -DupdateOpenApi=true to regenerate docs/openapi.yaml");
+    }
+
+    private static void assertNullableEnums(JsonNode schemas) {
+        for (var schema : schemas) {
+            for (var field : schema.path("properties")) {
+                if (field.has("enum") && strings(field.path("type")).contains("null")) {
+                    assertTrue(field.path("enum").valueStream().anyMatch(JsonNode::isNull),
+                            () -> "内联枚举排除了 null，请使用 @Schema(enumAsRef = true) " + field);
+                }
+            }
+        }
+    }
+
+    private void assertJsonResponses(JsonNode schemas) {
+        var success = json.valueToTree(ApiResponse.success());
+        var error = json.valueToTree(ErrorResponse.of(ErrorCode.VALIDATION_FAILED, "参数错误", null));
+        schemas.propertyStream().forEach(entry -> {
+            String name = entry.getKey();
+            var schema = entry.getValue();
+            if (name.startsWith("ApiResponse")) {
+                assertRequiredKeys(schema, success, name);
+                assertEquals(List.of("SUCCESS"), strings(schema.at("/properties/code/enum")), name);
+                assertFalse(schema.at("/properties/data").isEmpty(), name);
+            } else if (name.startsWith("PagedResult")) {
+                assertEquals(List.of("items", "page", "size", "total"), strings(schema.path("required")), name);
+            }
+        });
+        assertTrue(success.path("data").isNull());
+        assertEquals("null", schemas.at("/ApiResponseVoid/properties/data/type").asText());
+        assertRequiredKeys(schemas.path("ErrorResponse"), error, "ErrorResponse");
+        assertRequiredKeys(schemas.path("ResponseMeta"), error.path("meta"), "ResponseMeta");
+        assertEquals(List.of("field", "message"), strings(schemas.at("/ValidationError/required")));
+        assertEquals(List.of("string", "null"), strings(schemas.at("/ValidationError/properties/field/type")));
+    }
+
+    private void assertViewFields(JsonNode schemas) {
+        var draft = new TaskDraft();
+        draft.setId(1L);
+        draft.setRequesterId(2L);
+        draft.setRequiresProof(false);
+        draft.setCreatedAt(LocalDateTime.now());
+        draft.setUpdatedAt(draft.getCreatedAt());
+        var view = json.valueToTree(TaskDraftView.from(draft));
+        assertRequiredKeys(schemas.path("TaskDraftView"), view, "TaskDraftView");
+        assertTrue(view.path("title").isNull());
+        var fields = schemas.at("/TaskDraftView/properties");
+        assertEquals(List.of("string", "null"), strings(fields.at("/title/type")));
+        assertEquals(List.of("string", "null"), strings(fields.at("/deadline/type")));
+        assertEquals("date-time", fields.at("/deadline/format").asText());
+        assertEquals("boolean", fields.at("/requiresProof/type").asText());
+        assertEquals("#/components/schemas/TaskCategory", fields.at("/category/oneOf/0/$ref").asText());
+        assertEquals("null", fields.at("/category/oneOf/1/type").asText());
+        assertTrue(strings(schemas.at("/TaskCategory/enum")).contains("ERRAND"));
+
+        var reply = new ReplyView(1L, 2L, 3L, null, null, "回复", ReplyStatus.PUBLISHED, 0,
+                LocalDateTime.now(), "作者", null, null, false);
+        assertRequiredKeys(schemas.path("ReplyView"), json.valueToTree(reply), "ReplyView");
+        assertEquals("string", schemas.at("/ReplyView/properties/parentContentPreview/type").asText());
+        assertFalse(strings(schemas.at("/ContentItemView/required")).contains("category"));
+        assertEquals("string", schemas.at("/ContentItemView/properties/category/type").asText());
+
+        var dispute = schemas.path("TaskDisputeView");
+        var summary = List.of("initiatorId", "initiatorRole", "reason");
+        assertTrue(strings(dispute.path("required")).containsAll(summary));
+        assertEquals(List.of("integer", "null"), strings(dispute.at("/properties/initiatorId/type")));
+        assertEquals("null", dispute.at("/properties/initiatorRole/oneOf/1/type").asText());
+        assertEquals(List.of("string", "null"), strings(dispute.at("/properties/reason/type")));
+    }
+
+    private void assertTaskVisibility(JsonNode schemas) {
+        var task = new TaskListItemView(TaskView.from(new Task()), new TaskReputation(1, false, 0, 0, 0), null);
+        var guest = json.valueToTree(new TaskDetailView(task, null, null));
+        var record = new TaskRecordView(List.of(), List.of(), List.of(), null, null, null, null);
+        var owner = json.valueToTree(new TaskDetailView(task, TaskRole.REQUESTER, record));
+        var detail = schemas.path("TaskDetailView");
+        assertRequiredKeys(detail, guest, "TaskDetailView");
+        assertEquals(keys(owner), keys(detail.path("properties")));
+        assertFalse(guest.has("history"));
+        assertTrue(guest.path("myRole").isNull());
+        assertTrue(owner.path("history").isArray());
+        assertTrue(owner.path("dispute").isNull());
+        assertEquals("array", detail.at("/properties/history/type").asText());
+        assertEquals("null", detail.at("/properties/dispute/oneOf/1/type").asText());
+        assertEquals("null", detail.at("/properties/providerReputation/oneOf/1/type").asText());
+        assertEquals(List.of("integer", "null"), strings(detail.at("/properties/providerId/type")));
+    }
+
+    private static void assertRequiredKeys(JsonNode schema, JsonNode sample, String name) {
+        assertEquals(keys(sample), strings(schema.path("required")).stream().sorted().toList(), name);
+    }
+
+    private static List<String> keys(JsonNode object) {
+        return object.propertyStream().map(Map.Entry::getKey).sorted().toList();
+    }
+
+    private static List<String> strings(JsonNode array) {
+        return array.valueStream().map(JsonNode::asText).toList();
     }
 
     private void assertUploadErrors(JsonNode contract) {
@@ -230,6 +353,38 @@ class OpenApiExportTest {
         assertEquals(nickname, schemas.at("/CreateVerificationRequest/properties/realName/pattern").asText());
     }
 
+    private void assertRequestFields(JsonNode schemas) throws Exception {
+        var post = schemas.path("UpdatePostRequest");
+        assertTrue(strings(post.path("required")).contains("tags"));
+        assertFalse(strings(post.path("required")).contains("keepFileIds"));
+        var ids = post.at("/properties/keepFileIds");
+        assertEquals(List.of("array", "null"), strings(ids.path("type")));
+        assertEquals(9, ids.path("maxItems").asInt());
+        assertEquals("integer", ids.at("/items/type").asText());
+        assertEquals(0, ids.at("/items/exclusiveMinimum").asInt(-1));
+        var request = json.readValue("""
+                {"title":"标题","content":"正文","tags":[],"keepFileIds":null}
+                """, UpdatePostRequest.class);
+        assertTrue(validator.validate(request).isEmpty());
+        var invalid = json.readValue("""
+                {"title":"标题","content":"正文","tags":[],"keepFileIds":[null]}
+                """, UpdatePostRequest.class);
+        assertFalse(validator.validate(invalid).isEmpty());
+
+        assertTrue(strings(schemas.at("/CreateReport/required")).contains("targetId"));
+        var disable = schemas.at("/PunishReportRequest/properties/disableAccount");
+        assertEquals(List.of("boolean", "null"), strings(disable.path("type")));
+        assertEquals(json.valueToTree(false), disable.path("default"));
+        for (String body : List.of("{}", "{\"disableAccount\":null}")) {
+            assertFalse(json.readValue(body, PunishReportRequest.class).disableAccount());
+        }
+
+        assertEquals("string", schemas.at("/CreateTaskRequest/properties/category/type").asText());
+        assertTrue(strings(schemas.at("/CreateTaskRequest/required")).contains("category"));
+        assertEquals("null", schemas.at("/SaveTaskDraftRequest/properties/category/oneOf/1/type").asText());
+        assertEquals("null", schemas.at("/SendMessageRequest/properties/context/oneOf/1/type").asText());
+    }
+
     private void assertCommunityAndAccountContract(JsonNode contract) {
         var paths = contract.path("paths");
         for (String path : List.of("/users/{userId}/posts", "/users/{userId}/followers",
@@ -241,8 +396,11 @@ class OpenApiExportTest {
         for (String view : List.of("ContentItemView", "PostView")) {
             var fields = contract.at("/components/schemas/" + view + "/properties");
             assertEquals("integer", fields.at("/markCount/type").asText(), view);
-            assertEquals("boolean", fields.at("/viewerMarked/type").asText(), view);
         }
+        assertEquals("boolean", contract.at("/components/schemas/ContentItemView/properties/viewerMarked/type")
+                .asText());
+        assertEquals(List.of("boolean", "null"),
+                strings(contract.at("/components/schemas/PostView/properties/viewerMarked/type")));
         var cancel = paths.path("/verifications/current").path("delete");
         assertTrue(cancel.path("responses").has("409"));
         assertTrue(cancel.path("parameters").valueStream().anyMatch(param ->
@@ -252,8 +410,6 @@ class OpenApiExportTest {
         assertEquals("updatePost", update.path("operationId").asText());
         assertTrue(update.at("/requestBody/content").has("application/json"));
         assertTrue(update.at("/requestBody/content").has("multipart/form-data"));
-        assertTrue(contract.path("components").path("schemas").path("UpdatePostRequest")
-                .path("properties").has("keepFileIds"));
         assertFalse(paths.has("/posts/{postId}/replies/{replyId}/accept"));
     }
 

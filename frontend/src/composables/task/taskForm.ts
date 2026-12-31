@@ -2,12 +2,12 @@ import type { Schema } from '@/api/types'
 
 type Draft = Schema<'SaveTaskDraftRequest'>
 
-export function defaultMatchingMode(category: Draft['category']): Draft['matchingMode'] {
+export function defaultMatchingMode(category: Draft['category']): Schema<'MatchingMode'> | undefined {
   if (!category) return undefined
   return category === 'ERRAND' ? 'DIRECT_ACCEPT' : 'APPLICATION'
 }
 
-export function draftFields(source: Draft = {}, reuse = false): Draft {
+export function draftFields(source: Draft = {}, reuse = false) {
   return {
     category: source.category ?? undefined,
     matchingMode: source.matchingMode ?? defaultMatchingMode(source.category),

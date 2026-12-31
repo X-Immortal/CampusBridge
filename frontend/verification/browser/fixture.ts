@@ -1,3 +1,4 @@
+import type { Schema } from '@/api/types'
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
 import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
@@ -9,9 +10,15 @@ let browser: Browser
 export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
 export const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
 export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
-export const post = { id: 1, authorId: 2, authorName: me.nickname, title: '同学们在哪里自习', content: '有没有推荐的地方？',
-  status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0 }
-export const result = (route: Route, data: unknown) => route.fulfill({ json: { code: 'SUCCESS', data } })
+export const post = {
+  id: 1, authorId: 2, authorName: me.nickname, authorAvatarUrl: null, title: '同学们在哪里自习', content: '有没有推荐的地方？',
+  status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0,
+  coverUrl: null, imageCount: 0, tags: [], pinnedReplyId: null,
+  createdAt: '2026-12-13T12:00:00', updatedAt: '2026-12-13T12:00:00'
+} satisfies Schema<'PostView'>
+export const result = (route: Route, data: unknown) => route.fulfill({
+  json: { code: 'SUCCESS', message: '成功', data, meta: { requestId: 'fixture', timestamp: '2026-12-13T12:00:00Z' } }
+})
 const fixtures: Record<string, unknown> = {
   '/auth/refresh': { accessToken: token }, '/auth/csrf': 'test', '/users/me': me,
   '/users/me/profile': me, '/users/2/profile': me, '/users/2': me, '/chat/ws-ticket': { ticket: 'test' },

@@ -1,4 +1,6 @@
 package com.campusbridge.account.dto.request;
 
-public record TokenLogoutRequest(String refreshToken) {
+import org.jspecify.annotations.Nullable;
+
+public record TokenLogoutRequest(@Nullable String refreshToken) {
 }

@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="AvatarView")
 
 
@@ -15,10 +13,10 @@ T = TypeVar("T", bound="AvatarView")
 class AvatarView:
     """
     Attributes:
-        avatar_url (str | Unset):
+        avatar_url (str):
     """
 
-    avatar_url: str | Unset = UNSET
+    avatar_url: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -26,16 +24,18 @@ class AvatarView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
+        avatar_url = d.pop("avatarUrl")
 
         avatar_view = cls(
             avatar_url=avatar_url,

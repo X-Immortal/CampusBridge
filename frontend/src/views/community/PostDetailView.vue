@@ -51,7 +51,7 @@ const { liked, marked, likeCount, markCount, toggle: toggleReaction } = usePostR
   () => post.value?.id,
   () => ({
     viewerLiked: !!data.value?.likedByCurrentUser, viewerMarked: !!data.value?.markedByCurrentUser,
-    likeCount: post.value?.likeCount, markCount: post.value?.markCount
+    likeCount: post.value?.likeCount ?? 0, markCount: post.value?.markCount ?? 0
   })
 )
 
@@ -269,7 +269,7 @@ async function remove() {
 
             <PostReplies ref="replies"
               v-if="post.id && (publicPost || post.replyCount)"
-              :key="post.id" :post="post" :pinned-reply="data?.pinnedReply"
+              :key="post.id" :post="post" :pinned-reply="data?.pinnedReply ?? undefined"
               @changed="reload" @locate="locateComment"
             >
               <template v-if="owner" #closed>

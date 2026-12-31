@@ -2,17 +2,16 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.moderation_decision_view_action import ModerationDecisionViewAction
-from ..models.moderation_decision_view_severity import ModerationDecisionViewSeverity
 from ..models.moderation_decision_view_target_type import (
     ModerationDecisionViewTargetType,
 )
-from ..types import UNSET, Unset
+from ..models.severity import Severity
 
 T = TypeVar("T", bound="ModerationDecisionView")
 
@@ -21,127 +20,115 @@ T = TypeVar("T", bound="ModerationDecisionView")
 class ModerationDecisionView:
     """
     Attributes:
-        account_disabled (bool | Unset):
-        action (ModerationDecisionViewAction | Unset):
-        decision_note (str | Unset):
-        handled_at (datetime.datetime | Unset):
-        handler_id (int | Unset):
-        id (int | Unset):
-        severity (ModerationDecisionViewSeverity | Unset): 举报处罚等级
-        target_id (int | Unset):
-        target_type (ModerationDecisionViewTargetType | Unset):
-        target_user_id (int | Unset):
+        account_disabled (bool):
+        action (ModerationDecisionViewAction):
+        decision_note (str):
+        handled_at (datetime.datetime):
+        handler_id (int):
+        id (int):
+        severity (None | Severity):
+        target_id (int):
+        target_type (ModerationDecisionViewTargetType):
+        target_user_id (int | None):
     """
 
-    account_disabled: bool | Unset = UNSET
-    action: ModerationDecisionViewAction | Unset = UNSET
-    decision_note: str | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    handler_id: int | Unset = UNSET
-    id: int | Unset = UNSET
-    severity: ModerationDecisionViewSeverity | Unset = UNSET
-    target_id: int | Unset = UNSET
-    target_type: ModerationDecisionViewTargetType | Unset = UNSET
-    target_user_id: int | Unset = UNSET
+    account_disabled: bool
+    action: ModerationDecisionViewAction
+    decision_note: str
+    handled_at: datetime.datetime
+    handler_id: int
+    id: int
+    severity: None | Severity
+    target_id: int
+    target_type: ModerationDecisionViewTargetType
+    target_user_id: int | None
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         account_disabled = self.account_disabled
 
-        action: str | Unset = UNSET
-        if not isinstance(self.action, Unset):
-            action = self.action.value
+        action = self.action.value
 
         decision_note = self.decision_note
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
-            handled_at = self.handled_at.isoformat()
+        handled_at = self.handled_at.isoformat()
 
         handler_id = self.handler_id
 
         id = self.id
 
-        severity: str | Unset = UNSET
-        if not isinstance(self.severity, Unset):
+        severity: None | str
+        if isinstance(self.severity, Severity):
             severity = self.severity.value
+        else:
+            severity = self.severity
 
         target_id = self.target_id
 
-        target_type: str | Unset = UNSET
-        if not isinstance(self.target_type, Unset):
-            target_type = self.target_type.value
+        target_type = self.target_type.value
 
+        target_user_id: int | None
         target_user_id = self.target_user_id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if account_disabled is not UNSET:
-            field_dict["accountDisabled"] = account_disabled
-        if action is not UNSET:
-            field_dict["action"] = action
-        if decision_note is not UNSET:
-            field_dict["decisionNote"] = decision_note
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if handler_id is not UNSET:
-            field_dict["handlerId"] = handler_id
-        if id is not UNSET:
-            field_dict["id"] = id
-        if severity is not UNSET:
-            field_dict["severity"] = severity
-        if target_id is not UNSET:
-            field_dict["targetId"] = target_id
-        if target_type is not UNSET:
-            field_dict["targetType"] = target_type
-        if target_user_id is not UNSET:
-            field_dict["targetUserId"] = target_user_id
+        field_dict.update(
+            {
+                "accountDisabled": account_disabled,
+                "action": action,
+                "decisionNote": decision_note,
+                "handledAt": handled_at,
+                "handlerId": handler_id,
+                "id": id,
+                "severity": severity,
+                "targetId": target_id,
+                "targetType": target_type,
+                "targetUserId": target_user_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        account_disabled = d.pop("accountDisabled", UNSET)
+        account_disabled = d.pop("accountDisabled")
 
-        _action = d.pop("action", UNSET)
-        action: ModerationDecisionViewAction | Unset
-        if isinstance(_action, Unset):
-            action = UNSET
-        else:
-            action = ModerationDecisionViewAction(_action)
+        action = ModerationDecisionViewAction(d.pop("action"))
 
-        decision_note = d.pop("decisionNote", UNSET)
+        decision_note = d.pop("decisionNote")
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+        handled_at = datetime.datetime.fromisoformat(d.pop("handledAt"))
 
-        handler_id = d.pop("handlerId", UNSET)
+        handler_id = d.pop("handlerId")
 
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        _severity = d.pop("severity", UNSET)
-        severity: ModerationDecisionViewSeverity | Unset
-        if isinstance(_severity, Unset):
-            severity = UNSET
-        else:
-            severity = ModerationDecisionViewSeverity(_severity)
+        def _parse_severity(data: object) -> None | Severity:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                severity_type_0 = Severity(data)
 
-        target_id = d.pop("targetId", UNSET)
+                return severity_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Severity, data)
 
-        _target_type = d.pop("targetType", UNSET)
-        target_type: ModerationDecisionViewTargetType | Unset
-        if isinstance(_target_type, Unset):
-            target_type = UNSET
-        else:
-            target_type = ModerationDecisionViewTargetType(_target_type)
+        severity = _parse_severity(d.pop("severity"))
 
-        target_user_id = d.pop("targetUserId", UNSET)
+        target_id = d.pop("targetId")
+
+        target_type = ModerationDecisionViewTargetType(d.pop("targetType"))
+
+        def _parse_target_user_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        target_user_id = _parse_target_user_id(d.pop("targetUserId"))
 
         moderation_decision_view = cls(
             account_disabled=account_disabled,

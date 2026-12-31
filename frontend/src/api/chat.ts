@@ -10,7 +10,7 @@ export function checkBlock(targetUserId: number) {
 }
 
 export function unblockUser(blockedUserId: number) {
-  return request<void>({ method: 'DELETE', url: `/blocks/${blockedUserId}` })
+  return request<Result<'unblockUser'>>({ method: 'DELETE', url: `/blocks/${blockedUserId}` })
 }
 
 export function blockUser(blockedUserId: number) {

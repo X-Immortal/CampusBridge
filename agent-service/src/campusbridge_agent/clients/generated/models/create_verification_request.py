@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,13 +18,13 @@ class CreateVerificationRequest:
         real_name (str):
         school (str):
         student_number (str):
-        department (str | Unset):
+        department (None | str | Unset):
     """
 
     real_name: str
     school: str
     student_number: str
-    department: str | Unset = UNSET
+    department: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -34,7 +34,11 @@ class CreateVerificationRequest:
 
         student_number = self.student_number
 
-        department = self.department
+        department: None | str | Unset
+        if isinstance(self.department, Unset):
+            department = UNSET
+        else:
+            department = self.department
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -59,7 +63,14 @@ class CreateVerificationRequest:
 
         student_number = d.pop("studentNumber")
 
-        department = d.pop("department", UNSET)
+        def _parse_department(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        department = _parse_department(d.pop("department", UNSET))
 
         create_verification_request = cls(
             real_name=real_name,

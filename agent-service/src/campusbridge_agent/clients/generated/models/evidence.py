@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.file_view import FileView
@@ -20,42 +18,38 @@ T = TypeVar("T", bound="Evidence")
 class Evidence:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        file (FileView | Unset):
-        note (str | Unset):
-        uploader_id (int | Unset):
+        created_at (datetime.datetime):
+        file (FileView):
+        note (None | str):
+        uploader_id (int):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    file: FileView | Unset = UNSET
-    note: str | Unset = UNSET
-    uploader_id: int | Unset = UNSET
+    created_at: datetime.datetime
+    file: FileView
+    note: None | str
+    uploader_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
-        file: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.file, Unset):
-            file = self.file.to_dict()
+        file = self.file.to_dict()
 
+        note: None | str
         note = self.note
 
         uploader_id = self.uploader_id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if file is not UNSET:
-            field_dict["file"] = file
-        if note is not UNSET:
-            field_dict["note"] = note
-        if uploader_id is not UNSET:
-            field_dict["uploaderId"] = uploader_id
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "file": file,
+                "note": note,
+                "uploaderId": uploader_id,
+            }
+        )
 
         return field_dict
 
@@ -64,23 +58,18 @@ class Evidence:
         from ..models.file_view import FileView
 
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        _file = d.pop("file", UNSET)
-        file: FileView | Unset
-        if isinstance(_file, Unset):
-            file = UNSET
-        else:
-            file = FileView.from_dict(_file)
+        file = FileView.from_dict(d.pop("file"))
 
-        note = d.pop("note", UNSET)
+        def _parse_note(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        uploader_id = d.pop("uploaderId", UNSET)
+        note = _parse_note(d.pop("note"))
+
+        uploader_id = d.pop("uploaderId")
 
         evidence = cls(
             created_at=created_at,

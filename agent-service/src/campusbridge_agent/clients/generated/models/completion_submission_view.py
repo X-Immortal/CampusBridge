@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 if TYPE_CHECKING:
     from ..models.completion_proof_view import CompletionProofView
     from ..models.file_view import FileView
@@ -20,33 +18,30 @@ T = TypeVar("T", bound="CompletionSubmissionView")
 class CompletionSubmissionView:
     """
     Attributes:
-        attachments (list[FileView] | Unset):
-        proof (CompletionProofView | Unset):
+        attachments (list[FileView]):
+        proof (CompletionProofView):
     """
 
-    attachments: list[FileView] | Unset = UNSET
-    proof: CompletionProofView | Unset = UNSET
+    attachments: list[FileView]
+    proof: CompletionProofView
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        attachments: list[dict[str, Any]] | Unset = UNSET
-        if not isinstance(self.attachments, Unset):
-            attachments = []
-            for attachments_item_data in self.attachments:
-                attachments_item = attachments_item_data.to_dict()
-                attachments.append(attachments_item)
+        attachments = []
+        for attachments_item_data in self.attachments:
+            attachments_item = attachments_item_data.to_dict()
+            attachments.append(attachments_item)
 
-        proof: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.proof, Unset):
-            proof = self.proof.to_dict()
+        proof = self.proof.to_dict()
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if attachments is not UNSET:
-            field_dict["attachments"] = attachments
-        if proof is not UNSET:
-            field_dict["proof"] = proof
+        field_dict.update(
+            {
+                "attachments": attachments,
+                "proof": proof,
+            }
+        )
 
         return field_dict
 
@@ -56,21 +51,14 @@ class CompletionSubmissionView:
         from ..models.file_view import FileView
 
         d = dict(src_dict)
-        _attachments = d.pop("attachments", UNSET)
-        attachments: list[FileView] | Unset = UNSET
-        if _attachments is not UNSET:
-            attachments = []
-            for attachments_item_data in _attachments:
-                attachments_item = FileView.from_dict(attachments_item_data)
+        attachments = []
+        _attachments = d.pop("attachments")
+        for attachments_item_data in _attachments:
+            attachments_item = FileView.from_dict(attachments_item_data)
 
-                attachments.append(attachments_item)
+            attachments.append(attachments_item)
 
-        _proof = d.pop("proof", UNSET)
-        proof: CompletionProofView | Unset
-        if isinstance(_proof, Unset):
-            proof = UNSET
-        else:
-            proof = CompletionProofView.from_dict(_proof)
+        proof = CompletionProofView.from_dict(d.pop("proof"))
 
         completion_submission_view = cls(
             attachments=attachments,

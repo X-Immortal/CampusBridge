@@ -18,6 +18,8 @@ async def registry():
 @pytest.mark.parametrize(
     ("name", "arguments"),
     [
+        ("create_task_draft", {"campus": "不存在的校区"}),
+        ("create_task_draft", {"category": "UNKNOWN"}),
         ("create_task_draft", {"rewardAmount": True}),
         ("create_task_draft", {"rewardAmount": "20"}),
         ("create_task_draft", {"requiresProof": "yes"}),
@@ -73,3 +75,16 @@ async def test_direct_and_draft_publication_share_only_the_task_fields(registry)
     assert draft["properties"].keys() == direct["properties"].keys() | keys
     assert set(draft["required"]) == set(direct["required"]) | keys
     assert direct["properties"]["title"]["maxLength"] == 100
+
+
+async def test_nullable_body_fields_and_referenced_enums_are_self_contained(registry):
+    fields = {
+        "campus": "鼓楼",
+        "category": "ERRAND",
+        "matchingMode": None,
+        "rewardType": None,
+        "deadline": None,
+    }
+    registry.validate("create_task_draft", fields)
+    tool = convert_to_openai_tool(registry.tools["create_task_draft"])["function"]
+    assert "鼓楼" in tool["parameters"]["properties"]["campus"]["oneOf"][0]["enum"]

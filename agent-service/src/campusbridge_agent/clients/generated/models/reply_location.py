@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="ReplyLocation")
 
@@ -16,17 +14,18 @@ class ReplyLocation:
     """回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量
 
     Attributes:
-        child_offset (int | Unset):
-        root_id (int | Unset):
-        root_offset (int | Unset):
+        child_offset (int | None):
+        root_id (int):
+        root_offset (int):
     """
 
-    child_offset: int | Unset = UNSET
-    root_id: int | Unset = UNSET
-    root_offset: int | Unset = UNSET
+    child_offset: int | None
+    root_id: int
+    root_offset: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        child_offset: int | None
         child_offset = self.child_offset
 
         root_id = self.root_id
@@ -35,24 +34,30 @@ class ReplyLocation:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if child_offset is not UNSET:
-            field_dict["childOffset"] = child_offset
-        if root_id is not UNSET:
-            field_dict["rootId"] = root_id
-        if root_offset is not UNSET:
-            field_dict["rootOffset"] = root_offset
+        field_dict.update(
+            {
+                "childOffset": child_offset,
+                "rootId": root_id,
+                "rootOffset": root_offset,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        child_offset = d.pop("childOffset", UNSET)
 
-        root_id = d.pop("rootId", UNSET)
+        def _parse_child_offset(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        root_offset = d.pop("rootOffset", UNSET)
+        child_offset = _parse_child_offset(d.pop("childOffset"))
+
+        root_id = d.pop("rootId")
+
+        root_offset = d.pop("rootOffset")
 
         reply_location = cls(
             child_offset=child_offset,

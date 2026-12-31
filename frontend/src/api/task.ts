@@ -6,11 +6,11 @@ export function getDispute(id: number) {
 }
 
 export function addEvidence(id: number, data: JsonBody<'evidence'>) {
-  return request<void>({ method: 'POST', url: `/disputes/${id}/evidence`, data })
+  return request<Result<'evidence'>>({ method: 'POST', url: `/disputes/${id}/evidence`, data })
 }
 
 export function addEvidenceImages(id: number, files: readonly File[], note?: string) {
-  return request<void>({ method: 'POST', url: `/disputes/${id}/evidence/images`, data: multipart({ files, note }) })
+  return request<Result<'evidenceWithImages'>>({ method: 'POST', url: `/disputes/${id}/evidence/images`, data: multipart({ files, note }) })
 }
 
 export function pageMyApplications(params: Query<'pageMyApplications'>) {
@@ -30,7 +30,7 @@ export function createTaskDraft(data: JsonBody<'createTaskDraft'>) {
 }
 
 export function deleteTaskDraft(draftId: number, draftVersion: number) {
-  return request<void>({ method: 'DELETE', url: `/task-drafts/${draftId}`, params: { draftVersion } })
+  return request<Result<'deleteTaskDraft'>>({ method: 'DELETE', url: `/task-drafts/${draftId}`, params: { draftVersion } })
 }
 
 export function getTaskDraft(draftId: number) {
@@ -74,7 +74,7 @@ export function acceptApplication(taskId: number, applicationId: number, data: J
 }
 
 export function cancelTask(taskId: number) {
-  return request<void>({ method: 'POST', url: `/tasks/${taskId}/cancel` })
+  return request<Result<'cancelTask'>>({ method: 'POST', url: `/tasks/${taskId}/cancel` })
 }
 
 export function submitCompletion(taskId: number, data: JsonBody<'submitCompletionWithImages'>, files: readonly File[] = []) {
@@ -82,11 +82,11 @@ export function submitCompletion(taskId: number, data: JsonBody<'submitCompletio
 }
 
 export function confirmCompletion(taskId: number, data: JsonBody<'confirmCompletion'>) {
-  return request<void>({ method: 'POST', url: `/tasks/${taskId}/completion/confirm`, data })
+  return request<Result<'confirmCompletion'>>({ method: 'POST', url: `/tasks/${taskId}/completion/confirm`, data })
 }
 
 export function rejectCompletion(taskId: number, data: JsonBody<'rejectCompletion'>) {
-  return request<void>({ method: 'POST', url: `/tasks/${taskId}/completion/reject`, data })
+  return request<Result<'rejectCompletion'>>({ method: 'POST', url: `/tasks/${taskId}/completion/reject`, data })
 }
 
 export function openDispute(taskId: number, data: JsonBody<'openWithImages'>, files: readonly File[] = []) {

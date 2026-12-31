@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="ReadAllNotificationsEvent")
 
 
@@ -15,10 +13,10 @@ T = TypeVar("T", bound="ReadAllNotificationsEvent")
 class ReadAllNotificationsEvent:
     """
     Attributes:
-        updated_count (int | Unset):
+        updated_count (int):
     """
 
-    updated_count: int | Unset = UNSET
+    updated_count: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -26,16 +24,18 @@ class ReadAllNotificationsEvent:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if updated_count is not UNSET:
-            field_dict["updatedCount"] = updated_count
+        field_dict.update(
+            {
+                "updatedCount": updated_count,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        updated_count = d.pop("updatedCount", UNSET)
+        updated_count = d.pop("updatedCount")
 
         read_all_notifications_event = cls(
             updated_count=updated_count,

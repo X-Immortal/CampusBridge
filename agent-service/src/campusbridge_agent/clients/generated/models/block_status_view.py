@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="BlockStatusView")
 
 
@@ -15,10 +13,10 @@ T = TypeVar("T", bound="BlockStatusView")
 class BlockStatusView:
     """
     Attributes:
-        blocked (bool | Unset):
+        blocked (bool):
     """
 
-    blocked: bool | Unset = UNSET
+    blocked: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -26,16 +24,18 @@ class BlockStatusView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if blocked is not UNSET:
-            field_dict["blocked"] = blocked
+        field_dict.update(
+            {
+                "blocked": blocked,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        blocked = d.pop("blocked", UNSET)
+        blocked = d.pop("blocked")
 
         block_status_view = cls(
             blocked=blocked,

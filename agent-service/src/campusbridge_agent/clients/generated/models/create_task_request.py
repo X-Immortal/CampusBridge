@@ -9,8 +9,8 @@ from attrs import field as _attrs_field
 
 from ..models.create_task_request_campus import CreateTaskRequestCampus
 from ..models.create_task_request_category import CreateTaskRequestCategory
-from ..models.create_task_request_matching_mode import CreateTaskRequestMatchingMode
 from ..models.create_task_request_reward_type import CreateTaskRequestRewardType
+from ..models.matching_mode import MatchingMode
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="CreateTaskRequest")
@@ -31,11 +31,11 @@ class CreateTaskRequest:
         requires_proof (bool):
         reward_type (CreateTaskRequestRewardType): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         title (str):
-        delivery_location (str | Unset):
-        matching_mode (CreateTaskRequestMatchingMode | Unset): 省略时沿用品类默认模式
+        delivery_location (None | str | Unset):
+        matching_mode (MatchingMode | None | Unset): 省略时沿用品类默认模式
         reward_amount (int | None | Unset): 线上支付任务正式提交时须填正整数金额（元）
         reward_description (None | str | Unset): 线下报酬正式提交时须填写说明，其他类型可留空
-        route_hint (str | Unset): 私密交付提示，可填写联系方式
+        route_hint (None | str | Unset): 私密交付提示，可填写联系方式
     """
 
     campus: CreateTaskRequestCampus
@@ -48,11 +48,11 @@ class CreateTaskRequest:
     requires_proof: bool
     reward_type: CreateTaskRequestRewardType
     title: str
-    delivery_location: str | Unset = UNSET
-    matching_mode: CreateTaskRequestMatchingMode | Unset = UNSET
+    delivery_location: None | str | Unset = UNSET
+    matching_mode: MatchingMode | None | Unset = UNSET
     reward_amount: int | None | Unset = UNSET
     reward_description: None | str | Unset = UNSET
-    route_hint: str | Unset = UNSET
+    route_hint: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -76,11 +76,19 @@ class CreateTaskRequest:
 
         title = self.title
 
-        delivery_location = self.delivery_location
+        delivery_location: None | str | Unset
+        if isinstance(self.delivery_location, Unset):
+            delivery_location = UNSET
+        else:
+            delivery_location = self.delivery_location
 
-        matching_mode: str | Unset = UNSET
-        if not isinstance(self.matching_mode, Unset):
+        matching_mode: None | str | Unset
+        if isinstance(self.matching_mode, Unset):
+            matching_mode = UNSET
+        elif isinstance(self.matching_mode, MatchingMode):
             matching_mode = self.matching_mode.value
+        else:
+            matching_mode = self.matching_mode
 
         reward_amount: int | None | Unset
         if isinstance(self.reward_amount, Unset):
@@ -94,7 +102,11 @@ class CreateTaskRequest:
         else:
             reward_description = self.reward_description
 
-        route_hint = self.route_hint
+        route_hint: None | str | Unset
+        if isinstance(self.route_hint, Unset):
+            route_hint = UNSET
+        else:
+            route_hint = self.route_hint
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -148,14 +160,31 @@ class CreateTaskRequest:
 
         title = d.pop("title")
 
-        delivery_location = d.pop("deliveryLocation", UNSET)
+        def _parse_delivery_location(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
 
-        _matching_mode = d.pop("matchingMode", UNSET)
-        matching_mode: CreateTaskRequestMatchingMode | Unset
-        if isinstance(_matching_mode, Unset):
-            matching_mode = UNSET
-        else:
-            matching_mode = CreateTaskRequestMatchingMode(_matching_mode)
+        delivery_location = _parse_delivery_location(d.pop("deliveryLocation", UNSET))
+
+        def _parse_matching_mode(data: object) -> MatchingMode | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                matching_mode_type_0 = MatchingMode(data)
+
+                return matching_mode_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(MatchingMode | None | Unset, data)
+
+        matching_mode = _parse_matching_mode(d.pop("matchingMode", UNSET))
 
         def _parse_reward_amount(data: object) -> int | None | Unset:
             if data is None:
@@ -177,7 +206,14 @@ class CreateTaskRequest:
             d.pop("rewardDescription", UNSET)
         )
 
-        route_hint = d.pop("routeHint", UNSET)
+        def _parse_route_hint(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        route_hint = _parse_route_hint(d.pop("routeHint", UNSET))
 
         create_task_request = cls(
             campus=campus,

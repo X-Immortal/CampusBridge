@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.verification_detail_status import VerificationDetailStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="VerificationDetail")
 
@@ -17,39 +16,38 @@ T = TypeVar("T", bound="VerificationDetail")
 class VerificationDetail:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        department (str | Unset):
-        evidence_url (str | Unset):
-        id (int | Unset):
-        real_name (str | Unset):
-        reject_reason (str | Unset):
-        reviewed_at (datetime.datetime | Unset):
-        reviewer_id (int | Unset):
-        school (str | Unset):
-        status (VerificationDetailStatus | Unset): 实名认证审核状态
-        student_number (str | Unset):
-        user_id (int | Unset):
+        created_at (datetime.datetime):
+        department (None | str):
+        evidence_url (str):
+        id (int):
+        real_name (str):
+        reject_reason (None | str):
+        reviewed_at (datetime.datetime | None):
+        reviewer_id (int | None):
+        school (str):
+        status (VerificationDetailStatus): 实名认证审核状态
+        student_number (str):
+        user_id (int):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    department: str | Unset = UNSET
-    evidence_url: str | Unset = UNSET
-    id: int | Unset = UNSET
-    real_name: str | Unset = UNSET
-    reject_reason: str | Unset = UNSET
-    reviewed_at: datetime.datetime | Unset = UNSET
-    reviewer_id: int | Unset = UNSET
-    school: str | Unset = UNSET
-    status: VerificationDetailStatus | Unset = UNSET
-    student_number: str | Unset = UNSET
-    user_id: int | Unset = UNSET
+    created_at: datetime.datetime
+    department: None | str
+    evidence_url: str
+    id: int
+    real_name: str
+    reject_reason: None | str
+    reviewed_at: datetime.datetime | None
+    reviewer_id: int | None
+    school: str
+    status: VerificationDetailStatus
+    student_number: str
+    user_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
+        department: None | str
         department = self.department
 
         evidence_url = self.evidence_url
@@ -58,19 +56,21 @@ class VerificationDetail:
 
         real_name = self.real_name
 
+        reject_reason: None | str
         reject_reason = self.reject_reason
 
-        reviewed_at: str | Unset = UNSET
-        if not isinstance(self.reviewed_at, Unset):
+        reviewed_at: None | str
+        if isinstance(self.reviewed_at, datetime.datetime):
             reviewed_at = self.reviewed_at.isoformat()
+        else:
+            reviewed_at = self.reviewed_at
 
+        reviewer_id: int | None
         reviewer_id = self.reviewer_id
 
         school = self.school
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         student_number = self.student_number
 
@@ -78,75 +78,79 @@ class VerificationDetail:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if department is not UNSET:
-            field_dict["department"] = department
-        if evidence_url is not UNSET:
-            field_dict["evidenceUrl"] = evidence_url
-        if id is not UNSET:
-            field_dict["id"] = id
-        if real_name is not UNSET:
-            field_dict["realName"] = real_name
-        if reject_reason is not UNSET:
-            field_dict["rejectReason"] = reject_reason
-        if reviewed_at is not UNSET:
-            field_dict["reviewedAt"] = reviewed_at
-        if reviewer_id is not UNSET:
-            field_dict["reviewerId"] = reviewer_id
-        if school is not UNSET:
-            field_dict["school"] = school
-        if status is not UNSET:
-            field_dict["status"] = status
-        if student_number is not UNSET:
-            field_dict["studentNumber"] = student_number
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "department": department,
+                "evidenceUrl": evidence_url,
+                "id": id,
+                "realName": real_name,
+                "rejectReason": reject_reason,
+                "reviewedAt": reviewed_at,
+                "reviewerId": reviewer_id,
+                "school": school,
+                "status": status,
+                "studentNumber": student_number,
+                "userId": user_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        department = d.pop("department", UNSET)
+        def _parse_department(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        evidence_url = d.pop("evidenceUrl", UNSET)
+        department = _parse_department(d.pop("department"))
 
-        id = d.pop("id", UNSET)
+        evidence_url = d.pop("evidenceUrl")
 
-        real_name = d.pop("realName", UNSET)
+        id = d.pop("id")
 
-        reject_reason = d.pop("rejectReason", UNSET)
+        real_name = d.pop("realName")
 
-        _reviewed_at = d.pop("reviewedAt", UNSET)
-        reviewed_at: datetime.datetime | Unset
-        if isinstance(_reviewed_at, Unset):
-            reviewed_at = UNSET
-        else:
-            reviewed_at = datetime.datetime.fromisoformat(_reviewed_at)
+        def _parse_reject_reason(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        reviewer_id = d.pop("reviewerId", UNSET)
+        reject_reason = _parse_reject_reason(d.pop("rejectReason"))
 
-        school = d.pop("school", UNSET)
+        def _parse_reviewed_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                reviewed_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        _status = d.pop("status", UNSET)
-        status: VerificationDetailStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = VerificationDetailStatus(_status)
+                return reviewed_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        student_number = d.pop("studentNumber", UNSET)
+        reviewed_at = _parse_reviewed_at(d.pop("reviewedAt"))
 
-        user_id = d.pop("userId", UNSET)
+        def _parse_reviewer_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        reviewer_id = _parse_reviewer_id(d.pop("reviewerId"))
+
+        school = d.pop("school")
+
+        status = VerificationDetailStatus(d.pop("status"))
+
+        student_number = d.pop("studentNumber")
+
+        user_id = d.pop("userId")
 
         verification_detail = cls(
             created_at=created_at,

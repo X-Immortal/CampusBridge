@@ -3,7 +3,11 @@ import type { Schema } from '@/api/types'
 import { taskStatuses } from '@/constants/task'
 import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRelativeTime } from '@/composables/presentation'
 
-type Item = Schema<'TaskOverviewItem'>
+type Overview = Schema<'TaskOverviewItem'>
+type Item = Pick<Overview, 'taskId' | 'myRole'> & Partial<Pick<Overview,
+  'title' | 'taskStatus' | 'peerId' | 'peerName' | 'rewardType' | 'rewardAmount' | 'rewardDescription'
+  | 'deadline' | 'deliveryDeadline' | 'updatedAt' | 'nextAction' | 'submittedAt' | 'dueAt' | 'cancellationAt'
+>> & Partial<Pick<Schema<'TaskListItemView'>, 'candidateCount'>>
 
 const pendingStatuses = {
   SELECT_PROVIDER: '待我选人', SUBMIT: '待我完成', RESUBMIT: '待我补交', CONFIRM: '待我验收', RESPOND: '待处理取消申请'
@@ -30,7 +34,7 @@ interface TaskSchedule {
 export function taskSchedule(item: Item): TaskSchedule {
   if (item.nextAction === 'CONFIRM') {
     return {
-      context: item.submittedAt && formatDeadlineMoment(item.submittedAt) + ' 提交',
+      context: item.submittedAt ? formatDeadlineMoment(item.submittedAt) + ' 提交' : undefined,
       deadline: item.dueAt && formatDeadlineMoment(item.dueAt) + ' 自动验收'
     }
   }
@@ -58,7 +62,7 @@ export function taskSchedule(item: Item): TaskSchedule {
   return {}
 }
 
-export function taskRecordTime(time?: string, event = '更新') {
+export function taskRecordTime(time?: string | null, event = '更新') {
   if (time) return formatRelativeTime(time) + ' ' + event
 }
 
@@ -76,7 +80,9 @@ export function recordSelection(query: LocationQuery, key: 'expandedTask' | 'dra
   return Number(value)
 }
 
-export function taskRecordQuery(query: LocationQuery, record?: TaskRecord) {
+type RecordKey = { item: Pick<Item, 'taskId'>; application?: Pick<Schema<'TaskApplicationView'>, 'id'> }
+
+export function taskRecordQuery(query: LocationQuery, record?: RecordKey) {
   const next = { ...query }
   delete next.draft
   return { ...next, expandedTask: record?.item.taskId, application: record?.application?.id }
@@ -86,7 +92,7 @@ export function draftRecordQuery(query: LocationQuery, id: number) {
   return { ...taskRecordQuery(query), board: 'drafts', draft: id }
 }
 
-export function selectedRecord(records: TaskRecord[], query: LocationQuery) {
+export function selectedRecord<T extends RecordKey>(records: T[], query: LocationQuery) {
   const taskId = recordSelection(query)
   if (!taskId) return
   return records.find(row => row.item.taskId === taskId &&
@@ -118,17 +124,18 @@ export function taskNoticeDestination(notice: Schema<'NotificationView'>) {
   return taskDestination(taskId)
 }
 
-export function recordItem(task: Schema<'TaskListItemView'>, role: NonNullable<Item['myRole']>): Item {
+export function recordItem(task: Schema<'TaskListItemView'> | Schema<'AppliedTaskView'>, role: Item['myRole']): Item {
   const owner = role === 'REQUESTER'
   return {
     taskId: task.id, title: task.title, taskStatus: task.status, myRole: role,
     peerId: owner ? task.providerId : task.requesterId, peerName: owner ? task.providerName : task.requesterName,
     rewardType: task.rewardType, rewardAmount: task.rewardAmount, rewardDescription: task.rewardDescription,
-    candidateCount: task.candidateCount, deadline: task.deadline, deliveryDeadline: task.deliveryDeadline, updatedAt: task.updatedAt
+    candidateCount: 'candidateCount' in task ? task.candidateCount : undefined,
+    deadline: task.deadline, deliveryDeadline: task.deliveryDeadline, updatedAt: task.updatedAt
   }
 }
 
-export function roleRecord(task: Schema<'TaskListItemView'>, role: NonNullable<Item['myRole']>): TaskRecord {
+export function roleRecord(task: Schema<'TaskListItemView'>, role: Item['myRole']): TaskRecord {
   return {
     item: recordItem(task, role), category: task.category, campus: task.campus,
     time: role === 'REQUESTER' ? taskRecordTime(task.createdAt, '发布') : taskRecordTime(task.acceptedAt, '接单')

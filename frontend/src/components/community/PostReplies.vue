@@ -35,7 +35,7 @@ const route = useRoute()
 const browsing = useBrowsing()
 const mainEditor = 0
 const commentDraft = ref('')
-const replyDrafts = reactive(new Map<number, { rootId?: number; text: string }>())
+const replyDrafts = reactive(new Map<number, { rootId: Reply['rootReplyId']; text: string }>())
 const { busy, run } = useAction()
 const editing = computed(() => !!commentDraft.value.trim() || [...replyDrafts.values()].some(draft => !!draft.text.trim()))
 defineExpose({ editing })

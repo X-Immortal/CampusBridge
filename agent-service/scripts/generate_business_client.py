@@ -7,12 +7,13 @@ from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
 import yaml
+from langchain_core.utils.json_schema import dereference_refs
 from openapi_python_client import Project
 from openapi_python_client.config import Config, ConfigFile, MetaType
 from openapi_python_client.parser import GeneratorData
 from openapi_python_client.parser.errors import GeneratorError
 from openapi_python_client.parser.openapi import Endpoint
-from openapi_python_client.parser.properties import AnyProperty, ModelProperty
+from openapi_python_client.parser.properties import ModelProperty
 from openapi_python_client.parser.properties.list_property import ListProperty
 from openapi_python_client.strings import PythonIdentifier
 
@@ -70,15 +71,9 @@ class OperationSpec(TypedDict):
     responses: dict[str, Payload]
 
 
-class BodyFields(TypedDict):
-    properties: dict[str, JsonObject]
-    required: NotRequired[list[str]]
-
-
 class Document(TypedDict):
     tags: NotRequired[list[dict[str, str]]]
     paths: dict[str, dict[str, OperationSpec]]
-    components: dict[Literal["schemas"], dict[str, BodyFields]]
 
 
 def normalize(document: Document) -> None:
@@ -103,45 +98,17 @@ def normalize(document: Document) -> None:
                     content.setdefault(media_type, schema)
 
 
-def fix_optional_multi_media_body_imports(output: Path) -> None:
-    # 0.30.0 can omit Unset from endpoints combining optional JSON and multipart bodies.
-    for endpoint in (output / "api").glob("*/*.py"):
-        text = endpoint.read_text(encoding="utf-8")
-        if "| Unset = UNSET" in text and "from ...types import UNSET, Response\n" in text:
-            endpoint.write_text(
-                text.replace(
-                    "from ...types import UNSET, Response\n",
-                    "from ...types import UNSET, Response, Unset\n",
-                    1,
-                ),
-                encoding="utf-8",
-            )
-
-
-def adapt_response_models(output: Path) -> None:
-    # Only normalize response data. Explicit nulls in request bodies carry editing intent.
-    for model in (output / "models").glob("api_response_*.py"):
-        text = model.read_text(encoding="utf-8")
-        if text.count("d = dict(src_dict)") != 1:
-            raise ValueError(f"Unexpected response model template in {model.name}")
-        text = text.replace(
-            "from ..types import",
-            "from ...responses import response_fields\nfrom ..types import",
-            1,
-        ).replace("d = dict(src_dict)", "d = response_fields(src_dict)")
-        model.write_text(text, encoding="utf-8")
-
-
-def tool_schema(operation: OperationSpec, schemas: dict[str, BodyFields]) -> "ToolSchema":
+def tool_schema(operation: OperationSpec, document: Document) -> "ToolSchema":
     """Expose path, query and JSON fields as one model-facing argument object."""
     parameters = operation.get("parameters") or []
     properties = {p["name"]: p["schema"] for p in parameters}
     required = [p["name"] for p in parameters if p.get("required")]
     if body := operation.get("requestBody"):
-        reference = body.get("content", {})["application/json"]["schema"]["$ref"]
-        if not isinstance(reference, str):
-            raise ValueError(f"{operation['operationId']} 缺少请求体引用")
-        fields = schemas[reference.removeprefix("#/components/schemas/")]
+        fields = dereference_refs(
+            body.get("content", {})["application/json"]["schema"],
+            full_schema=dict(document),
+            skip_keys=[],
+        )
         if properties.keys() & fields["properties"].keys():
             raise ValueError(f"{operation['operationId']} 的请求参数与正文字段重名")
         properties.update(fields["properties"])
@@ -165,10 +132,8 @@ def result_types(endpoints: list[Endpoint]) -> tuple[list[str], list[str]]:
                 envelope, ModelProperty
             ):
                 continue
-            for field in (envelope.required_properties or []) + (
-                envelope.optional_properties or []
-            ):
-                if field.python_name != "data" or isinstance(field, AnyProperty):
+            for field in envelope.required_properties or []:
+                if field.python_name != "data":
                     continue
                 payload = field.inner_property if isinstance(field, ListProperty) else field
                 if isinstance(payload, ModelProperty):
@@ -194,7 +159,7 @@ def generate_operations(project: Project, document: Document) -> None:
         operation = spec[identifier]
         key = PythonIdentifier(identifier, prefix=project.config.field_prefix)
         endpoint = endpoints[operation["tags"][0], key]
-        schema = tool_schema(operation, document["components"]["schemas"])
+        schema = tool_schema(operation, document)
         description = [operation["summary"]]
         forbidden = operation["responses"].get("403")
         permission = forbidden.get("description") if forbidden else None
@@ -229,13 +194,16 @@ def main() -> None:
         data = GeneratorData.from_dict(dict(document), config=config)
         if isinstance(data, GeneratorError):
             raise ValueError(data)
+        # The 0.30.0 template references Unset in every multi-content request signature.
+        for group in data.endpoint_collections_by_tag.values():
+            for endpoint in group.endpoints:
+                if len(endpoint.bodies) > 1:
+                    endpoint.relative_imports.add("from ...types import Unset")
         project = Project(openapi=data, config=config, custom_template_path=PROJECT / "scripts")
         if errors := project.build():
             raise ValueError(errors)
         project.env.filters["repr"] = repr
         generate_operations(project, document)
-        fix_optional_multi_media_body_imports(output)
-        adapt_response_models(output)
         for generated_file in output.rglob("*.py"):
             target_file = TARGET / generated_file.relative_to(output)
             target_file.parent.mkdir(parents=True, exist_ok=True)

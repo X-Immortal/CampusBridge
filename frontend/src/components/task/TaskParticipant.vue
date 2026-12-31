@@ -6,7 +6,13 @@ import type { Schema } from '@/api/types'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const route = useRoute()
-defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputation?: Schema<'TaskReputation'> }>()
+defineProps<{
+  userId?: number
+  name?: string | null
+  avatarUrl?: string | null
+  verified?: boolean
+  reputation?: Schema<'TaskReputation'> | null
+}>()
 </script>
 
 <template>
@@ -17,14 +23,14 @@ defineProps<{ userId?: number; name?: string; avatarUrl?: string | null; reputat
         <BrowseLink class="link-title" :to="{ name: route.meta.admin ? 'admin-user' : 'user-profile', params: { userId } }">
           {{ name || `用户 ${userId}` }}
         </BrowseLink>
-        <span v-if="reputation?.verified" class="verified-chip">
+        <span v-if="verified || reputation?.verified" class="verified-chip">
           <BadgeCheck :size="13" aria-hidden="true" />
           已实名
         </span>
       </div>
       <div v-if="reputation" class="participant-card__stats tabular">
         <span v-if="reputation.completedCount != null">已完成 {{ reputation.completedCount }} 项任务</span>
-        <span v-if="reputation.reviewCount">{{ Math.round((reputation.positiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
+        <span v-if="reputation.reviewCount">{{ Math.round(reputation.positiveRate * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
         <span v-else-if="reputation.reviewCount === 0">暂无评价</span>
       </div>
     </div>

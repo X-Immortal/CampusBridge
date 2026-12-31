@@ -1,3 +1,4 @@
+from core_data import CREATED_AT
 from scripted import (
     BusinessStub,
     ScriptedModel,
@@ -12,23 +13,73 @@ from scripted import (
 )
 
 
-async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(settings):
-    stub = BusinessStub()
-    post = {
+def post_view(**fields):
+    return {
         "id": 73,
         "title": "图书馆开门时间",
         "content": "正文" * 500,
         "status": "PUBLISHED",
         "tags": ["图书馆"],
-        "pinnedReplyId": 11,
+        "authorId": 202,
+        "authorAvatarUrl": None,
+        "authorName": "小桥",
+        "pinnedReplyId": None,
+        "createdAt": CREATED_AT,
+        "updatedAt": CREATED_AT,
+        "imageCount": 0,
+        "likeCount": 0,
+        "markCount": 0,
+        "replyCount": 0,
+        "coverUrl": None,
+        "viewerLiked": False,
+        "viewerMarked": False,
+        **fields,
     }
-    child = {"id": 12, "rootReplyId": 11, "parentReplyId": 11, "content": "周末也开"}
-    root = {"id": 11, "content": "图书馆九点开门", "childPreview": [child]}
-    stub.routes[("GET", "/posts/73")] = {"post": post, "pinnedReply": root}
-    stub.routes[("GET", "/posts/73/replies")] = {"items": [root], "total": 1}
-    stub.routes[("GET", "/posts/73/replies/11/children")] = {"items": [child], "total": 1}
+
+
+def reply_view(reply_id, content, **fields):
+    return {
+        "id": reply_id,
+        "postId": 73,
+        "content": content,
+        "authorId": 101,
+        "authorAvatarUrl": None,
+        "authorName": "小陈",
+        "createdAt": CREATED_AT,
+        "likeCount": 0,
+        "likedByCurrentUser": False,
+        "status": "PUBLISHED",
+        "rootReplyId": None,
+        "parentReplyId": None,
+        "parentAuthorName": None,
+        "childCount": 0,
+        "childPreview": [],
+        **fields,
+    }
+
+
+async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(settings):
+    stub = BusinessStub()
+    post = post_view(pinnedReplyId=11, replyCount=2)
+    child = reply_view(12, "周末也开", rootReplyId=11, parentReplyId=11)
+    root = reply_view(11, "图书馆九点开门", childCount=1, childPreview=[child])
+    stub.routes[("GET", "/posts/73")] = {
+        "post": post,
+        "pinnedReply": root,
+        "pinnedReplyId": 11,
+        "images": [],
+        "likedByCurrentUser": False,
+        "markedByCurrentUser": False,
+    }
+    stub.routes[("GET", "/posts/73/replies")] = {"items": [root], "total": 1, "page": 1, "size": 20}
+    stub.routes[("GET", "/posts/73/replies/11/children")] = {
+        "items": [child],
+        "total": 1,
+        "page": 1,
+        "size": 20,
+    }
     stub.routes[("POST", "/posts/73/replies")] = success(
-        {"id": 13, "postId": 73, "rootReplyId": 11, "parentReplyId": 12}, status=201
+        reply_view(13, "多谢提醒", rootReplyId=11, parentReplyId=12), status=201
     )
     model = ScriptedModel()
     model.enqueue(
@@ -75,7 +126,7 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
 async def test_post_approval_preserves_arguments_including_duplicate_tags(settings):
     stub = BusinessStub()
     stub.routes["POST", "/posts"] = success(
-        {"id": 74, "status": "PUBLISHED", "tags": []}, status=201
+        post_view(id=74, title="咨询校车", content="周末是否开行", tags=[]), status=201
     )
     model = ScriptedModel()
     app = app_with_model(settings, model, stub)

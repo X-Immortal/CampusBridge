@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,13 +18,13 @@ class ConfirmRegistrationRequest:
         email (str):
         password (str):
         registration_token (str):
-        nickname (str | Unset): 昵称长度按 Unicode 码点计算
+        nickname (None | str | Unset): 昵称长度按 Unicode 码点计算
     """
 
     email: str
     password: str
     registration_token: str
-    nickname: str | Unset = UNSET
+    nickname: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -34,7 +34,11 @@ class ConfirmRegistrationRequest:
 
         registration_token = self.registration_token
 
-        nickname = self.nickname
+        nickname: None | str | Unset
+        if isinstance(self.nickname, Unset):
+            nickname = UNSET
+        else:
+            nickname = self.nickname
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -59,7 +63,14 @@ class ConfirmRegistrationRequest:
 
         registration_token = d.pop("registrationToken")
 
-        nickname = d.pop("nickname", UNSET)
+        def _parse_nickname(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        nickname = _parse_nickname(d.pop("nickname", UNSET))
 
         confirm_registration_request = cls(
             email=email,

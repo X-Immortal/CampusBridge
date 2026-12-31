@@ -2,6 +2,7 @@ import json
 
 import httpx2
 import pytest
+from core_data import application, negotiation
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -77,11 +78,9 @@ async def test_rejection_is_a_decision_and_new_call_can_change_target(agent):
     thread = await create_thread(client)
     first = {"taskId": 69, "applicationId": 7, "termsVersion": 3}
     second = {**first, "applicationId": 8}
-    stub.routes["POST", "/tasks/69/applications/8/accept"] = {
-        "id": 8,
-        "taskId": 69,
-        "status": "ACCEPTED",
-    }
+    stub.routes["POST", "/tasks/69/applications/8/accept"] = application(
+        8, 203, "马上出发", accepted=True
+    )
     refs = [{"type": "application", "taskId": 69, "applicationId": 7}]
     model.enqueue(tool_call("select_task_applicant", first, "first"))
     _, asked = await run(client, thread, "选甲", forwardedProps={"references": refs})
@@ -172,15 +171,15 @@ async def test_approval_accepts_only_a_single_decision_for_the_pending_call(agen
 )
 async def test_each_release_decision_requires_approval(agent, action, initiator, status):
     client, model, stub = agent
-    stub.task.update(
-        status="IN_PROGRESS",
-        providerId=202,
-        negotiations=[
-            {"id": 7, "initiatorId": initiator, "status": "PENDING", "reason": "时间冲突"}
-        ],
-    )
     path = "/tasks/69/negotiations/7/decision"
-    stub.routes["POST", path] = {"id": 7, "status": status}
+    handled = {
+        **negotiation(7, initiator),
+        "status": status,
+        "handledAt": "2026-12-12T09:20:00+08:00",
+        "handlerId": 101,
+        "rejectionReason": "仍需交付" if action == "REJECT" else None,
+    }
+    stub.routes["POST", path] = handled
     thread = await create_thread(client)
     args = {"taskId": 69, "negotiationId": 7, "action": action}
     body = {"action": action}
@@ -195,7 +194,7 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
     _, done = await run(client, thread, resume=approval(events))
     assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
     result = next(json.loads(e["content"]) for e in done if e["type"] == "TOOL_CALL_RESULT")
-    assert result == {"id": 7, "status": status}
+    assert result == handled
 
 
 async def test_invalid_write_fields_do_not_open_an_approval(agent):

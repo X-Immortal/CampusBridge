@@ -7,7 +7,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.task_status_count_code import TaskStatusCountCode
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="TaskStatusCount")
 
@@ -16,42 +15,36 @@ T = TypeVar("T", bound="TaskStatusCount")
 class TaskStatusCount:
     """
     Attributes:
-        code (TaskStatusCountCode | Unset): 任务状态
-        count (int | Unset):
+        code (TaskStatusCountCode): 任务状态
+        count (int):
     """
 
-    code: TaskStatusCountCode | Unset = UNSET
-    count: int | Unset = UNSET
+    code: TaskStatusCountCode
+    count: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        code: str | Unset = UNSET
-        if not isinstance(self.code, Unset):
-            code = self.code.value
+        code = self.code.value
 
         count = self.count
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if code is not UNSET:
-            field_dict["code"] = code
-        if count is not UNSET:
-            field_dict["count"] = count
+        field_dict.update(
+            {
+                "code": code,
+                "count": count,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _code = d.pop("code", UNSET)
-        code: TaskStatusCountCode | Unset
-        if isinstance(_code, Unset):
-            code = UNSET
-        else:
-            code = TaskStatusCountCode(_code)
+        code = TaskStatusCountCode(d.pop("code"))
 
-        count = d.pop("count", UNSET)
+        count = d.pop("count")
 
         task_status_count = cls(
             code=code,

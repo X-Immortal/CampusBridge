@@ -50,7 +50,7 @@ watch(() => route.path, reload, { immediate: true })
     <LoadState :loading="loading" :error="error" @retry="reload">
       <section v-if="data && 'user' in data" class="paper-surface task-subsection stack">
         <h1 class="section-title">{{ data.user.nickname }}的公开资料</h1>
-        <TaskParticipant :user-id="data.user.userId" :name="data.user.nickname" :avatar-url="data.user.avatarUrl" :reputation="{ verified: data.user.verified }" />
+        <TaskParticipant :user-id="data.user.userId" :name="data.user.nickname" :avatar-url="data.user.avatarUrl" :verified="data.user.verified" />
         <p>{{ data.user.reviewSummary?.averageRating ? '平均评分 ' + data.user.reviewSummary.averageRating.toFixed(1) : '暂无评价' }}</p>
         <p>{{ [data.user.campus, data.user.college].filter(Boolean).join(' · ') }}</p>
         <p class="preserve-lines">{{ data.user.bio || '未填写个人简介' }}</p>

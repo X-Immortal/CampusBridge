@@ -1,6 +1,6 @@
 # CampusBridge 系统架构设计
 
-**版本：** 2.34 · **更新日期：** 2026-12-24
+**版本：** 2.35 · **更新日期：** 2026-12-31
 
 本文依据 [SRS](srs.md) 定义 CampusBridge 1.0 的技术选择、运行边界、模块依赖、数据所有权、核心协作机制、并发事务控制及关键架构决策（ADR）。接口细节随代码导出至 [OpenAPI](../openapi.yaml)，完整物理表结构与增量演进由 [Flyway 迁移脚本](../../core-service/src/main/resources/db/migration/) 维护。
 
@@ -19,7 +19,7 @@ CampusBridge 1.0 采用前后端分离的模块化单体架构。任务流转、
 | 文件存储 | 本地文件系统持久卷 + MySQL 元数据 | 文件模块统一校验图片、生成路径、受权输出并处理事务回滚清理 |
 | 邮件投递 | 邮件通道抽象（HTTP 邮件 API / SMTP / 本地日志） | 投递注册、忘密与换绑验证码，通过配置切换渠道 |
 | 调度与实时通道 | Spring `@Scheduled`、SSE（通知）、WebSocket（私聊） | 定时扫描任务超时与到期封禁恢复；提交后异步写入通知并经 SSE 推送；私聊 HTTP 写库 + WebSocket 实时送达 |
-| 接口描述 | Springdoc OpenAPI（Code-First） | 从控制器与请求/响应模型自动导出统一契约，保证运行时文档与仓库 `openapi.yaml` 一致 |
+| 接口描述 | Springdoc OpenAPI（Code-First） | 从控制器与 DTO 导出 `openapi.yaml`。请求约束来自 Jakarta Validation，响应字段的必填性取决于 Jackson 序列化规则，JSpecify 声明字段值的可空性 |
 
 部署规模按单应用实例、单 MySQL、单 Redis 及本地上传持久卷组织。
 

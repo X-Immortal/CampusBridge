@@ -9,8 +9,10 @@ from pydantic import BaseModel, Field, ValidationError
 
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import AuthenticatedClient
+from campusbridge_agent.clients.generated.errors import UnexpectedStatus
+from campusbridge_agent.clients.generated.models.api_response_void import ApiResponseVoid
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
-from campusbridge_agent.clients.generated.types import File, Unset
+from campusbridge_agent.clients.generated.types import File
 from campusbridge_agent.errors import AgentErrorCode, BusinessCode, FieldIssue
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
@@ -28,10 +30,7 @@ class WriteNotSent(BusinessApiError):
 
 class DataEnvelope[T](Protocol):
     @property
-    def code(self) -> str | Unset: ...
-
-    @property
-    def data(self) -> T | Unset: ...
+    def data(self) -> T: ...
 
 
 class OperationResponse[T](Protocol):
@@ -126,7 +125,9 @@ class BusinessApi:
             event_hooks={"request": [_authorize], "response": [_check_response]},
         )
         # The shared transport attaches credentials from the current request only.
-        self.client = AuthenticatedClient(base_url=url, token="").set_async_httpx_client(self.http)
+        self.client = AuthenticatedClient(
+            base_url=url, token="", raise_on_unexpected_status=True
+        ).set_async_httpx_client(self.http)
 
     async def close(self) -> None:
         await self.http.aclose()
@@ -150,18 +151,17 @@ class BusinessApi:
                 if not envelope.mime_type.startswith("image/"):
                     raise invalid_response()
                 return envelope
-            if (
-                envelope is None
-                or isinstance(envelope, ErrorResponse)
-                or envelope.code != "SUCCESS"
-            ):
+            if envelope is None or isinstance(envelope, ErrorResponse):
                 raise invalid_response()
-            return None if isinstance(envelope.data, Unset) else envelope.data
+            # The SDK passes primitive JSON values through, including null on scalar endpoints.
+            if (envelope.data is None) != isinstance(envelope, ApiResponseVoid):
+                raise invalid_response()
+            return envelope.data
         except (httpx2.ConnectError, httpx2.ConnectTimeout, httpx2.PoolTimeout) as exc:
             raise WriteNotSent(AgentErrorCode.SERVICE_UNAVAILABLE, "未能连接校园服务") from exc
         except httpx2.RequestError as exc:
             raise BusinessApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "校园服务暂不可用") from exc
-        except (AttributeError, KeyError, TypeError, ValueError) as exc:
+        except (UnexpectedStatus, AttributeError, KeyError, TypeError, ValueError) as exc:
             raise invalid_response() from exc
         finally:
             _request_context.reset(marker)

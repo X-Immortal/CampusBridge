@@ -7,12 +7,10 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.save_task_draft_request_campus import SaveTaskDraftRequestCampus
-from ..models.save_task_draft_request_category import SaveTaskDraftRequestCategory
-from ..models.save_task_draft_request_matching_mode import (
-    SaveTaskDraftRequestMatchingMode,
-)
-from ..models.save_task_draft_request_reward_type import SaveTaskDraftRequestRewardType
+from ..models.campus import Campus
+from ..models.matching_mode import MatchingMode
+from ..models.reward_type import RewardType
+from ..models.task_category import TaskCategory
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="SaveTaskDraftRequest")
@@ -23,70 +21,110 @@ class SaveTaskDraftRequest:
     """可分次填写的任务草稿
 
     Attributes:
-        campus (SaveTaskDraftRequestCampus | Unset):
-        category (SaveTaskDraftRequestCategory | Unset): 任务品类
-        completion_standard (str | Unset):
-        deadline (datetime.datetime | Unset):
-        delivery_deadline (datetime.datetime | Unset):
-        delivery_location (str | Unset):
-        description (str | Unset):
-        location (str | Unset):
-        matching_mode (SaveTaskDraftRequestMatchingMode | Unset): 省略时沿用品类默认模式
-        requires_proof (bool | Unset):
+        campus (Campus | None | Unset):
+        category (None | TaskCategory | Unset):
+        completion_standard (None | str | Unset):
+        deadline (datetime.datetime | None | Unset):
+        delivery_deadline (datetime.datetime | None | Unset):
+        delivery_location (None | str | Unset):
+        description (None | str | Unset):
+        location (None | str | Unset):
+        matching_mode (MatchingMode | None | Unset): 省略时沿用品类默认模式
+        requires_proof (bool | None | Unset):
         reward_amount (int | None | Unset): 线上支付任务正式提交时须填正整数金额（元）
         reward_description (None | str | Unset): 线下报酬正式提交时须填写说明，其他类型可留空
-        reward_type (SaveTaskDraftRequestRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        route_hint (str | Unset): 私密交付提示，可填写联系方式
-        title (str | Unset):
+        reward_type (None | RewardType | Unset):
+        route_hint (None | str | Unset): 私密交付提示，可填写联系方式
+        title (None | str | Unset):
     """
 
-    campus: SaveTaskDraftRequestCampus | Unset = UNSET
-    category: SaveTaskDraftRequestCategory | Unset = UNSET
-    completion_standard: str | Unset = UNSET
-    deadline: datetime.datetime | Unset = UNSET
-    delivery_deadline: datetime.datetime | Unset = UNSET
-    delivery_location: str | Unset = UNSET
-    description: str | Unset = UNSET
-    location: str | Unset = UNSET
-    matching_mode: SaveTaskDraftRequestMatchingMode | Unset = UNSET
-    requires_proof: bool | Unset = UNSET
+    campus: Campus | None | Unset = UNSET
+    category: None | TaskCategory | Unset = UNSET
+    completion_standard: None | str | Unset = UNSET
+    deadline: datetime.datetime | None | Unset = UNSET
+    delivery_deadline: datetime.datetime | None | Unset = UNSET
+    delivery_location: None | str | Unset = UNSET
+    description: None | str | Unset = UNSET
+    location: None | str | Unset = UNSET
+    matching_mode: MatchingMode | None | Unset = UNSET
+    requires_proof: bool | None | Unset = UNSET
     reward_amount: int | None | Unset = UNSET
     reward_description: None | str | Unset = UNSET
-    reward_type: SaveTaskDraftRequestRewardType | Unset = UNSET
-    route_hint: str | Unset = UNSET
-    title: str | Unset = UNSET
+    reward_type: None | RewardType | Unset = UNSET
+    route_hint: None | str | Unset = UNSET
+    title: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
+        campus: None | str | Unset
+        if isinstance(self.campus, Unset):
+            campus = UNSET
+        elif isinstance(self.campus, Campus):
             campus = self.campus.value
+        else:
+            campus = self.campus
 
-        category: str | Unset = UNSET
-        if not isinstance(self.category, Unset):
+        category: None | str | Unset
+        if isinstance(self.category, Unset):
+            category = UNSET
+        elif isinstance(self.category, TaskCategory):
             category = self.category.value
+        else:
+            category = self.category
 
-        completion_standard = self.completion_standard
+        completion_standard: None | str | Unset
+        if isinstance(self.completion_standard, Unset):
+            completion_standard = UNSET
+        else:
+            completion_standard = self.completion_standard
 
-        deadline: str | Unset = UNSET
-        if not isinstance(self.deadline, Unset):
+        deadline: None | str | Unset
+        if isinstance(self.deadline, Unset):
+            deadline = UNSET
+        elif isinstance(self.deadline, datetime.datetime):
             deadline = self.deadline.isoformat()
+        else:
+            deadline = self.deadline
 
-        delivery_deadline: str | Unset = UNSET
-        if not isinstance(self.delivery_deadline, Unset):
+        delivery_deadline: None | str | Unset
+        if isinstance(self.delivery_deadline, Unset):
+            delivery_deadline = UNSET
+        elif isinstance(self.delivery_deadline, datetime.datetime):
             delivery_deadline = self.delivery_deadline.isoformat()
+        else:
+            delivery_deadline = self.delivery_deadline
 
-        delivery_location = self.delivery_location
+        delivery_location: None | str | Unset
+        if isinstance(self.delivery_location, Unset):
+            delivery_location = UNSET
+        else:
+            delivery_location = self.delivery_location
 
-        description = self.description
+        description: None | str | Unset
+        if isinstance(self.description, Unset):
+            description = UNSET
+        else:
+            description = self.description
 
-        location = self.location
+        location: None | str | Unset
+        if isinstance(self.location, Unset):
+            location = UNSET
+        else:
+            location = self.location
 
-        matching_mode: str | Unset = UNSET
-        if not isinstance(self.matching_mode, Unset):
+        matching_mode: None | str | Unset
+        if isinstance(self.matching_mode, Unset):
+            matching_mode = UNSET
+        elif isinstance(self.matching_mode, MatchingMode):
             matching_mode = self.matching_mode.value
+        else:
+            matching_mode = self.matching_mode
 
-        requires_proof = self.requires_proof
+        requires_proof: bool | None | Unset
+        if isinstance(self.requires_proof, Unset):
+            requires_proof = UNSET
+        else:
+            requires_proof = self.requires_proof
 
         reward_amount: int | None | Unset
         if isinstance(self.reward_amount, Unset):
@@ -100,13 +138,25 @@ class SaveTaskDraftRequest:
         else:
             reward_description = self.reward_description
 
-        reward_type: str | Unset = UNSET
-        if not isinstance(self.reward_type, Unset):
+        reward_type: None | str | Unset
+        if isinstance(self.reward_type, Unset):
+            reward_type = UNSET
+        elif isinstance(self.reward_type, RewardType):
             reward_type = self.reward_type.value
+        else:
+            reward_type = self.reward_type
 
-        route_hint = self.route_hint
+        route_hint: None | str | Unset
+        if isinstance(self.route_hint, Unset):
+            route_hint = UNSET
+        else:
+            route_hint = self.route_hint
 
-        title = self.title
+        title: None | str | Unset
+        if isinstance(self.title, Unset):
+            title = UNSET
+        else:
+            title = self.title
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -147,50 +197,138 @@ class SaveTaskDraftRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _campus = d.pop("campus", UNSET)
-        campus: SaveTaskDraftRequestCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = SaveTaskDraftRequestCampus(_campus)
 
-        _category = d.pop("category", UNSET)
-        category: SaveTaskDraftRequestCategory | Unset
-        if isinstance(_category, Unset):
-            category = UNSET
-        else:
-            category = SaveTaskDraftRequestCategory(_category)
+        def _parse_campus(data: object) -> Campus | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                campus_type_0 = Campus(data)
 
-        completion_standard = d.pop("completionStandard", UNSET)
+                return campus_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Campus | None | Unset, data)
 
-        _deadline = d.pop("deadline", UNSET)
-        deadline: datetime.datetime | Unset
-        if isinstance(_deadline, Unset):
-            deadline = UNSET
-        else:
-            deadline = datetime.datetime.fromisoformat(_deadline)
+        campus = _parse_campus(d.pop("campus", UNSET))
 
-        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
-        delivery_deadline: datetime.datetime | Unset
-        if isinstance(_delivery_deadline, Unset):
-            delivery_deadline = UNSET
-        else:
-            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
+        def _parse_category(data: object) -> None | TaskCategory | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                category_type_0 = TaskCategory(data)
 
-        delivery_location = d.pop("deliveryLocation", UNSET)
+                return category_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TaskCategory | Unset, data)
 
-        description = d.pop("description", UNSET)
+        category = _parse_category(d.pop("category", UNSET))
 
-        location = d.pop("location", UNSET)
+        def _parse_completion_standard(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
 
-        _matching_mode = d.pop("matchingMode", UNSET)
-        matching_mode: SaveTaskDraftRequestMatchingMode | Unset
-        if isinstance(_matching_mode, Unset):
-            matching_mode = UNSET
-        else:
-            matching_mode = SaveTaskDraftRequestMatchingMode(_matching_mode)
+        completion_standard = _parse_completion_standard(
+            d.pop("completionStandard", UNSET)
+        )
 
-        requires_proof = d.pop("requiresProof", UNSET)
+        def _parse_deadline(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                deadline_type_0 = datetime.datetime.fromisoformat(data)
+
+                return deadline_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        deadline = _parse_deadline(d.pop("deadline", UNSET))
+
+        def _parse_delivery_deadline(data: object) -> datetime.datetime | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                delivery_deadline_type_0 = datetime.datetime.fromisoformat(data)
+
+                return delivery_deadline_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None | Unset, data)
+
+        delivery_deadline = _parse_delivery_deadline(d.pop("deliveryDeadline", UNSET))
+
+        def _parse_delivery_location(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        delivery_location = _parse_delivery_location(d.pop("deliveryLocation", UNSET))
+
+        def _parse_description(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        description = _parse_description(d.pop("description", UNSET))
+
+        def _parse_location(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        location = _parse_location(d.pop("location", UNSET))
+
+        def _parse_matching_mode(data: object) -> MatchingMode | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                matching_mode_type_0 = MatchingMode(data)
+
+                return matching_mode_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(MatchingMode | None | Unset, data)
+
+        matching_mode = _parse_matching_mode(d.pop("matchingMode", UNSET))
+
+        def _parse_requires_proof(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
+
+        requires_proof = _parse_requires_proof(d.pop("requiresProof", UNSET))
 
         def _parse_reward_amount(data: object) -> int | None | Unset:
             if data is None:
@@ -212,16 +350,40 @@ class SaveTaskDraftRequest:
             d.pop("rewardDescription", UNSET)
         )
 
-        _reward_type = d.pop("rewardType", UNSET)
-        reward_type: SaveTaskDraftRequestRewardType | Unset
-        if isinstance(_reward_type, Unset):
-            reward_type = UNSET
-        else:
-            reward_type = SaveTaskDraftRequestRewardType(_reward_type)
+        def _parse_reward_type(data: object) -> None | RewardType | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                reward_type_type_0 = RewardType(data)
 
-        route_hint = d.pop("routeHint", UNSET)
+                return reward_type_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | RewardType | Unset, data)
 
-        title = d.pop("title", UNSET)
+        reward_type = _parse_reward_type(d.pop("rewardType", UNSET))
+
+        def _parse_route_hint(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        route_hint = _parse_route_hint(d.pop("routeHint", UNSET))
+
+        def _parse_title(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        title = _parse_title(d.pop("title", UNSET))
 
         save_task_draft_request = cls(
             campus=campus,

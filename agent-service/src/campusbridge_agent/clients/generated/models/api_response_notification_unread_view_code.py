@@ -1,0 +1,8 @@
+from enum import StrEnum
+
+
+class ApiResponseNotificationUnreadViewCode(StrEnum):
+    SUCCESS = "SUCCESS"
+
+    def __str__(self) -> str:
+        return str(self.value)

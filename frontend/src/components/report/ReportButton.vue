@@ -12,7 +12,7 @@ import { useBrowsing } from '@/stores/browsing'
 const props = defineProps<{
   targetType: Schema<'CreateReport'>['targetType']
   targetId?: number
-  summary?: string
+  summary?: string | null
   isReply?: boolean
   hideTrigger?: boolean
 }>()
@@ -45,11 +45,11 @@ function open() {
 }
 
 async function submit() {
-  if (!props.targetId || !await form.value?.validate().catch(() => false)) return
+  const { targetId, targetType } = props
+  if (!targetId || !await form.value?.validate().catch(() => false)) return
   await run(async () => {
     await submitReport({
-      targetType: props.targetType,
-      targetId: props.targetId,
+      targetType, targetId,
       reason: data.reason === other ? data.customReason.trim() : data.reason,
       description: data.description.trim()
     })

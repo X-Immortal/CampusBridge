@@ -1,10 +1,11 @@
 package com.campusbridge.discovery.dto.view;
 
 import com.campusbridge.review.dto.view.PublicReputation;
+import org.jspecify.annotations.Nullable;
 
 public record TaskReputation(long userId, boolean verified, long completedCount, double positiveRate,
                              long reviewCount) {
-    public static TaskReputation requester(PublicReputation profile) {
+    public static @Nullable TaskReputation requester(@Nullable PublicReputation profile) {
         if (profile == null) {
             return null;
         }
@@ -13,7 +14,7 @@ public record TaskReputation(long userId, boolean verified, long completedCount,
                 summary.requesterPositiveRate(), summary.requesterReviewCount());
     }
 
-    public static TaskReputation provider(PublicReputation profile) {
+    public static @Nullable TaskReputation provider(@Nullable PublicReputation profile) {
         if (profile == null) {
             return null;
         }

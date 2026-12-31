@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
+import type { InternalAxiosRequestConfig } from 'axios'
 import { createPinia, setActivePinia } from 'pinia'
+import { followUser, unfollowUser } from '@/api/account'
 import { http } from '@/api/http'
+import type { Schema } from '@/api/types'
 import { useAction } from '@/composables/useRequest'
 import { announceChange } from '@/composables/tabChanges'
 import { useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
@@ -11,13 +14,32 @@ import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from
 const snapshot = { items: [{ id: 1 }, { id: 2 }], total: 6, page: 2, hasMore: true }
 beforeEach(() => clearFeedMemory())
 
+function followResponse(config: InternalAxiosRequestConfig) {
+  if (config.method === 'delete') return { config, data: '', status: 204, statusText: 'No Content', headers: {} }
+  const data: Schema<'ApiResponseVoid'> = {
+    code: 'SUCCESS', data: null, message: '成功', meta: { requestId: 'fixture', timestamp: '2026-12-13T12:00:00Z' }
+  }
+  return { config, data, status: 200, statusText: 'OK', headers: {} }
+}
+
+it('关注成功返回显式 null，取消关注的 204 响应没有返回值', async context => {
+  const adapter = http.defaults.adapter
+  context.after(() => { http.defaults.adapter = adapter })
+  http.defaults.adapter = async config => followResponse(config)
+
+  const followed: null = await followUser(9)
+  const unfollowed: undefined = await unfollowUser(9)
+  assert.equal(followed, null)
+  assert.equal(unfollowed, undefined)
+})
+
 it('关注按作者同步，重复点击只发一次请求，取消关注后覆盖原来的状态', async context => {
   const adapter = http.defaults.adapter
   context.after(() => { http.defaults.adapter = adapter })
   const calls: string[] = []
   http.defaults.adapter = async config => {
     calls.push(`${config.method} ${config.url}`)
-    return { config, data: null, status: 204, statusText: 'No Content', headers: {} }
+    return followResponse(config)
   }
   const follows = useDiscoveryFollows()
   const first = follows.setFollowing(9, true)

@@ -8,7 +8,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.user_view_role import UserViewRole
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UserView")
 
@@ -17,24 +16,22 @@ T = TypeVar("T", bound="UserView")
 class UserView:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        email (str | Unset):
-        enabled (bool | Unset):
-        id (int | Unset):
-        role (UserViewRole | Unset):
+        created_at (datetime.datetime):
+        email (str):
+        enabled (bool):
+        id (int):
+        role (UserViewRole):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    email: str | Unset = UNSET
-    enabled: bool | Unset = UNSET
-    id: int | Unset = UNSET
-    role: UserViewRole | Unset = UNSET
+    created_at: datetime.datetime
+    email: str
+    enabled: bool
+    id: int
+    role: UserViewRole
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         email = self.email
 
@@ -42,48 +39,34 @@ class UserView:
 
         id = self.id
 
-        role: str | Unset = UNSET
-        if not isinstance(self.role, Unset):
-            role = self.role.value
+        role = self.role.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if email is not UNSET:
-            field_dict["email"] = email
-        if enabled is not UNSET:
-            field_dict["enabled"] = enabled
-        if id is not UNSET:
-            field_dict["id"] = id
-        if role is not UNSET:
-            field_dict["role"] = role
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "email": email,
+                "enabled": enabled,
+                "id": id,
+                "role": role,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        email = d.pop("email", UNSET)
+        email = d.pop("email")
 
-        enabled = d.pop("enabled", UNSET)
+        enabled = d.pop("enabled")
 
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        _role = d.pop("role", UNSET)
-        role: UserViewRole | Unset
-        if isinstance(_role, Unset):
-            role = UNSET
-        else:
-            role = UserViewRole(_role)
+        role = UserViewRole(d.pop("role"))
 
         user_view = cls(
             created_at=created_at,

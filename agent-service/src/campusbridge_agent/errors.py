@@ -8,7 +8,7 @@ from campusbridge_agent.clients.generated.models.error_response_code import Erro
 
 
 class FieldIssue(TypedDict):
-    field: str
+    field: str | None
     message: str
 
 

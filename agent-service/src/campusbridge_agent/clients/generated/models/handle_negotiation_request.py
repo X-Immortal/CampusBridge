@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -17,17 +17,21 @@ class HandleNegotiationRequest:
     """
     Attributes:
         action (HandleNegotiationRequestAction):
-        rejection_reason (str | Unset):
+        rejection_reason (None | str | Unset):
     """
 
     action: HandleNegotiationRequestAction
-    rejection_reason: str | Unset = UNSET
+    rejection_reason: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         action = self.action.value
 
-        rejection_reason = self.rejection_reason
+        rejection_reason: None | str | Unset
+        if isinstance(self.rejection_reason, Unset):
+            rejection_reason = UNSET
+        else:
+            rejection_reason = self.rejection_reason
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -46,7 +50,14 @@ class HandleNegotiationRequest:
         d = dict(src_dict)
         action = HandleNegotiationRequestAction(d.pop("action"))
 
-        rejection_reason = d.pop("rejectionReason", UNSET)
+        def _parse_rejection_reason(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        rejection_reason = _parse_rejection_reason(d.pop("rejectionReason", UNSET))
 
         handle_negotiation_request = cls(
             action=action,

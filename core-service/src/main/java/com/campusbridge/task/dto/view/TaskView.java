@@ -9,41 +9,42 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "任务约定与进度")
 public record TaskView(
         Long id,
         Long requesterId,
-        Long providerId,
+        @Nullable Long providerId,
         Integer termsVersion,
-        String requesterName,
-        String providerName,
+        @Nullable String requesterName,
+        @Nullable String providerName,
         TaskCategory category,
         MatchingMode matchingMode,
         String title,
         String description,
         Campus campus,
         String location,
-        String deliveryLocation,
+        @Nullable String deliveryLocation,
         LocalDateTime deadline,
         LocalDateTime deliveryDeadline,
         RewardType rewardType,
-        String rewardDescription,
-        @Schema(description = "线上支付报酬金额（元）") Integer rewardAmount,
+        @Nullable String rewardDescription,
+        @Schema(description = "线上支付报酬金额（元）") @Nullable Integer rewardAmount,
         String completionStandard,
         Boolean requiresProof,
-        String routeHint,
+        @Nullable String routeHint,
         TaskStatus status,
         LocalDateTime createdAt,
         LocalDateTime updatedAt,
-        String rejectionReason,
-        Integer candidateCount,
-        LocalDateTime acceptedAt,
-        LocalDateTime completedAt,
-        LocalDateTime cancelledAt,
-        CancellationReason cancellationReason) {
+        @Nullable String rejectionReason,
+        @Nullable Integer candidateCount,
+        @Nullable LocalDateTime acceptedAt,
+        @Nullable LocalDateTime completedAt,
+        @Nullable LocalDateTime cancelledAt,
+        @Schema(enumAsRef = true) @Nullable CancellationReason cancellationReason) {
 
-    public static TaskView from(Task entity) {
+    public static @Nullable TaskView from(@Nullable Task entity) {
         if (entity == null) {
             return null;
         }

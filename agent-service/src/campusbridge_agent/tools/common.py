@@ -32,7 +32,7 @@ def _wire_value(value: object) -> object:
     if isinstance(value, date):
         return value.isoformat()
     if isinstance(value, FileView):
-        return {"id": value.id} if not isinstance(value.id, Unset) else {}
+        return {"id": value.id}
     if not attrs.has(type(value)):
         raise TypeError(f"Unexpected SDK result: {type(value).__name__}")
     return {
@@ -57,8 +57,8 @@ def business_tool[T](name: str, operation: Operation[T], business: BusinessApi) 
         for key, value in args.items():
             if fields[key].get("format") == "date-time" and isinstance(value, str):
                 args[key] = business_time(datetime.fromisoformat(value)).isoformat()
-            elif fields[key].get("type") == "integer" and isinstance(value, float):
-                # JSON Schema accepts 7.0 as an integer. Path and query parameters need "7".
+            elif isinstance(value, float) and fields[key].get("format") in ("int32", "int64"):
+                # JSON Schema accepts 7.0 as an integer. The business API expects 7.
                 args[key] = int(value)
         data = await business.call(runtime.context, operation.invoke(business.client, args))
         if isinstance(data, File):

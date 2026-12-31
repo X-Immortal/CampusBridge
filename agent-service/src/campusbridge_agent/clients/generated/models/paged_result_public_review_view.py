@@ -6,8 +6,6 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 if TYPE_CHECKING:
     from ..models.public_review_view import PublicReviewView
 
@@ -20,25 +18,23 @@ class PagedResultPublicReviewView:
     """按页返回的查询结果
 
     Attributes:
-        items (list[PublicReviewView] | Unset):
-        page (int | Unset):
-        size (int | Unset):
-        total (int | Unset):
+        items (list[PublicReviewView]):
+        page (int):
+        size (int):
+        total (int):
     """
 
-    items: list[PublicReviewView] | Unset = UNSET
-    page: int | Unset = UNSET
-    size: int | Unset = UNSET
-    total: int | Unset = UNSET
+    items: list[PublicReviewView]
+    page: int
+    size: int
+    total: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        items: list[dict[str, Any]] | Unset = UNSET
-        if not isinstance(self.items, Unset):
-            items = []
-            for items_item_data in self.items:
-                items_item = items_item_data.to_dict()
-                items.append(items_item)
+        items = []
+        for items_item_data in self.items:
+            items_item = items_item_data.to_dict()
+            items.append(items_item)
 
         page = self.page
 
@@ -48,15 +44,14 @@ class PagedResultPublicReviewView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if items is not UNSET:
-            field_dict["items"] = items
-        if page is not UNSET:
-            field_dict["page"] = page
-        if size is not UNSET:
-            field_dict["size"] = size
-        if total is not UNSET:
-            field_dict["total"] = total
+        field_dict.update(
+            {
+                "items": items,
+                "page": page,
+                "size": size,
+                "total": total,
+            }
+        )
 
         return field_dict
 
@@ -65,20 +60,18 @@ class PagedResultPublicReviewView:
         from ..models.public_review_view import PublicReviewView
 
         d = dict(src_dict)
-        _items = d.pop("items", UNSET)
-        items: list[PublicReviewView] | Unset = UNSET
-        if _items is not UNSET:
-            items = []
-            for items_item_data in _items:
-                items_item = PublicReviewView.from_dict(items_item_data)
+        items = []
+        _items = d.pop("items")
+        for items_item_data in _items:
+            items_item = PublicReviewView.from_dict(items_item_data)
 
-                items.append(items_item)
+            items.append(items_item)
 
-        page = d.pop("page", UNSET)
+        page = d.pop("page")
 
-        size = d.pop("size", UNSET)
+        size = d.pop("size")
 
-        total = d.pop("total", UNSET)
+        total = d.pop("total")
 
         paged_result_public_review_view = cls(
             items=items,

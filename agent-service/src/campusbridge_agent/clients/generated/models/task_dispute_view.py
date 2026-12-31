@@ -2,175 +2,216 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.task_dispute_view_initiator_role import TaskDisputeViewInitiatorRole
-from ..models.task_dispute_view_ruling import TaskDisputeViewRuling
+from ..models.dispute_ruling import DisputeRuling
 from ..models.task_dispute_view_status import TaskDisputeViewStatus
-from ..models.task_dispute_view_task_status import TaskDisputeViewTaskStatus
-from ..types import UNSET, Unset
+from ..models.task_role import TaskRole
+from ..models.task_status import TaskStatus
 
 T = TypeVar("T", bound="TaskDisputeView")
 
 
 @_attrs_define
 class TaskDisputeView:
-    """
+    """履约争议。管理列表仅返回摘要，发起人、发起角色和原因均为 null
+
     Attributes:
-        created_at (datetime.datetime | Unset):
-        handled_at (datetime.datetime | Unset):
-        handler_id (int | Unset):
-        id (int | Unset):
-        initiator_id (int | Unset):
-        initiator_role (TaskDisputeViewInitiatorRole | Unset):
-        reason (str | Unset):
-        ruling (TaskDisputeViewRuling | Unset): 履约争议裁决结果
-        ruling_note (str | Unset):
-        status (TaskDisputeViewStatus | Unset):
-        task_id (int | Unset):
-        task_status (TaskDisputeViewTaskStatus | Unset): 任务状态
+        created_at (datetime.datetime):
+        handled_at (datetime.datetime | None):
+        handler_id (int | None):
+        id (int):
+        initiator_id (int | None):
+        initiator_role (None | TaskRole):
+        reason (None | str):
+        ruling (DisputeRuling | None):
+        ruling_note (None | str):
+        status (TaskDisputeViewStatus):
+        task_id (int):
+        task_status (None | TaskStatus):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    handler_id: int | Unset = UNSET
-    id: int | Unset = UNSET
-    initiator_id: int | Unset = UNSET
-    initiator_role: TaskDisputeViewInitiatorRole | Unset = UNSET
-    reason: str | Unset = UNSET
-    ruling: TaskDisputeViewRuling | Unset = UNSET
-    ruling_note: str | Unset = UNSET
-    status: TaskDisputeViewStatus | Unset = UNSET
-    task_id: int | Unset = UNSET
-    task_status: TaskDisputeViewTaskStatus | Unset = UNSET
+    created_at: datetime.datetime
+    handled_at: datetime.datetime | None
+    handler_id: int | None
+    id: int
+    initiator_id: int | None
+    initiator_role: None | TaskRole
+    reason: None | str
+    ruling: DisputeRuling | None
+    ruling_note: None | str
+    status: TaskDisputeViewStatus
+    task_id: int
+    task_status: None | TaskStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
             handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
 
+        handler_id: int | None
         handler_id = self.handler_id
 
         id = self.id
 
+        initiator_id: int | None
         initiator_id = self.initiator_id
 
-        initiator_role: str | Unset = UNSET
-        if not isinstance(self.initiator_role, Unset):
+        initiator_role: None | str
+        if isinstance(self.initiator_role, TaskRole):
             initiator_role = self.initiator_role.value
+        else:
+            initiator_role = self.initiator_role
 
+        reason: None | str
         reason = self.reason
 
-        ruling: str | Unset = UNSET
-        if not isinstance(self.ruling, Unset):
+        ruling: None | str
+        if isinstance(self.ruling, DisputeRuling):
             ruling = self.ruling.value
+        else:
+            ruling = self.ruling
 
+        ruling_note: None | str
         ruling_note = self.ruling_note
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         task_id = self.task_id
 
-        task_status: str | Unset = UNSET
-        if not isinstance(self.task_status, Unset):
+        task_status: None | str
+        if isinstance(self.task_status, TaskStatus):
             task_status = self.task_status.value
+        else:
+            task_status = self.task_status
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if handler_id is not UNSET:
-            field_dict["handlerId"] = handler_id
-        if id is not UNSET:
-            field_dict["id"] = id
-        if initiator_id is not UNSET:
-            field_dict["initiatorId"] = initiator_id
-        if initiator_role is not UNSET:
-            field_dict["initiatorRole"] = initiator_role
-        if reason is not UNSET:
-            field_dict["reason"] = reason
-        if ruling is not UNSET:
-            field_dict["ruling"] = ruling
-        if ruling_note is not UNSET:
-            field_dict["rulingNote"] = ruling_note
-        if status is not UNSET:
-            field_dict["status"] = status
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
-        if task_status is not UNSET:
-            field_dict["taskStatus"] = task_status
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "handledAt": handled_at,
+                "handlerId": handler_id,
+                "id": id,
+                "initiatorId": initiator_id,
+                "initiatorRole": initiator_role,
+                "reason": reason,
+                "ruling": ruling,
+                "rulingNote": ruling_note,
+                "status": status,
+                "taskId": task_id,
+                "taskStatus": task_status,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        handler_id = d.pop("handlerId", UNSET)
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        id = d.pop("id", UNSET)
+        handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        initiator_id = d.pop("initiatorId", UNSET)
+        def _parse_handler_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        _initiator_role = d.pop("initiatorRole", UNSET)
-        initiator_role: TaskDisputeViewInitiatorRole | Unset
-        if isinstance(_initiator_role, Unset):
-            initiator_role = UNSET
-        else:
-            initiator_role = TaskDisputeViewInitiatorRole(_initiator_role)
+        handler_id = _parse_handler_id(d.pop("handlerId"))
 
-        reason = d.pop("reason", UNSET)
+        id = d.pop("id")
 
-        _ruling = d.pop("ruling", UNSET)
-        ruling: TaskDisputeViewRuling | Unset
-        if isinstance(_ruling, Unset):
-            ruling = UNSET
-        else:
-            ruling = TaskDisputeViewRuling(_ruling)
+        def _parse_initiator_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        ruling_note = d.pop("rulingNote", UNSET)
+        initiator_id = _parse_initiator_id(d.pop("initiatorId"))
 
-        _status = d.pop("status", UNSET)
-        status: TaskDisputeViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = TaskDisputeViewStatus(_status)
+        def _parse_initiator_role(data: object) -> None | TaskRole:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                initiator_role_type_0 = TaskRole(data)
 
-        task_id = d.pop("taskId", UNSET)
+                return initiator_role_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TaskRole, data)
 
-        _task_status = d.pop("taskStatus", UNSET)
-        task_status: TaskDisputeViewTaskStatus | Unset
-        if isinstance(_task_status, Unset):
-            task_status = UNSET
-        else:
-            task_status = TaskDisputeViewTaskStatus(_task_status)
+        initiator_role = _parse_initiator_role(d.pop("initiatorRole"))
+
+        def _parse_reason(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        reason = _parse_reason(d.pop("reason"))
+
+        def _parse_ruling(data: object) -> DisputeRuling | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                ruling_type_0 = DisputeRuling(data)
+
+                return ruling_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(DisputeRuling | None, data)
+
+        ruling = _parse_ruling(d.pop("ruling"))
+
+        def _parse_ruling_note(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        ruling_note = _parse_ruling_note(d.pop("rulingNote"))
+
+        status = TaskDisputeViewStatus(d.pop("status"))
+
+        task_id = d.pop("taskId")
+
+        def _parse_task_status(data: object) -> None | TaskStatus:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                task_status_type_0 = TaskStatus(data)
+
+                return task_status_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TaskStatus, data)
+
+        task_status = _parse_task_status(d.pop("taskStatus"))
 
         task_dispute_view = cls(
             created_at=created_at,

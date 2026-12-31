@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.negotiation_view_expiry_reason import NegotiationViewExpiryReason
+from ..models.negotiation_expiry import NegotiationExpiry
 from ..models.negotiation_view_status import NegotiationViewStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="NegotiationView")
 
@@ -18,47 +17,48 @@ T = TypeVar("T", bound="NegotiationView")
 class NegotiationView:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        expires_at (datetime.datetime | Unset):
-        expiry_reason (NegotiationViewExpiryReason | Unset):
-        handled_at (datetime.datetime | Unset):
-        handler_id (int | Unset):
-        id (int | Unset):
-        initiator_id (int | Unset):
-        reason (str | Unset):
-        rejection_reason (str | Unset):
-        status (NegotiationViewStatus | Unset):
+        created_at (datetime.datetime):
+        expires_at (datetime.datetime):
+        expiry_reason (NegotiationExpiry | None):
+        handled_at (datetime.datetime | None):
+        handler_id (int | None):
+        id (int):
+        initiator_id (int):
+        reason (str):
+        rejection_reason (None | str):
+        status (NegotiationViewStatus):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    expires_at: datetime.datetime | Unset = UNSET
-    expiry_reason: NegotiationViewExpiryReason | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    handler_id: int | Unset = UNSET
-    id: int | Unset = UNSET
-    initiator_id: int | Unset = UNSET
-    reason: str | Unset = UNSET
-    rejection_reason: str | Unset = UNSET
-    status: NegotiationViewStatus | Unset = UNSET
+    created_at: datetime.datetime
+    expires_at: datetime.datetime
+    expiry_reason: NegotiationExpiry | None
+    handled_at: datetime.datetime | None
+    handler_id: int | None
+    id: int
+    initiator_id: int
+    reason: str
+    rejection_reason: None | str
+    status: NegotiationViewStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
-        expires_at: str | Unset = UNSET
-        if not isinstance(self.expires_at, Unset):
-            expires_at = self.expires_at.isoformat()
+        expires_at = self.expires_at.isoformat()
 
-        expiry_reason: str | Unset = UNSET
-        if not isinstance(self.expiry_reason, Unset):
+        expiry_reason: None | str
+        if isinstance(self.expiry_reason, NegotiationExpiry):
             expiry_reason = self.expiry_reason.value
+        else:
+            expiry_reason = self.expiry_reason
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
             handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
 
+        handler_id: int | None
         handler_id = self.handler_id
 
         id = self.id
@@ -67,85 +67,88 @@ class NegotiationView:
 
         reason = self.reason
 
+        rejection_reason: None | str
         rejection_reason = self.rejection_reason
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if expires_at is not UNSET:
-            field_dict["expiresAt"] = expires_at
-        if expiry_reason is not UNSET:
-            field_dict["expiryReason"] = expiry_reason
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if handler_id is not UNSET:
-            field_dict["handlerId"] = handler_id
-        if id is not UNSET:
-            field_dict["id"] = id
-        if initiator_id is not UNSET:
-            field_dict["initiatorId"] = initiator_id
-        if reason is not UNSET:
-            field_dict["reason"] = reason
-        if rejection_reason is not UNSET:
-            field_dict["rejectionReason"] = rejection_reason
-        if status is not UNSET:
-            field_dict["status"] = status
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "expiresAt": expires_at,
+                "expiryReason": expiry_reason,
+                "handledAt": handled_at,
+                "handlerId": handler_id,
+                "id": id,
+                "initiatorId": initiator_id,
+                "reason": reason,
+                "rejectionReason": rejection_reason,
+                "status": status,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        _expires_at = d.pop("expiresAt", UNSET)
-        expires_at: datetime.datetime | Unset
-        if isinstance(_expires_at, Unset):
-            expires_at = UNSET
-        else:
-            expires_at = datetime.datetime.fromisoformat(_expires_at)
+        expires_at = datetime.datetime.fromisoformat(d.pop("expiresAt"))
 
-        _expiry_reason = d.pop("expiryReason", UNSET)
-        expiry_reason: NegotiationViewExpiryReason | Unset
-        if isinstance(_expiry_reason, Unset):
-            expiry_reason = UNSET
-        else:
-            expiry_reason = NegotiationViewExpiryReason(_expiry_reason)
+        def _parse_expiry_reason(data: object) -> NegotiationExpiry | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                expiry_reason_type_0 = NegotiationExpiry(data)
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+                return expiry_reason_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(NegotiationExpiry | None, data)
 
-        handler_id = d.pop("handlerId", UNSET)
+        expiry_reason = _parse_expiry_reason(d.pop("expiryReason"))
 
-        id = d.pop("id", UNSET)
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        initiator_id = d.pop("initiatorId", UNSET)
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        reason = d.pop("reason", UNSET)
+        handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        rejection_reason = d.pop("rejectionReason", UNSET)
+        def _parse_handler_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        _status = d.pop("status", UNSET)
-        status: NegotiationViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = NegotiationViewStatus(_status)
+        handler_id = _parse_handler_id(d.pop("handlerId"))
+
+        id = d.pop("id")
+
+        initiator_id = d.pop("initiatorId")
+
+        reason = d.pop("reason")
+
+        def _parse_rejection_reason(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        rejection_reason = _parse_rejection_reason(d.pop("rejectionReason"))
+
+        status = NegotiationViewStatus(d.pop("status"))
 
         negotiation_view = cls(
             created_at=created_at,

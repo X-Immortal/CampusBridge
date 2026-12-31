@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.admin_user_view_role import AdminUserViewRole
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="AdminUserView")
 
@@ -17,52 +16,53 @@ T = TypeVar("T", bound="AdminUserView")
 class AdminUserView:
     """
     Attributes:
-        avatar_url (str | Unset):
-        created_at (datetime.datetime | Unset):
-        disabled_reason (str | Unset):
-        disabled_until (datetime.datetime | Unset):
-        email (str | Unset):
-        enabled (bool | Unset):
-        nickname (str | Unset):
-        role (AdminUserViewRole | Unset):
-        user_id (int | Unset):
-        verified (bool | Unset):
+        avatar_url (None | str):
+        created_at (datetime.datetime):
+        disabled_reason (None | str):
+        disabled_until (datetime.datetime | None):
+        email (str):
+        enabled (bool):
+        nickname (None | str):
+        role (AdminUserViewRole):
+        user_id (int):
+        verified (bool):
     """
 
-    avatar_url: str | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    disabled_reason: str | Unset = UNSET
-    disabled_until: datetime.datetime | Unset = UNSET
-    email: str | Unset = UNSET
-    enabled: bool | Unset = UNSET
-    nickname: str | Unset = UNSET
-    role: AdminUserViewRole | Unset = UNSET
-    user_id: int | Unset = UNSET
-    verified: bool | Unset = UNSET
+    avatar_url: None | str
+    created_at: datetime.datetime
+    disabled_reason: None | str
+    disabled_until: datetime.datetime | None
+    email: str
+    enabled: bool
+    nickname: None | str
+    role: AdminUserViewRole
+    user_id: int
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
+        disabled_reason: None | str
         disabled_reason = self.disabled_reason
 
-        disabled_until: str | Unset = UNSET
-        if not isinstance(self.disabled_until, Unset):
+        disabled_until: None | str
+        if isinstance(self.disabled_until, datetime.datetime):
             disabled_until = self.disabled_until.isoformat()
+        else:
+            disabled_until = self.disabled_until
 
         email = self.email
 
         enabled = self.enabled
 
+        nickname: None | str
         nickname = self.nickname
 
-        role: str | Unset = UNSET
-        if not isinstance(self.role, Unset):
-            role = self.role.value
+        role = self.role.value
 
         user_id = self.user_id
 
@@ -70,67 +70,74 @@ class AdminUserView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if disabled_reason is not UNSET:
-            field_dict["disabledReason"] = disabled_reason
-        if disabled_until is not UNSET:
-            field_dict["disabledUntil"] = disabled_until
-        if email is not UNSET:
-            field_dict["email"] = email
-        if enabled is not UNSET:
-            field_dict["enabled"] = enabled
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
-        if role is not UNSET:
-            field_dict["role"] = role
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+                "createdAt": created_at,
+                "disabledReason": disabled_reason,
+                "disabledUntil": disabled_until,
+                "email": email,
+                "enabled": enabled,
+                "nickname": nickname,
+                "role": role,
+                "userId": user_id,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        disabled_reason = d.pop("disabledReason", UNSET)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        _disabled_until = d.pop("disabledUntil", UNSET)
-        disabled_until: datetime.datetime | Unset
-        if isinstance(_disabled_until, Unset):
-            disabled_until = UNSET
-        else:
-            disabled_until = datetime.datetime.fromisoformat(_disabled_until)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        email = d.pop("email", UNSET)
+        def _parse_disabled_reason(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        enabled = d.pop("enabled", UNSET)
+        disabled_reason = _parse_disabled_reason(d.pop("disabledReason"))
 
-        nickname = d.pop("nickname", UNSET)
+        def _parse_disabled_until(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                disabled_until_type_0 = datetime.datetime.fromisoformat(data)
 
-        _role = d.pop("role", UNSET)
-        role: AdminUserViewRole | Unset
-        if isinstance(_role, Unset):
-            role = UNSET
-        else:
-            role = AdminUserViewRole(_role)
+                return disabled_until_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        user_id = d.pop("userId", UNSET)
+        disabled_until = _parse_disabled_until(d.pop("disabledUntil"))
 
-        verified = d.pop("verified", UNSET)
+        email = d.pop("email")
+
+        enabled = d.pop("enabled")
+
+        def _parse_nickname(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        nickname = _parse_nickname(d.pop("nickname"))
+
+        role = AdminUserViewRole(d.pop("role"))
+
+        user_id = d.pop("userId")
+
+        verified = d.pop("verified")
 
         admin_user_view = cls(
             avatar_url=avatar_url,

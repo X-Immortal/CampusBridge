@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ...responses import response_fields
-from ..types import UNSET, Unset
+from ..models.api_response_list_post_view_code import ApiResponseListPostViewCode
 
 if TYPE_CHECKING:
     from ..models.post_view import PostView
@@ -22,45 +21,40 @@ class ApiResponseListPostView:
     """接口成功响应
 
     Attributes:
-        code (str | Unset):
-        data (list[PostView] | Unset):
-        message (str | Unset):
-        meta (ResponseMeta | Unset):
+        code (ApiResponseListPostViewCode):
+        data (list[PostView]):
+        message (str):
+        meta (ResponseMeta):
     """
 
-    code: str | Unset = UNSET
-    data: list[PostView] | Unset = UNSET
-    message: str | Unset = UNSET
-    meta: ResponseMeta | Unset = UNSET
+    code: ApiResponseListPostViewCode
+    data: list[PostView]
+    message: str
+    meta: ResponseMeta
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        code = self.code
+        code = self.code.value
 
-        data: list[dict[str, Any]] | Unset = UNSET
-        if not isinstance(self.data, Unset):
-            data = []
-            for data_item_data in self.data:
-                data_item = data_item_data.to_dict()
-                data.append(data_item)
+        data = []
+        for data_item_data in self.data:
+            data_item = data_item_data.to_dict()
+            data.append(data_item)
 
         message = self.message
 
-        meta: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.meta, Unset):
-            meta = self.meta.to_dict()
+        meta = self.meta.to_dict()
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if code is not UNSET:
-            field_dict["code"] = code
-        if data is not UNSET:
-            field_dict["data"] = data
-        if message is not UNSET:
-            field_dict["message"] = message
-        if meta is not UNSET:
-            field_dict["meta"] = meta
+        field_dict.update(
+            {
+                "code": code,
+                "data": data,
+                "message": message,
+                "meta": meta,
+            }
+        )
 
         return field_dict
 
@@ -69,26 +63,19 @@ class ApiResponseListPostView:
         from ..models.post_view import PostView
         from ..models.response_meta import ResponseMeta
 
-        d = response_fields(src_dict)
-        code = d.pop("code", UNSET)
+        d = dict(src_dict)
+        code = ApiResponseListPostViewCode(d.pop("code"))
 
-        _data = d.pop("data", UNSET)
-        data: list[PostView] | Unset = UNSET
-        if _data is not UNSET:
-            data = []
-            for data_item_data in _data:
-                data_item = PostView.from_dict(data_item_data)
+        data = []
+        _data = d.pop("data")
+        for data_item_data in _data:
+            data_item = PostView.from_dict(data_item_data)
 
-                data.append(data_item)
+            data.append(data_item)
 
-        message = d.pop("message", UNSET)
+        message = d.pop("message")
 
-        _meta = d.pop("meta", UNSET)
-        meta: ResponseMeta | Unset
-        if isinstance(_meta, Unset):
-            meta = UNSET
-        else:
-            meta = ResponseMeta.from_dict(_meta)
+        meta = ResponseMeta.from_dict(d.pop("meta"))
 
         api_response_list_post_view = cls(
             code=code,

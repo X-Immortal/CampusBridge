@@ -11,7 +11,7 @@ import TaskExcerpt from './TaskExcerpt.vue'
 
 const props = defineProps<{
   dispute: Schema<'TaskDisputeView'>
-  author: (user?: number) => string
+  author: (user?: number | null) => string
   evidence?: Schema<'TaskHistoryView'>
 }>()
 

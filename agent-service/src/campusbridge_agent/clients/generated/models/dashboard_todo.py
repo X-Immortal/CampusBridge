@@ -7,7 +7,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.dashboard_todo_type import DashboardTodoType
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="DashboardTodo")
 
@@ -16,16 +15,16 @@ T = TypeVar("T", bound="DashboardTodo")
 class DashboardTodo:
     """
     Attributes:
-        count (int | Unset):
-        label (str | Unset):
-        route (str | Unset):
-        type_ (DashboardTodoType | Unset):
+        count (int):
+        label (str):
+        route (str):
+        type_ (DashboardTodoType):
     """
 
-    count: int | Unset = UNSET
-    label: str | Unset = UNSET
-    route: str | Unset = UNSET
-    type_: DashboardTodoType | Unset = UNSET
+    count: int
+    label: str
+    route: str
+    type_: DashboardTodoType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -35,39 +34,31 @@ class DashboardTodo:
 
         route = self.route
 
-        type_: str | Unset = UNSET
-        if not isinstance(self.type_, Unset):
-            type_ = self.type_.value
+        type_ = self.type_.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if count is not UNSET:
-            field_dict["count"] = count
-        if label is not UNSET:
-            field_dict["label"] = label
-        if route is not UNSET:
-            field_dict["route"] = route
-        if type_ is not UNSET:
-            field_dict["type"] = type_
+        field_dict.update(
+            {
+                "count": count,
+                "label": label,
+                "route": route,
+                "type": type_,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        count = d.pop("count", UNSET)
+        count = d.pop("count")
 
-        label = d.pop("label", UNSET)
+        label = d.pop("label")
 
-        route = d.pop("route", UNSET)
+        route = d.pop("route")
 
-        _type_ = d.pop("type", UNSET)
-        type_: DashboardTodoType | Unset
-        if isinstance(_type_, Unset):
-            type_ = UNSET
-        else:
-            type_ = DashboardTodoType(_type_)
+        type_ = DashboardTodoType(d.pop("type"))
 
         dashboard_todo = cls(
             count=count,

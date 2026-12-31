@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="FileView")
 
 
@@ -15,18 +13,18 @@ T = TypeVar("T", bound="FileView")
 class FileView:
     """
     Attributes:
-        content_type (str | Unset):
-        file_name (str | Unset):
-        file_url (str | Unset):
-        id (int | Unset):
-        size (int | Unset):
+        content_type (str):
+        file_name (str):
+        file_url (str):
+        id (int):
+        size (int):
     """
 
-    content_type: str | Unset = UNSET
-    file_name: str | Unset = UNSET
-    file_url: str | Unset = UNSET
-    id: int | Unset = UNSET
-    size: int | Unset = UNSET
+    content_type: str
+    file_name: str
+    file_url: str
+    id: int
+    size: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -42,32 +40,30 @@ class FileView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if content_type is not UNSET:
-            field_dict["contentType"] = content_type
-        if file_name is not UNSET:
-            field_dict["fileName"] = file_name
-        if file_url is not UNSET:
-            field_dict["fileUrl"] = file_url
-        if id is not UNSET:
-            field_dict["id"] = id
-        if size is not UNSET:
-            field_dict["size"] = size
+        field_dict.update(
+            {
+                "contentType": content_type,
+                "fileName": file_name,
+                "fileUrl": file_url,
+                "id": id,
+                "size": size,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        content_type = d.pop("contentType", UNSET)
+        content_type = d.pop("contentType")
 
-        file_name = d.pop("fileName", UNSET)
+        file_name = d.pop("fileName")
 
-        file_url = d.pop("fileUrl", UNSET)
+        file_url = d.pop("fileUrl")
 
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        size = d.pop("size", UNSET)
+        size = d.pop("size")
 
         file_view = cls(
             content_type=content_type,

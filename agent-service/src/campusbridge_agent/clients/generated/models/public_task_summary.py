@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -12,7 +12,6 @@ from ..models.public_task_summary_category import PublicTaskSummaryCategory
 from ..models.public_task_summary_matching_mode import PublicTaskSummaryMatchingMode
 from ..models.public_task_summary_reward_type import PublicTaskSummaryRewardType
 from ..models.public_task_summary_status import PublicTaskSummaryStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="PublicTaskSummary")
 
@@ -22,82 +21,69 @@ class PublicTaskSummary:
     """公开主页上的任务摘要
 
     Attributes:
-        campus (PublicTaskSummaryCampus | Unset):
-        category (PublicTaskSummaryCategory | Unset): 任务品类
-        created_at (datetime.datetime | Unset):
-        deadline (datetime.datetime | Unset):
-        delivery_deadline (datetime.datetime | Unset):
-        delivery_location (str | Unset):
-        id (int | Unset):
-        location (str | Unset):
-        matching_mode (PublicTaskSummaryMatchingMode | Unset): 接单模式
-        reward_amount (int | Unset): 线上支付报酬金额（元）
-        reward_description (str | Unset):
-        reward_type (PublicTaskSummaryRewardType | Unset): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-        status (PublicTaskSummaryStatus | Unset): 任务状态
-        summary (str | Unset): 任务描述前 120 个字符，超出时追加 ...
-        title (str | Unset):
+        campus (PublicTaskSummaryCampus):
+        category (PublicTaskSummaryCategory): 任务品类
+        created_at (datetime.datetime):
+        deadline (datetime.datetime):
+        delivery_deadline (datetime.datetime):
+        delivery_location (None | str):
+        id (int):
+        location (str):
+        matching_mode (PublicTaskSummaryMatchingMode): 接单模式
+        reward_amount (int | None): 线上支付报酬金额（元）
+        reward_description (None | str):
+        reward_type (PublicTaskSummaryRewardType): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+        status (PublicTaskSummaryStatus): 任务状态
+        summary (str): 任务描述前 120 个字符，超出时追加 ...
+        title (str):
     """
 
-    campus: PublicTaskSummaryCampus | Unset = UNSET
-    category: PublicTaskSummaryCategory | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    deadline: datetime.datetime | Unset = UNSET
-    delivery_deadline: datetime.datetime | Unset = UNSET
-    delivery_location: str | Unset = UNSET
-    id: int | Unset = UNSET
-    location: str | Unset = UNSET
-    matching_mode: PublicTaskSummaryMatchingMode | Unset = UNSET
-    reward_amount: int | Unset = UNSET
-    reward_description: str | Unset = UNSET
-    reward_type: PublicTaskSummaryRewardType | Unset = UNSET
-    status: PublicTaskSummaryStatus | Unset = UNSET
-    summary: str | Unset = UNSET
-    title: str | Unset = UNSET
+    campus: PublicTaskSummaryCampus
+    category: PublicTaskSummaryCategory
+    created_at: datetime.datetime
+    deadline: datetime.datetime
+    delivery_deadline: datetime.datetime
+    delivery_location: None | str
+    id: int
+    location: str
+    matching_mode: PublicTaskSummaryMatchingMode
+    reward_amount: int | None
+    reward_description: None | str
+    reward_type: PublicTaskSummaryRewardType
+    status: PublicTaskSummaryStatus
+    summary: str
+    title: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
-            campus = self.campus.value
+        campus = self.campus.value
 
-        category: str | Unset = UNSET
-        if not isinstance(self.category, Unset):
-            category = self.category.value
+        category = self.category.value
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
-        deadline: str | Unset = UNSET
-        if not isinstance(self.deadline, Unset):
-            deadline = self.deadline.isoformat()
+        deadline = self.deadline.isoformat()
 
-        delivery_deadline: str | Unset = UNSET
-        if not isinstance(self.delivery_deadline, Unset):
-            delivery_deadline = self.delivery_deadline.isoformat()
+        delivery_deadline = self.delivery_deadline.isoformat()
 
+        delivery_location: None | str
         delivery_location = self.delivery_location
 
         id = self.id
 
         location = self.location
 
-        matching_mode: str | Unset = UNSET
-        if not isinstance(self.matching_mode, Unset):
-            matching_mode = self.matching_mode.value
+        matching_mode = self.matching_mode.value
 
+        reward_amount: int | None
         reward_amount = self.reward_amount
 
+        reward_description: None | str
         reward_description = self.reward_description
 
-        reward_type: str | Unset = UNSET
-        if not isinstance(self.reward_type, Unset):
-            reward_type = self.reward_type.value
+        reward_type = self.reward_type.value
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         summary = self.summary
 
@@ -105,112 +91,75 @@ class PublicTaskSummary:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if campus is not UNSET:
-            field_dict["campus"] = campus
-        if category is not UNSET:
-            field_dict["category"] = category
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if deadline is not UNSET:
-            field_dict["deadline"] = deadline
-        if delivery_deadline is not UNSET:
-            field_dict["deliveryDeadline"] = delivery_deadline
-        if delivery_location is not UNSET:
-            field_dict["deliveryLocation"] = delivery_location
-        if id is not UNSET:
-            field_dict["id"] = id
-        if location is not UNSET:
-            field_dict["location"] = location
-        if matching_mode is not UNSET:
-            field_dict["matchingMode"] = matching_mode
-        if reward_amount is not UNSET:
-            field_dict["rewardAmount"] = reward_amount
-        if reward_description is not UNSET:
-            field_dict["rewardDescription"] = reward_description
-        if reward_type is not UNSET:
-            field_dict["rewardType"] = reward_type
-        if status is not UNSET:
-            field_dict["status"] = status
-        if summary is not UNSET:
-            field_dict["summary"] = summary
-        if title is not UNSET:
-            field_dict["title"] = title
+        field_dict.update(
+            {
+                "campus": campus,
+                "category": category,
+                "createdAt": created_at,
+                "deadline": deadline,
+                "deliveryDeadline": delivery_deadline,
+                "deliveryLocation": delivery_location,
+                "id": id,
+                "location": location,
+                "matchingMode": matching_mode,
+                "rewardAmount": reward_amount,
+                "rewardDescription": reward_description,
+                "rewardType": reward_type,
+                "status": status,
+                "summary": summary,
+                "title": title,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _campus = d.pop("campus", UNSET)
-        campus: PublicTaskSummaryCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = PublicTaskSummaryCampus(_campus)
+        campus = PublicTaskSummaryCampus(d.pop("campus"))
 
-        _category = d.pop("category", UNSET)
-        category: PublicTaskSummaryCategory | Unset
-        if isinstance(_category, Unset):
-            category = UNSET
-        else:
-            category = PublicTaskSummaryCategory(_category)
+        category = PublicTaskSummaryCategory(d.pop("category"))
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        _deadline = d.pop("deadline", UNSET)
-        deadline: datetime.datetime | Unset
-        if isinstance(_deadline, Unset):
-            deadline = UNSET
-        else:
-            deadline = datetime.datetime.fromisoformat(_deadline)
+        deadline = datetime.datetime.fromisoformat(d.pop("deadline"))
 
-        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
-        delivery_deadline: datetime.datetime | Unset
-        if isinstance(_delivery_deadline, Unset):
-            delivery_deadline = UNSET
-        else:
-            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
+        delivery_deadline = datetime.datetime.fromisoformat(d.pop("deliveryDeadline"))
 
-        delivery_location = d.pop("deliveryLocation", UNSET)
+        def _parse_delivery_location(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        id = d.pop("id", UNSET)
+        delivery_location = _parse_delivery_location(d.pop("deliveryLocation"))
 
-        location = d.pop("location", UNSET)
+        id = d.pop("id")
 
-        _matching_mode = d.pop("matchingMode", UNSET)
-        matching_mode: PublicTaskSummaryMatchingMode | Unset
-        if isinstance(_matching_mode, Unset):
-            matching_mode = UNSET
-        else:
-            matching_mode = PublicTaskSummaryMatchingMode(_matching_mode)
+        location = d.pop("location")
 
-        reward_amount = d.pop("rewardAmount", UNSET)
+        matching_mode = PublicTaskSummaryMatchingMode(d.pop("matchingMode"))
 
-        reward_description = d.pop("rewardDescription", UNSET)
+        def _parse_reward_amount(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        _reward_type = d.pop("rewardType", UNSET)
-        reward_type: PublicTaskSummaryRewardType | Unset
-        if isinstance(_reward_type, Unset):
-            reward_type = UNSET
-        else:
-            reward_type = PublicTaskSummaryRewardType(_reward_type)
+        reward_amount = _parse_reward_amount(d.pop("rewardAmount"))
 
-        _status = d.pop("status", UNSET)
-        status: PublicTaskSummaryStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = PublicTaskSummaryStatus(_status)
+        def _parse_reward_description(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        summary = d.pop("summary", UNSET)
+        reward_description = _parse_reward_description(d.pop("rewardDescription"))
 
-        title = d.pop("title", UNSET)
+        reward_type = PublicTaskSummaryRewardType(d.pop("rewardType"))
+
+        status = PublicTaskSummaryStatus(d.pop("status"))
+
+        summary = d.pop("summary")
+
+        title = d.pop("title")
 
         public_task_summary = cls(
             campus=campus,

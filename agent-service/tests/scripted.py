@@ -10,6 +10,7 @@ import httpx
 import httpx2
 from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState  # pyright: ignore[reportMissingTypeStubs]
+from core_data import draft_view, envelope, task_item
 from fastapi import FastAPI
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -145,7 +146,7 @@ def answer(events: Events, payload: object, index: int = 0) -> list[WireObject]:
 
 
 def success(data: object, *, status: int = 200) -> httpx2.Response:
-    return httpx2.Response(status, json={"code": "SUCCESS", "message": "OK", "data": data})
+    return httpx2.Response(status, json=envelope(data))
 
 
 def task_fields() -> WireObject:
@@ -176,22 +177,16 @@ class BusinessStub:
         self.expire_publishes = 0
         self.balance = 50
         self.routes: dict[
-            tuple[str, str], WireObject | list[WireObject] | int | Exception | httpx2.Response
+            tuple[str, str],
+            WireObject | list[WireObject] | int | None | Exception | httpx2.Response,
         ] = {}
-        self.task: WireObject = {
-            **task_fields(),
-            "id": 69,
-            "termsVersion": 3,
-            "requesterId": 101,
-            "status": "OPEN",
-        }
+        self.task: WireObject = task_item(myRole="REQUESTER")
 
     def save(self, draft_id: int, fields: WireObject) -> WireObject:
         fields = {
+            **draft_view(draft_id),
             **fields,
-            "id": draft_id,
             "draftVersion": self.drafts.get(draft_id, {}).get("draftVersion", 0) + 1,
-            "requesterId": 101,
             "updatedAt": datetime.now(UTC).isoformat(),
         }
         self.drafts[draft_id] = fields
@@ -248,7 +243,9 @@ class BusinessStub:
         if path == "/points":
             return success(
                 {
+                    "userId": 101,
                     "balance": self.balance,
+                    "recentCheckInDates": ["2026-12-12"],
                     "frozenBalance": 0,
                     "checkedInToday": True,
                 }
@@ -262,8 +259,8 @@ class BusinessStub:
                     409, json={"code": "TASK_STATE_CONFLICT", "message": "约定已修改"}
                 )
             self.task = {
+                **self.task,
                 **kwargs,
-                "id": 69,
                 "termsVersion": kwargs["termsVersion"] + 1,
                 "status": "OPEN",
             }
@@ -290,11 +287,12 @@ def http_client(app: ASGIApp) -> httpx.AsyncClient:
 
 async def fill_history(services: AppServices, thread: str) -> list[BaseMessage]:
     config = graph_config(thread)
+    # Keep history and the tool schemas between the 85% trigger and 95% prompt reuse limit.
     early: list[BaseMessage] = [
         message
         for i in range(35)
         for message in (
-            HumanMessage(content=f"history-{i} " + "a" * 3700),
+            HumanMessage(content=f"history-{i} " + "a" * 3400),
             AIMessage(content=f"reply-{i}"),
         )
     ]

@@ -7,7 +7,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.content_title_view_type import ContentTitleViewType
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="ContentTitleView")
 
@@ -16,14 +15,14 @@ T = TypeVar("T", bound="ContentTitleView")
 class ContentTitleView:
     """
     Attributes:
-        id (int | Unset):
-        title (str | Unset):
-        type_ (ContentTitleViewType | Unset):
+        id (int):
+        title (str):
+        type_ (ContentTitleViewType):
     """
 
-    id: int | Unset = UNSET
-    title: str | Unset = UNSET
-    type_: ContentTitleViewType | Unset = UNSET
+    id: int
+    title: str
+    type_: ContentTitleViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -31,35 +30,28 @@ class ContentTitleView:
 
         title = self.title
 
-        type_: str | Unset = UNSET
-        if not isinstance(self.type_, Unset):
-            type_ = self.type_.value
+        type_ = self.type_.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if id is not UNSET:
-            field_dict["id"] = id
-        if title is not UNSET:
-            field_dict["title"] = title
-        if type_ is not UNSET:
-            field_dict["type"] = type_
+        field_dict.update(
+            {
+                "id": id,
+                "title": title,
+                "type": type_,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        title = d.pop("title", UNSET)
+        title = d.pop("title")
 
-        _type_ = d.pop("type", UNSET)
-        type_: ContentTitleViewType | Unset
-        if isinstance(_type_, Unset):
-            type_ = UNSET
-        else:
-            type_ = ContentTitleViewType(_type_)
+        type_ = ContentTitleViewType(d.pop("type"))
 
         content_title_view = cls(
             id=id,

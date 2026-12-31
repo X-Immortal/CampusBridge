@@ -9,7 +9,6 @@ from attrs import field as _attrs_field
 
 from ..models.report_view_status import ReportViewStatus
 from ..models.report_view_target_type import ReportViewTargetType
-from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.report_scope import ReportScope
@@ -23,112 +22,105 @@ T = TypeVar("T", bound="ReportView")
 class ReportView:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        description (str | Unset):
-        evidence_file_ids (list[int] | Unset):
-        evidence_snapshot (ReportViewEvidenceSnapshot | Unset):
-        handled_at (datetime.datetime | Unset):
-        id (int | Unset):
-        moderation_decision_id (int | Unset):
-        reason (str | Unset):
-        reporter_id (int | Unset):
-        scope (ReportScope | Unset): 同一目标下待处理举报的数量和最大编号
-        status (ReportViewStatus | Unset): 举报的处理状态
-        target_id (int | Unset):
-        target_owner_id (int | Unset):
-        target_type (ReportViewTargetType | Unset):
+        created_at (datetime.datetime):
+        description (None | str):
+        evidence_file_ids (list[int] | None):
+        evidence_snapshot (ReportViewEvidenceSnapshot):
+        handled_at (datetime.datetime | None):
+        id (int):
+        moderation_decision_id (int | None):
+        reason (str):
+        reporter_id (int):
+        scope (None | ReportScope):
+        status (ReportViewStatus): 举报的处理状态
+        target_id (int):
+        target_owner_id (int | None):
+        target_type (ReportViewTargetType):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    description: str | Unset = UNSET
-    evidence_file_ids: list[int] | Unset = UNSET
-    evidence_snapshot: ReportViewEvidenceSnapshot | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
-    moderation_decision_id: int | Unset = UNSET
-    reason: str | Unset = UNSET
-    reporter_id: int | Unset = UNSET
-    scope: ReportScope | Unset = UNSET
-    status: ReportViewStatus | Unset = UNSET
-    target_id: int | Unset = UNSET
-    target_owner_id: int | Unset = UNSET
-    target_type: ReportViewTargetType | Unset = UNSET
+    created_at: datetime.datetime
+    description: None | str
+    evidence_file_ids: list[int] | None
+    evidence_snapshot: ReportViewEvidenceSnapshot
+    handled_at: datetime.datetime | None
+    id: int
+    moderation_decision_id: int | None
+    reason: str
+    reporter_id: int
+    scope: None | ReportScope
+    status: ReportViewStatus
+    target_id: int
+    target_owner_id: int | None
+    target_type: ReportViewTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        from ..models.report_scope import ReportScope
 
+        created_at = self.created_at.isoformat()
+
+        description: None | str
         description = self.description
 
-        evidence_file_ids: list[int] | Unset = UNSET
-        if not isinstance(self.evidence_file_ids, Unset):
+        evidence_file_ids: list[int] | None
+        if isinstance(self.evidence_file_ids, list):
             evidence_file_ids = self.evidence_file_ids
 
-        evidence_snapshot: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.evidence_snapshot, Unset):
-            evidence_snapshot = self.evidence_snapshot.to_dict()
+        else:
+            evidence_file_ids = self.evidence_file_ids
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
+        evidence_snapshot = self.evidence_snapshot.to_dict()
+
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
             handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
 
         id = self.id
 
+        moderation_decision_id: int | None
         moderation_decision_id = self.moderation_decision_id
 
         reason = self.reason
 
         reporter_id = self.reporter_id
 
-        scope: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.scope, Unset):
+        scope: dict[str, Any] | None
+        if isinstance(self.scope, ReportScope):
             scope = self.scope.to_dict()
+        else:
+            scope = self.scope
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         target_id = self.target_id
 
+        target_owner_id: int | None
         target_owner_id = self.target_owner_id
 
-        target_type: str | Unset = UNSET
-        if not isinstance(self.target_type, Unset):
-            target_type = self.target_type.value
+        target_type = self.target_type.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if description is not UNSET:
-            field_dict["description"] = description
-        if evidence_file_ids is not UNSET:
-            field_dict["evidenceFileIds"] = evidence_file_ids
-        if evidence_snapshot is not UNSET:
-            field_dict["evidenceSnapshot"] = evidence_snapshot
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if id is not UNSET:
-            field_dict["id"] = id
-        if moderation_decision_id is not UNSET:
-            field_dict["moderationDecisionId"] = moderation_decision_id
-        if reason is not UNSET:
-            field_dict["reason"] = reason
-        if reporter_id is not UNSET:
-            field_dict["reporterId"] = reporter_id
-        if scope is not UNSET:
-            field_dict["scope"] = scope
-        if status is not UNSET:
-            field_dict["status"] = status
-        if target_id is not UNSET:
-            field_dict["targetId"] = target_id
-        if target_owner_id is not UNSET:
-            field_dict["targetOwnerId"] = target_owner_id
-        if target_type is not UNSET:
-            field_dict["targetType"] = target_type
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "description": description,
+                "evidenceFileIds": evidence_file_ids,
+                "evidenceSnapshot": evidence_snapshot,
+                "handledAt": handled_at,
+                "id": id,
+                "moderationDecisionId": moderation_decision_id,
+                "reason": reason,
+                "reporterId": reporter_id,
+                "scope": scope,
+                "status": status,
+                "targetId": target_id,
+                "targetOwnerId": target_owner_id,
+                "targetType": target_type,
+            }
+        )
 
         return field_dict
 
@@ -138,63 +130,91 @@ class ReportView:
         from ..models.report_view_evidence_snapshot import ReportViewEvidenceSnapshot
 
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        description = d.pop("description", UNSET)
+        def _parse_description(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        evidence_file_ids = cast(list[int], d.pop("evidenceFileIds", UNSET))
+        description = _parse_description(d.pop("description"))
 
-        _evidence_snapshot = d.pop("evidenceSnapshot", UNSET)
-        evidence_snapshot: ReportViewEvidenceSnapshot | Unset
-        if isinstance(_evidence_snapshot, Unset):
-            evidence_snapshot = UNSET
-        else:
-            evidence_snapshot = ReportViewEvidenceSnapshot.from_dict(_evidence_snapshot)
+        def _parse_evidence_file_ids(data: object) -> list[int] | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                evidence_file_ids_type_0 = cast(list[int], data)
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+                return evidence_file_ids_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[int] | None, data)
 
-        id = d.pop("id", UNSET)
+        evidence_file_ids = _parse_evidence_file_ids(d.pop("evidenceFileIds"))
 
-        moderation_decision_id = d.pop("moderationDecisionId", UNSET)
+        evidence_snapshot = ReportViewEvidenceSnapshot.from_dict(
+            d.pop("evidenceSnapshot")
+        )
 
-        reason = d.pop("reason", UNSET)
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        reporter_id = d.pop("reporterId", UNSET)
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        _scope = d.pop("scope", UNSET)
-        scope: ReportScope | Unset
-        if isinstance(_scope, Unset):
-            scope = UNSET
-        else:
-            scope = ReportScope.from_dict(_scope)
+        handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        _status = d.pop("status", UNSET)
-        status: ReportViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = ReportViewStatus(_status)
+        id = d.pop("id")
 
-        target_id = d.pop("targetId", UNSET)
+        def _parse_moderation_decision_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        target_owner_id = d.pop("targetOwnerId", UNSET)
+        moderation_decision_id = _parse_moderation_decision_id(
+            d.pop("moderationDecisionId")
+        )
 
-        _target_type = d.pop("targetType", UNSET)
-        target_type: ReportViewTargetType | Unset
-        if isinstance(_target_type, Unset):
-            target_type = UNSET
-        else:
-            target_type = ReportViewTargetType(_target_type)
+        reason = d.pop("reason")
+
+        reporter_id = d.pop("reporterId")
+
+        def _parse_scope(data: object) -> None | ReportScope:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                scope_type_0 = ReportScope.from_dict(data)
+
+                return scope_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | ReportScope, data)
+
+        scope = _parse_scope(d.pop("scope"))
+
+        status = ReportViewStatus(d.pop("status"))
+
+        target_id = d.pop("targetId")
+
+        def _parse_target_owner_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        target_owner_id = _parse_target_owner_id(d.pop("targetOwnerId"))
+
+        target_type = ReportViewTargetType(d.pop("targetType"))
 
         report_view = cls(
             created_at=created_at,

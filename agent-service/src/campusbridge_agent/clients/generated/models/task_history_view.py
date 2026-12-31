@@ -8,9 +8,8 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.task_history_view_event_type import TaskHistoryViewEventType
-from ..models.task_history_view_from_status import TaskHistoryViewFromStatus
 from ..models.task_history_view_to_status import TaskHistoryViewToStatus
-from ..types import UNSET, Unset
+from ..models.task_status import TaskStatus
 
 T = TypeVar("T", bound="TaskHistoryView")
 
@@ -20,152 +19,172 @@ class TaskHistoryView:
     """任务的状态流转记录
 
     Attributes:
+        created_at (datetime.datetime):
         event_type (TaskHistoryViewEventType):
+        from_status (None | TaskStatus): 首次发布时为空
+        id (int):
+        negotiation_id (int | None):
+        new_deadline (datetime.datetime | None):
+        note (None | str):
+        operator_id (int | None):
+        original_deadline (datetime.datetime | None):
+        task_id (int):
         to_status (TaskHistoryViewToStatus): 任务状态
-        created_at (datetime.datetime | Unset):
-        from_status (TaskHistoryViewFromStatus | Unset): 首次发布时为空
-        id (int | Unset):
-        negotiation_id (int | Unset):
-        new_deadline (datetime.datetime | Unset):
-        note (None | str | Unset):
-        operator_id (int | Unset):
-        original_deadline (datetime.datetime | Unset):
-        task_id (int | Unset):
     """
 
+    created_at: datetime.datetime
     event_type: TaskHistoryViewEventType
+    from_status: None | TaskStatus
+    id: int
+    negotiation_id: int | None
+    new_deadline: datetime.datetime | None
+    note: None | str
+    operator_id: int | None
+    original_deadline: datetime.datetime | None
+    task_id: int
     to_status: TaskHistoryViewToStatus
-    created_at: datetime.datetime | Unset = UNSET
-    from_status: TaskHistoryViewFromStatus | Unset = UNSET
-    id: int | Unset = UNSET
-    negotiation_id: int | Unset = UNSET
-    new_deadline: datetime.datetime | Unset = UNSET
-    note: None | str | Unset = UNSET
-    operator_id: int | Unset = UNSET
-    original_deadline: datetime.datetime | Unset = UNSET
-    task_id: int | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        created_at = self.created_at.isoformat()
+
         event_type = self.event_type.value
 
-        to_status = self.to_status.value
-
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
-
-        from_status: str | Unset = UNSET
-        if not isinstance(self.from_status, Unset):
+        from_status: None | str
+        if isinstance(self.from_status, TaskStatus):
             from_status = self.from_status.value
+        else:
+            from_status = self.from_status
 
         id = self.id
 
+        negotiation_id: int | None
         negotiation_id = self.negotiation_id
 
-        new_deadline: str | Unset = UNSET
-        if not isinstance(self.new_deadline, Unset):
+        new_deadline: None | str
+        if isinstance(self.new_deadline, datetime.datetime):
             new_deadline = self.new_deadline.isoformat()
-
-        note: None | str | Unset
-        if isinstance(self.note, Unset):
-            note = UNSET
         else:
-            note = self.note
+            new_deadline = self.new_deadline
 
+        note: None | str
+        note = self.note
+
+        operator_id: int | None
         operator_id = self.operator_id
 
-        original_deadline: str | Unset = UNSET
-        if not isinstance(self.original_deadline, Unset):
+        original_deadline: None | str
+        if isinstance(self.original_deadline, datetime.datetime):
             original_deadline = self.original_deadline.isoformat()
+        else:
+            original_deadline = self.original_deadline
 
         task_id = self.task_id
+
+        to_status = self.to_status.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
+                "createdAt": created_at,
                 "eventType": event_type,
+                "fromStatus": from_status,
+                "id": id,
+                "negotiationId": negotiation_id,
+                "newDeadline": new_deadline,
+                "note": note,
+                "operatorId": operator_id,
+                "originalDeadline": original_deadline,
+                "taskId": task_id,
                 "toStatus": to_status,
             }
         )
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if from_status is not UNSET:
-            field_dict["fromStatus"] = from_status
-        if id is not UNSET:
-            field_dict["id"] = id
-        if negotiation_id is not UNSET:
-            field_dict["negotiationId"] = negotiation_id
-        if new_deadline is not UNSET:
-            field_dict["newDeadline"] = new_deadline
-        if note is not UNSET:
-            field_dict["note"] = note
-        if operator_id is not UNSET:
-            field_dict["operatorId"] = operator_id
-        if original_deadline is not UNSET:
-            field_dict["originalDeadline"] = original_deadline
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
+
         event_type = TaskHistoryViewEventType(d.pop("eventType"))
+
+        def _parse_from_status(data: object) -> None | TaskStatus:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                from_status_type_0 = TaskStatus(data)
+
+                return from_status_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | TaskStatus, data)
+
+        from_status = _parse_from_status(d.pop("fromStatus"))
+
+        id = d.pop("id")
+
+        def _parse_negotiation_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        negotiation_id = _parse_negotiation_id(d.pop("negotiationId"))
+
+        def _parse_new_deadline(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                new_deadline_type_0 = datetime.datetime.fromisoformat(data)
+
+                return new_deadline_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
+
+        new_deadline = _parse_new_deadline(d.pop("newDeadline"))
+
+        def _parse_note(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        note = _parse_note(d.pop("note"))
+
+        def _parse_operator_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        operator_id = _parse_operator_id(d.pop("operatorId"))
+
+        def _parse_original_deadline(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                original_deadline_type_0 = datetime.datetime.fromisoformat(data)
+
+                return original_deadline_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
+
+        original_deadline = _parse_original_deadline(d.pop("originalDeadline"))
+
+        task_id = d.pop("taskId")
 
         to_status = TaskHistoryViewToStatus(d.pop("toStatus"))
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
-
-        _from_status = d.pop("fromStatus", UNSET)
-        from_status: TaskHistoryViewFromStatus | Unset
-        if isinstance(_from_status, Unset):
-            from_status = UNSET
-        else:
-            from_status = TaskHistoryViewFromStatus(_from_status)
-
-        id = d.pop("id", UNSET)
-
-        negotiation_id = d.pop("negotiationId", UNSET)
-
-        _new_deadline = d.pop("newDeadline", UNSET)
-        new_deadline: datetime.datetime | Unset
-        if isinstance(_new_deadline, Unset):
-            new_deadline = UNSET
-        else:
-            new_deadline = datetime.datetime.fromisoformat(_new_deadline)
-
-        def _parse_note(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
-
-        note = _parse_note(d.pop("note", UNSET))
-
-        operator_id = d.pop("operatorId", UNSET)
-
-        _original_deadline = d.pop("originalDeadline", UNSET)
-        original_deadline: datetime.datetime | Unset
-        if isinstance(_original_deadline, Unset):
-            original_deadline = UNSET
-        else:
-            original_deadline = datetime.datetime.fromisoformat(_original_deadline)
-
-        task_id = d.pop("taskId", UNSET)
-
         task_history_view = cls(
-            event_type=event_type,
-            to_status=to_status,
             created_at=created_at,
+            event_type=event_type,
             from_status=from_status,
             id=id,
             negotiation_id=negotiation_id,
@@ -174,6 +193,7 @@ class TaskHistoryView:
             operator_id=operator_id,
             original_deadline=original_deadline,
             task_id=task_id,
+            to_status=to_status,
         )
 
         task_history_view.additional_properties = d

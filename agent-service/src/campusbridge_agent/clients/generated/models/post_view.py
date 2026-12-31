@@ -8,7 +8,6 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.post_view_status import PostViewStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="PostView")
 
@@ -18,62 +17,61 @@ class PostView:
     """帖子视图
 
     Attributes:
+        author_avatar_url (None | str):
+        author_id (int):
+        author_name (None | str):
+        content (str):
+        cover_url (None | str): 首图地址，按图片顺序取第一张；无配图时为空
+        created_at (datetime.datetime):
+        id (int):
+        image_count (int): 配图数量
+        like_count (int):
+        mark_count (int):
+        pinned_reply_id (int | None):
+        reply_count (int):
+        status (PostViewStatus): 帖子可见性与状态
         tags (list[str]):
-        author_avatar_url (str | Unset):
-        author_id (int | Unset):
-        author_name (str | Unset):
-        content (str | Unset):
-        cover_url (str | Unset): 首图地址，按图片顺序取第一张；无配图时为空
-        created_at (datetime.datetime | Unset):
-        id (int | Unset):
-        image_count (int | Unset): 配图数量
-        like_count (int | Unset):
-        mark_count (int | Unset):
-        pinned_reply_id (int | Unset):
-        reply_count (int | Unset):
-        status (PostViewStatus | Unset): 帖子可见性与状态
-        title (str | Unset):
-        updated_at (datetime.datetime | Unset):
-        viewer_liked (bool | Unset):
-        viewer_marked (bool | Unset):
+        title (str):
+        updated_at (datetime.datetime):
+        viewer_liked (bool | None):
+        viewer_marked (bool | None):
     """
 
+    author_avatar_url: None | str
+    author_id: int
+    author_name: None | str
+    content: str
+    cover_url: None | str
+    created_at: datetime.datetime
+    id: int
+    image_count: int
+    like_count: int
+    mark_count: int
+    pinned_reply_id: int | None
+    reply_count: int
+    status: PostViewStatus
     tags: list[str]
-    author_avatar_url: str | Unset = UNSET
-    author_id: int | Unset = UNSET
-    author_name: str | Unset = UNSET
-    content: str | Unset = UNSET
-    cover_url: str | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
-    image_count: int | Unset = UNSET
-    like_count: int | Unset = UNSET
-    mark_count: int | Unset = UNSET
-    pinned_reply_id: int | Unset = UNSET
-    reply_count: int | Unset = UNSET
-    status: PostViewStatus | Unset = UNSET
-    title: str | Unset = UNSET
-    updated_at: datetime.datetime | Unset = UNSET
-    viewer_liked: bool | Unset = UNSET
-    viewer_marked: bool | Unset = UNSET
+    title: str
+    updated_at: datetime.datetime
+    viewer_liked: bool | None
+    viewer_marked: bool | None
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        tags = self.tags
-
+        author_avatar_url: None | str
         author_avatar_url = self.author_avatar_url
 
         author_id = self.author_id
 
+        author_name: None | str
         author_name = self.author_name
 
         content = self.content
 
+        cover_url: None | str
         cover_url = self.cover_url
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         id = self.id
 
@@ -83,124 +81,123 @@ class PostView:
 
         mark_count = self.mark_count
 
+        pinned_reply_id: int | None
         pinned_reply_id = self.pinned_reply_id
 
         reply_count = self.reply_count
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
+
+        tags = self.tags
 
         title = self.title
 
-        updated_at: str | Unset = UNSET
-        if not isinstance(self.updated_at, Unset):
-            updated_at = self.updated_at.isoformat()
+        updated_at = self.updated_at.isoformat()
 
+        viewer_liked: bool | None
         viewer_liked = self.viewer_liked
 
+        viewer_marked: bool | None
         viewer_marked = self.viewer_marked
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
+                "authorAvatarUrl": author_avatar_url,
+                "authorId": author_id,
+                "authorName": author_name,
+                "content": content,
+                "coverUrl": cover_url,
+                "createdAt": created_at,
+                "id": id,
+                "imageCount": image_count,
+                "likeCount": like_count,
+                "markCount": mark_count,
+                "pinnedReplyId": pinned_reply_id,
+                "replyCount": reply_count,
+                "status": status,
                 "tags": tags,
+                "title": title,
+                "updatedAt": updated_at,
+                "viewerLiked": viewer_liked,
+                "viewerMarked": viewer_marked,
             }
         )
-        if author_avatar_url is not UNSET:
-            field_dict["authorAvatarUrl"] = author_avatar_url
-        if author_id is not UNSET:
-            field_dict["authorId"] = author_id
-        if author_name is not UNSET:
-            field_dict["authorName"] = author_name
-        if content is not UNSET:
-            field_dict["content"] = content
-        if cover_url is not UNSET:
-            field_dict["coverUrl"] = cover_url
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if id is not UNSET:
-            field_dict["id"] = id
-        if image_count is not UNSET:
-            field_dict["imageCount"] = image_count
-        if like_count is not UNSET:
-            field_dict["likeCount"] = like_count
-        if mark_count is not UNSET:
-            field_dict["markCount"] = mark_count
-        if pinned_reply_id is not UNSET:
-            field_dict["pinnedReplyId"] = pinned_reply_id
-        if reply_count is not UNSET:
-            field_dict["replyCount"] = reply_count
-        if status is not UNSET:
-            field_dict["status"] = status
-        if title is not UNSET:
-            field_dict["title"] = title
-        if updated_at is not UNSET:
-            field_dict["updatedAt"] = updated_at
-        if viewer_liked is not UNSET:
-            field_dict["viewerLiked"] = viewer_liked
-        if viewer_marked is not UNSET:
-            field_dict["viewerMarked"] = viewer_marked
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
+
+        def _parse_author_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        author_avatar_url = _parse_author_avatar_url(d.pop("authorAvatarUrl"))
+
+        author_id = d.pop("authorId")
+
+        def _parse_author_name(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        author_name = _parse_author_name(d.pop("authorName"))
+
+        content = d.pop("content")
+
+        def _parse_cover_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        cover_url = _parse_cover_url(d.pop("coverUrl"))
+
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
+
+        id = d.pop("id")
+
+        image_count = d.pop("imageCount")
+
+        like_count = d.pop("likeCount")
+
+        mark_count = d.pop("markCount")
+
+        def _parse_pinned_reply_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        pinned_reply_id = _parse_pinned_reply_id(d.pop("pinnedReplyId"))
+
+        reply_count = d.pop("replyCount")
+
+        status = PostViewStatus(d.pop("status"))
+
         tags = cast(list[str], d.pop("tags"))
 
-        author_avatar_url = d.pop("authorAvatarUrl", UNSET)
+        title = d.pop("title")
 
-        author_id = d.pop("authorId", UNSET)
+        updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
 
-        author_name = d.pop("authorName", UNSET)
+        def _parse_viewer_liked(data: object) -> bool | None:
+            if data is None:
+                return data
+            return cast(bool | None, data)
 
-        content = d.pop("content", UNSET)
+        viewer_liked = _parse_viewer_liked(d.pop("viewerLiked"))
 
-        cover_url = d.pop("coverUrl", UNSET)
+        def _parse_viewer_marked(data: object) -> bool | None:
+            if data is None:
+                return data
+            return cast(bool | None, data)
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
-
-        id = d.pop("id", UNSET)
-
-        image_count = d.pop("imageCount", UNSET)
-
-        like_count = d.pop("likeCount", UNSET)
-
-        mark_count = d.pop("markCount", UNSET)
-
-        pinned_reply_id = d.pop("pinnedReplyId", UNSET)
-
-        reply_count = d.pop("replyCount", UNSET)
-
-        _status = d.pop("status", UNSET)
-        status: PostViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = PostViewStatus(_status)
-
-        title = d.pop("title", UNSET)
-
-        _updated_at = d.pop("updatedAt", UNSET)
-        updated_at: datetime.datetime | Unset
-        if isinstance(_updated_at, Unset):
-            updated_at = UNSET
-        else:
-            updated_at = datetime.datetime.fromisoformat(_updated_at)
-
-        viewer_liked = d.pop("viewerLiked", UNSET)
-
-        viewer_marked = d.pop("viewerMarked", UNSET)
+        viewer_marked = _parse_viewer_marked(d.pop("viewerMarked"))
 
         post_view = cls(
-            tags=tags,
             author_avatar_url=author_avatar_url,
             author_id=author_id,
             author_name=author_name,
@@ -214,6 +211,7 @@ class PostView:
             pinned_reply_id=pinned_reply_id,
             reply_count=reply_count,
             status=status,
+            tags=tags,
             title=title,
             updated_at=updated_at,
             viewer_liked=viewer_liked,

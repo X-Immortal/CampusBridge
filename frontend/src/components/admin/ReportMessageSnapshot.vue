@@ -8,8 +8,8 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = defineProps<{
   reportId: number
-  snapshot: NonNullable<Schema<'ReportView'>['evidenceSnapshot']>
-  files?: number[]
+  snapshot: Schema<'ReportView'>['evidenceSnapshot']
+  files?: number[] | null
 }>()
 
 function record(value: unknown): value is Record<string, unknown> {

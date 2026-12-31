@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
-import type { Schema } from '@/api/types'
+import { reply } from '../fixtures'
 import { browserTest, button, formData, image, post, result } from './fixture'
 
 async function menu(page: Page, trigger: string, action: string) {
@@ -122,7 +122,7 @@ browserTest('评论与楼内回复分别提交，回复携带父评论编号并�
 })
 
 browserTest('作者置顶与取消置顶不重复显示评论，删除本人的评论后移出列表', async page => {
-  const root: Schema<'ReplyView'> = { id: 7, authorId: 2, content: '图书馆三楼' }
+  const root = reply(7)
   let pinned = false
   let removed = false
   const writes: string[] = []

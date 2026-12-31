@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.my_report_status import MyReportStatus
 from ..models.my_report_target_type import MyReportTargetType
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="MyReport")
 
@@ -18,127 +17,129 @@ T = TypeVar("T", bound="MyReport")
 class MyReport:
     """
     Attributes:
-        created_at (datetime.datetime | Unset):
-        description (str | Unset):
-        handled_at (datetime.datetime | Unset):
-        id (int | Unset):
-        moderation_decision_id (int | Unset):
-        reason (str | Unset):
-        status (MyReportStatus | Unset): 举报的处理状态
-        target_id (int | Unset):
-        target_summary (str | Unset):
-        target_type (MyReportTargetType | Unset):
+        created_at (datetime.datetime):
+        description (None | str):
+        handled_at (datetime.datetime | None):
+        id (int):
+        moderation_decision_id (int | None):
+        reason (str):
+        status (MyReportStatus): 举报的处理状态
+        target_id (int):
+        target_summary (None | str):
+        target_type (MyReportTargetType):
     """
 
-    created_at: datetime.datetime | Unset = UNSET
-    description: str | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
-    moderation_decision_id: int | Unset = UNSET
-    reason: str | Unset = UNSET
-    status: MyReportStatus | Unset = UNSET
-    target_id: int | Unset = UNSET
-    target_summary: str | Unset = UNSET
-    target_type: MyReportTargetType | Unset = UNSET
+    created_at: datetime.datetime
+    description: None | str
+    handled_at: datetime.datetime | None
+    id: int
+    moderation_decision_id: int | None
+    reason: str
+    status: MyReportStatus
+    target_id: int
+    target_summary: None | str
+    target_type: MyReportTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
+        description: None | str
         description = self.description
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
             handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
 
         id = self.id
 
+        moderation_decision_id: int | None
         moderation_decision_id = self.moderation_decision_id
 
         reason = self.reason
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         target_id = self.target_id
 
+        target_summary: None | str
         target_summary = self.target_summary
 
-        target_type: str | Unset = UNSET
-        if not isinstance(self.target_type, Unset):
-            target_type = self.target_type.value
+        target_type = self.target_type.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if description is not UNSET:
-            field_dict["description"] = description
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if id is not UNSET:
-            field_dict["id"] = id
-        if moderation_decision_id is not UNSET:
-            field_dict["moderationDecisionId"] = moderation_decision_id
-        if reason is not UNSET:
-            field_dict["reason"] = reason
-        if status is not UNSET:
-            field_dict["status"] = status
-        if target_id is not UNSET:
-            field_dict["targetId"] = target_id
-        if target_summary is not UNSET:
-            field_dict["targetSummary"] = target_summary
-        if target_type is not UNSET:
-            field_dict["targetType"] = target_type
+        field_dict.update(
+            {
+                "createdAt": created_at,
+                "description": description,
+                "handledAt": handled_at,
+                "id": id,
+                "moderationDecisionId": moderation_decision_id,
+                "reason": reason,
+                "status": status,
+                "targetId": target_id,
+                "targetSummary": target_summary,
+                "targetType": target_type,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        description = d.pop("description", UNSET)
+        def _parse_description(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+        description = _parse_description(d.pop("description"))
 
-        id = d.pop("id", UNSET)
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        moderation_decision_id = d.pop("moderationDecisionId", UNSET)
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        reason = d.pop("reason", UNSET)
+        handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        _status = d.pop("status", UNSET)
-        status: MyReportStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = MyReportStatus(_status)
+        id = d.pop("id")
 
-        target_id = d.pop("targetId", UNSET)
+        def _parse_moderation_decision_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        target_summary = d.pop("targetSummary", UNSET)
+        moderation_decision_id = _parse_moderation_decision_id(
+            d.pop("moderationDecisionId")
+        )
 
-        _target_type = d.pop("targetType", UNSET)
-        target_type: MyReportTargetType | Unset
-        if isinstance(_target_type, Unset):
-            target_type = UNSET
-        else:
-            target_type = MyReportTargetType(_target_type)
+        reason = d.pop("reason")
+
+        status = MyReportStatus(d.pop("status"))
+
+        target_id = d.pop("targetId")
+
+        def _parse_target_summary(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        target_summary = _parse_target_summary(d.pop("targetSummary"))
+
+        target_type = MyReportTargetType(d.pop("targetType"))
 
         my_report = cls(
             created_at=created_at,

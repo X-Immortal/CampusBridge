@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="ValidationError")
 
@@ -16,35 +14,43 @@ class ValidationError:
     """单个字段的校验问题
 
     Attributes:
-        field (str | Unset):
-        message (str | Unset):
+        field (None | str):
+        message (str):
     """
 
-    field: str | Unset = UNSET
-    message: str | Unset = UNSET
+    field: None | str
+    message: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        field: None | str
         field = self.field
 
         message = self.message
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if field is not UNSET:
-            field_dict["field"] = field
-        if message is not UNSET:
-            field_dict["message"] = message
+        field_dict.update(
+            {
+                "field": field,
+                "message": message,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        field = d.pop("field", UNSET)
 
-        message = d.pop("message", UNSET)
+        def _parse_field(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        field = _parse_field(d.pop("field"))
+
+        message = d.pop("message")
 
         validation_error = cls(
             field=field,

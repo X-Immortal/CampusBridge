@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="CompletionProofView")
 
@@ -16,44 +14,43 @@ T = TypeVar("T", bound="CompletionProofView")
 class CompletionProofView:
     """
     Attributes:
-        delivery_deadline (datetime.datetime | Unset):
-        description (str | Unset):
-        id (int | Unset):
-        reject_reason (str | Unset):
-        rejected_at (datetime.datetime | Unset):
-        submitted_at (datetime.datetime | Unset):
-        submitter_id (int | Unset):
-        task_id (int | Unset):
+        delivery_deadline (datetime.datetime):
+        description (str):
+        id (int):
+        reject_reason (None | str):
+        rejected_at (datetime.datetime | None):
+        submitted_at (datetime.datetime):
+        submitter_id (int):
+        task_id (int):
     """
 
-    delivery_deadline: datetime.datetime | Unset = UNSET
-    description: str | Unset = UNSET
-    id: int | Unset = UNSET
-    reject_reason: str | Unset = UNSET
-    rejected_at: datetime.datetime | Unset = UNSET
-    submitted_at: datetime.datetime | Unset = UNSET
-    submitter_id: int | Unset = UNSET
-    task_id: int | Unset = UNSET
+    delivery_deadline: datetime.datetime
+    description: str
+    id: int
+    reject_reason: None | str
+    rejected_at: datetime.datetime | None
+    submitted_at: datetime.datetime
+    submitter_id: int
+    task_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        delivery_deadline: str | Unset = UNSET
-        if not isinstance(self.delivery_deadline, Unset):
-            delivery_deadline = self.delivery_deadline.isoformat()
+        delivery_deadline = self.delivery_deadline.isoformat()
 
         description = self.description
 
         id = self.id
 
+        reject_reason: None | str
         reject_reason = self.reject_reason
 
-        rejected_at: str | Unset = UNSET
-        if not isinstance(self.rejected_at, Unset):
+        rejected_at: None | str
+        if isinstance(self.rejected_at, datetime.datetime):
             rejected_at = self.rejected_at.isoformat()
+        else:
+            rejected_at = self.rejected_at
 
-        submitted_at: str | Unset = UNSET
-        if not isinstance(self.submitted_at, Unset):
-            submitted_at = self.submitted_at.isoformat()
+        submitted_at = self.submitted_at.isoformat()
 
         submitter_id = self.submitter_id
 
@@ -61,59 +58,57 @@ class CompletionProofView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if delivery_deadline is not UNSET:
-            field_dict["deliveryDeadline"] = delivery_deadline
-        if description is not UNSET:
-            field_dict["description"] = description
-        if id is not UNSET:
-            field_dict["id"] = id
-        if reject_reason is not UNSET:
-            field_dict["rejectReason"] = reject_reason
-        if rejected_at is not UNSET:
-            field_dict["rejectedAt"] = rejected_at
-        if submitted_at is not UNSET:
-            field_dict["submittedAt"] = submitted_at
-        if submitter_id is not UNSET:
-            field_dict["submitterId"] = submitter_id
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
+        field_dict.update(
+            {
+                "deliveryDeadline": delivery_deadline,
+                "description": description,
+                "id": id,
+                "rejectReason": reject_reason,
+                "rejectedAt": rejected_at,
+                "submittedAt": submitted_at,
+                "submitterId": submitter_id,
+                "taskId": task_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        _delivery_deadline = d.pop("deliveryDeadline", UNSET)
-        delivery_deadline: datetime.datetime | Unset
-        if isinstance(_delivery_deadline, Unset):
-            delivery_deadline = UNSET
-        else:
-            delivery_deadline = datetime.datetime.fromisoformat(_delivery_deadline)
+        delivery_deadline = datetime.datetime.fromisoformat(d.pop("deliveryDeadline"))
 
-        description = d.pop("description", UNSET)
+        description = d.pop("description")
 
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        reject_reason = d.pop("rejectReason", UNSET)
+        def _parse_reject_reason(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        _rejected_at = d.pop("rejectedAt", UNSET)
-        rejected_at: datetime.datetime | Unset
-        if isinstance(_rejected_at, Unset):
-            rejected_at = UNSET
-        else:
-            rejected_at = datetime.datetime.fromisoformat(_rejected_at)
+        reject_reason = _parse_reject_reason(d.pop("rejectReason"))
 
-        _submitted_at = d.pop("submittedAt", UNSET)
-        submitted_at: datetime.datetime | Unset
-        if isinstance(_submitted_at, Unset):
-            submitted_at = UNSET
-        else:
-            submitted_at = datetime.datetime.fromisoformat(_submitted_at)
+        def _parse_rejected_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                rejected_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        submitter_id = d.pop("submitterId", UNSET)
+                return rejected_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        task_id = d.pop("taskId", UNSET)
+        rejected_at = _parse_rejected_at(d.pop("rejectedAt"))
+
+        submitted_at = datetime.datetime.fromisoformat(d.pop("submittedAt"))
+
+        submitter_id = d.pop("submitterId")
+
+        task_id = d.pop("taskId")
 
         completion_proof_view = cls(
             delivery_deadline=delivery_deadline,

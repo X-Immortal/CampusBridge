@@ -5,9 +5,10 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "已完成履约的评价字段")
 public record CreateReviewRequest(
         @NotNull @Min(1) @Max(5) Integer rating,
-        @Size(max = 500) String comment) {
+        @Size(max = 500) @Nullable String comment) {
 }

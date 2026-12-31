@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.applied_task_view import AppliedTaskView
@@ -20,30 +18,33 @@ T = TypeVar("T", bound="MyTaskApplicationView")
 class MyTaskApplicationView:
     """
     Attributes:
-        application (TaskApplicationView | Unset):
-        task (AppliedTaskView | Unset):
+        application (TaskApplicationView):
+        task (AppliedTaskView | None):
     """
 
-    application: TaskApplicationView | Unset = UNSET
-    task: AppliedTaskView | Unset = UNSET
+    application: TaskApplicationView
+    task: AppliedTaskView | None
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        application: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.application, Unset):
-            application = self.application.to_dict()
+        from ..models.applied_task_view import AppliedTaskView
 
-        task: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.task, Unset):
+        application = self.application.to_dict()
+
+        task: dict[str, Any] | None
+        if isinstance(self.task, AppliedTaskView):
             task = self.task.to_dict()
+        else:
+            task = self.task
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if application is not UNSET:
-            field_dict["application"] = application
-        if task is not UNSET:
-            field_dict["task"] = task
+        field_dict.update(
+            {
+                "application": application,
+                "task": task,
+            }
+        )
 
         return field_dict
 
@@ -53,19 +54,22 @@ class MyTaskApplicationView:
         from ..models.task_application_view import TaskApplicationView
 
         d = dict(src_dict)
-        _application = d.pop("application", UNSET)
-        application: TaskApplicationView | Unset
-        if isinstance(_application, Unset):
-            application = UNSET
-        else:
-            application = TaskApplicationView.from_dict(_application)
+        application = TaskApplicationView.from_dict(d.pop("application"))
 
-        _task = d.pop("task", UNSET)
-        task: AppliedTaskView | Unset
-        if isinstance(_task, Unset):
-            task = UNSET
-        else:
-            task = AppliedTaskView.from_dict(_task)
+        def _parse_task(data: object) -> AppliedTaskView | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                task_type_0 = AppliedTaskView.from_dict(data)
+
+                return task_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(AppliedTaskView | None, data)
+
+        task = _parse_task(d.pop("task"))
 
         my_task_application_view = cls(
             application=application,

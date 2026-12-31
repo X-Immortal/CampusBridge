@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UserBlockView")
 
@@ -16,74 +14,77 @@ T = TypeVar("T", bound="UserBlockView")
 class UserBlockView:
     """
     Attributes:
-        blocked_avatar_url (str | Unset):
-        blocked_id (int | Unset):
-        blocked_nickname (str | Unset):
-        blocker_id (int | Unset):
-        created_at (datetime.datetime | Unset):
-        id (int | Unset):
+        blocked_avatar_url (None | str):
+        blocked_id (int):
+        blocked_nickname (None | str):
+        blocker_id (int):
+        created_at (datetime.datetime):
+        id (int):
     """
 
-    blocked_avatar_url: str | Unset = UNSET
-    blocked_id: int | Unset = UNSET
-    blocked_nickname: str | Unset = UNSET
-    blocker_id: int | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
+    blocked_avatar_url: None | str
+    blocked_id: int
+    blocked_nickname: None | str
+    blocker_id: int
+    created_at: datetime.datetime
+    id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        blocked_avatar_url: None | str
         blocked_avatar_url = self.blocked_avatar_url
 
         blocked_id = self.blocked_id
 
+        blocked_nickname: None | str
         blocked_nickname = self.blocked_nickname
 
         blocker_id = self.blocker_id
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         id = self.id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if blocked_avatar_url is not UNSET:
-            field_dict["blockedAvatarUrl"] = blocked_avatar_url
-        if blocked_id is not UNSET:
-            field_dict["blockedId"] = blocked_id
-        if blocked_nickname is not UNSET:
-            field_dict["blockedNickname"] = blocked_nickname
-        if blocker_id is not UNSET:
-            field_dict["blockerId"] = blocker_id
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if id is not UNSET:
-            field_dict["id"] = id
+        field_dict.update(
+            {
+                "blockedAvatarUrl": blocked_avatar_url,
+                "blockedId": blocked_id,
+                "blockedNickname": blocked_nickname,
+                "blockerId": blocker_id,
+                "createdAt": created_at,
+                "id": id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        blocked_avatar_url = d.pop("blockedAvatarUrl", UNSET)
 
-        blocked_id = d.pop("blockedId", UNSET)
+        def _parse_blocked_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        blocked_nickname = d.pop("blockedNickname", UNSET)
+        blocked_avatar_url = _parse_blocked_avatar_url(d.pop("blockedAvatarUrl"))
 
-        blocker_id = d.pop("blockerId", UNSET)
+        blocked_id = d.pop("blockedId")
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        def _parse_blocked_nickname(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        id = d.pop("id", UNSET)
+        blocked_nickname = _parse_blocked_nickname(d.pop("blockedNickname"))
+
+        blocker_id = d.pop("blockerId")
+
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
+
+        id = d.pop("id")
 
         user_block_view = cls(
             blocked_avatar_url=blocked_avatar_url,

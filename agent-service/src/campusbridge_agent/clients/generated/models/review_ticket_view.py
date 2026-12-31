@@ -9,7 +9,6 @@ from attrs import field as _attrs_field
 
 from ..models.review_ticket_view_status import ReviewTicketViewStatus
 from ..models.review_ticket_view_target_type import ReviewTicketViewTargetType
-from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
     from ..models.review_ticket_view_text_snapshot import ReviewTicketViewTextSnapshot
@@ -22,98 +21,88 @@ T = TypeVar("T", bound="ReviewTicketView")
 class ReviewTicketView:
     """
     Attributes:
-        author_id (int | Unset):
-        created_at (datetime.datetime | Unset):
-        decision_note (str | Unset):
-        file_ids (list[int] | Unset):
-        handled_at (datetime.datetime | Unset):
-        handler_id (int | Unset):
-        hit_reason (str | Unset):
-        id (int | Unset):
-        status (ReviewTicketViewStatus | Unset):
-        target_id (int | Unset):
-        target_type (ReviewTicketViewTargetType | Unset):
-        text_snapshot (ReviewTicketViewTextSnapshot | Unset):
+        author_id (int):
+        created_at (datetime.datetime):
+        decision_note (None | str):
+        file_ids (list[int] | None):
+        handled_at (datetime.datetime | None):
+        handler_id (int | None):
+        hit_reason (str):
+        id (int):
+        status (ReviewTicketViewStatus):
+        target_id (int):
+        target_type (ReviewTicketViewTargetType):
+        text_snapshot (ReviewTicketViewTextSnapshot):
     """
 
-    author_id: int | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    decision_note: str | Unset = UNSET
-    file_ids: list[int] | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    handler_id: int | Unset = UNSET
-    hit_reason: str | Unset = UNSET
-    id: int | Unset = UNSET
-    status: ReviewTicketViewStatus | Unset = UNSET
-    target_id: int | Unset = UNSET
-    target_type: ReviewTicketViewTargetType | Unset = UNSET
-    text_snapshot: ReviewTicketViewTextSnapshot | Unset = UNSET
+    author_id: int
+    created_at: datetime.datetime
+    decision_note: None | str
+    file_ids: list[int] | None
+    handled_at: datetime.datetime | None
+    handler_id: int | None
+    hit_reason: str
+    id: int
+    status: ReviewTicketViewStatus
+    target_id: int
+    target_type: ReviewTicketViewTargetType
+    text_snapshot: ReviewTicketViewTextSnapshot
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         author_id = self.author_id
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
+        decision_note: None | str
         decision_note = self.decision_note
 
-        file_ids: list[int] | Unset = UNSET
-        if not isinstance(self.file_ids, Unset):
+        file_ids: list[int] | None
+        if isinstance(self.file_ids, list):
             file_ids = self.file_ids
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
-            handled_at = self.handled_at.isoformat()
+        else:
+            file_ids = self.file_ids
 
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
+            handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
+
+        handler_id: int | None
         handler_id = self.handler_id
 
         hit_reason = self.hit_reason
 
         id = self.id
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         target_id = self.target_id
 
-        target_type: str | Unset = UNSET
-        if not isinstance(self.target_type, Unset):
-            target_type = self.target_type.value
+        target_type = self.target_type.value
 
-        text_snapshot: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.text_snapshot, Unset):
-            text_snapshot = self.text_snapshot.to_dict()
+        text_snapshot = self.text_snapshot.to_dict()
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if author_id is not UNSET:
-            field_dict["authorId"] = author_id
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if decision_note is not UNSET:
-            field_dict["decisionNote"] = decision_note
-        if file_ids is not UNSET:
-            field_dict["fileIds"] = file_ids
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if handler_id is not UNSET:
-            field_dict["handlerId"] = handler_id
-        if hit_reason is not UNSET:
-            field_dict["hitReason"] = hit_reason
-        if id is not UNSET:
-            field_dict["id"] = id
-        if status is not UNSET:
-            field_dict["status"] = status
-        if target_id is not UNSET:
-            field_dict["targetId"] = target_id
-        if target_type is not UNSET:
-            field_dict["targetType"] = target_type
-        if text_snapshot is not UNSET:
-            field_dict["textSnapshot"] = text_snapshot
+        field_dict.update(
+            {
+                "authorId": author_id,
+                "createdAt": created_at,
+                "decisionNote": decision_note,
+                "fileIds": file_ids,
+                "handledAt": handled_at,
+                "handlerId": handler_id,
+                "hitReason": hit_reason,
+                "id": id,
+                "status": status,
+                "targetId": target_id,
+                "targetType": target_type,
+                "textSnapshot": text_snapshot,
+            }
+        )
 
         return field_dict
 
@@ -124,54 +113,65 @@ class ReviewTicketView:
         )
 
         d = dict(src_dict)
-        author_id = d.pop("authorId", UNSET)
+        author_id = d.pop("authorId")
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        decision_note = d.pop("decisionNote", UNSET)
+        def _parse_decision_note(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        file_ids = cast(list[int], d.pop("fileIds", UNSET))
+        decision_note = _parse_decision_note(d.pop("decisionNote"))
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+        def _parse_file_ids(data: object) -> list[int] | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                file_ids_type_0 = cast(list[int], data)
 
-        handler_id = d.pop("handlerId", UNSET)
+                return file_ids_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[int] | None, data)
 
-        hit_reason = d.pop("hitReason", UNSET)
+        file_ids = _parse_file_ids(d.pop("fileIds"))
 
-        id = d.pop("id", UNSET)
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
 
-        _status = d.pop("status", UNSET)
-        status: ReviewTicketViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = ReviewTicketViewStatus(_status)
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
 
-        target_id = d.pop("targetId", UNSET)
+        handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        _target_type = d.pop("targetType", UNSET)
-        target_type: ReviewTicketViewTargetType | Unset
-        if isinstance(_target_type, Unset):
-            target_type = UNSET
-        else:
-            target_type = ReviewTicketViewTargetType(_target_type)
+        def _parse_handler_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        _text_snapshot = d.pop("textSnapshot", UNSET)
-        text_snapshot: ReviewTicketViewTextSnapshot | Unset
-        if isinstance(_text_snapshot, Unset):
-            text_snapshot = UNSET
-        else:
-            text_snapshot = ReviewTicketViewTextSnapshot.from_dict(_text_snapshot)
+        handler_id = _parse_handler_id(d.pop("handlerId"))
+
+        hit_reason = d.pop("hitReason")
+
+        id = d.pop("id")
+
+        status = ReviewTicketViewStatus(d.pop("status"))
+
+        target_id = d.pop("targetId")
+
+        target_type = ReviewTicketViewTargetType(d.pop("targetType"))
+
+        text_snapshot = ReviewTicketViewTextSnapshot.from_dict(d.pop("textSnapshot"))
 
         review_ticket_view = cls(
             author_id=author_id,

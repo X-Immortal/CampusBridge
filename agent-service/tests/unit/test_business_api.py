@@ -4,11 +4,15 @@ import json
 
 import httpx2
 import pytest
+from core_data import draft_view, envelope
 
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
+from campusbridge_agent.clients.generated.models.task_category import TaskCategory
+from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
+from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.runtime import AgentRuntimeContext
 
 
@@ -22,7 +26,8 @@ async def test_error_translation_and_request_headers():
             json={
                 "code": "TASK_STATE_CONFLICT",
                 "message": "任务状态已变化",
-                "errors": [{"field": "status", "message": "状态冲突"}],
+                "errors": [{"field": None, "message": "状态冲突"}],
+                "meta": {"requestId": "trace-one", "timestamp": "2026-12-12T12:00:00+08:00"},
             },
         )
 
@@ -42,7 +47,7 @@ async def test_error_translation_and_request_headers():
             "任务状态已变化",
         )
         assert error.code is ErrorResponseCode.TASK_STATE_CONFLICT
-        assert error.errors == [{"field": "status", "message": "状态冲突"}]
+        assert error.errors == [{"field": None, "message": "状态冲突"}]
     finally:
         await business.close()
 
@@ -72,43 +77,49 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
         await business.close()
 
 
-async def test_an_empty_verification_is_valid_optional_data():
-    from campusbridge_agent.clients.generated.api.verifications import get_my_verification
-
-    business = BusinessApi(
-        "http://business",
-        transport=httpx2.MockTransport(
-            lambda request: httpx2.Response(200, json={"code": "SUCCESS", "data": None}),
+@pytest.mark.parametrize(
+    "name,args,response",
+    [
+        ("delete_task_draft", {"draftId": 42, "draftVersion": 1}, httpx2.Response(204)),
+        (
+            "confirm_completion",
+            {"taskId": 69, "proofId": 7},
+            httpx2.Response(200, json=envelope(None)),
         ),
-    )
+    ],
+)
+async def test_operations_without_business_data(name, args, response):
+    business = BusinessApi("http://business", transport=httpx2.MockTransport(lambda _: response))
     try:
-        context = AgentRuntimeContext(
-            1, "session", UserViewRole.USER, False, "test-only-token", "trace-one"
-        )
-        assert (
-            await business.call(
-                context, get_my_verification.asyncio_detailed(client=business.client)
-            )
-            is None
-        )
+        assert await business.call(None, OPERATIONS[name].invoke(business.client, args)) is None
+    finally:
+        await business.close()
+
+
+@pytest.mark.parametrize(
+    "name,args,response",
+    [
+        ("get_pending_task_count", {}, httpx2.Response(200, json=envelope(None))),
+        ("get_task_draft", {"draftId": 42}, httpx2.Response(204)),
+        (
+            "confirm_completion",
+            {"taskId": 69, "proofId": 7},
+            httpx2.Response(200, json=envelope(7)),
+        ),
+    ],
+)
+async def test_unexpected_empty_or_nonempty_response_is_invalid(name, args, response):
+    business = BusinessApi("http://business", transport=httpx2.MockTransport(lambda _: response))
+    try:
+        with pytest.raises(BusinessApiError, match="BUSINESS_API_INVALID_RESPONSE"):
+            await business.call(None, OPERATIONS[name].invoke(business.client, args))
     finally:
         await business.close()
 
 
 @pytest.mark.parametrize("compressed", [False, True])
-async def test_success_returns_generated_dto_with_optional_null_fields(compressed):
-    from campusbridge_agent.clients.generated.models.task_draft_view import TaskDraftView
-    from campusbridge_agent.clients.generated.models.task_draft_view_category import (
-        TaskDraftViewCategory,
-    )
-    from campusbridge_agent.clients.generated.types import UNSET
-
-    payload = json.dumps(
-        {
-            "code": "SUCCESS",
-            "data": {"id": 42, "draftVersion": 1, "title": None, "category": "ERRAND"},
-        }
-    ).encode()
+async def test_success_preserves_required_nullable_fields(compressed):
+    payload = json.dumps(envelope(draft_view(42, category="ERRAND", title=None))).encode()
 
     def respond(request):
         if compressed:
@@ -123,11 +134,7 @@ async def test_success_returns_generated_dto_with_optional_null_fields(compresse
             None, get_task_draft.asyncio_detailed(client=business.client, draft_id=42)
         )
         assert isinstance(draft, TaskDraftView)
-        assert (
-            draft.id == 42
-            and draft.category is TaskDraftViewCategory.ERRAND
-            and draft.title is UNSET
-        )
+        assert draft.id == 42 and draft.category is TaskCategory.ERRAND and draft.title is None
     finally:
         await business.close()
 

@@ -7,34 +7,35 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
+import org.jspecify.annotations.Nullable;
 
-public record MyTaskApplicationView(TaskApplicationView application, AppliedTaskView task) {
+public record MyTaskApplicationView(TaskApplicationView application, @Nullable AppliedTaskView task) {
     public record AppliedTaskView(
             Long id,
             Long requesterId,
-            Long providerId,
+            @Nullable Long providerId,
             Integer termsVersion,
-            String requesterName,
-            String providerName,
+            @Nullable String requesterName,
+            @Nullable String providerName,
             TaskCategory category,
             MatchingMode matchingMode,
             String title,
             String description,
             Campus campus,
             String location,
-            String deliveryLocation,
+            @Nullable String deliveryLocation,
             LocalDateTime deadline,
             LocalDateTime deliveryDeadline,
             RewardType rewardType,
-            String rewardDescription,
-            Integer rewardAmount,
+            @Nullable String rewardDescription,
+            @Nullable Integer rewardAmount,
             String completionStandard,
             Boolean requiresProof,
             TaskStatus status,
             LocalDateTime createdAt,
             LocalDateTime updatedAt,
             TaskReputation requesterReputation,
-            TaskReputation providerReputation) {
+            @Nullable TaskReputation providerReputation) {
 
         public static AppliedTaskView from(TaskListItemView item) {
             var task = item.task();

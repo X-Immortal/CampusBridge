@@ -7,8 +7,9 @@ import { useSessionStore } from './session'
 
 export const useInboxStore = defineStore('inbox', () => {
   const session = useSessionStore()
-  const noticeCounts = ref<Schema<'NotificationUnreadView'>>({})
-  const notifications = computed(() => noticeCounts.value.unreadCount ?? 0)
+  const emptyCounts = (): Schema<'NotificationUnreadView'> => ({ social: 0, system: 0, task: 0, unreadCount: 0 })
+  const noticeCounts = ref(emptyCounts())
+  const notifications = computed(() => noticeCounts.value.unreadCount)
   const messages = ref(0)
   let notificationRequest = 0
   let messageRequest = 0
@@ -26,7 +27,7 @@ export const useInboxStore = defineStore('inbox', () => {
     const version = session.sessionVersion
     const current = ++messageRequest
     const result = await getUnreadSummary()
-    if (current === messageRequest && session.isCurrent(version)) messages.value = result.unreadCount ?? 0
+    if (current === messageRequest && session.isCurrent(version)) messages.value = result.unreadCount
   }
 
   // 首次进入消息页时，路由和导航栏共用同一轮查询。实时推送仍可单独刷新各自的计数。
@@ -41,7 +42,7 @@ export const useInboxStore = defineStore('inbox', () => {
   }
 
   watch(() => session.identity ? session.sessionVersion : undefined, (version) => {
-    noticeCounts.value = {}
+    noticeCounts.value = emptyCounts()
     messages.value = 0
     pending = undefined
     if (version !== undefined) void refreshCounts()

@@ -3,137 +3,293 @@
 from .admin_user_view import AdminUserView
 from .admin_user_view_role import AdminUserViewRole
 from .api_response_author_review_view import ApiResponseAuthorReviewView
+from .api_response_author_review_view_code import ApiResponseAuthorReviewViewCode
 from .api_response_avatar_view import ApiResponseAvatarView
+from .api_response_avatar_view_code import ApiResponseAvatarViewCode
 from .api_response_block_status_view import ApiResponseBlockStatusView
+from .api_response_block_status_view_code import ApiResponseBlockStatusViewCode
 from .api_response_chat_ticket_view import ApiResponseChatTicketView
+from .api_response_chat_ticket_view_code import ApiResponseChatTicketViewCode
 from .api_response_completion_proof_view import ApiResponseCompletionProofView
+from .api_response_completion_proof_view_code import ApiResponseCompletionProofViewCode
 from .api_response_conversation_view import ApiResponseConversationView
+from .api_response_conversation_view_code import ApiResponseConversationViewCode
 from .api_response_dashboard_summary import ApiResponseDashboardSummary
+from .api_response_dashboard_summary_code import ApiResponseDashboardSummaryCode
 from .api_response_dashboard_trend import ApiResponseDashboardTrend
+from .api_response_dashboard_trend_code import ApiResponseDashboardTrendCode
 from .api_response_dispute_view import ApiResponseDisputeView
+from .api_response_dispute_view_code import ApiResponseDisputeViewCode
 from .api_response_home_recommendations_view import ApiResponseHomeRecommendationsView
+from .api_response_home_recommendations_view_code import (
+    ApiResponseHomeRecommendationsViewCode,
+)
 from .api_response_list_content_title_view import ApiResponseListContentTitleView
+from .api_response_list_content_title_view_code import (
+    ApiResponseListContentTitleViewCode,
+)
 from .api_response_list_dashboard_todo import ApiResponseListDashboardTodo
+from .api_response_list_dashboard_todo_code import ApiResponseListDashboardTodoCode
 from .api_response_list_my_task_application_view import (
     ApiResponseListMyTaskApplicationView,
 )
+from .api_response_list_my_task_application_view_code import (
+    ApiResponseListMyTaskApplicationViewCode,
+)
 from .api_response_list_post_view import ApiResponseListPostView
+from .api_response_list_post_view_code import ApiResponseListPostViewCode
 from .api_response_list_report_status_count import ApiResponseListReportStatusCount
+from .api_response_list_report_status_count_code import (
+    ApiResponseListReportStatusCountCode,
+)
 from .api_response_list_report_target_count import ApiResponseListReportTargetCount
+from .api_response_list_report_target_count_code import (
+    ApiResponseListReportTargetCountCode,
+)
 from .api_response_list_review_view import ApiResponseListReviewView
+from .api_response_list_review_view_code import ApiResponseListReviewViewCode
 from .api_response_list_string import ApiResponseListString
+from .api_response_list_string_code import ApiResponseListStringCode
 from .api_response_list_task_candidate_view import ApiResponseListTaskCandidateView
+from .api_response_list_task_candidate_view_code import (
+    ApiResponseListTaskCandidateViewCode,
+)
 from .api_response_list_task_draft_view import ApiResponseListTaskDraftView
+from .api_response_list_task_draft_view_code import ApiResponseListTaskDraftViewCode
 from .api_response_list_task_status_count import ApiResponseListTaskStatusCount
+from .api_response_list_task_status_count_code import ApiResponseListTaskStatusCountCode
 from .api_response_list_user_block_view import ApiResponseListUserBlockView
+from .api_response_list_user_block_view_code import ApiResponseListUserBlockViewCode
 from .api_response_login_view import ApiResponseLoginView
+from .api_response_login_view_code import ApiResponseLoginViewCode
 from .api_response_long import ApiResponseLong
+from .api_response_long_code import ApiResponseLongCode
 from .api_response_message_page import ApiResponseMessagePage
+from .api_response_message_page_code import ApiResponseMessagePageCode
 from .api_response_message_view import ApiResponseMessageView
+from .api_response_message_view_code import ApiResponseMessageViewCode
 from .api_response_moderation_decision_view import ApiResponseModerationDecisionView
+from .api_response_moderation_decision_view_code import (
+    ApiResponseModerationDecisionViewCode,
+)
 from .api_response_my_report import ApiResponseMyReport
+from .api_response_my_report_code import ApiResponseMyReportCode
 from .api_response_negotiation_view import ApiResponseNegotiationView
+from .api_response_negotiation_view_code import ApiResponseNegotiationViewCode
 from .api_response_notification_unread_view import ApiResponseNotificationUnreadView
+from .api_response_notification_unread_view_code import (
+    ApiResponseNotificationUnreadViewCode,
+)
 from .api_response_notification_view import ApiResponseNotificationView
+from .api_response_notification_view_code import ApiResponseNotificationViewCode
 from .api_response_paged_result_admin_user_view import (
     ApiResponsePagedResultAdminUserView,
+)
+from .api_response_paged_result_admin_user_view_code import (
+    ApiResponsePagedResultAdminUserViewCode,
 )
 from .api_response_paged_result_content_item_view import (
     ApiResponsePagedResultContentItemView,
 )
+from .api_response_paged_result_content_item_view_code import (
+    ApiResponsePagedResultContentItemViewCode,
+)
 from .api_response_paged_result_conversation_view import (
     ApiResponsePagedResultConversationView,
+)
+from .api_response_paged_result_conversation_view_code import (
+    ApiResponsePagedResultConversationViewCode,
 )
 from .api_response_paged_result_frozen_task_view import (
     ApiResponsePagedResultFrozenTaskView,
 )
+from .api_response_paged_result_frozen_task_view_code import (
+    ApiResponsePagedResultFrozenTaskViewCode,
+)
 from .api_response_paged_result_my_reply_post_view import (
     ApiResponsePagedResultMyReplyPostView,
 )
+from .api_response_paged_result_my_reply_post_view_code import (
+    ApiResponsePagedResultMyReplyPostViewCode,
+)
 from .api_response_paged_result_my_report import ApiResponsePagedResultMyReport
+from .api_response_paged_result_my_report_code import ApiResponsePagedResultMyReportCode
 from .api_response_paged_result_my_task_application_view import (
     ApiResponsePagedResultMyTaskApplicationView,
+)
+from .api_response_paged_result_my_task_application_view_code import (
+    ApiResponsePagedResultMyTaskApplicationViewCode,
 )
 from .api_response_paged_result_notification_view import (
     ApiResponsePagedResultNotificationView,
 )
+from .api_response_paged_result_notification_view_code import (
+    ApiResponsePagedResultNotificationViewCode,
+)
 from .api_response_paged_result_point_transaction_view import (
     ApiResponsePagedResultPointTransactionView,
 )
+from .api_response_paged_result_point_transaction_view_code import (
+    ApiResponsePagedResultPointTransactionViewCode,
+)
 from .api_response_paged_result_post_view import ApiResponsePagedResultPostView
+from .api_response_paged_result_post_view_code import ApiResponsePagedResultPostViewCode
 from .api_response_paged_result_public_review_view import (
     ApiResponsePagedResultPublicReviewView,
+)
+from .api_response_paged_result_public_review_view_code import (
+    ApiResponsePagedResultPublicReviewViewCode,
 )
 from .api_response_paged_result_public_task_summary import (
     ApiResponsePagedResultPublicTaskSummary,
 )
+from .api_response_paged_result_public_task_summary_code import (
+    ApiResponsePagedResultPublicTaskSummaryCode,
+)
 from .api_response_paged_result_reply_view import ApiResponsePagedResultReplyView
+from .api_response_paged_result_reply_view_code import (
+    ApiResponsePagedResultReplyViewCode,
+)
 from .api_response_paged_result_report_group import ApiResponsePagedResultReportGroup
+from .api_response_paged_result_report_group_code import (
+    ApiResponsePagedResultReportGroupCode,
+)
 from .api_response_paged_result_report_view import ApiResponsePagedResultReportView
+from .api_response_paged_result_report_view_code import (
+    ApiResponsePagedResultReportViewCode,
+)
 from .api_response_paged_result_review_ticket_view import (
     ApiResponsePagedResultReviewTicketView,
+)
+from .api_response_paged_result_review_ticket_view_code import (
+    ApiResponsePagedResultReviewTicketViewCode,
 )
 from .api_response_paged_result_task_dispute_view import (
     ApiResponsePagedResultTaskDisputeView,
 )
+from .api_response_paged_result_task_dispute_view_code import (
+    ApiResponsePagedResultTaskDisputeViewCode,
+)
 from .api_response_paged_result_task_draft_view import (
     ApiResponsePagedResultTaskDraftView,
+)
+from .api_response_paged_result_task_draft_view_code import (
+    ApiResponsePagedResultTaskDraftViewCode,
 )
 from .api_response_paged_result_task_list_item_view import (
     ApiResponsePagedResultTaskListItemView,
 )
+from .api_response_paged_result_task_list_item_view_code import (
+    ApiResponsePagedResultTaskListItemViewCode,
+)
 from .api_response_paged_result_task_overview_item import (
     ApiResponsePagedResultTaskOverviewItem,
+)
+from .api_response_paged_result_task_overview_item_code import (
+    ApiResponsePagedResultTaskOverviewItemCode,
 )
 from .api_response_paged_result_user_follow_view import (
     ApiResponsePagedResultUserFollowView,
 )
+from .api_response_paged_result_user_follow_view_code import (
+    ApiResponsePagedResultUserFollowViewCode,
+)
 from .api_response_paged_result_user_search_view import (
     ApiResponsePagedResultUserSearchView,
+)
+from .api_response_paged_result_user_search_view_code import (
+    ApiResponsePagedResultUserSearchViewCode,
 )
 from .api_response_paged_result_verification_detail import (
     ApiResponsePagedResultVerificationDetail,
 )
+from .api_response_paged_result_verification_detail_code import (
+    ApiResponsePagedResultVerificationDetailCode,
+)
 from .api_response_password_reset_view import ApiResponsePasswordResetView
+from .api_response_password_reset_view_code import ApiResponsePasswordResetViewCode
 from .api_response_pinned_reply_view import ApiResponsePinnedReplyView
+from .api_response_pinned_reply_view_code import ApiResponsePinnedReplyViewCode
 from .api_response_point_account_view import ApiResponsePointAccountView
+from .api_response_point_account_view_code import ApiResponsePointAccountViewCode
 from .api_response_post_detail_view import ApiResponsePostDetailView
+from .api_response_post_detail_view_code import ApiResponsePostDetailViewCode
 from .api_response_post_interaction_view import ApiResponsePostInteractionView
+from .api_response_post_interaction_view_code import ApiResponsePostInteractionViewCode
 from .api_response_post_view import ApiResponsePostView
+from .api_response_post_view_code import ApiResponsePostViewCode
 from .api_response_read_all_conversations_view import (
     ApiResponseReadAllConversationsView,
+)
+from .api_response_read_all_conversations_view_code import (
+    ApiResponseReadAllConversationsViewCode,
 )
 from .api_response_read_all_notifications_view import (
     ApiResponseReadAllNotificationsView,
 )
+from .api_response_read_all_notifications_view_code import (
+    ApiResponseReadAllNotificationsViewCode,
+)
 from .api_response_registration_token_view import ApiResponseRegistrationTokenView
+from .api_response_registration_token_view_code import (
+    ApiResponseRegistrationTokenViewCode,
+)
 from .api_response_reply_location import ApiResponseReplyLocation
+from .api_response_reply_location_code import ApiResponseReplyLocationCode
 from .api_response_reply_view import ApiResponseReplyView
+from .api_response_reply_view_code import ApiResponseReplyViewCode
 from .api_response_report_decision_view import ApiResponseReportDecisionView
+from .api_response_report_decision_view_code import ApiResponseReportDecisionViewCode
 from .api_response_report_view import ApiResponseReportView
+from .api_response_report_view_code import ApiResponseReportViewCode
 from .api_response_review_summary import ApiResponseReviewSummary
+from .api_response_review_summary_code import ApiResponseReviewSummaryCode
 from .api_response_review_ticket_view import ApiResponseReviewTicketView
+from .api_response_review_ticket_view_code import ApiResponseReviewTicketViewCode
 from .api_response_review_view import ApiResponseReviewView
+from .api_response_review_view_code import ApiResponseReviewViewCode
 from .api_response_string import ApiResponseString
+from .api_response_string_code import ApiResponseStringCode
 from .api_response_task_application_view import ApiResponseTaskApplicationView
+from .api_response_task_application_view_code import ApiResponseTaskApplicationViewCode
 from .api_response_task_detail_view import ApiResponseTaskDetailView
+from .api_response_task_detail_view_code import ApiResponseTaskDetailViewCode
 from .api_response_task_dispute_view import ApiResponseTaskDisputeView
+from .api_response_task_dispute_view_code import ApiResponseTaskDisputeViewCode
 from .api_response_task_draft_view import ApiResponseTaskDraftView
+from .api_response_task_draft_view_code import ApiResponseTaskDraftViewCode
 from .api_response_task_view import ApiResponseTaskView
+from .api_response_task_view_code import ApiResponseTaskViewCode
 from .api_response_token_login_view import ApiResponseTokenLoginView
+from .api_response_token_login_view_code import ApiResponseTokenLoginViewCode
 from .api_response_unread_count_view import ApiResponseUnreadCountView
+from .api_response_unread_count_view_code import ApiResponseUnreadCountViewCode
 from .api_response_user_homepage_view import ApiResponseUserHomepageView
+from .api_response_user_homepage_view_code import ApiResponseUserHomepageViewCode
 from .api_response_user_profile_view import ApiResponseUserProfileView
+from .api_response_user_profile_view_code import ApiResponseUserProfileViewCode
 from .api_response_user_view import ApiResponseUserView
+from .api_response_user_view_code import ApiResponseUserViewCode
 from .api_response_verification_cancelled_view import (
     ApiResponseVerificationCancelledView,
 )
+from .api_response_verification_cancelled_view_code import (
+    ApiResponseVerificationCancelledViewCode,
+)
 from .api_response_verification_detail import ApiResponseVerificationDetail
+from .api_response_verification_detail_code import ApiResponseVerificationDetailCode
 from .api_response_verification_review_view import ApiResponseVerificationReviewView
+from .api_response_verification_review_view_code import (
+    ApiResponseVerificationReviewViewCode,
+)
 from .api_response_verification_submission_view import (
     ApiResponseVerificationSubmissionView,
 )
+from .api_response_verification_submission_view_code import (
+    ApiResponseVerificationSubmissionViewCode,
+)
 from .api_response_void import ApiResponseVoid
+from .api_response_void_code import ApiResponseVoidCode
 from .applied_task_view import AppliedTaskView
 from .applied_task_view_campus import AppliedTaskViewCampus
 from .applied_task_view_category import AppliedTaskViewCategory
@@ -144,7 +300,9 @@ from .author_review_view import AuthorReviewView
 from .author_review_view_status import AuthorReviewViewStatus
 from .avatar_view import AvatarView
 from .block_status_view import BlockStatusView
+from .campus import Campus
 from .cancel_interaction_type import CancelInteractionType
+from .cancellation_reason import CancellationReason
 from .change_password_request import ChangePasswordRequest
 from .chat_ticket_view import ChatTicketView
 from .completion_proof_view import CompletionProofView
@@ -154,11 +312,8 @@ from .confirm_completion_request import ConfirmCompletionRequest
 from .confirm_password_reset_request import ConfirmPasswordResetRequest
 from .confirm_registration_request import ConfirmRegistrationRequest
 from .content_item_view import ContentItemView
-from .content_item_view_campus import ContentItemViewCampus
 from .content_item_view_category import ContentItemViewCategory
 from .content_item_view_item_type import ContentItemViewItemType
-from .content_item_view_matching_mode import ContentItemViewMatchingMode
-from .content_item_view_reward_type import ContentItemViewRewardType
 from .content_item_view_status import ContentItemViewStatus
 from .content_title_view import ContentTitleView
 from .content_title_view_type import ContentTitleViewType
@@ -176,7 +331,6 @@ from .create_task_application_request import CreateTaskApplicationRequest
 from .create_task_request import CreateTaskRequest
 from .create_task_request_campus import CreateTaskRequestCampus
 from .create_task_request_category import CreateTaskRequestCategory
-from .create_task_request_matching_mode import CreateTaskRequestMatchingMode
 from .create_task_request_reward_type import CreateTaskRequestRewardType
 from .create_verification_request import CreateVerificationRequest
 from .dashboard_summary import DashboardSummary
@@ -186,16 +340,17 @@ from .dashboard_trend import DashboardTrend
 from .disable_account_request import DisableAccountRequest
 from .dismiss_report_request import DismissReportRequest
 from .dispute_evidence_request import DisputeEvidenceRequest
+from .dispute_ruling import DisputeRuling
 from .dispute_view import DisputeView
 from .edit_task_request import EditTaskRequest
 from .edit_task_request_campus import EditTaskRequestCampus
 from .edit_task_request_category import EditTaskRequestCategory
-from .edit_task_request_matching_mode import EditTaskRequestMatchingMode
 from .edit_task_request_reward_type import EditTaskRequestRewardType
 from .email_code_request import EmailCodeRequest
 from .email_request import EmailRequest
 from .error_response import ErrorResponse
 from .error_response_code import ErrorResponseCode
+from .escrow_status import EscrowStatus
 from .evidence import Evidence
 from .evidence_with_images_body import EvidenceWithImagesBody
 from .extend_task_request import ExtendTaskRequest
@@ -237,24 +392,23 @@ from .list_tasks_sort_by import ListTasksSortBy
 from .list_verifications_status import ListVerificationsStatus
 from .login_request import LoginRequest
 from .login_view import LoginView
+from .matching_mode import MatchingMode
 from .message_context import MessageContext
 from .message_context_type import MessageContextType
 from .message_page import MessagePage
 from .message_view import MessageView
-from .message_view_context_type import MessageViewContextType
 from .message_view_type import MessageViewType
 from .mine_status import MineStatus
 from .moderation_decision_view import ModerationDecisionView
 from .moderation_decision_view_action import ModerationDecisionViewAction
-from .moderation_decision_view_severity import ModerationDecisionViewSeverity
 from .moderation_decision_view_target_type import ModerationDecisionViewTargetType
 from .my_reply_post_view import MyReplyPostView
 from .my_report import MyReport
 from .my_report_status import MyReportStatus
 from .my_report_target_type import MyReportTargetType
 from .my_task_application_view import MyTaskApplicationView
+from .negotiation_expiry import NegotiationExpiry
 from .negotiation_view import NegotiationView
-from .negotiation_view_expiry_reason import NegotiationViewExpiryReason
 from .negotiation_view_status import NegotiationViewStatus
 from .notification_actor import NotificationActor
 from .notification_reply import NotificationReply
@@ -293,8 +447,8 @@ from .paged_result_verification_detail import PagedResultVerificationDetail
 from .password_reset_view import PasswordResetView
 from .pinned_reply_view import PinnedReplyView
 from .point_account_view import PointAccountView
+from .point_biz_type import PointBizType
 from .point_transaction_view import PointTransactionView
-from .point_transaction_view_biz_type import PointTransactionViewBizType
 from .point_transaction_view_type import PointTransactionViewType
 from .post_detail_view import PostDetailView
 from .post_interaction_view import PostInteractionView
@@ -325,7 +479,6 @@ from .reply_view import ReplyView
 from .reply_view_status import ReplyViewStatus
 from .report_decision_view import ReportDecisionView
 from .report_decision_view_action import ReportDecisionViewAction
-from .report_decision_view_severity import ReportDecisionViewSeverity
 from .report_decision_view_target_type import ReportDecisionViewTargetType
 from .report_group import ReportGroup
 from .report_group_target_type import ReportGroupTargetType
@@ -352,13 +505,11 @@ from .review_ticket_view_target_type import ReviewTicketViewTargetType
 from .review_ticket_view_text_snapshot import ReviewTicketViewTextSnapshot
 from .review_view import ReviewView
 from .review_view_reviewee_role import ReviewViewRevieweeRole
+from .reward_type import RewardType
 from .save_task_draft_request import SaveTaskDraftRequest
-from .save_task_draft_request_campus import SaveTaskDraftRequestCampus
-from .save_task_draft_request_category import SaveTaskDraftRequestCategory
-from .save_task_draft_request_matching_mode import SaveTaskDraftRequestMatchingMode
-from .save_task_draft_request_reward_type import SaveTaskDraftRequestRewardType
 from .send_image_message_body import SendImageMessageBody
 from .send_message_request import SendMessageRequest
+from .severity import Severity
 from .submit_completion_request import SubmitCompletionRequest
 from .submit_completion_with_images_files_body import (
     SubmitCompletionWithImagesFilesBody,
@@ -367,34 +518,22 @@ from .submit_verification_image_body import SubmitVerificationImageBody
 from .task_application_view import TaskApplicationView
 from .task_application_view_status import TaskApplicationViewStatus
 from .task_candidate_view import TaskCandidateView
-from .task_candidate_view_campus import TaskCandidateViewCampus
 from .task_candidate_view_status import TaskCandidateViewStatus
+from .task_category import TaskCategory
 from .task_detail_view import TaskDetailView
 from .task_detail_view_campus import TaskDetailViewCampus
-from .task_detail_view_cancellation_reason import TaskDetailViewCancellationReason
 from .task_detail_view_category import TaskDetailViewCategory
-from .task_detail_view_escrow_status import TaskDetailViewEscrowStatus
 from .task_detail_view_matching_mode import TaskDetailViewMatchingMode
-from .task_detail_view_my_role import TaskDetailViewMyRole
 from .task_detail_view_reward_type import TaskDetailViewRewardType
 from .task_detail_view_status import TaskDetailViewStatus
 from .task_dispute_view import TaskDisputeView
-from .task_dispute_view_initiator_role import TaskDisputeViewInitiatorRole
-from .task_dispute_view_ruling import TaskDisputeViewRuling
 from .task_dispute_view_status import TaskDisputeViewStatus
-from .task_dispute_view_task_status import TaskDisputeViewTaskStatus
 from .task_draft_view import TaskDraftView
-from .task_draft_view_campus import TaskDraftViewCampus
-from .task_draft_view_category import TaskDraftViewCategory
-from .task_draft_view_matching_mode import TaskDraftViewMatchingMode
-from .task_draft_view_reward_type import TaskDraftViewRewardType
 from .task_history_view import TaskHistoryView
 from .task_history_view_event_type import TaskHistoryViewEventType
-from .task_history_view_from_status import TaskHistoryViewFromStatus
 from .task_history_view_to_status import TaskHistoryViewToStatus
 from .task_list_item_view import TaskListItemView
 from .task_list_item_view_campus import TaskListItemViewCampus
-from .task_list_item_view_cancellation_reason import TaskListItemViewCancellationReason
 from .task_list_item_view_category import TaskListItemViewCategory
 from .task_list_item_view_matching_mode import TaskListItemViewMatchingMode
 from .task_list_item_view_reward_type import TaskListItemViewRewardType
@@ -405,12 +544,13 @@ from .task_overview_item_next_action import TaskOverviewItemNextAction
 from .task_overview_item_reward_type import TaskOverviewItemRewardType
 from .task_overview_item_task_status import TaskOverviewItemTaskStatus
 from .task_reputation import TaskReputation
+from .task_role import TaskRole
+from .task_status import TaskStatus
 from .task_status_count import TaskStatusCount
 from .task_status_count_code import TaskStatusCountCode
 from .task_version_request import TaskVersionRequest
 from .task_view import TaskView
 from .task_view_campus import TaskViewCampus
-from .task_view_cancellation_reason import TaskViewCancellationReason
 from .task_view_category import TaskViewCategory
 from .task_view_matching_mode import TaskViewMatchingMode
 from .task_view_reward_type import TaskViewRewardType
@@ -425,16 +565,12 @@ from .unread_count_view import UnreadCountView
 from .update_post_files_body import UpdatePostFilesBody
 from .update_post_request import UpdatePostRequest
 from .update_user_profile_request import UpdateUserProfileRequest
-from .update_user_profile_request_campus import UpdateUserProfileRequestCampus
 from .upload_avatar_body import UploadAvatarBody
 from .user_block_view import UserBlockView
 from .user_follow_view import UserFollowView
 from .user_homepage_view import UserHomepageView
-from .user_homepage_view_campus import UserHomepageViewCampus
 from .user_profile_view import UserProfileView
-from .user_profile_view_campus import UserProfileViewCampus
 from .user_search_view import UserSearchView
-from .user_search_view_campus import UserSearchViewCampus
 from .user_view import UserView
 from .user_view_role import UserViewRole
 from .validation_error import ValidationError
@@ -450,91 +586,177 @@ __all__ = (
     "AdminUserView",
     "AdminUserViewRole",
     "ApiResponseAuthorReviewView",
+    "ApiResponseAuthorReviewViewCode",
     "ApiResponseAvatarView",
+    "ApiResponseAvatarViewCode",
     "ApiResponseBlockStatusView",
+    "ApiResponseBlockStatusViewCode",
     "ApiResponseChatTicketView",
+    "ApiResponseChatTicketViewCode",
     "ApiResponseCompletionProofView",
+    "ApiResponseCompletionProofViewCode",
     "ApiResponseConversationView",
+    "ApiResponseConversationViewCode",
     "ApiResponseDashboardSummary",
+    "ApiResponseDashboardSummaryCode",
     "ApiResponseDashboardTrend",
+    "ApiResponseDashboardTrendCode",
     "ApiResponseDisputeView",
+    "ApiResponseDisputeViewCode",
     "ApiResponseHomeRecommendationsView",
+    "ApiResponseHomeRecommendationsViewCode",
     "ApiResponseListContentTitleView",
+    "ApiResponseListContentTitleViewCode",
     "ApiResponseListDashboardTodo",
+    "ApiResponseListDashboardTodoCode",
     "ApiResponseListMyTaskApplicationView",
+    "ApiResponseListMyTaskApplicationViewCode",
     "ApiResponseListPostView",
+    "ApiResponseListPostViewCode",
     "ApiResponseListReportStatusCount",
+    "ApiResponseListReportStatusCountCode",
     "ApiResponseListReportTargetCount",
+    "ApiResponseListReportTargetCountCode",
     "ApiResponseListReviewView",
+    "ApiResponseListReviewViewCode",
     "ApiResponseListString",
+    "ApiResponseListStringCode",
     "ApiResponseListTaskCandidateView",
+    "ApiResponseListTaskCandidateViewCode",
     "ApiResponseListTaskDraftView",
+    "ApiResponseListTaskDraftViewCode",
     "ApiResponseListTaskStatusCount",
+    "ApiResponseListTaskStatusCountCode",
     "ApiResponseListUserBlockView",
+    "ApiResponseListUserBlockViewCode",
     "ApiResponseLoginView",
+    "ApiResponseLoginViewCode",
     "ApiResponseLong",
+    "ApiResponseLongCode",
     "ApiResponseMessagePage",
+    "ApiResponseMessagePageCode",
     "ApiResponseMessageView",
+    "ApiResponseMessageViewCode",
     "ApiResponseModerationDecisionView",
+    "ApiResponseModerationDecisionViewCode",
     "ApiResponseMyReport",
+    "ApiResponseMyReportCode",
     "ApiResponseNegotiationView",
+    "ApiResponseNegotiationViewCode",
     "ApiResponseNotificationUnreadView",
+    "ApiResponseNotificationUnreadViewCode",
     "ApiResponseNotificationView",
+    "ApiResponseNotificationViewCode",
     "ApiResponsePagedResultAdminUserView",
+    "ApiResponsePagedResultAdminUserViewCode",
     "ApiResponsePagedResultContentItemView",
+    "ApiResponsePagedResultContentItemViewCode",
     "ApiResponsePagedResultConversationView",
+    "ApiResponsePagedResultConversationViewCode",
     "ApiResponsePagedResultFrozenTaskView",
+    "ApiResponsePagedResultFrozenTaskViewCode",
     "ApiResponsePagedResultMyReplyPostView",
+    "ApiResponsePagedResultMyReplyPostViewCode",
     "ApiResponsePagedResultMyReport",
+    "ApiResponsePagedResultMyReportCode",
     "ApiResponsePagedResultMyTaskApplicationView",
+    "ApiResponsePagedResultMyTaskApplicationViewCode",
     "ApiResponsePagedResultNotificationView",
+    "ApiResponsePagedResultNotificationViewCode",
     "ApiResponsePagedResultPointTransactionView",
+    "ApiResponsePagedResultPointTransactionViewCode",
     "ApiResponsePagedResultPostView",
+    "ApiResponsePagedResultPostViewCode",
     "ApiResponsePagedResultPublicReviewView",
+    "ApiResponsePagedResultPublicReviewViewCode",
     "ApiResponsePagedResultPublicTaskSummary",
+    "ApiResponsePagedResultPublicTaskSummaryCode",
     "ApiResponsePagedResultReplyView",
+    "ApiResponsePagedResultReplyViewCode",
     "ApiResponsePagedResultReportGroup",
+    "ApiResponsePagedResultReportGroupCode",
     "ApiResponsePagedResultReportView",
+    "ApiResponsePagedResultReportViewCode",
     "ApiResponsePagedResultReviewTicketView",
+    "ApiResponsePagedResultReviewTicketViewCode",
     "ApiResponsePagedResultTaskDisputeView",
+    "ApiResponsePagedResultTaskDisputeViewCode",
     "ApiResponsePagedResultTaskDraftView",
+    "ApiResponsePagedResultTaskDraftViewCode",
     "ApiResponsePagedResultTaskListItemView",
+    "ApiResponsePagedResultTaskListItemViewCode",
     "ApiResponsePagedResultTaskOverviewItem",
+    "ApiResponsePagedResultTaskOverviewItemCode",
     "ApiResponsePagedResultUserFollowView",
+    "ApiResponsePagedResultUserFollowViewCode",
     "ApiResponsePagedResultUserSearchView",
+    "ApiResponsePagedResultUserSearchViewCode",
     "ApiResponsePagedResultVerificationDetail",
+    "ApiResponsePagedResultVerificationDetailCode",
     "ApiResponsePasswordResetView",
+    "ApiResponsePasswordResetViewCode",
     "ApiResponsePinnedReplyView",
+    "ApiResponsePinnedReplyViewCode",
     "ApiResponsePointAccountView",
+    "ApiResponsePointAccountViewCode",
     "ApiResponsePostDetailView",
+    "ApiResponsePostDetailViewCode",
     "ApiResponsePostInteractionView",
+    "ApiResponsePostInteractionViewCode",
     "ApiResponsePostView",
+    "ApiResponsePostViewCode",
     "ApiResponseReadAllConversationsView",
+    "ApiResponseReadAllConversationsViewCode",
     "ApiResponseReadAllNotificationsView",
+    "ApiResponseReadAllNotificationsViewCode",
     "ApiResponseRegistrationTokenView",
+    "ApiResponseRegistrationTokenViewCode",
     "ApiResponseReplyLocation",
+    "ApiResponseReplyLocationCode",
     "ApiResponseReplyView",
+    "ApiResponseReplyViewCode",
     "ApiResponseReportDecisionView",
+    "ApiResponseReportDecisionViewCode",
     "ApiResponseReportView",
+    "ApiResponseReportViewCode",
     "ApiResponseReviewSummary",
+    "ApiResponseReviewSummaryCode",
     "ApiResponseReviewTicketView",
+    "ApiResponseReviewTicketViewCode",
     "ApiResponseReviewView",
+    "ApiResponseReviewViewCode",
     "ApiResponseString",
+    "ApiResponseStringCode",
     "ApiResponseTaskApplicationView",
+    "ApiResponseTaskApplicationViewCode",
     "ApiResponseTaskDetailView",
+    "ApiResponseTaskDetailViewCode",
     "ApiResponseTaskDisputeView",
+    "ApiResponseTaskDisputeViewCode",
     "ApiResponseTaskDraftView",
+    "ApiResponseTaskDraftViewCode",
     "ApiResponseTaskView",
+    "ApiResponseTaskViewCode",
     "ApiResponseTokenLoginView",
+    "ApiResponseTokenLoginViewCode",
     "ApiResponseUnreadCountView",
+    "ApiResponseUnreadCountViewCode",
     "ApiResponseUserHomepageView",
+    "ApiResponseUserHomepageViewCode",
     "ApiResponseUserProfileView",
+    "ApiResponseUserProfileViewCode",
     "ApiResponseUserView",
+    "ApiResponseUserViewCode",
     "ApiResponseVerificationCancelledView",
+    "ApiResponseVerificationCancelledViewCode",
     "ApiResponseVerificationDetail",
+    "ApiResponseVerificationDetailCode",
     "ApiResponseVerificationReviewView",
+    "ApiResponseVerificationReviewViewCode",
     "ApiResponseVerificationSubmissionView",
+    "ApiResponseVerificationSubmissionViewCode",
     "ApiResponseVoid",
+    "ApiResponseVoidCode",
     "AppliedTaskView",
     "AppliedTaskViewCampus",
     "AppliedTaskViewCategory",
@@ -545,7 +767,9 @@ __all__ = (
     "AuthorReviewViewStatus",
     "AvatarView",
     "BlockStatusView",
+    "Campus",
     "CancelInteractionType",
+    "CancellationReason",
     "ChangePasswordRequest",
     "ChatTicketView",
     "CompletionProofView",
@@ -555,11 +779,8 @@ __all__ = (
     "ConfirmPasswordResetRequest",
     "ConfirmRegistrationRequest",
     "ContentItemView",
-    "ContentItemViewCampus",
     "ContentItemViewCategory",
     "ContentItemViewItemType",
-    "ContentItemViewMatchingMode",
-    "ContentItemViewRewardType",
     "ContentItemViewStatus",
     "ContentTitleView",
     "ContentTitleViewType",
@@ -577,7 +798,6 @@ __all__ = (
     "CreateTaskRequest",
     "CreateTaskRequestCampus",
     "CreateTaskRequestCategory",
-    "CreateTaskRequestMatchingMode",
     "CreateTaskRequestRewardType",
     "CreateVerificationRequest",
     "DashboardSummary",
@@ -587,16 +807,17 @@ __all__ = (
     "DisableAccountRequest",
     "DismissReportRequest",
     "DisputeEvidenceRequest",
+    "DisputeRuling",
     "DisputeView",
     "EditTaskRequest",
     "EditTaskRequestCampus",
     "EditTaskRequestCategory",
-    "EditTaskRequestMatchingMode",
     "EditTaskRequestRewardType",
     "EmailCodeRequest",
     "EmailRequest",
     "ErrorResponse",
     "ErrorResponseCode",
+    "EscrowStatus",
     "Evidence",
     "EvidenceWithImagesBody",
     "ExtendTaskRequest",
@@ -638,24 +859,23 @@ __all__ = (
     "ListVerificationsStatus",
     "LoginRequest",
     "LoginView",
+    "MatchingMode",
     "MessageContext",
     "MessageContextType",
     "MessagePage",
     "MessageView",
-    "MessageViewContextType",
     "MessageViewType",
     "MineStatus",
     "ModerationDecisionView",
     "ModerationDecisionViewAction",
-    "ModerationDecisionViewSeverity",
     "ModerationDecisionViewTargetType",
     "MyReplyPostView",
     "MyReport",
     "MyReportStatus",
     "MyReportTargetType",
     "MyTaskApplicationView",
+    "NegotiationExpiry",
     "NegotiationView",
-    "NegotiationViewExpiryReason",
     "NegotiationViewStatus",
     "NotificationActor",
     "NotificationReply",
@@ -694,8 +914,8 @@ __all__ = (
     "PasswordResetView",
     "PinnedReplyView",
     "PointAccountView",
+    "PointBizType",
     "PointTransactionView",
-    "PointTransactionViewBizType",
     "PointTransactionViewType",
     "PostDetailView",
     "PostInteractionView",
@@ -726,7 +946,6 @@ __all__ = (
     "ReplyViewStatus",
     "ReportDecisionView",
     "ReportDecisionViewAction",
-    "ReportDecisionViewSeverity",
     "ReportDecisionViewTargetType",
     "ReportGroup",
     "ReportGroupTargetType",
@@ -753,47 +972,33 @@ __all__ = (
     "ReviewTicketViewTextSnapshot",
     "ReviewView",
     "ReviewViewRevieweeRole",
+    "RewardType",
     "SaveTaskDraftRequest",
-    "SaveTaskDraftRequestCampus",
-    "SaveTaskDraftRequestCategory",
-    "SaveTaskDraftRequestMatchingMode",
-    "SaveTaskDraftRequestRewardType",
     "SendImageMessageBody",
     "SendMessageRequest",
+    "Severity",
     "SubmitCompletionRequest",
     "SubmitCompletionWithImagesFilesBody",
     "SubmitVerificationImageBody",
     "TaskApplicationView",
     "TaskApplicationViewStatus",
     "TaskCandidateView",
-    "TaskCandidateViewCampus",
     "TaskCandidateViewStatus",
+    "TaskCategory",
     "TaskDetailView",
     "TaskDetailViewCampus",
-    "TaskDetailViewCancellationReason",
     "TaskDetailViewCategory",
-    "TaskDetailViewEscrowStatus",
     "TaskDetailViewMatchingMode",
-    "TaskDetailViewMyRole",
     "TaskDetailViewRewardType",
     "TaskDetailViewStatus",
     "TaskDisputeView",
-    "TaskDisputeViewInitiatorRole",
-    "TaskDisputeViewRuling",
     "TaskDisputeViewStatus",
-    "TaskDisputeViewTaskStatus",
     "TaskDraftView",
-    "TaskDraftViewCampus",
-    "TaskDraftViewCategory",
-    "TaskDraftViewMatchingMode",
-    "TaskDraftViewRewardType",
     "TaskHistoryView",
     "TaskHistoryViewEventType",
-    "TaskHistoryViewFromStatus",
     "TaskHistoryViewToStatus",
     "TaskListItemView",
     "TaskListItemViewCampus",
-    "TaskListItemViewCancellationReason",
     "TaskListItemViewCategory",
     "TaskListItemViewMatchingMode",
     "TaskListItemViewRewardType",
@@ -804,12 +1009,13 @@ __all__ = (
     "TaskOverviewItemRewardType",
     "TaskOverviewItemTaskStatus",
     "TaskReputation",
+    "TaskRole",
+    "TaskStatus",
     "TaskStatusCount",
     "TaskStatusCountCode",
     "TaskVersionRequest",
     "TaskView",
     "TaskViewCampus",
-    "TaskViewCancellationReason",
     "TaskViewCategory",
     "TaskViewMatchingMode",
     "TaskViewRewardType",
@@ -824,16 +1030,12 @@ __all__ = (
     "UpdatePostFilesBody",
     "UpdatePostRequest",
     "UpdateUserProfileRequest",
-    "UpdateUserProfileRequestCampus",
     "UploadAvatarBody",
     "UserBlockView",
     "UserFollowView",
     "UserHomepageView",
-    "UserHomepageViewCampus",
     "UserProfileView",
-    "UserProfileViewCampus",
     "UserSearchView",
-    "UserSearchViewCampus",
     "UserView",
     "UserViewRole",
     "ValidationError",

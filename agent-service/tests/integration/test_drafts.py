@@ -77,11 +77,20 @@ async def test_replace_only_sends_the_model_supplied_content(agent):
     client, model, stub = agent
     stub.save(7, {**task_fields(), "routeHint": "旧取件码"})
     thread = await create_thread(client)
-    fields = {"title": "只留标题", "requiresProof": False, "rewardAmount": None}
+    fields = {
+        "title": "只留标题",
+        "requiresProof": False,
+        "rewardAmount": None,
+        "deadline": None,
+        "category": None,
+    }
     model.enqueue(tool_call("update_task_draft", {"draftId": 7, "draftVersion": 1, **fields}))
     _, events = await run(client, thread, "把原来的内容清掉")
     assert finished(events)
     assert [call[:3] for call in stub.calls] == [("PUT", "/task-drafts/7", fields)]
+    (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    assert result["title"] == fields["title"]
+    assert result["category"] is result["deadline"] is result["rewardAmount"] is None
 
 
 async def test_sdk_receives_local_time_and_returns_the_offset_to_the_model(agent):

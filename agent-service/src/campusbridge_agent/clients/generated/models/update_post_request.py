@@ -19,13 +19,13 @@ class UpdatePostRequest:
         content (str):
         tags (list[str]): 话题标签，去除首尾空白并去重
         title (str):
-        keep_file_ids (list[int] | Unset): 按显示顺序保留的本帖图片编号
+        keep_file_ids (list[int] | None | Unset): 按显示顺序保留的本帖图片编号
     """
 
     content: str
     tags: list[str]
     title: str
-    keep_file_ids: list[int] | Unset = UNSET
+    keep_file_ids: list[int] | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -35,8 +35,13 @@ class UpdatePostRequest:
 
         title = self.title
 
-        keep_file_ids: list[int] | Unset = UNSET
-        if not isinstance(self.keep_file_ids, Unset):
+        keep_file_ids: list[int] | None | Unset
+        if isinstance(self.keep_file_ids, Unset):
+            keep_file_ids = UNSET
+        elif isinstance(self.keep_file_ids, list):
+            keep_file_ids = self.keep_file_ids
+
+        else:
             keep_file_ids = self.keep_file_ids
 
         field_dict: dict[str, Any] = {}
@@ -62,7 +67,22 @@ class UpdatePostRequest:
 
         title = d.pop("title")
 
-        keep_file_ids = cast(list[int], d.pop("keepFileIds", UNSET))
+        def _parse_keep_file_ids(data: object) -> list[int] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                keep_file_ids_type_0 = cast(list[int], data)
+
+                return keep_file_ids_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[int] | None | Unset, data)
+
+        keep_file_ids = _parse_keep_file_ids(d.pop("keepFileIds", UNSET))
 
         update_post_request = cls(
             content=content,

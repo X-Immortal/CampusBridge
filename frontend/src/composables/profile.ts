@@ -4,29 +4,25 @@ import { usePageBounds } from './useQueryPage'
 import { useRequest } from './useRequest'
 import { taskRoles } from '@/constants/task'
 
-export type ProfileItem = Omit<Schema<'ContentItemView'>, 'itemType' | 'status'> & (
-  | { itemType: 'POST'; status: Schema<'PostView'>['status'] }
-  | { itemType: 'TASK'; status: Schema<'PublicTaskSummary'>['status'] }
-)
+export type ProfileItem = ReturnType<typeof profileTask> | ReturnType<typeof profilePost>
 
-export function profileTask({ id, ...task }: Schema<'PublicTaskSummary'>): ProfileItem {
+export function profileTask({ id, ...task }: Schema<'PublicTaskSummary'>) {
   return {
     ...task,
-    itemType: 'TASK',
+    itemType: 'TASK' as const,
     sourceId: id,
-    tags: [],
     deadline: task.status === 'OPEN' ? task.deadline : undefined
   }
 }
 
-export function profilePost(post: Schema<'PostView'>): ProfileItem {
+export function profilePost(post: Schema<'PostView'>) {
   return {
-    itemType: 'POST',
+    itemType: 'POST' as const,
     sourceId: post.id,
     status: post.status,
     title: post.title,
     summary: post.content,
-    tags: post.tags ?? [],
+    tags: post.tags,
     authorId: post.authorId,
     authorName: post.authorName,
     authorAvatarUrl: post.authorAvatarUrl,

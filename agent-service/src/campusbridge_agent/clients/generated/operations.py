@@ -92,6 +92,7 @@ type BusinessResult = (
     | DisputeView
     | MessagePage
     | NegotiationView
+    | None
     | NotificationUnreadView
     | NotificationView
     | PagedResultConversationView
@@ -655,24 +656,44 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "campus": {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
+                "campus": {
+                    "oneOf": [
+                        {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
+                        {"type": "null"},
+                    ]
+                },
                 "category": {
-                    "type": "string",
-                    "description": "任务品类",
-                    "enum": ["ERRAND", "AGENCY", "TUTORING"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "任务品类",
+                            "enum": ["ERRAND", "AGENCY", "TUTORING"],
+                        },
+                        {"type": "null"},
+                    ]
                 },
-                "completionStandard": {"type": "string", "maxLength": 500, "minLength": 0},
-                "deadline": {"type": "string", "format": "date-time"},
-                "deliveryDeadline": {"type": "string", "format": "date-time"},
-                "deliveryLocation": {"type": "string", "maxLength": 120, "minLength": 0},
-                "description": {"type": "string", "maxLength": 2000, "minLength": 0},
-                "location": {"type": "string", "maxLength": 120, "minLength": 0},
+                "completionStandard": {
+                    "type": ["string", "null"],
+                    "maxLength": 500,
+                    "minLength": 0,
+                },
+                "deadline": {"type": ["string", "null"], "format": "date-time"},
+                "deliveryDeadline": {"type": ["string", "null"], "format": "date-time"},
+                "deliveryLocation": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
+                "description": {"type": ["string", "null"], "maxLength": 2000, "minLength": 0},
+                "location": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
                 "matchingMode": {
-                    "type": "string",
                     "description": "省略时沿用品类默认模式",
-                    "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "接单模式",
+                            "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                        },
+                        {"type": "null"},
+                    ],
                 },
-                "requiresProof": {"type": "boolean"},
+                "requiresProof": {"type": ["boolean", "null"]},
                 "rewardAmount": {
                     "type": ["integer", "null"],
                     "format": "int32",
@@ -687,17 +708,22 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "minLength": 0,
                 },
                 "rewardType": {
-                    "type": "string",
-                    "description": "任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）",
-                    "enum": ["FREE", "ONLINE", "OFFLINE"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）",
+                            "enum": ["FREE", "ONLINE", "OFFLINE"],
+                        },
+                        {"type": "null"},
+                    ]
                 },
                 "routeHint": {
-                    "type": "string",
+                    "type": ["string", "null"],
                     "description": "私密交付提示，可填写联系方式",
                     "maxLength": 300,
                     "minLength": 0,
                 },
-                "title": {"type": "string", "maxLength": 100, "minLength": 0},
+                "title": {"type": ["string", "null"], "maxLength": 100, "minLength": 0},
             },
             "required": [],
             "additionalProperties": False,
@@ -715,24 +741,44 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "properties": {
                 "draftId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
                 "draftVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
-                "campus": {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
+                "campus": {
+                    "oneOf": [
+                        {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
+                        {"type": "null"},
+                    ]
+                },
                 "category": {
-                    "type": "string",
-                    "description": "任务品类",
-                    "enum": ["ERRAND", "AGENCY", "TUTORING"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "任务品类",
+                            "enum": ["ERRAND", "AGENCY", "TUTORING"],
+                        },
+                        {"type": "null"},
+                    ]
                 },
-                "completionStandard": {"type": "string", "maxLength": 500, "minLength": 0},
-                "deadline": {"type": "string", "format": "date-time"},
-                "deliveryDeadline": {"type": "string", "format": "date-time"},
-                "deliveryLocation": {"type": "string", "maxLength": 120, "minLength": 0},
-                "description": {"type": "string", "maxLength": 2000, "minLength": 0},
-                "location": {"type": "string", "maxLength": 120, "minLength": 0},
+                "completionStandard": {
+                    "type": ["string", "null"],
+                    "maxLength": 500,
+                    "minLength": 0,
+                },
+                "deadline": {"type": ["string", "null"], "format": "date-time"},
+                "deliveryDeadline": {"type": ["string", "null"], "format": "date-time"},
+                "deliveryLocation": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
+                "description": {"type": ["string", "null"], "maxLength": 2000, "minLength": 0},
+                "location": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
                 "matchingMode": {
-                    "type": "string",
                     "description": "省略时沿用品类默认模式",
-                    "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "接单模式",
+                            "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                        },
+                        {"type": "null"},
+                    ],
                 },
-                "requiresProof": {"type": "boolean"},
+                "requiresProof": {"type": ["boolean", "null"]},
                 "rewardAmount": {
                     "type": ["integer", "null"],
                     "format": "int32",
@@ -747,17 +793,22 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "minLength": 0,
                 },
                 "rewardType": {
-                    "type": "string",
-                    "description": "任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）",
-                    "enum": ["FREE", "ONLINE", "OFFLINE"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）",
+                            "enum": ["FREE", "ONLINE", "OFFLINE"],
+                        },
+                        {"type": "null"},
+                    ]
                 },
                 "routeHint": {
-                    "type": "string",
+                    "type": ["string", "null"],
                     "description": "私密交付提示，可填写联系方式",
                     "maxLength": 300,
                     "minLength": 0,
                 },
-                "title": {"type": "string", "maxLength": 100, "minLength": 0},
+                "title": {"type": ["string", "null"], "maxLength": 100, "minLength": 0},
             },
             "required": ["draftId", "draftVersion"],
             "additionalProperties": False,
@@ -814,13 +865,19 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                 "completionStandard": {"type": "string", "maxLength": 500, "minLength": 1},
                 "deadline": {"type": "string", "format": "date-time"},
                 "deliveryDeadline": {"type": "string", "format": "date-time"},
-                "deliveryLocation": {"type": "string", "maxLength": 120, "minLength": 0},
+                "deliveryLocation": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
                 "description": {"type": "string", "maxLength": 2000, "minLength": 1},
                 "location": {"type": "string", "maxLength": 120, "minLength": 1},
                 "matchingMode": {
-                    "type": "string",
                     "description": "省略时沿用品类默认模式",
-                    "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "接单模式",
+                            "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                        },
+                        {"type": "null"},
+                    ],
                 },
                 "requiresProof": {"type": "boolean"},
                 "rewardAmount": {
@@ -842,7 +899,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "enum": ["FREE", "ONLINE", "OFFLINE"],
                 },
                 "routeHint": {
-                    "type": "string",
+                    "type": ["string", "null"],
                     "description": "私密交付提示，可填写联系方式",
                     "maxLength": 300,
                     "minLength": 0,
@@ -897,13 +954,19 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                 "completionStandard": {"type": "string", "maxLength": 500, "minLength": 1},
                 "deadline": {"type": "string", "format": "date-time"},
                 "deliveryDeadline": {"type": "string", "format": "date-time"},
-                "deliveryLocation": {"type": "string", "maxLength": 120, "minLength": 0},
+                "deliveryLocation": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
                 "description": {"type": "string", "maxLength": 2000, "minLength": 1},
                 "location": {"type": "string", "maxLength": 120, "minLength": 1},
                 "matchingMode": {
-                    "type": "string",
                     "description": "省略时沿用品类默认模式",
-                    "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "接单模式",
+                            "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                        },
+                        {"type": "null"},
+                    ],
                 },
                 "requiresProof": {"type": "boolean"},
                 "rewardAmount": {
@@ -925,7 +988,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "enum": ["FREE", "ONLINE", "OFFLINE"],
                 },
                 "routeHint": {
-                    "type": "string",
+                    "type": ["string", "null"],
                     "description": "私密交付提示，可填写联系方式",
                     "maxLength": 300,
                     "minLength": 0,
@@ -967,13 +1030,19 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                 "completionStandard": {"type": "string", "maxLength": 500, "minLength": 1},
                 "deadline": {"type": "string", "format": "date-time"},
                 "deliveryDeadline": {"type": "string", "format": "date-time"},
-                "deliveryLocation": {"type": "string", "maxLength": 120, "minLength": 0},
+                "deliveryLocation": {"type": ["string", "null"], "maxLength": 120, "minLength": 0},
                 "description": {"type": "string", "maxLength": 2000, "minLength": 1},
                 "location": {"type": "string", "maxLength": 120, "minLength": 1},
                 "matchingMode": {
-                    "type": "string",
                     "description": "省略时沿用品类默认模式",
-                    "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                    "oneOf": [
+                        {
+                            "type": "string",
+                            "description": "接单模式",
+                            "enum": ["DIRECT_ACCEPT", "APPLICATION"],
+                        },
+                        {"type": "null"},
+                    ],
                 },
                 "requiresProof": {"type": "boolean"},
                 "rewardAmount": {
@@ -995,7 +1064,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "enum": ["FREE", "ONLINE", "OFFLINE"],
                 },
                 "routeHint": {
-                    "type": "string",
+                    "type": ["string", "null"],
                     "description": "私密交付提示，可填写联系方式",
                     "maxLength": 300,
                     "minLength": 0,
@@ -1509,7 +1578,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                 "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
                 "negotiationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
                 "action": {"type": "string", "enum": ["ACCEPT", "REJECT", "WITHDRAW"]},
-                "rejectionReason": {"type": "string", "maxLength": 300, "minLength": 0},
+                "rejectionReason": {"type": ["string", "null"], "maxLength": 300, "minLength": 0},
             },
             "required": ["taskId", "negotiationId", "action"],
             "additionalProperties": False,
@@ -1606,7 +1675,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "type": "object",
             "properties": {
                 "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "comment": {"type": "string", "maxLength": 500, "minLength": 0},
+                "comment": {"type": ["string", "null"], "maxLength": 500, "minLength": 0},
                 "rating": {"type": "integer", "format": "int32", "maximum": 5, "minimum": 1},
             },
             "required": ["taskId", "rating"],
@@ -1783,7 +1852,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "properties": {
                 "content": {"type": "string", "maxLength": 5000, "minLength": 1},
                 "tags": {
-                    "type": "array",
+                    "type": ["array", "null"],
                     "description": "话题标签，去除首尾空白并去重",
                     "items": {"type": "string", "maxLength": 20, "minLength": 1},
                     "maxItems": 5,
@@ -1807,7 +1876,11 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "properties": {
                 "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
                 "content": {"type": "string", "maxLength": 2000, "minLength": 1},
-                "parentReplyId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "parentReplyId": {
+                    "type": ["integer", "null"],
+                    "format": "int64",
+                    "exclusiveMinimum": 0,
+                },
             },
             "required": ["postId", "content"],
             "additionalProperties": False,

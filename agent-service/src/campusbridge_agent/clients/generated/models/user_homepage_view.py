@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.user_homepage_view_campus import UserHomepageViewCampus
-from ..types import UNSET, Unset
+from ..models.campus import Campus
 
 if TYPE_CHECKING:
     from ..models.review_summary import ReviewSummary
@@ -20,47 +19,52 @@ T = TypeVar("T", bound="UserHomepageView")
 class UserHomepageView:
     """
     Attributes:
-        avatar_url (str | Unset):
-        bio (str | Unset):
-        campus (UserHomepageViewCampus | Unset):
-        college (str | Unset):
-        followed_by_current_user (bool | Unset):
-        follower_count (int | Unset):
-        following_count (int | Unset):
-        interest_tags (list[str] | Unset):
-        mutual_follow (bool | Unset):
-        nickname (str | Unset):
-        review_summary (ReviewSummary | Unset):
-        skill_tags (list[str] | Unset):
-        user_id (int | Unset):
-        verified (bool | Unset):
+        avatar_url (None | str):
+        bio (None | str):
+        campus (Campus | None):
+        college (None | str):
+        followed_by_current_user (bool):
+        follower_count (int):
+        following_count (int):
+        interest_tags (list[str]):
+        mutual_follow (bool):
+        nickname (str):
+        review_summary (ReviewSummary):
+        skill_tags (list[str]):
+        user_id (int):
+        verified (bool):
     """
 
-    avatar_url: str | Unset = UNSET
-    bio: str | Unset = UNSET
-    campus: UserHomepageViewCampus | Unset = UNSET
-    college: str | Unset = UNSET
-    followed_by_current_user: bool | Unset = UNSET
-    follower_count: int | Unset = UNSET
-    following_count: int | Unset = UNSET
-    interest_tags: list[str] | Unset = UNSET
-    mutual_follow: bool | Unset = UNSET
-    nickname: str | Unset = UNSET
-    review_summary: ReviewSummary | Unset = UNSET
-    skill_tags: list[str] | Unset = UNSET
-    user_id: int | Unset = UNSET
-    verified: bool | Unset = UNSET
+    avatar_url: None | str
+    bio: None | str
+    campus: Campus | None
+    college: None | str
+    followed_by_current_user: bool
+    follower_count: int
+    following_count: int
+    interest_tags: list[str]
+    mutual_follow: bool
+    nickname: str
+    review_summary: ReviewSummary
+    skill_tags: list[str]
+    user_id: int
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
+        bio: None | str
         bio = self.bio
 
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
+        campus: None | str
+        if isinstance(self.campus, Campus):
             campus = self.campus.value
+        else:
+            campus = self.campus
 
+        college: None | str
         college = self.college
 
         followed_by_current_user = self.followed_by_current_user
@@ -69,21 +73,15 @@ class UserHomepageView:
 
         following_count = self.following_count
 
-        interest_tags: list[str] | Unset = UNSET
-        if not isinstance(self.interest_tags, Unset):
-            interest_tags = self.interest_tags
+        interest_tags = self.interest_tags
 
         mutual_follow = self.mutual_follow
 
         nickname = self.nickname
 
-        review_summary: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.review_summary, Unset):
-            review_summary = self.review_summary.to_dict()
+        review_summary = self.review_summary.to_dict()
 
-        skill_tags: list[str] | Unset = UNSET
-        if not isinstance(self.skill_tags, Unset):
-            skill_tags = self.skill_tags
+        skill_tags = self.skill_tags
 
         user_id = self.user_id
 
@@ -91,35 +89,24 @@ class UserHomepageView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if bio is not UNSET:
-            field_dict["bio"] = bio
-        if campus is not UNSET:
-            field_dict["campus"] = campus
-        if college is not UNSET:
-            field_dict["college"] = college
-        if followed_by_current_user is not UNSET:
-            field_dict["followedByCurrentUser"] = followed_by_current_user
-        if follower_count is not UNSET:
-            field_dict["followerCount"] = follower_count
-        if following_count is not UNSET:
-            field_dict["followingCount"] = following_count
-        if interest_tags is not UNSET:
-            field_dict["interestTags"] = interest_tags
-        if mutual_follow is not UNSET:
-            field_dict["mutualFollow"] = mutual_follow
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
-        if review_summary is not UNSET:
-            field_dict["reviewSummary"] = review_summary
-        if skill_tags is not UNSET:
-            field_dict["skillTags"] = skill_tags
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+                "bio": bio,
+                "campus": campus,
+                "college": college,
+                "followedByCurrentUser": followed_by_current_user,
+                "followerCount": follower_count,
+                "followingCount": following_count,
+                "interestTags": interest_tags,
+                "mutualFollow": mutual_follow,
+                "nickname": nickname,
+                "reviewSummary": review_summary,
+                "skillTags": skill_tags,
+                "userId": user_id,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
@@ -128,43 +115,62 @@ class UserHomepageView:
         from ..models.review_summary import ReviewSummary
 
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
 
-        bio = d.pop("bio", UNSET)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        _campus = d.pop("campus", UNSET)
-        campus: UserHomepageViewCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = UserHomepageViewCampus(_campus)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        college = d.pop("college", UNSET)
+        def _parse_bio(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        followed_by_current_user = d.pop("followedByCurrentUser", UNSET)
+        bio = _parse_bio(d.pop("bio"))
 
-        follower_count = d.pop("followerCount", UNSET)
+        def _parse_campus(data: object) -> Campus | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                campus_type_0 = Campus(data)
 
-        following_count = d.pop("followingCount", UNSET)
+                return campus_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Campus | None, data)
 
-        interest_tags = cast(list[str], d.pop("interestTags", UNSET))
+        campus = _parse_campus(d.pop("campus"))
 
-        mutual_follow = d.pop("mutualFollow", UNSET)
+        def _parse_college(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        nickname = d.pop("nickname", UNSET)
+        college = _parse_college(d.pop("college"))
 
-        _review_summary = d.pop("reviewSummary", UNSET)
-        review_summary: ReviewSummary | Unset
-        if isinstance(_review_summary, Unset):
-            review_summary = UNSET
-        else:
-            review_summary = ReviewSummary.from_dict(_review_summary)
+        followed_by_current_user = d.pop("followedByCurrentUser")
 
-        skill_tags = cast(list[str], d.pop("skillTags", UNSET))
+        follower_count = d.pop("followerCount")
 
-        user_id = d.pop("userId", UNSET)
+        following_count = d.pop("followingCount")
 
-        verified = d.pop("verified", UNSET)
+        interest_tags = cast(list[str], d.pop("interestTags"))
+
+        mutual_follow = d.pop("mutualFollow")
+
+        nickname = d.pop("nickname")
+
+        review_summary = ReviewSummary.from_dict(d.pop("reviewSummary"))
+
+        skill_tags = cast(list[str], d.pop("skillTags"))
+
+        user_id = d.pop("userId")
+
+        verified = d.pop("verified")
 
         user_homepage_view = cls(
             avatar_url=avatar_url,

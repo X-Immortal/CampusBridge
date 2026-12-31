@@ -120,6 +120,7 @@ async function openTarget(row: Schema<'ReportGroup'>) {
           <el-table-column label="最近举报时间" min-width="170">
             <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.lastReportedAt) }}</span></template>
           </el-table-column>
+          <!-- @vue-generic {Schema<'ReportGroup'>} -->
           <el-table-column label="操作" width="120" fixed="right">
             <template #default="{ row }">
               <el-button type="primary" link @click="openTarget(row)">

@@ -1,5 +1,6 @@
 import json
 
+from core_data import proof, reputation
 from scripted import (
     BusinessStub,
     ScriptedModel,
@@ -17,7 +18,12 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
     proof_text = "测试凭证中的交付细节"
     attachment = "https://example.test/private/file.png"
     secret = "本人可读取的测试取件口令"
+    submission = proof(44, 70, proof_text, submitterId=101)
     stub.routes[("GET", "/tasks/70")] = {
+        **stub.task,
+        "myRole": "PROVIDER",
+        "requesterReputation": reputation(202),
+        "providerReputation": reputation(101),
         "id": 70,
         "requesterId": 202,
         "providerId": 101,
@@ -26,8 +32,16 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
         "routeHint": secret,
         "submissions": [
             {
-                "proof": {"id": 44, "taskId": 70, "description": proof_text},
-                "attachments": [{"id": 7, "fileUrl": attachment}],
+                "proof": submission,
+                "attachments": [
+                    {
+                        "id": 7,
+                        "fileUrl": attachment,
+                        "contentType": "image/png",
+                        "fileName": "proof.png",
+                        "size": 128,
+                    }
+                ],
             }
         ],
     }
@@ -47,7 +61,7 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
         assert [row["routeHint"] for row in results] == [stub.task["routeHint"], secret]
         assert results[-1]["submissions"] == [
             {
-                "proof": {"id": 44, "taskId": 70, "description": proof_text},
+                "proof": submission,
                 "attachments": [{"id": 7}],
             }
         ]

@@ -106,6 +106,7 @@ async function review(reason?: string) {
             <el-table-column label="提交时间" min-width="136">
               <template #default="{ row }"><span class="muted tabular">{{ formatDateTime(row.createdAt) }}</span></template>
             </el-table-column>
+            <!-- @vue-generic {Schema<'VerificationDetail'>} -->
             <el-table-column label="操作" width="76" align="right">
               <template #default="{ row }">
                 <el-button type="primary" link @click="selectItem(row)">

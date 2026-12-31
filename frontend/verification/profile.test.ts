@@ -22,14 +22,22 @@ it('更换头像等后续刷新不会掩盖同一字段的编辑冲突', () => {
   const draft = { ...base, nickname: '本页' }
   const remote = { nickname: '另一页' }
   const first = mergeProfile(base, draft, remote)
-  const next = mergeProfile(first.base, first.values, { ...remote, avatarUrl: 'avatar.png' })
+  const refreshed = { ...remote, avatarUrl: 'avatar.png' }
+  const next = mergeProfile(first.base, first.values, refreshed)
   assert.deepEqual(next.conflicts, ['昵称'])
   assert.equal(next.values.nickname, '本页')
   assert.equal(next.base.nickname, '小陈')
 })
 
+const emptySummary = {
+  averageRating: 0,
+  requesterCompletedCount: 0, requesterBreachCount: 0, requesterReviewCount: 0, requesterPositiveRate: 0,
+  providerCompletedCount: 0, providerBreachCount: 0, providerReviewCount: 0, providerPositiveRate: 0
+}
+
 it('合作记录按主页用户的角色分别统计，未收到评价时仍显示完成和违约次数', () => {
   const summary = profileReviewSummary({
+    ...emptySummary,
     averageRating: 4,
     requesterCompletedCount: 2, requesterBreachCount: 1, requesterReviewCount: 0, requesterPositiveRate: 0,
     providerCompletedCount: 5, providerReviewCount: 3, providerPositiveRate: 2 / 3
@@ -43,13 +51,14 @@ it('合作记录按主页用户的角色分别统计，未收到评价时仍显�
 })
 
 it('有评价且没有好评时显示 0%，与暂无评价区分', () => {
-  const { roles } = profileReviewSummary({ requesterReviewCount: 1, requesterPositiveRate: 0 })
+  const { roles } = profileReviewSummary({ ...emptySummary, requesterReviewCount: 1, requesterPositiveRate: 0 })
   assert.equal(roles[0].positiveRate, '0%')
   assert.equal(roles[1].positiveRate, undefined)
 })
 
 it('合作评价合计两个角色收到的评价，平均分沿用全部评价的平均星级', () => {
   const summary = profileReviewSummary({
+    ...emptySummary,
     averageRating: 4.25, requesterReviewCount: 1, requesterPositiveRate: 0,
     providerReviewCount: 3, providerPositiveRate: 1
   })
@@ -58,7 +67,7 @@ it('合作评价合计两个角色收到的评价，平均分沿用全部评价�
 })
 
 it('尚未收到评价时不展示零分，保留已经完成的任务数', () => {
-  const summary = profileReviewSummary({ averageRating: 0, requesterCompletedCount: 1 })
+  const summary = profileReviewSummary({ ...emptySummary, requesterCompletedCount: 1 })
   assert.equal(summary.reviewCount, 0)
   assert.equal(summary.averageRating, undefined)
   assert.equal(summary.roles[0].completed, 1)
@@ -69,7 +78,8 @@ it('主页任务保留首页的摘要、路线和接单方式，仅招募中的�
   const task = {
     id: 10, title: '送书', summary: '送三本书到交换摊。', category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT',
     campus: '仙林', location: '文学院资料室', deliveryLocation: '图书馆西连廊',
-    deadline: '2026-12-29T16:00:00', rewardType: 'ONLINE', rewardAmount: 10
+    createdAt: '2026-12-27T16:00:00', deadline: '2026-12-29T16:00:00', deliveryDeadline: '2026-12-30T16:00:00',
+    rewardType: 'ONLINE', rewardAmount: 10, rewardDescription: null
   } as const
   const card = profileTask({ ...task, status: 'OPEN' })
   assert.equal(card.itemType, 'TASK')
@@ -90,6 +100,8 @@ it('主页任务保留首页的摘要、路线和接单方式，仅招募中的�
 it('关闭评论的公开帖子保留配图、互动计数和当前用户的互动状态', () => {
   const card = profilePost({
     id: 7, title: '工具借用', content: '已经归还', tags: ['维修'], status: 'CLOSED',
+    authorId: 2, authorName: '小陈', authorAvatarUrl: null, imageCount: 1, pinnedReplyId: null,
+    createdAt: '2026-12-13T12:00:00', updatedAt: '2026-12-13T12:00:00',
     coverUrl: '/cover.png', viewerLiked: false, viewerMarked: true, replyCount: 3, likeCount: 2, markCount: 10
   })
   assert.equal(card.sourceId, 7)

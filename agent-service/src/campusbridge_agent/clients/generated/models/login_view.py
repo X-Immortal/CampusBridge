@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="LoginView")
 
 
@@ -16,12 +14,12 @@ class LoginView:
     """登录与续期签发的访问令牌及其有效秒数
 
     Attributes:
-        access_token (str | Unset):
-        expires_in (int | Unset):
+        access_token (str):
+        expires_in (int):
     """
 
-    access_token: str | Unset = UNSET
-    expires_in: int | Unset = UNSET
+    access_token: str
+    expires_in: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -31,20 +29,21 @@ class LoginView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if access_token is not UNSET:
-            field_dict["accessToken"] = access_token
-        if expires_in is not UNSET:
-            field_dict["expiresIn"] = expires_in
+        field_dict.update(
+            {
+                "accessToken": access_token,
+                "expiresIn": expires_in,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        access_token = d.pop("accessToken", UNSET)
+        access_token = d.pop("accessToken")
 
-        expires_in = d.pop("expiresIn", UNSET)
+        expires_in = d.pop("expiresIn")
 
         login_view = cls(
             access_token=access_token,

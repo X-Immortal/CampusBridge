@@ -1,25 +1,25 @@
 import assert from 'node:assert/strict'
+import { taskDetail } from '../fixtures'
 import type { Page } from 'playwright'
 import type { Schema } from '@/api/types'
 import { browserTest, button, conflict, formData, image, mockOpenDispute, result } from './fixture'
 
 type Task = Schema<'TaskDetailView'>
-const open = {
-  id: 1, title: '帮忙取件', requesterId: 4, requesterName: '小林', termsVersion: 3, status: 'OPEN', candidateCount: 0,
-  category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT', campus: '仙林', location: '驿站',
-  description: '一个包裹', completionStandard: '送到门口', requiresProof: false,
-  rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN',
-  deadline: '2099-03-04T12:00:00', deliveryDeadline: '2099-03-05T12:00:00'
-} satisfies Task
+const open = taskDetail({
+  requesterId: 4, requesterName: '小林', termsVersion: 3, rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN'
+})
 const working = {
   ...open, myRole: 'PROVIDER', providerId: 2, providerName: '小陈',
   status: 'IN_PROGRESS', cancellationAt: '2099-03-06T12:00:00'
 } satisfies Task
 const owner = { myRole: 'REQUESTER', requesterId: 2, requesterName: '小陈' } as const
-const proof = { id: 8, taskId: 1, description: '包裹已送到', submittedAt: '2099-03-04T14:00:00' }
+const proof: Schema<'CompletionProofView'> = {
+  id: 8, taskId: 1, submitterId: 4, description: '包裹已送到', submittedAt: '2099-03-04T14:00:00',
+  deliveryDeadline: open.deliveryDeadline, rejectedAt: null, rejectReason: null
+}
 const checking = {
   ...open, ...owner, providerId: 4, providerName: '小林', status: 'PENDING_CONFIRMATION',
-  submissions: [{ proof }], autoConfirmAt: '2099-03-06T14:00:00'
+  submissions: [{ proof, attachments: [] }], autoConfirmAt: '2099-03-06T14:00:00'
 } satisfies Task
 
 async function detail(page: Page, task: Task) {
@@ -120,12 +120,16 @@ browserTest('提交申请后按申请编号撤回，恢复重新申请入口', a
     result(route, { items: application ? [{ task, application }] : [] }))
   await page.route('**/api/v1/tasks/1/applications', route => {
     writes.push(route.request().postDataJSON())
-    application = { id: 31, applicantId: 2, status: 'PENDING' }
+    application = {
+      id: 31, taskId: task.id, termsVersion: task.termsVersion, applicantId: 2, status: 'PENDING',
+      message: '我有空', createdAt: '2099-03-02T12:00:00', handledAt: null
+    }
     return result(route, application)
   })
   await page.route('**/api/v1/task-applications/31', route => {
     writes.push(route.request().method())
-    application = { ...application, status: 'WITHDRAWN' }
+    assert.ok(application)
+    application = { ...application, status: 'WITHDRAWN', handledAt: '2099-03-02T12:05:00' }
     return result(route, application)
   })
   await detail(page, task)
@@ -202,7 +206,7 @@ browserTest('发布人退回当前凭证须填写原因，退回后等待补交'
     writes.push(route.request().postDataJSON())
     task.status = 'IN_PROGRESS'
     task.cancellationAt = working.cancellationAt
-    task.submissions = [{ proof: { ...proof, rejectedAt: '2099-03-04T16:00:00', rejectReason: '请补图' } }]
+    task.submissions = [{ attachments: [], proof: { ...proof, rejectedAt: '2099-03-04T16:00:00', rejectReason: '请补图' } }]
     return result(route, null)
   })
   await detail(page, task)
@@ -225,9 +229,9 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
     confirmations.push(route.request().postDataJSON())
     if (confirmations.length === 1) {
       task.submissions = [
-        { proof: { ...proof, id: 9, description: '补交的新凭证' } },
-        { proof: { ...proof, rejectedAt: '2099-03-04T15:00:00' } },
-        { proof: { ...proof, id: 7, rejectedAt: '2099-03-04T13:00:00' } }
+        { attachments: [], proof: { ...proof, id: 9, description: '补交的新凭证' } },
+        { attachments: [], proof: { ...proof, rejectedAt: '2099-03-04T15:00:00' } },
+        { attachments: [], proof: { ...proof, id: 7, rejectedAt: '2099-03-04T13:00:00' } }
       ]
       return conflict(route)
     }
@@ -269,16 +273,18 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
 })
 
 browserTest('接单人答复取消申请前仍能交付，同意后显示退款且不可评价', async page => {
-  const task: Task = { ...working, negotiations: [
-    { id: 45, status: 'PENDING', initiatorId: 4, expiresAt: '2099-03-05T10:00:00', reason: '不需要了' }
-  ] }
+  const pending: Schema<'NegotiationView'> = {
+    id: 45, status: 'PENDING', initiatorId: 4, expiresAt: '2099-03-05T10:00:00', reason: '不需要了',
+    createdAt: '2099-03-04T10:00:00', expiryReason: null, handledAt: null, handlerId: null, rejectionReason: null
+  }
+  const task: Task = { ...working, negotiations: [pending] }
   const writes: unknown[] = []
   await page.route('**/api/v1/tasks/1/negotiations/45/decision', route => {
     writes.push(route.request().postDataJSON())
     task.status = 'CANCELLED'
     task.cancellationReason = 'MUTUAL_RELEASE'
     task.escrowStatus = 'REFUNDED'
-    task.negotiations = [{ id: 45, status: 'ACCEPTED', initiatorId: 4 }]
+    task.negotiations = [{ ...pending, status: 'ACCEPTED', handlerId: 2, handledAt: '2099-03-04T11:00:00' }]
     return result(route, null)
   })
   await detail(page, task)

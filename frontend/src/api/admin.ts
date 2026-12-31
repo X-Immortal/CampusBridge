@@ -110,9 +110,9 @@ export function listAdminUsers(params?: Query<'listAdminUsers'>) {
 }
 
 export function disableAdminUser(userId: number, data: JsonBody<'disableUser'> = {}) {
-  return request<void>({ method: 'POST', url: `/admin/users/${userId}/disable`, data })
+  return request<Result<'disableUser'>>({ method: 'POST', url: `/admin/users/${userId}/disable`, data })
 }
 
 export function enableAdminUser(userId: number) {
-  return request<void>({ method: 'POST', url: `/admin/users/${userId}/enable` })
+  return request<Result<'enableUser'>>({ method: 'POST', url: `/admin/users/${userId}/enable` })
 }

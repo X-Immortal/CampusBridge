@@ -143,6 +143,7 @@ async function unban(user: AdminUser) {
             </template>
           </el-table-column>
 
+          <!-- @vue-generic {AdminUser} -->
           <el-table-column label="操作" width="100" fixed="right">
             <template #default="{ row }">
               <span v-if="row.role === 'ADMIN'" class="muted">—</span>

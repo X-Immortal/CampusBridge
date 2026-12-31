@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,19 +21,25 @@ class SendMessageRequest:
 
     Attributes:
         content (str):
-        context (MessageContext | Unset): 消息关联的来源对象
+        context (MessageContext | None | Unset):
     """
 
     content: str
-    context: MessageContext | Unset = UNSET
+    context: MessageContext | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        from ..models.message_context import MessageContext
+
         content = self.content
 
-        context: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.context, Unset):
+        context: dict[str, Any] | None | Unset
+        if isinstance(self.context, Unset):
+            context = UNSET
+        elif isinstance(self.context, MessageContext):
             context = self.context.to_dict()
+        else:
+            context = self.context
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -54,12 +60,22 @@ class SendMessageRequest:
         d = dict(src_dict)
         content = d.pop("content")
 
-        _context = d.pop("context", UNSET)
-        context: MessageContext | Unset
-        if isinstance(_context, Unset):
-            context = UNSET
-        else:
-            context = MessageContext.from_dict(_context)
+        def _parse_context(data: object) -> MessageContext | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, dict):
+                    raise TypeError()
+                context_type_0 = MessageContext.from_dict(data)
+
+                return context_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(MessageContext | None | Unset, data)
+
+        context = _parse_context(d.pop("context", UNSET))
 
         send_message_request = cls(
             content=content,

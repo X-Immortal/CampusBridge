@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.point_transaction_view_biz_type import PointTransactionViewBizType
+from ..models.point_biz_type import PointBizType
 from ..models.point_transaction_view_type import PointTransactionViewType
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="PointTransactionView")
 
@@ -18,30 +17,30 @@ T = TypeVar("T", bound="PointTransactionView")
 class PointTransactionView:
     """
     Attributes:
-        balance_after (int | Unset):
-        balance_delta (int | Unset):
-        biz_id (int | Unset):
-        biz_type (PointTransactionViewBizType | Unset): 积分流水关联的业务类型
-        created_at (datetime.datetime | Unset):
-        frozen_after (int | Unset):
-        frozen_delta (int | Unset):
-        id (int | Unset):
-        payment_order_id (int | Unset):
-        remark (str | Unset):
-        type_ (PointTransactionViewType | Unset):
+        balance_after (int):
+        balance_delta (int):
+        biz_id (int | None):
+        biz_type (None | PointBizType):
+        created_at (datetime.datetime):
+        frozen_after (int):
+        frozen_delta (int):
+        id (int):
+        payment_order_id (int | None):
+        remark (str):
+        type_ (PointTransactionViewType):
     """
 
-    balance_after: int | Unset = UNSET
-    balance_delta: int | Unset = UNSET
-    biz_id: int | Unset = UNSET
-    biz_type: PointTransactionViewBizType | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    frozen_after: int | Unset = UNSET
-    frozen_delta: int | Unset = UNSET
-    id: int | Unset = UNSET
-    payment_order_id: int | Unset = UNSET
-    remark: str | Unset = UNSET
-    type_: PointTransactionViewType | Unset = UNSET
+    balance_after: int
+    balance_delta: int
+    biz_id: int | None
+    biz_type: None | PointBizType
+    created_at: datetime.datetime
+    frozen_after: int
+    frozen_delta: int
+    id: int
+    payment_order_id: int | None
+    remark: str
+    type_: PointTransactionViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -49,15 +48,16 @@ class PointTransactionView:
 
         balance_delta = self.balance_delta
 
+        biz_id: int | None
         biz_id = self.biz_id
 
-        biz_type: str | Unset = UNSET
-        if not isinstance(self.biz_type, Unset):
+        biz_type: None | str
+        if isinstance(self.biz_type, PointBizType):
             biz_type = self.biz_type.value
+        else:
+            biz_type = self.biz_type
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         frozen_after = self.frozen_after
 
@@ -65,81 +65,80 @@ class PointTransactionView:
 
         id = self.id
 
+        payment_order_id: int | None
         payment_order_id = self.payment_order_id
 
         remark = self.remark
 
-        type_: str | Unset = UNSET
-        if not isinstance(self.type_, Unset):
-            type_ = self.type_.value
+        type_ = self.type_.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if balance_after is not UNSET:
-            field_dict["balanceAfter"] = balance_after
-        if balance_delta is not UNSET:
-            field_dict["balanceDelta"] = balance_delta
-        if biz_id is not UNSET:
-            field_dict["bizId"] = biz_id
-        if biz_type is not UNSET:
-            field_dict["bizType"] = biz_type
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if frozen_after is not UNSET:
-            field_dict["frozenAfter"] = frozen_after
-        if frozen_delta is not UNSET:
-            field_dict["frozenDelta"] = frozen_delta
-        if id is not UNSET:
-            field_dict["id"] = id
-        if payment_order_id is not UNSET:
-            field_dict["paymentOrderId"] = payment_order_id
-        if remark is not UNSET:
-            field_dict["remark"] = remark
-        if type_ is not UNSET:
-            field_dict["type"] = type_
+        field_dict.update(
+            {
+                "balanceAfter": balance_after,
+                "balanceDelta": balance_delta,
+                "bizId": biz_id,
+                "bizType": biz_type,
+                "createdAt": created_at,
+                "frozenAfter": frozen_after,
+                "frozenDelta": frozen_delta,
+                "id": id,
+                "paymentOrderId": payment_order_id,
+                "remark": remark,
+                "type": type_,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        balance_after = d.pop("balanceAfter", UNSET)
+        balance_after = d.pop("balanceAfter")
 
-        balance_delta = d.pop("balanceDelta", UNSET)
+        balance_delta = d.pop("balanceDelta")
 
-        biz_id = d.pop("bizId", UNSET)
+        def _parse_biz_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        _biz_type = d.pop("bizType", UNSET)
-        biz_type: PointTransactionViewBizType | Unset
-        if isinstance(_biz_type, Unset):
-            biz_type = UNSET
-        else:
-            biz_type = PointTransactionViewBizType(_biz_type)
+        biz_id = _parse_biz_id(d.pop("bizId"))
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        def _parse_biz_type(data: object) -> None | PointBizType:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                biz_type_type_0 = PointBizType(data)
 
-        frozen_after = d.pop("frozenAfter", UNSET)
+                return biz_type_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | PointBizType, data)
 
-        frozen_delta = d.pop("frozenDelta", UNSET)
+        biz_type = _parse_biz_type(d.pop("bizType"))
 
-        id = d.pop("id", UNSET)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        payment_order_id = d.pop("paymentOrderId", UNSET)
+        frozen_after = d.pop("frozenAfter")
 
-        remark = d.pop("remark", UNSET)
+        frozen_delta = d.pop("frozenDelta")
 
-        _type_ = d.pop("type", UNSET)
-        type_: PointTransactionViewType | Unset
-        if isinstance(_type_, Unset):
-            type_ = UNSET
-        else:
-            type_ = PointTransactionViewType(_type_)
+        id = d.pop("id")
+
+        def _parse_payment_order_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        payment_order_id = _parse_payment_order_id(d.pop("paymentOrderId"))
+
+        remark = d.pop("remark")
+
+        type_ = PointTransactionViewType(d.pop("type"))
 
         point_transaction_view = cls(
             balance_after=balance_after,

@@ -18,12 +18,12 @@ class CreatePostRequest:
     Attributes:
         content (str):
         title (str):
-        tags (list[str] | Unset): 话题标签，去除首尾空白并去重
+        tags (list[str] | None | Unset): 话题标签，去除首尾空白并去重
     """
 
     content: str
     title: str
-    tags: list[str] | Unset = UNSET
+    tags: list[str] | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -31,8 +31,13 @@ class CreatePostRequest:
 
         title = self.title
 
-        tags: list[str] | Unset = UNSET
-        if not isinstance(self.tags, Unset):
+        tags: list[str] | None | Unset
+        if isinstance(self.tags, Unset):
+            tags = UNSET
+        elif isinstance(self.tags, list):
+            tags = self.tags
+
+        else:
             tags = self.tags
 
         field_dict: dict[str, Any] = {}
@@ -55,7 +60,22 @@ class CreatePostRequest:
 
         title = d.pop("title")
 
-        tags = cast(list[str], d.pop("tags", UNSET))
+        def _parse_tags(data: object) -> list[str] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                tags_type_0 = cast(list[str], data)
+
+                return tags_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[str] | None | Unset, data)
+
+        tags = _parse_tags(d.pop("tags", UNSET))
 
         create_post_request = cls(
             content=content,

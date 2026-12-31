@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-defineProps<{ userId?: number; name?: string; src?: string | null; own?: boolean }>()
+defineProps<{ userId?: number | null; name?: string | null; src?: string | null; own?: boolean }>()
 </script>
 
 <template>

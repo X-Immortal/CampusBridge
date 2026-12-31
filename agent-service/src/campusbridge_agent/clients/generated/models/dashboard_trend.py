@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="DashboardTrend")
 
 
@@ -15,59 +13,50 @@ T = TypeVar("T", bound="DashboardTrend")
 class DashboardTrend:
     """
     Attributes:
-        days (list[str] | Unset):
-        new_posts (list[int] | Unset):
-        new_tasks (list[int] | Unset):
-        new_users (list[int] | Unset):
+        days (list[str]):
+        new_posts (list[int]):
+        new_tasks (list[int]):
+        new_users (list[int]):
     """
 
-    days: list[str] | Unset = UNSET
-    new_posts: list[int] | Unset = UNSET
-    new_tasks: list[int] | Unset = UNSET
-    new_users: list[int] | Unset = UNSET
+    days: list[str]
+    new_posts: list[int]
+    new_tasks: list[int]
+    new_users: list[int]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        days: list[str] | Unset = UNSET
-        if not isinstance(self.days, Unset):
-            days = self.days
+        days = self.days
 
-        new_posts: list[int] | Unset = UNSET
-        if not isinstance(self.new_posts, Unset):
-            new_posts = self.new_posts
+        new_posts = self.new_posts
 
-        new_tasks: list[int] | Unset = UNSET
-        if not isinstance(self.new_tasks, Unset):
-            new_tasks = self.new_tasks
+        new_tasks = self.new_tasks
 
-        new_users: list[int] | Unset = UNSET
-        if not isinstance(self.new_users, Unset):
-            new_users = self.new_users
+        new_users = self.new_users
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if days is not UNSET:
-            field_dict["days"] = days
-        if new_posts is not UNSET:
-            field_dict["newPosts"] = new_posts
-        if new_tasks is not UNSET:
-            field_dict["newTasks"] = new_tasks
-        if new_users is not UNSET:
-            field_dict["newUsers"] = new_users
+        field_dict.update(
+            {
+                "days": days,
+                "newPosts": new_posts,
+                "newTasks": new_tasks,
+                "newUsers": new_users,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        days = cast(list[str], d.pop("days", UNSET))
+        days = cast(list[str], d.pop("days"))
 
-        new_posts = cast(list[int], d.pop("newPosts", UNSET))
+        new_posts = cast(list[int], d.pop("newPosts"))
 
-        new_tasks = cast(list[int], d.pop("newTasks", UNSET))
+        new_tasks = cast(list[int], d.pop("newTasks"))
 
-        new_users = cast(list[int], d.pop("newUsers", UNSET))
+        new_users = cast(list[int], d.pop("newUsers"))
 
         dashboard_trend = cls(
             days=days,

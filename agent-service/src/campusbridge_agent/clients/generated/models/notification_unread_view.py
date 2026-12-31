@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="NotificationUnreadView")
 
 
@@ -15,16 +13,16 @@ T = TypeVar("T", bound="NotificationUnreadView")
 class NotificationUnreadView:
     """
     Attributes:
-        social (int | Unset):
-        system (int | Unset):
-        task (int | Unset):
-        unread_count (int | Unset):
+        social (int):
+        system (int):
+        task (int):
+        unread_count (int):
     """
 
-    social: int | Unset = UNSET
-    system: int | Unset = UNSET
-    task: int | Unset = UNSET
-    unread_count: int | Unset = UNSET
+    social: int
+    system: int
+    task: int
+    unread_count: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -38,28 +36,27 @@ class NotificationUnreadView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if social is not UNSET:
-            field_dict["social"] = social
-        if system is not UNSET:
-            field_dict["system"] = system
-        if task is not UNSET:
-            field_dict["task"] = task
-        if unread_count is not UNSET:
-            field_dict["unreadCount"] = unread_count
+        field_dict.update(
+            {
+                "social": social,
+                "system": system,
+                "task": task,
+                "unreadCount": unread_count,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        social = d.pop("social", UNSET)
+        social = d.pop("social")
 
-        system = d.pop("system", UNSET)
+        system = d.pop("system")
 
-        task = d.pop("task", UNSET)
+        task = d.pop("task")
 
-        unread_count = d.pop("unreadCount", UNSET)
+        unread_count = d.pop("unreadCount")
 
         notification_unread_view = cls(
             social=social,

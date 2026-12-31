@@ -6,8 +6,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.user_profile_view_campus import UserProfileViewCampus
-from ..types import UNSET, Unset
+from ..models.campus import Campus
 
 T = TypeVar("T", bound="UserProfileView")
 
@@ -16,52 +15,54 @@ T = TypeVar("T", bound="UserProfileView")
 class UserProfileView:
     """
     Attributes:
-        avatar_url (str | Unset):
-        bio (str | Unset):
-        campus (UserProfileViewCampus | Unset):
-        college (str | Unset):
-        interest_tags (list[str] | Unset):
-        masked_student_number (str | Unset):
-        nickname (str | Unset):
-        skill_tags (list[str] | Unset):
-        user_id (int | Unset):
-        verified (bool | Unset):
+        avatar_url (None | str):
+        bio (None | str):
+        campus (Campus | None):
+        college (None | str):
+        interest_tags (list[str]):
+        masked_student_number (None | str):
+        nickname (str):
+        skill_tags (list[str]):
+        user_id (int):
+        verified (bool):
     """
 
-    avatar_url: str | Unset = UNSET
-    bio: str | Unset = UNSET
-    campus: UserProfileViewCampus | Unset = UNSET
-    college: str | Unset = UNSET
-    interest_tags: list[str] | Unset = UNSET
-    masked_student_number: str | Unset = UNSET
-    nickname: str | Unset = UNSET
-    skill_tags: list[str] | Unset = UNSET
-    user_id: int | Unset = UNSET
-    verified: bool | Unset = UNSET
+    avatar_url: None | str
+    bio: None | str
+    campus: Campus | None
+    college: None | str
+    interest_tags: list[str]
+    masked_student_number: None | str
+    nickname: str
+    skill_tags: list[str]
+    user_id: int
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
+        bio: None | str
         bio = self.bio
 
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
+        campus: None | str
+        if isinstance(self.campus, Campus):
             campus = self.campus.value
+        else:
+            campus = self.campus
 
+        college: None | str
         college = self.college
 
-        interest_tags: list[str] | Unset = UNSET
-        if not isinstance(self.interest_tags, Unset):
-            interest_tags = self.interest_tags
+        interest_tags = self.interest_tags
 
+        masked_student_number: None | str
         masked_student_number = self.masked_student_number
 
         nickname = self.nickname
 
-        skill_tags: list[str] | Unset = UNSET
-        if not isinstance(self.skill_tags, Unset):
-            skill_tags = self.skill_tags
+        skill_tags = self.skill_tags
 
         user_id = self.user_id
 
@@ -69,57 +70,81 @@ class UserProfileView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if bio is not UNSET:
-            field_dict["bio"] = bio
-        if campus is not UNSET:
-            field_dict["campus"] = campus
-        if college is not UNSET:
-            field_dict["college"] = college
-        if interest_tags is not UNSET:
-            field_dict["interestTags"] = interest_tags
-        if masked_student_number is not UNSET:
-            field_dict["maskedStudentNumber"] = masked_student_number
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
-        if skill_tags is not UNSET:
-            field_dict["skillTags"] = skill_tags
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+                "bio": bio,
+                "campus": campus,
+                "college": college,
+                "interestTags": interest_tags,
+                "maskedStudentNumber": masked_student_number,
+                "nickname": nickname,
+                "skillTags": skill_tags,
+                "userId": user_id,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
 
-        bio = d.pop("bio", UNSET)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        _campus = d.pop("campus", UNSET)
-        campus: UserProfileViewCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = UserProfileViewCampus(_campus)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        college = d.pop("college", UNSET)
+        def _parse_bio(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        interest_tags = cast(list[str], d.pop("interestTags", UNSET))
+        bio = _parse_bio(d.pop("bio"))
 
-        masked_student_number = d.pop("maskedStudentNumber", UNSET)
+        def _parse_campus(data: object) -> Campus | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                campus_type_0 = Campus(data)
 
-        nickname = d.pop("nickname", UNSET)
+                return campus_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Campus | None, data)
 
-        skill_tags = cast(list[str], d.pop("skillTags", UNSET))
+        campus = _parse_campus(d.pop("campus"))
 
-        user_id = d.pop("userId", UNSET)
+        def _parse_college(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        verified = d.pop("verified", UNSET)
+        college = _parse_college(d.pop("college"))
+
+        interest_tags = cast(list[str], d.pop("interestTags"))
+
+        def _parse_masked_student_number(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        masked_student_number = _parse_masked_student_number(
+            d.pop("maskedStudentNumber")
+        )
+
+        nickname = d.pop("nickname")
+
+        skill_tags = cast(list[str], d.pop("skillTags"))
+
+        user_id = d.pop("userId")
+
+        verified = d.pop("verified")
 
         user_profile_view = cls(
             avatar_url=avatar_url,

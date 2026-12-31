@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.review_view_reviewee_role import ReviewViewRevieweeRole
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="ReviewView")
 
@@ -18,32 +17,31 @@ class ReviewView:
     """任务评价
 
     Attributes:
-        comment (str | Unset):
-        created_at (datetime.datetime | Unset):
-        id (int | Unset):
-        rating (int | Unset):
-        reviewee_id (int | Unset):
-        reviewee_role (ReviewViewRevieweeRole | Unset):
-        reviewer_id (int | Unset):
-        task_id (int | Unset):
+        comment (None | str):
+        created_at (datetime.datetime):
+        id (int):
+        rating (int):
+        reviewee_id (int):
+        reviewee_role (ReviewViewRevieweeRole):
+        reviewer_id (int):
+        task_id (int):
     """
 
-    comment: str | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
-    rating: int | Unset = UNSET
-    reviewee_id: int | Unset = UNSET
-    reviewee_role: ReviewViewRevieweeRole | Unset = UNSET
-    reviewer_id: int | Unset = UNSET
-    task_id: int | Unset = UNSET
+    comment: None | str
+    created_at: datetime.datetime
+    id: int
+    rating: int
+    reviewee_id: int
+    reviewee_role: ReviewViewRevieweeRole
+    reviewer_id: int
+    task_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        comment: None | str
         comment = self.comment
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         id = self.id
 
@@ -51,9 +49,7 @@ class ReviewView:
 
         reviewee_id = self.reviewee_id
 
-        reviewee_role: str | Unset = UNSET
-        if not isinstance(self.reviewee_role, Unset):
-            reviewee_role = self.reviewee_role.value
+        reviewee_role = self.reviewee_role.value
 
         reviewer_id = self.reviewer_id
 
@@ -61,54 +57,45 @@ class ReviewView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if comment is not UNSET:
-            field_dict["comment"] = comment
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if id is not UNSET:
-            field_dict["id"] = id
-        if rating is not UNSET:
-            field_dict["rating"] = rating
-        if reviewee_id is not UNSET:
-            field_dict["revieweeId"] = reviewee_id
-        if reviewee_role is not UNSET:
-            field_dict["revieweeRole"] = reviewee_role
-        if reviewer_id is not UNSET:
-            field_dict["reviewerId"] = reviewer_id
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
+        field_dict.update(
+            {
+                "comment": comment,
+                "createdAt": created_at,
+                "id": id,
+                "rating": rating,
+                "revieweeId": reviewee_id,
+                "revieweeRole": reviewee_role,
+                "reviewerId": reviewer_id,
+                "taskId": task_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        comment = d.pop("comment", UNSET)
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        def _parse_comment(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        id = d.pop("id", UNSET)
+        comment = _parse_comment(d.pop("comment"))
 
-        rating = d.pop("rating", UNSET)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        reviewee_id = d.pop("revieweeId", UNSET)
+        id = d.pop("id")
 
-        _reviewee_role = d.pop("revieweeRole", UNSET)
-        reviewee_role: ReviewViewRevieweeRole | Unset
-        if isinstance(_reviewee_role, Unset):
-            reviewee_role = UNSET
-        else:
-            reviewee_role = ReviewViewRevieweeRole(_reviewee_role)
+        rating = d.pop("rating")
 
-        reviewer_id = d.pop("reviewerId", UNSET)
+        reviewee_id = d.pop("revieweeId")
 
-        task_id = d.pop("taskId", UNSET)
+        reviewee_role = ReviewViewRevieweeRole(d.pop("revieweeRole"))
+
+        reviewer_id = d.pop("reviewerId")
+
+        task_id = d.pop("taskId")
 
         review_view = cls(
             comment=comment,

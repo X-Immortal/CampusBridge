@@ -1,12 +1,10 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="NotificationReply")
 
@@ -15,22 +13,22 @@ T = TypeVar("T", bound="NotificationReply")
 class NotificationReply:
     """
     Attributes:
-        can_reply (bool | Unset):
-        content (str | Unset):
-        id (int | Unset):
-        parent_content (str | Unset):
-        parent_id (int | Unset):
-        root_id (int | Unset):
-        thumbnail_url (str | Unset):
+        can_reply (bool):
+        content (str):
+        id (int):
+        parent_content (None | str):
+        parent_id (int | None):
+        root_id (int):
+        thumbnail_url (None | str):
     """
 
-    can_reply: bool | Unset = UNSET
-    content: str | Unset = UNSET
-    id: int | Unset = UNSET
-    parent_content: str | Unset = UNSET
-    parent_id: int | Unset = UNSET
-    root_id: int | Unset = UNSET
-    thumbnail_url: str | Unset = UNSET
+    can_reply: bool
+    content: str
+    id: int
+    parent_content: None | str
+    parent_id: int | None
+    root_id: int
+    thumbnail_url: None | str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -40,50 +38,64 @@ class NotificationReply:
 
         id = self.id
 
+        parent_content: None | str
         parent_content = self.parent_content
 
+        parent_id: int | None
         parent_id = self.parent_id
 
         root_id = self.root_id
 
+        thumbnail_url: None | str
         thumbnail_url = self.thumbnail_url
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if can_reply is not UNSET:
-            field_dict["canReply"] = can_reply
-        if content is not UNSET:
-            field_dict["content"] = content
-        if id is not UNSET:
-            field_dict["id"] = id
-        if parent_content is not UNSET:
-            field_dict["parentContent"] = parent_content
-        if parent_id is not UNSET:
-            field_dict["parentId"] = parent_id
-        if root_id is not UNSET:
-            field_dict["rootId"] = root_id
-        if thumbnail_url is not UNSET:
-            field_dict["thumbnailUrl"] = thumbnail_url
+        field_dict.update(
+            {
+                "canReply": can_reply,
+                "content": content,
+                "id": id,
+                "parentContent": parent_content,
+                "parentId": parent_id,
+                "rootId": root_id,
+                "thumbnailUrl": thumbnail_url,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        can_reply = d.pop("canReply", UNSET)
+        can_reply = d.pop("canReply")
 
-        content = d.pop("content", UNSET)
+        content = d.pop("content")
 
-        id = d.pop("id", UNSET)
+        id = d.pop("id")
 
-        parent_content = d.pop("parentContent", UNSET)
+        def _parse_parent_content(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        parent_id = d.pop("parentId", UNSET)
+        parent_content = _parse_parent_content(d.pop("parentContent"))
 
-        root_id = d.pop("rootId", UNSET)
+        def _parse_parent_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
 
-        thumbnail_url = d.pop("thumbnailUrl", UNSET)
+        parent_id = _parse_parent_id(d.pop("parentId"))
+
+        root_id = d.pop("rootId")
+
+        def _parse_thumbnail_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        thumbnail_url = _parse_thumbnail_url(d.pop("thumbnailUrl"))
 
         notification_reply = cls(
             can_reply=can_reply,

@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="PinnedReplyView")
 
 
@@ -15,12 +13,12 @@ T = TypeVar("T", bound="PinnedReplyView")
 class PinnedReplyView:
     """
     Attributes:
-        pinned_reply_id (int | Unset):
-        post_id (int | Unset):
+        pinned_reply_id (int):
+        post_id (int):
     """
 
-    pinned_reply_id: int | Unset = UNSET
-    post_id: int | Unset = UNSET
+    pinned_reply_id: int
+    post_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -30,20 +28,21 @@ class PinnedReplyView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if pinned_reply_id is not UNSET:
-            field_dict["pinnedReplyId"] = pinned_reply_id
-        if post_id is not UNSET:
-            field_dict["postId"] = post_id
+        field_dict.update(
+            {
+                "pinnedReplyId": pinned_reply_id,
+                "postId": post_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        pinned_reply_id = d.pop("pinnedReplyId", UNSET)
+        pinned_reply_id = d.pop("pinnedReplyId")
 
-        post_id = d.pop("postId", UNSET)
+        post_id = d.pop("postId")
 
         pinned_reply_view = cls(
             pinned_reply_id=pinned_reply_id,

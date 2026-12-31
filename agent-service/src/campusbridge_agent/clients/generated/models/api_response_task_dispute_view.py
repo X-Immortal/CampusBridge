@@ -6,8 +6,7 @@ from typing import TYPE_CHECKING, Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ...responses import response_fields
-from ..types import UNSET, Unset
+from ..models.api_response_task_dispute_view_code import ApiResponseTaskDisputeViewCode
 
 if TYPE_CHECKING:
     from ..models.response_meta import ResponseMeta
@@ -22,42 +21,37 @@ class ApiResponseTaskDisputeView:
     """接口成功响应
 
     Attributes:
-        code (str | Unset):
-        data (TaskDisputeView | Unset):
-        message (str | Unset):
-        meta (ResponseMeta | Unset):
+        code (ApiResponseTaskDisputeViewCode):
+        data (TaskDisputeView): 履约争议。管理列表仅返回摘要，发起人、发起角色和原因均为 null
+        message (str):
+        meta (ResponseMeta):
     """
 
-    code: str | Unset = UNSET
-    data: TaskDisputeView | Unset = UNSET
-    message: str | Unset = UNSET
-    meta: ResponseMeta | Unset = UNSET
+    code: ApiResponseTaskDisputeViewCode
+    data: TaskDisputeView
+    message: str
+    meta: ResponseMeta
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        code = self.code
+        code = self.code.value
 
-        data: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.data, Unset):
-            data = self.data.to_dict()
+        data = self.data.to_dict()
 
         message = self.message
 
-        meta: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.meta, Unset):
-            meta = self.meta.to_dict()
+        meta = self.meta.to_dict()
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if code is not UNSET:
-            field_dict["code"] = code
-        if data is not UNSET:
-            field_dict["data"] = data
-        if message is not UNSET:
-            field_dict["message"] = message
-        if meta is not UNSET:
-            field_dict["meta"] = meta
+        field_dict.update(
+            {
+                "code": code,
+                "data": data,
+                "message": message,
+                "meta": meta,
+            }
+        )
 
         return field_dict
 
@@ -66,24 +60,14 @@ class ApiResponseTaskDisputeView:
         from ..models.response_meta import ResponseMeta
         from ..models.task_dispute_view import TaskDisputeView
 
-        d = response_fields(src_dict)
-        code = d.pop("code", UNSET)
+        d = dict(src_dict)
+        code = ApiResponseTaskDisputeViewCode(d.pop("code"))
 
-        _data = d.pop("data", UNSET)
-        data: TaskDisputeView | Unset
-        if isinstance(_data, Unset):
-            data = UNSET
-        else:
-            data = TaskDisputeView.from_dict(_data)
+        data = TaskDisputeView.from_dict(d.pop("data"))
 
-        message = d.pop("message", UNSET)
+        message = d.pop("message")
 
-        _meta = d.pop("meta", UNSET)
-        meta: ResponseMeta | Unset
-        if isinstance(_meta, Unset):
-            meta = UNSET
-        else:
-            meta = ResponseMeta.from_dict(_meta)
+        meta = ResponseMeta.from_dict(d.pop("meta"))
 
         api_response_task_dispute_view = cls(
             code=code,

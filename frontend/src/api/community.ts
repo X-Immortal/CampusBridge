@@ -18,7 +18,7 @@ export function listMyRepliedPosts(params?: Query<'listMyRepliedPosts'>) {
 }
 
 export function deletePost(postId: number) {
-  return request<void>({ method: 'DELETE', url: `/posts/${postId}` })
+  return request<Result<'deletePost'>>({ method: 'DELETE', url: `/posts/${postId}` })
 }
 
 export function getPostDetail(postId: number) {
@@ -38,7 +38,7 @@ export function closePost(postId: number) {
 }
 
 export function cancelInteraction(postId: number, params: Query<'cancelInteraction'>) {
-  return request<void>({ method: 'DELETE', url: `/posts/${postId}/interactions`, params })
+  return request<Result<'cancelInteraction'>>({ method: 'DELETE', url: `/posts/${postId}/interactions`, params })
 }
 
 export function createInteraction(postId: number, data: JsonBody<'createInteraction'>) {
@@ -66,7 +66,7 @@ export function createReply(postId: number, data: JsonBody<'createReply'>) {
 }
 
 export function deleteReply(postId: number, replyId: number) {
-  return request<void>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}` })
+  return request<Result<'deleteReply'>>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}` })
 }
 
 export function likeReply(postId: number, replyId: number) {
@@ -74,7 +74,7 @@ export function likeReply(postId: number, replyId: number) {
 }
 
 export function unlikeReply(postId: number, replyId: number) {
-  return request<void>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}/like` })
+  return request<Result<'unlikeReply'>>({ method: 'DELETE', url: `/posts/${postId}/replies/${replyId}/like` })
 }
 
 export function pinReply(postId: number, replyId: number) {
@@ -82,5 +82,5 @@ export function pinReply(postId: number, replyId: number) {
 }
 
 export function unpinReply(postId: number) {
-  return request<void>({ method: 'DELETE', url: `/posts/${postId}/pin` })
+  return request<Result<'unpinReply'>>({ method: 'DELETE', url: `/posts/${postId}/pin` })
 }

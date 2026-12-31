@@ -7,8 +7,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="FrozenTaskView")
 
 
@@ -16,24 +14,22 @@ T = TypeVar("T", bound="FrozenTaskView")
 class FrozenTaskView:
     """
     Attributes:
-        amount (int | Unset):
-        created_at (datetime.datetime | Unset):
-        task_id (int | Unset):
-        title (str | Unset):
+        amount (int):
+        created_at (datetime.datetime):
+        task_id (int):
+        title (str):
     """
 
-    amount: int | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    task_id: int | Unset = UNSET
-    title: str | Unset = UNSET
+    amount: int
+    created_at: datetime.datetime
+    task_id: int
+    title: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         amount = self.amount
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         task_id = self.task_id
 
@@ -41,33 +37,27 @@ class FrozenTaskView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if amount is not UNSET:
-            field_dict["amount"] = amount
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
-        if title is not UNSET:
-            field_dict["title"] = title
+        field_dict.update(
+            {
+                "amount": amount,
+                "createdAt": created_at,
+                "taskId": task_id,
+                "title": title,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        amount = d.pop("amount", UNSET)
+        amount = d.pop("amount")
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        task_id = d.pop("taskId", UNSET)
+        task_id = d.pop("taskId")
 
-        title = d.pop("title", UNSET)
+        title = d.pop("title")
 
         frozen_task_view = cls(
             amount=amount,

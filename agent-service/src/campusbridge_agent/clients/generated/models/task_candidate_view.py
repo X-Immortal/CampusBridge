@@ -2,14 +2,13 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.task_candidate_view_campus import TaskCandidateViewCampus
+from ..models.campus import Campus
 from ..models.task_candidate_view_status import TaskCandidateViewStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="TaskCandidateView")
 
@@ -18,36 +17,36 @@ T = TypeVar("T", bound="TaskCandidateView")
 class TaskCandidateView:
     """
     Attributes:
-        applicant_id (int | Unset):
-        application_id (int | Unset):
-        avatar_url (str | Unset):
-        bio (str | Unset):
-        campus (TaskCandidateViewCampus | Unset):
-        college (str | Unset):
-        completed_count (int | Unset):
-        created_at (datetime.datetime | Unset):
-        message (str | Unset):
-        nickname (str | Unset):
-        positive_rate (float | Unset):
-        review_count (int | Unset):
-        status (TaskCandidateViewStatus | Unset):
-        verified (bool | Unset):
+        applicant_id (int):
+        application_id (int):
+        avatar_url (None | str):
+        bio (None | str):
+        campus (Campus | None):
+        college (None | str):
+        completed_count (int):
+        created_at (datetime.datetime):
+        message (str):
+        nickname (None | str):
+        positive_rate (float):
+        review_count (int):
+        status (TaskCandidateViewStatus):
+        verified (bool):
     """
 
-    applicant_id: int | Unset = UNSET
-    application_id: int | Unset = UNSET
-    avatar_url: str | Unset = UNSET
-    bio: str | Unset = UNSET
-    campus: TaskCandidateViewCampus | Unset = UNSET
-    college: str | Unset = UNSET
-    completed_count: int | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    message: str | Unset = UNSET
-    nickname: str | Unset = UNSET
-    positive_rate: float | Unset = UNSET
-    review_count: int | Unset = UNSET
-    status: TaskCandidateViewStatus | Unset = UNSET
-    verified: bool | Unset = UNSET
+    applicant_id: int
+    application_id: int
+    avatar_url: None | str
+    bio: None | str
+    campus: Campus | None
+    college: None | str
+    completed_count: int
+    created_at: datetime.datetime
+    message: str
+    nickname: None | str
+    positive_rate: float
+    review_count: int
+    status: TaskCandidateViewStatus
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -55,115 +54,124 @@ class TaskCandidateView:
 
         application_id = self.application_id
 
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
+        bio: None | str
         bio = self.bio
 
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
+        campus: None | str
+        if isinstance(self.campus, Campus):
             campus = self.campus.value
+        else:
+            campus = self.campus
 
+        college: None | str
         college = self.college
 
         completed_count = self.completed_count
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         message = self.message
 
+        nickname: None | str
         nickname = self.nickname
 
         positive_rate = self.positive_rate
 
         review_count = self.review_count
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         verified = self.verified
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if applicant_id is not UNSET:
-            field_dict["applicantId"] = applicant_id
-        if application_id is not UNSET:
-            field_dict["applicationId"] = application_id
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if bio is not UNSET:
-            field_dict["bio"] = bio
-        if campus is not UNSET:
-            field_dict["campus"] = campus
-        if college is not UNSET:
-            field_dict["college"] = college
-        if completed_count is not UNSET:
-            field_dict["completedCount"] = completed_count
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if message is not UNSET:
-            field_dict["message"] = message
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
-        if positive_rate is not UNSET:
-            field_dict["positiveRate"] = positive_rate
-        if review_count is not UNSET:
-            field_dict["reviewCount"] = review_count
-        if status is not UNSET:
-            field_dict["status"] = status
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "applicantId": applicant_id,
+                "applicationId": application_id,
+                "avatarUrl": avatar_url,
+                "bio": bio,
+                "campus": campus,
+                "college": college,
+                "completedCount": completed_count,
+                "createdAt": created_at,
+                "message": message,
+                "nickname": nickname,
+                "positiveRate": positive_rate,
+                "reviewCount": review_count,
+                "status": status,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        applicant_id = d.pop("applicantId", UNSET)
+        applicant_id = d.pop("applicantId")
 
-        application_id = d.pop("applicationId", UNSET)
+        application_id = d.pop("applicationId")
 
-        avatar_url = d.pop("avatarUrl", UNSET)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        bio = d.pop("bio", UNSET)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        _campus = d.pop("campus", UNSET)
-        campus: TaskCandidateViewCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = TaskCandidateViewCampus(_campus)
+        def _parse_bio(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        college = d.pop("college", UNSET)
+        bio = _parse_bio(d.pop("bio"))
 
-        completed_count = d.pop("completedCount", UNSET)
+        def _parse_campus(data: object) -> Campus | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                campus_type_0 = Campus(data)
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+                return campus_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Campus | None, data)
 
-        message = d.pop("message", UNSET)
+        campus = _parse_campus(d.pop("campus"))
 
-        nickname = d.pop("nickname", UNSET)
+        def _parse_college(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        positive_rate = d.pop("positiveRate", UNSET)
+        college = _parse_college(d.pop("college"))
 
-        review_count = d.pop("reviewCount", UNSET)
+        completed_count = d.pop("completedCount")
 
-        _status = d.pop("status", UNSET)
-        status: TaskCandidateViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = TaskCandidateViewStatus(_status)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        verified = d.pop("verified", UNSET)
+        message = d.pop("message")
+
+        def _parse_nickname(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
+
+        nickname = _parse_nickname(d.pop("nickname"))
+
+        positive_rate = d.pop("positiveRate")
+
+        review_count = d.pop("reviewCount")
+
+        status = TaskCandidateViewStatus(d.pop("status"))
+
+        verified = d.pop("verified")
 
         task_candidate_view = cls(
             applicant_id=applicant_id,

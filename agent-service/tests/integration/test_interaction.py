@@ -3,6 +3,7 @@ import json
 from contextlib import suppress
 
 import pytest
+from core_data import candidate
 from langchain_core.messages import ToolMessage
 from scripted import (
     PREFIX,
@@ -516,12 +517,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
     client, model, stub = agent
     thread = await create_thread(client)
     stub.routes["GET", "/tasks/69/applications"] = [
-        {
-            "applicationId": 7,
-            "createdAt": "2026-05-07T12:00:00Z",
-            "college": "软件学院",
-            "bio": "周末有空",
-        }
+        {**candidate(7, 202, "小桥", "下午有空"), "createdAt": "2026-05-07T12:00:00Z"}
     ]
     model.enqueue(tool_call("list_task_applications", {"taskId": 69}, "people"))
     _, listed = await run(client, thread, "有哪些人申请了？")

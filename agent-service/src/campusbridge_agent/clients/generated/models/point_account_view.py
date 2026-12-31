@@ -7,8 +7,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="PointAccountView")
 
 
@@ -16,18 +14,18 @@ T = TypeVar("T", bound="PointAccountView")
 class PointAccountView:
     """
     Attributes:
-        balance (int | Unset):
-        checked_in_today (bool | Unset):
-        frozen_balance (int | Unset):
-        recent_check_in_dates (list[datetime.date] | Unset): 最近 7 天内已签到的日期，倒序
-        user_id (int | Unset):
+        balance (int):
+        checked_in_today (bool):
+        frozen_balance (int):
+        recent_check_in_dates (list[datetime.date]): 最近 7 天内已签到的日期，倒序
+        user_id (int):
     """
 
-    balance: int | Unset = UNSET
-    checked_in_today: bool | Unset = UNSET
-    frozen_balance: int | Unset = UNSET
-    recent_check_in_dates: list[datetime.date] | Unset = UNSET
-    user_id: int | Unset = UNSET
+    balance: int
+    checked_in_today: bool
+    frozen_balance: int
+    recent_check_in_dates: list[datetime.date]
+    user_id: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -37,52 +35,46 @@ class PointAccountView:
 
         frozen_balance = self.frozen_balance
 
-        recent_check_in_dates: list[str] | Unset = UNSET
-        if not isinstance(self.recent_check_in_dates, Unset):
-            recent_check_in_dates = []
-            for recent_check_in_dates_item_data in self.recent_check_in_dates:
-                recent_check_in_dates_item = recent_check_in_dates_item_data.isoformat()
-                recent_check_in_dates.append(recent_check_in_dates_item)
+        recent_check_in_dates = []
+        for recent_check_in_dates_item_data in self.recent_check_in_dates:
+            recent_check_in_dates_item = recent_check_in_dates_item_data.isoformat()
+            recent_check_in_dates.append(recent_check_in_dates_item)
 
         user_id = self.user_id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if balance is not UNSET:
-            field_dict["balance"] = balance
-        if checked_in_today is not UNSET:
-            field_dict["checkedInToday"] = checked_in_today
-        if frozen_balance is not UNSET:
-            field_dict["frozenBalance"] = frozen_balance
-        if recent_check_in_dates is not UNSET:
-            field_dict["recentCheckInDates"] = recent_check_in_dates
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
+        field_dict.update(
+            {
+                "balance": balance,
+                "checkedInToday": checked_in_today,
+                "frozenBalance": frozen_balance,
+                "recentCheckInDates": recent_check_in_dates,
+                "userId": user_id,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        balance = d.pop("balance", UNSET)
+        balance = d.pop("balance")
 
-        checked_in_today = d.pop("checkedInToday", UNSET)
+        checked_in_today = d.pop("checkedInToday")
 
-        frozen_balance = d.pop("frozenBalance", UNSET)
+        frozen_balance = d.pop("frozenBalance")
 
-        _recent_check_in_dates = d.pop("recentCheckInDates", UNSET)
-        recent_check_in_dates: list[datetime.date] | Unset = UNSET
-        if _recent_check_in_dates is not UNSET:
-            recent_check_in_dates = []
-            for recent_check_in_dates_item_data in _recent_check_in_dates:
-                recent_check_in_dates_item = datetime.date.fromisoformat(
-                    recent_check_in_dates_item_data
-                )
+        recent_check_in_dates = []
+        _recent_check_in_dates = d.pop("recentCheckInDates")
+        for recent_check_in_dates_item_data in _recent_check_in_dates:
+            recent_check_in_dates_item = datetime.date.fromisoformat(
+                recent_check_in_dates_item_data
+            )
 
-                recent_check_in_dates.append(recent_check_in_dates_item)
+            recent_check_in_dates.append(recent_check_in_dates_item)
 
-        user_id = d.pop("userId", UNSET)
+        user_id = d.pop("userId")
 
         point_account_view = cls(
             balance=balance,

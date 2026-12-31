@@ -7,8 +7,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="DashboardSummary")
 
 
@@ -16,30 +14,30 @@ T = TypeVar("T", bound="DashboardSummary")
 class DashboardSummary:
     """
     Attributes:
-        active_task_total (int | Unset):
-        completed_task_total (int | Unset):
-        disputed_task_total (int | Unset):
-        pending_content_review_total (int | Unset):
-        pending_report_total (int | Unset):
-        pending_verification_total (int | Unset):
-        post_total (int | Unset):
-        task_total (int | Unset):
-        updated_at (datetime.datetime | Unset):
-        user_total (int | Unset):
-        verified_user_total (int | Unset):
+        active_task_total (int):
+        completed_task_total (int):
+        disputed_task_total (int):
+        pending_content_review_total (int):
+        pending_report_total (int):
+        pending_verification_total (int):
+        post_total (int):
+        task_total (int):
+        updated_at (datetime.datetime):
+        user_total (int):
+        verified_user_total (int):
     """
 
-    active_task_total: int | Unset = UNSET
-    completed_task_total: int | Unset = UNSET
-    disputed_task_total: int | Unset = UNSET
-    pending_content_review_total: int | Unset = UNSET
-    pending_report_total: int | Unset = UNSET
-    pending_verification_total: int | Unset = UNSET
-    post_total: int | Unset = UNSET
-    task_total: int | Unset = UNSET
-    updated_at: datetime.datetime | Unset = UNSET
-    user_total: int | Unset = UNSET
-    verified_user_total: int | Unset = UNSET
+    active_task_total: int
+    completed_task_total: int
+    disputed_task_total: int
+    pending_content_review_total: int
+    pending_report_total: int
+    pending_verification_total: int
+    post_total: int
+    task_total: int
+    updated_at: datetime.datetime
+    user_total: int
+    verified_user_total: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -59,9 +57,7 @@ class DashboardSummary:
 
         task_total = self.task_total
 
-        updated_at: str | Unset = UNSET
-        if not isinstance(self.updated_at, Unset):
-            updated_at = self.updated_at.isoformat()
+        updated_at = self.updated_at.isoformat()
 
         user_total = self.user_total
 
@@ -69,61 +65,48 @@ class DashboardSummary:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if active_task_total is not UNSET:
-            field_dict["activeTaskTotal"] = active_task_total
-        if completed_task_total is not UNSET:
-            field_dict["completedTaskTotal"] = completed_task_total
-        if disputed_task_total is not UNSET:
-            field_dict["disputedTaskTotal"] = disputed_task_total
-        if pending_content_review_total is not UNSET:
-            field_dict["pendingContentReviewTotal"] = pending_content_review_total
-        if pending_report_total is not UNSET:
-            field_dict["pendingReportTotal"] = pending_report_total
-        if pending_verification_total is not UNSET:
-            field_dict["pendingVerificationTotal"] = pending_verification_total
-        if post_total is not UNSET:
-            field_dict["postTotal"] = post_total
-        if task_total is not UNSET:
-            field_dict["taskTotal"] = task_total
-        if updated_at is not UNSET:
-            field_dict["updatedAt"] = updated_at
-        if user_total is not UNSET:
-            field_dict["userTotal"] = user_total
-        if verified_user_total is not UNSET:
-            field_dict["verifiedUserTotal"] = verified_user_total
+        field_dict.update(
+            {
+                "activeTaskTotal": active_task_total,
+                "completedTaskTotal": completed_task_total,
+                "disputedTaskTotal": disputed_task_total,
+                "pendingContentReviewTotal": pending_content_review_total,
+                "pendingReportTotal": pending_report_total,
+                "pendingVerificationTotal": pending_verification_total,
+                "postTotal": post_total,
+                "taskTotal": task_total,
+                "updatedAt": updated_at,
+                "userTotal": user_total,
+                "verifiedUserTotal": verified_user_total,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        active_task_total = d.pop("activeTaskTotal", UNSET)
+        active_task_total = d.pop("activeTaskTotal")
 
-        completed_task_total = d.pop("completedTaskTotal", UNSET)
+        completed_task_total = d.pop("completedTaskTotal")
 
-        disputed_task_total = d.pop("disputedTaskTotal", UNSET)
+        disputed_task_total = d.pop("disputedTaskTotal")
 
-        pending_content_review_total = d.pop("pendingContentReviewTotal", UNSET)
+        pending_content_review_total = d.pop("pendingContentReviewTotal")
 
-        pending_report_total = d.pop("pendingReportTotal", UNSET)
+        pending_report_total = d.pop("pendingReportTotal")
 
-        pending_verification_total = d.pop("pendingVerificationTotal", UNSET)
+        pending_verification_total = d.pop("pendingVerificationTotal")
 
-        post_total = d.pop("postTotal", UNSET)
+        post_total = d.pop("postTotal")
 
-        task_total = d.pop("taskTotal", UNSET)
+        task_total = d.pop("taskTotal")
 
-        _updated_at = d.pop("updatedAt", UNSET)
-        updated_at: datetime.datetime | Unset
-        if isinstance(_updated_at, Unset):
-            updated_at = UNSET
-        else:
-            updated_at = datetime.datetime.fromisoformat(_updated_at)
+        updated_at = datetime.datetime.fromisoformat(d.pop("updatedAt"))
 
-        user_total = d.pop("userTotal", UNSET)
+        user_total = d.pop("userTotal")
 
-        verified_user_total = d.pop("verifiedUserTotal", UNSET)
+        verified_user_total = d.pop("verifiedUserTotal")
 
         dashboard_summary = cls(
             active_task_total=active_task_total,

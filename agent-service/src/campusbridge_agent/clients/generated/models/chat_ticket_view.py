@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="ChatTicketView")
 
 
@@ -16,10 +14,10 @@ class ChatTicketView:
     """一次性 WebSocket 握手票据
 
     Attributes:
-        ticket (str | Unset):
+        ticket (str):
     """
 
-    ticket: str | Unset = UNSET
+    ticket: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -27,16 +25,18 @@ class ChatTicketView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if ticket is not UNSET:
-            field_dict["ticket"] = ticket
+        field_dict.update(
+            {
+                "ticket": ticket,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        ticket = d.pop("ticket", UNSET)
+        ticket = d.pop("ticket")
 
         chat_ticket_view = cls(
             ticket=ticket,

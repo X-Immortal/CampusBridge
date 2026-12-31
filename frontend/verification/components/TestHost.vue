@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from 'vue'
-import type { Schema } from '@/api/types'
+import { taskDetail } from '../fixtures'
 import TaskNotes from '@/components/task/TaskNotes.vue'
 import VerificationDetails from '@/components/account/VerificationDetails.vue'
 import ReviewActions from '@/components/admin/ReviewActions.vue'
@@ -9,9 +9,9 @@ import PostCommentComposer from '@/components/community/PostCommentComposer.vue'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 
 defineProps<{ subject: string }>()
-const task = ref<Schema<'TaskDetailView'>>({
+const task = ref(taskDetail({
   myRole: 'PROVIDER', providerId: 2, status: 'IN_PROGRESS', routeHint: '仅合作双方可见', rewardDescription: '公开说明'
-})
+}))
 const busy = ref(false)
 const reason = ref('')
 const submitted = ref('')
@@ -28,7 +28,11 @@ const files = ref<File[]>([])
     <button @click="task.myRole = 'REQUESTER'">切换为发布人</button>
   </template>
   <VerificationDetails v-else-if="subject === 'VerificationDetails'"
-    :verification="{ status: 'PENDING', studentNumber: '12345678', school: '测试大学' }" />
+    :verification="{
+      id: 1, userId: 2, realName: '测试同学', status: 'PENDING', studentNumber: '12345678', school: '测试大学',
+      evidenceUrl: '/api/v1/verifications/1/image', department: null, createdAt: '2026-12-13T12:00:00',
+      rejectReason: null, reviewedAt: null, reviewerId: null
+    }" />
   <template v-else-if="subject === 'ReviewActions'">
     <ReviewActions v-model:reason="reason" :busy="busy" :reason-limit="10" @reject="submitted = $event" />
     <button @click="busy = !busy">切换提交状态</button>

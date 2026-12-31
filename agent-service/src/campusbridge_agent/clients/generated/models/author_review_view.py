@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.author_review_view_status import AuthorReviewViewStatus
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="AuthorReviewView")
 
@@ -17,57 +16,67 @@ T = TypeVar("T", bound="AuthorReviewView")
 class AuthorReviewView:
     """
     Attributes:
-        decision_note (str | Unset):
-        handled_at (datetime.datetime | Unset):
-        status (AuthorReviewViewStatus | Unset):
+        decision_note (None | str):
+        handled_at (datetime.datetime | None):
+        status (AuthorReviewViewStatus):
     """
 
-    decision_note: str | Unset = UNSET
-    handled_at: datetime.datetime | Unset = UNSET
-    status: AuthorReviewViewStatus | Unset = UNSET
+    decision_note: None | str
+    handled_at: datetime.datetime | None
+    status: AuthorReviewViewStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        decision_note: None | str
         decision_note = self.decision_note
 
-        handled_at: str | Unset = UNSET
-        if not isinstance(self.handled_at, Unset):
+        handled_at: None | str
+        if isinstance(self.handled_at, datetime.datetime):
             handled_at = self.handled_at.isoformat()
+        else:
+            handled_at = self.handled_at
 
-        status: str | Unset = UNSET
-        if not isinstance(self.status, Unset):
-            status = self.status.value
+        status = self.status.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if decision_note is not UNSET:
-            field_dict["decisionNote"] = decision_note
-        if handled_at is not UNSET:
-            field_dict["handledAt"] = handled_at
-        if status is not UNSET:
-            field_dict["status"] = status
+        field_dict.update(
+            {
+                "decisionNote": decision_note,
+                "handledAt": handled_at,
+                "status": status,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        decision_note = d.pop("decisionNote", UNSET)
 
-        _handled_at = d.pop("handledAt", UNSET)
-        handled_at: datetime.datetime | Unset
-        if isinstance(_handled_at, Unset):
-            handled_at = UNSET
-        else:
-            handled_at = datetime.datetime.fromisoformat(_handled_at)
+        def _parse_decision_note(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        _status = d.pop("status", UNSET)
-        status: AuthorReviewViewStatus | Unset
-        if isinstance(_status, Unset):
-            status = UNSET
-        else:
-            status = AuthorReviewViewStatus(_status)
+        decision_note = _parse_decision_note(d.pop("decisionNote"))
+
+        def _parse_handled_at(data: object) -> datetime.datetime | None:
+            if data is None:
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handled_at_type_0 = datetime.datetime.fromisoformat(data)
+
+                return handled_at_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(datetime.datetime | None, data)
+
+        handled_at = _parse_handled_at(d.pop("handledAt"))
+
+        status = AuthorReviewViewStatus(d.pop("status"))
 
         author_review_view = cls(
             decision_note=decision_note,

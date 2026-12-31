@@ -109,8 +109,8 @@ export function useTaskRecords(board: ComputedRef<TaskBoard>) {
         return (data.result.items ?? []).map(task => roleRecord(task, data.kind === 'published' ? 'REQUESTER' : 'PROVIDER'))
       case 'applications':
         return (data.result.items ?? []).map(({ task, application }) => ({
-          item: recordItem(task ?? { id: application?.taskId }, 'PROVIDER'),
-          application, time: taskRecordTime(application?.createdAt, '申请')
+          item: task ? recordItem(task, 'PROVIDER') : { taskId: application.taskId, myRole: 'PROVIDER' as const },
+          application, time: taskRecordTime(application.createdAt, '申请')
         }))
       default: return []
     }

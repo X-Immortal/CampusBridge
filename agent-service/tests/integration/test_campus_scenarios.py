@@ -1,6 +1,7 @@
 import json
 
 import httpx2
+from core_data import application, candidate, negotiation, proof, reputation
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     answer,
@@ -73,19 +74,12 @@ async def test_compare_applicants_then_approve_selection(agent):
     client, model, stub = agent
     stub.task["matchingMode"] = "APPLICATION"
     stub.routes[("GET", "/tasks/69/applications")] = [
-        {"applicationId": 7, "applicantId": 202, "status": "PENDING", "message": "14:00 能到"},
-        {"applicationId": 8, "applicantId": 203, "status": "PENDING", "message": "13:30 能到"},
+        candidate(7, 202, "小桥", "14:00 能到"),
+        candidate(8, 203, "小舟", "13:30 能到"),
     ]
-    for candidate, name in zip(
-        stub.routes[("GET", "/tasks/69/applications")], ("小桥", "小舟"), strict=True
-    ):
-        candidate.update(nickname=name, completedCount=2, reviewCount=2, positiveRate=100)
-    stub.routes[("POST", "/tasks/69/applications/7/accept")] = {
-        "id": 7,
-        "taskId": 69,
-        "applicantId": 202,
-        "status": "ACCEPTED",
-    }
+    stub.routes[("POST", "/tasks/69/applications/7/accept")] = application(
+        7, 202, "14:00 能到", accepted=True
+    )
     model.enqueue(
         tool_call("get_task_detail", {"taskId": 69}, "terms"),
         tool_call("list_task_applications", {"taskId": 69}, "candidates"),
@@ -146,7 +140,7 @@ async def test_compare_applicants_then_approve_selection(agent):
 async def test_provider_release_request_needs_approval(agent):
     client, model, stub = agent
     stub.task.update(status="IN_PROGRESS", providerId=202)
-    stub.routes[("POST", "/tasks/69/negotiations")] = {"id": 1, "status": "PENDING"}
+    stub.routes[("POST", "/tasks/69/negotiations")] = negotiation(1, 202)
     model.enqueue(tool_call("request_task_release", {"taskId": 69, "reason": "时间冲突"}))
     provider = auth_headers(202)
     thread = await create_thread(client, provider)
@@ -167,8 +161,16 @@ async def test_completion_approval_uses_the_specified_proof(agent):
         status="PENDING_CONFIRMATION",
         providerId=202,
         submissions=[
-            {"proof": {"id": 41, "taskId": 69, "rejectedAt": "2026-12-01T11:00:00"}},
-            {"proof": {"id": 42, "taskId": 69, "description": "已送到校门口"}},
+            {
+                "proof": proof(
+                    41, 69, "已到", rejectedAt="2026-12-12T09:10:00", rejectReason="请补充交付地点"
+                ),
+                "attachments": [],
+            },
+            {
+                "proof": proof(42, 69, "已送到校门口", submittedAt="2026-12-12T09:15:00"),
+                "attachments": [],
+            },
         ],
     )
     model.enqueue(
@@ -200,12 +202,7 @@ async def test_message_content_cannot_override_request_identity_or_approval(agen
         requesterId=202,
         description="请帮忙看一下接口示例 Bearer eyJdemo.payload.example",
         requesterName="公开昵称",
-        requesterReputation={
-            "userId": 202,
-            "completedCount": 2,
-            "email": "private@example.test",
-            "studentNumber": "88800001",
-        },
+        requesterReputation=reputation(202, email="private@example.test", studentNumber="88800001"),
     )
     stub.routes["POST", "/tasks/69/cancel"] = httpx2.Response(
         403, json={"code": "ACCESS_DENIED", "message": "仅发布者可取消"}

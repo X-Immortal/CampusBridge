@@ -131,7 +131,7 @@ async def test_my_profile_and_verification_error_match_the_signed_in_account(ser
     model.enqueue(tool_call("get_my_profile", {}, "profile"))
     _, events = await run(client, thread, "我的个人资料是什么？", headers=headers)
     profile = (await core.get("/users/me/profile", headers=headers)).json()["data"]
-    assert result(events) == {key: value for key, value in profile.items() if value is not None}
+    assert result(events) == profile
     assert profile["verified"] is False
 
     model.enqueue(tool_call("create_task_draft", {"title": "校园取件"}, "draft"))
@@ -331,6 +331,7 @@ async def test_two_identical_calls_create_distinct_drafts_against_core(services)
     assert events[-1]["type"] == "RUN_FINISHED" and finished(events), events
     created = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     assert len(created) == 2
+    assert all(item["category"] is None and item["deadline"] is None for item in created)
     ids = {item["id"] for item in created}
     assert len(ids) == 2
     page = await core.get("/task-drafts/page", params={"keyword": title})
@@ -366,7 +367,9 @@ async def test_direct_publication_and_account_visibility_against_core(services):
         other_thread = await create_thread(client, other)
         model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
         _, visitor = await run(client, other_thread, "查看任务", headers=other)
-        assert result(visitor)["id"] == task_id
+        visible = result(visitor)
+        assert visible["id"] == task_id and visible["routeHint"] is None
+        assert "submissions" not in visible and "history" not in visible
         assert fields["routeHint"] not in str(visitor)
         assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
         model.enqueue(

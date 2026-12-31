@@ -1,5 +1,6 @@
 import json
 
+from core_data import CREATED_AT, application, applied_task, reputation, task_item
 from scripted import (
     BusinessStub,
     ScriptedModel,
@@ -14,7 +15,12 @@ from scripted import (
 
 async def test_notifications_are_only_read_on_request(settings):
     stub = BusinessStub()
-    stub.routes[("GET", "/notifications/unread-count")] = {"unreadCount": 11}
+    stub.routes[("GET", "/notifications/unread-count")] = {
+        "unreadCount": 11,
+        "task": 11,
+        "social": 0,
+        "system": 0,
+    }
     stub.routes[("GET", "/notifications")] = {
         "items": [
             {
@@ -24,6 +30,14 @@ async def test_notifications_are_only_read_on_request(settings):
                 "type": "APPLICATION_CREATED",
                 "relatedType": "TASK",
                 "relatedId": 69,
+                "actor": None,
+                "applicationId": 8,
+                "negotiationId": None,
+                "proofId": None,
+                "readAt": None,
+                "reply": None,
+                "subjectTitle": "代取快递",
+                "targetUnavailable": False,
                 "createdAt": "2026-12-12T02:00:00+08:00",
             }
         ],
@@ -78,8 +92,8 @@ async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
     page = {
         "items": [
             {
-                "application": {"id": 81, "taskId": 69, "status": "PENDING", "message": "五点到"},
-                "task": {"id": 69, "title": "取快递"},
+                "application": application(81, 202, "五点到"),
+                "task": applied_task(title="取快递", matchingMode="APPLICATION"),
             }
         ],
         "page": 2,
@@ -99,16 +113,15 @@ async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
 async def test_fulfillments_use_one_page_of_business_summaries(settings):
     stub = BusinessStub()
     rows = [
-        {
-            "id": 10,
-            "title": "代取快递",
-            "status": "IN_PROGRESS",
-            "providerId": 11,
-            "requesterId": 12,
-            "acceptedAt": "2026-12-12T09:00:00+08:00",
-            "deliveryDeadline": "2026-12-12T11:00:00+08:00",
-        },
-        {"id": 11, "title": "代还图书", "status": "IN_PROGRESS"},
+        task_item(
+            id=task_id,
+            title=title,
+            status="IN_PROGRESS",
+            providerId=11,
+            providerReputation=reputation(11),
+            acceptedAt=CREATED_AT,
+        )
+        for task_id, title in [(10, "代取快递"), (11, "代还图书")]
     ]
     stub.routes[("GET", "/users/me/tasks")] = {
         "items": rows,
@@ -142,7 +155,22 @@ async def test_pending_tasks_are_independent_of_unread_notifications(settings):
         "items": [
             {
                 "taskId": 69,
+                "title": "代取快递",
+                "taskStatus": "IN_PROGRESS",
                 "nextAction": "RESPOND",
+                "candidateCount": 0,
+                "myRole": "REQUESTER",
+                "deadline": "2026-12-25T18:00:00",
+                "dueAt": "2026-12-25T19:00:00",
+                "rewardType": "FREE",
+                "rewardAmount": None,
+                "rewardDescription": None,
+                "peerId": 202,
+                "peerName": "小桥",
+                "proofId": None,
+                "cancellationAt": None,
+                "submittedAt": None,
+                "updatedAt": CREATED_AT,
                 "negotiationId": 9,
                 "deliveryDeadline": "2026-12-25T20:00:00",
             }
@@ -181,6 +209,7 @@ async def test_dense_task_pages_retain_every_result(settings):
             stub.routes[("GET", "/tasks")] = {
                 "items": [
                     {
+                        **task_item(),
                         "id": (page - 1) * 10 + i,
                         "title": "校内代取" * 20,
                         "location": "图书馆" * 30,
@@ -209,20 +238,15 @@ async def test_task_detail_reads_both_reputations_without_profile_requests(agent
         requesterName="同学甲",
         providerId=202,
         providerName="同学乙",
-        requesterReputation={
-            "userId": 101,
-            "verified": True,
-            "completedCount": 5,
-            "internalNote": "private",
-        },
-        providerReputation={"userId": 202, "positiveRate": 0.8, "reviewCount": 10},
+        requesterReputation=reputation(101, completedCount=5, internalNote="private"),
+        providerReputation=reputation(202, positiveRate=80, reviewCount=10, completedCount=10),
     )
     thread = await create_thread(client)
     model.enqueue(tool_call("get_task_detail", {"taskId": 69}))
     _, events = await run(client, thread, "看任务和双方的合作记录")
     assert [c[1] for c in stub.calls] == ["/tasks/69"]
     result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
-    assert result["requesterReputation"] == {"userId": 101, "verified": True, "completedCount": 5}
+    assert result["requesterReputation"] == reputation(101, completedCount=5)
     assert result["providerReputation"] == stub.task["providerReputation"]
 
 
@@ -235,11 +259,42 @@ async def test_public_profile_and_reviews_are_independent_queries(agent):
         "bio": "校电视台",
         "skillTags": ["剪辑"],
         "interestTags": ["动画"],
-        "reviewSummary": {"providerCompletedCount": 10},
+        "avatarUrl": None,
+        "campus": "仙林",
+        "verified": True,
+        "followedByCurrentUser": False,
+        "followerCount": 8,
+        "followingCount": 3,
+        "mutualFollow": False,
+        "reviewSummary": {
+            "averageRating": 5,
+            "providerBreachCount": 0,
+            "providerCompletedCount": 10,
+            "providerPositiveRate": 100,
+            "providerReviewCount": 6,
+            "requesterBreachCount": 0,
+            "requesterCompletedCount": 0,
+            "requesterPositiveRate": 0,
+            "requesterReviewCount": 0,
+        },
     }
     stub.routes["GET", "/users/202/profile"] = profile
     stub.routes["GET", "/users/202/reviews"] = {
-        "items": [{"id": 8, "rating": 5, "comment": "准时"}],
+        "items": [
+            {
+                "id": 8,
+                "rating": 5,
+                "comment": "准时",
+                "revieweeRole": "PROVIDER",
+                "reviewerId": 101,
+                "reviewerNickname": "小陈",
+                "reviewerVerified": True,
+                "reviewerAvatarUrl": None,
+                "taskId": 69,
+                "taskTitle": "代取快递",
+                "createdAt": CREATED_AT,
+            }
+        ],
         "page": 2,
         "size": 5,
         "total": 6,
@@ -273,6 +328,13 @@ async def test_get_task_detail_preserves_dispute_reason_and_ruling_note(agent):
     stub.task["dispute"] = {
         "id": 7,
         "status": "RESOLVED",
+        "taskId": 69,
+        "taskStatus": "CANCELLED",
+        "handlerId": 301,
+        "handledAt": "2026-12-12T10:00:00+08:00",
+        "initiatorId": 101,
+        "initiatorRole": "REQUESTER",
+        "createdAt": CREATED_AT,
         "reason": "物品破损",
         "ruling": "PROVIDER_BREACH",
         "rulingNote": "外包装未封好",

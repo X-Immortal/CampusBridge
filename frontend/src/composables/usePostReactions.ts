@@ -4,17 +4,17 @@ import type { Schema } from '@/api/types'
 import { announceChange, onTabChange } from './tabChanges'
 
 type Kind = Schema<'CreatePostInteractionRequest'>['type']
-type Snapshot = Pick<Schema<'ContentItemView'>, 'viewerLiked' | 'viewerMarked' | 'likeCount' | 'markCount'>
+export type ReactionSnapshot = Pick<Schema<'PostView'>, 'viewerLiked' | 'viewerMarked' | 'likeCount' | 'markCount'>
 
-export function usePostReactions(postId: () => number | undefined, snapshot: () => Snapshot) {
+export function usePostReactions(postId: () => number | undefined, snapshot: () => ReactionSnapshot) {
   const liked = ref<boolean>()
   const marked = ref<boolean>()
   const likeCount = ref(0)
   const markCount = ref(0)
 
-  function reset(item: Snapshot) {
-    liked.value = item.viewerLiked
-    marked.value = item.viewerMarked
+  function reset(item: ReactionSnapshot) {
+    liked.value = item.viewerLiked ?? undefined
+    marked.value = item.viewerMarked ?? undefined
     likeCount.value = item.likeCount ?? 0
     markCount.value = item.markCount ?? 0
   }

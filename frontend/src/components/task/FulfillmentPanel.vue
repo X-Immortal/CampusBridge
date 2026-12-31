@@ -94,7 +94,7 @@ const userNames = computed<Record<number, string>>(() => {
   return map
 })
 
-function author(user?: number) {
+function author(user?: number | null) {
   if (user === session.identity?.id) return '我'
   return user && userNames.value[user] || '对方'
 }

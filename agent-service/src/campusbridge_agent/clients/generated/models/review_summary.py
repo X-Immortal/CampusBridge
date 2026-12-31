@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="ReviewSummary")
 
 
@@ -15,26 +13,26 @@ T = TypeVar("T", bound="ReviewSummary")
 class ReviewSummary:
     """
     Attributes:
-        average_rating (float | Unset):
-        provider_breach_count (int | Unset):
-        provider_completed_count (int | Unset):
-        provider_positive_rate (float | Unset):
-        provider_review_count (int | Unset):
-        requester_breach_count (int | Unset):
-        requester_completed_count (int | Unset):
-        requester_positive_rate (float | Unset):
-        requester_review_count (int | Unset):
+        average_rating (float):
+        provider_breach_count (int):
+        provider_completed_count (int):
+        provider_positive_rate (float):
+        provider_review_count (int):
+        requester_breach_count (int):
+        requester_completed_count (int):
+        requester_positive_rate (float):
+        requester_review_count (int):
     """
 
-    average_rating: float | Unset = UNSET
-    provider_breach_count: int | Unset = UNSET
-    provider_completed_count: int | Unset = UNSET
-    provider_positive_rate: float | Unset = UNSET
-    provider_review_count: int | Unset = UNSET
-    requester_breach_count: int | Unset = UNSET
-    requester_completed_count: int | Unset = UNSET
-    requester_positive_rate: float | Unset = UNSET
-    requester_review_count: int | Unset = UNSET
+    average_rating: float
+    provider_breach_count: int
+    provider_completed_count: int
+    provider_positive_rate: float
+    provider_review_count: int
+    requester_breach_count: int
+    requester_completed_count: int
+    requester_positive_rate: float
+    requester_review_count: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -58,48 +56,42 @@ class ReviewSummary:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if average_rating is not UNSET:
-            field_dict["averageRating"] = average_rating
-        if provider_breach_count is not UNSET:
-            field_dict["providerBreachCount"] = provider_breach_count
-        if provider_completed_count is not UNSET:
-            field_dict["providerCompletedCount"] = provider_completed_count
-        if provider_positive_rate is not UNSET:
-            field_dict["providerPositiveRate"] = provider_positive_rate
-        if provider_review_count is not UNSET:
-            field_dict["providerReviewCount"] = provider_review_count
-        if requester_breach_count is not UNSET:
-            field_dict["requesterBreachCount"] = requester_breach_count
-        if requester_completed_count is not UNSET:
-            field_dict["requesterCompletedCount"] = requester_completed_count
-        if requester_positive_rate is not UNSET:
-            field_dict["requesterPositiveRate"] = requester_positive_rate
-        if requester_review_count is not UNSET:
-            field_dict["requesterReviewCount"] = requester_review_count
+        field_dict.update(
+            {
+                "averageRating": average_rating,
+                "providerBreachCount": provider_breach_count,
+                "providerCompletedCount": provider_completed_count,
+                "providerPositiveRate": provider_positive_rate,
+                "providerReviewCount": provider_review_count,
+                "requesterBreachCount": requester_breach_count,
+                "requesterCompletedCount": requester_completed_count,
+                "requesterPositiveRate": requester_positive_rate,
+                "requesterReviewCount": requester_review_count,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        average_rating = d.pop("averageRating", UNSET)
+        average_rating = d.pop("averageRating")
 
-        provider_breach_count = d.pop("providerBreachCount", UNSET)
+        provider_breach_count = d.pop("providerBreachCount")
 
-        provider_completed_count = d.pop("providerCompletedCount", UNSET)
+        provider_completed_count = d.pop("providerCompletedCount")
 
-        provider_positive_rate = d.pop("providerPositiveRate", UNSET)
+        provider_positive_rate = d.pop("providerPositiveRate")
 
-        provider_review_count = d.pop("providerReviewCount", UNSET)
+        provider_review_count = d.pop("providerReviewCount")
 
-        requester_breach_count = d.pop("requesterBreachCount", UNSET)
+        requester_breach_count = d.pop("requesterBreachCount")
 
-        requester_completed_count = d.pop("requesterCompletedCount", UNSET)
+        requester_completed_count = d.pop("requesterCompletedCount")
 
-        requester_positive_rate = d.pop("requesterPositiveRate", UNSET)
+        requester_positive_rate = d.pop("requesterPositiveRate")
 
-        requester_review_count = d.pop("requesterReviewCount", UNSET)
+        requester_review_count = d.pop("requesterReviewCount")
 
         review_summary = cls(
             average_rating=average_rating,

@@ -2,13 +2,12 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from ..models.public_review_view_reviewee_role import PublicReviewViewRevieweeRole
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="PublicReviewView")
 
@@ -17,47 +16,45 @@ T = TypeVar("T", bound="PublicReviewView")
 class PublicReviewView:
     """
     Attributes:
-        comment (str | Unset):
-        created_at (datetime.datetime | Unset):
-        id (int | Unset):
-        rating (int | Unset):
-        reviewee_role (PublicReviewViewRevieweeRole | Unset):
-        reviewer_avatar_url (str | Unset):
-        reviewer_id (int | Unset):
-        reviewer_nickname (str | Unset):
-        reviewer_verified (bool | Unset):
-        task_id (int | Unset):
-        task_title (str | Unset):
+        comment (None | str):
+        created_at (datetime.datetime):
+        id (int):
+        rating (int):
+        reviewee_role (PublicReviewViewRevieweeRole):
+        reviewer_avatar_url (None | str):
+        reviewer_id (int):
+        reviewer_nickname (str):
+        reviewer_verified (bool):
+        task_id (int):
+        task_title (str):
     """
 
-    comment: str | Unset = UNSET
-    created_at: datetime.datetime | Unset = UNSET
-    id: int | Unset = UNSET
-    rating: int | Unset = UNSET
-    reviewee_role: PublicReviewViewRevieweeRole | Unset = UNSET
-    reviewer_avatar_url: str | Unset = UNSET
-    reviewer_id: int | Unset = UNSET
-    reviewer_nickname: str | Unset = UNSET
-    reviewer_verified: bool | Unset = UNSET
-    task_id: int | Unset = UNSET
-    task_title: str | Unset = UNSET
+    comment: None | str
+    created_at: datetime.datetime
+    id: int
+    rating: int
+    reviewee_role: PublicReviewViewRevieweeRole
+    reviewer_avatar_url: None | str
+    reviewer_id: int
+    reviewer_nickname: str
+    reviewer_verified: bool
+    task_id: int
+    task_title: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        comment: None | str
         comment = self.comment
 
-        created_at: str | Unset = UNSET
-        if not isinstance(self.created_at, Unset):
-            created_at = self.created_at.isoformat()
+        created_at = self.created_at.isoformat()
 
         id = self.id
 
         rating = self.rating
 
-        reviewee_role: str | Unset = UNSET
-        if not isinstance(self.reviewee_role, Unset):
-            reviewee_role = self.reviewee_role.value
+        reviewee_role = self.reviewee_role.value
 
+        reviewer_avatar_url: None | str
         reviewer_avatar_url = self.reviewer_avatar_url
 
         reviewer_id = self.reviewer_id
@@ -72,66 +69,59 @@ class PublicReviewView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if comment is not UNSET:
-            field_dict["comment"] = comment
-        if created_at is not UNSET:
-            field_dict["createdAt"] = created_at
-        if id is not UNSET:
-            field_dict["id"] = id
-        if rating is not UNSET:
-            field_dict["rating"] = rating
-        if reviewee_role is not UNSET:
-            field_dict["revieweeRole"] = reviewee_role
-        if reviewer_avatar_url is not UNSET:
-            field_dict["reviewerAvatarUrl"] = reviewer_avatar_url
-        if reviewer_id is not UNSET:
-            field_dict["reviewerId"] = reviewer_id
-        if reviewer_nickname is not UNSET:
-            field_dict["reviewerNickname"] = reviewer_nickname
-        if reviewer_verified is not UNSET:
-            field_dict["reviewerVerified"] = reviewer_verified
-        if task_id is not UNSET:
-            field_dict["taskId"] = task_id
-        if task_title is not UNSET:
-            field_dict["taskTitle"] = task_title
+        field_dict.update(
+            {
+                "comment": comment,
+                "createdAt": created_at,
+                "id": id,
+                "rating": rating,
+                "revieweeRole": reviewee_role,
+                "reviewerAvatarUrl": reviewer_avatar_url,
+                "reviewerId": reviewer_id,
+                "reviewerNickname": reviewer_nickname,
+                "reviewerVerified": reviewer_verified,
+                "taskId": task_id,
+                "taskTitle": task_title,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        comment = d.pop("comment", UNSET)
 
-        _created_at = d.pop("createdAt", UNSET)
-        created_at: datetime.datetime | Unset
-        if isinstance(_created_at, Unset):
-            created_at = UNSET
-        else:
-            created_at = datetime.datetime.fromisoformat(_created_at)
+        def _parse_comment(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        id = d.pop("id", UNSET)
+        comment = _parse_comment(d.pop("comment"))
 
-        rating = d.pop("rating", UNSET)
+        created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        _reviewee_role = d.pop("revieweeRole", UNSET)
-        reviewee_role: PublicReviewViewRevieweeRole | Unset
-        if isinstance(_reviewee_role, Unset):
-            reviewee_role = UNSET
-        else:
-            reviewee_role = PublicReviewViewRevieweeRole(_reviewee_role)
+        id = d.pop("id")
 
-        reviewer_avatar_url = d.pop("reviewerAvatarUrl", UNSET)
+        rating = d.pop("rating")
 
-        reviewer_id = d.pop("reviewerId", UNSET)
+        reviewee_role = PublicReviewViewRevieweeRole(d.pop("revieweeRole"))
 
-        reviewer_nickname = d.pop("reviewerNickname", UNSET)
+        def _parse_reviewer_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        reviewer_verified = d.pop("reviewerVerified", UNSET)
+        reviewer_avatar_url = _parse_reviewer_avatar_url(d.pop("reviewerAvatarUrl"))
 
-        task_id = d.pop("taskId", UNSET)
+        reviewer_id = d.pop("reviewerId")
 
-        task_title = d.pop("taskTitle", UNSET)
+        reviewer_nickname = d.pop("reviewerNickname")
+
+        reviewer_verified = d.pop("reviewerVerified")
+
+        task_id = d.pop("taskId")
+
+        task_title = d.pop("taskTitle")
 
         public_review_view = cls(
             comment=comment,

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,15 +24,15 @@ class PunishReportRequest:
         decision_note (str):
         scope (ReportScope): 同一目标下待处理举报的数量和最大编号
         severity (PunishReportRequestSeverity): 举报处罚等级
-        disable_account (bool | Unset):
-        disable_days (int | Unset):
+        disable_account (bool | None | Unset): 省略或传入 null 时不封禁账号 Default: False.
+        disable_days (int | None | Unset):
     """
 
     decision_note: str
     scope: ReportScope
     severity: PunishReportRequestSeverity
-    disable_account: bool | Unset = UNSET
-    disable_days: int | Unset = UNSET
+    disable_account: bool | None | Unset = False
+    disable_days: int | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -42,9 +42,17 @@ class PunishReportRequest:
 
         severity = self.severity.value
 
-        disable_account = self.disable_account
+        disable_account: bool | None | Unset
+        if isinstance(self.disable_account, Unset):
+            disable_account = UNSET
+        else:
+            disable_account = self.disable_account
 
-        disable_days = self.disable_days
+        disable_days: int | None | Unset
+        if isinstance(self.disable_days, Unset):
+            disable_days = UNSET
+        else:
+            disable_days = self.disable_days
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -73,9 +81,23 @@ class PunishReportRequest:
 
         severity = PunishReportRequestSeverity(d.pop("severity"))
 
-        disable_account = d.pop("disableAccount", UNSET)
+        def _parse_disable_account(data: object) -> bool | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(bool | None | Unset, data)
 
-        disable_days = d.pop("disableDays", UNSET)
+        disable_account = _parse_disable_account(d.pop("disableAccount", UNSET))
+
+        def _parse_disable_days(data: object) -> int | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(int | None | Unset, data)
+
+        disable_days = _parse_disable_days(d.pop("disableDays", UNSET))
 
         punish_report_request = cls(
             decision_note=decision_note,

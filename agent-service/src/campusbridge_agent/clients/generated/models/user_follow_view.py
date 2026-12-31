@@ -2,12 +2,10 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
-
-from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UserFollowView")
 
@@ -16,28 +14,27 @@ T = TypeVar("T", bound="UserFollowView")
 class UserFollowView:
     """
     Attributes:
-        avatar_url (str | Unset):
-        followed_at (datetime.datetime | Unset):
-        mutual_follow (bool | Unset):
-        nickname (str | Unset):
-        user_id (int | Unset):
-        verified (bool | Unset):
+        avatar_url (None | str):
+        followed_at (datetime.datetime):
+        mutual_follow (bool):
+        nickname (str):
+        user_id (int):
+        verified (bool):
     """
 
-    avatar_url: str | Unset = UNSET
-    followed_at: datetime.datetime | Unset = UNSET
-    mutual_follow: bool | Unset = UNSET
-    nickname: str | Unset = UNSET
-    user_id: int | Unset = UNSET
-    verified: bool | Unset = UNSET
+    avatar_url: None | str
+    followed_at: datetime.datetime
+    mutual_follow: bool
+    nickname: str
+    user_id: int
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
+        avatar_url: None | str
         avatar_url = self.avatar_url
 
-        followed_at: str | Unset = UNSET
-        if not isinstance(self.followed_at, Unset):
-            followed_at = self.followed_at.isoformat()
+        followed_at = self.followed_at.isoformat()
 
         mutual_follow = self.mutual_follow
 
@@ -49,41 +46,39 @@ class UserFollowView:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if avatar_url is not UNSET:
-            field_dict["avatarUrl"] = avatar_url
-        if followed_at is not UNSET:
-            field_dict["followedAt"] = followed_at
-        if mutual_follow is not UNSET:
-            field_dict["mutualFollow"] = mutual_follow
-        if nickname is not UNSET:
-            field_dict["nickname"] = nickname
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "avatarUrl": avatar_url,
+                "followedAt": followed_at,
+                "mutualFollow": mutual_follow,
+                "nickname": nickname,
+                "userId": user_id,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        avatar_url = d.pop("avatarUrl", UNSET)
 
-        _followed_at = d.pop("followedAt", UNSET)
-        followed_at: datetime.datetime | Unset
-        if isinstance(_followed_at, Unset):
-            followed_at = UNSET
-        else:
-            followed_at = datetime.datetime.fromisoformat(_followed_at)
+        def _parse_avatar_url(data: object) -> None | str:
+            if data is None:
+                return data
+            return cast(None | str, data)
 
-        mutual_follow = d.pop("mutualFollow", UNSET)
+        avatar_url = _parse_avatar_url(d.pop("avatarUrl"))
 
-        nickname = d.pop("nickname", UNSET)
+        followed_at = datetime.datetime.fromisoformat(d.pop("followedAt"))
 
-        user_id = d.pop("userId", UNSET)
+        mutual_follow = d.pop("mutualFollow")
 
-        verified = d.pop("verified", UNSET)
+        nickname = d.pop("nickname")
+
+        user_id = d.pop("userId")
+
+        verified = d.pop("verified")
 
         user_follow_view = cls(
             avatar_url=avatar_url,

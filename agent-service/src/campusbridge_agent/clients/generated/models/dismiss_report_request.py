@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,17 +21,21 @@ class DismissReportRequest:
 
     Attributes:
         scope (ReportScope): 同一目标下待处理举报的数量和最大编号
-        decision_note (str | Unset):
+        decision_note (None | str | Unset):
     """
 
     scope: ReportScope
-    decision_note: str | Unset = UNSET
+    decision_note: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         scope = self.scope.to_dict()
 
-        decision_note = self.decision_note
+        decision_note: None | str | Unset
+        if isinstance(self.decision_note, Unset):
+            decision_note = UNSET
+        else:
+            decision_note = self.decision_note
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -52,7 +56,14 @@ class DismissReportRequest:
         d = dict(src_dict)
         scope = ReportScope.from_dict(d.pop("scope"))
 
-        decision_note = d.pop("decisionNote", UNSET)
+        def _parse_decision_note(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        decision_note = _parse_decision_note(d.pop("decisionNote", UNSET))
 
         dismiss_report_request = cls(
             scope=scope,

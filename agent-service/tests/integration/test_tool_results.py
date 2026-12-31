@@ -3,6 +3,7 @@ from collections import Counter
 
 import httpx2
 import pytest
+from core_data import envelope
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -97,17 +98,26 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
 
 
-async def test_published_task_with_only_an_id_is_a_success(agent):
+@pytest.mark.parametrize(
+    "payload",
+    [
+        {key: value for key, value in envelope(None).items() if key != "data"},
+        envelope(None),
+        envelope({"id": 69}),
+    ],
+    ids=["missing-data", "null-data", "incomplete-object"],
+)
+async def test_incomplete_write_response_reports_uncertainty(agent, payload):
     client, model, stub = agent
-    stub.routes["POST", "/tasks"] = httpx2.Response(
-        201, json={"code": "SUCCESS", "data": {"id": 69}}
-    )
+    stub.routes["POST", "/task-drafts"] = httpx2.Response(201, json=payload)
     thread = await create_thread(client)
-    model.enqueue(tool_call("publish_task", task_fields(), "publish"))
-    _, panel = await run(client, thread, "发布任务")
-    _, events = await run(client, thread, resume=approval(panel))
+    model.enqueue(tool_call("create_task_draft", {"title": "代取快递"}, "draft"))
+    _, events = await run(client, thread, "先帮我存为草稿")
     (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
-    assert result == {"id": 69}
+    (message,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+    assert message.status == "error" and json.loads(message.text) == result
+    assert result["code"] == "BUSINESS_API_INVALID_RESPONSE"
+    assert result["outcome"] == "unknown" and "可能已生效" in result["message"]
     assert len(stub.calls) == 1
 
 

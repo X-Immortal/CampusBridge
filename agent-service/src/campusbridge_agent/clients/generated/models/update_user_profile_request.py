@@ -6,7 +6,7 @@ from typing import Any, Self, TypeVar, cast
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.update_user_profile_request_campus import UpdateUserProfileRequestCampus
+from ..models.campus import Campus
 from ..types import UNSET, Unset
 
 T = TypeVar("T", bound="UpdateUserProfileRequest")
@@ -17,38 +17,60 @@ class UpdateUserProfileRequest:
     """
     Attributes:
         nickname (str): 昵称长度按 Unicode 码点计算
-        bio (str | Unset):
-        campus (UpdateUserProfileRequestCampus | Unset):
-        college (str | Unset):
-        interest_tags (list[str] | Unset):
-        skill_tags (list[str] | Unset):
+        bio (None | str | Unset):
+        campus (Campus | None | Unset):
+        college (None | str | Unset):
+        interest_tags (list[str] | None | Unset):
+        skill_tags (list[str] | None | Unset):
     """
 
     nickname: str
-    bio: str | Unset = UNSET
-    campus: UpdateUserProfileRequestCampus | Unset = UNSET
-    college: str | Unset = UNSET
-    interest_tags: list[str] | Unset = UNSET
-    skill_tags: list[str] | Unset = UNSET
+    bio: None | str | Unset = UNSET
+    campus: Campus | None | Unset = UNSET
+    college: None | str | Unset = UNSET
+    interest_tags: list[str] | None | Unset = UNSET
+    skill_tags: list[str] | None | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         nickname = self.nickname
 
-        bio = self.bio
+        bio: None | str | Unset
+        if isinstance(self.bio, Unset):
+            bio = UNSET
+        else:
+            bio = self.bio
 
-        campus: str | Unset = UNSET
-        if not isinstance(self.campus, Unset):
+        campus: None | str | Unset
+        if isinstance(self.campus, Unset):
+            campus = UNSET
+        elif isinstance(self.campus, Campus):
             campus = self.campus.value
+        else:
+            campus = self.campus
 
-        college = self.college
+        college: None | str | Unset
+        if isinstance(self.college, Unset):
+            college = UNSET
+        else:
+            college = self.college
 
-        interest_tags: list[str] | Unset = UNSET
-        if not isinstance(self.interest_tags, Unset):
+        interest_tags: list[str] | None | Unset
+        if isinstance(self.interest_tags, Unset):
+            interest_tags = UNSET
+        elif isinstance(self.interest_tags, list):
             interest_tags = self.interest_tags
 
-        skill_tags: list[str] | Unset = UNSET
-        if not isinstance(self.skill_tags, Unset):
+        else:
+            interest_tags = self.interest_tags
+
+        skill_tags: list[str] | None | Unset
+        if isinstance(self.skill_tags, Unset):
+            skill_tags = UNSET
+        elif isinstance(self.skill_tags, list):
+            skill_tags = self.skill_tags
+
+        else:
             skill_tags = self.skill_tags
 
         field_dict: dict[str, Any] = {}
@@ -76,20 +98,74 @@ class UpdateUserProfileRequest:
         d = dict(src_dict)
         nickname = d.pop("nickname")
 
-        bio = d.pop("bio", UNSET)
+        def _parse_bio(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
 
-        _campus = d.pop("campus", UNSET)
-        campus: UpdateUserProfileRequestCampus | Unset
-        if isinstance(_campus, Unset):
-            campus = UNSET
-        else:
-            campus = UpdateUserProfileRequestCampus(_campus)
+        bio = _parse_bio(d.pop("bio", UNSET))
 
-        college = d.pop("college", UNSET)
+        def _parse_campus(data: object) -> Campus | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                campus_type_0 = Campus(data)
 
-        interest_tags = cast(list[str], d.pop("interestTags", UNSET))
+                return campus_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(Campus | None | Unset, data)
 
-        skill_tags = cast(list[str], d.pop("skillTags", UNSET))
+        campus = _parse_campus(d.pop("campus", UNSET))
+
+        def _parse_college(data: object) -> None | str | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            return cast(None | str | Unset, data)
+
+        college = _parse_college(d.pop("college", UNSET))
+
+        def _parse_interest_tags(data: object) -> list[str] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                interest_tags_type_0 = cast(list[str], data)
+
+                return interest_tags_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[str] | None | Unset, data)
+
+        interest_tags = _parse_interest_tags(d.pop("interestTags", UNSET))
+
+        def _parse_skill_tags(data: object) -> list[str] | None | Unset:
+            if data is None:
+                return data
+            if isinstance(data, Unset):
+                return data
+            try:
+                if not isinstance(data, list):
+                    raise TypeError()
+                skill_tags_type_0 = cast(list[str], data)
+
+                return skill_tags_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(list[str] | None | Unset, data)
+
+        skill_tags = _parse_skill_tags(d.pop("skillTags", UNSET))
 
         update_user_profile_request = cls(
             nickname=nickname,

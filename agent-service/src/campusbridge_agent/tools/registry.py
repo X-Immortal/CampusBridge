@@ -18,7 +18,8 @@ DEADLINE = TypeAdapter(Deadline)
 
 @FORMATS.checks("date-time", raises=ValueError)
 def _check_deadline(value: object) -> bool:
-    DEADLINE.validate_python(value)
+    if isinstance(value, str):
+        DEADLINE.validate_python(value)
     return True
 
 

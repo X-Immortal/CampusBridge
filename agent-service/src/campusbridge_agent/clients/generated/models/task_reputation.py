@@ -6,8 +6,6 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 T = TypeVar("T", bound="TaskReputation")
 
 
@@ -15,18 +13,18 @@ T = TypeVar("T", bound="TaskReputation")
 class TaskReputation:
     """
     Attributes:
-        completed_count (int | Unset):
-        positive_rate (float | Unset):
-        review_count (int | Unset):
-        user_id (int | Unset):
-        verified (bool | Unset):
+        completed_count (int):
+        positive_rate (float):
+        review_count (int):
+        user_id (int):
+        verified (bool):
     """
 
-    completed_count: int | Unset = UNSET
-    positive_rate: float | Unset = UNSET
-    review_count: int | Unset = UNSET
-    user_id: int | Unset = UNSET
-    verified: bool | Unset = UNSET
+    completed_count: int
+    positive_rate: float
+    review_count: int
+    user_id: int
+    verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -42,32 +40,30 @@ class TaskReputation:
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
-        field_dict.update({})
-        if completed_count is not UNSET:
-            field_dict["completedCount"] = completed_count
-        if positive_rate is not UNSET:
-            field_dict["positiveRate"] = positive_rate
-        if review_count is not UNSET:
-            field_dict["reviewCount"] = review_count
-        if user_id is not UNSET:
-            field_dict["userId"] = user_id
-        if verified is not UNSET:
-            field_dict["verified"] = verified
+        field_dict.update(
+            {
+                "completedCount": completed_count,
+                "positiveRate": positive_rate,
+                "reviewCount": review_count,
+                "userId": user_id,
+                "verified": verified,
+            }
+        )
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        completed_count = d.pop("completedCount", UNSET)
+        completed_count = d.pop("completedCount")
 
-        positive_rate = d.pop("positiveRate", UNSET)
+        positive_rate = d.pop("positiveRate")
 
-        review_count = d.pop("reviewCount", UNSET)
+        review_count = d.pop("reviewCount")
 
-        user_id = d.pop("userId", UNSET)
+        user_id = d.pop("userId")
 
-        verified = d.pop("verified", UNSET)
+        verified = d.pop("verified")
 
         task_reputation = cls(
             completed_count=completed_count,
