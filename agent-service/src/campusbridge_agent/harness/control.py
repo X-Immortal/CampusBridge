@@ -1,8 +1,7 @@
-from collections.abc import Sequence
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, NotRequired
 
-from langchain.agents import AgentState
+from deepagents import DeepAgentState
 from langchain.agents.middleware import AgentMiddleware, hook_config
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.constants import END, START
@@ -12,32 +11,47 @@ from langgraph.types import StateSnapshot
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
+from campusbridge_agent.threads import Threads
 
 
-class RunControl(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
+class ConversationState(DeepAgentState):
+    steer_offset: NotRequired[int]
+
+
+class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
+    def __init__(self, threads: Threads) -> None:
+        self.threads = threads
+
     @hook_config(can_jump_to=["end"])
     async def abefore_model(
-        self, state: AgentState, runtime: Runtime[AgentRuntimeContext]
+        self, state: ConversationState, runtime: Runtime[AgentRuntimeContext]
     ) -> dict[str, Any] | None:
         context = runtime.context
-        assert context
+        assert context and context.thread_id
         run = context.run
         run.approvals.clear()
         run.write_started = False
-        async with run.input_lock:
-            if run.stopping or run.authentication_required:
-                return {"jump_to": "end"}
-            run.acknowledge(state["messages"])
-            if not run.inbox:
-                return None
-            return {"messages": run.inbox.copy()}
+        if (run.stopping or run.authentication_required) and not run.initial:
+            return {"jump_to": "end"}
+        rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
+        messages = [row.message for row in rows]
+        if run.initial:
+            # Pending inputs from a previous execution precede the new request.
+            messages.insert(run.preceding_inputs, run.initial)
+            run.initial = None
+        update: dict[str, Any] = {"messages": messages}
+        if rows:
+            update["steer_offset"] = rows[-1].id
+        if run.stopping:
+            update["jump_to"] = "end"
+        return update if messages or run.stopping else None
 
     @hook_config(can_jump_to=["model", "end"])
     async def aafter_model(
-        self, state: AgentState, runtime: Runtime[AgentRuntimeContext]
+        self, state: ConversationState, runtime: Runtime[AgentRuntimeContext]
     ) -> dict[str, Any] | None:
         context = runtime.context
-        assert context
+        assert context and context.thread_id
         run = context.run
         message = state["messages"][-1]
         if not isinstance(message, AIMessage) or message.tool_calls:
@@ -45,8 +59,7 @@ class RunControl(AgentMiddleware[AgentState, AgentRuntimeContext, Any]):
         async with run.input_lock:
             if run.stopping:
                 return {"jump_to": "end"}
-            run.acknowledge(state["messages"])
-            if run.inbox:
+            if await self.threads.read_after(context.thread_id, state.get("steer_offset", 0)):
                 return {"jump_to": "model"}
             run.accepting = False
         return None
@@ -58,7 +71,7 @@ async def close_incomplete_turn(
     partial: AIMessage | None = None,
     *,
     failure: str | None = None,
-    pending: Sequence[HumanMessage] = (),
+    initial: HumanMessage | None = None,
 ) -> StateSnapshot:
     """Retain completed work and close interrupted tool calls before a fresh inference."""
     config = graph_config(thread_id)
@@ -98,9 +111,8 @@ async def close_incomplete_turn(
             )
     if partial and all(m.id != partial.id for m in messages):
         extra.append(partial)
-    if pending:
-        recorded = {m.id for m in messages}
-        extra.extend(m for m in pending if m.id not in recorded)
+    if initial:
+        extra.append(initial)
     if extra:
         await graph.aupdate_state(config, {"messages": extra}, as_node=START)
         await graph.aupdate_state(config, None, as_node=END)

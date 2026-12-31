@@ -17,7 +17,7 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
-from campusbridge_agent.threads import ThreadView
+from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
@@ -238,11 +238,11 @@ def thread_detail(
     limit: int,
     business_tools: frozenset[str],
     canvases: list[Canvas],
+    queued: list[PendingInput],
 ) -> ThreadDetail:
     messages = snapshot.values.get("messages", [])
-    if thread.pending_inputs:
-        recorded = {m.id for m in messages}
-        messages = [*messages, *(m for m in thread.pending_inputs if m.id not in recorded)]
+    if queued:
+        messages = [*messages, *(row.message for row in queued)]
     run_id = interrupted_run_id(snapshot)
     pending: list[PendingInterrupt] = []
     cards: dict[str, QuestionCard] = {}

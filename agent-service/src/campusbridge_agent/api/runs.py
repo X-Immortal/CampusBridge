@@ -47,10 +47,11 @@ async def run_stream(
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
     context = replace(context, run_id=body.run_id)
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-    recorded = {message.id for message in snapshot.values.get("messages", [])}
-    context.run.inbox = [message for message in thread.pending_inputs if message.id not in recorded]
+    queued = await services.threads.read_after(
+        thread.thread_id, snapshot.values.get("steer_offset", 0)
+    )
     context.run.surface_ids = await services.canvases.surface_ids(thread.thread_id)
-    run = prepare_input(body, context, snapshot)
+    run = prepare_input(body, context, snapshot, queued)
     return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
 
 
@@ -81,10 +82,9 @@ async def steer_run(
             body.messages[0] if body.messages else None, props, context, steer=True
         )
         assert message.id
-        await services.threads.append_input(context, message)
+        await services.threads.append(thread.thread_id, message)
         if question_id := message.response_metadata.get("questionId"):
             run.questions.pop(str(question_id), None)
-        run.inbox.append(message)
     return reply(request, SteerResult(run_id=run_id, message_id=message.id))
 
 

@@ -1,12 +1,11 @@
 import asyncio
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from deepagents import DeepAgentState
 from langchain.agents.middleware.types import AgentState, InputAgentState, OutputAgentState
 from langchain.tools import ToolRuntime
-from langchain_core.messages import BaseMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
@@ -25,7 +24,8 @@ class RunState:
     approvals: dict[str, "ApprovalDecision | None"] = field(
         default_factory=dict[str, "ApprovalDecision | None"]
     )
-    inbox: list[HumanMessage] = field(default_factory=list[HumanMessage])
+    initial: HumanMessage | None = None
+    preceding_inputs: int = 0
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stopping: bool = False
@@ -33,11 +33,6 @@ class RunState:
     surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
     authentication_required: bool = False
-
-    def acknowledge(self, messages: Sequence[BaseMessage]) -> None:
-        if self.inbox:
-            recorded = {message.id for message in messages}
-            self.inbox = [m for m in self.inbox if m.id not in recorded]
 
 
 @dataclass(frozen=True, slots=True)

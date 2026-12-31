@@ -41,6 +41,7 @@ from campusbridge_agent.schemas import (
     JsonObject,
     PositiveId,
 )
+from campusbridge_agent.threads import PendingInput
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,
@@ -298,6 +299,7 @@ def prepare_input(
     body: StreamInput,
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
+    queued: list[PendingInput],
 ) -> PreparedRun:
     props = body.forwarded_props
     run = context.run
@@ -307,7 +309,8 @@ def prepare_input(
         if "surfaceId" in m.response_metadata
     }
     run.questions = unanswered_questions(snapshot.values.get("messages", []))
-    for message in run.inbox:
+    run.preceding_inputs = len(queued)
+    for _, message in queued:
         if question_id := message.response_metadata.get("questionId"):
             run.questions.pop(question_id, None)
     pending = {item.id: item for item in snapshot.interrupts}
@@ -339,18 +342,16 @@ def prepare_input(
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
         control = "resume" if resume else "continue"
-        run.inbox.append(
-            HumanMessage(
-                id=f"{control}_{uuid4().hex}",
-                content="用户已答复本次交互。"
-                if resume
-                else "用户点击了继续。结合已有结果和本次输入判断下一步。",
-                response_metadata={**input_metadata(context, props), "control": control},
-            )
+        run.initial = HumanMessage(
+            id=f"{control}_{uuid4().hex}",
+            content="用户已答复本次交互。"
+            if resume
+            else "用户点击了继续。结合已有结果和本次输入判断下一步。",
+            response_metadata={**input_metadata(context, props), "control": control},
         )
     else:
         message = user_input(body.user_message, props, context)
-        run.inbox.append(message)
+        run.initial = message
         assert message.id
         latest = UserMessage(
             id=message.id, content=body.user_message.content if body.user_message else message.text

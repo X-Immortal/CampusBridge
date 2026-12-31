@@ -1,15 +1,15 @@
 import json
 from collections.abc import Sequence
 from datetime import datetime
+from typing import NamedTuple
 from uuid import uuid4
 
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
-from pydantic import Field
-from sqlalchemy import func, insert, select, update
+from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
 
-from campusbridge_agent.database.schema import ThreadStatus, threads
+from campusbridge_agent.database.schema import ThreadStatus, pending_inputs, threads
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import ApiModel, PageResult
 
@@ -17,11 +17,13 @@ from campusbridge_agent.schemas import ApiModel, PageResult
 class ThreadView(ApiModel):
     thread_id: str
     title: str | None
-    pending_inputs: list[HumanMessage] = Field(default_factory=list[HumanMessage], exclude=True)
     status: ThreadStatus
     last_message_preview: str | None
     created_at: datetime
     updated_at: datetime
+
+
+_thread_index = select(*(threads.c[name] for name in ThreadView.model_fields))
 
 
 def last_user_text(messages: Sequence[BaseMessage]) -> str | None:
@@ -40,6 +42,11 @@ def last_user_text(messages: Sequence[BaseMessage]) -> str | None:
         if isinstance(text, str):
             return text or "[图片]"
     return None
+
+
+class PendingInput(NamedTuple):
+    id: int
+    message: HumanMessage
 
 
 class Threads:
@@ -66,12 +73,11 @@ class Threads:
             row = (await connection.execute(statement)).mappings().one()
             return ThreadView.model_validate(row)
 
-    async def list(
+    async def list_for_account(
         self, context: AgentRuntimeContext, page: int, size: int
     ) -> PageResult[ThreadView]:
         statement = (
-            select(threads)
-            .where(*self._owned(context))
+            _thread_index.where(*self._owned(context))
             .order_by(
                 threads.c.updated_at.desc(),
                 threads.c.thread_id.desc(),
@@ -89,7 +95,7 @@ class Threads:
         )
 
     async def get(self, context: AgentRuntimeContext) -> ThreadView | None:
-        statement = select(threads).where(
+        statement = _thread_index.where(
             *self._owned(context),
             threads.c.thread_id == context.thread_id,
         )
@@ -110,26 +116,35 @@ class Threads:
         async with self.engine.begin() as connection:
             return (await connection.execute(statement)).scalar_one_or_none() is not None
 
-    async def append_input(self, context: AgentRuntimeContext, message: HumanMessage) -> None:
-        statement = (
-            update(threads)
-            .where(*self._owned(context), threads.c.thread_id == context.thread_id)
-            .values(
-                pending_inputs=threads.c.pending_inputs.concat([message.model_dump(mode="json")])
-            )
-            .returning(threads.c.thread_id)
+    async def append(self, thread_id: str, message: HumanMessage) -> None:
+        statement = insert(pending_inputs).values(
+            thread_id=thread_id, message_id=message.id, message=message.model_dump(mode="json")
         )
         async with self.engine.begin() as connection:
-            (await connection.execute(statement)).scalar_one()
+            await connection.execute(statement)
+
+    async def read_after(self, thread_id: str, offset: int) -> list[PendingInput]:
+        statement = (
+            select(pending_inputs.c.id, pending_inputs.c.message)
+            .where(pending_inputs.c.thread_id == thread_id, pending_inputs.c.id > offset)
+            .order_by(pending_inputs.c.id)
+        )
+        async with self.engine.connect() as connection:
+            rows = (await connection.execute(statement)).all()
+        return [PendingInput(row.id, HumanMessage.model_validate(row.message)) for row in rows]
+
+    async def delete_through(self, thread_id: str, offset: int) -> None:
+        statement = delete(pending_inputs).where(
+            pending_inputs.c.thread_id == thread_id, pending_inputs.c.id <= offset
+        )
+        async with self.engine.begin() as connection:
+            await connection.execute(statement)
 
     async def touch(self, context: AgentRuntimeContext, messages: Sequence[BaseMessage]) -> None:
         statement = (
             update(threads)
             .where(*self._owned(context), threads.c.thread_id == context.thread_id)
-            .values(
-                updated_at=func.now(),
-                pending_inputs=[message.model_dump(mode="json") for message in context.run.inbox],
-            )
+            .values(updated_at=func.now())
             .returning(threads.c.thread_id)
         )
         if preview := last_user_text(messages):

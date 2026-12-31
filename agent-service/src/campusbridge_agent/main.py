@@ -96,7 +96,9 @@ def create_app(
             resources.push_async_callback(memories.close)
             tools = ToolRegistry.build(business)
             canvases = CanvasService(database.engine)
+            threads = Threads(database.engine)
             graph = build_agent(
+                threads=threads,
                 canvases=canvases,
                 checkpointer=database.checkpointer,
                 models=registry,
@@ -112,7 +114,7 @@ def create_app(
                 settings=resolved,
                 models=registry,
                 database=database,
-                threads=Threads(database.engine),
+                threads=threads,
                 canvases=canvases,
                 accounts=accounts,
                 business=business,

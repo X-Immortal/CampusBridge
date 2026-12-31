@@ -32,13 +32,14 @@ from langgraph.runtime import Runtime
 from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.approval import BusinessTools
-from campusbridge_agent.harness.control import RunControl
+from campusbridge_agent.harness.control import ConversationState, RunControl
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
+from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.ui.questions import ask_user
 from campusbridge_agent.ui.tools import show_ui
@@ -169,6 +170,7 @@ def build_agent(
     *,
     checkpointer: BaseCheckpointSaver[Any],
     canvases: CanvasService,
+    threads: Threads,
     models: ModelRegistry,
     business_tools: ToolRegistry,
     skills: CompositeBackend,
@@ -186,7 +188,7 @@ def build_agent(
     )
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [
-        RunControl(),
+        RunControl(threads),
         read_only_files(skills),
         skill_index(skills),
         message_context,
@@ -202,7 +204,7 @@ def build_agent(
         tools=tools,
         system_prompt=SYSTEM_PROMPT,
         context_schema=AgentRuntimeContext,
-        state_schema=DeepAgentState,
+        state_schema=ConversationState,
         checkpointer=checkpointer,
         middleware=stack,
     )

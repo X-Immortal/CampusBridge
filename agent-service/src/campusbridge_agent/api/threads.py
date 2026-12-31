@@ -35,7 +35,7 @@ async def list_threads(
     page: Annotated[int, Query(ge=1, le=100_000)] = 1,
     size: Annotated[int, Query(ge=1, le=100)] = 20,
 ) -> ApiResponse[PageResult[ThreadView]]:
-    return reply(request, await services.threads.list(context, page, size))
+    return reply(request, await services.threads.list_for_account(context, page, size))
 
 
 @router.get("/{threadId}", response_model_exclude_unset=True)
@@ -47,9 +47,13 @@ async def get_thread(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
+    queued = await services.threads.read_after(
+        thread.thread_id, snapshot.values.get("steer_offset", 0)
+    )
     canvases = await services.canvases.list_for_thread(thread.thread_id)
     return reply(
-        request, thread_detail(snapshot, thread, before, limit, services.business_tools, canvases)
+        request,
+        thread_detail(snapshot, thread, before, limit, services.business_tools, canvases, queued),
     )
 
 

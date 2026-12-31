@@ -1,4 +1,4 @@
-"""Enable pgvector and create account settings, conversation threads and canvases."""
+"""Enable pgvector and create account settings, threads, pending inputs and canvases."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -22,7 +22,6 @@ def upgrade() -> None:
         sa.Column("thread_id", sa.String(64), primary_key=True),
         sa.Column("user_id", sa.BigInteger, nullable=False),
         sa.Column("title", sa.String(120)),
-        sa.Column("pending_inputs", JSONB, nullable=False, server_default="[]"),
         sa.Column("status", sa.String(10), nullable=False, server_default="ACTIVE"),
         sa.Column("last_message_preview", sa.String(160)),
         sa.Column(
@@ -37,6 +36,21 @@ def upgrade() -> None:
         "ix_agent_threads_owner_updated",
         "agent_threads",
         ["user_id", "updated_at", "thread_id"],
+    )
+    op.create_table(
+        "agent_pending_inputs",
+        sa.Column("id", sa.BigInteger, primary_key=True),
+        sa.Column(
+            "thread_id",
+            sa.String(64),
+            sa.ForeignKey("agent_threads.thread_id", ondelete="CASCADE"),
+            nullable=False,
+        ),
+        sa.Column("message_id", sa.String(64), nullable=False),
+        sa.Column("message", JSONB, nullable=False),
+    )
+    op.create_index(
+        "ix_agent_pending_inputs_thread_id", "agent_pending_inputs", ["thread_id", "id"]
     )
     op.create_table(
         "agent_canvases",
@@ -55,5 +69,6 @@ def upgrade() -> None:
 
 def downgrade() -> None:
     op.drop_table("agent_canvases")
+    op.drop_table("agent_pending_inputs")
     op.drop_table("agent_threads")
     op.drop_table("agent_account_settings")

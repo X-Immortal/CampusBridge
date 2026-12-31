@@ -36,7 +36,6 @@ threads = Table(
     Column("thread_id", String(64), primary_key=True),
     Column("user_id", BigInteger, nullable=False),
     Column("title", String(120)),
-    Column("pending_inputs", JSONB, nullable=False, server_default="[]"),
     Column(
         "status",
         Enum(
@@ -57,6 +56,18 @@ threads = Table(
 Index(
     "ix_agent_threads_owner_updated", threads.c.user_id, threads.c.updated_at, threads.c.thread_id
 )
+
+pending_inputs = Table(
+    "agent_pending_inputs",
+    metadata,
+    Column("id", BigInteger, primary_key=True),
+    Column(
+        "thread_id", String(64), ForeignKey(threads.c.thread_id, ondelete="CASCADE"), nullable=False
+    ),
+    Column("message_id", String(64), nullable=False),
+    Column("message", JSONB, nullable=False),
+)
+Index("ix_agent_pending_inputs_thread_id", pending_inputs.c.thread_id, pending_inputs.c.id)
 
 canvases = Table(
     "agent_canvases",

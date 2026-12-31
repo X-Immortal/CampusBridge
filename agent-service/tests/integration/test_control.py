@@ -20,7 +20,10 @@ from scripted import (
     thread_detail,
     tool_call,
 )
+from sqlalchemy.exc import SQLAlchemyError
 from support import auth_headers
+
+from campusbridge_agent.harness.state import graph_config
 
 
 def uri(thread, action, run_id="current"):
@@ -193,6 +196,58 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
         timeline = (await thread_detail(client, thread))["timeline"]
         (message,) = [item for item in timeline if item.get("content") == "只考虑这两位"]
         assert message["references"] == refs
+
+
+async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failure(
+    settings, monkeypatch
+):
+    app = app_with_model(settings, ScriptedModel(), BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        await run(client, thread, "找任务")
+        queue = app.state.services.threads
+        await queue.append(thread, HumanMessage(id="area", content="限仙林"))
+        (uncommitted,) = await queue.read_after(thread, 0)
+        # The process exits after reading the row, before the next graph checkpoint.
+        assert uncommitted.message.id == "area"
+
+    async def fail_cleanup(thread_id, offset):
+        raise SQLAlchemyError("cleanup unavailable")
+
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        services = app.state.services
+        monkeypatch.setattr(services.threads, "delete_through", fail_cleanup)
+        _, events = await proceed(client, thread)
+        assert finished(events)
+        snapshot = await services.graph.aget_state(graph_config(thread))
+        assert snapshot.values["steer_offset"] == uncommitted.id
+        assert [m.id for m in snapshot.values["messages"]].count("area") == 1
+        assert await services.threads.read_after(thread, 0) == [uncommitted]
+        await services.threads.append(thread, HumanMessage(id="time", content="只看周末"))
+        (later,) = await services.threads.read_after(thread, uncommitted.id)
+        users = [
+            i["content"]
+            for i in (await thread_detail(client, thread))["timeline"]
+            if i.get("role") == "user"
+        ]
+        assert users == ["找任务", "限仙林", "只看周末"]
+
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        services = app.state.services
+        _, events = await run(client, thread, "按报酬排序")
+        assert finished(events)
+        history = await services.graph.aget_state(graph_config(thread))
+        assert history.values["steer_offset"] == later.id
+        assert [
+            m.text
+            for m in history.values["messages"]
+            if isinstance(m, HumanMessage) and not m.response_metadata.get("control")
+        ] == ["找任务", "限仙林", "只看周末", "按报酬排序"]
+        assert await services.threads.read_after(thread, 0) == []
 
 
 async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):

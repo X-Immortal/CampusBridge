@@ -94,11 +94,10 @@ async def produce_events(
                     input.thread_id,
                     partial,
                     failure=failure,
-                    pending=context.run.inbox,
+                    initial=context.run.initial,
                 )
         if agent.final_state is not None:
             messages = agent.final_state.values.get("messages", [])
-            context.run.acknowledge(messages)
             services.extraction.record(context.user_id, input.thread_id, new_turn=run.starts_turn)
             try:
                 await services.threads.touch(context, messages)
@@ -108,6 +107,15 @@ async def produce_events(
                     context.trace_id,
                     type(exc).__name__,
                 )
+            if offset := agent.final_state.values.get("steer_offset"):
+                try:
+                    await services.threads.delete_through(input.thread_id, offset)
+                except SQLAlchemyError as exc:
+                    logger.warning(
+                        "Pending input cleanup failed trace_id=%s error_type=%s",
+                        context.trace_id,
+                        type(exc).__name__,
+                    )
     return terminal
 
 

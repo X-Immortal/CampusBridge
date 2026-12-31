@@ -262,7 +262,7 @@ async def test_failed_extraction_waits_for_the_next_batch_and_restart_drops_time
         assert "周三没课" in str(extractor.calls)
 
 
-async def test_stop_and_steer_are_one_idle_batch_and_do_not_trigger_a_second_search(settings, uid):
+async def test_only_consumed_inputs_reach_memory_and_continue_reuses_recall(settings, uid):
     headers = auth_headers(uid)
     model, entered, release = paused_model()
     async with (
@@ -292,9 +292,13 @@ async def test_stop_and_steer_are_one_idle_batch_and_do_not_trigger_a_second_sea
             release.set()
         await completed.wait()
         sdk.add.assert_awaited_once()
-        first, second = sdk.add.await_args.args[0]
-        assert first["content"].endswith("我在仙林") and second["content"].endswith("周末有时间")
+        (first,) = sdk.add.await_args.args[0]
+        assert first["content"].endswith("我在仙林")
+        completed.clear()
+        extractor.enqueue(facts())
         await run(client, thread, headers=headers, forwardedProps={"continue": True})
+        await completed.wait()
+        assert any(item["content"].endswith("周末有时间") for item in sdk.add.await_args.args[0])
         sdk.search.assert_awaited_once()
 
 
