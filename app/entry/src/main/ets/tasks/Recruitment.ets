@@ -1,4 +1,4 @@
-import { taskSource } from '../agent/context'
+import { applicants } from '../agent/references'
 import { Campus, Page } from '../business/Campus'
 import { TaskCandidateView, TaskDetailView } from '../business/api'
 import { clock, relative, timestamp } from '../business/format'
@@ -52,6 +52,15 @@ export struct Candidates {
   @Require @Param task: TaskDetailView
   @Param selected: number | undefined = undefined
 
+  @Local compared: number[] = []
+
+  private compare(): void {
+    const people = this.compared.length ? this.compared.map(id =>
+      this.model.candidates.find(person => person.applicationId === id)).filter(person => !!person) as TaskCandidateView[] :
+      this.model.candidates
+    if (people.length) this.app.open(Page.Assistant, { source: applicants(this.task.id, people), focus: 'applicants' })
+  }
+
   private async choose(person: TaskCandidateView): Promise<void> {
     const version = this.task.termsVersion
     const id = this.task.id
@@ -69,8 +78,9 @@ export struct Candidates {
   build() {
     Column({ space: 13 }) {
       SectionTitle({ title: '接单申请（' + this.model.candidates.length + '）',
-        more: this.model.candidates.length > 1 ? '帮我比较' : '',
-        action: () => this.app.open(Page.Assistant, { source: taskSource(this.task), focus: 'applicants' }) })
+        more: this.compared.length ? '咨询助手（' + this.compared.length + '）' :
+          this.model.candidates.length > 1 ? '比较全部' : this.model.candidates.length ? '咨询助手' : '',
+        action: () => this.compare() })
       if (!this.model.candidates.length) {
         Text(this.model.relatedError || '暂时还没有同学申请').fontColor(Ink.muted).fontSize(15)
       }
@@ -78,6 +88,11 @@ export struct Candidates {
         Number(b.applicationId === this.selected) - Number(a.applicationId === this.selected)), (person: TaskCandidateView) => {
         Column({ space: 9 }) {
           Row({ space: 4 }) {
+            Checkbox().select(this.compared.includes(person.applicationId)).selectedColor(Ink.brand)
+              .accessibilityText('选择申请人' + person.nickname).onChange((checked: boolean) => {
+                this.compared = this.compared.filter(id => id !== person.applicationId)
+                if (checked) this.compared.push(person.applicationId)
+              })
             CandidateIdentity({ person: person }).layoutWeight(1)
               .onClick(() => this.app.open(Page.Profile, { id: person.applicantId }))
             IconButton({ label: '私信申请人', icon: $r('sys.symbol.paperplane'), tint: Ink.brand, diameter: 19,

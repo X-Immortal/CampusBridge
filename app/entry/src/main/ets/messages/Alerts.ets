@@ -1,3 +1,5 @@
+import { openNotification } from './OpenNotification'
+import { attachment } from '../agent/context'
 import { NotificationView } from '../business/api'
 import { Campus, issue, Page } from '../business/Campus'
 import { apiOrigin } from '../business/Platform'
@@ -81,7 +83,9 @@ struct AlertItem {
           }
           Blank()
           Text('···').fontSize(18).fontWeight(FontWeight.Bold).fontColor(Ink.muted).width(38).height(34).textAlign(TextAlign.End)
-            .accessibilityText('更多操作').bindMenu([{ value: '删除通知', action: () => this.remove() }])
+            .accessibilityText('更多操作').bindMenu([{ value: '咨询助手', action: () => this.app.open(Page.Assistant, {
+              source: { attachments: [attachment({ type: 'notification', notificationId: this.line.notice.id }, this.line.notice.title)] }
+            }) }, { value: '删除通知', action: () => this.remove() }])
         }.width('100%')
       }.alignItems(HorizontalAlign.Start).layoutWeight(1)
       this.action()
@@ -195,36 +199,11 @@ export struct Alerts {
       }
       if (visit !== this.visit) return
       this.marks.set(id, false)
-      if (!follow && line.link) await this.navigate(notice, compose, visit)
+      if (!follow && line.link) await openNotification(this.app, notice, compose, () => this.app.tab === 3 && this.visit === visit)
     } catch (error) {
       if (visit === this.visit) toast(this.getUIContext(), issue(error as Error))
     } finally {
       this.busy = false
-    }
-  }
-
-  private async navigate(notice: NotificationView, compose: boolean, visit: number): Promise<void> {
-    const id = notice.relatedId
-    if (!id || this.app.tab !== 3) return
-    switch (notice.relatedType) {
-      case 'POST':
-        this.app.open(Page.Post, { id, replyId: notice.reply?.id, compose,
-          text: notice.type === 'CONTENT_REVIEWED' ? '' : 'discussion' })
-        break
-      case 'USER': this.app.open(Page.Profile, { id }); break
-      case 'VERIFICATION': this.app.open(Page.Verification); break
-      case 'REPORT': this.app.open(Page.Decision, { id }); break
-      case 'TASK':
-        this.app.open(Page.Task, { id, proofId: notice.proofId ?? undefined, negotiationId: notice.negotiationId ?? undefined,
-          applicationId: notice.type === 'APPLICATION_CREATED' ? notice.applicationId ?? undefined : undefined,
-          focus: notice.type === 'REVIEW_RECEIVED' ? 'reviews' : undefined })
-        break
-      case 'DISPUTE':
-        const task = (await this.app.api.disputes.detail(id)).data.data?.dispute?.taskId
-        if (task && this.app.tab === 3 && this.visit === visit) {
-          this.app.open(Page.Task, { id: task, focus: 'dispute' })
-        }
-        break
     }
   }
 

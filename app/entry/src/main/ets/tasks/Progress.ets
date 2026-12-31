@@ -1,3 +1,4 @@
+import { attachment } from '../agent/context'
 import { CompletionSubmissionView, FileView, NegotiationView, ReviewView, TaskDetailView } from '../business/api'
 import { Campus, Page, Route } from '../business/Campus'
 import { category, clock, mode, moment, timestamp } from '../business/format'
@@ -90,8 +91,10 @@ export struct TaskProgress {
   @Builder
   proof(entry: CompletionSubmissionView, current: boolean) {
     Column({ space: 9 }) {
-      Text(current ? '完成说明' : clock(entry.proof?.submittedAt) + ' 提交')
-        .fontWeight(FontWeight.Bold).fontSize(15).fontColor(Ink.text)
+      SectionTitle({ title: current ? '完成说明' : clock(entry.proof?.submittedAt) + ' 提交', more: '咨询助手',
+        action: () => this.app.open(Page.Assistant, { focus: 'fulfillment', source: { attachments: [
+          attachment({ type: 'proof', taskId: this.task.id, proofId: entry.proof.id }, entry.proof.description)
+        ] } }) })
       Text(entry.proof?.description).fontColor(Ink.text).lineHeight(24).fontSize(15)
         .copyOption(CopyOptions.LocalDevice)
       if (entry.attachments?.length) {
@@ -116,7 +119,10 @@ export struct TaskProgress {
   @Builder
   negotiation(item: NegotiationView) {
     Column({ space: 6 }) {
-      SectionTitle({ title: (item.initiatorId === this.app.userId ? '我' : '对方') + '申请取消 · ' + outcome(item.status) })
+      SectionTitle({ title: (item.initiatorId === this.app.userId ? '我' : '对方') + '申请取消 · ' + outcome(item.status),
+        more: '咨询助手', action: () => this.app.open(Page.Assistant, { focus: 'fulfillment', source: { attachments: [
+          attachment({ type: 'negotiation', taskId: this.task.id, negotiationId: item.id }, item.reason)
+        ] } }) })
       Text(item.reason).fontColor(Ink.text).lineHeight(23).fontSize(15)
       Text('等待答复期间，交付期限不变。').fontColor(Ink.gold).fontSize(14).lineHeight(21)
       Row({ space: 10 }) {

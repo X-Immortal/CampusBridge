@@ -1,5 +1,6 @@
+import type { Attachment } from './context'
 import type { AxiosInstance } from '@ohos/axios'
-import type { Reference, SteerInput } from './messages'
+import type { SteerInput } from './messages'
 import type { Thread } from './projection'
 
 export interface ThreadSource {
@@ -9,7 +10,7 @@ export interface ThreadSource {
   taskId?: number
   termsVersion?: number
   proofId?: number
-  references?: Reference[]
+  attachments?: Attachment[]
 }
 
 export interface ThreadSummary {

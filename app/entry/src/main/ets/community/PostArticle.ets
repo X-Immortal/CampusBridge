@@ -1,3 +1,4 @@
+import { attachment } from '../agent/context'
 import { FileView, PostDetailView, PostView, UserHomepageView } from '../business/api'
 import { Campus, Page } from '../business/Campus'
 import { relative } from '../business/format'
@@ -53,6 +54,9 @@ export struct PostHeader {
 
   private options(): MenuElement[] {
     const menu: MenuElement[] = []
+    menu.push({ value: '咨询助手', action: () => this.app.signedIn(() => this.app.open(Page.Assistant, {
+      source: { attachments: [attachment({ type: 'post', postId: this.post.id }, this.post.title)] }
+    })) })
     if (this.marked) menu.push({ value: '我的收藏', action: () => this.app.open(Page.Posts, { index: 2 }) })
     if (this.owner()) {
       if (editable(this.post, this.app.userId)) menu.push({ value: '编辑帖子', action: () => this.edit() })

@@ -1,3 +1,4 @@
+import { Attachment } from './context'
 import { LocalCanvases } from './CanvasDrafts'
 import { Network } from './Network'
 import { apiOrigin } from '../business/Platform'
@@ -6,6 +7,12 @@ import { Campus } from '../business/Campus'
 import { ChatModel } from '../ui/ChatModel'
 import { Result, Rows } from '../ui/Rows'
 import { ThreadSource, ThreadSummary } from './assistantApi'
+
+interface Draft {
+  text: string
+  images: string[]
+  references: Attachment[]
+}
 
 function historyRows(): Rows<ThreadSummary> {
   return new Rows<ThreadSummary>(20, (item: ThreadSummary) => item.threadId)
@@ -26,7 +33,7 @@ export class AssistantSpace {
   private generation: number = 0
   private running: Set<ChatModel> = new Set()
   private scoped: Set<ChatModel> = new Set()
-  private drafts: Map<string, string> = new Map()
+  private drafts: Map<string, Draft> = new Map()
 
   initialize(app: Campus, context: common.UIAbilityContext): void {
     this.app = app
@@ -68,7 +75,7 @@ export class AssistantSpace {
     if (generation !== this.generation) return
     this.starting = false
     if (!this.history.error) {
-      if (!this.current?.draft && !this.current?.busy) this.select(this.history.items[0]?.threadId ?? '')
+      if (!this.current?.draft && !this.current?.images.length && !this.current?.references.length && !this.current?.busy) this.select(this.history.items[0]?.threadId ?? '')
       else if (this.current && !this.current.threadId) this.current.notice = ''
     } else {
       if (!this.current) this.select('')
@@ -83,7 +90,12 @@ export class AssistantSpace {
       chat.open(this.context, this.app, source, id)
       if (source) this.scoped.add(chat)
       else {
-        chat.draft = this.drafts.get(id) ?? ''
+        const draft = this.drafts.get(id)
+        if (draft) {
+          chat.draft = draft.text
+          chat.images = draft.images
+          chat.references = draft.references
+        }
         this.drafts.delete(id)
       }
       chat.finished = (model: ChatModel): void => {
@@ -103,7 +115,9 @@ export class AssistantSpace {
       this.running.add(chat)
       return
     }
-    if (chat.draft && (chat.threadId || !chat.source)) this.drafts.set(chat.threadId, chat.draft)
+    if ((chat.draft || chat.images.length || chat.references.length) && (chat.threadId || !chat.source)) {
+      this.drafts.set(chat.threadId, { text: chat.draft, images: chat.images, references: chat.references })
+    }
     chat.close()
   }
 
@@ -133,6 +147,8 @@ export class AssistantSpace {
     this.drafts.delete(id)
     if (this.current?.threadId === id) {
       this.current.draft = ''
+      this.current.images = []
+      this.current.references = []
       this.select('')
     }
   }

@@ -1,3 +1,4 @@
+import { attachment } from '../agent/context'
 import { PostView, ReplyView } from '../business/api'
 import { Campus, Page } from '../business/Campus'
 import { relative } from '../business/format'
@@ -19,6 +20,9 @@ export struct CommentRow {
 
   private options(): MenuElement[] {
     const menu: MenuElement[] = []
+    menu.push({ value: '咨询助手', action: () => this.app.signedIn(() => this.app.open(Page.Assistant, {
+      source: { attachments: [attachment({ type: 'reply', postId: this.post.id, replyId: this.reply.id }, this.reply.content.slice(0, 48))] }
+    })) })
     if (!this.reply.rootReplyId && this.app.userId && this.app.userId === this.post.authorId) {
       menu.push({ value: this.pinned ? '取消置顶' : '置顶', action: () => this.pin() })
     }

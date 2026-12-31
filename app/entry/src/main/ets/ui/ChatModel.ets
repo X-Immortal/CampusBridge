@@ -1,3 +1,4 @@
+import { openNotification } from '../messages/OpenNotification'
 import { CanvasModel } from '../agent/CanvasModel'
 import { CanvasEvent } from '../agent/projection'
 import { Answer, compose, Content, MessageInput, Picture, QuestionCard, Reference, Submission } from '../agent/messages'
@@ -307,8 +308,12 @@ export class ChatModel implements Projection {
 
   private async notification(id: number): Promise<void> {
     try {
-      const item = (await this.app?.api.notifications.getNotification(id))?.data.data
-      if (this.valid() && item) this.notice = item.title + ' · ' + item.content
+      const app = this.app
+      if (!app) return
+      const item = (await app.api.notifications.getNotification(id)).data.data
+      if (!this.valid() || !this.visible || !item) return
+      if (item.targetUnavailable || !item.relatedId) this.notice = item.title + ' · ' + item.content
+      else await openNotification(app, item, false, () => this.valid() && this.visible)
     } catch (error) {
       this.notice = '通知已不可见'
     }

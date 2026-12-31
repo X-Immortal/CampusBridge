@@ -1,3 +1,4 @@
+import { ReferencePicker } from './ReferencePicker'
 import { CanvasPanel } from './CanvasPanel'
 import { addPictures, PhotoStrip } from '../ui/Attachments'
 import { Attachment } from './context'
@@ -57,6 +58,7 @@ struct Dialogue {
   @Param reconnect: (() => void) | undefined = undefined
   @Param prompts: string[] = questions
   @Local private follow: boolean = true
+  @Local private picking: boolean = false
   @Local private sheetOpen: boolean = false
   private scroller: ListScroller = new ListScroller()
   private scrolling: boolean = false
@@ -74,6 +76,7 @@ struct Dialogue {
 
   @Monitor('chat')
   switched(): void {
+    this.picking = false
     this.follow = true
     this.bottom()
   }
@@ -201,6 +204,17 @@ struct Dialogue {
   }
 
   @Builder
+  picker() {
+    if (this.chat.app) {
+      ReferencePicker({ app: this.chat.app, initial: this.chat.references,
+        apply: (items: Attachment[]) => {
+          this.chat.references = items
+          this.picking = false
+        } })
+    }
+  }
+
+  @Builder
   editor() {
     if (this.chat.canvasModel) {
       CanvasPanel({ chat: this.chat, model: this.chat.canvasModel })
@@ -275,6 +289,9 @@ struct Dialogue {
           .enabled(this.chat.writable)
       }
       Row({ space: 2 }) {
+        Button('引用').fontSize(14).height(38).fontColor(Ink.brand).backgroundColor(Color.Transparent)
+          .padding({ left: 9, right: 3 }).enabled(this.chat.writable).onClick(() => { this.picking = true })
+          .bindSheet($$this.picking, this.picker(), { height: SheetSize.LARGE, backgroundColor: Ink.paper })
         IconButton({ label: '添加图片', icon: $r('sys.symbol.picture'), diameter: 20,
           action: () => this.addImage() }).enabled(this.chat.writable && this.chat.images.length < 9)
         TextArea({ text: this.chat.draft,
@@ -489,7 +506,7 @@ export struct TaskAssistant {
       Header({ app: this.app, title: '校园助手' })
       if (this.chat) {
         Row() {
-          Dialogue({ chat: this.chat, keyboard: this.space.keyboard, prompts: sourcePrompts(this.route.focus) })
+          Dialogue({ chat: this.chat, keyboard: this.space.keyboard, prompts: sourcePrompts(this.route.focus, this.route.source) })
             .layoutWeight(1).constraintSize({ maxWidth: 760 })
           if (this.app.wide && this.chat.canvasModel?.expanded) {
             CanvasPanel({ chat: this.chat, model: this.chat.canvasModel }).layoutWeight(1)

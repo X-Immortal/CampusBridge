@@ -13,7 +13,11 @@ export function draftSource(item: TaskDraftView): ThreadSource {
   return { title: item.title || '未命名草稿', draftId: item.id, draftVersion: item.draftVersion }
 }
 
-export function sourcePrompts(focus?: string): string[] {
+export function sourcePrompts(focus?: string, source?: ThreadSource): string[] {
+  const type = source?.attachments?.[0]?.reference.type
+  if (type === 'post' || type === 'reply') return ['帮我梳理讨论要点', '有哪些信息需要核实？', '帮我起草一条回复']
+  if (type === 'user') return ['帮我看看这位同学的合作记录', '这位同学发布过哪些任务？', '合作前适合先问什么？']
+  if (type === 'notification') return ['这条通知需要我做什么？', '帮我查看相关进展', '有没有需要留意的期限？']
   if (focus === 'draft') return ['帮我检查这份草稿还缺什么', '帮我把任务说明写得更清楚', '怎样写验收要求？']
   if (focus === 'applicants') return ['帮我比较这些申请人', '整理大家的申请留言', '选人前还有哪些信息需要确认？']
   if (focus === 'fulfillment') return ['我接下来需要做什么？', '帮我核对交付和验收要求', '提醒我这项任务的关键时间']
@@ -28,7 +32,8 @@ export interface Attachment {
 export function sources(source?: ThreadSource): Attachment[] {
   if (!source) return []
   const { draftId, draftVersion, taskId, termsVersion, proofId, title } = source
-  const refs: Reference[] = source.references?.slice() ?? []
+  if (source.attachments) return source.attachments.slice()
+  const refs: Reference[] = []
   if (draftId) refs.push({ type: 'draft', draftId, draftVersion })
   if (taskId) refs.push({ type: 'task', taskId, termsVersion })
   if (taskId && proofId) refs.push({ type: 'proof', taskId, proofId })

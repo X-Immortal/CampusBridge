@@ -1,3 +1,4 @@
+import { attachment } from '../agent/context'
 import { UserHomepageView } from '../business/api'
 import { Campus, Page, issue, Route } from '../business/Campus'
 import { FeedCard } from '../discovery/FeedCard'
@@ -298,7 +299,9 @@ export struct Profile {
           }
           SymbolGlyph($r('sys.symbol.ellipsis_circle')).fontSize(21).fontColor([Ink.secondary]).padding(9)
             .accessibilityText('更多')
-            .bindMenu([{ value: this.app.blocked.get(this.userId()) ? '解除拉黑' : '拉黑', action: () => this.block() },
+            .bindMenu([{ value: '咨询助手', action: () => this.app.signedIn(() => this.app.open(Page.Assistant, {
+              source: { attachments: [attachment({ type: 'user', userId: this.userId() }, this.user?.nickname)] }
+            })) }, { value: this.app.blocked.get(this.userId()) ? '解除拉黑' : '拉黑', action: () => this.block() },
               { value: '举报用户', action: () => this.app.report('USER', this.userId(), this.user?.nickname) }])
         }
       }.height(44)
