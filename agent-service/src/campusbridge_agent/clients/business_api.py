@@ -75,7 +75,7 @@ async def _check_authentication(response: httpx2.Response) -> None:
         return
     context = _request_context.get()
     if context:
-        context.run.authentication_required = True
+        context.run.stop(AgentErrorCode.AUTHENTICATION_REQUIRED)
     # A lost error body does not change the server's authentication decision.
     try:
         await response.aread()

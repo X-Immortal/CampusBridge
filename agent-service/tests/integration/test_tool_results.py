@@ -14,6 +14,7 @@ from scripted import (
     create_thread,
     finished,
     http_client,
+    question_call,
     run,
     task_fields,
     thread_detail,
@@ -216,32 +217,54 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     assert len(stub.publish_requests) == 2 and not stub.drafts
 
 
-async def test_401_preserves_parallel_approval_for_the_refreshed_session(agent):
-    client, model, stub = agent
-    thread = await create_thread(client)
-    stub.routes["GET", "/task-drafts/7"] = error_response(
+@pytest.mark.parametrize("serial", [False, True])
+async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(settings, serial):
+    model, stub = ScriptedModel(), BusinessStub()
+    stub.routes["POST", "/tasks"] = error_response(
         401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
     )
-    publish = tool_call("publish_task", task_fields(), "publish")
-    read = tool_call("get_task_draft", {"draftId": 7}, "read")
-    model.enqueue(AIMessage(content="", tool_calls=[*publish.tool_calls, *read.tool_calls]))
-    _, events = await run(client, thread, "发布并查看草稿")
-    assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
-    assert len(model.calls) == 1 and len(stub.calls) == 1
-    detail = await thread_detail(client, thread)
-    assert detail["executionState"] == "waiting"
-    (approval_item,) = detail["pendingInterrupts"]
-    assert approval_item["approval"]["toolCallId"] == "publish"
-    reply = {
-        "interruptId": approval_item["interruptId"],
-        "status": "resolved",
-        "payload": {"type": "approve"},
-    }
-    _, events = await run(client, thread, resume=[reply], headers=auth_headers(sid="renewed"))
-    assert finished(events)
-    assert [call[:2] for call in stub.calls] == [("GET", "/task-drafts/7"), ("POST", "/tasks")]
-    assert_paired_tool_messages(model.calls[-1])
-    assert not any(m.response_metadata.get("control") for m in model.calls[-1])
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        if serial:
+            graph = app.state.services.graph
+            graph.config = {**(graph.config or {}), "max_concurrency": 1}
+        thread = await create_thread(client)
+        canvas = {
+            "surface_id": "notes",
+            "components": [{"id": "root", "component": "Text", "text": "备忘"}],
+        }
+        calls = [
+            tool_call("publish_task", task_fields(), "publish"),
+            question_call("where"),
+            tool_call("cancel_task", {"taskId": 69}, "cancel"),
+            tool_call("open_canvas", canvas, "open"),
+        ]
+        model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+        _, panel = await run(client, thread, "发布并整理备忘")
+        assert len(panel[-1]["outcome"]["interrupts"]) == 3
+        _, events = await run(client, thread, resume=approval(panel))
+        assert events[-1]["type"] == "RUN_ERROR"
+        assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+        assert len(model.calls) == 1
+        assert [call[:2] for call in stub.calls] == [("POST", "/tasks")]
+
+        detail = await thread_detail(client, thread)
+        assert detail["executionState"] == "idle" and not detail["pendingInterrupts"]
+        (card,) = [item for item in detail["timeline"] if item["kind"] == "question"]
+        assert card["status"] == "cancelled"
+        (decision,) = [item for item in detail["timeline"] if item["kind"] == "decision"]
+        assert decision["toolCallId"] == "publish" and decision["decision"] == "approve"
+        refreshed = auth_headers(sid="renewed")
+        saved = await client.patch(
+            f"{PREFIX}/threads/{thread}/canvases/notes",
+            json={"revision": 1, "open": False},
+            headers=refreshed,
+        )
+        assert saved.status_code == 200, saved.text
+        _, done = await run(client, thread, forwardedProps={"continue": True}, headers=refreshed)
+        assert finished(done)
+        assert_paired_tool_messages(model.calls[-1])
+        assert len(stub.calls) == 1
 
 
 async def test_empty_reviews_return_a_structured_result(agent):

@@ -144,7 +144,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 - 通过 Network Kit `requestInStream` 接收增量字节流，使用支持多字节边界续接的增量 UTF-8 解码器避免中文字符跨分片乱码。
 - 使用 `eventsource-parser` 解析完整 SSE 事件帧，反序列化为 `@ag-ui/core` 定义的 `BaseEvent` 并通过 RxJS `Observable` 向上游输出。
 - 根据[执行控制契约](api-guide.md#22-执行控制)，用 `POST /threads/{threadId}/steer` 追加消息，用 `POST /threads/{threadId}/stop` 停止当前工作。发起窗口沿原流接收事件。点击继续时以新 `runId` 在原会话发起推理。
-- 收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时由统一令牌管理器刷新身份。运行因认证失效结束后，重新查询会话详情。`waiting` 时展示待答项，`idle` 时提供继续入口。
+- HTTP `401` 和运行错误 `AUTHENTICATION_REQUIRED` 均由统一令牌管理器刷新身份。收到该运行错误时，本轮已终止。刷新成功后重新读取会话详情，移除已取消的待答项，恢复 Canvas 编辑、消息输入和继续入口。
 
 ### 5.4 工程依赖边界
 

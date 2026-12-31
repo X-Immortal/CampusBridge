@@ -1,16 +1,18 @@
 import asyncio
 from dataclasses import dataclass, field
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Literal
 
 from ag_ui.core import RunAgentInput
 from deepagents import DeepAgentState
 from langchain.agents.middleware.types import AgentState, InputAgentState, OutputAgentState
 from langchain.tools import ToolRuntime
 from langchain_core.messages import HumanMessage
+from langgraph.types import Interrupt
 from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
 
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
+from campusbridge_agent.errors import AgentErrorCode
 
 if TYPE_CHECKING:
     # LangGraph publishes graph.state under a namespace package without a local py.typed.
@@ -20,20 +22,25 @@ if TYPE_CHECKING:
     from campusbridge_agent.ui.questions import QuestionCard
 
 
+type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTICATION_REQUIRED]
+
+
 @dataclass(slots=True)
 class RunState:
-    approvals: dict[str, "ApprovalDecision | None"] = field(
-        default_factory=dict[str, "ApprovalDecision | None"]
-    )
+    resuming: dict[str, Interrupt] = field(default_factory=dict[str, Interrupt])
+    approvals: dict[str, "ApprovalDecision"] = field(default_factory=dict[str, "ApprovalDecision"])
     initial: HumanMessage | None = None
     preceding_inputs: int = 0
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
-    stopping: bool = False
+    stop_reason: StopReason | None = None
     in_model: bool = False
     surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
-    authentication_required: bool = False
+
+    def stop(self, reason: StopReason) -> None:
+        self.stop_reason = reason
+        self.accepting = False
 
 
 @dataclass(frozen=True, slots=True)

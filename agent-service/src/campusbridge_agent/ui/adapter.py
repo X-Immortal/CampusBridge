@@ -10,7 +10,6 @@ from ag_ui.core import (
     ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
-    RunFinishedEvent,
     ToolCallArgsEvent,
     ToolCallEndEvent,
     ToolCallResultEvent,
@@ -186,15 +185,10 @@ class CampusUiAgent(LangGraphAgent):
                 EventType.MESSAGES_SNAPSHOT,
             ):
                 continue
-            if isinstance(event, RunErrorEvent) or (
-                isinstance(event, RunFinishedEvent) and self.context.run.authentication_required
-            ):
-                auth_error = self.context.run.authentication_required
+            if isinstance(event, RunErrorEvent):
                 yield RunErrorEvent(
-                    code=AgentErrorCode.AUTHENTICATION_REQUIRED
-                    if auth_error
-                    else AgentErrorCode.AGENT_RUN_FAILED,
-                    message="请刷新访问令牌" if auth_error else "会话执行失败，请重试",
+                    code=AgentErrorCode.AGENT_RUN_FAILED,
+                    message="会话执行失败，请重试",
                     usage=event.usage,
                 )
             elif isinstance(event, CustomEvent) and event.name in {"a2ui-surface", "question"}:

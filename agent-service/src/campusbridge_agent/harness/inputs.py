@@ -319,11 +319,7 @@ def prepare_input(
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
         # LangGraph can re-enter sibling calls on a partial resume. Their original
         # interrupts still require a decision even if the account setting changed.
-        run.approvals = {
-            item.value["tool_call_id"]: None
-            for item in pending.values()
-            if item.value["type"] == InterruptReason.TOOL_APPROVAL
-        }
+        run.resuming = {item.value["tool_call_id"]: item for item in pending.values()}
         if raw.value["type"] == InterruptReason.ASK_USER:
             resume = prepare_questions(pending, resume)
         elif len(resume) == 1:

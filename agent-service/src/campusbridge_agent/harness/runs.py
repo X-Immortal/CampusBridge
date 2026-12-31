@@ -107,11 +107,7 @@ class ThreadRuns:
         active = self._controlled_by(context, window_id)
         if not active:
             await self.require_idle(thread_id)
-        if (
-            not active
-            or not active.context.run.accepting
-            or active.context.run.authentication_required
-        ):
+        if not active or not active.context.run.accepting:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前执行已停止接收追加输入")
         run = active.context.run
         context.run.questions = run.questions
@@ -129,11 +125,7 @@ class ThreadRuns:
     ) -> MemoryObjectReceiveStream[BaseEvent]:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
-        snapshot = await self.graph.aget_state(graph_config(thread_id))
-        if snapshot.tasks:
-            snapshot = await close_incomplete_turn(
-                self.graph, thread_id, snapshot=snapshot, failure="上次执行意外中断"
-            )
+        snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
         replies = await self.threads.queued_replies(
             thread_id, snapshot.values.get("steer_offset", 0)
         )
@@ -161,14 +153,13 @@ class ThreadRuns:
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
                 return True
             state = active.context.run
-            if not state.stopping:
-                state.stopping = True
-                state.accepting = False
+            if not state.stop_reason:
+                state.stop(AgentErrorCode.RUN_CANCELLED)
                 if state.in_model:
                     active.task.cancel()
         terminal = await asyncio.shield(active.task)
-        if isinstance(terminal, RunErrorEvent) and terminal.code != str(
-            AgentErrorCode.RUN_CANCELLED
+        if isinstance(terminal, RunErrorEvent) and terminal.code == str(
+            AgentErrorCode.AGENT_RUN_FAILED
         ):
             raise ApiError(AgentErrorCode.AGENT_RUN_FAILED, terminal.message)
         return True
@@ -182,9 +173,13 @@ class ThreadRuns:
             try:
                 terminal, snapshot = await self._produce(run, sender)
                 await self._finish(run, snapshot)
-                if state.stopping:
+                if state.stop_reason:
                     terminal = RunErrorEvent(
-                        code=AgentErrorCode.RUN_CANCELLED, message="已停止本次会话执行"
+                        code=state.stop_reason,
+                        message="请刷新访问令牌"
+                        if state.stop_reason == AgentErrorCode.AUTHENTICATION_REQUIRED
+                        else "已停止本次会话执行",
+                        usage=terminal.usage,
                     )
             except Exception as exc:
                 logger.warning(
@@ -227,7 +222,7 @@ class ThreadRuns:
                     with suppress(BrokenResourceError):
                         sender.send_nowait(event)
         except asyncio.CancelledError:
-            if not state.stopping:
+            if not state.stop_reason:
                 raise
         except Exception as exc:
             logger.warning(
@@ -239,7 +234,7 @@ class ThreadRuns:
                 code=AgentErrorCode.AGENT_RUN_FAILED, message="会话执行失败，请重试"
             )
         snapshot = agent.final_state
-        if state.stopping or isinstance(terminal, RunErrorEvent):
+        if state.stop_reason or isinstance(terminal, RunErrorEvent):
             partial = (
                 AIMessage(
                     content="".join(tokens),
@@ -254,7 +249,7 @@ class ThreadRuns:
                 thread_id,
                 partial,
                 failure=terminal.message
-                if isinstance(terminal, RunErrorEvent) and not state.stopping
+                if isinstance(terminal, RunErrorEvent) and not state.stop_reason
                 else None,
                 initial=state.initial,
                 snapshot=snapshot,
@@ -284,5 +279,5 @@ class ThreadRuns:
                         context.trace_id,
                         type(exc).__name__,
                     )
-            if context.run.stopping and snapshot.interrupts:
+            if context.run.stop_reason and snapshot.interrupts:
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)

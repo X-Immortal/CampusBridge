@@ -158,7 +158,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 `RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。
 
-收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后重新查询会话详情。`waiting` 时展示 `pendingInterrupts`，可逐项处理或停止全部等待。`idle` 时可以点击继续。
+收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，本次执行已结束，待处理的同步提问和审批已取消。刷新登录态后重新读取会话详情，同步实际工具结果及 Canvas。用户可发送新消息或点击继续。
 
 服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
 

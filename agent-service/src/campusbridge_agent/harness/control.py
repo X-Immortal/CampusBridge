@@ -12,12 +12,12 @@ from langgraph.checkpoint.serde.types import INTERRUPT, RESUME
 from langgraph.constants import END, START
 from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime, get_runtime
-from langgraph.types import Command, StateSnapshot
+from langgraph.types import Command, Interrupt, StateSnapshot
 
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
-from campusbridge_agent.schemas import ToolStatus
+from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS
@@ -40,8 +40,9 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         context = runtime.context
         assert context and context.thread_id
         run = context.run
+        run.resuming.clear()
         run.approvals.clear()
-        if run.authentication_required or (run.stopping and not run.initial):
+        if run.stop_reason and not run.initial:
             return {"jump_to": "end"}
         rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
         messages = [row.message for row in rows]
@@ -52,9 +53,9 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         update: dict[str, object] = {"messages": messages}
         if rows:
             update["steer_offset"] = rows[-1].id
-        if run.stopping:
+        if run.stop_reason:
             update["jump_to"] = "end"
-        return update if messages or run.stopping else None
+        return update if messages or run.stop_reason else None
 
     async def awrap_model_call(
         self,
@@ -63,7 +64,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
     ) -> ModelResponse[Any]:
         context = request.runtime.context
         assert context
-        if context.run.stopping:
+        if context.run.stop_reason:
             raise asyncio.CancelledError
         context.run.in_model = True
         try:
@@ -81,15 +82,8 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         assert context
         call = request.tool_call
         assert call["id"]
-        if context.run.stopping or context.run.authentication_required:
-            return ToolMessage(
-                "登录已失效，工具未执行。"
-                if context.run.authentication_required
-                else "本次执行已停止，工具未执行。",
-                name=call["name"],
-                tool_call_id=call["id"],
-                status=ToolStatus.ERROR.value,
-            )
+        if context.run.stop_reason:
+            return cancelled_result(call, context.run.resuming.get(call["id"]))
         if context.run.approvals.get(call["id"]) == ApprovalDecision.APPROVE:
             # An ID-keyed LangGraph resume is in memory until the tool returns.
             # Retire the prompt before dispatch so a crash cannot offer it again.
@@ -115,18 +109,31 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         context = runtime.context
         assert context and context.thread_id
         run = context.run
-        if run.stopping:
+        if run.stop_reason:
             return {"jump_to": "end"}
         message = state["messages"][-1]
         if not isinstance(message, AIMessage) or message.tool_calls:
             return None
         async with run.input_lock:
-            if run.stopping:
+            if run.stop_reason:
                 return {"jump_to": "end"}
             if await self.threads.has_after(context.thread_id, state.get("steer_offset", 0)):
                 return {"jump_to": "model"}
             run.accepting = False
         return None
+
+
+def cancelled_result(call: ToolCall, pending: Interrupt | None = None) -> ToolMessage:
+    assert call["id"]
+    metadata: JsonObject = pending.value.get("response_metadata", {}) if pending else {}
+    return ToolMessage(
+        "本轮已停止，等待中的调用已取消。" if pending else "本轮已停止，工具未执行。",
+        id=str(uuid4()),
+        name=call["name"],
+        tool_call_id=call["id"],
+        status=ToolStatus.ERROR.value,
+        response_metadata={**metadata, "createdAt": datetime.now(UTC).isoformat()},
+    )
 
 
 def interrupted_result(call: ToolCall, reason: str) -> ToolMessage:
@@ -148,12 +155,14 @@ def interrupted_result(call: ToolCall, reason: str) -> ToolMessage:
     return result
 
 
-async def record_incomplete_tools(graph: AgentGraph, snapshot: StateSnapshot, reason: str) -> bool:
-    """Complete only orphaned tool tasks in the interrupted LangGraph step."""
+async def record_incomplete_tools(
+    graph: AgentGraph, snapshot: StateSnapshot, failure: str | None
+) -> bool:
+    """Commit missing results before END clears the tasks and their interrupts."""
     missing = [
         task
         for task in snapshot.tasks
-        if task.name == "tools" and not task.interrupts and task.result is None
+        if task.name == "tools" and task.result is None and (not task.interrupts or not failure)
     ]
     if not missing:
         return False
@@ -174,7 +183,11 @@ async def record_incomplete_tools(graph: AgentGraph, snapshot: StateSnapshot, re
         index = task.path[1]  # pyright: ignore[reportUnknownMemberType, reportUnknownVariableType]
         assert isinstance(index, int)
         call = origin.tool_calls[index]
-        result = interrupted_result(call, reason)
+        result = (
+            cancelled_result(call, task.interrupts[0])
+            if task.interrupts
+            else interrupted_result(call, failure or "上次执行意外中断")
+        )
         if task.id in approved:
             panel = approval_detail(result.tool_call_id, call["name"], call["args"])
             result.response_metadata.update(
@@ -199,13 +212,9 @@ async def close_incomplete_turn(
     if snapshot is None:
         snapshot = await graph.aget_state(config)
     if snapshot.next and (failure or snapshot.interrupts):
-        changed = await record_incomplete_tools(graph, snapshot, failure or "上次执行意外中断")
+        changed = await record_incomplete_tools(graph, snapshot, failure)
         if failure and snapshot.interrupts:
             return await graph.aget_state(config) if changed else snapshot
-    waiting = {
-        item.value["tool_call_id"]: item.value.get("response_metadata", {})
-        for item in snapshot.interrupts
-    }
     # Even a fully completed step may have writes awaiting the next checkpoint.
     if snapshot.tasks:
         await graph.aupdate_state(config, None, as_node=END)
@@ -220,23 +229,7 @@ async def close_incomplete_turn(
         for call in messages[last].tool_calls:
             if call["id"] in answered:
                 continue
-            if failure:
-                extra.append(interrupted_result(call, failure))
-                continue
-            extra.append(
-                ToolMessage(
-                    "用户已停止本轮，等待中的调用已取消。"
-                    if call["id"] in waiting
-                    else "用户已停止本轮。未收到工具结果。",
-                    name=call["name"],
-                    tool_call_id=call["id"],
-                    status=ToolStatus.ERROR.value,
-                    response_metadata={
-                        **waiting.get(call["id"], {}),
-                        "createdAt": datetime.now(UTC).isoformat(),
-                    },
-                )
-            )
+            extra.append(interrupted_result(call, failure) if failure else cancelled_result(call))
     if partial and all(m.id != partial.id for m in messages):
         extra.append(partial)
     if initial:

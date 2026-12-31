@@ -3,7 +3,9 @@ import json
 from collections import Counter
 
 import pytest
+from core_data import error_response
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langgraph.constants import END
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -23,6 +25,7 @@ from scripted import (
 from sqlalchemy.exc import SQLAlchemyError
 from support import auth_headers
 
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.harness.state import graph_config
 
 
@@ -157,6 +160,63 @@ async def test_continue_button_reasons_again_without_a_fake_message(agent):
         "处理完成",
         "续上一段",
     ]
+
+
+async def test_expiry_keeps_accepted_steer_and_finishes_the_inflight_write(settings):
+    writing, expire, release = asyncio.Event(), asyncio.Event(), asyncio.Event()
+    expired = asyncio.Event()
+
+    async def observe_response(response):
+        if response.status_code == 401:
+            expired.set()
+
+    class Parallel(BusinessStub):
+        async def respond(self, request):
+            if request.method == "POST":
+                writing.set()
+                await release.wait()
+            else:
+                await expire.wait()
+            return await super().respond(request)
+
+    model, stub = ScriptedModel(), Parallel()
+    stub.routes["GET", "/task-drafts/7"] = error_response(
+        401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
+    )
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                tool_call("create_task_draft", {"title": "取件"}, "create").tool_calls[0],
+                tool_call("get_task_draft", {"draftId": 7}, "read").tool_calls[0],
+            ],
+        )
+    )
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        app.state.services.business.http.event_hooks["response"].append(observe_response)
+        running = asyncio.create_task(run(client, thread, "存一份草稿，再查看之前那份"))
+        try:
+            await writing.wait()
+            assert (await steer(client, thread, "取件地点在北门")).status_code == 200
+            expire.set()
+            await expired.wait()
+            assert not running.done()
+            assert (await steer(client, thread, "改到南门")).status_code == 409
+        finally:
+            release.set()
+        _, events = await running
+        assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+        assert len(model.calls) == len(stub.drafts) == 1
+        _, done = await run(client, thread, "看看刚才的结果", headers=auth_headers(sid="renewed"))
+        assert finished(done)
+        messages = model.calls[-1]
+        assert sum(m.text.endswith("取件地点在北门") for m in messages) == 1
+        assert not any("改到南门" in m.text for m in messages)
+        results = {m.tool_call_id: m for m in messages if isinstance(m, ToolMessage)}
+        assert results["create"].status == "success" and results["read"].status == "error"
+        assert len(stub.drafts) == 1
 
 
 async def test_steer_before_sync_question_survives_connection_and_process_restart(settings):
@@ -504,6 +564,34 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
                 assert m.status == "success" and json.loads(m.text)["id"] == 69
             else:
                 assert m.status == "error" and "停止" in m.text
+
+
+async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(settings, monkeypatch):
+    model, stub = ScriptedModel(), BusinessStub()
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        model.enqueue(tool_call("cancel_task", {"taskId": 69}, "cancel"))
+        _, panel = await run(client, thread, "取消任务")
+        assert panel[-1]["outcome"]["type"] == "interrupt"
+        graph = app.state.services.graph
+        update = graph.aupdate_state
+
+        async def fail_after_end(*args, **kwargs):
+            result = await update(*args, **kwargs)
+            if kwargs.get("as_node") == END:
+                raise SQLAlchemyError("connection lost after commit")
+            return result
+
+        monkeypatch.setattr(graph, "aupdate_state", fail_after_end)
+        assert (await stop(client, thread)).status_code == 500
+
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        _, events = await proceed(client, thread)
+        assert finished(events) and not stub.calls
+        (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+        assert result.tool_call_id == "cancel" and "已取消" in result.text
 
 
 async def test_stop_after_partial_approval_keeps_completed_write(agent):

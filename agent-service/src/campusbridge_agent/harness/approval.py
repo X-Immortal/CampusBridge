@@ -61,11 +61,10 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
         # ToolCallRequest exposes ToolRuntime without the graph's state and context parameters.
         context = request.runtime.context  # pyright: ignore[reportUnknownMemberType]
         assert isinstance(context, AgentRuntimeContext) and call_id is not None
-        approvals = context.run.approvals
         started = perf_counter()
         try:
             self.registry.validate(name, call["args"])
-            if call_id in approvals or (
+            if call_id in context.run.resuming or (
                 name in self.interrupt_on
                 and (await self.accounts.get(context.user_id)).confirm_important_actions
             ):
@@ -75,7 +74,7 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
             assert isinstance(result, ToolMessage)
         except BusinessApiError as exc:
             result = business_error(call_id, exc, writing=name in WRITE_TOOLS)
-        decision = approvals.get(call_id)
+        decision = context.run.approvals.get(call_id)
         if decision:
             approval = approval_detail(call_id, name, call["args"])
             if decision == ApprovalDecision.REJECT:
