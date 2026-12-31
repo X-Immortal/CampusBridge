@@ -128,7 +128,7 @@ async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
         def unexpected(*args, **kwargs):
             raise AssertionError("Unexpected approval for a delegated tool")
 
-        monkeypatch.setattr("campusbridge_agent.ui.interrupts.approval_detail", unexpected)
+        monkeypatch.setattr("campusbridge_agent.harness.approval.approval_detail", unexpected)
         args = task_fields()
         model.enqueue(
             tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two")

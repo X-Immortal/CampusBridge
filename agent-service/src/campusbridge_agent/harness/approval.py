@@ -11,19 +11,56 @@ from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.types import Command
 
 from campusbridge_agent.clients.business_api import BusinessApiError, WriteNotSent
-from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
-from campusbridge_agent.harness.state import (
-    ApprovalDecision,
+from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
+    CreateTaskRequestRewardType,
 )
+from campusbridge_agent.clients.generated.models.handle_negotiation_request_action import (
+    HandleNegotiationRequestAction,
+)
+from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
+from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
-from campusbridge_agent.ui.interrupts import approval_detail
 
 logger = logging.getLogger(__name__)
+
+
+def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDetail:
+    """Describe the same tool call in the pending panel and the timeline."""
+    title, effect = CONFIRMATIONS[name]
+    if (
+        name in {"publish_task", "publish_task_draft"}
+        and summary.get("rewardType") == CreateTaskRequestRewardType.ONLINE
+    ):
+        amount = summary.get("rewardAmount")
+        effect += (
+            f"线上报酬将冻结 {amount} 积分。"
+            if amount is not None
+            else "线上报酬按金额冻结等额积分。"
+        )
+    elif name == "handle_task_release":
+        action = summary["action"]
+        if action in (
+            HandleNegotiationRequestAction.REJECT,
+            HandleNegotiationRequestAction.WITHDRAW,
+        ):
+            title = (
+                "拒绝解除任务"
+                if action == HandleNegotiationRequestAction.REJECT
+                else "撤回解除申请"
+            )
+            effect = "任务继续履行，交付期限不变。"
+    return ApprovalDetail(
+        tool_call_id=call_id,
+        action_name=name,
+        action_title=title,
+        summary=summary,
+        risk_summary=effect,
+    )
 
 
 def business_error(call_id: str, exc: BusinessApiError, *, writing: bool) -> ToolMessage:

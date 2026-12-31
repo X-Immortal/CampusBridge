@@ -15,13 +15,13 @@ from langgraph.runtime import Runtime, get_runtime
 from langgraph.types import Command, Interrupt, StateSnapshot
 
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
+from campusbridge_agent.harness.approval import approval_detail
 from campusbridge_agent.harness.state import ApprovalDecision, graph_config
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS
-from campusbridge_agent.ui.interrupts import approval_detail
 
 
 class ConversationState(DeepAgentState):
