@@ -36,7 +36,7 @@ async def produce_events(
     agent = CampusUiAgent(
         services.graph,
         context,
-        config={"callbacks": callbacks},
+        config={"callbacks": callbacks, "metadata": {"agent_run_id": input.run_id}},
     )
     message_id = None
     tokens: list[str] = []

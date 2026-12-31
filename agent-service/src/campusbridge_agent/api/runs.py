@@ -17,7 +17,7 @@ from campusbridge_agent.api.stream import RunStreamResponse, stream_events
 from campusbridge_agent.api.thread_lock import exclusive_thread
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
-from campusbridge_agent.harness.state import InterruptReason, graph_config
+from campusbridge_agent.harness.state import graph_config, interrupted_run_id
 from campusbridge_agent.schemas import ApiModel, Identifier
 
 router = APIRouter(prefix="/threads", tags=["runs"])
@@ -97,7 +97,9 @@ async def cancel_run(
     run_id: Annotated[Identifier, Path(alias="runId")],
 ) -> ApiResponse[CancelResult]:
     active = services.runs.get(thread.thread_id)
-    if active and active.context.run_id == run_id and not active.task.done():
+    if active:
+        if active.context.run_id != run_id or active.task.done():
+            return reply(request, CancelResult(run_id=run_id, cancelled=False))
         state = active.context.run
         if not state.stopping:
             state.stopping = True
@@ -106,11 +108,7 @@ async def cancel_run(
     else:
         async with asynccontextmanager(exclusive_thread)(services, context):
             snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-            if not snapshot.interrupts or not all(
-                item.value.get("type") == InterruptReason.ASK_USER
-                and item.value.get("runId") == run_id
-                for item in snapshot.interrupts
-            ):
-                raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行中的会话不存在")
+            if interrupted_run_id(snapshot) != run_id:
+                return reply(request, CancelResult(run_id=run_id, cancelled=False))
             await close_incomplete_turn(services.graph, thread.thread_id)
     return reply(request, CancelResult(run_id=run_id, cancelled=True))

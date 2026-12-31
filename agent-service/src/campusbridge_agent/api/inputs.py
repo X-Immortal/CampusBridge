@@ -73,7 +73,9 @@ class ForwardedProps(ApiModel):
     continuing: StrictBool = Field(default=False, alias="continue")
 
     @model_validator(mode="after")
-    def check_revisions(self) -> Self:
+    def check_context(self) -> Self:
+        if self.references and isinstance(self.user_action, QuestionAnswer):
+            raise ValueError("提问答复只关联原问题，请另发消息附加业务对象")
         surfaces = self.a2ui_client_data_model.surfaces if self.a2ui_client_data_model else {}
         if surfaces.keys() != self.canvas_revisions.keys():
             raise ValueError("请为每份 Canvas 数据提供所见修订号")
@@ -117,6 +119,8 @@ class StreamInput(RunAgentInput):
 
     @model_validator(mode="after")
     def check_trigger(self) -> Self:
+        if self.resume and self.forwarded_props and self.forwarded_props.references:
+            raise ValueError("中断答复只关联原调用，请另发消息附加业务对象")
         sources = (
             bool(self.resume),
             self.user_message is not None,
@@ -301,7 +305,7 @@ def prepare_input(
     if pending and not resume:
         raise ApiError(
             AgentErrorCode.INTERRUPT_PENDING,
-            "请先回答或停止等待中的提问，或处理当前工具确认",
+            "请先处理待答问题和工具确认，或停止本次运行",
         )
     if resume:
         raw = pending.get(resume[0].interrupt_id)

@@ -163,3 +163,26 @@ async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
         replies = [m for m in detail["timeline"] if m.get("questionId")]
         assert [m["questionId"] for m in replies] == [second["questionId"], first["questionId"]]
         assert replies[0]["content"] == "暂时待定" and replies[1]["payload"] == VALID
+
+
+@pytest.mark.parametrize("mode", ["sync", "async"])
+async def test_card_answer_only_references_the_question(agent, mode):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(question_call(mode=mode))
+    _, events = await run(client, thread, "选地点")
+    (card,) = cards(events)
+    data = (
+        {"resume": answer(events, "北门")}
+        if mode == "sync"
+        else {"forwardedProps": reply(card, "北门")}
+    )
+    props = data.get("forwardedProps", {})
+    invalid = {**data, "forwardedProps": {**props, "references": [{"type": "task", "taskId": 69}]}}
+    assert (await run(client, thread, **invalid))[0].status_code == 400
+    assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"
+    _, done = await run(client, thread, **data)
+    assert done[-1]["outcome"]["type"] == "success"
+    assert all(
+        "references" not in item for item in (await thread_detail(client, thread))["timeline"]
+    )

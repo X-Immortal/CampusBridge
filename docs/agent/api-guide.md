@@ -67,7 +67,7 @@
 | 操作 | 请求和响应 |
 | --- | --- |
 | 运行中追加 | `POST /threads/{threadId}/runs/{runId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。有打开的 Canvas 时，按[编辑上下文约定](#53-随输入携带编辑上下文)传递所见内容。返回 `runId` 和 `messageId`，回答仍从原流接收 |
-| 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。客户端立即停止显示新内容。响应 `cancelled: true` 表示已受理，已经提交的业务操作按实际结果处理 |
+| 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。客户端立即停止显示新内容。执行中或等待中断时均可停止。已受理返回 `cancelled: true`，目标运行已结束时返回 `cancelled: false`。已经提交的业务操作按实际结果处理 |
 | 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
 
@@ -144,6 +144,8 @@
 
 ## 4. 提问与审批
 
+同步和异步提问答复只关联原问题。需要附加业务对象时另发消息。
+
 提问卡的 `content` 含 `questionId`、`mode`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
 
 **异步提问**使用 `mode: async`。可以继续发言、先回答其他卡片或稍后再答。原执行仍在运行时用 Steer，结束后用新执行。两者都可提交下列 `forwardedProps`。
@@ -157,6 +159,8 @@
   }
 }
 ```
+
+一批待处理中断共用 `pendingInterrupts` 中的 `runId`。等待答复时，使用该编号调用停止接口会结束整批等待，包括仍待确认的调用。部分答复后，以剩余中断所列的编号为准。已停止的中断无法再次答复。
 
 **同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId`、`question` 和用于停止的 `runId`。
 
@@ -252,7 +256,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 ### 5.4 交替编辑与实时更新
 
-执行期间，本会话内所有 Canvas 对用户只读。用户可以查看更新、追加要求或停止执行。收到 `RUN_FINISHED`（包括等待提问答复或工具确认）或 `RUN_ERROR` 后恢复编辑。停止请求返回 `cancelled: true` 表示已受理，实际停止以 `RUN_CANCELLED` 为准。
+执行期间，本会话内所有 Canvas 对用户只读。用户可以查看更新、追加要求或停止执行。收到 `RUN_FINISHED`（包括等待提问答复或工具确认）或 `RUN_ERROR` 后恢复编辑。执行中停止以流中的 `RUN_CANCELLED` 为准。等待答复时流已结束，停止接口成功后重新读取会话详情。
 
 模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision` 和 `open`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。
 
@@ -262,7 +266,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，原有待确认调用仍需答复 |
+| `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，已有待确认调用可分别答复或随本次运行一起停止 |
 | `DELETE /memories` | 清空当前登录账号的全部长期记忆，无请求体。保留聊天记录和开关状态，`memoryEnabled` 为 `false` 时仍可调用 |
 
 用户通过普通对话查看、添加、纠正和删除记忆。客户端按[会话输入规则](#2-开始追加停止与继续)发送用户原话。`memoryEnabled` 关闭时，助手保留已有记忆，暂停自动提取、召回和记忆工具读写。清空后，各会话在下次推理时移除已加载的长期记忆。

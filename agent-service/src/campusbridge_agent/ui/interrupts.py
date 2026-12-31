@@ -9,6 +9,7 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
     ApprovalReply,
     InterruptReason,
+    interrupted_run_id,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
@@ -17,7 +18,7 @@ from campusbridge_agent.ui.questions import QuestionCard
 
 class PendingInterrupt(ApiModel):
     interrupt_id: str
-    run_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    run_id: str
     reason: InterruptReason
     message: str
     question: QuestionCard | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -46,13 +47,13 @@ def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDet
     )
 
 
-def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
+def describe_interrupt(raw: Interrupt, run_id: str) -> PendingInterrupt:
     value = raw.value
     if value["type"] == InterruptReason.ASK_USER:
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
-            run_id=value["runId"],
+            run_id=run_id,
             message=value["question"]["questions"][0]["prompt"],
             question=QuestionCard.model_validate(value["question"]),
         )
@@ -60,6 +61,7 @@ def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
     return PendingInterrupt(
         interrupt_id=raw.id,
         reason=InterruptReason.TOOL_APPROVAL,
+        run_id=run_id,
         message=approval.action_title,
         approval=approval,
     )
@@ -71,11 +73,10 @@ class Interrupts:
 
     @classmethod
     def from_checkpoint(cls, snapshot: StateSnapshot) -> "Interrupts":
-        interrupts = {}
-        for raw in snapshot.interrupts:
-            info = describe_interrupt(raw)
-            interrupts[raw.id] = info
-        return cls(interrupts)
+        run_id = interrupted_run_id(snapshot)
+        if not run_id:
+            return cls({})
+        return cls({raw.id: describe_interrupt(raw, run_id) for raw in snapshot.interrupts})
 
     def describe_outcome(self, items: list[UiInterrupt]) -> None:
         for item in items:

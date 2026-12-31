@@ -10,7 +10,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import StateSnapshot
 
-from campusbridge_agent.harness.state import InterruptReason, graph_config
+from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.runtime import AgentRuntimeContext
 
 
@@ -63,12 +63,9 @@ async def close_incomplete_turn(
     """Retain completed work and close interrupted tool calls before a fresh inference."""
     config = graph_config(thread_id)
     snapshot = await graph.aget_state(config)
-    if snapshot.interrupts and (
-        failure
-        or any(item.value["type"] != InterruptReason.ASK_USER for item in snapshot.interrupts)
-    ):
+    if failure and snapshot.interrupts:
         return snapshot
-    questions = {item.value["tool_call_id"]: item.value["question"] for item in snapshot.interrupts}
+    waiting = {item.value["tool_call_id"]: item.value for item in snapshot.interrupts}
     if snapshot.next:
         await graph.aupdate_state(config, None, as_node=END)
         snapshot = await graph.aget_state(config)
@@ -83,11 +80,14 @@ async def close_incomplete_turn(
             if call["id"] in answered:
                 continue
             metadata: dict[str, Any] = {"createdAt": datetime.now(UTC).isoformat()}
-            if question := questions.get(call["id"]):
+            interrupted = waiting.get(call["id"])
+            if interrupted and (question := interrupted.get("question")):
                 metadata.update(question=question, questionId=question["questionId"])
             extra.append(
                 ToolMessage(
-                    (f"{failure}。" if failure else "用户已停止本轮。") + "未收到工具结果。",
+                    "用户已停止本轮，调用未执行。"
+                    if interrupted
+                    else (f"{failure}。" if failure else "用户已停止本轮。") + "未收到工具结果。",
                     name=call["name"],
                     tool_call_id=call["id"],
                     status="error",

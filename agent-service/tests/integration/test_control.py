@@ -14,6 +14,7 @@ from scripted import (
     paused_model,
     question_call,
     run,
+    task_fields,
     thread_detail,
     tool_call,
 )
@@ -306,9 +307,8 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
     model.enqueue(question_call())
     _, events = await run(client, thread, "撤回申请", runId="current")
     key = events[-1]["outcome"]["interrupts"][0]["metadata"]["questionId"]
-    assert (
-        await client.post(uri(thread, "cancel", "no"), headers=auth_headers())
-    ).status_code == 404
+    other = await client.post(uri(thread, "cancel", "no"), headers=auth_headers())
+    assert other.json()["data"]["cancelled"] is False
     assert (await proceed(client, thread))[0].status_code == 409
     model.calls.clear()
     assert (await stop(client, thread)).status_code == 200
@@ -390,3 +390,85 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         detail = await thread_detail(client, thread)
         assert detail["lastMessagePreview"] == "改成明天上午"
         assert [m["content"] for m in detail["timeline"] if m.get("role") == "user"] == messages
+
+
+@pytest.mark.parametrize("mixed", [False, True])
+async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
+    model, stub = ScriptedModel(), BusinessStub()
+    calls = [tool_call("publish_task", task_fields(), "publish")]
+    if mixed:
+        calls += [
+            question_call("where"),
+            tool_call("cancel_task", {"taskId": 69}, "cancel"),
+            tool_call("get_task_detail", {"taskId": 69}, "read"),
+        ]
+    model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        thread = await create_thread(client)
+        _, events = await run(client, thread, "处理任务", runId="current")
+        assert events[-1]["outcome"]["type"] == "interrupt"
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        pending = (await thread_detail(client, thread))["pendingInterrupts"]
+        assert len(pending) == (3 if mixed else 1)
+        assert {i["runId"] for i in pending} == {"current"}
+        assert (await stop(client, thread)).json()["data"]["cancelled"] is True
+        assert (await stop(client, thread)).json()["data"]["cancelled"] is False
+        assert len(model.calls) == 1
+        detail = await thread_detail(client, thread)
+        assert not detail["pendingInterrupts"]
+        assert all(item["kind"] != "decision" for item in detail["timeline"])
+        if mixed:
+            (card,) = [i for i in detail["timeline"] if i["kind"] == "question"]
+            assert card["status"] == "cancelled" and not card["replyId"]
+        assert (await run(client, thread, resume=answer(events, {"type": "approve"})))[
+            0
+        ].status_code == 409
+        _, done = await proceed(client, thread)
+        assert done[-1]["outcome"]["type"] == "success"
+        assert len(model.calls) == 2
+        assert all(method == "GET" for method, *_ in stub.calls)
+        results = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+        assert sorted(m.tool_call_id for m in results) == sorted(
+            c.tool_calls[0]["id"] for c in calls
+        )
+        for m in results:
+            if m.tool_call_id == "read":
+                assert m.status == "success" and json.loads(m.text)["id"] == 69
+            else:
+                assert m.status == "error" and "停止" in m.text
+
+
+async def test_stop_after_partial_approval_keeps_completed_write(agent):
+    client, model, stub = agent
+    model.enqueue(
+        AIMessage(
+            content="",
+            tool_calls=[
+                tool_call("publish_task", task_fields(), "publish").tool_calls[0],
+                question_call("question").tool_calls[0],
+            ],
+        )
+    )
+    thread = await create_thread(client)
+    _, start = await run(client, thread, "发布任务", runId="current")
+    _, response = await run(
+        client, thread, resume=answer(start, {"type": "approve"}), runId="partial"
+    )
+    assert response[-1]["outcome"]["type"] == "interrupt"
+    (left,) = (await thread_detail(client, thread))["pendingInterrupts"]
+    assert left["reason"] == "ask_user"
+    stopped = await client.post(uri(thread, "cancel", left["runId"]), headers=auth_headers())
+    assert stopped.json()["data"]["cancelled"] is True
+    detail = await thread_detail(client, thread)
+    assert not detail["pendingInterrupts"]
+    (decision,) = [item for item in detail["timeline"] if item["kind"] == "decision"]
+    assert decision["decision"] == "approve"
+    _, done = await proceed(client, thread)
+    assert done[-1]["outcome"]["type"] == "success"
+    assert len(stub.publish_requests) == 1
+    (receipt,) = [
+        m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "publish"
+    ]
+    assert receipt.status == "success"
