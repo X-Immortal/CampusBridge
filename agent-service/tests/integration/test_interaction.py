@@ -1,7 +1,6 @@
 import asyncio
 import json
 from contextlib import suppress
-from unittest.mock import AsyncMock
 
 import pytest
 from langchain_core.messages import ToolMessage
@@ -122,13 +121,13 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             assert outsider.status_code == 404
             archived = await client.delete(f"{PREFIX}/threads/{thread}", headers=auth_headers(102))
             assert archived.status_code == 404
-            path = f"{PREFIX}/threads/{thread}/runs/run_cancel_test/cancel"
+            path = f"{PREFIX}/threads/{thread}/stop"
             assert (await client.post(path, headers=auth_headers(102))).status_code == 404
             assert (await client.post(path, headers=auth_headers())).status_code == 200
             await asyncio.wait_for(stopped.wait(), timeout=10)
             _, events = await asyncio.wait_for(running, timeout=10)
             assert events[-1]["code"] == "RUN_CANCELLED", json.dumps(events)
-            assert not app.state.services.active_threads
+            assert not app.state.services.runs.active
             _, restarted = await run(client, thread, "接着查看", runId="run_after_cancel")
             assert finished(restarted), restarted
         finally:
@@ -160,14 +159,14 @@ async def test_six_live_streams_can_run_on_independent_threads(settings):
         calls = [asyncio.create_task(run(client, thread, "查询")) for thread in threads]
         try:
             await asyncio.wait_for(ready.wait(), 10)
-            assert app.state.services.active_threads == {(101, thread) for thread in threads}
+            assert set(app.state.services.runs.active) == set(threads)
             conflict = await client.delete(f"{PREFIX}/threads/{threads[0]}", headers=auth_headers())
             assert conflict.status_code == 409 and conflict.json()["code"] == "RUN_ALREADY_ACTIVE"
         finally:
             release.set()
             results = await asyncio.gather(*calls)
         assert all(finished(events) for _, events in results)
-        assert not app.state.services.active_threads
+        assert not app.state.services.runs.active
 
 
 async def test_timeline_pages_retain_the_original_inline_surface(settings):
@@ -242,7 +241,7 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
     async def fail_start(self, send):
         raise RuntimeError("simulated failure before first event")
 
-    async def fail(self, input, snapshot):
+    async def fail(self, input):
         raise RuntimeError("simulated stream failure")
         yield
 
@@ -250,28 +249,20 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         rejected, _ = await run(client, thread)
-        assert rejected.status_code == 400 and not app.state.services.active_threads
+        assert rejected.status_code == 400 and not app.state.services.runs.active
         with monkeypatch.context() as patch:
             patch.setattr(RunStreamResponse, "stream_response", fail_start)
             rejected, _ = await run(client, thread, "查看")
-            assert rejected.status_code == 500 and not app.state.services.active_threads
+            assert rejected.status_code == 500
+            if active := app.state.services.runs.active.get(thread):
+                await asyncio.shield(active.task)
+            assert (await thread_detail(client, thread))["timeline"][-1]["content"] == "处理完成"
         with monkeypatch.context() as patch:
             patch.setattr(CampusUiAgent, "events", fail)
             _, failed = await run(client, thread, "查看")
-            assert (
-                failed[-1]["code"] == "AGENT_RUN_FAILED" and not app.state.services.active_threads
-            )
-        original_get = app.state.services.threads.get
-
-        async def locked_lookup(context):
-            assert (context.user_id, thread) in app.state.services.active_threads
-            return await original_get(context)
-
-        lookup = AsyncMock(side_effect=locked_lookup)
-        monkeypatch.setattr(app.state.services.threads, "get", lookup)
+            assert failed[-1]["code"] == "AGENT_RUN_FAILED" and not app.state.services.runs.active
         _, resumed = await run(client, thread, "继续")
         assert finished(resumed)
-        lookup.assert_awaited_once()
 
 
 async def test_user_action_is_a_structured_message_and_preserves_preview(settings):
@@ -399,7 +390,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         )
         assert action_and_resume.status_code == 400
         assert action_and_resume.json()["code"] == "VALIDATION_FAILED"
-        assert not app.state.services.active_threads
+        assert not app.state.services.runs.active
 
 
 async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_preview(settings):
@@ -456,7 +447,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
 
         _, answered = await run(client, thread, resume=answer(asked, "送到南门"))
         assert finished(answered), answered
-        assert not app.state.services.active_threads
+        assert not app.state.services.runs.active
 
 
 async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):

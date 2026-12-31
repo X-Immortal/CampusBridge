@@ -123,14 +123,28 @@ async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers
             assert denied.json()["code"] == "AUTHENTICATION_REQUIRED"
         headers = auth_headers()
         thread_id = await create_thread(client, headers)
-        endpoint = f"{PREFIX}/threads/{thread_id}/runs"
-        for path, body in (
-            ("stream", {"threadId": thread_id, "runId": "bad id", "messages": []}),
-            ("bad id/cancel", None),
+        endpoint = f"{PREFIX}/threads/{thread_id}"
+        body = {
+            "threadId": thread_id,
+            "runId": "sample",
+            "messages": [{"id": "u", "role": "user", "content": "查看"}],
+        }
+        invalid = await client.post(
+            f"{endpoint}/runs/stream", headers=headers, json={**body, "runId": "bad id"}
+        )
+        assert invalid.status_code == 400
+        for path, payload in (
+            ("runs/stream", body),
+            ("stop", None),
+            ("steer", {"messages": body["messages"]}),
         ):
-            response = await client.post(f"{endpoint}/{path}", headers=headers, json=body)
-            assert response.status_code == 400
-            assert response.json()["code"] == "VALIDATION_FAILED"
+            for bad in (
+                {"Authorization": headers["Authorization"]},
+                {**headers, "X-Window-Id": "bad id"},
+            ):
+                response = await client.post(f"{endpoint}/{path}", headers=bad, json=payload)
+                assert response.status_code == 400
+                assert response.json()["code"] == "VALIDATION_FAILED"
 
 
 async def test_thread_creation_accepts_title_and_leaves_references_to_messages(app):

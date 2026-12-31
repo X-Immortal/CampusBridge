@@ -1,12 +1,15 @@
+import asyncio
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any, NotRequired
 
 from deepagents import DeepAgentState
-from langchain.agents.middleware import AgentMiddleware, hook_config
+from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, hook_config
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 from langgraph.constants import END, START
+from langgraph.prebuilt.tool_node import ToolCallRequest
 from langgraph.runtime import Runtime
-from langgraph.types import StateSnapshot
+from langgraph.types import Command, StateSnapshot
 
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
@@ -25,12 +28,11 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
     @hook_config(can_jump_to=["end"])
     async def abefore_model(
         self, state: ConversationState, runtime: Runtime[AgentRuntimeContext]
-    ) -> dict[str, Any] | None:
+    ) -> dict[str, object] | None:
         context = runtime.context
         assert context and context.thread_id
         run = context.run
         run.approvals.clear()
-        run.write_started = False
         if (run.stopping or run.authentication_required) and not run.initial:
             return {"jump_to": "end"}
         rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
@@ -39,20 +41,56 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
             # Pending inputs from a previous execution precede the new request.
             messages.insert(run.preceding_inputs, run.initial)
             run.initial = None
-        update: dict[str, Any] = {"messages": messages}
+        update: dict[str, object] = {"messages": messages}
         if rows:
             update["steer_offset"] = rows[-1].id
         if run.stopping:
             update["jump_to"] = "end"
         return update if messages or run.stopping else None
 
+    async def awrap_model_call(
+        self,
+        request: ModelRequest[AgentRuntimeContext],
+        handler: Callable[[ModelRequest[AgentRuntimeContext]], Awaitable[ModelResponse[Any]]],
+    ) -> ModelResponse[Any]:
+        context = request.runtime.context
+        assert context
+        if context.run.stopping:
+            raise asyncio.CancelledError
+        context.run.in_model = True
+        try:
+            return await handler(request)
+        finally:
+            context.run.in_model = False
+
+    async def awrap_tool_call(
+        self,
+        request: ToolCallRequest,
+        handler: Callable[[ToolCallRequest], Awaitable[ToolMessage | Command[Any]]],
+    ) -> ToolMessage | Command[Any]:
+        # ToolCallRequest exposes a generic ToolRuntime without the graph's context type.
+        context = request.runtime.context  # pyright: ignore[reportUnknownMemberType]
+        assert isinstance(context, AgentRuntimeContext)
+        if context.run.stopping:
+            call = request.tool_call
+            assert call["id"]
+            return ToolMessage(
+                "本次执行已停止，工具未执行。",
+                name=call["name"],
+                tool_call_id=call["id"],
+                status=ToolStatus.ERROR.value,
+            )
+        return await handler(request)
+
     @hook_config(can_jump_to=["model", "end"])
     async def aafter_model(
         self, state: ConversationState, runtime: Runtime[AgentRuntimeContext]
-    ) -> dict[str, Any] | None:
+    ) -> dict[str, object] | None:
         context = runtime.context
         assert context and context.thread_id
         run = context.run
+        if run.stopping:
+            return {"jump_to": "end"}
         message = state["messages"][-1]
         if not isinstance(message, AIMessage) or message.tool_calls:
             return None
@@ -72,10 +110,12 @@ async def close_incomplete_turn(
     *,
     failure: str | None = None,
     initial: HumanMessage | None = None,
+    snapshot: StateSnapshot | None = None,
 ) -> StateSnapshot:
     """Retain completed work and close interrupted tool calls before a fresh inference."""
     config = graph_config(thread_id)
-    snapshot = await graph.aget_state(config)
+    if snapshot is None:
+        snapshot = await graph.aget_state(config)
     if failure and snapshot.interrupts:
         return snapshot
     waiting = {

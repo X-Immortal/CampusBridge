@@ -2,6 +2,7 @@ import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
+from ag_ui.core import RunAgentInput
 from deepagents import DeepAgentState
 from langchain.agents.middleware.types import AgentState, InputAgentState, OutputAgentState
 from langchain.tools import ToolRuntime
@@ -29,7 +30,7 @@ class RunState:
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stopping: bool = False
-    write_started: bool = False
+    in_model: bool = False
     surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
     authentication_required: bool = False
@@ -44,10 +45,16 @@ class AgentRuntimeContext:
     bearer_token: str = field(repr=False)
     trace_id: str
     thread_id: str | None = None
-    run_id: str | None = None
     run: SkipJsonSchema[InstanceOf[RunState]] = field(
         default_factory=RunState, compare=False, repr=False
     )
+
+
+@dataclass(frozen=True, slots=True)
+class PreparedRun:
+    input: RunAgentInput
+    context: AgentRuntimeContext
+    starts_turn: bool
 
 
 # create_agent exposes the same state and I/O types across the HTTP, tool and graph boundaries.

@@ -21,7 +21,6 @@ from campusbridge_agent.ui.questions import QuestionCard
 
 class PendingInterrupt(ApiModel):
     interrupt_id: str
-    run_id: str
     reason: InterruptReason
     message: str
     question: QuestionCard | None = Field(default=None, exclude_if=lambda value: value is None)
@@ -62,14 +61,13 @@ def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDet
     )
 
 
-def describe_interrupt(raw: Interrupt, run_id: str) -> PendingInterrupt:
+def describe_interrupt(raw: Interrupt) -> PendingInterrupt:
     value = raw.value
     if value["type"] == InterruptReason.ASK_USER:
         question = QuestionCard.model_validate(value["response_metadata"]["question"])
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
-            run_id=run_id,
             message=question.questions[0].prompt,
             question=question,
         )
@@ -77,14 +75,13 @@ def describe_interrupt(raw: Interrupt, run_id: str) -> PendingInterrupt:
     return PendingInterrupt(
         interrupt_id=raw.id,
         reason=InterruptReason.TOOL_APPROVAL,
-        run_id=run_id,
         message=approval.action_title,
         approval=approval,
     )
 
 
-def stream_interrupt(raw: Interrupt, run_id: str) -> UiInterrupt:
-    info = describe_interrupt(raw, run_id)
+def stream_interrupt(raw: Interrupt) -> UiInterrupt:
+    info = describe_interrupt(raw)
     item = UiInterrupt(id=raw.id, reason=info.reason, message=info.message)
     if info.question:
         item.metadata = info.question.model_dump(by_alias=True)

@@ -1,7 +1,6 @@
 from enum import StrEnum
 
 from langchain_core.runnables import RunnableConfig
-from langgraph.types import StateSnapshot
 
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 
@@ -10,10 +9,10 @@ def graph_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": thread_id}}
 
 
-def interrupted_run_id(snapshot: StateSnapshot) -> str | None:
-    if snapshot.interrupts and snapshot.metadata:
-        return snapshot.metadata.get("agent_run_id")
-    return None
+class ExecutionState(StrEnum):
+    IDLE = "idle"
+    RUNNING = "running"
+    WAITING = "waiting"
 
 
 class ApprovalDecision(StrEnum):

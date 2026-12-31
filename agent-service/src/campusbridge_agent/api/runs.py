@@ -1,36 +1,27 @@
-from contextlib import asynccontextmanager
-from dataclasses import replace
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, Depends, Path, Request
+from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
-from campusbridge_agent.api.dependencies import OwnedThread, Services, ThreadRuntime
-from campusbridge_agent.api.inputs import (
-    SteerInput,
-    StreamInput,
-    prepare_input,
-    user_input,
-)
+from campusbridge_agent.api.dependencies import LockedThread, OwnedThread, Services, ThreadRuntime
+from campusbridge_agent.api.inputs import SteerInput, StreamInput, prepare_input, user_input
 from campusbridge_agent.api.responses import ApiResponse, reply
-from campusbridge_agent.api.stream import RunStreamResponse, stream_events
-from campusbridge_agent.api.thread_lock import exclusive_thread
+from campusbridge_agent.api.stream import RunStreamResponse
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.control import close_incomplete_turn
-from campusbridge_agent.harness.state import graph_config, interrupted_run_id
-from campusbridge_agent.schemas import ApiModel, Identifier
+from campusbridge_agent.harness.state import graph_config
+from campusbridge_agent.schemas import ApiModel
 
 router = APIRouter(prefix="/threads", tags=["runs"])
+WindowId = Annotated[UUID, Header(alias="X-Window-Id")]
 
 
-class CancelResult(ApiModel):
-    run_id: str
+class StopResult(ApiModel):
     cancelled: bool
 
 
 @router.post(
     "/{threadId}/runs/stream",
-    dependencies=[Depends(exclusive_thread)],
     response_class=StreamingResponse,
     responses={200: {"content": {RunStreamResponse.media_type: {"schema": {"type": "string"}}}}},
 )
@@ -38,77 +29,66 @@ async def run_stream(
     request: Request,
     services: Services,
     context: ThreadRuntime,
-    thread: OwnedThread,
+    thread: LockedThread,
+    window_id: WindowId,
     body: StreamInput,
 ) -> StreamingResponse:
     if body.thread_id != thread.thread_id:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请求中的会话编号与路径不一致")
     if services.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
-    context = replace(context, run_id=body.run_id)
+    services.runs.require_idle(thread.thread_id)
     snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
     queued = await services.threads.read_after(
         thread.thread_id, snapshot.values.get("steer_offset", 0)
     )
     context.run.surface_ids = await services.canvases.surface_ids(thread.thread_id)
     run = prepare_input(body, context, snapshot, queued)
-    return RunStreamResponse(stream_events(services, run, request.headers.get("Accept", "")))
+    events = services.runs.start(run, window_id)
+    return RunStreamResponse(events, request.headers.get("Accept", ""))
 
 
 class SteerResult(ApiModel):
-    run_id: str
     message_id: str
 
 
-@router.post("/{threadId}/runs/{runId}/steer")
+@router.post("/{threadId}/steer")
 async def steer_run(
     request: Request,
     services: Services,
     context: ThreadRuntime,
-    thread: OwnedThread,
-    run_id: Annotated[Identifier, Path(alias="runId")],
+    thread: LockedThread,
+    window_id: WindowId,
     body: SteerInput,
 ) -> ApiResponse[SteerResult]:
-    active = services.runs.get(thread.thread_id)
-    if active is None or active.context.run_id != run_id:
-        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "运行已结束，请在会话中发送新消息")
+    active = services.runs.controlled_by(context, window_id)
+    if not active:
+        snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
+        if snapshot.interrupts:
+            raise ApiError(
+                AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
+            )
+    if not active or not active.context.run.accepting:
+        raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前执行已停止接收追加输入")
     run = active.context.run
-    props = body.forwarded_props
-    async with run.input_lock:
-        if active.task.done() or not run.accepting or run.stopping:
-            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "运行已结束，请在会话中发送新消息")
-        context.run.questions = run.questions.copy()
-        message = user_input(
-            body.messages[0] if body.messages else None, props, context, steer=True
-        )
-        assert message.id
-        await services.threads.append(thread.thread_id, message)
-        if question_id := message.response_metadata.get("questionId"):
-            run.questions.pop(str(question_id), None)
-    return reply(request, SteerResult(run_id=run_id, message_id=message.id))
+    context.run.questions = run.questions.copy()
+    message = user_input(
+        body.messages[0] if body.messages else None, body.forwarded_props, context, steer=True
+    )
+    assert message.id
+    await services.threads.append(thread.thread_id, message)
+    if question_id := message.response_metadata.get("questionId"):
+        run.questions.pop(str(question_id), None)
+    return reply(request, SteerResult(message_id=message.id))
 
 
-@router.post("/{threadId}/runs/{runId}/cancel")
-async def cancel_run(
+@router.post("/{threadId}/stop")
+async def stop_thread(
     request: Request,
     services: Services,
     context: ThreadRuntime,
     thread: OwnedThread,
-    run_id: Annotated[Identifier, Path(alias="runId")],
-) -> ApiResponse[CancelResult]:
-    active = services.runs.get(thread.thread_id)
-    if active:
-        if active.context.run_id != run_id or active.task.done():
-            return reply(request, CancelResult(run_id=run_id, cancelled=False))
-        state = active.context.run
-        if not state.stopping:
-            state.stopping = True
-            if not state.write_started:
-                active.task.cancel()
-    else:
-        async with asynccontextmanager(exclusive_thread)(services, context):
-            snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-            if interrupted_run_id(snapshot) != run_id:
-                return reply(request, CancelResult(run_id=run_id, cancelled=False))
-            await close_incomplete_turn(services.graph, thread.thread_id)
-    return reply(request, CancelResult(run_id=run_id, cancelled=True))
+    window_id: WindowId,
+) -> ApiResponse[StopResult]:
+    cancelled = await services.runs.stop(context, window_id)
+    return reply(request, StopResult(cancelled=cancelled))

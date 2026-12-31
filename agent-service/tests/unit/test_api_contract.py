@@ -34,6 +34,23 @@ def test_openapi_describes_agent_responses_and_stream():
     }
 
 
+def test_thread_controls_identify_the_window_and_expose_only_thread_level_state():
+    schema = create_app().openapi()
+    paths = schema["paths"]
+    root = "/api/agent/v1/threads/{threadId}"
+    for path in ("/runs/stream", "/steer", "/stop", ""):
+        operation = paths[root + path]["post" if path else "get"]
+        (header,) = [p for p in operation["parameters"] if p["name"] == "X-Window-Id"]
+        assert header["required"] is bool(path) and header["in"] == "header"
+    assert all("{runId}" not in path for path in paths)
+    definitions = schema["components"]["schemas"]
+    assert set(definitions["StopResult"]["properties"]) == {"cancelled"}
+    assert set(definitions["SteerResult"]["properties"]) == {"messageId"}
+    assert set(definitions["ExecutionState"]["enum"]) == {"idle", "running", "waiting"}
+    assert {"executionState", "isInitiator"} <= set(definitions["ThreadDetail"]["required"])
+    assert "runId" not in definitions["PendingInterrupt"]["properties"]
+
+
 def test_input_and_history_share_discriminated_business_references():
     schemas = create_app().openapi()["components"]["schemas"]
     for model in ("ForwardedProps", "MessageItem", "FormReply"):

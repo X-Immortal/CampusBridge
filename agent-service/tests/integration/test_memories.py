@@ -275,7 +275,7 @@ async def test_only_consumed_inputs_reach_memory_and_continue_reuses_recall(sett
         completed = observe_batches(sdk)
         services.extraction.idle = 1
         extractor.enqueue(facts())
-        path = f"{PREFIX}/threads/{thread}/runs/active"
+        path = f"{PREFIX}/threads/{thread}"
         task = asyncio.create_task(run(client, thread, "我在仙林", headers=headers, runId="active"))
         try:
             await entered.wait()
@@ -285,7 +285,7 @@ async def test_only_consumed_inputs_reach_memory_and_continue_reuses_recall(sett
                 json={"messages": [{"role": "user", "content": "周末有时间", "id": "extra"}]},
             )
             assert resp.is_success, resp.text
-            assert (await client.post(path + "/cancel", headers=headers)).is_success
+            assert (await client.post(path + "/stop", headers=headers)).is_success
             _, events = await task
             assert events[-1]["code"] == "RUN_CANCELLED"
         finally:

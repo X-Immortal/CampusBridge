@@ -26,8 +26,8 @@ from support import auth_headers
 from campusbridge_agent.harness.state import graph_config
 
 
-def uri(thread, action, run_id="current"):
-    return f"{PREFIX}/threads/{thread}/runs/{run_id}/{action}"
+def uri(thread, action):
+    return f"{PREFIX}/threads/{thread}/{action}"
 
 
 def text_input(text):
@@ -39,7 +39,7 @@ def steer(client, thread, text):
 
 
 def stop(client, thread):
-    return client.post(uri(thread, "cancel"), headers=auth_headers())
+    return client.post(uri(thread, "stop"), headers=auth_headers())
 
 
 def proceed(client, thread):
@@ -58,11 +58,6 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             request = text_input("只看今晚的")
             assert (
                 await client.post(uri(thread, "steer"), json=request, headers=auth_headers(102))
-            ).status_code == 404
-            assert (
-                await client.post(
-                    uri(thread, "steer", "other"), json=request, headers=auth_headers()
-                )
             ).status_code == 404
             response = await steer(client, thread, "只看今晚的")
             assert response.status_code == 200, response.text
@@ -97,7 +92,7 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             "只看今晚的",
             "只看仙林",
         ]
-        assert (await steer(client, thread, "下一轮")).status_code == 404
+        assert (await steer(client, thread, "下一轮")).json()["code"] == "BUSINESS_CONFLICT"
 
 
 async def test_async_answer_steers_after_query_finishes_and_marks_the_card(settings):
@@ -307,22 +302,29 @@ async def disconnect_stream(app, thread, disconnected, *, after_text=False, deli
 
 
 async def test_client_disconnect_keeps_text_already_sent(settings):
-    model, _, _ = paused_model(partial="已找到三条")
+    model, _, release = paused_model(partial="已找到三条")
+    model.enqueue(AIMessage(content="，位置都在仙林"))
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
         thread = await create_thread(client)
         await disconnect_stream(app, thread, asyncio.Event(), after_text=True)
-        assert not app.state.services.runs and not app.state.services.active_threads
+        try:
+            detail = await thread_detail(client, thread)
+            assert detail["executionState"] == "running" and detail["isInitiator"]
+            execution = app.state.services.runs.active[thread].task
+        finally:
+            release.set()
+        await asyncio.shield(execution)
         assert [i["content"] for i in (await thread_detail(client, thread))["timeline"]] == [
             "看一下",
-            "已找到三条",
+            "已找到三条，位置都在仙林",
         ]
         _, events = await proceed(client, thread)
         assert finished(events), events
-        assert sum(m.text == "已找到三条" for m in model.calls[-1]) == 1
+        assert sum(m.text == "已找到三条，位置都在仙林" for m in model.calls[-1]) == 1
 
 
-async def test_client_disconnect_waits_for_submitted_draft_write(settings):
+async def test_client_disconnect_does_not_cancel_submitted_draft_write(settings):
     from scripted import task_fields
 
     sent, release = asyncio.Event(), asyncio.Event()
@@ -345,11 +347,13 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
         running = asyncio.create_task(disconnect_stream(app, thread, sent, delivered=delivered))
         try:
             await delivered.wait()
+            await running
+            execution = app.state.services.runs.active[thread].task
             conflict, _ = await proceed(client, thread)
             assert conflict.status_code == 409 and conflict.json()["code"] == "RUN_ALREADY_ACTIVE"
         finally:
             release.set()
-        await running
+        await asyncio.shield(execution)
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
         assert json.loads(saved["content"])["id"] == 100
@@ -364,8 +368,7 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
     model.enqueue(question_call())
     _, events = await run(client, thread, "撤回申请", runId="current")
     key = events[-1]["outcome"]["interrupts"][0]["metadata"]["questionId"]
-    other = await client.post(uri(thread, "cancel", "no"), headers=auth_headers())
-    assert other.json()["data"]["cancelled"] is False
+    assert (await steer(client, thread, "补充")).json()["code"] == "INTERRUPT_PENDING"
     assert (await proceed(client, thread))[0].status_code == 409
     model.calls.clear()
     assert (await stop(client, thread)).status_code == 200
@@ -406,9 +409,13 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         await entered.wait()
         model.calls.clear()
         try:
-            assert (await stop(client, thread)).status_code == 200
+            stopping = asyncio.create_task(stop(client, thread))
+            done, _ = await asyncio.wait([stopping], timeout=0.1)
+            assert not done
+            assert (await steer(client, thread, "追加")).json()["code"] == "BUSINESS_CONFLICT"
         finally:
             release.set()
+        assert (await stopping).json()["data"] == {"cancelled": True}
         _, events = await running
         assert events[-1]["code"] == "RUN_CANCELLED"
         assert not model.calls
@@ -469,7 +476,7 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
     async with app.router.lifespan_context(app), http_client(app) as client:
         pending = (await thread_detail(client, thread))["pendingInterrupts"]
         assert len(pending) == (3 if mixed else 1)
-        assert {i["runId"] for i in pending} == {"current"}
+        assert all("runId" not in item for item in pending)
         assert (await stop(client, thread)).json()["data"]["cancelled"] is True
         assert (await stop(client, thread)).json()["data"]["cancelled"] is False
         assert len(model.calls) == 1
@@ -516,7 +523,7 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
     assert response[-1]["outcome"]["type"] == "interrupt"
     (left,) = (await thread_detail(client, thread))["pendingInterrupts"]
     assert left["reason"] == "ask_user"
-    stopped = await client.post(uri(thread, "cancel", left["runId"]), headers=auth_headers())
+    stopped = await stop(client, thread)
     assert stopped.json()["data"]["cancelled"] is True
     detail = await thread_detail(client, thread)
     assert not detail["pendingInterrupts"]

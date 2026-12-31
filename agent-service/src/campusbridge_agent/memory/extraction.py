@@ -12,7 +12,7 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.memory.long_term import MemoryService
-from campusbridge_agent.runtime import AgentGraph
+from campusbridge_agent.runtime import AgentGraph, PreparedRun
 
 logger = logging.getLogger(__name__)
 
@@ -70,6 +70,9 @@ class MemoryExtraction:
         self.turns = settings.memory_extraction_turns
         self.idle = settings.memory_idle_seconds
         self.pending: dict[tuple[int, str], PendingBatch] = {}
+
+    async def on_finish(self, run: PreparedRun) -> None:
+        self.record(run.context.user_id, run.input.thread_id, new_turn=run.starts_turn)
 
     def record(self, user_id: int, thread_id: str, *, new_turn: bool) -> None:
         if self.memories.client is None:

@@ -76,10 +76,6 @@ async def _authorize(request: httpx2.Request) -> None:
     context = _request_context.get()
     request.headers.pop("Cookie", None)
     if context:
-        if context.run.stopping:
-            raise BusinessApiError(AgentErrorCode.RUN_CANCELLED, "本次运行已停止")
-        if request.method not in ("GET", "HEAD", "OPTIONS"):
-            context.run.write_started = True
         request.headers["Authorization"] = f"Bearer {context.bearer_token}"
         request.headers["X-Trace-Id"] = context.trace_id
 

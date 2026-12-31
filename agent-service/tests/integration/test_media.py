@@ -42,7 +42,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         await entered.wait()
         try:
             resp = await client.post(
-                f"{PREFIX}/threads/{thread}/runs/photos/steer",
+                f"{PREFIX}/threads/{thread}/steer",
                 headers=auth_headers(),
                 json={
                     "messages": [{"role": "user", "id": "two", "content": parts}],

@@ -391,7 +391,7 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
             model.enqueue(tool_call("cancel_task", {"taskId": 69}))
         running = asyncio.create_task(run(client, thread, "核对地点", runId="editing"))
         await entered.wait()
-        path = f"{PREFIX}/threads/{thread}/runs/editing"
+        path = f"{PREFIX}/threads/{thread}"
         try:
             assert data(await read_canvas(client, thread)) == CLIENT
             response = await client.patch(
@@ -409,7 +409,7 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
             assert response.status_code == 200
             if pause == "stop":
                 assert (
-                    await client.post(f"{path}/cancel", headers=auth_headers())
+                    await client.post(f"{path}/stop", headers=auth_headers())
                 ).status_code == 200
         finally:
             release.set()

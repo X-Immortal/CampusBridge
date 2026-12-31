@@ -9,6 +9,8 @@ from campusbridge_agent.config import Settings
 
 PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
 
+WINDOW_ID = "55ca2086-9464-4ea0-9142-8dd2ed8e2ab9"
+
 JWT_SECRET = "test-only-jwt-secret-for-campusbridge"
 
 
@@ -62,7 +64,10 @@ def access_token(
 def auth_headers(
     user_id: int = 101, *, verified: bool = True, sid: str = "test-session"
 ) -> dict[str, str]:
-    return {"Authorization": f"Bearer {access_token(user_id, verified=verified, sid=sid)}"}
+    return {
+        "Authorization": f"Bearer {access_token(user_id, verified=verified, sid=sid)}",
+        "X-Window-Id": WINDOW_ID,
+    }
 
 
 class HashEmbeddings(Embeddings):

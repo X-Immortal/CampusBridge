@@ -71,8 +71,7 @@ class CampusUiAgent(LangGraphAgent):
         self.final_state: StateSnapshot | None = None
 
     def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
-        assert self.context.run_id
-        return [stream_interrupt(raw, self.context.run_id) for raw in lg_interrupts]
+        return [stream_interrupt(raw) for raw in lg_interrupts]
 
     def _build_command_from_agui_resume(
         self, entries: list[ResumeEntry], *, open_interrupts: list[UiInterrupt] | None = None

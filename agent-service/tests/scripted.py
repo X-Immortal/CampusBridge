@@ -17,7 +17,7 @@ from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, Huma
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
 from pydantic import PrivateAttr
 from starlette.types import ASGIApp
-from support import auth_headers
+from support import WINDOW_ID, auth_headers
 
 from campusbridge_agent.api.dependencies import AppServices
 from campusbridge_agent.config import Settings
@@ -333,7 +333,7 @@ async def run(
     response = await client.post(
         f"{PREFIX}/threads/{thread_id}/runs/stream",
         json=payload,
-        headers=headers or auth_headers(),
+        headers={"X-Window-Id": WINDOW_ID, **(headers or auth_headers())},
     )
     if response.status_code != 200:
         return response, []

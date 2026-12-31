@@ -13,7 +13,7 @@ from campusbridge_agent.canvas.service import Canvas
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
-    interrupted_run_id,
+    ExecutionState,
 )
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
@@ -100,6 +100,8 @@ type HistoryItem = (
 
 
 class ThreadDetail(ThreadView):
+    execution_state: ExecutionState
+    is_initiator: bool
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
     canvases: list[Canvas]
     has_more: bool
@@ -239,16 +241,17 @@ def thread_detail(
     business_tools: frozenset[str],
     canvases: list[Canvas],
     queued: list[PendingInput],
+    execution_state: ExecutionState,
+    is_initiator: bool,
 ) -> ThreadDetail:
     messages = snapshot.values.get("messages", [])
     if queued:
         messages = [*messages, *(row.message for row in queued)]
-    run_id = interrupted_run_id(snapshot)
     pending: list[PendingInterrupt] = []
     cards: dict[str, QuestionCard] = {}
-    if run_id:
+    if execution_state == ExecutionState.WAITING:
         for raw in snapshot.interrupts:
-            info = describe_interrupt(raw, run_id)
+            info = describe_interrupt(raw)
             pending.append(info)
             if info.question:
                 cards[raw.value["tool_call_id"]] = info.question
@@ -266,6 +269,8 @@ def thread_detail(
     page.reverse()
     return ThreadDetail(
         **thread.model_dump(),
+        execution_state=execution_state,
+        is_initiator=is_initiator,
         pending_interrupts=pending,
         canvases=canvases,
         timeline=page,

@@ -41,7 +41,7 @@ async def save_canvas(
     surface_id: SurfaceId,
     body: CanvasChange,
 ) -> ApiResponse[Canvas]:
-    if thread.thread_id in services.runs:
+    if thread.thread_id in services.runs.active:
         raise ApiError(AgentErrorCode.RUN_ALREADY_ACTIVE, "助手运行期间 Canvas 只读")
     operations = [patch_operation(surface_id, "", body.data)] if body.data is not None else None
     canvas = await services.canvases.update(

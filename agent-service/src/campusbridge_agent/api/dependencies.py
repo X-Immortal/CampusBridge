@@ -1,5 +1,5 @@
-import asyncio
-from dataclasses import dataclass, field, replace
+from collections.abc import AsyncGenerator
+from dataclasses import dataclass, replace
 from typing import Annotated
 
 import jwt
@@ -12,6 +12,7 @@ from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.database import Database
 from campusbridge_agent.errors import AgentErrorCode, ApiError
+from campusbridge_agent.harness.runs import ThreadRuns
 from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
@@ -19,12 +20,6 @@ from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.threads import Threads, ThreadView
-
-
-@dataclass(frozen=True, slots=True)
-class ActiveRun:
-    context: AgentRuntimeContext
-    task: asyncio.Task[str | None]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,8 +36,7 @@ class AppServices:
     extraction: MemoryExtraction
     tracing: Tracing
     graph: AgentGraph
-    runs: dict[str, ActiveRun] = field(default_factory=dict[str, ActiveRun])
-    active_threads: set[tuple[int, str]] = field(default_factory=set[tuple[int, str]])
+    runs: ThreadRuns
 
 
 def app_services(request: Request) -> AppServices:
@@ -90,3 +84,13 @@ async def owned_thread(services: Services, context: ThreadRuntime) -> ThreadView
 
 
 OwnedThread = Annotated[ThreadView, Depends(owned_thread)]
+
+
+async def locked_thread(services: Services, context: ThreadRuntime) -> AsyncGenerator[ThreadView]:
+    assert context.thread_id
+    async with services.runs.lock(context.thread_id):
+        yield await owned_thread(services, context)
+
+
+# Release before Starlette starts streaming the response.
+LockedThread = Annotated[ThreadView, Depends(locked_thread, scope="function")]

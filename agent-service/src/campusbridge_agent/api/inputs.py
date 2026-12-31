@@ -1,6 +1,5 @@
 import json
 from base64 import b64decode
-from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cached_property
 from io import BytesIO
@@ -32,7 +31,7 @@ from pydantic import (
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import ApprovalReply, InterruptReason
-from campusbridge_agent.runtime import AgentRuntimeContext, RunState
+from campusbridge_agent.runtime import AgentRuntimeContext, PreparedRun, RunState
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
@@ -141,13 +140,6 @@ class StreamInput(RunAgentInput):
         if sum(sources) != 1:
             raise ValueError("每次请求须提供消息、界面操作、继续或中断恢复中的一种")
         return self
-
-
-@dataclass(frozen=True)
-class PreparedRun:
-    input: RunAgentInput
-    context: AgentRuntimeContext
-    starts_turn: bool
 
 
 def read_text(value: object) -> str:
