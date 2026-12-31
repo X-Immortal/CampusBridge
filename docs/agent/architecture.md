@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.36 · **更新日期：** 2026-12-31
+**版本：** 1.37 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -86,7 +86,7 @@ flowchart TB
 | 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、`DeltaChannel`、psycopg、SQLAlchemy Core、Alembic | 框架管理消息增量、快照与执行恢复，应用管理会话索引、待处理输入、Canvas 和账号设置 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号管理自然语言记忆，支持后台批量提取、会话首次召回和模型主动读写 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
-| 工程验证 | Ruff、pytest、场景评测 | 静态检查、单元与业务集成测试、助手行为验证 |
+| 工程验证 | Ruff、Pyright、pytest、场景评测 | 代码与类型检查、单元与业务集成测试、助手行为验证 |
 
 **中间件按能力接入同一个 Agent。** LangChain 提供逐次审批和模型请求重试。Deep Agents 提供技能索引、只读文件工具和单级滚动摘要。运行时将新增输入及其附加信息按序写入会话。中间件复用会话中的摘要和消息，在本次模型输入末尾提供当前时间。
 
@@ -198,29 +198,44 @@ A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验
 
 ```mermaid
 flowchart TB
-    API["接入与协议"] --> Core["推理循环与运行时"]
-    API --> Session["会话与账号设置"]
-    API -->|清空账号记忆| Memory["Memory Service"]
-    API --> UIAdapter["AG-UI 事件映射"]
+    API["FastAPI 接口"] --> Threads["会话服务"]
+    API --> Settings["账号设置"]
+    API --> UI["AG-UI 适配"]
+    UI --> Core["Agent 推理与运行控制"]
+    API -->|会话活动| Batch["进程内提取调度"]
     API -->|Canvas API| Canvas["Canvas Service"]
-    Core --> CanvasTools["Canvas 工具"]
-    CanvasTools --> Canvas
-    Canvas --> CanvasTable[("Canvas 表")]
+    Core -->|Canvas 工具| Canvas
     Canvas --> A2UI["A2UI SDK"]
-    Core --> Inline["内嵌界面工具"]
-    Inline --> A2UI
-    Core --> Domain["业务工具与领域知识"]
-    Core --> Session
-    Core -->|自动召回与记忆工具| Memory
-    Batch["进程内提取调度"] -->|近期对话| History["LangGraph Checkpointer"]
+    Core -->|内嵌界面| A2UI
+    Core -->|授权设置| Settings
+    Core --> History["LangGraph Checkpointer"]
+    Core -->|业务工具| SDK["1.0 OpenAPI 客户端"]
+    API -->|清空账号记忆| Memory["Memory Service"]
+    Core -->|首次召回与记忆工具| Memory
+    Batch -->|近期对话| History
     Batch --> Memory
-    Memory -->|记忆开关| Session
+    Memory -->|记忆开关| Settings
     Memory --> Mem0["Mem0 OSS · pgvector"]
-    Core --> ModelAdapter["模型适配"]
-    Domain --> SDK["OpenAPI 生成的业务 SDK"]
 ```
 
-接入层负责身份解析、请求校验和流式传输。协议适配层将模型输出、界面更新与工具确认请求转换为客户端事件。各层共用类型、身份上下文、错误与配置定义。
+Agent Service 按业务领域和基础设施职责划分模块。简单模块可用单个 Python 文件实现。
+
+| 模块 | 职责 |
+| --- | --- |
+| `api` | HTTP 契约、请求校验、身份与会话归属检查、依赖注入及流式响应 |
+| `config`、`database` | 前者解析配置与环境变量，后者管理连接池、初始化 Checkpointer 并集中定义应用表 |
+| `threads` | 会话目录、归属查询、归档和待处理输入 |
+| `settings` | 按账号管理工具确认设置和记忆开关 |
+| `memory` | Mem0 客户端、记忆工具、首次召回与进程内提取调度 |
+| `canvas` | Canvas API 和模型工具共用的读取、保存、修订号校验与 Surface 更新 |
+| `harness` | Agent 装配、中间件、运行控制及工具审批 |
+| `clients`、`tools` | 前者提供生成的 1.0 客户端与通信适配，后者注册业务工具并映射参数和结果 |
+| `ui` | AG-UI 事件适配、A2UI、提问卡片和会话历史展示转换 |
+| `models`、`skills`、`observability` | 分别负责模型初始化与注册、技能和虚拟文件系统、日志与追踪 |
+
+FastAPI 在 `lifespan` 中统一装配和释放共享资源，服务通过构造参数或依赖注入取得所需实例。HTTP 接口和模型工具调用同一领域的 Service。会话、账号设置和 Canvas 各自管理所属表的读写，通过公开方法协作。表定义集中在 `database/schema.py`，常规查询和更新直接使用 SQLAlchemy Core。根据复用和替换需要再拆分独立的数据访问层或接口。
+
+模块间传递有明确类型的领域对象，在 HTTP、工具协议和持久化边界按契约序列化。具体约定见[类型与契约检查](development.md#33-类型与契约检查)。
 
 ## 4. 核心机制与跨端契约
 
@@ -353,7 +368,7 @@ Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 
 
 **持久化。** Canvas Service 统一读写 PostgreSQL 中独立的 Canvas 表。每条记录保存会话归属、`surfaceId`、可重放的 Surface 快照（JSONB）、修订号和打开状态。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 
-**交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端在发起或恢复执行前完成保存，执行期间将本会话的 Canvas 设为只读。用户可以查看实时更新、使用 Steer 和 Stop。服务端复用会话的执行状态限制用户写入，执行结束、停止或暂停等待答复后恢复编辑权限。
+**交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端先提交尚未保存的编辑，等待保存成功后再发起、继续或恢复执行。执行期间客户端将本会话的 Canvas 设为只读。用户可以查看实时更新、使用 Steer 和 Stop。服务端复用会话的执行状态限制用户写入，执行结束、停止或暂停等待答复后恢复编辑权限。
 
 **乐观锁。** 每个 Canvas 有独立的修订号。服务按会话、`surfaceId` 和所见修订号执行条件更新。成功时修订号加一，只有显式打开或关闭才改变打开状态。版本不匹配时向调用方返回冲突错误，调用方可以读取最新内容并决定下一步。
 

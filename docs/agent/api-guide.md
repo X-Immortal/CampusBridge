@@ -25,7 +25,7 @@
 
 `POST /threads/{threadId}/runs/stream` 接收 JSON，客户端用 `Accept: text/event-stream` 读取 AG-UI 1.0 事件。正文的 `threadId` 与路径一致。每次新执行使用新的 `runId`，由 1 至 80 个英文字母、数字、下划线或短横线组成。客户端只发送新增内容。
 
-每次请求在新增一条用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。后三种请求传 `messages: []`。文字最多 8,000 字。
+每次请求在新增一条用户消息、`forwardedProps.userAction`、`forwardedProps.continue` 和 `resume` 中选一项。第一种请求的 `messages` 恰有一条 `role: user` 消息，后三种传 `messages: []`。文字最多 8,000 字。消息数量、角色或触发条件不符，或 `forwardedProps` 包含未定义的应用字段时，返回 `400 VALIDATION_FAILED`。
 
 ### 2.1 业务对象引用
 
@@ -273,7 +273,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 | `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，已有待确认调用可分别答复或随本次运行一起停止 |
 | `DELETE /memories` | 清空当前登录账号的全部长期记忆，无请求体。保留聊天记录和开关状态，`memoryEnabled` 为 `false` 时仍可调用 |
 
-用户通过普通对话查看、添加、纠正和删除记忆。客户端按[会话输入规则](#2-开始追加停止与继续)发送用户原话。`memoryEnabled` 关闭时，助手保留已有记忆，暂停自动提取、召回和记忆工具读写。关闭或清空后，聊天记录和已读入会话的记忆仍可用于本会话。清空影响后续检索，清空或重新开启后只从新发言开始自动提取。
+用户通过普通对话查看、添加、纠正和删除记忆。客户端按[会话输入规则](#2-开始追加停止与继续)发送用户原话。`memoryEnabled` 关闭时，助手保留已有记忆，暂停自动提取、召回和记忆工具读写。清空后，后续检索只能读取新积累的记忆。关闭或清空均保留原会话的消息和当时读入的资料。自动提取从清空或重新开启后的新发言开始。
 
 ## 7. 请求异常
 

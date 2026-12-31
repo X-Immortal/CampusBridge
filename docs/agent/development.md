@@ -10,7 +10,7 @@
 docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 ```
 
-配置通过环境变量或本地 `agent-service/.env` 提供。凭据仅存于本机或部署平台的密钥配置中。
+配置通过环境变量或本地 `agent-service/.env` 提供。凭据仅存于本机或部署平台的密钥配置中。配置模型用 `SecretStr` 等保密类型承载密钥和密码，含密码的数据库连接串在对象展示、日志和配置序列化时隐藏凭据。
 
 | 变量 | 用途 |
 | --- | --- |
@@ -90,4 +90,21 @@ git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/c
 
 推送到 `main` 时，[统一 CI](../../.github/workflows/ci.yml) 按[变更路径](../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
 
-流水线核对生成文件，执行完整离线验收，并从空库启动助手镜像检查健康接口。运行摘要列出测试数量和行、分支覆盖率，`agent-service-reports` 提供 JUnit 和覆盖率报告。
+流水线核对生成文件，执行完整离线验收，并从空库启动助手镜像检查健康接口。类型检查范围见[类型与契约检查](#33-类型与契约检查)。运行摘要列出测试数量和行、分支覆盖率，`agent-service-reports` 提供 JUnit 和覆盖率报告。
+
+### 3.3 类型与契约检查
+
+本地完整验收与 `main` 分支 CI 应共用以下检查要求。Pyright 以 `typeCheckingMode = "strict"` 为基准，测试按下表划分检查范围。Ruff 在 `extend-select` 中启用 `ANN401`，设置 `allow-star-arg-any = true`，允许框架回调的可变参数接收动态值。
+
+| 范围 | 检查要求 |
+| --- | --- |
+| 应用手写源码 | Pyright `strict` |
+| 手写生成脚本、Alembic 环境和初始化脚本 | Pyright `strict` |
+| 测试夹具、模拟模型、请求和断言等公共设施 | 至少 `standard`，按模块逐步纳入 `strict` |
+| 测试用例 | 至少 `standard` |
+| OpenAPI 自动生成的客户端和工具绑定 | 通过[重新生成](#31-生成文件)、差异检查与契约测试验证 |
+
+- **固定结构。** 模块间传递固定结构时使用 Pydantic 模型、`TypedDict` 或 `dataclass`。例如提问卡在运行时沿用 `QuestionCard`，记忆检索条目保留编号、正文和时间的明确类型。到序列化边界再转换为 JSON。
+- **有限取值。** 业务状态、角色、操作和执行结果使用 `StrEnum`，优先复用 OpenAPI 生成的枚举与响应模型。可辨识联合的标签沿用 `Literal`。工具回执与历史展示共用同一套结果类型。
+- **动态数据。** A2UI 绑定值和开放的 JSON 载荷使用 `JsonValue` 等明确类型。动态工具注册、框架回调或第三方 SDK 声明不足时，将 `Any`、`cast()` 和检查豁免限定在相应适配处，注明具体依据。
+- **接口边界。** 应用自有输入采用统一的 Pydantic 基类，使用 `camelCase` 字段名和 `extra="forbid"`。AG-UI 与 A2UI 的协议字段沿用 SDK 定义。契约测试覆盖非法字段、消息数量和触发条件互斥，核对流式回执与历史展示的一致性。
