@@ -95,7 +95,8 @@ export class Editor {
   error = ''
 
   constructor(snapshot: Canvas, private api: Pick<AssistantApi, 'canvas' | 'saveCanvas'>,
-    private thread: string, private drafts: CanvasDrafts, private changed: () => void) {
+    private thread: string, private drafts: CanvasDrafts, private changed: () => void,
+    private refreshThread?: () => void) {
     this.state = apply(snapshot)
     try {
       const local = drafts.read(this.id)
@@ -112,6 +113,7 @@ export class Editor {
   get dirty() { return !!this.local }
   get conflict() { return !!this.local && this.local.revision !== this.revision }
   get saving() { return !!this.flight }
+  get savedData(): Data { return this.state.data }
   get data(): Data {
     let result = this.state.data
     for (const [path, value] of Object.entries(this.local?.edits ?? {})) result = patch(result, path, value)
@@ -214,9 +216,12 @@ export class Editor {
       this.remember(this.local === sent || !this.local ? undefined : { ...this.local, revision: next.revision })
     } catch (error) {
       this.error = '保存失败，请重试'
-      if (object(error) && error.status === 409) {
+      if (!this.disposed && object(error) && error.status === 409) {
         if (error.code === 'BUSINESS_CONFLICT') this.restore(await this.api.canvas(this.thread, this.id))
-        else this.error = '会话状态已变化，请刷新'
+        else {
+          this.error = '助手处理结束后可重新保存'
+          this.refreshThread?.()
+        }
       }
       throw error
     }
@@ -232,7 +237,7 @@ export function canvasContext(editors: Editor[]): CanvasContext {
   const open = editors.filter(item => item.open)
   if (!open.length) return {}
   return {
-    a2uiClientDataModel: { version: 'v0.9.1', surfaces: Object.fromEntries(open.map(item => [item.id, item.data])) },
+    a2uiClientDataModel: { version: 'v0.9.1', surfaces: Object.fromEntries(open.map(item => [item.id, item.savedData])) },
     canvasRevisions: Object.fromEntries(open.map(item => [item.id, item.revision]))
   }
 }

@@ -168,6 +168,10 @@ export struct CanvasPanel {
         Text('助手处理期间仅可查看').fontSize(14).fontColor(Ink.muted)
       }
       CanvasSurface({ editor, status: this.model.status.get(editor.id)!, chat: this.chat, editable: this.editable && !this.model.status.get(editor.id)?.conflict && !!this.model.status.get(editor.id)?.open })
+      if (this.model.draftReceipt) {
+        Text('本会话最近一次保存草稿 · ' + this.model.draftReceipt.text)
+          .fontColor(this.model.draftReceipt.failed ? Ink.gold : Ink.secondary).fontSize(14).lineHeight(21)
+      }
       Text('自动保存仅更新此对话的编辑内容。需要存入个人草稿箱时，请告诉助手。')
         .fontColor(Ink.muted).fontSize(13).lineHeight(20)
     }.width('100%').alignItems(HorizontalAlign.Start)

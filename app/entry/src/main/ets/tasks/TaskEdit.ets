@@ -51,7 +51,7 @@ export struct TaskEdit {
     if (this.busy || this.original || this.conflict) return
     if (!this.saved || this.baseline !== JSON.stringify(draft(this.form))) {
       if (!await confirmAction(this.getUIContext(), '保存草稿后让助手完善？',
-        '助手将根据这份草稿整理需求，正式发布前还需要你确认。', '保存并继续', '继续编辑')) return
+        '保存后，这份草稿会显示在助手输入框上方。点“发送”时一并引用。', '保存并继续', '继续编辑')) return
       await this.save()
       if (this.conflict || this.error) return
     }

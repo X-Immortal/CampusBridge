@@ -22,6 +22,7 @@ function fixture(save?: (change: CanvasChange) => Promise<Canvas>) {
   const changes: CanvasChange[] = []
   let persisted: LocalEdit | undefined
   let fetched = 0
+  let refreshed = 0
   const create = () => new Editor(snapshot(1), {
     async saveCanvas(thread, id, change) {
       assert.equal(thread, 't')
@@ -33,8 +34,8 @@ function fixture(save?: (change: CanvasChange) => Promise<Canvas>) {
   }, 't', {
     read: () => persisted,
     write: (_, value) => { persisted = value }
-  }, () => {})
-  return { create, changes, fetched: () => fetched }
+  }, () => {}, () => { refreshed++ })
+  return { create, changes, fetched: () => fetched, refreshed: () => refreshed }
 }
 
 test('编辑后重开恢复本机输入，发送前提交完整绑定，收起不关闭，关闭后不附带上下文', async () => {
@@ -88,6 +89,20 @@ test('修订冲突保留本机更改，用户决定保留时只覆盖自己改�
   await editor.flush()
   assert.equal(editor.dirty, false)
   assert.equal(editor.revision, 5)
+})
+
+test('其他窗口开始执行或等待答复时重新读取会话，追加上下文与修订号一致，本机修改独立保留', async () => {
+  for (const code of ['RUN_ALREADY_ACTIVE', 'INTERRUPT_PENDING']) {
+    const { create, refreshed } = fixture(async () => { throw { status: 409, code } })
+    const editor = create()
+    editor.edit('/fields/location', '北门')
+    await assert.rejects(editor.flush())
+    assert.equal(refreshed(), 1)
+    assert.deepEqual(canvasContext([editor]).a2uiClientDataModel?.surfaces.draft, initial)
+    assert.equal(editor.dirty, true)
+    editor.dispose()
+    assert.deepEqual(create().data, { fields: { location: '北门', rewardAmount: 10 } })
+  }
 })
 
 test('只应用基准修订匹配的更新，断档查询最新快照，旧事件不回退', async () => {

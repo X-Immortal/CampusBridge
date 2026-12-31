@@ -3,6 +3,7 @@ import { Editor, canvasContext } from './canvas'
 import { LocalCanvases } from './CanvasDrafts'
 import { CanvasContext } from './messages'
 import { CanvasEvent } from './projection'
+import { ResultView } from './results'
 
 export class EditorStatus {
   open: boolean
@@ -29,15 +30,18 @@ export class CanvasModel {
   @Trace selected?: Editor
   @Trace status: Map<string, EditorStatus> = new Map()
   @Trace expanded: boolean = false
+  @Trace draftReceipt?: ResultView
   private api: AssistantApi
   private thread: string
+  private refreshThread: () => void
   private drafts: LocalCanvases
   private incoming: Promise<void> = Promise.resolve()
   private disposed: boolean = false
 
-  constructor(api: AssistantApi, directory: string, user: number, thread: string) {
+  constructor(api: AssistantApi, directory: string, user: number, thread: string, refreshThread: () => void) {
     this.api = api
     this.thread = thread
+    this.refreshThread = refreshThread
     this.drafts = new LocalCanvases(directory, user, thread)
   }
 
@@ -47,7 +51,7 @@ export class CanvasModel {
     else {
       const created: Editor = new Editor(value, this.api, this.thread, this.drafts, () => {
         this.status.set(created.id, new EditorStatus(created))
-      })
+      }, this.refreshThread)
       this.status.set(created.id, new EditorStatus(created))
       this.editors.push(created)
       editor = created

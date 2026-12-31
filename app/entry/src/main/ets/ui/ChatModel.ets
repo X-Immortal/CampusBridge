@@ -173,7 +173,7 @@ export class ChatModel implements Projection {
 
   private connect(app: Campus): void {
     this.conversation = new Conversation(this.threadId, this.network, app.api, this)
-    this.canvasModel = new CanvasModel(app.api.assistant, this.directory, this.user, this.threadId)
+    this.canvasModel = new CanvasModel(app.api.assistant, this.directory, this.user, this.threadId, () => this.refresh())
   }
 
   canvas(event: CanvasEvent): void {
@@ -292,6 +292,9 @@ export class ChatModel implements Projection {
     const line = this.line('result:' + callId, 'record')
     line.result = toolResult(this.app.api, name, content, failed, args)
     line.content = line.result.text
+    if (this.canvasModel && (name === 'create_task_draft' || name === 'update_task_draft')) {
+      this.canvasModel.draftReceipt = line.result
+    }
     if (this.restoring || line.result.failed) return
     if (name === 'reply_to_post' || name === 'publish_community_post') this.app.feedVersion++
     else if (changesBusiness(name)) {
