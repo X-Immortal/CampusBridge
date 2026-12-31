@@ -228,6 +228,7 @@ export class ChatModel implements Projection {
   }
 
   decision(id: string, approval: Approval, approved: boolean): void {
+    if (!this.valid()) return
     this.line(id, 'record').content = approval.actionTitle + (approved ? ' · 已同意' : ' · 已拒绝')
   }
 

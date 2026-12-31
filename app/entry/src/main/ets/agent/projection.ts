@@ -75,6 +75,7 @@ export class Timeline {
   private surfaces = new Map<string, unknown[]>()
   private canvases = new Map<string, unknown[]>()
   private calls = new Map<string, { name: string, args: object }>()
+  private pending: Pending[] = []
 
   constructor(private view: Projection) {}
 
@@ -84,7 +85,8 @@ export class Timeline {
 
   restore(thread: Thread, agent: HarmonyAgent) {
     this.canvases = new Map(thread.canvases?.map(item => [item.surfaceId, item.operations]))
-    agent.pendingInterrupts = thread.pendingInterrupts.map(item => ({
+    this.pending = thread.pendingInterrupts
+    agent.pendingInterrupts = this.pending.map(item => ({
       id: item.interruptId, reason: item.reason, message: item.message,
       metadata: { ...(item.reason === 'ask_user' ? item.question : item.approval) }
     }))
@@ -158,7 +160,20 @@ export class Timeline {
     const observer: AgentSubscriber = {
       onRunStartedEvent: ({ input }) => {
         this.view.started?.()
-        this.accepted(input.messages[0]?.id ?? 'reply:' + input.runId, input as SteerInput)
+        const id = input.messages[0]?.id ?? 'reply:' + input.runId
+        const resume = input.resume?.[0]
+        if (!resume) return this.accepted(id, input as SteerInput)
+        const pending = this.pending.find(item => item.interruptId === resume.interruptId)
+        if (pending?.question) {
+          const reply = formAnswer(resume.payload)
+          this.view.question?.(pending.question, 'answered', reply)
+          this.view.message?.(id, reply, [], pending.question.questionId)
+        } else if (pending?.approval) {
+          const decision = fields(resume.payload).type
+          if (decision === 'approve' || decision === 'reject') {
+            this.view.decision?.(id, pending.approval, decision === 'approve')
+          }
+        }
       },
       onToolCallStartEvent: ({ event }) => {
         this.calls.set(event.toolCallId, { name: event.toolCallName, args: {} })

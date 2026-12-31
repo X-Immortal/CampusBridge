@@ -184,7 +184,7 @@ test('AGenUI 将完整快照的根数据转换为可绑定路径并保留原始�
   assert.equal(update.updateComponents.components[0].id, 'root')
 })
 
-test('恢复审批后直接收到工具回执时沿用调用名称与业务对象，历史决定与结果分别显示', async () => {
+test('服务端接受审批后先显示用户决定，再按原调用展示业务回执', async () => {
   const wire = new Wire(({ runId }, sink) => send(sink, [
     started(runId), { type: 'TOOL_CALL_RESULT', messageId: 'm', toolCallId: 'c', role: 'tool',
       content: '{"code":"SUCCESS"}' }, finished(runId)
@@ -202,13 +202,45 @@ test('恢复审批后直接收到工具回执时沿用调用名称与业务对�
   timeline.restore({ pendingInterrupts: [{ ...interrupt, interruptId: 'i', reason: 'tool_approval', approval }],
     timeline: [] }, agent)
   await agent.submit({ resume: { ...reply, payload: { type: 'approve' } } })
-  assert.deepEqual(seen, [['c', 'confirm_completion', false, approval.summary]])
+  assert.deepEqual(seen, [['reply:' + wire.inputs[0].runId, 'c', true], ['c', 'confirm_completion', false, approval.summary]])
   seen.length = 0
   timeline.restore({ pendingInterrupts: [], timeline: [
     { kind: 'decision', itemId: 'd', decision: 'approve', toolCallId: 'c', approval },
     { kind: 'tool_result', itemId: 'r', toolCallId: 'c', content: '{"outcome":"unknown"}', status: 'error' }
   ] }, agent)
   assert.deepEqual(seen, [['d', 'c', true], ['c', 'confirm_completion', true, approval.summary]])
+})
+
+test('服务端开始恢复执行后只回显所答的问题或所拒绝的调用，请求被拒时保留待答状态', async () => {
+  let stale = true
+  const wire = new Wire(({ runId }, sink) => {
+    if (stale) return sink.end(409)
+    send(sink, [started(runId), finished(runId)])
+  })
+  const agent = new HarmonyAgent('t', wire, { tokens })
+  const seen: unknown[] = []
+  const timeline = new Timeline({
+    text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) },
+    decision(_id, approval, ok) { seen.push([approval.toolCallId, ok]) },
+    question(card, status, answer) { seen.push([card.questionId, status, answer]) },
+    message(_id, content, refs, questionId) { seen.push([questionId, content, refs]) }
+  })
+  timeline.subscribe(agent)
+  const approval = { toolCallId: 'c', actionName: 'publish_task', actionTitle: '发布任务', summary: {}, riskSummary: '冻结积分' }
+  const question = { questionId: 'where', mode: 'sync' as const, questions: [{ id: 'site', prompt: '地点' }], createdAt: '' }
+  const decision = { interruptId: 'i', reason: 'tool_approval' as const, message: '发布任务', approval }
+  timeline.restore({ timeline: [], pendingInterrupts: [
+    decision, { interruptId: 'q', reason: 'ask_user', message: '地点', question }
+  ] }, agent)
+  const answer = { interruptId: 'q', status: 'resolved' as const, payload: { site: '北门' } }
+  await assert.rejects(agent.submit({ resume: answer }), { status: 409 })
+  assert.deepEqual(seen, [['where', 'pending', undefined]])
+  stale = false
+  await agent.submit({ resume: answer })
+  assert.deepEqual(seen.slice(1), [['where', 'answered', '北门'], ['where', '北门', []]])
+  timeline.restore({ timeline: [], pendingInterrupts: [decision] }, agent)
+  await agent.submit({ resume: reply })
+  assert.deepEqual(seen.slice(3), [['c', false]])
 })
 
 test('异步问题跨页乱序答复后，原卡片与用户消息通过问题编号相互关联', () => {
