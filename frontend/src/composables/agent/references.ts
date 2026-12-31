@@ -15,7 +15,7 @@ export function referenceLabel(item: Reference) {
   }
 }
 
-export function referenceRoute(item: Reference): RouteLocationRaw {
+export function referenceRoute(item: Exclude<Reference, { type: 'notification' }>): RouteLocationRaw {
   switch (item.type) {
     case 'task': return { name: 'task-detail', params: { taskId: item.taskId } }
     case 'draft': return { name: 'task-draft-edit', params: { draftId: item.draftId } }
@@ -25,6 +25,5 @@ export function referenceRoute(item: Reference): RouteLocationRaw {
     case 'post': return { name: 'post-detail', params: { postId: item.postId } }
     case 'reply': return { name: 'post-detail', params: { postId: item.postId }, query: { reply: item.replyId } }
     case 'user': return { name: 'user-profile', params: { userId: item.userId } }
-    case 'notification': return { name: 'message-notifications', query: { notification: item.notificationId } }
   }
 }

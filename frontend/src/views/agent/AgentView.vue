@@ -73,6 +73,12 @@ const poll = window.setInterval(() => {
   if (thread.value?.log.state !== 'idle') refreshVisible()
 }, 2500)
 onMounted(() => {
+  const draftId = Number(route.query.draft)
+  const draftVersion = Number(route.query.version)
+  if (Number.isSafeInteger(draftId) && draftId > 0 && Number.isSafeInteger(draftVersion) && draftVersion > 0) {
+    drafts.attach({ type: 'draft', draftId, draftVersion })
+    void router.replace(drafts.target)
+  }
   void store.directory()
   document.addEventListener('visibilitychange', refreshVisible)
   window.addEventListener('focus', refreshVisible)

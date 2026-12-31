@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import TaskExcerpt from './TaskExcerpt.vue'
@@ -178,6 +179,7 @@ watch(() => props.task, (current, previous) => {
     <div v-if="session.identity && ownApplication && (!applying || !mayApply)" class="application-card">
       <div class="application-state">
         <span class="application-state__label">{{ route.name === 'my-tasks' ? '最近一次申请' : '我的申请' }}</span>
+        <AskAgent :reference="{ type: 'application', taskId: task.id, applicationId: ownApplication.id }" />
         <DisplayLabel :value="ownApplication.status" :labels="applicationStatuses" />
       </div>
       <TaskExcerpt v-if="ownApplication.message" :text="ownApplication.message" label="申请留言" :lines="3" />

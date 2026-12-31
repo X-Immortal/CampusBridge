@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import { setUserFollowing, useUserBlock } from '@/composables/userRelations'
 import { onMounted, ref } from 'vue'
 import { useBrowsing } from '@/stores/browsing'
@@ -74,6 +75,7 @@ onMounted(refreshBlock)
     </div>
 
     <div class="profile-actions">
+      <AskAgent :reference="{ type: 'user', userId }" />
       <router-link v-if="isSelf" class="quiet-control" :to="{ name: 'account' }">
         <Pencil :size="14" aria-hidden="true" /> 编辑资料
       </router-link>

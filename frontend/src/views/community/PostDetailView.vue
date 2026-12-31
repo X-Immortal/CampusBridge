@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
@@ -247,6 +248,7 @@ async function remove() {
                     <router-link v-if="marked" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
                   </template>
 
+                  <AskAgent :reference="{ type: 'post', postId: post.id }" />
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />
 
                   <el-dropdown v-if="owner" trigger="click" placement="bottom-end" @command="handlePostCommand">

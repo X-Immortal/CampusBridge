@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
@@ -145,6 +146,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             </BrowseLink>
             <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
           </template>
+          <AskAgent :reference="{ type: 'task', taskId: task.id, termsVersion: task.termsVersion }" />
           <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
         </div>
       </div>
@@ -161,7 +163,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </div>
     </header>
     <div class="content">
-      <NegotiationSummary v-if="previous" data-notice-target :item="previous" :initiator="author(previous.initiatorId)" class="inset" />
+      <NegotiationSummary :task-id="task.id" v-if="previous" data-notice-target :item="previous" :initiator="author(previous.initiatorId)" class="inset" />
       <section v-if="elapsed" class="decision">
         <p>{{ working ? '交付逾期已满 24 小时，等待系统取消。' : '已到自动验收时间，等待系统处理。' }}</p>
         <el-button v-if="!composing" @click="afterUpdate">刷新进度</el-button>
@@ -172,7 +174,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </ActionWarning>
       <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
         <template v-if="pending">
-          <NegotiationSummary :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
+          <NegotiationSummary :task-id="task.id" :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
           <p v-if="!overdue">交付截止 {{ formatDeadlineMoment(task.deliveryDeadline) }}</p>
           <ActionWarning v-if="!composing">同意后，{{ releaseEffect(task) }}</ActionWarning>
         </template>
@@ -264,7 +266,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <CompletionSubmissions :submissions="task.submissions" />
       </section>
       <section v-else-if="expanded === 'history' && task.history?.length" class="inset">
-        <FulfillmentHistory :negotiations="task.negotiations" :history="task.history" show-authors :user-names="userNames" />
+        <FulfillmentHistory :task-id="task.id" :negotiations="task.negotiations" :history="task.history" show-authors :user-names="userNames" />
       </section>
     </div>
   </div>

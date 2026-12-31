@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import { computed } from 'vue'
 import {
   ArrowRightLeft, ArrowUpRight, Bell, CircleCheckBig, ClipboardList, FileText,
@@ -113,6 +114,7 @@ const linkLabel = computed(() => {
           <template v-if="reply?.canReply"><Reply :size="14" />回复</template>
           <template v-else><ArrowUpRight :size="14" />{{ linkLabel }}</template>
         </button>
+        <AskAgent :reference="{ type: 'notification', notificationId: notice.id }" />
         <el-dropdown v-if="notice.id" :persistent="false" trigger="click" placement="bottom-start">
           <button type="button" aria-label="更多操作" @click.stop><MoreHorizontal :size="17" /></button>
           <template #dropdown>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
@@ -50,6 +51,7 @@ function authorLabel(userId?: number) {
             </BrowseLink>
             <span class="muted">·</span>
           </template>
+          <AskAgent v-if="proof && !route.meta.admin" :reference="{ type: 'proof', taskId: proof.taskId, proofId: proof.id }" />
           <span v-if="proof?.deliveryDeadline" class="muted">本轮截止 {{ formatDateTime(proof.deliveryDeadline) }}</span>
           <span class="muted">提交于 {{ formatDateTime(proof?.submittedAt) }}</span>
           <span v-if="proof?.deliveryDeadline && campusTimestamp(proof.submittedAt) > campusTimestamp(proof.deliveryDeadline)">逾期提交</span>

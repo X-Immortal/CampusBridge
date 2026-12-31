@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
@@ -173,6 +174,7 @@ watch(candidates, () => emit('loaded'))
               >
                 {{ formatRelativeTime(task.createdAt) }}发布
               </time>
+              <AskAgent :reference="{ type: 'task', taskId: id, termsVersion: task.termsVersion }" />
             </div>
           </div>
           <div class="reward">

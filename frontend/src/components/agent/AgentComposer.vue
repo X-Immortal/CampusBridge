@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { ArrowUp, ImagePlus, Square, X, Play } from '@lucide/vue'
+import { ArrowUp, ImagePlus, Link2, Square, X, Play } from '@lucide/vue'
 import type { Conversation, Picture } from '@/composables/agent/thread'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
+import ReferencePicker from './ReferencePicker.vue'
 import AgentReferences from './AgentReferences.vue'
 
 const props = defineProps<{ thread?: Conversation; creating: boolean }>()
@@ -12,6 +13,7 @@ const drafts = useAgentDrafts()
 const draft = computed(() => drafts.draft(props.thread?.view.id ?? ''))
 const emit = defineEmits<{ send: [] }>()
 const fileInput = ref<HTMLInputElement>()
+const picking = ref(false)
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
@@ -96,12 +98,14 @@ function enter(event: Event | KeyboardEvent) {
       <div class="tools">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
         <button type="button" aria-label="添加图片" title="添加图片" :disabled="disabled" @click="fileInput?.click()"><ImagePlus :size="20" /></button>
+        <button type="button" aria-label="添加引用" title="添加引用" :disabled="disabled" @click="picking = true"><Link2 :size="20" /></button>
         <small v-if="draft.text.length > 7500">{{ draft.text.length }} / 8000</small>
         <button class="send" type="submit" :disabled="!ready" :aria-label="running ? '追加' : '发送'" :title="running ? '追加' : '发送'">
           <template v-if="running && !viewer">追加</template><ArrowUp :size="19" />
         </button>
       </div>
     </form>
+    <ReferencePicker v-if="picking" v-model="picking" :references="draft.references" :disabled="disabled" @select="drafts.attach" />
   </div>
 </template>
 

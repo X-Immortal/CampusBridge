@@ -1,6 +1,10 @@
 import { request } from './http'
 import type { Query, Result } from './types'
 
+export function getNotification(id: number) {
+  return request<Result<'getNotification'>>({ method: 'GET', url: '/notifications/' + id })
+}
+
 export function listNotifications(params?: Query<'list_1'>) {
   return request<Result<'list_1'>>({ method: 'GET', url: '/notifications', params })
 }

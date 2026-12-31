@@ -10,6 +10,7 @@ import NegotiationSummary from './NegotiationSummary.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
+  taskId?: number
   history?: Schema<'TaskHistoryView'>[]
   negotiations?: Schema<'NegotiationView'>[]
   showAuthors?: boolean
@@ -85,7 +86,7 @@ function operatorLabel(userId?: number) {
               <time :datetime="event.createdAt" :data-tip="formatDateTime(event.createdAt)">{{ noticeTime(event.createdAt) }}</time>
             </div>
             <NegotiationSummary v-if="event.negotiationId && requests.has(event.negotiationId) && event.eventType !== 'NEGOTIATION_REQUESTED'"
-              history :item="requests.get(event.negotiationId)!" />
+              history :task-id="taskId" :item="requests.get(event.negotiationId)!" />
             <p v-if="event.originalDeadline && event.newDeadline" class="history-note">
               交付截止由 {{ formatDateTime(event.originalDeadline) }} 改为 {{ formatDateTime(event.newDeadline) }}
             </p>

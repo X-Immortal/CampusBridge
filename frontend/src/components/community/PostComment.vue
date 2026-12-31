@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, ref } from 'vue'
 import { MoreHorizontal, Pin, ThumbsUp } from '@lucide/vue'
@@ -67,6 +68,7 @@ const name = computed(() => props.row.authorName || '同学')
           type="button" class="action" :aria-expanded="replying" :disabled="busy"
           @click="activeId = replying ? undefined : row.id"
         >回复</button>
+        <AskAgent :reference="{ type: 'reply', postId: post.id, replyId: row.id }" />
         <el-dropdown trigger="click" placement="bottom-end">
           <button type="button" class="action" :disabled="busy" :aria-label="row.rootReplyId ? '回复操作' : '评论操作'">
             <MoreHorizontal :size="16" aria-hidden="true" />

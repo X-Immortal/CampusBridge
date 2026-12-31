@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { taskDetail } from '../fixtures'
 import type { Page, Route } from 'playwright'
 import { browserTest, button, image, result, token } from './fixture'
 import type { AgentSchema, Canvas, TimelineItem } from '@/api/agent'
@@ -190,4 +191,51 @@ browserTest('流建立前共用登录续期，断流只核对历史，图文及�
   await button(page, '继续').waitFor()
   assert.equal(await page.locator('article').count(), 2)
   assert.equal(runs, 2)
+})
+
+browserTest('从任务详情引用所见版本，追加帖子并移除多余引用，窄屏返回保留输入和顺序', async page => {
+  const state = detail()
+  await setup(page, state)
+  await page.route('**/api/v1/tasks/1', route => result(route, taskDetail({ termsVersion: 3 })))
+  await page.route('**/api/v1/content?*', route => result(route, { items: [
+    { itemType: 'TASK', sourceId: 2, title: '另一份任务' }, { itemType: 'POST', sourceId: 8, title: '求助帖' }
+  ], total: 2, size: 8, page: 1 }))
+  await page.route(api + '/threads', route => result(route, state))
+  let sent: AgentSchema<'StreamInput'> | undefined
+  await page.route(stream, route => {
+    sent = route.request().postDataJSON()
+    return respond(route)
+  })
+  await page.goto('/tasks/1')
+  await button(page, '问助手').click()
+  await message(page).fill('这两条有关联吗？')
+  await button(page, '添加引用').click()
+  await page.getByText('另一份任务').click()
+  await page.getByText('求助帖').click()
+  await button(page, '完成').click()
+  await button(page, '移除任务 #2').click()
+  const link = page.getByRole('link', { name: /任务 #1/ })
+  assert.equal(await link.getAttribute('target'), '_blank')
+  await page.setViewportSize({ width: 375, height: 812 })
+  await link.click()
+  await button(page, '问助手').waitFor()
+  await page.goBack()
+  await message(page).waitFor()
+  assert.equal(await message(page).inputValue(), '这两条有关联吗？')
+  await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
+  assert.deepEqual(sent?.forwardedProps?.references, [{ type: 'task', taskId: 1, termsVersion: 3 }, { type: 'post', postId: 8 }])
+  assert.equal(sent?.messages.length, 1)
+})
+
+browserTest('编辑草稿时问助手只引用已保存版本，原标签页保留未提交内容', async page => {
+  await setup(page, detail())
+  await page.route('**/api/v1/task-drafts/5', route => result(route, { ...taskDetail(), id: 5, draftVersion: 6 }))
+  await page.goto('/workspace/drafts/5')
+  const title = page.getByLabel('任务标题')
+  await title.fill('刚改过的标题')
+  const [assistant] = await Promise.all([page.context().waitForEvent('page'), button(page, '问助手').click()])
+  await assistant.getByRole('link', { name: /草稿 #5 第 6 版/ }).waitFor()
+  assert.equal(await message(assistant).inputValue(), '')
+  assert.ok(!assistant.url().includes('刚改过的标题'))
+  assert.equal(await title.inputValue(), '刚改过的标题')
 })
