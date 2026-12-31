@@ -7,11 +7,9 @@ type ContractOperation = keyof operations
 type SuccessfulResponse<Operation extends ContractOperation> = operations[Operation]['responses'][
   Extract<keyof operations[Operation]['responses'], 200 | 201 | 202 | 204>
 ]
-type ResponseData<Response> = Response extends { content: infer Content }
-  ? Content[keyof Content] extends { data?: infer Data }
-    ? unknown extends Data ? void : NonNullable<Data>
-    : never
-  : void
+type ResponseData<Response> = Response extends { content: { 'application/json': { data: infer Data } } }
+  ? Data
+  : Response extends { content?: never } ? undefined : never
 
 export type Result<Operation extends ContractOperation> = ResponseData<SuccessfulResponse<Operation>>
 export type JsonBody<Operation extends ContractOperation> = NonNullable<operations[Operation]['requestBody']> extends {

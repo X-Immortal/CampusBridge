@@ -9,9 +9,9 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 const props = defineProps<{
   role: 'REQUESTER' | 'PROVIDER' | 'APPLICANT'
   userId?: number
-  name?: string
+  name?: string | null
   avatarUrl?: string | null
-  reputation?: Schema<'TaskReputation'>
+  reputation?: Omit<Schema<'TaskReputation'>, 'userId'>
   publicTask?: boolean
   note?: string
 }>()
@@ -31,9 +31,9 @@ const requester = computed(() => props.role === 'REQUESTER')
           <span v-if="note">{{ note }}</span>
         </div>
         <div v-if="reputation" class="stats tabular">
-          <span v-if="requester">发布的任务中有 {{ reputation.completedCount ?? 0 }} 项已完成</span>
-          <span v-else>已完成 {{ reputation.completedCount ?? 0 }} 项任务</span>
-          <span v-if="reputation.reviewCount">{{ Math.round((reputation.positiveRate ?? 0) * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
+          <span v-if="requester">发布的任务中有 {{ reputation.completedCount }} 项已完成</span>
+          <span v-else>已完成 {{ reputation.completedCount }} 项任务</span>
+          <span v-if="reputation.reviewCount">{{ Math.round(reputation.positiveRate * 100) }}% 好评（{{ reputation.reviewCount }} 条评价）</span>
           <span v-else>暂无评价</span>
         </div>
       </div>

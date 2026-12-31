@@ -10,8 +10,8 @@ const props = defineProps<{
   message: Schema<'MessageView'>
   own: boolean
   read: boolean
-  name?: string
-  avatar?: string
+  name?: string | null
+  avatar?: string | null
   contextTitle?: string | null
 }>()
 defineEmits<{ report: [id: number] }>()
@@ -27,7 +27,7 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
 </script>
 
 <template>
-  <article class="msg-row" :class="{ 'msg-row--own': own }" :aria-label="own ? '我' : name">
+  <article class="msg-row" :class="{ 'msg-row--own': own }" :aria-label="own ? '我' : name || '同学'">
     <BrowseLink v-if="message.senderId" class="msg-avatar" :to="{ name: 'user-profile', params: { userId: message.senderId } }"
       :aria-label="own ? '我的主页' : (name || '同学') + '的主页'">
       <ChatAvatar :src="avatar" :name="name" :user-id="message.senderId" :own="own" />

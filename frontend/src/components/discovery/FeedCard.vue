@@ -29,7 +29,9 @@ const session = useSessionStore()
 const follows = inject(discoveryFollowsKey, null)
 const browsing = useBrowsing()
 
-const isTask = computed(() => props.item.itemType === 'TASK')
+const task = computed(() => props.item.itemType === 'TASK' ? props.item : undefined)
+const author = computed(() => 'authorId' in props.item ? props.item : undefined)
+const isTask = computed(() => !!task.value)
 const showHeader = computed(() => !props.hideAuthor || isTask.value)
 const taskStatus = computed(() => {
   const { itemType, status } = props.item
@@ -50,49 +52,49 @@ const intro = computed(() => {
   const length = body.value.length - excerpt.value.length
   return length < 54 ? body.value.slice(0, length) : ''
 })
-const images = computed(() => (props.item.images ?? []).slice(0, 9))
+const images = computed(() => ('images' in props.item ? props.item.images : []).slice(0, 9))
 const share = computed(() => images.value.length === 1 ? 'single' : images.value.length === 2 ? 'pair' : 'grid')
 const categoryLabel = computed(() => {
-  const value = props.item.category
+  const value = task.value?.category
   return value ? taskCategories[value] : '互助任务'
 })
-const deadline = computed(() => formatDeadlineStatus(props.item.deadline, Date.now(), !taskStatus.value ? '招募' : ''))
-const place = computed(() => [props.item.campus, props.item.location].filter(Boolean).join(' · '))
+const deadline = computed(() => formatDeadlineStatus(task.value?.deadline, Date.now(), !taskStatus.value ? '招募' : ''))
+const place = computed(() => [task.value?.campus, task.value?.location].filter(Boolean).join(' · '))
 </script>
 
 <template>
   <article class="feed-card">
     <header v-if="showHeader" class="feed-card__head">
       <BrowseLink
-        v-if="!hideAuthor && item.authorId"
+        v-if="!hideAuthor && author?.authorId"
         class="feed-card__avatar"
-        :to="{ name: 'user-profile', params: { userId: item.authorId } }"
-        :aria-label="`查看 ${item.authorName || '同学'} 的个人主页`"
+        :to="{ name: 'user-profile', params: { userId: author?.authorId } }"
+        :aria-label="`查看 ${author?.authorName || '同学'} 的个人主页`"
       >
-        <UserAvatar :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
+        <UserAvatar :src="author?.authorAvatarUrl" :name="author?.authorName" size="md" />
       </BrowseLink>
-      <UserAvatar v-else-if="!hideAuthor" :src="item.authorAvatarUrl" :name="item.authorName" size="md" />
+      <UserAvatar v-else-if="!hideAuthor" :src="author?.authorAvatarUrl" :name="author?.authorName" size="md" />
 
       <div class="feed-card__byline" :class="{ 'feed-card__byline--inline': hideAuthor }">
         <div class="feed-card__name-row">
           <BrowseLink
-            v-if="!hideAuthor && item.authorId"
+            v-if="!hideAuthor && author?.authorId"
             class="feed-card__name"
-            :data-tip="item.authorName"
-            :to="{ name: 'user-profile', params: { userId: item.authorId } }"
+            :data-tip="author?.authorName"
+            :to="{ name: 'user-profile', params: { userId: author?.authorId } }"
           >
-            {{ item.authorName || '同学' }}
+            {{ author?.authorName || '同学' }}
           </BrowseLink>
-          <strong v-else-if="!hideAuthor" class="feed-card__name">{{ item.authorName || '同学' }}</strong>
+          <strong v-else-if="!hideAuthor" class="feed-card__name">{{ author?.authorName || '同学' }}</strong>
           <span v-if="isTask" class="feed-card__kind">{{ categoryLabel }}</span>
           <button
-            v-if="follows && item.authorId && item.authorId !== session.identity?.id &&
-              follows.following(item.authorId, item.viewerFollowsAuthor) === false"
+            v-if="follows && 'viewerFollowsAuthor' in item && author?.authorId && author?.authorId !== session.identity?.id &&
+              follows.following(author?.authorId, item.viewerFollowsAuthor) === false"
             type="button"
             class="feed-card__follow"
-            :aria-label="`关注${item.authorName || '这位同学'}`"
-            :disabled="follows.pending.has(item.authorId)"
-            @click="browsing.requireLogin() && follows.setFollowing(item.authorId, true)"
+            :aria-label="`关注${author?.authorName || '这位同学'}`"
+            :disabled="follows.pending.has(author?.authorId)"
+            @click="browsing.requireLogin() && follows.setFollowing(author?.authorId, true)"
           >
             <Plus :size="14" aria-hidden="true" />关注
           </button>
@@ -105,8 +107,8 @@ const place = computed(() => [props.item.campus, props.item.location].filter(Boo
         </time>
       </div>
 
-      <div v-if="isTask" class="feed-card__reward">
-        <TaskReward :type="item.rewardType" :amount="item.rewardAmount" :description="item.rewardDescription" />
+      <div v-if="task" class="feed-card__reward">
+        <TaskReward :type="task.rewardType" :amount="task.rewardAmount" :description="task.rewardDescription" />
       </div>
     </header>
 
@@ -127,20 +129,20 @@ const place = computed(() => [props.item.campus, props.item.location].filter(Boo
       <PostGallery :images="images" :title="title" />
     </div>
 
-    <p v-if="isTask" class="feed-card__task-meta">
-      <span v-if="item.deadline" class="feed-card__meta-item feed-card__deadline">
+    <p v-if="task" class="feed-card__task-meta">
+      <span v-if="task.deadline" class="feed-card__meta-item feed-card__deadline">
         <Clock :size="13" aria-hidden="true" />
         {{ deadline.text }}
       </span>
       <span v-if="place" class="feed-card__meta-item">
         <MapPin :size="13" aria-hidden="true" />
-        <SearchText :text="place + (item.deliveryLocation ? ' → ' + item.deliveryLocation : '')" :keyword="keyword" />
+        <SearchText :text="place + (task.deliveryLocation ? ' → ' + task.deliveryLocation : '')" :keyword="keyword" />
       </span>
-      <span v-if="item.matchingMode">{{ matchingModes[item.matchingMode] }}</span>
-      <span v-if="item.rewardDescription" class="feed-card__meta-note">{{ item.rewardDescription }}</span>
+      <span v-if="task.matchingMode">{{ matchingModes[task.matchingMode] }}</span>
+      <span v-if="task.rewardDescription" class="feed-card__meta-note">{{ task.rewardDescription }}</span>
     </p>
 
-    <footer v-if="!isTask" class="feed-card__foot">
+    <footer v-if="item.itemType === 'POST'" class="feed-card__foot">
       <FeedPostActions
         v-if="canInteract" :item="item" :active-tag="activeTag"
         @topic="emit('topic', $event)" @unmarked="emit('unmarked')"

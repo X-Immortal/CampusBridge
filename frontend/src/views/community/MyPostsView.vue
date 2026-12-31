@@ -3,7 +3,7 @@ import { refreshOnChange } from '@/composables/tabChanges'
 import { computed, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { Search } from '@lucide/vue'
-import { profilePost, useProfileScroll, type ProfileItem } from '@/composables/profile'
+import { profilePost, useProfileScroll } from '@/composables/profile'
 import { listMyPosts } from '@/api/account'
 import { getMarkedPosts, listMyRepliedPosts } from '@/api/community'
 import type { Query, Schema } from '@/api/types'
@@ -16,7 +16,8 @@ import LoadState from '@/components/shared/LoadState.vue'
 
 type Board = 'mine' | 'replied' | 'marked'
 type MyPostStatus = NonNullable<Query<'listMyPosts'>['status']>
-type PostFeedRow = Schema<'MyReplyPostView'> & { card?: ProfileItem }
+type PostFeedRow = Schema<'MyReplyPostView'> | ReturnType<typeof profilePost>
+const postId = (row: PostFeedRow) => 'post' in row ? row.post.id : row.sourceId
 
 const myStatusOrder: MyPostStatus[] = ['PUBLISHED', 'PENDING_REVIEW', 'REJECTED', 'CLOSED', 'HIDDEN']
 
@@ -54,25 +55,25 @@ const feed = useInfiniteFeed<PostFeedRow>({
   cacheKey: () => JSON.stringify([board.value, route.params.userId, keyword.value, tag.value, myStatus.value]),
   scope: () => 'POST',
   pageSize: 12,
-  getKey: item => item.card?.sourceId ?? item.post?.id ?? Math.random(),
+  getKey: postId,
   fetchPage: async (page, size) => {
     const filters = { keyword: keyword.value, tag: tag.value, page, size }
     if (board.value === 'mine') {
       const result = await listMyPosts({ ...filters, status: myStatus.value })
-      return { ...result, items: result.items?.map(post => ({ card: profilePost(post) })) }
+      return { ...result, items: result.items.map(profilePost) }
     }
     if (board.value === 'replied') return listMyRepliedPosts(filters)
     const marked = await getMarkedPosts({ tag: filters.tag })
     const query = filters.keyword?.toLocaleLowerCase()
     const matches = marked.filter(post => !query || [post.title, post.content].some(text => text?.toLocaleLowerCase().includes(query)))
-    return { items: matches.map(post => ({ card: profilePost({ ...post, viewerMarked: post.viewerMarked ?? true }) })), total: matches.length }
+    return { items: matches.map(post => profilePost({ ...post, viewerMarked: post.viewerMarked ?? true })), total: matches.length }
   }
 })
 
 refreshOnChange(change => {
   if (change.kind === 'reaction') return board.value === 'marked' && change.type === 'MARK'
   if (change.kind === 'comments') return board.value === 'replied' && (change.action === 'created' || change.action === 'deleted')
-  return change.kind === 'post' && (board.value === 'mine' || feed.items.value.some(row => (row.card?.sourceId ?? row.post?.id) === change.postId))
+  return change.kind === 'post' && (board.value === 'mine' || feed.items.value.some(row => postId(row) === change.postId))
 }, feed.refresh, () => feed.loading.value || feed.loadingMore.value)
 
 const placeholder = computed(() => ({
@@ -84,7 +85,8 @@ const emptyText = computed(() => {
 })
 
 // 追加分页时复用已加载的卡片，只有重新读取该页才替换互动状态。
-const posts = computed(() => feed.items.value.flatMap(row => row.card ?? []))
+const posts = computed(() => feed.items.value.filter(row => 'sourceId' in row))
+const replies = computed(() => feed.items.value.filter(row => 'post' in row))
 
 function topic(next?: string) {
   if (board.value === 'mine' && next) {
@@ -128,7 +130,7 @@ useProfileScroll(feed.loading)
         <button v-if="keyword || tag || myStatus" type="button" class="quiet-control" @click="clearFilters">清除筛选</button>
       </template>
       <div v-if="board === 'replied'">
-        <ReplyHistoryItem v-for="item in feed.items.value" :key="item.post?.id" :item="item" :keyword="keyword" />
+        <ReplyHistoryItem v-for="item in replies" :key="item.post.id" :item="item" :keyword="keyword" />
       </div>
 
       <div v-else>

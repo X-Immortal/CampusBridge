@@ -2,15 +2,15 @@ import { ApiError, jsonPart, multipart, request } from './http'
 import type { JsonBody, Query, Result, Schema } from './types'
 
 export function sendEmailChangeCode(data: JsonBody<'sendEmailChangeCode'>) {
-  return request<void>({ method: 'PUT', url: '/account/email', data })
+  return request<Result<'sendEmailChangeCode'>>({ method: 'PUT', url: '/account/email', data })
 }
 
 export function confirmEmailChange(data: JsonBody<'confirmEmailChange'>) {
-  return request<void>({ method: 'PUT', url: '/account/email/confirm', data })
+  return request<Result<'confirmEmailChange'>>({ method: 'PUT', url: '/account/email/confirm', data })
 }
 
 export function changePassword(data: JsonBody<'changePassword'>) {
-  return request<void>({ method: 'PUT', url: '/account/password', data })
+  return request<Result<'changePassword'>>({ method: 'PUT', url: '/account/password', data })
 }
 
 export function frozenTasks(params: Query<'frozenTasks'>) {
@@ -70,11 +70,11 @@ export function getUserHomepage(userId: number) {
 }
 
 export function followUser(userId: number) {
-  return request<void>({ method: 'POST', url: `/users/${userId}/follow` })
+  return request<Result<'follow'>>({ method: 'POST', url: `/users/${userId}/follow` })
 }
 
 export function unfollowUser(userId: number) {
-  return request<void>({ method: 'DELETE', url: `/users/${userId}/follow` })
+  return request<Result<'unfollow'>>({ method: 'DELETE', url: `/users/${userId}/follow` })
 }
 
 export function listUserFollowing(userId: number, params?: Query<'following'>) {
@@ -99,7 +99,7 @@ export function publicTasks(userId: number, params?: Query<'publicTasks'>) {
 
 export async function getMyVerification() {
   try {
-    return await request<Result<'getMyVerification'> | null>({ method: 'GET', url: '/verifications' })
+    return await request<Result<'getMyVerification'>>({ method: 'GET', url: '/verifications' })
   } catch (cause) {
     if (cause instanceof ApiError && cause.code === 'VERIFICATION_NOT_FOUND') return null
     throw cause

@@ -21,7 +21,7 @@ import { useAction } from '@/composables/useRequest'
 const props = defineProps<{
   email: string
   purpose: 'register' | 'reset' | 'change'
-  send: (body: { email: string }) => Promise<void>
+  send: (body: { email: string }) => Promise<null>
   validateEmail: () => Promise<boolean>
 }>()
 const code = defineModel<string>({ required: true })

@@ -18,5 +18,5 @@ export function markNotificationRead(notificationId: number) {
 }
 
 export function deleteNotification(notificationId: number) {
-  return request<void>({ method: 'DELETE', url: `/notifications/${notificationId}` })
+  return request<Result<'deleteNotification'>>({ method: 'DELETE', url: `/notifications/${notificationId}` })
 }

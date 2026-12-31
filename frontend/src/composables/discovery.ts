@@ -1,5 +1,5 @@
 import type { LocationQuery, LocationQueryRaw } from 'vue-router'
-import type { Query, Schema } from '@/api/types'
+import type { Query } from '@/api/types'
 import { campusPresets } from '@/constants/campus'
 import { rewardTypes, taskCategories } from '@/constants/task'
 
@@ -64,7 +64,7 @@ export function selectFilter(query: LocationQuery, key: typeof taskFilters[numbe
   return { ...query, [key]: key !== 'sort' && query[key] === value ? undefined : value }
 }
 
-export function relatedPeople(items: Schema<'UserSearchView'>[], expanded: boolean) {
+export function relatedPeople<T>(items: T[], expanded: boolean) {
   return items.slice(0, expanded ? 5 : 2)
 }
 

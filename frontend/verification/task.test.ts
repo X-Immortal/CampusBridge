@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { taskDetail } from './fixtures'
 import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
@@ -18,11 +19,11 @@ import { http } from '@/api/http'
 import { formatDateTime } from '@/composables/presentation'
 import { applicationStatuses, rewardTypes, taskCategories, taskStatuses } from '@/constants/task'
 
-const baseDraft: Schema<'SaveTaskDraftRequest'> = {
+const baseDraft = {
   title: ' 代取材料 ', description: ' 在服务台领取 ', campus: '仙林', location: '图书馆',
   completionStandard: '送到服务台', category: 'ERRAND', rewardType: 'ONLINE', rewardAmount: 10,
   deadline: '2098-08-24T21:35:00', deliveryDeadline: '2098-08-25T21:35:00'
-}
+} satisfies Schema<'SaveTaskDraftRequest'>
 
 describe('1.0 任务契约', () => {
   it('任务使用八个状态，申请单独记录结果', () => {
@@ -85,9 +86,9 @@ describe('1.0 任务契约', () => {
   })
 
   it('只有发布者可以在招募截止前且无有效申请时修改约定', () => {
-    const open = { status: 'OPEN', myRole: 'REQUESTER', candidateCount: 0, deadline: baseDraft.deadline } as const
+    const open = taskDetail({ myRole: 'REQUESTER', deadline: baseDraft.deadline })
     assert.ok(canEditTask(open))
-    assert.ok(!canEditTask({ ...open, myRole: undefined }))
+    assert.ok(!canEditTask({ ...open, myRole: null }))
     assert.ok(!canEditTask({ ...open, status: 'REJECTED' }))
     assert.ok(!canEditTask({ ...open, candidateCount: 1 }))
     assert.ok(!canEditTask(open, Date.parse('2098-08-24T13:35:00Z')))
@@ -132,10 +133,10 @@ describe('我的任务列表与详情', () => {
   })
 
   it('最近的接单与发布显示各自的对方和时间，不推导待办动作', () => {
-    const task = {
+    const task = taskDetail({
       id: 10, requesterName: '陈月', providerName: '梁帆', status: 'PENDING_CONFIRMATION',
       createdAt: '2026-12-18T08:00:00', acceptedAt: '2026-12-18T09:00:00'
-    } as const
+    })
     const accepted = roleRecord(task, 'PROVIDER')
     const published = roleRecord(task, 'REQUESTER')
     assert.equal(accepted.item.peerName, '陈月')
@@ -150,14 +151,20 @@ describe('我的任务列表与详情', () => {
 
 describe('任务进展与时限', () => {
   const now = Date.parse('2026-12-18T08:00:00Z')
-  const working: Schema<'TaskDetailView'> = {
+  const working = taskDetail({
     id: 10, status: 'IN_PROGRESS', myRole: 'PROVIDER', requesterId: 2, providerId: 3, providerName: '梁帆',
+    createdAt: '2026-12-17T08:00:00', deadline: '2026-12-18T10:00:00', acceptedAt: '2026-12-17T09:00:00',
     deliveryDeadline: '2026-12-18T15:00:00', cancellationAt: '2026-12-19T15:00:00'
+  })
+  const proof: Schema<'CompletionProofView'> = {
+    id: 9, taskId: 10, submitterId: 3, submittedAt: '2026-12-18T16:00:00', description: '材料已送达',
+    rejectedAt: null, rejectReason: null, deliveryDeadline: working.deliveryDeadline
   }
-  const checking: Schema<'TaskDetailView'> = {
+  const rejected = { proof: { ...proof, rejectedAt: '2026-12-18T16:30:00', rejectReason: '需要补图' }, attachments: [] }
+  const checking = {
     ...working, status: 'PENDING_CONFIRMATION', myRole: 'REQUESTER', autoConfirmAt: '2026-12-20T16:00:00',
-    submissions: [{ proof: { id: 9, taskId: 10, submittedAt: '2026-12-18T16:00:00' } }]
-  }
+    submissions: [{ proof, attachments: [] }]
+  } satisfies Schema<'TaskDetailView'>
 
   it('只有待办提供主要动作，发布和接单记录保留任务状态与对方身份', () => {
     const published = recordItem(checking, 'REQUESTER')
@@ -169,22 +176,29 @@ describe('任务进展与时限', () => {
     const pending = { ...published, nextAction: 'CONFIRM' as const, dueAt: checking.autoConfirmAt }
     assert.equal(taskProgress(pending), '待我验收')
     assert.match(taskSchedule(pending).deadline ?? '', /16:00 自动验收/)
-    assert.equal(taskProgress({ nextAction: 'SELECT_PROVIDER', candidateCount: 2 }), '2 人待选')
-    assert.equal(recordItem({ candidateCount: 2, status: 'OPEN' }, 'REQUESTER').nextAction, undefined)
+    assert.equal(taskProgress({ ...published, nextAction: 'SELECT_PROVIDER', candidateCount: 2 }), '2 人待选')
+    assert.equal(recordItem({ ...working, candidateCount: 2, status: 'OPEN' }, 'REQUESTER').nextAction, undefined)
   })
 
   it('答复解除申请仍保留交付入口、补交期限和自动取消时间', context => {
     context.mock.method(Date, 'now', () => now)
     const pending: Schema<'TaskOverviewItem'> = {
-      taskStatus: 'IN_PROGRESS', nextAction: 'RESPOND', dueAt: '2026-12-18T21:35:00',
+      taskId: working.id, title: working.title, taskStatus: 'IN_PROGRESS', myRole: 'PROVIDER',
+      peerId: 2, peerName: working.requesterName, candidateCount: 0, updatedAt: working.updatedAt,
+      deadline: working.deadline, rewardType: working.rewardType, rewardAmount: null, rewardDescription: null,
+      submittedAt: null, cancellationAt: null, negotiationId: 5, proofId: null,
+      nextAction: 'RESPOND', dueAt: '2026-12-18T21:35:00',
       deliveryDeadline: '2026-12-19T10:00:00'
     }
     assert.match(taskSchedule(pending).deadline ?? '', /21:35 前答复/)
     assert.match(taskSchedule(pending).context ?? '', /10:00 前交付/)
     const overdue = taskSchedule({ ...pending, deliveryDeadline: working.deliveryDeadline, cancellationAt: working.cancellationAt })
     assert.match(overdue.context ?? '', /15:00 自动取消/)
-    const revision = { ...working, submissions: [{ proof: { rejectedAt: '2026-12-17T11:00:00' } }] }
-    const request = { ...revision, negotiations: [{ id: 5, status: 'PENDING' as const, initiatorId: 2, expiresAt: pending.dueAt }] }
+    const revision = { ...working, submissions: [rejected] }
+    const request: Schema<'TaskDetailView'> = { ...revision, negotiations: [{
+      id: 5, status: 'PENDING', initiatorId: 2, expiresAt: pending.dueAt, reason: '行程变更',
+      createdAt: '2026-12-18T12:00:00', expiryReason: null, handledAt: null, handlerId: null, rejectionReason: null
+    }] }
     assert.equal(collaborationStage(request, 3, now), '待处理取消申请')
     assert.equal(collaborationStage(request, 2, now), '等待对方答复')
     assert.ok(taskActions(request, now).submit)
@@ -194,8 +208,8 @@ describe('任务进展与时限', () => {
     assert.equal(pendingRelease(request, later), undefined)
     assert.equal(collaborationStage(request, 3, later), '待我补交')
     assert.match(collaborationTiming(request, 3, later).deadline ?? '', /15:00 自动取消/)
-    assert.match(releaseEffect({ rewardType: 'ONLINE', deadline: baseDraft.deadline }), /任务将取消.*退回/)
-    assert.equal(releaseEffect({ rewardType: 'FREE' }), '任务将取消，双方不能互评。')
+    assert.match(releaseEffect({ rewardType: 'ONLINE', rewardAmount: null, myRole: 'PROVIDER' }), /任务将取消.*退回/)
+    assert.equal(releaseEffect(working), '任务将取消，双方不能互评。')
   })
 
   it('交付逾期满 24 小时即关闭交付、延期、解除和争议入口', () => {
@@ -228,15 +242,15 @@ describe('任务进展与时限', () => {
     assert.equal(disputePause({ ...checking, rewardType: 'ONLINE' }), '处理期间暂停自动验收和积分结算。')
     assert.equal(disputePause({ ...checking, status: 'DISPUTED', rewardType: 'OFFLINE' }), '处理期间，任务不会自动验收。')
     assert.equal(disputePause({ ...working, status: 'DISPUTED', rewardType: 'ONLINE',
-      submissions: [{ proof: { rejectedAt: '2026-12-17T11:00:00' } }] }), '处理期间暂停自动取消和积分结算。')
+      submissions: [rejected] }), '处理期间暂停自动取消和积分结算。')
   })
 
   it('任务备注只给发布人和已接单的同学查看，取消后仅发布人可查', () => {
     const task = { ...working, routeHint: '到资料室报交换摊' }
     assert.equal(taskRemark(task), task.routeHint)
     assert.equal(taskRemark({ ...task, status: 'COMPLETED' }), task.routeHint)
-    assert.equal(taskRemark({ ...task, myRole: undefined }), undefined)
-    assert.equal(taskRemark({ ...task, providerId: undefined }), undefined)
+    assert.equal(taskRemark({ ...task, myRole: null }), undefined)
+    assert.equal(taskRemark({ ...task, providerId: null }), undefined)
     assert.equal(taskRemark({ ...task, status: 'CANCELLED' }), undefined)
     assert.equal(taskRemark({ ...task, status: 'CANCELLED', myRole: 'REQUESTER' }), task.routeHint)
   })
@@ -252,12 +266,12 @@ describe('任务进展与时限', () => {
     assert.equal(settlementNote({ ...task, escrowStatus: 'SETTLED', myRole: 'PROVIDER' }), '已收到 12 积分')
     assert.equal(settlementNote({ ...task, status: 'CANCELLED', escrowStatus: 'REFUNDED' }), '12 积分已退回你的账户')
     assert.equal(settlementNote({ ...task, escrowStatus: 'REFUNDED', myRole: 'PROVIDER' }), '12 积分已退回发布人')
-    assert.equal(settlementNote({ rewardType: 'OFFLINE' }), undefined)
+    assert.equal(settlementNote({ ...task, rewardType: 'OFFLINE' }), undefined)
     assert.ok(taskActions(task).review)
     assert.equal(collaborationPeer(task)?.id, 3)
     assert.ok(!taskActions({ ...task, status: 'CANCELLED' }).review)
-    assert.ok(!taskActions({ ...task, myRole: undefined }).review)
-    assert.equal(collaborationPeer({ ...task, myRole: undefined }), undefined)
+    assert.ok(!taskActions({ ...task, myRole: null }).review)
+    assert.equal(collaborationPeer({ ...task, myRole: null }), undefined)
   })
 
   it('列表、评价与通知使用任务编号，按申请、凭证或解除申请定位', () => {
@@ -268,8 +282,13 @@ describe('任务进展与时限', () => {
       assert.ok(!isCollaborationLocation(route, 7))
       assert.ok(!isCollaborationLocation(route, undefined))
     }
-    const notice = { relatedType: 'TASK', relatedId: 12 } as const
-    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_CREATED', applicationId: 32, actor: { id: 9 } }),
+    const notice: Schema<'NotificationView'> = {
+      id: 1, relatedType: 'TASK', relatedId: 12, type: 'DIRECT_ACCEPTED', title: '任务已接单', content: '请查看任务',
+      createdAt: '2026-12-18T10:00:00', readAt: null, subjectTitle: null, actor: null, reply: null,
+      proofId: null, applicationId: null, negotiationId: null, targetUnavailable: false
+    }
+    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_CREATED', applicationId: 32,
+      actor: { id: 9, avatarUrl: null, nickname: '梁帆', canFollow: true, following: false, followsYou: false } }),
       { name: 'task-candidates', params: { taskId: 12 }, query: { application: 32 } })
     assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_REJECTED' }), taskDestination(12))
     for (const [event, query] of [

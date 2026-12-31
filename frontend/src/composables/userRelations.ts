@@ -37,7 +37,7 @@ export function useUserBlock(userId: () => number | undefined, run: ReturnType<t
     reset()
   }
 
-  async function toggleBlock(nickname?: string, message?: string) {
+  async function toggleBlock(nickname?: string | null, message?: string) {
     const id = userId()
     if (!id) return false
     const removing = blocked.value

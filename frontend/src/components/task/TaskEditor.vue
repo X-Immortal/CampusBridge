@@ -12,14 +12,14 @@ import type { Schema } from '@/api/types'
 import { matchingModes, rewardTypes, taskCategories } from '@/constants/task'
 import { campusTimestamp, formatRecordTime } from '@/composables/presentation'
 import { deadlineInFuture, deliveryLimit, deliveryTimeError } from '@/composables/task/taskState'
-import { defaultMatchingMode, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
+import { defaultMatchingMode, type draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 
-type Draft = Schema<'SaveTaskDraftRequest'>
+type Draft = ReturnType<typeof draftFields>
 
 const form = defineModel<Draft>({ required: true })
 const props = defineProps<{ embedded?: boolean; busy?: boolean; availablePoints?: number; original?: Schema<'TaskDetailView'>; conflict?: boolean }>()
 const emit = defineEmits<{
-  save: [body: Draft]
+  save: [body: Schema<'SaveTaskDraftRequest'>]
   publish: [body: Schema<'CreateTaskRequest'>]
 }>()
 const formRef = ref<FormInstance>()

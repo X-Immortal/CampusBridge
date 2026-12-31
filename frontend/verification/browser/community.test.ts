@@ -20,6 +20,26 @@ browserTest('混合信息流中，同编号的任务和帖子分别保留任务�
   await page.waitForURL(url => url.searchParams.get('tag') === '图书馆')
 })
 
+browserTest('列表未提供互动状态时先查详情，已点赞的帖子执行取消点赞', async page => {
+  const item = { ...post, viewerLiked: null, viewerMarked: null }
+  const calls: string[] = []
+  await page.route('**/api/v1/users/me/posts?*', route => result(route, { items: [item], page: 1, total: 1, size: 12 }))
+  await page.route('**/api/v1/posts/1', route => {
+    calls.push(route.request().method())
+    return result(route, {
+      post: item, images: [], pinnedReply: null, pinnedReplyId: null, likedByCurrentUser: true, markedByCurrentUser: false
+    })
+  })
+  await page.route('**/api/v1/posts/1/interactions*', route => {
+    calls.push(route.request().method() + new URL(route.request().url()).search)
+    return route.fulfill({ status: 204 })
+  })
+  await page.goto('/users/2')
+  await page.getByRole('button', { name: '点赞，当前 3' }).click()
+  await page.getByRole('button', { name: '点赞，当前 2', pressed: false }).waitFor()
+  assert.deepEqual(calls, ['GET', 'DELETE?type=LIKE'])
+})
+
 browserTest('个人主页追加第二页时保留第一页的点赞和收藏', async page => {
   await page.route('**/api/v1/users/me/posts?*', route => {
     const current = Number(new URL(route.request().url()).searchParams.get('page'))

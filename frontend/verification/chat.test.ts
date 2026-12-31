@@ -13,10 +13,10 @@ import { chatTimeDivider, noticeTime, notificationTitle } from '@/composables/pr
 
 it('旧任务通知沿用原截止时间，更新操作提示，其他通知保留原文', () => {
   const title = '请在 12月20日 22:07 前提交凭证'
-  assert.equal(notificationTitle({ type: 'DELIVERY_REMINDER', title }), '请在 12月20日 22:07 前提交完成说明')
-  assert.equal(notificationTitle({ type: 'DELIVERY_OVERDUE', title: '交付已逾期，未提交将在 12月21日 22:07:11 自动取消' }),
+  assert.equal(notificationTitle({ subjectTitle: null, type: 'DELIVERY_REMINDER', title }), '请在 12月20日 22:07 前提交完成说明')
+  assert.equal(notificationTitle({ subjectTitle: null, type: 'DELIVERY_OVERDUE', title: '交付已逾期，未提交将在 12月21日 22:07:11 自动取消' }),
     '任务已逾期。若仍未提交，任务将在 12月21日 22:07:11 自动取消')
-  assert.equal(notificationTitle({ type: 'POST_REPLY', title }), title)
+  assert.equal(notificationTitle({ subjectTitle: null, type: 'POST_REPLY', title }), title)
 })
 
 it('列表先返回时可查看通知，批量已读完成后保留已查看状态和其余圆点', async t => {
@@ -32,15 +32,15 @@ it('列表先返回时可查看通知，批量已读完成后保留已查看状�
   }
 
   assert.equal(store.openList(2), 0)
-  assert(store.highlighted({ id: 21 }))
+  assert(store.highlighted({ id: 21, readAt: null }))
   store.dismiss(21)
   store.rememberList(2, 315)
   await setImmediate()
   assert.equal(store.openList(2), 315)
-  assert(!store.highlighted({ id: 21 }))
+  assert(!store.highlighted({ id: 21, readAt: null }))
   assert(store.highlighted({ id: 18, readAt: '2026-12-13T12:00:00' }))
-  assert(!store.needsRead({ id: 23 }))
-  assert(store.needsRead({ id: 24 }))
+  assert(!store.needsRead({ id: 23, readAt: null }))
+  assert(store.needsRead({ id: 24, readAt: null }))
   assert.deepEqual(requests, ['post /notifications/read-all'])
 
   assert.equal(store.openList(2), 0)
@@ -62,15 +62,15 @@ it('自动已读失败仍能逐条查看，重新进入和切换账号不沿用�
   }
   store.openList(2)
   await setImmediate()
-  assert(store.needsRead({ id: 18 }))
+  assert(store.needsRead({ id: 18, readAt: null }))
   assert(!store.highlighted({ id: 20, readAt: '2026-12-13T12:00:00' }))
   store.dismiss(18)
   store.rememberList(2, 315)
   assert.equal(store.openList(2), 315)
-  assert(!store.highlighted({ id: 18 }))
+  assert(!store.highlighted({ id: 18, readAt: null }))
   store.rememberList(2, 120)
   assert.equal(store.openList(4), 0)
-  assert(store.highlighted({ id: 18 }))
+  assert(store.highlighted({ id: 18, readAt: null }))
   store.rememberList(4, 250)
   useSessionStore(pinia).sessionVersion = 'next'
   await setImmediate()
@@ -108,7 +108,8 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   const scope = effectScope()
   const adapter = http.defaults.adapter
   t.after(() => { scope.stop(); http.defaults.adapter = adapter })
-  const messages = ref<Schema<'MessageView'>[]>([
+  const messages = ref<Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>[]>([
+    { contextType: null, contextId: null },
     { contextType: 'TASK', contextId: 7 }, { contextType: 'TASK', contextId: 7 },
     { contextType: 'TASK', contextId: 8 }, { contextType: 'POST', contextId: 7 }
   ])

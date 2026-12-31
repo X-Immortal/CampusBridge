@@ -4,14 +4,14 @@ import { MessageSquare } from '@lucide/vue'
 import { getPostDetail } from '@/api/community'
 import type { Schema } from '@/api/types'
 import { refreshOnChange } from '@/composables/tabChanges'
-import { usePostReactions } from '@/composables/usePostReactions'
+import { usePostReactions, type ReactionSnapshot } from '@/composables/usePostReactions'
 import { useAction } from '@/composables/useRequest'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import PostReactionButton from '@/components/community/PostReactionButton.vue'
 
 const props = defineProps<{
-  item: Pick<Schema<'ContentItemView'>, 'sourceId' | 'viewerLiked' | 'viewerMarked' | 'likeCount' | 'markCount' | 'replyCount' | 'tags'>
+  item: ReactionSnapshot & Pick<Schema<'ContentItemView'>, 'sourceId' | 'replyCount' | 'tags'>
   activeTag?: string
 }>()
 const emit = defineEmits<{ topic: [tag: string]; unmarked: [] }>()

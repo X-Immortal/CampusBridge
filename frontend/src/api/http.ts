@@ -40,7 +40,7 @@ export class ApiError extends Error {
     message: string,
     readonly status?: number,
     readonly code?: ErrorResponse['code'],
-    readonly fields: NonNullable<ErrorResponse['errors']> = [],
+    readonly fields: ErrorResponse['errors'] = [],
     readonly retryAfter?: number,
     readonly requestId?: string
   ) {

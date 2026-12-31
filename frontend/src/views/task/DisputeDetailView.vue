@@ -42,7 +42,7 @@ const open = computed(() => dispute.value?.status === 'OPEN')
 const evidence = computed(() => data.value?.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED' && item.note))
 // 上传图片时同一份说明也会写入履约记录，正文只展示一次。
 const images = computed(() => data.value?.images?.map(image => evidence.value?.some(record =>
-  record.operatorId === image.uploaderId && record.note === image.note) ? { ...image, note: undefined } : image))
+  record.operatorId === image.uploaderId && record.note === image.note) ? { ...image, note: null } : image))
 
 const userNames = computed<Record<number, string>>(() => {
   const map: Record<number, string> = {}

@@ -3,16 +3,16 @@ import { contentTitles } from '@/api/discovery'
 import type { Schema } from '@/api/types'
 
 type Context = Schema<'MessageContext'>
-type Message = Schema<'MessageView'>
+type Message = Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>
 
-export function useChatTitles(messages: Ref<Message[]>, draft: Ref<Context | undefined>) {
+export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<Context | undefined>) {
   const titles = reactive(new Map<string, string | null>())
   const pending = new Set<string>()
   const key = (type: Context['type'], id: number) => type + ':' + id
 
   watch([messages, draft], async ([items, context]) => {
     const missing: Context[] = []
-    function include(type?: Context['type'], id?: number) {
+    function include(type?: Message['contextType'], id?: Message['contextId']) {
       if (!type || !id || titles.has(key(type, id)) || pending.has(key(type, id))) return
       pending.add(key(type, id))
       missing.push({ type, id })
@@ -38,5 +38,5 @@ export function useChatTitles(messages: Ref<Message[]>, draft: Ref<Context | und
     }
   }, { immediate: true })
 
-  return (type?: Context['type'], id?: number) => type && id ? titles.get(key(type, id)) : undefined
+  return (type?: Message['contextType'], id?: Message['contextId']) => type && id ? titles.get(key(type, id)) : undefined
 }

@@ -46,7 +46,7 @@ export function resubmissionDeadline(deadline?: string, now = Date.now()) {
   return new Date(Math.max(campusTimestamp(deadline) || 0, now + day)).toISOString()
 }
 
-export function releaseEffect(task: Task) {
+export function releaseEffect(task: Pick<Task, 'rewardType' | 'rewardAmount' | 'myRole'>) {
   if (task.rewardType !== 'ONLINE') return '任务将取消，双方不能互评。'
   const refund = task.rewardAmount == null ? '冻结的积分' : task.rewardAmount + ' 积分'
   const recipient = task.myRole === 'REQUESTER' ? '你' : '发布人'

@@ -65,7 +65,7 @@ export function formatRelativeTime(value?: string | null) {
   return shortDateTime.format(instant)
 }
 
-export function notificationTitle({ type, title, subjectTitle }: Schema<'NotificationView'>) {
+export function notificationTitle({ type, title, subjectTitle }: Pick<Schema<'NotificationView'>, 'type' | 'title' | 'subjectTitle'>) {
   switch (type) {
     case 'CONFIRMATION_TIMEOUT_COMPLETED': return subjectTitle ? `《${subjectTitle}》已自动验收` : title
     case 'CONFIRMATION_TIMEOUT_REMINDER': return '请及时验收。提交满 48 小时后，系统会自动验收'

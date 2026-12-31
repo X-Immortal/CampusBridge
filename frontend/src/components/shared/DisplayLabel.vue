@@ -4,7 +4,7 @@ import { computed } from 'vue'
 export type BadgeTone = 'brand' | 'success' | 'info' | 'warning' | 'danger' | 'neutral'
 
 const props = withDefaults(defineProps<{
-  value?: string
+  value?: string | null
   labels: Record<string, string>
   tone?: BadgeTone
   dot?: boolean | null

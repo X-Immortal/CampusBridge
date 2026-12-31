@@ -2482,713 +2482,803 @@ export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
         AdminUserView: {
-            avatarUrl?: string;
+            avatarUrl: string | null;
             /** Format: date-time */
-            createdAt?: string;
-            disabledReason?: string;
+            createdAt: string;
+            disabledReason: string | null;
             /** Format: date-time */
-            disabledUntil?: string;
-            email?: string;
-            enabled?: boolean;
-            nickname?: string;
+            disabledUntil: string | null;
+            email: string;
+            enabled: boolean;
+            nickname: string | null;
             /** @enum {string} */
-            role?: "USER" | "ADMIN";
+            role: "USER" | "ADMIN";
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
         /** @description 接口成功响应 */
         ApiResponseAuthorReviewView: {
-            code?: string;
-            data?: components["schemas"]["AuthorReviewView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["AuthorReviewView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseAvatarView: {
-            code?: string;
-            data?: components["schemas"]["AvatarView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["AvatarView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseBlockStatusView: {
-            code?: string;
-            data?: components["schemas"]["BlockStatusView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["BlockStatusView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseChatTicketView: {
-            code?: string;
-            data?: components["schemas"]["ChatTicketView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ChatTicketView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseCompletionProofView: {
-            code?: string;
-            data?: components["schemas"]["CompletionProofView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["CompletionProofView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseConversationView: {
-            code?: string;
-            data?: components["schemas"]["ConversationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ConversationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseDashboardSummary: {
-            code?: string;
-            data?: components["schemas"]["DashboardSummary"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["DashboardSummary"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseDashboardTrend: {
-            code?: string;
-            data?: components["schemas"]["DashboardTrend"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["DashboardTrend"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseDisputeView: {
-            code?: string;
-            data?: components["schemas"]["DisputeView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["DisputeView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseHomeRecommendationsView: {
-            code?: string;
-            data?: components["schemas"]["HomeRecommendationsView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["HomeRecommendationsView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListContentTitleView: {
-            code?: string;
-            data?: components["schemas"]["ContentTitleView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ContentTitleView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListDashboardTodo: {
-            code?: string;
-            data?: components["schemas"]["DashboardTodo"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["DashboardTodo"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListMyTaskApplicationView: {
-            code?: string;
-            data?: components["schemas"]["MyTaskApplicationView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["MyTaskApplicationView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListPostView: {
-            code?: string;
-            data?: components["schemas"]["PostView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PostView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListReportStatusCount: {
-            code?: string;
-            data?: components["schemas"]["ReportStatusCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReportStatusCount"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListReportTargetCount: {
-            code?: string;
-            data?: components["schemas"]["ReportTargetCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReportTargetCount"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListReviewView: {
-            code?: string;
-            data?: components["schemas"]["ReviewView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReviewView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListString: {
-            code?: string;
-            data?: string[];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: string[];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListTaskCandidateView: {
-            code?: string;
-            data?: components["schemas"]["TaskCandidateView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskCandidateView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListTaskDraftView: {
-            code?: string;
-            data?: components["schemas"]["TaskDraftView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskDraftView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListTaskStatusCount: {
-            code?: string;
-            data?: components["schemas"]["TaskStatusCount"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskStatusCount"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseListUserBlockView: {
-            code?: string;
-            data?: components["schemas"]["UserBlockView"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["UserBlockView"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseLoginView: {
-            code?: string;
-            data?: components["schemas"]["LoginView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["LoginView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseLong: {
-            code?: string;
+            /** @enum {string} */
+            code: "SUCCESS";
             /** Format: int64 */
-            data?: number;
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            data: number;
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseMessagePage: {
-            code?: string;
-            data?: components["schemas"]["MessagePage"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["MessagePage"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseMessageView: {
-            code?: string;
-            data?: components["schemas"]["MessageView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["MessageView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseModerationDecisionView: {
-            code?: string;
-            data?: components["schemas"]["ModerationDecisionView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ModerationDecisionView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseMyReport: {
-            code?: string;
-            data?: components["schemas"]["MyReport"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["MyReport"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseNegotiationView: {
-            code?: string;
-            data?: components["schemas"]["NegotiationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["NegotiationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseNotificationUnreadView: {
-            code?: string;
-            data?: components["schemas"]["NotificationUnreadView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["NotificationUnreadView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseNotificationView: {
-            code?: string;
-            data?: components["schemas"]["NotificationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["NotificationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultAdminUserView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultAdminUserView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultAdminUserView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultContentItemView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultContentItemView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultContentItemView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultConversationView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultConversationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultConversationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultFrozenTaskView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultFrozenTaskView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultFrozenTaskView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultMyReplyPostView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultMyReplyPostView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultMyReplyPostView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultMyReport: {
-            code?: string;
-            data?: components["schemas"]["PagedResultMyReport"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultMyReport"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultMyTaskApplicationView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultMyTaskApplicationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultMyTaskApplicationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultNotificationView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultNotificationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultNotificationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultPointTransactionView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultPointTransactionView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultPointTransactionView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultPostView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultPostView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultPostView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultPublicReviewView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultPublicReviewView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultPublicReviewView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultPublicTaskSummary: {
-            code?: string;
-            data?: components["schemas"]["PagedResultPublicTaskSummary"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultPublicTaskSummary"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultReplyView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultReplyView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultReplyView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultReportGroup: {
-            code?: string;
-            data?: components["schemas"]["PagedResultReportGroup"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultReportGroup"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultReportView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultReportView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultReportView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultReviewTicketView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultReviewTicketView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultReviewTicketView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultTaskDisputeView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultTaskDisputeView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultTaskDisputeView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultTaskDraftView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultTaskDraftView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultTaskDraftView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultTaskListItemView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultTaskListItemView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultTaskListItemView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultTaskOverviewItem: {
-            code?: string;
-            data?: components["schemas"]["PagedResultTaskOverviewItem"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultTaskOverviewItem"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultUserFollowView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultUserFollowView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultUserFollowView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultUserSearchView: {
-            code?: string;
-            data?: components["schemas"]["PagedResultUserSearchView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultUserSearchView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePagedResultVerificationDetail: {
-            code?: string;
-            data?: components["schemas"]["PagedResultVerificationDetail"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PagedResultVerificationDetail"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePasswordResetView: {
-            code?: string;
-            data?: components["schemas"]["PasswordResetView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PasswordResetView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePinnedReplyView: {
-            code?: string;
-            data?: components["schemas"]["PinnedReplyView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PinnedReplyView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePointAccountView: {
-            code?: string;
-            data?: components["schemas"]["PointAccountView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PointAccountView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePostDetailView: {
-            code?: string;
-            data?: components["schemas"]["PostDetailView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PostDetailView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePostInteractionView: {
-            code?: string;
-            data?: components["schemas"]["PostInteractionView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PostInteractionView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponsePostView: {
-            code?: string;
-            data?: components["schemas"]["PostView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["PostView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReadAllConversationsView: {
-            code?: string;
-            data?: components["schemas"]["ReadAllConversationsView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReadAllConversationsView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReadAllNotificationsView: {
-            code?: string;
-            data?: components["schemas"]["ReadAllNotificationsView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReadAllNotificationsView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseRegistrationTokenView: {
-            code?: string;
-            data?: components["schemas"]["RegistrationTokenView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["RegistrationTokenView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReplyLocation: {
-            code?: string;
-            data?: components["schemas"]["ReplyLocation"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReplyLocation"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReplyView: {
-            code?: string;
-            data?: components["schemas"]["ReplyView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReplyView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReportDecisionView: {
-            code?: string;
-            data?: components["schemas"]["ReportDecisionView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReportDecisionView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReportView: {
-            code?: string;
-            data?: components["schemas"]["ReportView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReportView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReviewSummary: {
-            code?: string;
-            data?: components["schemas"]["ReviewSummary"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReviewSummary"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReviewTicketView: {
-            code?: string;
-            data?: components["schemas"]["ReviewTicketView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReviewTicketView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseReviewView: {
-            code?: string;
-            data?: components["schemas"]["ReviewView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["ReviewView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseString: {
-            code?: string;
-            data?: string;
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: string;
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTaskApplicationView: {
-            code?: string;
-            data?: components["schemas"]["TaskApplicationView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskApplicationView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTaskDetailView: {
-            code?: string;
-            data?: components["schemas"]["TaskDetailView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskDetailView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTaskDisputeView: {
-            code?: string;
-            data?: components["schemas"]["TaskDisputeView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskDisputeView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTaskDraftView: {
-            code?: string;
-            data?: components["schemas"]["TaskDraftView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskDraftView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTaskView: {
-            code?: string;
-            data?: components["schemas"]["TaskView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TaskView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseTokenLoginView: {
-            code?: string;
-            data?: components["schemas"]["TokenLoginView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["TokenLoginView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseUnreadCountView: {
-            code?: string;
-            data?: components["schemas"]["UnreadCountView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["UnreadCountView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseUserHomepageView: {
-            code?: string;
-            data?: components["schemas"]["UserHomepageView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["UserHomepageView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseUserProfileView: {
-            code?: string;
-            data?: components["schemas"]["UserProfileView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["UserProfileView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseUserView: {
-            code?: string;
-            data?: components["schemas"]["UserView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["UserView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseVerificationCancelledView: {
-            code?: string;
-            data?: components["schemas"]["VerificationCancelledView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["VerificationCancelledView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseVerificationDetail: {
-            code?: string;
-            data?: components["schemas"]["VerificationDetail"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["VerificationDetail"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseVerificationReviewView: {
-            code?: string;
-            data?: components["schemas"]["VerificationReviewView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["VerificationReviewView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseVerificationSubmissionView: {
-            code?: string;
-            data?: components["schemas"]["VerificationSubmissionView"];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: components["schemas"]["VerificationSubmissionView"];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
         ApiResponseVoid: {
-            code?: string;
-            data?: unknown;
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            /** @enum {string} */
+            code: "SUCCESS";
+            data: null;
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
         AppliedTaskView: {
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
-            completionStandard?: string;
+            category: "ERRAND" | "AGENCY" | "TUTORING";
+            completionStandard: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
+            description: string;
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int64 */
-            providerId?: number;
-            providerName?: string;
-            providerReputation?: components["schemas"]["TaskReputation"];
+            providerId: number | null;
+            providerName: string | null;
+            providerReputation: components["schemas"]["TaskReputation"] | null;
             /** Format: int64 */
-            requesterId?: number;
-            requesterName?: string;
-            requesterReputation?: components["schemas"]["TaskReputation"];
-            requiresProof?: boolean;
+            requesterId: number;
+            requesterName: string | null;
+            requesterReputation: components["schemas"]["TaskReputation"];
+            requiresProof: boolean;
             /** Format: int32 */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /**
              * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            status: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** Format: int32 */
-            termsVersion?: number;
-            title?: string;
+            termsVersion: number;
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         AuthorReviewView: {
-            decisionNote?: string;
+            decisionNote: string | null;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** @enum {string} */
-            status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+            status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
         };
         AvatarView: {
-            avatarUrl?: string;
+            avatarUrl: string;
         };
         BlockStatusView: {
-            blocked?: boolean;
+            blocked: boolean;
         };
+        /** @enum {string} */
+        Campus: "仙林" | "鼓楼" | "浦口" | "苏州";
+        /** @enum {string} */
+        CancellationReason: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
         ChangePasswordRequest: {
             newPassword: string;
             oldPassword: string;
         };
         /** @description 一次性 WebSocket 握手票据 */
         ChatTicketView: {
-            ticket?: string;
+            ticket: string;
         };
         CompletionProofView: {
             /** Format: date-time */
-            deliveryDeadline?: string;
-            description?: string;
+            deliveryDeadline: string;
+            description: string;
             /** Format: int64 */
-            id?: number;
-            rejectReason?: string;
+            id: number;
+            rejectReason: string | null;
             /** Format: date-time */
-            rejectedAt?: string;
+            rejectedAt: string | null;
             /** Format: date-time */
-            submittedAt?: string;
+            submittedAt: string;
             /** Format: int64 */
-            submitterId?: number;
+            submitterId: number;
             /** Format: int64 */
-            taskId?: number;
+            taskId: number;
         };
         CompletionReasonRequest: {
             /** Format: int64 */
@@ -3196,8 +3286,8 @@ export interface components {
             reason: string;
         };
         CompletionSubmissionView: {
-            attachments?: components["schemas"]["FileView"][];
-            proof?: components["schemas"]["CompletionProofView"];
+            attachments: components["schemas"]["FileView"][];
+            proof: components["schemas"]["CompletionProofView"];
         };
         ConfirmCompletionRequest: {
             /** Format: int64 */
@@ -3213,122 +3303,111 @@ export interface components {
             /** Format: email */
             email: string;
             /** @description 昵称长度按 Unicode 码点计算 */
-            nickname?: string;
+            nickname?: string | null;
             password: string;
             registrationToken: string;
         };
         /** @description 公开帖子或招募任务的摘要 */
         ContentItemView: {
-            /** @description 作者头像地址，未设置头像时为空 */
-            authorAvatarUrl?: string;
+            /** @description 作者头像地址，未设置时为 null */
+            authorAvatarUrl: string | null;
             /** Format: int64 */
-            authorId?: number;
-            authorName?: string;
-            /**
-             * @description 任务所在校区，仅任务条目返回
-             * @enum {string}
-             */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            authorId: number;
+            authorName: string | null;
+            /** @description 任务所在校区，帖子条目为 null */
+            campus: components["schemas"]["Campus"] | null;
             /**
              * @description 任务品类，仅任务条目返回
              * @enum {string}
              */
             category?: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /**
              * Format: date-time
-             * @description 任务截止时间，仅任务条目返回
+             * @description 任务截止时间，帖子条目为 null
              */
-            deadline?: string;
-            deliveryLocation?: string;
+            deadline: string | null;
+            deliveryLocation: string | null;
             /**
              * Format: int32
              * @description 帖子配图数量
              */
-            imageCount?: number;
+            imageCount: number;
             /** @description 帖子配图地址，按发布顺序；任务条目为空 */
-            images?: string[];
+            images: string[];
             /** @enum {string} */
-            itemType?: "POST" | "TASK";
+            itemType: "POST" | "TASK";
             /** Format: int32 */
-            likeCount?: number;
-            /** @description 任务地点，仅任务条目返回 */
-            location?: string;
+            likeCount: number;
+            /** @description 任务地点，帖子条目为 null */
+            location: string | null;
             /**
              * Format: int32
              * @description 帖子收藏总数，任务条目为 0
              */
-            markCount?: number;
-            /**
-             * @description 接单模式
-             * @enum {string}
-             */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            markCount: number;
+            matchingMode: components["schemas"]["MatchingMode"] | null;
             /** Format: int32 */
-            replyCount?: number;
+            replyCount: number;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
-            /**
-             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-             * @enum {string}
-             */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            rewardAmount: number | null;
+            rewardDescription: string | null;
+            rewardType: components["schemas"]["RewardType"] | null;
             /** Format: date-time */
-            sortTime?: string;
+            sortTime: string | null;
             /** Format: int64 */
-            sourceId?: number;
+            sourceId: number;
             /**
              * @description 公开内容流中的帖子与任务状态
              * @enum {string}
              */
-            status?: "PUBLISHED" | "OPEN";
-            summary?: string;
+            status: "PUBLISHED" | "OPEN";
+            summary: string;
             tags: string[];
-            title?: string;
+            title: string;
             /** @description 当前请求用户是否已关注作者，未登录时为 false */
-            viewerFollowsAuthor?: boolean;
+            viewerFollowsAuthor: boolean;
             /** @description 当前请求用户是否已点赞 */
-            viewerLiked?: boolean;
+            viewerLiked: boolean;
             /** @description 当前请求用户是否已收藏 */
-            viewerMarked?: boolean;
+            viewerMarked: boolean;
         };
         ContentTitleView: {
             /** Format: int64 */
-            id?: number;
-            title?: string;
+            id: number;
+            title: string;
             /** @enum {string} */
-            type?: "POST" | "TASK";
+            type: "POST" | "TASK";
         };
         ConversationView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
-            lastMessageAt?: string;
+            lastMessageAt: string | null;
             /** Format: int64 */
-            lastMessageId?: number;
-            lastMessagePreview?: string;
+            lastMessageId: number | null;
+            lastMessagePreview: string | null;
             /** Format: date-time */
-            lastReadAt?: string;
+            lastReadAt: string | null;
             /** Format: int64 */
-            lastReadMessageId?: number;
-            peerAvatarUrl?: string;
-            peerNickname?: string;
+            lastReadMessageId: number;
+            peerAvatarUrl: string | null;
+            peerNickname: string | null;
             /** Format: int64 */
-            peerUserId?: number;
+            peerUserId: number;
             /** Format: int32 */
-            unreadCount?: number;
+            unreadCount: number;
         };
         /** @description 新建或打开私聊的请求 */
         CreateConversationRequest: {
-            context?: components["schemas"]["MessageContext"];
-            initialMessage?: string;
+            context?: components["schemas"]["MessageContext"] | null;
+            initialMessage?: string | null;
             /** Format: int64 */
             peerUserId: number;
         };
@@ -3340,26 +3419,26 @@ export interface components {
         CreatePostRequest: {
             content: string;
             /** @description 话题标签，去除首尾空白并去重 */
-            tags?: string[];
+            tags?: string[] | null;
             title: string;
         };
         /** @description 帖子回复字段 */
         CreateReplyRequest: {
             content: string;
             /** Format: int64 */
-            parentReplyId?: number;
+            parentReplyId?: number | null;
         };
         CreateReport: {
             description: string;
             reason: string;
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
         /** @description 已完成履约的评价字段 */
         CreateReviewRequest: {
-            comment?: string;
+            comment?: string | null;
             /** Format: int32 */
             rating: number;
         };
@@ -3383,14 +3462,11 @@ export interface components {
             deadline: string;
             /** Format: date-time */
             deliveryDeadline: string;
-            deliveryLocation?: string;
+            deliveryLocation?: string | null;
             description: string;
             location: string;
-            /**
-             * @description 省略时沿用品类默认模式
-             * @enum {string}
-             */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            /** @description 省略时沿用品类默认模式 */
+            matchingMode?: components["schemas"]["MatchingMode"] | null;
             requiresProof: boolean;
             /**
              * Format: int32
@@ -3405,77 +3481,82 @@ export interface components {
              */
             rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /** @description 私密交付提示，可填写联系方式 */
-            routeHint?: string;
+            routeHint?: string | null;
             title: string;
         };
         CreateVerificationRequest: {
-            department?: string;
+            department?: string | null;
             realName: string;
             school: string;
             studentNumber: string;
         };
         DashboardSummary: {
             /** Format: int64 */
-            activeTaskTotal?: number;
+            activeTaskTotal: number;
             /** Format: int64 */
-            completedTaskTotal?: number;
+            completedTaskTotal: number;
             /** Format: int64 */
-            disputedTaskTotal?: number;
+            disputedTaskTotal: number;
             /** Format: int64 */
-            pendingContentReviewTotal?: number;
+            pendingContentReviewTotal: number;
             /** Format: int64 */
-            pendingReportTotal?: number;
+            pendingReportTotal: number;
             /** Format: int64 */
-            pendingVerificationTotal?: number;
+            pendingVerificationTotal: number;
             /** Format: int64 */
-            postTotal?: number;
+            postTotal: number;
             /** Format: int64 */
-            taskTotal?: number;
+            taskTotal: number;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
             /** Format: int64 */
-            userTotal?: number;
+            userTotal: number;
             /** Format: int64 */
-            verifiedUserTotal?: number;
+            verifiedUserTotal: number;
         };
         DashboardTodo: {
             /** Format: int64 */
-            count?: number;
-            label?: string;
-            route?: string;
+            count: number;
+            label: string;
+            route: string;
             /** @enum {string} */
-            type?: "VERIFICATION" | "REPORT" | "DISPUTED_TASK" | "CONTENT_REVIEW";
+            type: "VERIFICATION" | "REPORT" | "DISPUTED_TASK" | "CONTENT_REVIEW";
         };
         DashboardTrend: {
-            days?: string[];
-            newPosts?: number[];
-            newTasks?: number[];
-            newUsers?: number[];
+            days: string[];
+            newPosts: number[];
+            newTasks: number[];
+            newUsers: number[];
         };
         DisableAccountRequest: {
             /** Format: int32 */
-            days?: number;
-            reason?: string;
+            days?: number | null;
+            reason?: string | null;
         };
         /** @description 驳回举报的范围与可选说明 */
         DismissReportRequest: {
-            decisionNote?: string;
+            decisionNote?: string | null;
             scope: components["schemas"]["ReportScope"];
         };
         /** @description 补充举证的文字说明 */
         DisputeEvidenceRequest: {
             note: string;
         };
+        /**
+         * @description 履约争议裁决结果
+         * @enum {string}
+         */
+        DisputeRuling: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
         DisputeView: {
-            dispute?: components["schemas"]["TaskDisputeView"];
-            history?: components["schemas"]["TaskHistoryView"][];
-            images?: components["schemas"]["Evidence"][];
+            dispute: components["schemas"]["TaskDisputeView"];
+            history: components["schemas"]["TaskHistoryView"][];
+            images: components["schemas"]["Evidence"][];
             /**
              * Format: int64
              * @description 最新补证的任务历史编号，无补证为 0
              */
             latestEvidenceId: number;
-            submissions?: components["schemas"]["CompletionSubmissionView"][];
+            submissions: components["schemas"]["CompletionSubmissionView"][];
         };
         /** @description 招募期编辑字段 */
         EditTaskRequest: {
@@ -3491,14 +3572,11 @@ export interface components {
             deadline: string;
             /** Format: date-time */
             deliveryDeadline: string;
-            deliveryLocation?: string;
+            deliveryLocation?: string | null;
             description: string;
             location: string;
-            /**
-             * @description 省略时沿用品类默认模式
-             * @enum {string}
-             */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            /** @description 省略时沿用品类默认模式 */
+            matchingMode?: components["schemas"]["MatchingMode"] | null;
             requiresProof: boolean;
             /**
              * Format: int32
@@ -3513,7 +3591,7 @@ export interface components {
              */
             rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /** @description 私密交付提示，可填写联系方式 */
-            routeHint?: string;
+            routeHint?: string | null;
             /** Format: int32 */
             termsVersion: number;
             title: string;
@@ -3530,100 +3608,102 @@ export interface components {
         /** @description 接口错误响应 */
         ErrorResponse: {
             /** @enum {string} */
-            code?: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "INVALID_REGISTRATION_TOKEN" | "INVALID_PASSWORD_RESET_TOKEN" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
-            errors?: components["schemas"]["ValidationError"][];
-            message?: string;
-            meta?: components["schemas"]["ResponseMeta"];
+            code: "INVALID_REQUEST" | "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "INVALID_CREDENTIALS" | "RATE_LIMITED" | "SERVICE_UNAVAILABLE" | "LOGIN_RATE_LIMITED" | "ACCESS_DENIED" | "CSRF_VALIDATION_FAILED" | "AUTH_SERVICE_UNAVAILABLE" | "RESOURCE_NOT_FOUND" | "METHOD_NOT_ALLOWED" | "NOT_ACCEPTABLE" | "REQUEST_TOO_LARGE" | "UNSUPPORTED_MEDIA_TYPE" | "RESOURCE_CONFLICT" | "INTERNAL_ERROR" | "ALREADY_CHECKED_IN_TODAY" | "APPLICATION_NOT_FOUND" | "CONTENT_BLOCKED" | "CONVERSATION_BLOCKED" | "CONVERSATION_NOT_FOUND" | "DISPUTE_ALREADY_EXISTS" | "DUPLICATE_REVIEW" | "EMAIL_ALREADY_EXISTS" | "EMAIL_CODE_DAILY_LIMIT_REACHED" | "EMAIL_CODE_RATE_LIMITED" | "EMAIL_SEND_FAILED" | "FILE_NOT_FOUND" | "FILE_SAVE_FAILED" | "INSUFFICIENT_POINTS" | "INVALID_EMAIL_CODE" | "INVALID_REGISTRATION_TOKEN" | "INVALID_PASSWORD_RESET_TOKEN" | "NOTIFICATION_NOT_FOUND" | "POST_NOT_FOUND" | "REPLY_NOT_FOUND" | "REPORT_NOT_FOUND" | "STUDENT_NUMBER_ALREADY_VERIFIED" | "TASK_DEADLINE_EXPIRED" | "TASK_NOT_FOUND" | "TASK_STATE_CONFLICT" | "USER_NOT_FOUND" | "VERIFICATION_CANCELLATION_NOT_ALLOWED" | "VERIFICATION_NOT_FOUND" | "VERIFICATION_REQUIRED" | "VERIFICATION_SAVE_FAILED" | "VERIFICATION_SUBMISSION_NOT_ALLOWED";
+            errors: components["schemas"]["ValidationError"][];
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
         };
+        /** @enum {string} */
+        EscrowStatus: "FROZEN" | "SETTLED" | "REFUNDED";
         Evidence: {
             /** Format: date-time */
-            createdAt?: string;
-            file?: components["schemas"]["FileView"];
-            note?: string;
+            createdAt: string;
+            file: components["schemas"]["FileView"];
+            note: string | null;
             /** Format: int64 */
-            uploaderId?: number;
+            uploaderId: number;
         };
         ExtendTaskRequest: {
             /** Format: date-time */
             deliveryDeadline: string;
         };
         FileView: {
-            contentType?: string;
-            fileName?: string;
-            fileUrl?: string;
+            contentType: string;
+            fileName: string;
+            fileUrl: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            size?: number;
+            size: number;
         };
         FrozenTaskView: {
             /** Format: int32 */
-            amount?: number;
+            amount: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            taskId?: number;
-            title?: string;
+            taskId: number;
+            title: string;
         };
         HandleNegotiationRequest: {
             /** @enum {string} */
             action: "ACCEPT" | "REJECT" | "WITHDRAW";
-            rejectionReason?: string;
+            rejectionReason?: string | null;
         };
         HomePostView: {
             /** Format: int64 */
-            authorId?: number;
-            authorName?: string;
-            content?: string;
+            authorId: number;
+            authorName: string | null;
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            likeCount?: number;
+            likeCount: number;
             /** Format: int32 */
-            replyCount?: number;
+            replyCount: number;
             tags: string[];
-            title?: string;
+            title: string;
         };
         HomeRecommendationsView: {
-            hotPosts?: components["schemas"]["HomePostView"][];
-            latestTasks?: components["schemas"]["HomeTaskView"][];
+            hotPosts: components["schemas"]["HomePostView"][];
+            latestTasks: components["schemas"]["HomeTaskView"][];
         };
         HomeTaskView: {
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            category: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
+            description: string;
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int64 */
-            requesterId?: number;
-            requesterReputation?: components["schemas"]["TaskReputation"];
+            requesterId: number;
+            requesterReputation: components["schemas"]["TaskReputation"];
             /** Format: int32 */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-            title?: string;
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            title: string;
         };
         LoginRequest: {
             /** Format: email */
@@ -3632,10 +3712,15 @@ export interface components {
         };
         /** @description 登录与续期签发的访问令牌及其有效秒数 */
         LoginView: {
-            accessToken?: string;
+            accessToken: string;
             /** Format: int64 */
-            expiresIn?: number;
+            expiresIn: number;
         };
+        /**
+         * @description 接单模式
+         * @enum {string}
+         */
+        MatchingMode: "DIRECT_ACCEPT" | "APPLICATION";
         /** @description 消息关联的来源对象 */
         MessageContext: {
             /** Format: int64 */
@@ -3643,168 +3728,166 @@ export interface components {
             /** @enum {string} */
             type: "POST" | "TASK";
         };
+        /** @enum {string} */
+        MessageContextType: "POST" | "TASK";
         MessagePage: {
-            hasMore?: boolean;
-            items?: components["schemas"]["MessageView"][];
+            hasMore: boolean;
+            items: components["schemas"]["MessageView"][];
         };
         /** @description 已保存的私聊消息 */
         MessageView: {
-            content?: string;
+            content: string;
             /** Format: int64 */
-            contextId?: number;
-            /** @enum {string} */
-            contextType?: "POST" | "TASK";
+            contextId: number | null;
+            contextType: components["schemas"]["MessageContextType"] | null;
             /** Format: int64 */
-            conversationId?: number;
+            conversationId: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            fileId?: number;
+            fileId: number | null;
             /** Format: int64 */
-            id?: number;
-            imageUrl?: string;
+            id: number;
+            imageUrl: string | null;
             /** Format: int64 */
-            senderId?: number;
+            senderId: number;
             /** @enum {string} */
-            type?: "TEXT" | "IMAGE";
+            type: "TEXT" | "IMAGE";
         };
         ModerationDecisionView: {
-            accountDisabled?: boolean;
+            accountDisabled: boolean;
             /** @enum {string} */
-            action?: "DISMISSED" | "PUNISHED";
-            decisionNote?: string;
+            action: "DISMISSED" | "PUNISHED";
+            decisionNote: string;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string;
             /** Format: int64 */
-            handlerId?: number;
+            handlerId: number;
             /** Format: int64 */
-            id?: number;
-            /**
-             * @description 举报处罚等级
-             * @enum {string}
-             */
-            severity?: "MODERATE" | "SEVERE";
+            id: number;
+            severity: components["schemas"]["Severity"] | null;
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
             /** Format: int64 */
-            targetUserId?: number;
+            targetUserId: number | null;
         };
         MyReplyPostView: {
             /** Format: date-time */
-            lastReplyAt?: string;
-            post?: components["schemas"]["PostView"];
-            replies?: components["schemas"]["ReplyView"][];
+            lastReplyAt: string;
+            post: components["schemas"]["PostView"];
+            replies: components["schemas"]["ReplyView"][];
             /** Format: int64 */
-            replyTotal?: number;
+            replyTotal: number;
         };
         MyReport: {
             /** Format: date-time */
-            createdAt?: string;
-            description?: string;
+            createdAt: string;
+            description: string | null;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            moderationDecisionId?: number;
-            reason?: string;
+            moderationDecisionId: number | null;
+            reason: string;
             /**
              * @description 举报的处理状态
              * @enum {string}
              */
-            status?: "PENDING" | "DISMISSED" | "PUNISHED";
+            status: "PENDING" | "DISMISSED" | "PUNISHED";
             /** Format: int64 */
-            targetId?: number;
-            targetSummary?: string;
+            targetId: number;
+            targetSummary: string | null;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
         MyTaskApplicationView: {
-            application?: components["schemas"]["TaskApplicationView"];
-            task?: components["schemas"]["AppliedTaskView"];
+            application: components["schemas"]["TaskApplicationView"];
+            task: components["schemas"]["AppliedTaskView"] | null;
         };
+        /** @enum {string} */
+        NegotiationExpiry: "TIMEOUT" | "SUBMITTED" | "DISPUTED" | "CANCELLED";
         NegotiationView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            expiresAt?: string;
-            /** @enum {string} */
-            expiryReason?: "TIMEOUT" | "SUBMITTED" | "DISPUTED" | "CANCELLED";
+            expiresAt: string;
+            expiryReason: components["schemas"]["NegotiationExpiry"] | null;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            handlerId?: number;
+            handlerId: number | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            initiatorId?: number;
-            reason?: string;
-            rejectionReason?: string;
+            initiatorId: number;
+            reason: string;
+            rejectionReason: string | null;
             /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
+            status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "EXPIRED";
         };
         NotificationActor: {
-            avatarUrl?: string;
-            canFollow?: boolean;
-            following?: boolean;
-            followsYou?: boolean;
+            avatarUrl: string | null;
+            canFollow: boolean;
+            following: boolean;
+            followsYou: boolean;
             /** Format: int64 */
-            id?: number;
-            nickname?: string;
+            id: number;
+            nickname: string;
         };
         NotificationReply: {
-            canReply?: boolean;
-            content?: string;
+            canReply: boolean;
+            content: string;
             /** Format: int64 */
-            id?: number;
-            parentContent?: string;
+            id: number;
+            parentContent: string | null;
             /** Format: int64 */
-            parentId?: number;
+            parentId: number | null;
             /** Format: int64 */
-            rootId?: number;
-            thumbnailUrl?: string;
+            rootId: number;
+            thumbnailUrl: string | null;
         };
         NotificationUnreadView: {
             /** Format: int64 */
-            social?: number;
+            social: number;
             /** Format: int64 */
-            system?: number;
+            system: number;
             /** Format: int64 */
-            task?: number;
+            task: number;
             /** Format: int64 */
-            unreadCount?: number;
+            unreadCount: number;
         };
         /** @description 站内通知 */
         NotificationView: {
-            actor?: components["schemas"]["NotificationActor"];
+            actor: components["schemas"]["NotificationActor"] | null;
             /** Format: int64 */
-            applicationId?: number;
-            content?: string;
+            applicationId: number | null;
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            negotiationId?: number;
+            negotiationId: number | null;
             /** Format: int64 */
-            proofId?: number;
+            proofId: number | null;
             /** Format: date-time */
-            readAt?: string | null;
+            readAt: string | null;
             /** Format: int64 */
-            relatedId?: number;
+            relatedId: number | null;
             /** @enum {string} */
-            relatedType?: "USER" | "VERIFICATION" | "POST" | "TASK" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
-            reply?: components["schemas"]["NotificationReply"];
-            subjectTitle?: string;
-            targetUnavailable?: boolean;
-            title?: string;
+            relatedType: "USER" | "VERIFICATION" | "POST" | "TASK" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
+            reply: components["schemas"]["NotificationReply"] | null;
+            subjectTitle: string | null;
+            targetUnavailable: boolean;
+            title: string;
             /**
              * @description 站内通知的业务类型
              * @enum {string}
              */
-            type?: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_EXTENDED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "OPEN_TIMEOUT_CANCELLED" | "TASK_CANCELLED" | "POST_REPLY" | "PROOF_SUBMITTED" | "APPLICATION_CANCELLED" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
+            type: "ACCOUNT_DISABLED" | "ACCOUNT_ENABLED" | "APPLICATION_ACCEPTED" | "APPLICATION_CREATED" | "APPLICATION_REJECTED" | "COMPLETION_CONFIRMED" | "COMPLETION_REJECTED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "CONFIRMATION_TIMEOUT_REMINDER" | "CONTENT_REVIEWED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "DELIVERY_TIMEOUT_CANCELLED" | "DELIVERY_REMINDER" | "DELIVERY_OVERDUE" | "DELIVERY_EXTENDED" | "DIRECT_ACCEPTED" | "DISPUTE_OPENED" | "DISPUTE_RESOLVED" | "OPEN_TIMEOUT_CANCELLED" | "TASK_CANCELLED" | "POST_REPLY" | "PROOF_SUBMITTED" | "APPLICATION_CANCELLED" | "REPLY_PINNED" | "REPORT_RESOLVED" | "REVIEW_RECEIVED" | "USER_FOLLOWED" | "VERIFICATION_REVIEWED" | "WELCOME";
         };
         /** @description 发起履约争议的原因 */
         OpenDisputeRequest: {
@@ -3812,233 +3895,233 @@ export interface components {
         };
         /** @description 按页返回的查询结果 */
         PagedResultAdminUserView: {
-            items?: components["schemas"]["AdminUserView"][];
+            items: components["schemas"]["AdminUserView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultContentItemView: {
-            items?: components["schemas"]["ContentItemView"][];
+            items: components["schemas"]["ContentItemView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultConversationView: {
-            items?: components["schemas"]["ConversationView"][];
+            items: components["schemas"]["ConversationView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultFrozenTaskView: {
-            items?: components["schemas"]["FrozenTaskView"][];
+            items: components["schemas"]["FrozenTaskView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultMyReplyPostView: {
-            items?: components["schemas"]["MyReplyPostView"][];
+            items: components["schemas"]["MyReplyPostView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultMyReport: {
-            items?: components["schemas"]["MyReport"][];
+            items: components["schemas"]["MyReport"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultMyTaskApplicationView: {
-            items?: components["schemas"]["MyTaskApplicationView"][];
+            items: components["schemas"]["MyTaskApplicationView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultNotificationView: {
-            items?: components["schemas"]["NotificationView"][];
+            items: components["schemas"]["NotificationView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultPointTransactionView: {
-            items?: components["schemas"]["PointTransactionView"][];
+            items: components["schemas"]["PointTransactionView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultPostView: {
-            items?: components["schemas"]["PostView"][];
+            items: components["schemas"]["PostView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultPublicReviewView: {
-            items?: components["schemas"]["PublicReviewView"][];
+            items: components["schemas"]["PublicReviewView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultPublicTaskSummary: {
-            items?: components["schemas"]["PublicTaskSummary"][];
+            items: components["schemas"]["PublicTaskSummary"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultReplyView: {
-            items?: components["schemas"]["ReplyView"][];
+            items: components["schemas"]["ReplyView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultReportGroup: {
-            items?: components["schemas"]["ReportGroup"][];
+            items: components["schemas"]["ReportGroup"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultReportView: {
-            items?: components["schemas"]["ReportView"][];
+            items: components["schemas"]["ReportView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultReviewTicketView: {
-            items?: components["schemas"]["ReviewTicketView"][];
+            items: components["schemas"]["ReviewTicketView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultTaskDisputeView: {
-            items?: components["schemas"]["TaskDisputeView"][];
+            items: components["schemas"]["TaskDisputeView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultTaskDraftView: {
-            items?: components["schemas"]["TaskDraftView"][];
+            items: components["schemas"]["TaskDraftView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultTaskListItemView: {
-            items?: components["schemas"]["TaskListItemView"][];
+            items: components["schemas"]["TaskListItemView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultTaskOverviewItem: {
-            items?: components["schemas"]["TaskOverviewItem"][];
+            items: components["schemas"]["TaskOverviewItem"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultUserFollowView: {
-            items?: components["schemas"]["UserFollowView"][];
+            items: components["schemas"]["UserFollowView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultUserSearchView: {
-            items?: components["schemas"]["UserSearchView"][];
+            items: components["schemas"]["UserSearchView"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         /** @description 按页返回的查询结果 */
         PagedResultVerificationDetail: {
-            items?: components["schemas"]["VerificationDetail"][];
+            items: components["schemas"]["VerificationDetail"][];
             /** Format: int32 */
-            page?: number;
+            page: number;
             /** Format: int32 */
-            size?: number;
+            size: number;
             /** Format: int64 */
-            total?: number;
+            total: number;
         };
         PasswordResetView: {
             /** @description 一次性密码重置凭证，5 分钟内有效 */
@@ -4046,180 +4129,185 @@ export interface components {
         };
         PinnedReplyView: {
             /** Format: int64 */
-            pinnedReplyId?: number;
+            pinnedReplyId: number;
             /** Format: int64 */
-            postId?: number;
+            postId: number;
         };
         PointAccountView: {
             /** Format: int32 */
-            balance?: number;
-            checkedInToday?: boolean;
+            balance: number;
+            checkedInToday: boolean;
             /** Format: int32 */
-            frozenBalance?: number;
+            frozenBalance: number;
             /** @description 最近 7 天内已签到的日期，倒序 */
-            recentCheckInDates?: string[];
+            recentCheckInDates: string[];
             /** Format: int64 */
-            userId?: number;
+            userId: number;
         };
+        /**
+         * @description 积分流水关联的业务类型
+         * @enum {string}
+         */
+        PointBizType: "VERIFICATION" | "CHECK_IN" | "TASK";
         PointTransactionView: {
             /** Format: int32 */
-            balanceAfter?: number;
+            balanceAfter: number;
             /** Format: int32 */
-            balanceDelta?: number;
+            balanceDelta: number;
             /** Format: int64 */
-            bizId?: number;
-            /**
-             * @description 积分流水关联的业务类型
-             * @enum {string}
-             */
-            bizType?: "VERIFICATION" | "CHECK_IN" | "TASK";
+            bizId: number | null;
+            bizType: components["schemas"]["PointBizType"] | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int32 */
-            frozenAfter?: number;
+            frozenAfter: number;
             /** Format: int32 */
-            frozenDelta?: number;
+            frozenDelta: number;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            paymentOrderId?: number;
-            remark?: string;
+            paymentOrderId: number | null;
+            remark: string;
             /** @enum {string} */
-            type?: "INITIAL_VERIFICATION" | "DAILY_CHECK_IN" | "ESCROW_FREEZE" | "ESCROW_SETTLE" | "ESCROW_REFUND";
+            type: "INITIAL_VERIFICATION" | "DAILY_CHECK_IN" | "ESCROW_FREEZE" | "ESCROW_SETTLE" | "ESCROW_REFUND";
         };
         PostDetailView: {
-            images?: components["schemas"]["FileView"][];
-            likedByCurrentUser?: boolean;
-            markedByCurrentUser?: boolean;
-            pinnedReply?: components["schemas"]["ReplyView"];
+            images: components["schemas"]["FileView"][];
+            likedByCurrentUser: boolean;
+            markedByCurrentUser: boolean;
+            pinnedReply: components["schemas"]["ReplyView"] | null;
             /** Format: int64 */
-            pinnedReplyId?: number;
-            post?: components["schemas"]["PostView"];
+            pinnedReplyId: number | null;
+            post: components["schemas"]["PostView"];
         };
         PostInteractionView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY";
+            targetType: "POST" | "REPLY";
             /** @enum {string} */
-            type?: "LIKE" | "MARK";
+            type: "LIKE" | "MARK";
             /** Format: int64 */
-            userId?: number;
+            userId: number;
         };
         /** @description 帖子视图 */
         PostView: {
-            authorAvatarUrl?: string;
+            authorAvatarUrl: string | null;
             /** Format: int64 */
-            authorId?: number;
-            authorName?: string;
-            content?: string;
+            authorId: number;
+            authorName: string | null;
+            content: string;
             /** @description 首图地址，按图片顺序取第一张；无配图时为空 */
-            coverUrl?: string;
+            coverUrl: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /**
              * Format: int32
              * @description 配图数量
              */
-            imageCount?: number;
+            imageCount: number;
             /** Format: int32 */
-            likeCount?: number;
+            likeCount: number;
             /** Format: int32 */
-            markCount?: number;
+            markCount: number;
             /** Format: int64 */
-            pinnedReplyId?: number;
+            pinnedReplyId: number | null;
             /** Format: int32 */
-            replyCount?: number;
+            replyCount: number;
             /**
              * @description 帖子可见性与状态
              * @enum {string}
              */
-            status?: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
+            status: "PUBLISHED" | "PENDING_REVIEW" | "HIDDEN" | "CLOSED" | "DELETED" | "REJECTED";
             tags: string[];
-            title?: string;
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
-            viewerLiked?: boolean;
-            viewerMarked?: boolean;
+            updatedAt: string;
+            viewerLiked: boolean | null;
+            viewerMarked: boolean | null;
         };
         ProposeNegotiationRequest: {
             reason: string;
         };
         PublicReviewView: {
-            comment?: string;
+            comment: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            rating?: number;
+            rating: number;
             /** @enum {string} */
-            revieweeRole?: "REQUESTER" | "PROVIDER";
-            reviewerAvatarUrl?: string;
+            revieweeRole: "REQUESTER" | "PROVIDER";
+            reviewerAvatarUrl: string | null;
             /** Format: int64 */
-            reviewerId?: number;
-            reviewerNickname?: string;
-            reviewerVerified?: boolean;
+            reviewerId: number;
+            reviewerNickname: string;
+            reviewerVerified: boolean;
             /** Format: int64 */
-            taskId?: number;
-            taskTitle?: string;
+            taskId: number;
+            taskTitle: string;
         };
         /** @description 公开主页上的任务摘要 */
         PublicTaskSummary: {
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            category: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /**
              * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            status: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** @description 任务描述前 120 个字符，超出时追加 ... */
-            summary?: string;
-            title?: string;
+            summary: string;
+            title: string;
         };
         /** @description 举报裁决的处罚等级及说明 */
         PunishReportRequest: {
             decisionNote: string;
-            disableAccount?: boolean;
+            /**
+             * @description 省略或传入 null 时不封禁账号
+             * @default false
+             */
+            disableAccount: boolean | null;
             /** Format: int32 */
-            disableDays?: number;
+            disableDays?: number | null;
             scope: components["schemas"]["ReportScope"];
             /**
              * @description 举报处罚等级
@@ -4229,18 +4317,18 @@ export interface components {
         };
         ReadAllConversationsView: {
             /** Format: int64 */
-            unreadCount?: number;
+            unreadCount: number;
             /** Format: int32 */
-            updatedCount?: number;
+            updatedCount: number;
         };
         ReadAllNotificationsEvent: {
             /** Format: int32 */
-            updatedCount?: number;
+            updatedCount: number;
         };
         ReadAllNotificationsView: {
             /** Format: int32 */
-            updatedCount?: number;
-            updatedIds?: number[];
+            updatedCount: number;
+            updatedIds: number[];
         };
         ReasonRequest: {
             reason: string;
@@ -4251,7 +4339,7 @@ export interface components {
             /** Format: email */
             email: string;
             /** @description 昵称长度按 Unicode 码点计算 */
-            nickname?: string;
+            nickname?: string | null;
             password: string;
         };
         RegistrationTokenView: {
@@ -4261,77 +4349,73 @@ export interface components {
         /** @description 回复在公开讨论中的位置，偏移量从 0 开始，一级回复没有楼内偏移量 */
         ReplyLocation: {
             /** Format: int64 */
-            childOffset?: number;
+            childOffset: number | null;
             /** Format: int64 */
-            rootId?: number;
+            rootId: number;
             /** Format: int64 */
-            rootOffset?: number;
+            rootOffset: number;
         };
         /** @description 帖子回复 */
         ReplyView: {
-            authorAvatarUrl?: string;
+            authorAvatarUrl: string | null;
             /** Format: int64 */
-            authorId?: number;
-            authorName?: string;
+            authorId: number;
+            authorName: string | null;
             /** Format: int64 */
-            childCount?: number;
-            childPreview?: components["schemas"]["ReplyView"][];
-            content?: string;
+            childCount: number;
+            childPreview: components["schemas"]["ReplyView"][];
+            content: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            likeCount?: number;
-            likedByCurrentUser?: boolean;
-            parentAuthorName?: string;
+            likeCount: number;
+            likedByCurrentUser: boolean;
+            parentAuthorName: string | null;
             /** @description 我的回复中直接引用的可见评论摘要 */
             parentContentPreview?: string;
             /** Format: int64 */
-            parentReplyId?: number;
+            parentReplyId: number | null;
             /** Format: int64 */
-            postId?: number;
+            postId: number;
             /** Format: int64 */
-            rootReplyId?: number;
+            rootReplyId: number | null;
             /** @enum {string} */
-            status?: "PUBLISHED" | "HIDDEN" | "DELETED";
+            status: "PUBLISHED" | "HIDDEN" | "DELETED";
         };
         ReportDecisionView: {
-            accountDisabled?: boolean;
+            accountDisabled: boolean;
             /** @enum {string} */
-            action?: "DISMISSED" | "PUNISHED";
-            decisionNote?: string;
+            action: "DISMISSED" | "PUNISHED";
+            decisionNote: string;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string;
             /** Format: int64 */
-            id?: number;
-            /**
-             * @description 举报处罚等级
-             * @enum {string}
-             */
-            severity?: "MODERATE" | "SEVERE";
+            id: number;
+            severity: components["schemas"]["Severity"] | null;
             /** Format: int64 */
-            targetId?: number;
-            targetSummary?: string;
+            targetId: number;
+            targetSummary: string | null;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
             /** Format: int64 */
-            targetUserId?: number;
+            targetUserId: number | null;
         };
         /** @description 同一举报目标下待处理工单的聚合 */
         ReportGroup: {
             /** Format: date-time */
-            lastReportedAt?: string;
+            lastReportedAt: string;
             /** Format: int64 */
-            latestReportId?: number;
+            latestReportId: number;
             /** Format: int64 */
-            reportCount?: number;
+            reportCount: number;
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** @description 最近一次举报记录的目标摘要 */
-            targetSummary?: string;
+            targetSummary: string | null;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
         /** @description 同一目标下待处理举报的数量和最大编号 */
         ReportScope: {
@@ -4345,45 +4429,45 @@ export interface components {
              * @description 举报的处理状态
              * @enum {string}
              */
-            code?: "PENDING" | "DISMISSED" | "PUNISHED";
+            code: "PENDING" | "DISMISSED" | "PUNISHED";
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         ReportTargetCount: {
             /** @enum {string} */
-            code?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            code: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         ReportView: {
             /** Format: date-time */
-            createdAt?: string;
-            description?: string;
-            evidenceFileIds?: number[];
-            evidenceSnapshot?: {
+            createdAt: string;
+            description: string | null;
+            evidenceFileIds: number[] | null;
+            evidenceSnapshot: {
                 [key: string]: unknown;
             };
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            moderationDecisionId?: number;
-            reason?: string;
+            moderationDecisionId: number | null;
+            reason: string;
             /** Format: int64 */
-            reporterId?: number;
-            scope?: components["schemas"]["ReportScope"];
+            reporterId: number;
+            scope: components["schemas"]["ReportScope"] | null;
             /**
              * @description 举报的处理状态
              * @enum {string}
              */
-            status?: "PENDING" | "DISMISSED" | "PUNISHED";
+            status: "PENDING" | "DISMISSED" | "PUNISHED";
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** Format: int64 */
-            targetOwnerId?: number;
+            targetOwnerId: number | null;
             /** @enum {string} */
-            targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
+            targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
         ResetPasswordRequest: {
             code: string;
@@ -4403,98 +4487,95 @@ export interface components {
             ruling: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
         };
         ResponseMeta: {
-            requestId?: string;
+            requestId: string;
             /** Format: date-time */
-            timestamp?: string;
+            timestamp: string;
         };
         ReviewReason: {
             reason: string;
         };
         ReviewSummary: {
             /** Format: double */
-            averageRating?: number;
+            averageRating: number;
             /** Format: int64 */
-            providerBreachCount?: number;
+            providerBreachCount: number;
             /** Format: int64 */
-            providerCompletedCount?: number;
+            providerCompletedCount: number;
             /** Format: double */
-            providerPositiveRate?: number;
+            providerPositiveRate: number;
             /** Format: int64 */
-            providerReviewCount?: number;
+            providerReviewCount: number;
             /** Format: int64 */
-            requesterBreachCount?: number;
+            requesterBreachCount: number;
             /** Format: int64 */
-            requesterCompletedCount?: number;
+            requesterCompletedCount: number;
             /** Format: double */
-            requesterPositiveRate?: number;
+            requesterPositiveRate: number;
             /** Format: int64 */
-            requesterReviewCount?: number;
+            requesterReviewCount: number;
         };
         ReviewTicketView: {
             /** Format: int64 */
-            authorId?: number;
+            authorId: number;
             /** Format: date-time */
-            createdAt?: string;
-            decisionNote?: string;
-            fileIds?: number[];
+            createdAt: string;
+            decisionNote: string | null;
+            fileIds: number[] | null;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            handlerId?: number;
-            hitReason?: string;
+            handlerId: number | null;
+            hitReason: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** @enum {string} */
-            status?: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
+            status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
             /** Format: int64 */
-            targetId?: number;
+            targetId: number;
             /** @enum {string} */
-            targetType?: "POST" | "TASK";
-            textSnapshot?: {
+            targetType: "POST" | "TASK";
+            textSnapshot: {
                 [key: string]: unknown;
             };
         };
         /** @description 任务评价 */
         ReviewView: {
-            comment?: string;
+            comment: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int32 */
-            rating?: number;
+            rating: number;
             /** Format: int64 */
-            revieweeId?: number;
+            revieweeId: number;
             /** @enum {string} */
-            revieweeRole?: "REQUESTER" | "PROVIDER";
+            revieweeRole: "REQUESTER" | "PROVIDER";
             /** Format: int64 */
-            reviewerId?: number;
+            reviewerId: number;
             /** Format: int64 */
-            taskId?: number;
+            taskId: number;
         };
+        /**
+         * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
+         * @enum {string}
+         */
+        RewardType: "FREE" | "ONLINE" | "OFFLINE";
         /** @description 可分次填写的任务草稿 */
         SaveTaskDraftRequest: {
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /**
-             * @description 任务品类
-             * @enum {string}
-             */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
-            completionStandard?: string;
+            campus?: components["schemas"]["Campus"] | null;
+            category?: components["schemas"]["TaskCategory"] | null;
+            completionStandard?: string | null;
             /** Format: date-time */
-            deadline?: string;
+            deadline?: string | null;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
-            location?: string;
-            /**
-             * @description 省略时沿用品类默认模式
-             * @enum {string}
-             */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
-            requiresProof?: boolean;
+            deliveryDeadline?: string | null;
+            deliveryLocation?: string | null;
+            description?: string | null;
+            location?: string | null;
+            /** @description 省略时沿用品类默认模式 */
+            matchingMode?: components["schemas"]["MatchingMode"] | null;
+            requiresProof?: boolean | null;
             /**
              * Format: int32
              * @description 线上支付任务正式提交时须填正整数金额（元）
@@ -4502,244 +4583,222 @@ export interface components {
             rewardAmount?: number | null;
             /** @description 线下报酬正式提交时须填写说明，其他类型可留空 */
             rewardDescription?: string | null;
-            /**
-             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-             * @enum {string}
-             */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            rewardType?: components["schemas"]["RewardType"] | null;
             /** @description 私密交付提示，可填写联系方式 */
-            routeHint?: string;
-            title?: string;
+            routeHint?: string | null;
+            title?: string | null;
         };
         /** @description 文字消息正文与来源 */
         SendMessageRequest: {
             content: string;
-            context?: components["schemas"]["MessageContext"];
+            context?: components["schemas"]["MessageContext"] | null;
         };
+        /**
+         * @description 举报处罚等级
+         * @enum {string}
+         */
+        Severity: "MODERATE" | "SEVERE";
         SubmitCompletionRequest: {
             description: string;
         };
         TaskApplicationView: {
             /** Format: int64 */
-            applicantId?: number;
+            applicantId: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            id?: number;
-            message?: string;
+            id: number;
+            message: string;
             /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
+            status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
             /** Format: int64 */
-            taskId?: number;
+            taskId: number;
             /** Format: int32 */
-            termsVersion?: number;
+            termsVersion: number;
         };
         TaskCandidateView: {
             /** Format: int64 */
-            applicantId?: number;
+            applicantId: number;
             /** Format: int64 */
-            applicationId?: number;
-            avatarUrl?: string;
-            bio?: string;
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            college?: string;
+            applicationId: number;
+            avatarUrl: string | null;
+            bio: string | null;
+            campus: components["schemas"]["Campus"] | null;
+            college: string | null;
             /** Format: int64 */
-            completedCount?: number;
+            completedCount: number;
             /** Format: date-time */
-            createdAt?: string;
-            message?: string;
-            nickname?: string;
+            createdAt: string;
+            message: string;
+            nickname: string | null;
             /** Format: double */
-            positiveRate?: number;
+            positiveRate: number;
             /** Format: int64 */
-            reviewCount?: number;
+            reviewCount: number;
             /** @enum {string} */
-            status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
-            verified?: boolean;
+            status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
+            verified: boolean;
         };
+        /**
+         * @description 任务品类
+         * @enum {string}
+         */
+        TaskCategory: "ERRAND" | "AGENCY" | "TUTORING";
         TaskDetailView: {
             /** Format: date-time */
-            acceptedAt?: string;
+            acceptedAt: string | null;
             /** Format: date-time */
-            autoConfirmAt?: string;
+            autoConfirmAt?: string | null;
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
             /** Format: date-time */
-            cancellationAt?: string;
-            /** @enum {string} */
-            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            cancellationAt?: string | null;
+            cancellationReason: components["schemas"]["CancellationReason"] | null;
             /** Format: date-time */
-            cancelledAt?: string;
+            cancelledAt: string | null;
             /** Format: int32 */
-            candidateCount?: number;
+            candidateCount: number | null;
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            category: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            completedAt?: string;
-            completionStandard?: string;
+            completedAt: string | null;
+            completionStandard: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
-            dispute?: components["schemas"]["TaskDisputeView"];
-            /** @enum {string} */
-            escrowStatus?: "FROZEN" | "SETTLED" | "REFUNDED";
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
+            description: string;
+            dispute?: components["schemas"]["TaskDisputeView"] | null;
+            escrowStatus?: components["schemas"]["EscrowStatus"] | null;
             history?: components["schemas"]["TaskHistoryView"][];
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
-            /** @enum {string} */
-            myRole?: "REQUESTER" | "PROVIDER";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
+            myRole: components["schemas"]["TaskRole"] | null;
             negotiations?: components["schemas"]["NegotiationView"][];
             /** Format: int64 */
-            providerId?: number;
-            providerName?: string;
-            providerReputation?: components["schemas"]["TaskReputation"];
-            rejectionReason?: string;
+            providerId: number | null;
+            providerName: string | null;
+            providerReputation: components["schemas"]["TaskReputation"] | null;
+            rejectionReason: string | null;
             /** Format: int64 */
-            requesterId?: number;
-            requesterName?: string;
-            requesterReputation?: components["schemas"]["TaskReputation"];
-            requiresProof?: boolean;
+            requesterId: number;
+            requesterName: string | null;
+            requesterReputation: components["schemas"]["TaskReputation"];
+            requiresProof: boolean;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-            routeHint?: string;
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            routeHint: string | null;
             /**
              * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            status: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             submissions?: components["schemas"]["CompletionSubmissionView"][];
             /** Format: int32 */
-            termsVersion?: number;
-            title?: string;
+            termsVersion: number;
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
+        /** @description 履约争议。管理列表仅返回摘要，发起人、发起角色和原因均为 null */
         TaskDisputeView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            handledAt?: string;
+            handledAt: string | null;
             /** Format: int64 */
-            handlerId?: number;
+            handlerId: number | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            initiatorId?: number;
+            initiatorId: number | null;
+            initiatorRole: components["schemas"]["TaskRole"] | null;
+            reason: string | null;
+            ruling: components["schemas"]["DisputeRuling"] | null;
+            rulingNote: string | null;
             /** @enum {string} */
-            initiatorRole?: "REQUESTER" | "PROVIDER";
-            reason?: string;
-            /**
-             * @description 履约争议裁决结果
-             * @enum {string}
-             */
-            ruling?: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
-            rulingNote?: string;
-            /** @enum {string} */
-            status?: "OPEN" | "RESOLVED";
+            status: "OPEN" | "RESOLVED";
             /** Format: int64 */
-            taskId?: number;
-            /**
-             * @description 任务状态
-             * @enum {string}
-             */
-            taskStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            taskId: number;
+            taskStatus: components["schemas"]["TaskStatus"] | null;
         };
         TaskDraftView: {
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /**
-             * @description 任务品类
-             * @enum {string}
-             */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
-            completionStandard?: string;
+            campus: components["schemas"]["Campus"] | null;
+            category: components["schemas"]["TaskCategory"] | null;
+            completionStandard: string | null;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string | null;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
+            deliveryDeadline: string | null;
+            deliveryLocation: string | null;
+            description: string | null;
             /** Format: int32 */
             draftVersion: number;
             /** Format: int64 */
-            id?: number;
-            location?: string;
-            /**
-             * @description 接单模式
-             * @enum {string}
-             */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            id: number;
+            location: string | null;
+            matchingMode: components["schemas"]["MatchingMode"] | null;
             /** Format: int64 */
-            requesterId?: number;
-            requiresProof?: boolean;
+            requesterId: number;
+            requiresProof: boolean;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
-            /**
-             * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
-             * @enum {string}
-             */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-            routeHint?: string;
-            title?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
+            rewardType: components["schemas"]["RewardType"] | null;
+            routeHint: string | null;
+            title: string | null;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         /** @description 任务的状态流转记录 */
         TaskHistoryView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** @enum {string} */
             eventType: "CREATED" | "EDITED" | "APPROVED" | "REJECTED" | "CANCELLED" | "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "EXTENDED";
-            /**
-             * @description 首次发布时为空
-             * @enum {string}
-             */
-            fromStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            /** @description 首次发布时为空 */
+            fromStatus: components["schemas"]["TaskStatus"] | null;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: int64 */
-            negotiationId?: number;
+            negotiationId: number | null;
             /** Format: date-time */
-            newDeadline?: string;
-            note?: string | null;
+            newDeadline: string | null;
+            note: string | null;
             /** Format: int64 */
-            operatorId?: number;
+            operatorId: number | null;
             /** Format: date-time */
-            originalDeadline?: string;
+            originalDeadline: string | null;
             /** Format: int64 */
-            taskId?: number;
+            taskId: number;
             /**
              * @description 任务状态
              * @enum {string}
@@ -4749,134 +4808,140 @@ export interface components {
         /** @description 任务摘要和双方合作统计 */
         TaskListItemView: {
             /** Format: date-time */
-            acceptedAt?: string;
+            acceptedAt: string | null;
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /** @enum {string} */
-            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
+            cancellationReason: components["schemas"]["CancellationReason"] | null;
             /** Format: date-time */
-            cancelledAt?: string;
+            cancelledAt: string | null;
             /** Format: int32 */
-            candidateCount?: number;
+            candidateCount: number | null;
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            category: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            completedAt?: string;
-            completionStandard?: string;
+            completedAt: string | null;
+            completionStandard: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
+            description: string;
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int64 */
-            providerId?: number;
-            providerName?: string;
-            providerReputation?: components["schemas"]["TaskReputation"];
-            rejectionReason?: string;
+            providerId: number | null;
+            providerName: string | null;
+            providerReputation: components["schemas"]["TaskReputation"] | null;
+            rejectionReason: string | null;
             /** Format: int64 */
-            requesterId?: number;
-            requesterName?: string;
-            requesterReputation?: components["schemas"]["TaskReputation"];
-            requiresProof?: boolean;
+            requesterId: number;
+            requesterName: string | null;
+            requesterReputation: components["schemas"]["TaskReputation"];
+            requiresProof: boolean;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-            routeHint?: string;
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            routeHint: string | null;
             /**
              * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            status: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** Format: int32 */
-            termsVersion?: number;
-            title?: string;
+            termsVersion: number;
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         TaskOverviewItem: {
             /** Format: date-time */
-            cancellationAt?: string;
+            cancellationAt: string | null;
             /** Format: int32 */
-            candidateCount?: number;
+            candidateCount: number;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
+            deliveryDeadline: string;
             /** Format: date-time */
-            dueAt?: string;
+            dueAt: string;
             /** @enum {string} */
-            myRole?: "REQUESTER" | "PROVIDER";
+            myRole: "REQUESTER" | "PROVIDER";
             /** Format: int64 */
-            negotiationId?: number;
+            negotiationId: number | null;
             /** @enum {string} */
-            nextAction?: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "RESPOND" | "CONFIRM";
+            nextAction: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "RESPOND" | "CONFIRM";
             /** Format: int64 */
-            peerId?: number;
-            peerName?: string;
+            peerId: number | null;
+            peerName: string | null;
             /** Format: int64 */
-            proofId?: number;
+            proofId: number | null;
             /** Format: int32 */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /** Format: date-time */
-            submittedAt?: string;
+            submittedAt: string | null;
             /** Format: int64 */
-            taskId?: number;
+            taskId: number;
             /**
              * @description 任务状态
              * @enum {string}
              */
-            taskStatus?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
-            title?: string;
+            taskStatus: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         TaskReputation: {
             /** Format: int64 */
-            completedCount?: number;
+            completedCount: number;
             /** Format: double */
-            positiveRate?: number;
+            positiveRate: number;
             /** Format: int64 */
-            reviewCount?: number;
+            reviewCount: number;
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
+        /** @enum {string} */
+        TaskRole: "REQUESTER" | "PROVIDER";
+        /**
+         * @description 任务状态
+         * @enum {string}
+         */
+        TaskStatus: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
         TaskStatusCount: {
             /**
              * @description 任务状态
              * @enum {string}
              */
-            code?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            code: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** Format: int64 */
-            count?: number;
+            count: number;
         };
         TaskVersionRequest: {
             /** Format: int32 */
@@ -4885,75 +4950,74 @@ export interface components {
         /** @description 任务约定与进度 */
         TaskView: {
             /** Format: date-time */
-            acceptedAt?: string;
+            acceptedAt: string | null;
             /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            /** @enum {string} */
-            cancellationReason?: "REQUESTER_CANCELLED" | "REVIEW_WITHDRAWN" | "RECRUITMENT_TIMEOUT" | "DELIVERY_TIMEOUT" | "MUTUAL_RELEASE" | "NO_FAULT_RELEASE" | "BREACH_REFUND" | "REPORT";
+            campus: "仙林" | "鼓楼" | "浦口" | "苏州";
+            cancellationReason: components["schemas"]["CancellationReason"] | null;
             /** Format: date-time */
-            cancelledAt?: string;
+            cancelledAt: string | null;
             /** Format: int32 */
-            candidateCount?: number;
+            candidateCount: number | null;
             /**
              * @description 任务品类
              * @enum {string}
              */
-            category?: "ERRAND" | "AGENCY" | "TUTORING";
+            category: "ERRAND" | "AGENCY" | "TUTORING";
             /** Format: date-time */
-            completedAt?: string;
-            completionStandard?: string;
+            completedAt: string | null;
+            completionStandard: string;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: date-time */
-            deadline?: string;
+            deadline: string;
             /** Format: date-time */
-            deliveryDeadline?: string;
-            deliveryLocation?: string;
-            description?: string;
+            deliveryDeadline: string;
+            deliveryLocation: string | null;
+            description: string;
             /** Format: int64 */
-            id?: number;
-            location?: string;
+            id: number;
+            location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
-            matchingMode?: "DIRECT_ACCEPT" | "APPLICATION";
+            matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             /** Format: int64 */
-            providerId?: number;
-            providerName?: string;
-            rejectionReason?: string;
+            providerId: number | null;
+            providerName: string | null;
+            rejectionReason: string | null;
             /** Format: int64 */
-            requesterId?: number;
-            requesterName?: string;
-            requiresProof?: boolean;
+            requesterId: number;
+            requesterName: string | null;
+            requiresProof: boolean;
             /**
              * Format: int32
              * @description 线上支付报酬金额（元）
              */
-            rewardAmount?: number;
-            rewardDescription?: string;
+            rewardAmount: number | null;
+            rewardDescription: string | null;
             /**
              * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
              * @enum {string}
              */
-            rewardType?: "FREE" | "ONLINE" | "OFFLINE";
-            routeHint?: string;
+            rewardType: "FREE" | "ONLINE" | "OFFLINE";
+            routeHint: string | null;
             /**
              * @description 任务状态
              * @enum {string}
              */
-            status?: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
+            status: "PENDING_REVIEW" | "OPEN" | "IN_PROGRESS" | "PENDING_CONFIRMATION" | "DISPUTED" | "COMPLETED" | "CANCELLED" | "REJECTED";
             /** Format: int32 */
-            termsVersion?: number;
-            title?: string;
+            termsVersion: number;
+            title: string;
             /** Format: date-time */
-            updatedAt?: string;
+            updatedAt: string;
         };
         TokenLoginRequest: {
             /** Format: email */
             email: string;
             password: string;
-            refreshToken?: string;
+            refreshToken?: string | null;
         };
         /** @description 原生客户端认证令牌及其剩余有效秒数 */
         TokenLoginView: {
@@ -4968,170 +5032,166 @@ export interface components {
             refreshToken: string;
         };
         TokenLogoutRequest: {
-            refreshToken?: string;
+            refreshToken?: string | null;
         };
         TokenRefreshRequest: {
             refreshToken: string;
         };
         UnreadCountView: {
             /** Format: int64 */
-            unreadCount?: number;
+            unreadCount: number;
         };
         /** @description 帖子编辑字段 */
         UpdatePostRequest: {
             content: string;
             /** @description 按显示顺序保留的本帖图片编号 */
-            keepFileIds?: number[];
+            keepFileIds?: number[] | null;
             /** @description 话题标签，去除首尾空白并去重 */
             tags: string[];
             title: string;
         };
         UpdateUserProfileRequest: {
-            bio?: string;
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            college?: string;
-            interestTags?: string[];
+            bio?: string | null;
+            campus?: components["schemas"]["Campus"] | null;
+            college?: string | null;
+            interestTags?: string[] | null;
             /** @description 昵称长度按 Unicode 码点计算 */
             nickname: string;
-            skillTags?: string[];
+            skillTags?: string[] | null;
         };
         UserBlockView: {
-            blockedAvatarUrl?: string;
+            blockedAvatarUrl: string | null;
             /** Format: int64 */
-            blockedId?: number;
-            blockedNickname?: string;
+            blockedId: number;
+            blockedNickname: string | null;
             /** Format: int64 */
-            blockerId?: number;
+            blockerId: number;
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
         };
         UserFollowView: {
-            avatarUrl?: string;
+            avatarUrl: string | null;
             /** Format: date-time */
-            followedAt?: string;
-            mutualFollow?: boolean;
-            nickname?: string;
+            followedAt: string;
+            mutualFollow: boolean;
+            nickname: string;
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
         UserHomepageView: {
-            avatarUrl?: string;
-            bio?: string;
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            college?: string;
-            followedByCurrentUser?: boolean;
+            avatarUrl: string | null;
+            bio: string | null;
+            campus: components["schemas"]["Campus"] | null;
+            college: string | null;
+            followedByCurrentUser: boolean;
             /** Format: int64 */
-            followerCount?: number;
+            followerCount: number;
             /** Format: int64 */
-            followingCount?: number;
-            interestTags?: string[];
-            mutualFollow?: boolean;
-            nickname?: string;
-            reviewSummary?: components["schemas"]["ReviewSummary"];
-            skillTags?: string[];
+            followingCount: number;
+            interestTags: string[];
+            mutualFollow: boolean;
+            nickname: string;
+            reviewSummary: components["schemas"]["ReviewSummary"];
+            skillTags: string[];
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
         UserProfileView: {
-            avatarUrl?: string;
-            bio?: string;
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            college?: string;
-            interestTags?: string[];
-            maskedStudentNumber?: string;
-            nickname?: string;
-            skillTags?: string[];
+            avatarUrl: string | null;
+            bio: string | null;
+            campus: components["schemas"]["Campus"] | null;
+            college: string | null;
+            interestTags: string[];
+            maskedStudentNumber: string | null;
+            nickname: string;
+            skillTags: string[];
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
         UserSearchView: {
-            avatarUrl?: string;
-            bio?: string;
-            /** @enum {string} */
-            campus?: "仙林" | "鼓楼" | "浦口" | "苏州";
-            college?: string;
-            followedByCurrentUser?: boolean;
-            nickname?: string;
+            avatarUrl: string | null;
+            bio: string | null;
+            campus: components["schemas"]["Campus"] | null;
+            college: string | null;
+            followedByCurrentUser: boolean;
+            nickname: string;
             /** Format: int64 */
-            userId?: number;
-            verified?: boolean;
+            userId: number;
+            verified: boolean;
         };
         UserView: {
             /** Format: date-time */
-            createdAt?: string;
-            email?: string;
-            enabled?: boolean;
+            createdAt: string;
+            email: string;
+            enabled: boolean;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** @enum {string} */
-            role?: "USER" | "ADMIN";
+            role: "USER" | "ADMIN";
         };
         /** @description 单个字段的校验问题 */
         ValidationError: {
-            field?: string;
-            message?: string;
+            field: string | null;
+            message: string;
         };
         VerificationCancelledView: {
-            cancelled?: boolean;
+            cancelled: boolean;
             /** Format: int64 */
-            id?: number;
+            id: number;
         };
         VerificationDetail: {
             /** Format: date-time */
-            createdAt?: string;
-            department?: string;
-            evidenceUrl?: string;
+            createdAt: string;
+            department: string | null;
+            evidenceUrl: string;
             /** Format: int64 */
-            id?: number;
-            realName?: string;
-            rejectReason?: string;
+            id: number;
+            realName: string;
+            rejectReason: string | null;
             /** Format: date-time */
-            reviewedAt?: string;
+            reviewedAt: string | null;
             /** Format: int64 */
-            reviewerId?: number;
-            school?: string;
+            reviewerId: number | null;
+            school: string;
             /**
              * @description 实名认证审核状态
              * @enum {string}
              */
-            status?: "PENDING" | "VERIFIED" | "REJECTED";
-            studentNumber?: string;
+            status: "PENDING" | "VERIFIED" | "REJECTED";
+            studentNumber: string;
             /** Format: int64 */
-            userId?: number;
+            userId: number;
         };
         VerificationReviewView: {
             /** Format: int64 */
-            id?: number;
+            id: number;
             /** Format: date-time */
-            reviewedAt?: string;
+            reviewedAt: string;
             /** Format: int64 */
-            reviewerId?: number;
+            reviewerId: number;
             /**
              * @description 实名认证审核状态
              * @enum {string}
              */
-            status?: "PENDING" | "VERIFIED" | "REJECTED";
+            status: "PENDING" | "VERIFIED" | "REJECTED";
         };
         VerificationSubmissionView: {
             /** Format: date-time */
-            createdAt?: string;
+            createdAt: string;
             /** Format: int64 */
-            id?: number;
+            id: number;
             /**
              * @description 实名认证审核状态
              * @enum {string}
              */
-            status?: "PENDING" | "VERIFIED" | "REJECTED";
+            status: "PENDING" | "VERIFIED" | "REJECTED";
             /** Format: int64 */
-            userId?: number;
+            userId: number;
         };
     };
     responses: never;

@@ -1,6 +1,6 @@
 import type { Schema } from '@/api/types'
 
-export function pointEntry(row: Schema<'PointTransactionView'>) {
+export function pointEntry(row: Pick<Schema<'PointTransactionView'>, 'type' | 'balanceDelta' | 'frozenDelta' | 'balanceAfter' | 'frozenAfter'>) {
   const { type, balanceDelta, frozenDelta, balanceAfter, frozenAfter } = row
   const balances = []
   if (balanceAfter != null) balances.push(`可用 ${balanceAfter}`)

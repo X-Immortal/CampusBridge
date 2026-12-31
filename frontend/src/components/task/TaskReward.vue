@@ -2,7 +2,7 @@
 import type { Schema } from '@/api/types'
 
 defineProps<{
-  type?: Schema<'TaskView'>['rewardType']
+  type?: Schema<'TaskView'>['rewardType'] | null
   amount?: number | null
   description?: string | null
 }>()

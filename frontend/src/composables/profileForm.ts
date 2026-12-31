@@ -1,12 +1,11 @@
-import type { JsonBody, Result } from '@/api/types'
+import type { JsonBody } from '@/api/types'
 
-type Profile = Result<'getMyProfile'>
 type Fields = JsonBody<'updateMyProfile'>
 const labels = {
   nickname: '昵称', college: '所属院系', campus: '常驻校区', bio: '个人简介', interestTags: '兴趣标签', skillTags: '技能标签'
 } satisfies Record<keyof Fields, string>
 
-export function profileFields(profile?: Profile): Fields {
+export function profileFields(profile?: Fields): Fields {
   return {
     nickname: profile?.nickname ?? '',
     bio: profile?.bio ?? '',
@@ -18,7 +17,7 @@ export function profileFields(profile?: Profile): Fields {
 }
 
 // 本页改过的字段保留编辑前的值，直到保存或两边改成相同的值。
-export function mergeProfile(base: Fields, draft: Fields, current: Profile) {
+export function mergeProfile(base: Fields, draft: Fields, current: Fields) {
   const nextBase = profileFields(current)
   const values = profileFields(current)
   const conflicts: string[] = []

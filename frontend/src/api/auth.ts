@@ -6,7 +6,7 @@ export function login(data: JsonBody<'login'>) {
 }
 
 export function logout() {
-  return request<void>({ method: 'POST', url: '/auth/logout', session: false, csrf: true })
+  return request<Result<'logout'>>({ method: 'POST', url: '/auth/logout', session: false, csrf: true })
 }
 
 export function verifyResetCode(data: JsonBody<'verifyResetCode'>) {
@@ -14,11 +14,11 @@ export function verifyResetCode(data: JsonBody<'verifyResetCode'>) {
 }
 
 export function confirmPasswordReset(data: JsonBody<'confirmPasswordReset'>) {
-  return request<void>({ method: 'POST', url: '/auth/password/confirm', data, session: false })
+  return request<Result<'confirmPasswordReset'>>({ method: 'POST', url: '/auth/password/confirm', data, session: false })
 }
 
 export function sendResetCode(data: JsonBody<'resetCode'>) {
-  return request<void>({ method: 'POST', url: '/auth/password/send-code', data, session: false })
+  return request<Result<'resetCode'>>({ method: 'POST', url: '/auth/password/send-code', data, session: false })
 }
 
 export function refresh() {
@@ -34,5 +34,5 @@ export function confirmRegistration(data: JsonBody<'confirmRegistration'>) {
 }
 
 export function sendRegistrationCode(data: JsonBody<'registrationCode'>) {
-  return request<void>({ method: 'POST', url: '/auth/register/send-code', data, session: false })
+  return request<Result<'registrationCode'>>({ method: 'POST', url: '/auth/register/send-code', data, session: false })
 }

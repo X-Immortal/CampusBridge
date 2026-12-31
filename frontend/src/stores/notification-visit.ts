@@ -5,7 +5,7 @@ import type { Schema } from '@/api/types'
 import { useInboxStore } from './inbox'
 import { useSessionStore } from './session'
 
-type Notice = Schema<'NotificationView'>
+type Notice = Pick<Schema<'NotificationView'>, 'id' | 'readAt'>
 type VisitMarks = Map<number, 'new' | 'seen'>
 
 export const useNotificationVisitStore = defineStore('notification-visit', () => {
