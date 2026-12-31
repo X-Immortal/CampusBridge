@@ -40,21 +40,22 @@ test('原生页发起会话只发送业务引用，历史游标原样传给分�
   assert.deepEqual(requests[5].params, { page: 1, size: 40 })
 })
 
-test('停止仅取消当前轮次，删除会话与删除单条记忆使用各自的资源路径', async () => {
+test('停止仅取消当前轮次，删除会话与清空记忆使用各自的资源路径', async () => {
   const { api, requests } = client()
   await api.cancel('a/b', 'c/d')
   await api.archive('a/b')
-  await api.memories()
-  await api.updateProfile({ preferredTaskCategories: ['ERRAND'], rewardPreference: null })
-  await api.forget('abc/de')
+  await api.settings()
+  await api.updateSettings({ memoryEnabled: false })
+  await api.clearMemories()
   assert.deepEqual(requests.map(r => [r.method, r.url]), [
     ['POST', '/api/agent/v1/threads/a%2Fb/runs/c%2Fd/cancel'],
     ['DELETE', '/api/agent/v1/threads/a%2Fb'],
-    ['GET', '/api/agent/v1/memories'],
-    ['PATCH', '/api/agent/v1/memories/profile'],
-    ['DELETE', '/api/agent/v1/memories/abc%2Fde']
+    ['GET', '/api/agent/v1/settings'],
+    ['PATCH', '/api/agent/v1/settings'],
+    ['DELETE', '/api/agent/v1/memories']
   ])
-  assert.deepEqual(requests[3].data, { preferredTaskCategories: ['ERRAND'], rewardPreference: null })
+  assert.equal(requests[4].data, undefined)
+  assert.deepEqual(requests[3].data, { memoryEnabled: false })
 })
 
 test('仅启用业务服务时不把站点首页或错误响应当作空会话', async () => {

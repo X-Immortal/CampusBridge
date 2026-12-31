@@ -139,7 +139,7 @@ struct Index {
       } else if (name === Page.Assistant) {
         TaskAssistant({ app: this.app, space: this.space, route: param as Route })
       } else if (name === Page.Preferences) {
-        PreferencesPage({ app: this.app, route: param as Route })
+        PreferencesPage({ app: this.app })
       } else if (name === Page.Sample) {
         Sample({ app: this.app })
       }

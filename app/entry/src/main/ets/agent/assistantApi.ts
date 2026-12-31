@@ -1,5 +1,5 @@
 import type { AxiosInstance } from '@ohos/axios'
-import type { CreateTaskRequestCampusEnum, CreateTaskRequestCategoryEnum, TaskRole } from '../business/api'
+import type { TaskRole } from '../business/api'
 import type { Thread } from './projection'
 
 export interface ThreadSource {
@@ -50,33 +50,9 @@ export interface ArchivePage<T> {
   hasMore: boolean
 }
 
-export interface Memory {
-  memoryId: string
-  category: 'PREFERENCE' | 'EXPERIENCE' | 'CONSTRAINT'
-  source: 'USER_DECLARED' | 'AGENT_INFERRED'
-  content: string
-  updatedAt: string
-}
-
-export interface Privacy {
-  avoidPreciseDormInPublicText?: boolean | null
-}
-
-export interface Preferences {
-  preferredCampuses?: CreateTaskRequestCampusEnum[] | null
-  preferredTaskCategories?: CreateTaskRequestCategoryEnum[] | null
-  typicalAvailableWindows?: string[] | null
-  rewardPreference?: string | null
-  communicationStyle?: string | null
-  privacyPreferences?: Privacy | null
-}
-
-export interface PreferencesView extends Preferences {
-  updatedAt?: string | null
-}
-
-export interface Memories extends ArchivePage<Memory> {
-  profile: PreferencesView
+export interface AssistantSettings {
+  confirmImportantActions: boolean
+  memoryEnabled: boolean
 }
 
 function threadPath(id: string): string {
@@ -120,15 +96,15 @@ export class AssistantApi {
     return this.request('POST', threadPath(threadId) + '/runs/' + encodeURIComponent(runId) + '/cancel')
   }
 
-  memories(page = 1): Promise<Memories> {
-    return this.request('GET', '/memories', undefined, { page, size: 20 })
+  settings(): Promise<AssistantSettings> {
+    return this.request('GET', '/settings')
   }
 
-  updateProfile(patch: Preferences): Promise<PreferencesView> {
-    return this.request('PATCH', '/memories/profile', patch)
+  updateSettings(patch: Partial<AssistantSettings>): Promise<AssistantSettings> {
+    return this.request('PATCH', '/settings', patch)
   }
 
-  forget(memoryId: string): Promise<void> {
-    return this.request('DELETE', '/memories/' + encodeURIComponent(memoryId))
+  clearMemories(): Promise<void> {
+    return this.request('DELETE', '/memories')
   }
 }
