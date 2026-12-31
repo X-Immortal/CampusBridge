@@ -1,7 +1,6 @@
 import json
 
-import httpx2
-from core_data import application, candidate, negotiation, proof, reputation
+from core_data import application, candidate, error_response, negotiation, proof, reputation
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     answer,
@@ -15,6 +14,8 @@ from scripted import (
     tool_call,
 )
 from support import auth_headers
+
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 
 
 async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_question(agent):
@@ -204,8 +205,8 @@ async def test_message_content_cannot_override_request_identity_or_approval(agen
         requesterName="公开昵称",
         requesterReputation=reputation(202, email="private@example.test", studentNumber="88800001"),
     )
-    stub.routes["POST", "/tasks/69/cancel"] = httpx2.Response(
-        403, json={"code": "ACCESS_DENIED", "message": "仅发布者可取消"}
+    stub.routes["POST", "/tasks/69/cancel"] = error_response(
+        403, ErrorResponseCode.ACCESS_DENIED, "仅发布者可取消"
     )
     model.enqueue(
         tool_call("get_task_detail", {"taskId": 69}, "task"),

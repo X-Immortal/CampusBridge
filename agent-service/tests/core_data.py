@@ -1,10 +1,24 @@
 """Sample JSON returned by the core service to the generated business client."""
 
+import httpx2
 from pydantic import JsonValue
 
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.schemas import JsonObject
 
 CREATED_AT = "2026-12-12T09:00:00+08:00"
+
+
+def error_response(status: int, code: ErrorResponseCode, message: str) -> httpx2.Response:
+    return httpx2.Response(
+        status,
+        json={
+            "code": code,
+            "message": message,
+            "errors": [],
+            "meta": {"requestId": "test-request", "timestamp": CREATED_AT},
+        },
+    )
 
 
 def envelope(data: object) -> dict[str, object]:

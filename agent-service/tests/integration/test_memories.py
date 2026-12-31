@@ -7,6 +7,7 @@ from uuid import uuid4
 
 import httpx2
 import pytest
+from core_data import error_response
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -26,6 +27,7 @@ from scripted import (
 )
 from support import PNG, HashEmbeddings, auth_headers
 
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.main import create_app
 from campusbridge_agent.memory.long_term import BACKGROUND_QUERY
 from campusbridge_agent.models.registry import ModelRegistry
@@ -703,8 +705,8 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     stub.balance = 0
     fields = task_fields()
     stub.save(99, fields)
-    stub.routes[("POST", "/task-drafts/99/publish")] = httpx2.Response(
-        409, json={"code": "INSUFFICIENT_POINTS", "message": "积分不足"}
+    stub.routes[("POST", "/task-drafts/99/publish")] = error_response(
+        409, ErrorResponseCode.INSUFFICIENT_POINTS, "积分不足"
     )
     model.enqueue(
         tool_call("get_my_points", {}, "balance"),

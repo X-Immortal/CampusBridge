@@ -1,11 +1,9 @@
-import logging
 from collections.abc import Awaitable, Callable, Mapping
 from contextvars import ContextVar
 from dataclasses import dataclass
 from typing import Literal, Protocol, TypedDict
 
 import httpx2
-from pydantic import BaseModel, Field, ValidationError
 
 from campusbridge_agent.clients.generated.api.discovery import list_content
 from campusbridge_agent.clients.generated.client import AuthenticatedClient
@@ -13,12 +11,11 @@ from campusbridge_agent.clients.generated.errors import UnexpectedStatus
 from campusbridge_agent.clients.generated.models.api_response_void import ApiResponseVoid
 from campusbridge_agent.clients.generated.models.error_response import ErrorResponse
 from campusbridge_agent.clients.generated.types import File
-from campusbridge_agent.errors import AgentErrorCode, BusinessCode, FieldIssue
+from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.errors import BusinessApiError as BusinessApiError
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject
 
-logger = logging.getLogger(__name__)
 _request_context: ContextVar[AgentRuntimeContext | None] = ContextVar(
     "business_context", default=None
 )
@@ -65,12 +62,6 @@ def invalid_response() -> BusinessApiError:
     return BusinessApiError(AgentErrorCode.BUSINESS_API_INVALID_RESPONSE, "校园服务响应格式异常")
 
 
-class BusinessFailure(BaseModel):
-    code: BusinessCode | None = Field(default=None, union_mode="left_to_right")
-    message: str | None = None
-    errors: list[FieldIssue] | None = None
-
-
 async def _authorize(request: httpx2.Request) -> None:
     context = _request_context.get()
     request.headers.pop("Cookie", None)
@@ -79,37 +70,17 @@ async def _authorize(request: httpx2.Request) -> None:
         request.headers["X-Trace-Id"] = context.trace_id
 
 
-async def _check_response(response: httpx2.Response) -> None:
-    if response.is_success:
+async def _check_authentication(response: httpx2.Response) -> None:
+    if response.status_code != 401:
         return
-    try:
-        error = BusinessFailure.model_validate_json(await response.aread())
-    except ValidationError:
-        error = BusinessFailure()
-    defaults = {
-        400: AgentErrorCode.VALIDATION_FAILED,
-        401: AgentErrorCode.AUTHENTICATION_REQUIRED,
-        403: AgentErrorCode.ACCESS_DENIED,
-        404: AgentErrorCode.RESOURCE_NOT_FOUND,
-        409: AgentErrorCode.BUSINESS_CONFLICT,
-    }
-    default = defaults.get(response.status_code, AgentErrorCode.BUSINESS_API_ERROR)
     context = _request_context.get()
-    if context and response.status_code == 401:
+    if context:
         context.run.authentication_required = True
-    logger.info(
-        "Business API refused request trace_id=%s status=%s code=%s",
-        context.trace_id if context else None,
-        response.status_code,
-        error.code or default,
-    )
-    raise BusinessApiError(
-        default,
-        error.message or "校园服务无法完成请求",
-        error.errors,
-        http_status=response.status_code,
-        external_code=error.code,
-    )
+    # A lost error body does not change the server's authentication decision.
+    try:
+        await response.aread()
+    except httpx2.RequestError as exc:
+        raise BusinessApiError(AgentErrorCode.AUTHENTICATION_REQUIRED, "登录已失效") from exc
 
 
 class BusinessApi:
@@ -122,7 +93,7 @@ class BusinessApi:
             timeout=httpx2.Timeout(10.0, connect=3.0),
             follow_redirects=False,
             transport=transport,
-            event_hooks={"request": [_authorize], "response": [_check_response]},
+            event_hooks={"request": [_authorize], "response": [_check_authentication]},
         )
         # The shared transport attaches credentials from the current request only.
         self.client = AuthenticatedClient(
@@ -151,7 +122,14 @@ class BusinessApi:
                 if not envelope.mime_type.startswith("image/"):
                     raise invalid_response()
                 return envelope
-            if envelope is None or isinstance(envelope, ErrorResponse):
+            if isinstance(envelope, ErrorResponse):
+                raise BusinessApiError(
+                    envelope.code,
+                    envelope.message,
+                    [{"field": issue.field, "message": issue.message} for issue in envelope.errors],
+                    http_status=response.status_code,
+                )
+            if envelope is None:
                 raise invalid_response()
             # The SDK passes primitive JSON values through, including null on scalar endpoints.
             if (envelope.data is None) != isinstance(envelope, ApiResponseVoid):

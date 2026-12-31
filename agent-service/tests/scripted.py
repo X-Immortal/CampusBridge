@@ -10,7 +10,7 @@ import httpx
 import httpx2
 from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState  # pyright: ignore[reportMissingTypeStubs]
-from core_data import draft_view, envelope, task_item
+from core_data import draft_view, envelope, error_response, task_item
 from fastapi import FastAPI
 from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackManagerForLLMRun
 from langchain_core.language_models import BaseChatModel
@@ -22,6 +22,7 @@ from starlette.types import ASGIApp
 from support import WINDOW_ID, auth_headers
 
 from campusbridge_agent.api.dependencies import AppServices
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.main import create_app
@@ -219,19 +220,19 @@ class BusinessStub:
         if path.startswith("/task-drafts/"):
             draft_id = int(path.split("/")[2])
             if draft_id not in self.drafts:
-                return httpx2.Response(404, json={"code": "DRAFT_NOT_FOUND"})
+                return error_response(404, ErrorResponseCode.TASK_NOT_FOUND, "任务不存在")
             if (
                 method != "GET"
                 and int(request.url.params["draftVersion"]) != self.drafts[draft_id]["draftVersion"]
             ):
-                return httpx2.Response(
-                    409, json={"code": "RESOURCE_CONFLICT", "message": "草稿已被修改"}
-                )
+                return error_response(409, ErrorResponseCode.RESOURCE_CONFLICT, "草稿已被修改")
             if path.endswith("/publish"):
                 self.publish_requests.append(kwargs)
                 if self.expire_publishes:
                     self.expire_publishes -= 1
-                    return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
+                    return error_response(
+                        401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
+                    )
                 self.drafts.pop(draft_id)
                 return success({**self.task, **kwargs})
             if method == "DELETE":
@@ -255,9 +256,7 @@ class BusinessStub:
             return success({**self.task, **kwargs}, status=201)
         if path == "/tasks/69" and method == "PUT":
             if kwargs["termsVersion"] != self.task["termsVersion"]:
-                return httpx2.Response(
-                    409, json={"code": "TASK_STATE_CONFLICT", "message": "约定已修改"}
-                )
+                return error_response(409, ErrorResponseCode.TASK_STATE_CONFLICT, "约定已修改")
             self.task = {
                 **self.task,
                 **kwargs,

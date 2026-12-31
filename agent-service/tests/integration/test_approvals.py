@@ -1,8 +1,7 @@
 import json
 
-import httpx2
 import pytest
-from core_data import application, negotiation
+from core_data import application, error_response, negotiation
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -19,6 +18,8 @@ from scripted import (
     tool_call,
 )
 from support import auth_headers
+
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 
 
 async def test_publish_after_restart_uses_displayed_content_with_fresh_credentials(settings):
@@ -125,8 +126,8 @@ async def test_edit_task_forwards_full_content_without_loading_task(agent):
 async def test_proof_replacement_is_decided_by_business_api(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["POST", "/tasks/69/completion/confirm"] = httpx2.Response(
-        409, json={"code": "TASK_STATE_CONFLICT", "message": "当前任务状态不允许此操作"}
+    stub.routes["POST", "/tasks/69/completion/confirm"] = error_response(
+        409, ErrorResponseCode.TASK_STATE_CONFLICT, "当前任务状态不允许此操作"
     )
     model.enqueue(tool_call("confirm_completion", {"taskId": 69, "proofId": 41}))
     _, panel = await run(

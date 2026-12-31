@@ -4,7 +4,7 @@ import json
 
 import httpx2
 import pytest
-from core_data import draft_view, envelope
+from core_data import draft_view, envelope, error_response
 
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
@@ -18,15 +18,15 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 
 async def test_error_translation_and_request_headers():
     async def respond(request):
-        assert request.url.path == "/api/v1/task-drafts/42"
+        assert request.url.path == "/api/v1/task-drafts/0"
         assert request.headers["Authorization"] == "Bearer test-only-token"
         assert request.headers["X-Trace-Id"] == "trace-one"
         return httpx2.Response(
-            409,
+            400,
             json={
-                "code": "TASK_STATE_CONFLICT",
-                "message": "任务状态已变化",
-                "errors": [{"field": None, "message": "状态冲突"}],
+                "code": "VALIDATION_FAILED",
+                "message": "请求参数校验失败",
+                "errors": [{"field": "draftId", "message": "必须为正数"}],
                 "meta": {"requestId": "trace-one", "timestamp": "2026-12-12T12:00:00+08:00"},
             },
         )
@@ -38,16 +38,16 @@ async def test_error_translation_and_request_headers():
     try:
         with pytest.raises(BusinessApiError) as captured:
             await business.call(
-                context, get_task_draft.asyncio_detailed(client=business.client, draft_id=42)
+                context, get_task_draft.asyncio_detailed(client=business.client, draft_id=0)
             )
         error = captured.value
         assert (error.http_status, error.code, error.message) == (
-            409,
-            "TASK_STATE_CONFLICT",
-            "任务状态已变化",
+            400,
+            "VALIDATION_FAILED",
+            "请求参数校验失败",
         )
-        assert error.code is ErrorResponseCode.TASK_STATE_CONFLICT
-        assert error.errors == [{"field": None, "message": "状态冲突"}]
+        assert error.code is ErrorResponseCode.VALIDATION_FAILED
+        assert error.errors == [{"field": "draftId", "message": "必须为正数"}]
     finally:
         await business.close()
 
@@ -58,7 +58,7 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
         key = request.url.path.rsplit("/", 1)[-1]
         assert request.headers["Authorization"] == f"Bearer access-{key}"
         assert request.headers["X-Trace-Id"] == f"trace-{key}"
-        return httpx2.Response(401, json={"code": "AUTHENTICATION_REQUIRED"})
+        return error_response(401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录")
 
     business = BusinessApi("http://business", transport=httpx2.MockTransport(respond))
 
@@ -135,30 +135,5 @@ async def test_success_preserves_required_nullable_fields(compressed):
         )
         assert isinstance(draft, TaskDraftView)
         assert draft.id == 42 and draft.category is TaskCategory.ERRAND and draft.title is None
-    finally:
-        await business.close()
-
-
-@pytest.mark.parametrize(
-    "payload,expected",
-    [
-        ({"code": "TASK_REFUSED", "message": "暂不可用"}, "TASK_REFUSED"),
-        ({"code": "not an error code", "message": {"untrusted": 42}}, "BUSINESS_CONFLICT"),
-        ({"errors": "malformed"}, "BUSINESS_CONFLICT"),
-    ],
-)
-async def test_service_error_uses_safe_field_types(payload, expected):
-    business = BusinessApi(
-        "http://business",
-        transport=httpx2.MockTransport(lambda request: httpx2.Response(409, json=payload)),
-    )
-    try:
-        with pytest.raises(BusinessApiError) as captured:
-            await business.call(
-                None, get_task_draft.asyncio_detailed(client=business.client, draft_id=42)
-            )
-        assert captured.value.code == expected
-        assert isinstance(captured.value.message, str)
-        assert captured.value.errors == []
     finally:
         await business.close()

@@ -10,7 +10,8 @@ from starlette.exceptions import HTTPException
 from starlette.middleware.base import RequestResponseEndpoint
 from starlette.responses import Response
 
-from campusbridge_agent.errors import AgentError, AgentErrorCode, ApiError, BusinessCode, FieldIssue
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
+from campusbridge_agent.errors import AgentError, AgentErrorCode, ApiError, FieldIssue
 from campusbridge_agent.schemas import ApiModel
 
 logger = logging.getLogger(__name__)
@@ -29,7 +30,7 @@ class ApiResponse[T](ApiModel):
 
 
 class ErrorResponse(ApiModel):
-    code: AgentErrorCode | BusinessCode
+    code: AgentErrorCode | ErrorResponseCode
     message: str
     errors: list[FieldIssue]
     meta: ResponseMeta

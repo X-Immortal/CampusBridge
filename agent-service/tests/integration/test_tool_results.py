@@ -3,7 +3,7 @@ from collections import Counter
 
 import httpx2
 import pytest
-from core_data import envelope
+from core_data import envelope, error_response
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -20,6 +20,8 @@ from scripted import (
     tool_call,
 )
 from support import auth_headers
+
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 
 
 async def test_lost_write_response_does_not_constrain_the_next_call(settings):
@@ -62,14 +64,7 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
     "failure",
     [
         httpx2.ConnectTimeout("connection failed"),
-        httpx2.Response(
-            409,
-            json={
-                "code": "RESOURCE_CONFLICT",
-                "message": "约定已更新",
-                "errors": [{"field": "termsVersion", "message": "版本冲突"}],
-            },
-        ),
+        error_response(409, ErrorResponseCode.TASK_STATE_CONFLICT, "当前任务状态不允许此操作"),
         httpx2.Response(502),
     ],
 )
@@ -90,8 +85,8 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     if isinstance(failure, httpx2.ConnectTimeout):
         assert result["code"] == "SERVICE_UNAVAILABLE" and "outcome" not in result
     elif failure.status_code == 409:
-        assert result["code"] == "RESOURCE_CONFLICT" and "outcome" not in result
-        assert result["errors"] == [{"field": "termsVersion", "message": "版本冲突"}]
+        assert result["code"] == "TASK_STATE_CONFLICT" and "outcome" not in result
+        assert result["errors"] == []
     else:
         assert result["outcome"] == "unknown"
     assert len(stub.calls) == 1
@@ -157,12 +152,14 @@ def assert_paired_tool_messages(messages):
 async def test_unapproved_call_reports_authentication_from_status(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["GET", "/tasks/69"] = httpx2.Response(401, json={"code": "INVALID_CREDENTIALS"})
-    model.enqueue(tool_call("get_task_detail", {"taskId": 69}))
-    _, events = await run(client, thread, "查看任务")
+    stub.routes["GET", "/task-drafts/7"] = error_response(
+        401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
+    )
+    model.enqueue(tool_call("get_task_draft", {"draftId": 7}))
+    _, events = await run(client, thread, "查看草稿")
     assert events[-1]["type"] == "RUN_ERROR"
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
-    del stub.routes["GET", "/tasks/69"]
+    del stub.routes["GET", "/task-drafts/7"]
     model.enqueue(tool_call("get_task_detail", {"taskId": 69}, "new-read"))
     _, done = await run(
         client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
@@ -174,6 +171,24 @@ async def test_unapproved_call_reports_authentication_from_status(agent):
         for m in model.calls[-1]
         if isinstance(m, ToolMessage)
     )
+
+
+async def test_401_with_a_truncated_body_stops_after_the_approved_call(agent):
+    class InterruptedBody(httpx2.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{"code":'
+            raise httpx2.ReadError("connection lost")
+
+    client, model, stub = agent
+    stub.routes["POST", "/tasks"] = httpx2.Response(401, stream=InterruptedBody())
+    thread = await create_thread(client)
+    model.enqueue(tool_call("publish_task", task_fields(), "publish"))
+    _, panel = await run(client, thread, "发布任务")
+    _, events = await run(client, thread, resume=approval(panel))
+    assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+    assert len(model.calls) == len(stub.calls) == 1
+    (receipt,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    assert receipt["code"] == "AUTHENTICATION_REQUIRED" and "outcome" not in receipt
 
 
 async def test_approved_write_401_records_error_and_continue_reasons_again(agent):
@@ -204,11 +219,13 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
 async def test_401_preserves_parallel_approval_for_the_refreshed_session(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["GET", "/tasks/69"] = httpx2.Response(401)
+    stub.routes["GET", "/task-drafts/7"] = error_response(
+        401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
+    )
     publish = tool_call("publish_task", task_fields(), "publish")
-    read = tool_call("get_task_detail", {"taskId": 69}, "read")
+    read = tool_call("get_task_draft", {"draftId": 7}, "read")
     model.enqueue(AIMessage(content="", tool_calls=[*publish.tool_calls, *read.tool_calls]))
-    _, events = await run(client, thread, "发布并查看任务")
+    _, events = await run(client, thread, "发布并查看草稿")
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
     assert len(model.calls) == 1 and len(stub.calls) == 1
     detail = await thread_detail(client, thread)
@@ -222,7 +239,7 @@ async def test_401_preserves_parallel_approval_for_the_refreshed_session(agent):
     }
     _, events = await run(client, thread, resume=[reply], headers=auth_headers(sid="renewed"))
     assert finished(events)
-    assert [call[:2] for call in stub.calls] == [("GET", "/tasks/69"), ("POST", "/tasks")]
+    assert [call[:2] for call in stub.calls] == [("GET", "/task-drafts/7"), ("POST", "/tasks")]
     assert_paired_tool_messages(model.calls[-1])
     assert not any(m.response_metadata.get("control") for m in model.calls[-1])
 

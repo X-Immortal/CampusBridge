@@ -1,7 +1,5 @@
 from enum import StrEnum
-from typing import Annotated
 
-from pydantic import StringConstraints
 from typing_extensions import TypedDict
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
@@ -10,11 +8,6 @@ from campusbridge_agent.clients.generated.models.error_response_code import Erro
 class FieldIssue(TypedDict):
     field: str | None
     message: str
-
-
-type BusinessCode = (
-    ErrorResponseCode | Annotated[str, StringConstraints(pattern=r"^[A-Z][A-Z0-9_]{0,79}$")]
-)
 
 
 class AgentErrorCode(StrEnum):
@@ -36,7 +29,6 @@ class AgentErrorCode(StrEnum):
     RUN_CANCELLED = ("RUN_CANCELLED", 409)
     AGENT_RUN_FAILED = ("AGENT_RUN_FAILED", 500)
     INTERNAL_ERROR = ("INTERNAL_ERROR", 500)
-    BUSINESS_API_ERROR = ("BUSINESS_API_ERROR", 502)
     BUSINESS_API_INVALID_RESPONSE = ("BUSINESS_API_INVALID_RESPONSE", 502)
     SERVICE_UNAVAILABLE = ("SERVICE_UNAVAILABLE", 503)
     HTTP_ERROR = ("HTTP_ERROR", 500)
@@ -45,15 +37,17 @@ class AgentErrorCode(StrEnum):
 class AgentError(Exception):
     def __init__(
         self,
-        code: AgentErrorCode,
+        code: AgentErrorCode | ErrorResponseCode,
         message: str,
         errors: list[FieldIssue] | None = None,
         *,
         http_status: int | None = None,
-        external_code: BusinessCode | None = None,
     ) -> None:
-        self.code = external_code or code
-        self.http_status = code.http_status if http_status is None else http_status
+        if http_status is None:
+            assert isinstance(code, AgentErrorCode)
+            http_status = code.http_status
+        self.code = code
+        self.http_status = http_status
         self.message = message
         self.errors = errors or []
         super().__init__(self.code)

@@ -5,6 +5,7 @@ import json
 from base64 import b64decode
 
 import httpx2
+from core_data import error_response
 from langchain_core.messages import HumanMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -20,6 +21,7 @@ from scripted import (
 )
 from support import PNG, auth_headers
 
+from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
 
@@ -142,13 +144,13 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         assert request.headers["Authorization"] == headers["Authorization"]
         calls.append(request.url.path)
         if request.url.path.endswith("/99/avatar"):
-            return httpx2.Response(403, json={"code": "ACCESS_DENIED", "message": "没有访问权限"})
+            return error_response(404, ErrorResponseCode.USER_NOT_FOUND, "头像文件不存在")
         return httpx2.Response(200, content=b64decode(PNG), headers={"Content-Type": "image/png"})
 
     model = ScriptedModel()
     model.enqueue(
         *(tool_call(tool, args, tool) for tool, args, _ in cases),
-        tool_call("read_user_avatar", {"userId": 99}, "refused"),
+        tool_call("read_user_avatar", {"userId": 99}, "missing"),
     )
     app = create_app(
         settings,
@@ -167,7 +169,7 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
             i["toolCallId"]: i["content"] for i in timeline if i["kind"] == "tool_result"
         }
         messages = {m.tool_call_id: m for m in model.calls[-1] if isinstance(m, ToolMessage)}
-        assert messages["refused"].status == "error" and "没有访问权限" in results["refused"]
+        assert messages["missing"].status == "error" and "头像文件不存在" in results["missing"]
         for name, args, _ in cases:
             assert messages[name].content == [text(results[name]), BLOCK]
             receipt = json.loads(results[name])
