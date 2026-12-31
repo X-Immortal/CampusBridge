@@ -190,6 +190,28 @@ async def test_turn_batches_include_six_recent_turns_and_question_context(
     assert [m["content"] for m in recalled(main.calls[-1])] == [preference]
 
 
+async def test_photo_and_form_turns_limit_the_batch_without_sending_raw_data(settings, uid):
+    headers = auth_headers(uid)
+    settings.memory_extraction_turns = 7
+    async with memory_app(settings) as (client, _, extractor, services):
+        sdk = services.memories.client
+        completed = observe_batches(sdk)
+        extractor.enqueue(facts())
+        thread = await create_thread(client, headers)
+        await run(client, thread, "第一轮已经超出最近六轮", headers=headers)
+        photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
+        action = {"name": "preview", "surfaceId": "draft", "sourceComponentId": "editor"}
+        await run(client, thread, [photo], headers=headers)
+        await run(client, thread, headers=headers, forwardedProps={"userAction": action})
+        for text in ["在仙林", "晚上有空", "经常打球", "周末也行"]:
+            await run(client, thread, text, headers=headers)
+        await asyncio.wait_for(completed.wait(), timeout=15)
+        rows = sdk.add.await_args.args[0]
+        assert "第一轮" not in str(rows)
+        assert PNG not in str(rows) and "sourceComponentId" not in str(rows)
+        assert "在仙林" in str(rows) and "周末也行" in str(rows)
+
+
 async def test_idle_batch_after_parallel_resume_includes_answer(settings, uid):
     headers = auth_headers(uid)
     settings.memory_idle_seconds = 1

@@ -30,12 +30,9 @@ def dialogue(messages: Sequence[BaseMessage], since: datetime | None) -> list[di
             continue
         if isinstance(message, AIMessage):
             role, text = "assistant", message.text
-        elif (
-            isinstance(message, HumanMessage)
-            and not meta.get("control")
-            and "userAction" not in meta
-        ):
-            role, text = "user", message.text
+        elif isinstance(message, HumanMessage) and not meta.get("control"):
+            # Forms and image-only requests count as turns even without extractable text.
+            role, text = "user", "" if "userAction" in meta else message.text
         elif isinstance(message, ToolMessage) and meta.get("userReply"):
             role = "user"
             text = json.dumps(
@@ -44,9 +41,8 @@ def dialogue(messages: Sequence[BaseMessage], since: datetime | None) -> list[di
             )
         else:
             continue
-        if not text.strip():
-            continue
-        rows.append({"role": role, "content": f"[{timestamp}] {text}" if timestamp else text})
+        if text.strip():
+            rows.append({"role": role, "content": f"[{timestamp}] {text}" if timestamp else text})
         if isinstance(message, HumanMessage) and not (meta.get("questionId") or meta.get("steer")):
             turns += 1
             if turns == RECENT_TURNS:
@@ -76,6 +72,8 @@ class MemoryExtraction:
         self.pending: dict[tuple[int, str], PendingBatch] = {}
 
     def record(self, user_id: int, thread_id: str, *, new_turn: bool) -> None:
+        if self.memories.client is None:
+            return
         key = user_id, thread_id
         previous = self.pending.pop(key, None)
         if previous:
@@ -103,12 +101,12 @@ class MemoryExtraction:
 
     async def _extract(self, user_id: int, thread_id: str) -> None:
         try:
-            snapshot = await self.graph.aget_state(graph_config(thread_id))
             accounts = self.memories.accounts
             async with accounts.memory_lock(user_id):
                 settings = await accounts.memory(user_id)
                 if not settings.enabled:
                     return
+                snapshot = await self.graph.aget_state(graph_config(thread_id))
                 rows = dialogue(snapshot.values.get("messages", []), settings.since)
                 if rows:
                     await self.memories.configured().add(rows, user_id=str(user_id), infer=True)

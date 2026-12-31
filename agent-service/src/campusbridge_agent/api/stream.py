@@ -99,10 +99,7 @@ async def produce_events(
         if agent.final_state is not None:
             messages = agent.final_state.values.get("messages", [])
             context.run.acknowledge(messages)
-            if services.memories.client:
-                services.extraction.record(
-                    context.user_id, input.thread_id, new_turn=run.starts_turn
-                )
+            services.extraction.record(context.user_id, input.thread_id, new_turn=run.starts_turn)
             try:
                 await services.threads.touch(context, messages)
             except SQLAlchemyError as exc:
