@@ -22,33 +22,41 @@ function object(value: unknown): value is Data {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-// JSON Pointer 的空路径表示完整替换，缺少 value 表示移除。只复制修改路径上的容器。
+const indexKey = /^(0|[1-9]\d*)$/
+
+// 与服务端 A2UI DataModel 一致，删除列表项保留索引，新建列表补齐空位。
 export function patch(root: Data, path: string, value?: unknown): Data {
-  if (path === '') {
+  if ((path && !path.startsWith('/')) || /~(?![01])/.test(path)) throw new Error('编辑路径无效')
+  const keys = path.split('/').filter(Boolean).map(key => key.replace(/~1/g, '/').replace(/~0/g, '~'))
+  if (keys.some(key => ['__proto__', 'constructor', 'prototype'].includes(key))) throw new Error('编辑路径无效')
+  const remove = value == null
+  if (!keys.length) {
+    if (remove) return {}
     if (!object(value)) throw new Error('编辑区缺少完整数据')
     return value
   }
-  if (!path.startsWith('/') || /~(?![01])/.test(path)) throw new Error('编辑路径无效')
-  const keys = path.slice(1).split('/').map(key => key.replace(/~1/g, '/').replace(/~0/g, '~'))
   function replace(source: unknown, depth: number): unknown {
     const key = keys[depth]
     const leaf = depth === keys.length - 1
+    if (source == null) source = indexKey.test(key) ? [] : {}
     if (Array.isArray(source)) {
-      const copy = source.slice()
       const index = Number(key)
-      if (!/^(0|[1-9]\d*)$/.test(key) || index >= copy.length) throw new Error('列表已变化')
-      if (!leaf) copy[index] = replace(copy[index], depth + 1)
-      else if (value === undefined) copy.splice(index, 1)
-      else copy[index] = value
+      if (remove && (!indexKey.test(key) || index >= source.length || (!leaf && source[index] == null))) return source
+      if (!indexKey.test(key) || index > 10000) throw new Error('列表索引无效')
+      const copy = source.slice()
+      while (copy.length <= index) copy.push(null)
+      copy[index] = leaf ? value ?? null : replace(source[index], depth + 1)
       return copy
     }
-    if (source != null && !object(source)) throw new Error('字段类型已变化')
-    const copy: Data = object(source) ? { ...source } : {}
-    if (leaf && value === undefined) delete copy[key]
-    else Object.defineProperty(copy, key, {
-      value: leaf ? value : replace(Object.prototype.hasOwnProperty.call(copy, key) ? copy[key] : undefined, depth + 1),
-      enumerable: true, writable: true, configurable: true
-    })
+    if (!object(source)) {
+      if (remove) return source
+      throw new Error('字段类型已变化')
+    }
+    const current = Object.prototype.hasOwnProperty.call(source, key) ? source[key] : undefined
+    if (remove && !leaf && current == null) return source
+    const copy = { ...source }
+    if (leaf && remove) delete copy[key]
+    else copy[key] = leaf ? value : replace(current, depth + 1)
     return copy
   }
   return replace(root, 0) as Data

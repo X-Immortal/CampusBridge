@@ -121,11 +121,29 @@ test('只应用基准修订匹配的更新，断档查询最新快照，旧事�
 
 test('JSON Pointer 支持转义键、数组和删除，不能改写继承属性', () => {
   const data = { 'a/b': { '~': [1, 2] } }
-  assert.deepEqual(patch(data, '/a~1b/~0/0'), { 'a/b': { '~': [2] } })
+  assert.deepEqual(patch(data, '/a~1b/~0/0'), { 'a/b': { '~': [null, 2] } })
   assert.deepEqual(patch(data, '/a~1b/~0/0', false), { 'a/b': { '~': [false, 2] } })
-  patch({}, '/__proto__/unexpected', 1)
+  assert.throws(() => patch({}, '/__proto__/unexpected', 1))
   assert.equal('unexpected' in {}, false)
-  assert.throws(() => patch(data, '/a~1b/~0/22', true))
+  assert.throws(() => patch(data, '/a~1b/~0/10001', true))
+  assert.throws(() => patch(data, '/a~1b/~0/01', true))
+})
+
+test('按服务端的列表索引增删字段，后续修改和追加输入使用同一份数据', async () => {
+  const editor = fixture().create()
+  const changes = [
+    { path: '/items', value: ['甲', '乙'] }, { path: '/items/0' }, { path: '/items/3', value: '丙' },
+    { path: '/items/1', value: '乙门' }, { path: '/zones/1/location', value: '东门' },
+    { path: '/unknown/place' }, { path: '/zones/0/place' }, { path: '/items/10' }, { path: '/fields/rewardAmount' }
+  ]
+  await editor.receive({ surfaceId, baseRevision: 1, revision: 2, open: true, a2ui_operations: changes.map(change =>
+    ({ version, updateDataModel: { surfaceId, ...change } })) })
+  assert.deepEqual(canvasContext([editor]).a2uiClientDataModel?.surfaces.draft, {
+    fields: { location: '东门' }, items: [null, '乙门', null, '丙'], zones: [null, { location: '东门' }]
+  })
+  assert.equal(initial.fields.rewardAmount, 10)
+  assert.deepEqual(patch(editor.data, ''), {})
+  assert.deepEqual(patch(editor.data, '/', initial), initial)
 })
 
 test('打开编辑器时回传相同字段不产生无效版本，网络失败后可以继续保存', async () => {
