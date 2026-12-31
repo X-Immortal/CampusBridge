@@ -1,0 +1,193 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import type { Page, Route } from 'playwright'
+import { browserTest, button, image, result, token } from './fixture'
+import type { AgentSchema, Canvas, TimelineItem } from '@/api/agent'
+
+const catalog = JSON.parse(readFileSync('../agent-service/src/campusbridge_agent/ui/campus_catalog.json', 'utf8'))
+const threadId = 'conversation'
+const url = '/workspace/agent/' + threadId
+const api = '**/api/agent/v1'
+const thread = api + '/threads/' + threadId
+const stream = thread + '/runs/stream'
+const message = (page: Page) => page.getByLabel('给校园助手发消息')
+const header = (route: Route) => route.request().headers()['x-window-id']
+
+function detail(options: Partial<AgentSchema<'ThreadDetail'>> = {}): AgentSchema<'ThreadDetail'> {
+  return {
+    threadId, title: '校园互助', status: 'ACTIVE', lastMessagePreview: null, createdAt: '', updatedAt: '',
+    executionState: 'idle', isInitiator: false, pendingInterrupts: [], timeline: [], canvases: [], hasMore: false,
+    nextBefore: null, ...options
+  }
+}
+
+async function setup(page: Page, state: AgentSchema<'ThreadDetail'>) {
+  await page.context().route(api + '/threads?*', route => result(route, { items: [state], page: 1, hasMore: false }))
+  await page.context().route(thread + '?*', route => result(route, state))
+}
+
+function respond(route: Route, events: object[] = [], terminal = true) {
+  const run = { runId: route.request().postDataJSON().runId, threadId }
+  const frames = [{ type: 'RUN_STARTED', ...run }, ...events]
+  if (terminal) frames.push({ type: 'RUN_FINISHED', ...run })
+  return route.fulfill({ contentType: 'text/event-stream', body: frames.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
+}
+
+function canvas(location: string, revision: number, open = true): Canvas {
+  const surfaceId = 'draft'
+  return { surfaceId, revision, open, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components: [
+      { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
+    ] } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { fields: { location, rewardAmount: 10 } } } }
+  ] }
+}
+
+browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和输入，关闭后不再随消息发送', async page => {
+  const state = detail({ canvases: [canvas('东门', 1)] })
+  await setup(page, state)
+  const saves: AgentSchema<'CanvasChange'>[] = []
+  const runs: AgentSchema<'StreamInput'>[] = []
+  await page.route(thread + '/canvases/draft', route => {
+    if (route.request().method() === 'GET') return result(route, state.canvases[0])
+    const change = route.request().postDataJSON()
+    saves.push(change)
+    if (saves.length === 1) {
+      state.canvases = [canvas('南门', 2)]
+      return route.fulfill({ status: 409, json: { code: 'BUSINESS_CONFLICT', message: '编辑内容已更新' } })
+    }
+    state.canvases = [canvas(change.data?.fields.location ?? '北门', change.revision + 1, change.open)]
+    return result(route, state.canvases[0])
+  })
+  await page.route(stream, route => {
+    runs.push(route.request().postDataJSON())
+    return respond(route)
+  })
+  await page.goto(url)
+  const location = page.locator('.canvas input[type=text]').last()
+  await location.fill('北门')
+  await button(page, '收起编辑区').click()
+  await message(page).fill('报酬再加五块')
+  await button(page, '发送').click()
+  await page.getByText('编辑内容已更新', { exact: true }).waitFor()
+  assert.equal(runs.length, 0)
+  assert.equal(await message(page).inputValue(), '报酬再加五块')
+  await button(page, '编辑区').click()
+  await button(page, '保留我的编辑').waitFor()
+  assert.equal(await location.inputValue(), '北门')
+  await button(page, '保留我的编辑').click()
+  await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
+  assert.equal(saves[1].revision, 2)
+  assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { draft: 3 })
+  assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { draft: { fields: { location: '北门', rewardAmount: 10 } } })
+  await button(page, '关闭编辑').click()
+  await button(page, '编辑区').waitFor()
+  await message(page).fill('再试一次')
+  await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
+  assert.equal(runs[1].forwardedProps?.canvasRevisions, undefined)
+})
+
+browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项答复、审批并取得控制权', async page => {
+  const state = detail({ executionState: 'running' })
+  await setup(page, state)
+  let owner = ''
+  const requests: AgentSchema<'StreamInput'>[] = []
+  await page.context().route(thread + '?*', route => {
+    owner ||= header(route)
+    return result(route, { ...state, isInitiator: state.executionState === 'running' && header(route) === owner })
+  })
+  await page.goto(url)
+  await button(page, '追加').waitFor()
+  const other = await page.context().newPage()
+  await other.goto(url)
+  await other.getByText('其他窗口正在执行').waitFor()
+  assert.ok(await message(other).isDisabled())
+  assert.equal(await button(other, '停止').count(), 0)
+  const first = owner
+  const question = { questionId: 'q1', mode: 'sync' as const, createdAt: '', questions: [
+    { id: 'place', prompt: '送到哪里？', multiple: false, allowFreeText: true }
+  ] }
+  const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'call', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
+  await page.route(thread + '/steer', route => {
+    state.executionState = 'waiting'
+    state.pendingInterrupts = [
+      { interruptId: 'ask', reason: 'ask_user', message: '', question },
+      { interruptId: 'publish', reason: 'tool_approval', message: '', approval }
+    ]
+    return route.fulfill({ status: 409, json: { code: 'INTERRUPT_PENDING', message: '等待答复' } })
+  })
+  await message(page).fill('还需要纸袋')
+  await button(page, '追加').click()
+  await button(page, '停止全部等待').waitFor()
+  assert.equal(await message(page).inputValue(), '还需要纸袋')
+  await other.route(stream, route => {
+    requests.push(route.request().postDataJSON())
+    owner = header(route)
+    state.pendingInterrupts.shift()
+    if (!state.pendingInterrupts.length) {
+      state.executionState = 'running'
+      return respond(route, [], false)
+    }
+    return respond(route, [{ type: 'RUN_FINISHED', threadId, runId: requests[0].runId,
+      outcome: { type: 'interrupt', interrupts: [{ id: 'publish', reason: 'tool_approval', metadata: approval }] } }], false)
+  })
+  await other.getByPlaceholder('填写答复').fill('北门')
+  await button(other, '提交答复').click()
+  await other.getByPlaceholder('填写答复').waitFor({ state: 'hidden' })
+  await button(other, '同意').click()
+  await button(other, '追加').waitFor()
+  assert.notEqual(owner, first)
+  assert.deepEqual(requests.map(r => r.resume), [
+    [{ interruptId: 'ask', status: 'resolved', payload: { place: '北门' } }],
+    [{ interruptId: 'publish', status: 'resolved', payload: { type: 'approve' } }]
+  ])
+  assert.ok(requests.every(r => !r.messages.length && !('forwardedProps' in r)))
+  await other.route(thread + '/stop', route => {
+    state.executionState = 'idle'
+    return result(route, { cancelled: true })
+  })
+  await button(other, '停止').click()
+  await other.getByText('已停止', { exact: true }).waitFor()
+})
+
+browserTest('流建立前共用登录续期，断流只核对历史，图文及追加输入不重复', async page => {
+  const state = detail()
+  await setup(page, state)
+  let runs = 0
+  const history: TimelineItem[] = []
+  const sent: string[] = []
+  await page.route('**/api/v1/auth/refresh', route => result(route, { accessToken: runs ? token + '2' : token }))
+  await page.route(stream, route => {
+    const request = route.request()
+    sent.push(request.headers().authorization)
+    if (++runs === 1) return route.fulfill({ status: 401, json: { message: '令牌过期' } })
+    const { content } = request.postDataJSON().messages[0]
+    history.push({ kind: 'message', itemId: 'message:saved', content, role: 'user' })
+    state.timeline = [...history]
+    state.executionState = 'running'
+    state.isInitiator = true
+    return respond(route, [], false)
+  })
+  await page.goto(url)
+  await page.locator('.composer input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
+  await message(page).fill('送到这里')
+  await button(page, '发送').click()
+  await page.getByText(/连接已中断/).waitFor()
+  assert.deepEqual(sent, ['Bearer ' + token, 'Bearer ' + token + '2'])
+  assert.deepEqual(history[0].kind === 'message' && history[0].content, [
+    { type: 'text', text: '送到这里' }, { type: 'image', source: { type: 'data', mimeType: 'image/png', value: image.toString('base64') } }
+  ])
+  await page.route(thread + '/steer', route => {
+    state.timeline.push({ kind: 'message', itemId: 'message:added', content: '下课后', role: 'user' })
+    return result(route, { messageId: 'added' })
+  })
+  await message(page).fill('下课后')
+  await button(page, '追加').click()
+  await page.locator('article').getByText('下课后').waitFor()
+  state.executionState = 'idle'
+  await page.reload()
+  await button(page, '继续').waitFor()
+  assert.equal(await page.locator('article').count(), 2)
+  assert.equal(runs, 2)
+})

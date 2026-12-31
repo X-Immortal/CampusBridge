@@ -8,6 +8,7 @@ import taskRoutes from './task'
 import communityRoutes from './community'
 import notificationRoutes from './notification'
 import chatRoutes from './chat'
+import agentRoutes from './agent'
 import adminRoutes from './admin'
 
 declare module 'vue-router' {
@@ -15,7 +16,7 @@ declare module 'vue-router' {
     auth?: boolean
     admin?: boolean
     title?: string
-    section?: 'home' | 'my-tasks' | 'messages' | 'account'
+    section?: 'home' | 'my-tasks' | 'messages' | 'agent' | 'account'
     inheritSection?: boolean
     layout?: 'profile' | 'post' | 'post-editor' | 'desk' | 'dispute' | 'task-detail' | 'task-editor' | 'messages' | 'thread'
   }
@@ -40,7 +41,7 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
             meta: { title: '发现', section: 'home' }
           },
           { path: 'home', redirect: '/workspace' },
-          ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes
+          ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes, ...agentRoutes
         ]
       },
       { path: '/admin', component: AdminLayout, meta: { auth: true, admin: true }, children: adminRoutes },

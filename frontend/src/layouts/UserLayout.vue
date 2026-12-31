@@ -10,6 +10,7 @@ import {
   PenLine,
   Plus
 } from '@lucide/vue'
+import { useAgentDrafts } from '@/stores/agentDrafts'
 import { useBrowsing } from '@/stores/browsing'
 import { useDiscoverySearch } from '@/stores/discoverySearch'
 import { useSessionStore } from '@/stores/session'
@@ -25,6 +26,7 @@ const router = useRouter()
 const session = useSessionStore()
 const search = useDiscoverySearch()
 const browsing = useBrowsing()
+const agentDrafts = useAgentDrafts()
 const inbox = useInboxStore()
 const notifications = useNotificationStore()
 const overview = useTaskOverviewStore()
@@ -85,7 +87,8 @@ const primaryLinks = computed(() => [
   { name: 'home', label: '发现', count: 0 },
   ...(session.identity ? [
     { name: 'my-tasks', label: '我的任务', count: overview.pending },
-    { name: 'messages', label: '消息', count: inbox.messages + inbox.notifications }
+    { name: 'messages', label: '消息', count: inbox.messages + inbox.notifications },
+    { name: 'agent', label: '校园助手', count: 0 }
   ] : [])
 ])
 
@@ -116,8 +119,8 @@ const activeSection = computed(() => {
     const back = router.options.history.state.back
     const source = typeof back === 'string' ? back : referrer
     const from = source ? router.resolve(source).meta : undefined
-    if (from?.layout === 'messages' || from?.layout === 'thread') return 'messages'
-    if (from?.section === 'my-tasks' || from?.section === 'account') return from.section
+    if (from?.section === 'messages') return 'messages'
+    if (from?.section === 'agent' || from?.section === 'my-tasks' || from?.section === 'account') return from.section
   }
   return search.keyword && section === 'home' ? undefined : section
 })
@@ -154,7 +157,7 @@ function handlePublish(command: string) {
             <template v-for="item in primaryLinks" :key="item.name">
               <router-link
                 v-if="router.hasRoute(item.name)"
-                :to="item.name === 'home' && search.keyword ? search.returnTarget : { name: item.name }"
+                :to="item.name === 'home' && search.keyword ? search.returnTarget : item.name === 'agent' ? agentDrafts.target : { name: item.name }"
                 class="main-nav__link"
                 :class="{ 'is-active': activeSection === item.name }"
               >
@@ -462,7 +465,7 @@ function handlePublish(command: string) {
     grid-row: 2;
     justify-self: center;
     display: grid;
-    grid-template-columns: repeat(3, 1fr);
+    grid-template-columns: repeat(4, auto);
     width: min(100%, 520px);
   }
   .main-nav__link { padding-inline: 6px; }

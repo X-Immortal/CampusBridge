@@ -1,0 +1,83 @@
+import type { AgentSubscriber } from '@ag-ui/client'
+import type { AgentSchema, TimelineItem } from '@/api/agent'
+import type { Canvases } from './canvases'
+import type { SurfaceFrame } from './surface'
+
+export type Pending = AgentSchema<'PendingInterrupt'> & { allowedDecisions?: AgentSchema<'ApprovalDecision'>[] }
+export type Timeline = {
+  items: TimelineItem[]
+  pending: Pending[]
+  streaming: Set<string>
+  building: Set<string>
+  state: AgentSchema<'ExecutionState'>
+  initiator: boolean
+  notice: string
+}
+
+export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscriber {
+  function put(item: TimelineItem) {
+    const index = log.items.findIndex(existing => existing.itemId === item.itemId)
+    if (index < 0) log.items.push(item)
+    else log.items[index] = item
+  }
+
+  return {
+    onTextMessageStartEvent({ event }) {
+      log.streaming.add('message:' + event.messageId)
+    },
+    onTextMessageContentEvent({ event, textMessageBuffer }) {
+      put({ kind: 'message', role: 'assistant', itemId: 'message:' + event.messageId, content: textMessageBuffer })
+    },
+    onTextMessageEndEvent({ event }) {
+      log.streaming.delete('message:' + event.messageId)
+    },
+    onToolCallStartEvent({ event }) {
+      put({
+        kind: 'tool_call', itemId: 'call:' + event.toolCallId, toolCallId: event.toolCallId,
+        name: event.toolCallName, arguments: {}
+      })
+    },
+    onToolCallEndEvent({ event, toolCallName, toolCallArgs }) {
+      put({
+        kind: 'tool_call', itemId: 'call:' + event.toolCallId, toolCallId: event.toolCallId,
+        name: toolCallName, arguments: toolCallArgs
+      })
+    },
+    onToolCallResultEvent({ event }) {
+      put({
+        kind: 'tool_result', itemId: 'result:' + event.messageId, toolCallId: event.toolCallId,
+        content: typeof event.content === 'string' ? event.content : JSON.stringify(event.content), status: 'success'
+      })
+    },
+    async onActivitySnapshotEvent({ event }) {
+      if (event.activityType === 'question') {
+        const question = event.content as AgentSchema<'QuestionCard'>
+        put({ kind: 'question', itemId: 'question:' + question.questionId, question, status: 'pending' })
+      }
+      if (event.activityType !== 'a2ui-surface') return
+      const frame = event.content as SurfaceFrame
+      if (frame.presentation === 'canvas') {
+        try { await canvases.update(frame) } catch { log.notice = '编辑区更新失败，请刷新会话' }
+      } else {
+        const itemId = 'surface:' + frame.surfaceId
+        if (frame.building) log.building.add(itemId)
+        else log.building.delete(itemId)
+        put({ kind: 'surface', itemId, surfaceId: frame.surfaceId, operations: frame.a2ui_operations })
+      }
+    },
+    onRunFinishedEvent(result) {
+      log.state = result.outcome === 'interrupt' ? 'waiting' : 'idle'
+      log.initiator = false
+      if (result.outcome === 'interrupt') {
+        log.pending = result.interrupts.map(({ id, reason, message, metadata }) => {
+          const info = { interruptId: id, message: message ?? '' }
+          if (reason === 'ask_user') {
+            return { ...info, reason, question: metadata as AgentSchema<'QuestionCard'> }
+          }
+          const approval = metadata as AgentSchema<'ApprovalDetail'> & Pick<Pending, 'allowedDecisions'>
+          return { ...info, reason: 'tool_approval', approval, allowedDecisions: approval.allowedDecisions }
+        })
+      }
+    }
+  }
+}

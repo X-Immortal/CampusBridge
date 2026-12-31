@@ -1,4 +1,4 @@
-import { HttpAgent, type AgentSubscriber } from '@ag-ui/client'
+import type { AgentSubscriber } from '@ag-ui/client'
 import type { UserMessage, ResumeEntry } from '@ag-ui/core'
 import { useSessionStore } from '@/stores/session'
 import { agentPrefix, threadPath, windowHeaders, type AgentSchema } from './agent'
@@ -8,12 +8,13 @@ export type RunInput =
   | { messages: UserMessage[]; forwardedProps: AgentSchema<'ForwardedProps'>; resume?: never }
   | { messages: []; resume: ResumeEntry[]; forwardedProps?: never }
 
-export function streamRun(threadId: string, input: RunInput, subscriber: AgentSubscriber, signal: AbortSignal) {
+export async function streamRun(threadId: string, input: RunInput, subscriber: AgentSubscriber, signal: AbortSignal) {
   const session = useSessionStore()
   const version = session.sessionVersion
   let token = session.accessToken
   let failure: ApiError | undefined
   // A fresh SDK instance isolates the new input from history and from other pending interrupts.
+  const { HttpAgent } = await import('@ag-ui/client')
   const agent = new HttpAgent({
     threadId, url: agentPrefix + threadPath(threadId) + '/runs/stream',
     initialMessages: input.messages, headers: windowHeaders,

@@ -1,0 +1,76 @@
+import { defineStore } from 'pinia'
+import { ref, shallowReactive, watch } from 'vue'
+import { archiveThread, createThread, listThreads, type AgentSchema } from '@/api/agent'
+import { createConversation, type Conversation } from '@/composables/agent/thread'
+import { errorMessage } from '@/composables/useRequest'
+import { useSessionStore } from './session'
+import { useAgentDrafts } from './agentDrafts'
+
+export const useAgentStore = defineStore('agent', () => {
+  const session = useSessionStore()
+  const drafts = useAgentDrafts()
+  const threads = ref<AgentSchema<'ThreadView'>[]>([])
+  const conversations = shallowReactive(new Map<string, Conversation>())
+  const loading = ref(false)
+  const error = ref('')
+  const hasMore = ref(false)
+  let page = 0
+  let sequence = 0
+
+  watch(() => session.sessionVersion, () => {
+    sequence++
+    conversations.forEach(thread => thread.dispose())
+    conversations.clear()
+    threads.value = []
+    error.value = ''
+    loading.value = hasMore.value = false
+    page = 0
+  }, { flush: 'sync' })
+
+  async function directory(more = false) {
+    const request = ++sequence
+    loading.value = true
+    error.value = ''
+    try {
+      const result = await listThreads(more ? page + 1 : 1)
+      if (request !== sequence) return
+      const merged = new Map((more ? threads.value : []).map(item => [item.threadId, item]))
+      for (const item of result.items) merged.set(item.threadId, item)
+      threads.value = [...merged.values()]
+      page = result.page
+      hasMore.value = result.hasMore
+    } catch (cause) {
+      if (request === sequence) error.value = errorMessage(cause)
+    } finally {
+      if (request === sequence) loading.value = false
+    }
+  }
+
+  function conversation(id: string) {
+    const cached = conversations.get(id)
+    if (cached) return cached
+    const thread = createConversation(id, () => { void directory() })
+    conversations.set(id, thread)
+    return thread
+  }
+
+  async function start() {
+    const entry = await createThread()
+    const thread = conversation(entry.threadId)
+    thread.view.loaded = true
+    threads.value.unshift(entry)
+    drafts.assignNew(entry.threadId)
+    return thread
+  }
+
+  async function archive(id: string) {
+    await archiveThread(id)
+    conversations.get(id)?.dispose()
+    conversations.delete(id)
+    drafts.discard(id)
+    if (drafts.active === id) drafts.active = ''
+    await directory()
+  }
+
+  return { threads, loading, error, hasMore, directory, conversation, start, archive }
+})

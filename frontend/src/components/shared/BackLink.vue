@@ -21,7 +21,7 @@ const previousLabel = computed(() => {
   const labels: Record<string, string> = {
     'my-tasks': '我的任务', 'task-detail': '任务详情', 'task-candidates': '申请人',
     'dispute-detail': '平台处理详情',
-    'message-notifications': '通知', home: '发现'
+    'message-notifications': '通知', agent: '校园助手', home: '发现'
   }
   return labels[String(router.resolve(previous.value).name)] || '上一页'
 })
