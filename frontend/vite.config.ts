@@ -13,6 +13,7 @@ export default defineConfig({
   server: {
     port: 5173,
     proxy: {
+      '/api/agent/': { target: process.env.CAMPUSBRIDGE_AGENT_TARGET ?? 'http://127.0.0.1:8000', changeOrigin: true },
       '/api': {
         target: backend,
         changeOrigin: true,
