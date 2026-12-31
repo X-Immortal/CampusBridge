@@ -1,4 +1,5 @@
 import asyncio
+from collections.abc import Callable
 from contextlib import nullcontext
 from datetime import datetime
 from typing import NamedTuple
@@ -20,6 +21,7 @@ class MemorySettings(NamedTuple):
 class AccountSettings:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
+        self.on_memory_disabled: Callable[[int], None] | None = None
         self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
 
     def memory_lock(self, user_id: int) -> asyncio.Lock:
@@ -62,6 +64,8 @@ class AccountSettings:
         lock = self.memory_lock(user_id) if "memory_enabled" in fields else nullcontext()
         async with lock, self.engine.begin() as connection:
             row = (await connection.execute(statement)).one()
+        if fields.get("memory_enabled") is False and self.on_memory_disabled:
+            self.on_memory_disabled(user_id)
         return AssistantSettings.model_validate(row, from_attributes=True)
 
     async def mark_memory_cleared(self, user_id: int) -> None:

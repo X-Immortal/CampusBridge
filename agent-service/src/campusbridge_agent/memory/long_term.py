@@ -1,7 +1,8 @@
 import asyncio
 import logging
 import os
-from collections.abc import Awaitable
+from collections.abc import AsyncGenerator, Awaitable, Callable
+from contextlib import asynccontextmanager
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated
 from uuid import UUID
@@ -14,7 +15,9 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.errors import AgentError, AgentErrorCode
-from campusbridge_agent.runtime import AgentToolRuntime
+from campusbridge_agent.memory.extraction import MemoryExtraction
+from campusbridge_agent.memory.middleware import MemoryMiddleware
+from campusbridge_agent.runtime import AgentGraph, AgentToolRuntime, PreparedRun
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.settings import AccountSettings
 
@@ -89,6 +92,7 @@ class MemoryService:
     def __init__(self, client: "AsyncMemory | None", accounts: AccountSettings) -> None:
         self.client = client
         self.accounts = accounts
+        self._extraction: MemoryExtraction | None = None
 
     @classmethod
     async def open(
@@ -102,6 +106,34 @@ class MemoryService:
         if model and embeddings:
             client = await asyncio.to_thread(connect_memory, settings, model, embeddings)
         return cls(client, accounts)
+
+    def middleware(self) -> list[MemoryMiddleware]:
+        return [MemoryMiddleware(self)] if self.client else []
+
+    @asynccontextmanager
+    async def background(
+        self, settings: Settings, graph: AgentGraph
+    ) -> AsyncGenerator[Callable[[PreparedRun], Awaitable[None]] | None]:
+        if not self.client:
+            yield None
+            return
+        async with asyncio.TaskGroup() as tasks:
+            scheduler = MemoryExtraction(settings, self, graph, tasks)
+            self._extraction = scheduler
+            self.accounts.on_memory_disabled = scheduler.discard
+            try:
+                yield scheduler.on_finish
+            finally:
+                self.accounts.on_memory_disabled = None
+                self._extraction = None
+                scheduler.stop()
+
+    async def enabled(self, user_id: int) -> bool:
+        try:
+            return (await self.accounts.memory(user_id)).enabled
+        except Exception as exc:
+            logger.warning("Memory settings unavailable error_type=%s", type(exc).__name__)
+            return False
 
     async def close(self) -> None:
         if self.client:
@@ -125,7 +157,7 @@ class MemoryService:
         ]
 
     async def recall(self, user_id: int) -> list[MemoryView]:
-        if not self.client or not (await self.accounts.memory(user_id)).enabled:
+        if not self.client or not await self.enabled(user_id):
             return []
         return await self._search(user_id, BACKGROUND_QUERY, top_k=10)
 
@@ -133,19 +165,21 @@ class MemoryService:
         client = self.configured()
         async with self.accounts.memory_lock(user_id):
             await client.delete_all(user_id=str(user_id))
+            if self._extraction:
+                self._extraction.discard(user_id)
             await self.accounts.mark_memory_cleared(user_id)
             # Mem0 logs individual deletion failures but still returns a success message.
             remaining = await client.get_all(filters={"user_id": str(user_id)}, top_k=1)
             if remaining["results"]:
                 raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "部分长期记忆未能清空，请重试")
 
-    async def _enabled(self, user_id: int) -> "AsyncMemory":
+    async def _require_enabled(self, user_id: int) -> "AsyncMemory":
         if not (await self.accounts.memory(user_id)).enabled:
             raise ToolException("账号已关闭长期记忆")
         return self.configured()
 
     async def _owned(self, user_id: int, key: str) -> "AsyncMemory":
-        client = await self._enabled(user_id)
+        client = await self._require_enabled(user_id)
         row = await memory_request(client.get(key))
         if not row or row["user_id"] != str(user_id):
             raise ToolException("未找到这条记忆")
@@ -158,7 +192,7 @@ class MemoryService:
         ) -> dict[str, list[JsonObject]]:
             """查找本账号的长期记忆，返回记忆编号、内容和时间。"""
             user_id = runtime.context.user_id
-            await self._enabled(user_id)
+            await self._require_enabled(user_id)
             items = await self._search(user_id, query, top_k=5)
             return {"memories": [item.model_dump(mode="json") for item in items]}
 
@@ -167,7 +201,7 @@ class MemoryService:
             """直接保存一条整理好的长期记忆。"""
             user_id = runtime.context.user_id
             async with self.accounts.memory_lock(user_id):
-                client = await self._enabled(user_id)
+                client = await self._require_enabled(user_id)
                 return await memory_request(
                     client.add(content, user_id=str(user_id), infer=False), writing=True
                 )

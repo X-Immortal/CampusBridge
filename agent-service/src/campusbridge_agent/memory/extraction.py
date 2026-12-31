@@ -5,14 +5,16 @@ import json
 import logging
 from collections.abc import Sequence
 from datetime import datetime
-from typing import NamedTuple
+from typing import TYPE_CHECKING, NamedTuple
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
 from campusbridge_agent.config import Settings
 from campusbridge_agent.harness.state import graph_config
-from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.runtime import AgentGraph, PreparedRun
+
+if TYPE_CHECKING:
+    from campusbridge_agent.memory.long_term import MemoryService
 
 logger = logging.getLogger(__name__)
 
@@ -60,7 +62,7 @@ class MemoryExtraction:
     def __init__(
         self,
         settings: Settings,
-        memories: MemoryService,
+        memories: "MemoryService",
         graph: AgentGraph,
         tasks: asyncio.TaskGroup,
     ) -> None:
@@ -72,16 +74,14 @@ class MemoryExtraction:
         self.pending: dict[tuple[int, str], PendingBatch] = {}
 
     async def on_finish(self, run: PreparedRun) -> None:
-        self.record(run.context.user_id, run.input.thread_id, new_turn=run.starts_turn)
-
-    def record(self, user_id: int, thread_id: str, *, new_turn: bool) -> None:
-        if self.memories.client is None:
+        user_id, thread_id = run.context.user_id, run.input.thread_id
+        if not await self.memories.enabled(user_id):
             return
         key = user_id, thread_id
         previous = self.pending.pop(key, None)
         if previous:
             previous.timer.cancel()
-        turns = (previous.turns if previous else 0) + int(new_turn)
+        turns = (previous.turns if previous else 0) + int(run.starts_turn)
         if turns >= self.turns:
             self.tasks.create_task(self._extract(user_id, thread_id))
         else:

@@ -15,6 +15,7 @@ from langchain_core.callbacks import AsyncCallbackManagerForLLMRun, CallbackMana
 from langchain_core.language_models import BaseChatModel
 from langchain_core.messages import AIMessage, AIMessageChunk, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResult
+from langchain_core.tools import BaseTool
 from pydantic import PrivateAttr
 from starlette.types import ASGIApp
 from support import WINDOW_ID, auth_headers
@@ -37,6 +38,7 @@ type Events = list[WireObject]
 class ScriptedModel(BaseChatModel):
     _replies: deque[AIMessage] = PrivateAttr(default_factory=deque[AIMessage])
     _calls: list[list[BaseMessage]] = PrivateAttr(default_factory=list[list[BaseMessage]])
+    _bindings: list[tuple[str, ...]] = PrivateAttr(default_factory=list[tuple[str, ...]])
 
     @property
     def _llm_type(self) -> str:
@@ -49,7 +51,12 @@ class ScriptedModel(BaseChatModel):
     def enqueue(self, *messages: AIMessage) -> None:
         self._replies.extend(messages)
 
+    @property
+    def bound_tools(self) -> tuple[str, ...]:
+        return self._bindings[-1]
+
     def bind_tools(self, tools: Sequence[object], **kwargs: Any) -> Self:
+        self._bindings.append(tuple(tool.name for tool in tools if isinstance(tool, BaseTool)))
         return self
 
     def _next(self, messages: list[BaseMessage]) -> AIMessage:

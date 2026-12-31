@@ -32,6 +32,7 @@ from campusbridge_agent.models.registry import ModelRegistry
 
 MEMORIES = f"{PREFIX}/memories"
 SETTINGS = f"{PREFIX}/settings"
+MEMORY_TOOLS = {"add_memory", "update_memory", "delete_memory", "search_memories"}
 
 
 def facts(*items):
@@ -265,6 +266,7 @@ async def test_failed_extraction_waits_for_the_next_batch_and_restart_drops_time
 async def test_only_consumed_inputs_reach_memory_and_continue_reuses_recall(settings, uid):
     headers = auth_headers(uid)
     model, entered, release = paused_model()
+    settings.memory_idle_seconds = 1
     async with (
         memory_app(settings, model=model) as (client, _, extractor, services),
         asyncio.timeout(20),
@@ -273,7 +275,6 @@ async def test_only_consumed_inputs_reach_memory_and_continue_reuses_recall(sett
         sdk = services.memories.client
         sdk.search = AsyncMock(wraps=sdk.search)
         completed = observe_batches(sdk)
-        services.extraction.idle = 1
         extractor.enqueue(facts())
         path = f"{PREFIX}/threads/{thread}"
         task = asyncio.create_task(run(client, thread, "我在仙林", headers=headers, runId="active"))
@@ -330,7 +331,7 @@ async def test_clear_waits_for_running_extraction_and_discards_pending_work(sett
             release.set()
         assert (await clear).is_success
         assert not (await sdk.get_all(filters={"user_id": str(uid)}))["results"]
-        assert not services.extraction.pending
+        assert not services.memories._extraction.pending
         sdk.add.assert_awaited_once()
 
 
@@ -350,7 +351,7 @@ async def test_reset_limits_future_batches_and_keeps_existing_context(settings, 
             assert (
                 await client.patch(SETTINGS, json={"memoryEnabled": False}, headers=headers)
             ).is_success
-        assert not services.extraction.pending
+        assert not services.memories._extraction.pending
         if control == "disable":
             await run(client, thread, "这段关闭记忆", headers=headers)
             assert recalled(main.calls[-1]) == [saved]
@@ -589,6 +590,9 @@ async def test_account_changes_while_tool_is_running_keep_the_same_context(
     )
     assert points.status == "success" and json.loads(points.text)["balance"] == 50
     assert recalled(model.calls[-1]) == [saved]
+    if action == "disable":
+        assert MEMORY_TOOLS.isdisjoint(model.bound_tools)
+        assert (uid, thread) not in services.memories._extraction.pending
 
 
 async def test_partial_sdk_clear_is_not_reported_as_success(memory_agent, uid):
@@ -599,6 +603,58 @@ async def test_partial_sdk_clear_is_not_reported_as_success(memory_agent, uid):
     response = await client.delete(MEMORIES, headers=auth_headers(uid))
     assert response.status_code == 503 and response.json()["code"] == "SERVICE_UNAVAILABLE"
     sdk.delete_all.assert_awaited_once_with(user_id=str(uid))
+
+
+async def test_account_switch_filters_tools_and_restarts_extraction_on_shared_graph(settings, uid):
+    settings.memory_extraction_turns = 3
+    headers = auth_headers(uid)
+    other = auth_headers(uid + 1)
+    async with memory_app(settings) as (client, model, extractor, services), asyncio.timeout(20):
+        sdk = services.memories.client
+        sdk.search = AsyncMock(wraps=sdk.search)
+        completed = observe_batches(sdk)
+        extractor.enqueue(facts())
+        pending = services.memories._extraction.pending
+        first = await create_thread(client, headers)
+        await run(client, first, "周五学琴", headers=headers)
+        tools = model.bound_tools
+        assert MEMORY_TOOLS.issubset(tools) and "ask_user" in tools
+        timer = pending[uid, first].timer
+        assert (
+            await client.patch(SETTINGS, json={"memoryEnabled": False}, headers=headers)
+        ).is_success
+        assert timer.cancelled() and not pending
+
+        thread = await create_thread(client, headers)
+        for n in range(4):
+            _, events = await run(client, thread, f"关闭期间第{n}轮", headers=headers)
+            assert finished(events)
+            assert model.bound_tools == tuple(t for t in tools if t not in MEMORY_TOOLS)
+            assert not pending and not recalled(model.calls[-1])
+        sdk.search.assert_awaited_once()
+        sdk.add.assert_not_awaited()
+        second = await create_thread(client, other)
+        await run(client, second, "我喜欢游泳", headers=other)
+        assert model.bound_tools == tools
+        assert sdk.search.await_args is not None
+        assert sdk.search.await_args.kwargs["filters"] == {"user_id": str(uid + 1)}
+        assert set(pending) == {(uid + 1, second)}
+
+        assert (
+            await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
+        ).is_success
+        for n in range(1, 3):
+            await run(client, thread, f"新交流第{n}轮", headers=headers)
+            assert pending[uid, thread].turns == n
+            assert model.bound_tools == tools
+            sdk.add.assert_not_awaited()
+        await run(client, thread, "周三在仙林", headers=headers)
+        await completed.wait()
+        sdk.add.assert_awaited_once()
+        batch = sdk.add.await_args.args[0]
+        assert "关闭期间" not in str(batch) and "新交流第1轮" in str(batch)
+        assert set(pending) == {(uid + 1, second)}
+        assert sdk.search.await_count == 2
 
 
 async def test_disabled_account_and_clear_all_preserve_history_and_other_users(memory_agent, uid):

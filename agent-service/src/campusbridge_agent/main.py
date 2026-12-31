@@ -22,7 +22,6 @@ from campusbridge_agent.database import open_database
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.agent import build_agent
 from campusbridge_agent.harness.runs import ThreadRuns
-from campusbridge_agent.memory.extraction import MemoryExtraction
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.observability.tracing import Tracing
@@ -106,11 +105,10 @@ def create_app(
                 business_tools=tools,
                 skills=skills,
                 accounts=accounts,
-                memories=memories,
+                extra_middleware=memories.middleware(),
             )
+            on_finish = await resources.enter_async_context(memories.background(resolved, graph))
             tasks = await resources.enter_async_context(asyncio.TaskGroup())
-            extraction = MemoryExtraction(resolved, memories, graph, tasks)
-            resources.callback(extraction.stop)
             app.state.services = AppServices(
                 settings=resolved,
                 models=registry,
@@ -121,8 +119,7 @@ def create_app(
                 business=business,
                 business_tools=frozenset(tools.tools),
                 memories=memories,
-                extraction=extraction,
-                runs=ThreadRuns(graph, threads, tracing, tasks, extraction.on_finish),
+                runs=ThreadRuns(graph, threads, tracing, tasks, on_finish),
                 tracing=tracing,
                 graph=graph,
             )
