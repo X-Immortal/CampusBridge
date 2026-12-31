@@ -1,6 +1,7 @@
 import asyncio
 import logging
 import os
+from collections.abc import Awaitable
 from datetime import datetime
 from typing import TYPE_CHECKING, Annotated, TypedDict
 from uuid import UUID
@@ -22,6 +23,11 @@ if TYPE_CHECKING:
 
 logger = logging.getLogger(__name__)
 
+BACKGROUND_QUERY = (
+    "用户的个人背景、生活环境、所在校区、日常活动范围、专业技能、时间安排、"
+    "兴趣爱好、长期偏好、生活习惯及长期需求。"
+)
+
 INSTRUCTIONS = """用用户的语言记录有助于今后校园协作的生活环境、技能、时间安排、偏好、习惯、长期需求和经历。
 结合发言人、时间和上下文，区分用户事实、临时条件和助手建议。经历保留时间和情境。
 以本批新增对话为依据，按用户最新表述理解更正和遗忘要求。已有记忆和近期对话只提供背景。"""
@@ -40,6 +46,18 @@ class Recall(TypedDict):
     revision: int
     since: str | None
     items: list[JsonObject]
+
+
+async def memory_request[T](request: Awaitable[T], *, writing: bool = False) -> T:
+    """Turn failures at the Mem0 boundary into tool results."""
+    try:
+        return await request
+    except Exception as exc:
+        logger.warning("Mem0 request failed error_type=%s", type(exc).__name__)
+        reason = "长期记忆服务请求超时" if isinstance(exc, TimeoutError) else "长期记忆服务调用失败"
+        if writing:
+            reason += "，本次修改可能已生效"
+        raise ToolException(reason) from exc
 
 
 def entry(row: JsonObject) -> JsonObject:
@@ -106,15 +124,17 @@ class MemoryService:
             raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "长期记忆尚未配置")
         return self.client
 
-    async def _search(self, user_id: int, query: str) -> list[JsonObject]:
-        result = await self.configured().search(query, filters={"user_id": str(user_id)}, top_k=5)
+    async def _search(self, user_id: int, query: str, *, top_k: int) -> list[JsonObject]:
+        result = await memory_request(
+            self.configured().search(query, filters={"user_id": str(user_id)}, top_k=top_k)
+        )
         return [entry(row) for row in result["results"] if row["user_id"] == str(user_id)]
 
     async def _get(self, user_id: int, key: str) -> JsonObject | None:
-        row = await self.configured().get(key)
+        row = await memory_request(self.configured().get(key))
         return entry(row) if row and row["user_id"] == str(user_id) else None
 
-    async def recall(self, user_id: int, query: str, previous: Recall | None) -> Recall | None:
+    async def recall(self, user_id: int, previous: Recall | None) -> Recall | None:
         settings = await self.accounts.memory(user_id)
         if not settings.enabled:
             return None
@@ -127,7 +147,7 @@ class MemoryService:
             )
             items = [item for item in current if item]
         else:
-            items = await self._search(user_id, query) if query.strip() else []
+            items = await self._search(user_id, BACKGROUND_QUERY, top_k=10)
         return Recall(revision=settings.revision, since=since, items=items)
 
     async def clear(self, user_id: int) -> None:
@@ -159,7 +179,7 @@ class MemoryService:
             """查找本账号的长期记忆，返回记忆编号、内容和时间。"""
             user_id = runtime.context.user_id
             await self._enabled(user_id)
-            return {"memories": await self._search(user_id, query)}
+            return {"memories": await self._search(user_id, query, top_k=5)}
 
         @tool
         async def add_memory(
@@ -169,7 +189,9 @@ class MemoryService:
             user_id = runtime.context.user_id
             async with self.accounts.memory_lock(user_id):
                 client = await self._enabled(user_id)
-                saved = await client.add(content, user_id=str(user_id), infer=False)
+                saved = await memory_request(
+                    client.add(content, user_id=str(user_id), infer=False), writing=True
+                )
                 return await self._owned(user_id, saved["results"][0]["id"])
 
         @tool
@@ -181,7 +203,7 @@ class MemoryService:
             async with self.accounts.memory_lock(user_id):
                 client = await self._enabled(user_id)
                 await self._owned(user_id, key)
-                await client.update(key, text=content)
+                await memory_request(client.update(key, text=content), writing=True)
                 await self.accounts.memory_changed(user_id)
                 return await self._owned(user_id, key)
 
@@ -194,7 +216,7 @@ class MemoryService:
             async with self.accounts.memory_lock(user_id):
                 client = await self._enabled(user_id)
                 await self._owned(user_id, key)
-                await client.delete(key)
+                await memory_request(client.delete(key), writing=True)
                 await self.accounts.memory_changed(user_id)
                 return {"deleted": key}
 

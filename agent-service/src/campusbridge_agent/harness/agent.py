@@ -118,16 +118,8 @@ class SessionContext(AgentMiddleware[SessionState, AgentRuntimeContext, Any]):
         previous = state.get("recall")
         if not self.memories.client:
             return {"recall": None} if previous else None
-        query = next(
-            (
-                m.text
-                for m in reversed(state["messages"])
-                if isinstance(m, HumanMessage) and not m.response_metadata.get("control")
-            ),
-            "",
-        )
         try:
-            recall = await self.memories.recall(context.user_id, query, previous)
+            recall = await self.memories.recall(context.user_id, previous)
         except Exception as exc:
             logger.warning(
                 "Memory lookup failed trace_id=%s error_type=%s",

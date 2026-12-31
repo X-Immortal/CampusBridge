@@ -25,9 +25,10 @@ from scripted import (
     tool_call,
 )
 from sqlalchemy import func, select, update
-from support import HashEmbeddings, auth_headers
+from support import PNG, HashEmbeddings, auth_headers
 
 from campusbridge_agent.main import create_app
+from campusbridge_agent.memory.long_term import BACKGROUND_QUERY
 from campusbridge_agent.memory.schema import threads
 from campusbridge_agent.models.registry import ModelRegistry
 
@@ -43,10 +44,11 @@ def facts(*items):
 
 class CampusEmbeddings(HashEmbeddings):
     def embed_query(self, text):
-        if "积分" in text:
-            return super().embed_query("积分")
-        # Keep two campuses on the same topic when testing in-place corrections.
-        return super().embed_query(text.replace("仙林校区", "校区").replace("鼓楼校区", "校区"))
+        # One shared background dimension and seven deterministic topic dimensions.
+        if text == BACKGROUND_QUERY:
+            return [1.0, *([0.0] * 7)]
+        topic = text.replace("仙林校区", "校区").replace("鼓楼校区", "校区")
+        return [3.0, *super().embed_query(topic)[1:]]
 
 
 @pytest.fixture
@@ -336,6 +338,46 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
     assert "未找到" in await act(client, model, owned, uid, "delete_memory", key, error=True)
 
 
+async def test_background_search_is_independent_of_input_kind_and_active_query(memory_agent, uid):
+    client, model, _, services = memory_agent
+    sdk = services.memories.client
+    sdk.search = AsyncMock(wraps=sdk.search)
+    headers = auth_headers(uid)
+    photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
+    action = {"name": "preview", "surfaceId": "draft", "sourceComponentId": "editor"}
+    for message, props in [("你好", {}), ([photo], {}), (None, {"userAction": action})]:
+        thread = await create_thread(client, headers)
+        sdk.search.reset_mock()
+        _, events = await run(client, thread, message, headers=headers, forwardedProps=props)
+        assert events[-1]["type"] == "RUN_FINISHED"
+        await run(client, thread, "还记得我教过什么吗", headers=headers)
+        sdk.search.assert_awaited_once_with(
+            BACKGROUND_QUERY, filters={"user_id": str(uid)}, top_k=10
+        )
+        await act(client, model, thread, uid, "search_memories", {"query": "家教经历"})
+        sdk.search.assert_awaited_with("家教经历", filters={"user_id": str(uid)}, top_k=5)
+        assert sdk.search.await_count == 2
+
+
+@pytest.mark.parametrize("operation", ["search", "add", "update", "delete"])
+async def test_memory_timeout_returns_a_tool_error_to_the_model(memory_agent, uid, operation):
+    client, model, _, services = memory_agent
+    sdk = services.memories.client
+    thread = await create_thread(client, auth_headers(uid))
+    saved = await act(client, model, thread, uid, "add_memory", {"content": "周五有空"})
+    key = {"memory_id": saved["memory_id"]}
+    name, args = {
+        "search": ("search_memories", {"query": "空闲时间"}),
+        "add": ("add_memory", {"content": "平时在鼓楼"}),
+        "update": ("update_memory", {**key, "content": "周六有空"}),
+        "delete": ("delete_memory", key),
+    }[operation]
+    setattr(sdk, operation, AsyncMock(side_effect=TimeoutError()))
+    result = await act(client, model, thread, uid, name, args, error=True)
+    assert "超时" in result
+    assert ("可能已生效" in result) == (operation != "search")
+
+
 async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start(settings, uid):
     preference = "我平时在仙林校区取件"
     headers = auth_headers(uid)
@@ -357,7 +399,9 @@ async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start
         assert saved["memory_id"] not in str(events)
         await run(client, thread, "第二轮", headers=headers)
         await run(client, thread, forwardedProps={"continue": True}, headers=headers)
-        sdk.search.assert_awaited_once_with(preference, filters={"user_id": str(uid)}, top_k=5)
+        sdk.search.assert_awaited_once_with(
+            BACKGROUND_QUERY, filters={"user_id": str(uid)}, top_k=10
+        )
     async with memory_app(settings) as (client, model, _, services):
         sdk = services.memories.client
         sdk.search = AsyncMock(wraps=sdk.search)
