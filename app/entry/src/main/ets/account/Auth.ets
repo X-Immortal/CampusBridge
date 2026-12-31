@@ -1,0 +1,173 @@
+import { Campus, issue, Route } from '../business/Campus'
+import { ServiceError } from '../business/session'
+import { Field } from '../ui/Fields'
+import { Action, AppBrand, Header, Ink } from '../ui/Common'
+import { CodePurpose } from './codeResend'
+import { EmailCodeField } from './EmailCodeField'
+import { emailError, nicknameError, passwordError, passwordHint } from './validation'
+
+enum Mode { Login, Register, Reset }
+
+@ComponentV2
+export struct Auth {
+  @Require @Param app: Campus
+  @Require @Param route: Route
+  @Local mode: Mode = Mode.Login
+  @Local email: string = ''
+  @Local code: string = ''
+  @Local proof: string = ''
+  @Local password: string = ''
+  @Local again: string = ''
+  @Local nickname: string = ''
+  @Local error: string = ''
+  @Local hint: string = ''
+  @Local busy: boolean = false
+  @Local loginWait: number = 0
+  private timer: number = -1
+
+  aboutToAppear(): void {
+    this.app.leaveChecks.set(this.route, () => this.busy)
+    if (this.route.text === 'register') this.mode = Mode.Register
+  }
+
+  aboutToDisappear(): void {
+    this.app.leaveChecks.delete(this.route)
+    clearTimeout(this.timer)
+  }
+
+  private countdown(until: number): void {
+    clearTimeout(this.timer)
+    this.loginWait = Math.max(0, Math.ceil((until - Date.now()) / 1000))
+    if (this.loginWait) this.timer = setTimeout(() => this.countdown(until), 1000)
+  }
+
+  private switchTo(mode: Mode): void {
+    this.mode = mode
+    this.nickname = ''
+    this.code = ''
+    this.password = ''
+    this.again = ''
+    this.proof = ''
+    this.hint = ''
+    this.error = ''
+  }
+
+  private async submit(): Promise<void> {
+    if (this.busy || (this.mode === Mode.Login && this.loginWait > 0)) return
+    const email = this.email.trim()
+    this.hint = ''
+    this.error = emailError(email)
+    if (this.error) return
+    this.busy = true
+    try {
+      const auth = this.app.api.auth
+      if (this.mode === Mode.Login) {
+        if (!this.password) {
+          this.error = '请输入密码'
+          return
+        }
+        await this.app.login(email, this.password)
+        const done = this.route.done
+        this.app.paths.pop(false)
+        done?.()
+      } else if (!this.proof) {
+        if (!/^[0-9]{6}$/.test(this.code)) {
+          this.error = '请输入六位验证码'
+          return
+        }
+        this.email = email
+        const code = this.code
+        this.proof = this.mode === Mode.Register
+          ? (await auth.verifyRegistrationCode({ email, code })).data.data?.registrationToken ?? ''
+          : (await auth.verifyResetCode({ email, code })).data.data?.resetToken ?? ''
+        this.code = ''
+        if (!this.proof) this.error = '请重新验证邮箱'
+      } else {
+        this.error = passwordError(this.password, this.again) || nicknameError(this.nickname.trim())
+        if (this.error) return
+        const registered = this.mode === Mode.Register
+        if (registered) {
+          await auth.confirmRegistration({ email, registrationToken: this.proof, password: this.password,
+            nickname: this.nickname.trim() || undefined })
+        } else {
+          await auth.confirmPasswordReset({ email, resetToken: this.proof, newPassword: this.password })
+        }
+        this.switchTo(Mode.Login)
+        this.hint = registered ? '注册成功，请登录' : '密码已重置，请重新登录'
+      }
+    } catch (error) {
+      if (error instanceof ServiceError) {
+        if (error.code === 'INVALID_PASSWORD_RESET_TOKEN' || error.code === 'INVALID_REGISTRATION_TOKEN' ||
+          error.code === 'EMAIL_ALREADY_EXISTS') this.switchTo(this.mode)
+        if (error.code === 'ADMIN') this.password = ''
+        if (error.retryAfter && this.mode === Mode.Login) this.countdown(Date.now() + error.retryAfter * 1000)
+      }
+      this.error = issue(error as Error)
+    } finally {
+      this.busy = false
+    }
+  }
+
+  private submitLabel(): string {
+    if (this.mode !== Mode.Login) return !this.proof ? '下一步' : this.mode === Mode.Register ? '注册' : '重置密码'
+    return this.loginWait ? this.loginWait + ' 秒后重试' : '登录'
+  }
+
+  build() {
+    Column() {
+      Header({ app: this.app, title: this.mode === Mode.Login ? '' : this.mode === Mode.Register ? '注册' : '找回密码',
+        back: () => { if (!this.busy) this.app.back() } })
+      Scroll() {
+        Column({ space: 17 }) {
+          AppBrand().margin({ top: 54, bottom: 19 })
+          if (this.proof) {
+            Row() {
+              Text(this.email).wordBreak(WordBreak.BREAK_ALL).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
+                .layoutWeight(1).fontSize(15).fontColor(Ink.muted)
+              Text('更换邮箱').fontColor(Ink.brand).fontSize(14).onClick(() => this.switchTo(this.mode))
+            }
+          } else {
+            Field({ label: '邮箱', value: this.email, kind: InputType.Email,
+              update: (v: string) => { this.email = v; this.code = ''; this.hint = ''; this.error = '' }, submit: () => this.submit() })
+          }
+          if (this.mode === Mode.Login || this.proof) {
+            Field({ label: this.mode === Mode.Reset ? '新密码' : '密码', value: this.password, mandatory: this.mode === Mode.Register,
+              kind: InputType.Password, limit: 256,
+              update: (v: string) => { this.password = v; this.error = '' }, submit: () => this.submit() })
+            if (this.proof) {
+              Text(passwordHint).width('100%').fontSize(13).fontColor(Ink.muted)
+              Field({ label: this.mode === Mode.Reset ? '确认新密码' : '确认密码', mandatory: this.mode === Mode.Register,
+                value: this.again, kind: InputType.Password, limit: 256,
+                update: (v: string) => { this.again = v; this.error = '' }, submit: () => this.submit() })
+              if (this.mode === Mode.Register) {
+                Field({ label: '昵称（选填）', value: this.nickname, limit: 20, codePoints: true,
+                  update: (v: string) => { this.nickname = v; this.error = '' }, submit: () => this.submit() })
+              }
+            }
+          } else {
+            EmailCodeField({ app: this.app, purpose: this.mode === Mode.Register ? CodePurpose.Register : CodePurpose.Reset,
+              code: this.code, email: this.email, submit: () => this.submit(),
+              update: (v: string) => { this.code = v; this.error = '' }, error: (v: string) => { this.error = v },
+              sending: (v: boolean) => { this.busy = v } })
+          }
+          if (this.mode === Mode.Login) {
+            Text('忘记密码？').fontColor(Ink.secondary).fontSize(14).height(38).margin({ top: -14, bottom: -10 })
+              .width('100%').textAlign(TextAlign.End).onClick(() => this.switchTo(Mode.Reset))
+          }
+          if (this.error || this.hint) {
+            Text(this.error || this.hint).fontSize(14).fontColor(this.error ? Ink.red : Ink.green).width('100%')
+          }
+          Action({ label: this.submitLabel(), busy: this.busy,
+            disabled: this.mode === Mode.Login && this.loginWait > 0, action: () => this.submit() })
+          Row({ space: 6 }) {
+            Text(this.mode === Mode.Login ? '还没有账号？' : this.mode === Mode.Register ? '已有账号？' : '想起密码了？')
+              .fontColor(Ink.secondary).fontSize(14)
+            Text(this.mode === Mode.Login ? '注册' : this.mode === Mode.Register ? '登录' : '返回登录')
+              .fontColor(Ink.brand).fontSize(15).fontWeight(FontWeight.Medium).height(42)
+              .onClick(() => this.switchTo(this.mode === Mode.Login ? Mode.Register : Mode.Login))
+          }.margin({ top: -9 })
+        }.padding({ left: 26, right: 26, bottom: 32 }).width('100%').constraintSize({ maxWidth: 480 }).enabled(!this.busy)
+      }.layoutWeight(1).align(Alignment.Top)
+    }.height('100%')
+  }
+}

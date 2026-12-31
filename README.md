@@ -9,7 +9,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 - **1.0 业务服务（`core-service/`，`com.campusbridge`）**：Java 17、Spring Boot 3.5、MyBatis-Plus、MySQL 9.7 LTS 和 Redis。验证码邮件支持 HTTP、SMTP 和本地日志，图片使用本地持久卷存储。
 - **2.0 Agent 服务（`agent-service/`）** 使用 Python 3.13、FastAPI、LangChain 和 LangGraph。AG-UI 1.0 通过 SSE 传输对话与 A2UI v0.9.1 界面。PostgreSQL 保存会话，Mem0 OSS 与 pgvector 管理长期记忆。
 - **Web 前端（`frontend/`）**：Vue 3、Vite、Vue Router。
-- **鸿蒙客户端（`app/`）**：当前为 ArkTS 与 ArkUI 基础工程，处于兼容性验证阶段。默认入口用本地样例展示流式文本、任务卡片和按钮交互。真机网络、认证与渲染性能仍待验证，详见[客户端说明](app/README.md)。
+- **鸿蒙客户端（`app/`）**：使用 ArkTS 和 ArkUI，默认打开“发现”。普通校园用户可直接使用 1.0 业务。模拟器联调范围见[验证记录](docs/reviews/harmonyos-2026-12-26.md)，助手接口兼容情况见[客户端说明](app/README.md)。
 
 ## 仓库结构
 
@@ -79,12 +79,17 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 
 按[助手服务开发与运行](docs/agent/development.md)配置 PostgreSQL、共享登录密钥和模型。服务默认监听 `127.0.0.1:8000`。会话、追加输入、提问与审批、Canvas 等调用示例见[助手接口指南](docs/agent/api-guide.md)。
 
+### 鸿蒙客户端
+
+用 DevEco Studio 打开 [app/](app/README.md)，按说明生成业务 SDK、安装依赖并连接模拟器。单独启动 1.0 服务即可使用发现、任务、消息和个人中心。
+
 ## 验证入口
 
 ```bash
 bash core-service/test-mysql.sh
 bash agent-service/test-postgres.sh
 (cd frontend && npm test && npm run lint && npm run build)
+(cd app && npm ci --prefix tools && ohpm install && npm test --prefix tools && hvigorw assembleHap --no-daemon)
 ```
 
 - MySQL 并发与持久化测试需要专用测试库，命令及数据清理范围见[运行说明](docs/core/development.md#构建测试和契约导出)。修改接口后重新执行 OpenAPI 导出；测试执行记录与未覆盖范围见评审。

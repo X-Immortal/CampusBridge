@@ -34,6 +34,9 @@ function fixture(refreshFails = false) {
         return { data: { data: { accessToken: 'fresh', refreshToken: 'two' } } }
       }
       if (path.endsWith('/logout')) return { data: {} }
+      if (path.startsWith('/api/v1/auth/') || (!headers.has('Authorization') && request.method === 'GET')) {
+        return { data: { data: {} } }
+      }
       if (headers.get('Authorization') === 'Bearer old') return fail()
       assert.equal(headers.get('Authorization'), 'Bearer fresh')
       return { data: { data: { id: 7 } } }
@@ -49,6 +52,22 @@ function fixture(refreshFails = false) {
   }, () => 'trace')
   return { services, requests, parts, stored: () => refreshToken }
 }
+
+test('游客可读发现与详情，邮件验证无需令牌，登录后的公开请求附带身份', async () => {
+  const { services, requests } = fixture()
+  await services.discovery.listContent()
+  await services.tasks.getTaskDetail(10)
+  await services.posts.getPostDetail(8)
+  await services.auth.registrationCode({ email: 'sample@example.invalid' })
+  await services.auth.resetCode({ email: 'sample@example.invalid' })
+  assert.equal(requests.length, 5)
+  assert.ok(requests.every(request => !request.headers.has('Authorization')))
+  await services.tokens.login('sample@example.invalid', 'mock')
+  await services.discovery.listContent()
+  assert.equal(requests.at(-1)?.headers.get('Authorization'), 'Bearer fresh')
+  await services.auth.resetCode({ email: 'sample@example.invalid' })
+  assert.equal(requests.at(-1)?.headers.has('Authorization'), false)
+})
 
 test('业务 GET 和流式 401 共享一次轮换，迟到的 401 复用新凭据', async () => {
   const { services, requests, stored } = fixture()
@@ -84,11 +103,17 @@ test('业务 GET 和流式 401 共享一次轮换，迟到的 401 复用新凭�
 
 test('刷新被拒绝时所有等待者失败，不重入认证端点', async () => {
   const { services, requests, stored } = fixture(true)
+  let expired = 0
+  services.tokens.onExpired = () => { expired++ }
   await services.tokens.login('sample@example.invalid', 'mock')
   const results = await Promise.allSettled([services.profile.getMyProfile(), services.profile.getMyProfile()])
   assert.ok(results.every(r => r.status === 'rejected'))
   assert.equal(requests.filter(r => r.url?.endsWith('/refresh')).length, 1)
   assert.equal(stored(), undefined)
+  assert.equal(expired, 1)
+  assert.equal(services.tokens.active, false)
+  await services.discovery.listContent()
+  assert.equal(requests.at(-1)?.headers.has('Authorization'), false)
 })
 
 test('生成的头像上传方法携带原始文件字节和媒体类型', async () => {

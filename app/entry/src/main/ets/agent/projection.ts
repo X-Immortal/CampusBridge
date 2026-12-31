@@ -1,20 +1,23 @@
+import { catalogItem } from './cards'
+import { activityText, formAnswer } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
 import type { HarmonyAgent, UserAction } from './HarmonyAgent'
 
 export const catalogId = 'https://campusbridge.local/a2ui/v0_9/campus_catalog.json'
-const components = new Set(['TaskCard', 'Column', 'Row', 'Text', 'Button'])
 const identifier = /^[A-Za-z0-9_-]{1,80}$/
 
 export interface Projection {
   text(id: string, role: string, content: string): void
-  surface(id: string, operations: string[]): void
+  surface(id: string, operations: string[], created: boolean): void
   remove(id: string, operation: string): void
   error(message: string): void
+  activity?(label: string): void
+  result?(name: string, content: string): void
 }
 
-interface Pending {
+export interface Pending {
   interruptId: string
-  reason: string
+  reason: 'ask_user' | 'tool_approval' | 'CONNECTION_RETRY' | 'AUTHENTICATION_REQUIRED'
   message: string
   surfaceId: string
   approvalId?: string
@@ -52,17 +55,36 @@ export class Timeline {
       id: pending.interruptId, reason: pending.reason, message: pending.message,
       metadata: { surfaceId: pending.surfaceId, approvalId: pending.approvalId }
     }] : []
+    const retained = new Set(thread.timeline.flatMap(item => item.kind === 'surface' ? [item.surfaceId] : []))
+    for (const id of this.surfaces) {
+      if (!retained.has(id)) this.apply(id, [{ version: 'v0.9', deleteSurface: { surfaceId: id } }])
+    }
     for (const item of thread.timeline) {
       if (item.kind === 'surface') this.apply(item.surfaceId, item.operations)
       else this.view.text(item.itemId, item.role,
-        item.kind === 'form_reply' ? JSON.stringify(item.payload) : item.content)
+        item.kind === 'form_reply' ? formAnswer(item.payload) : item.content)
     }
   }
 
   subscribe(agent: HarmonyAgent) {
     let changed: string | undefined
+    const calls = new Map<string, string>()
     const observer: AgentSubscriber = {
-      onTextMessageContentEvent({ event }) { changed = event.messageId },
+      onRunStartedEvent: () => { calls.clear() },
+      onToolCallStartEvent: ({ event }) => {
+        calls.set(event.toolCallId, event.toolCallName)
+        this.view.activity?.(activityText(event.toolCallName))
+      },
+      onToolCallResultEvent: ({ event }) => {
+        this.view.activity?.('')
+        const name = calls.get(event.toolCallId)
+        calls.delete(event.toolCallId)
+        if (name && typeof event.content === 'string') this.view.result?.(name, event.content)
+      },
+      onTextMessageContentEvent: ({ event }) => {
+        changed = event.messageId
+        this.view.activity?.('')
+      },
       onNewMessage: ({ message }) => {
         if (message.role === 'user' && typeof message.content === 'string') {
           this.view.text(message.id, 'user', message.content)
@@ -89,7 +111,8 @@ export class Timeline {
   private apply(id: string, raw: unknown) {
     if (!identifier.test(id) || !Array.isArray(raw) || !raw.length) return this.view.error('无效的 A2UI 快照')
     const chunks: string[] = []
-    let exists = this.surfaces.has(id)
+    const created = !this.surfaces.has(id)
+    let exists = !created
     for (const op of raw) {
       const data = op?.createSurface ?? op?.updateComponents ?? op?.updateDataModel ?? op?.deleteSurface
       if (op?.version !== 'v0.9' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
@@ -105,14 +128,20 @@ export class Timeline {
         this.view.remove(id, JSON.stringify(op))
         return
       } else if (!exists) return this.view.error('尚未创建 Surface')
-      if (op.updateComponents && (!Array.isArray(data.components) ||
-          !data.components.every((item: { component: string }) => components.has(item?.component)))) {
-        return this.view.error('示例页尚未注册此组件')
+      if (op.updateComponents) {
+        if (!Array.isArray(data.components)) return this.view.error('卡片内容不完整')
+        const components = data.components.map(catalogItem)
+        if (components.includes(undefined)) return this.view.error('暂不支持这张卡片')
+        chunks.push(JSON.stringify({ version: op.version, updateComponents: { ...data, components } }))
+        continue
       }
-      chunks.push(JSON.stringify(op))
+      // AGenUI 的根路径使用 /，服务端完整快照使用空 JSON Pointer。
+      if (op.updateDataModel && data.path === '') {
+        chunks.push(JSON.stringify({ version: op.version, updateDataModel: { ...data, path: '/' } }))
+      } else chunks.push(JSON.stringify(op))
     }
     if (chunks.length) {
-      this.view.surface(id, chunks)
+      this.view.surface(id, chunks, created)
       this.surfaces.add(id)
     }
   }

@@ -2,13 +2,21 @@ import axios, { FormData } from '@ohos/axios'
 import { asset } from '@kit.AssetStoreKit'
 import { BusinessError } from '@kit.BasicServicesKit'
 import { util } from '@kit.ArkTS'
+import { DEBUG } from 'BuildProfile'
+import { configuredOrigin } from './origin'
 import { RefreshStore, Services } from './session'
 import { MultipartFactory } from './multipart'
 
 class Assets implements RefreshStore {
+  private readonly origin: string
+
+  constructor(origin: string) {
+    this.origin = origin
+  }
+
   private query(): asset.AssetMap {
     const map: asset.AssetMap = new Map()
-    map.set(asset.Tag.ALIAS, util.TextEncoder.create().encodeInto('campusbridge.refresh'))
+    map.set(asset.Tag.ALIAS, util.TextEncoder.create().encodeInto('campusbridge.refresh.' + this.origin))
     return map
   }
 
@@ -55,12 +63,15 @@ class Uploads implements MultipartFactory {
   }
 }
 
-let shared: Services | undefined
+export const apiOrigin: string = configuredOrigin || (DEBUG ? 'http://127.0.0.1:8080' : '')
+const clients: Map<string, Services> = new Map()
 
-export function services(origin: string): Services {
+export function services(origin: string = apiOrigin): Services {
+  let shared = clients.get(origin)
   if (!shared) {
-    shared = new Services(axios.create({ baseURL: origin, timeout: 15000 }),
-      new Assets(), new Uploads(), () => util.generateRandomUUID())
+    shared = new Services(axios.create({ baseURL: origin, timeout: 15000, paramsSerializer: { indexes: null } }),
+      new Assets(origin), new Uploads(), () => util.generateRandomUUID())
+    clients.set(origin, shared)
   }
   return shared
 }
