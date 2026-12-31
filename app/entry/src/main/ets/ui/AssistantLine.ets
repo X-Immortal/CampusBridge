@@ -14,6 +14,16 @@ export struct AssistantLine {
   @Param typing: boolean = false
   @Event locate: (questionId: string) => void = () => {}
 
+  private preview(position: number): void {
+    const images: string[] = []
+    let index = 0
+    this.item.blocks.forEach((block: DisplayBlock, i: number) => {
+      if (i === position) index = images.length
+      if (block.image) images.push(block.image)
+    })
+    if (images.length) this.chat?.app?.open(Page.Images, { images, index })
+  }
+
   private openRecords(): void {
     const records = this.item.result?.records
     const app = this.chat?.app
@@ -68,16 +78,14 @@ export struct AssistantLine {
           ForEach(this.item.references, (ref: Attachment) => {
             Text(ref.label).fontSize(14).fontColor(Ink.brand).onClick(() => this.chat?.view(ref.reference))
           })
-          ForEach(this.item.blocks, (block: DisplayBlock) => {
+          ForEach(this.item.blocks, (block: DisplayBlock, index: number) => {
             if (block.image) {
               Image(block.image).width(180).height(152).borderRadius(10).objectFit(ImageFit.Contain)
-                .onClick(() => {
-                  if (block.image) this.chat?.app?.open(Page.Images, { images: [block.image] })
-                })
+                .onClick(() => this.preview(index))
             } else {
               Text(block.text).fontSize(16).lineHeight(24).fontColor(Ink.text).copyOption(CopyOptions.InApp)
             }
-          })
+          }, (_block: DisplayBlock, index: number) => String(index))
         }.alignItems(HorizontalAlign.Start)
           .padding({ left: 14, right: 14, top: 10, bottom: 10 }).constraintSize({ maxWidth: '88%' })
           .backgroundColor(Ink.soft).borderRadius({ topLeft: 16, topRight: 5, bottomLeft: 16, bottomRight: 16 })

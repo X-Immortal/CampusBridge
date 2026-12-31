@@ -95,7 +95,7 @@ export struct ImagePreview {
           ForEach(this.route.images ?? [], (path: string) => {
             ZoomImage({ src: path.startsWith('/api/v1/') ? apiOrigin + path : path,
               changed: (value: boolean) => { this.zoomed = value } })
-          }, (path: string) => path)
+          }, (_path: string, index: number) => String(index))
         }.indicator(false).loop(false).index(this.current).disableSwipe(this.zoomed)
           .onChange((idx: number) => { this.current = idx })
       }
