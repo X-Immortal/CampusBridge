@@ -10,6 +10,7 @@ export class EditorStatus {
   dirty: boolean
   saving: boolean
   conflict: boolean
+  canMerge: boolean
   error: string
   label: string
 
@@ -18,6 +19,7 @@ export class EditorStatus {
     this.dirty = editor.dirty
     this.saving = editor.saving
     this.conflict = editor.conflict
+    this.canMerge = editor.canMerge
     this.error = editor.error
     this.label = this.conflict ? '有新版本' : this.error || (this.saving ? '正在保存' :
       this.dirty ? '未保存' : this.open ? '已自动保存' : '已关闭')

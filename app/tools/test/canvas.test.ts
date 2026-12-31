@@ -23,7 +23,7 @@ function fixture(save?: (change: CanvasChange) => Promise<Canvas>) {
   let persisted: LocalEdit | undefined
   let fetched = 0
   let refreshed = 0
-  const create = () => new Editor(snapshot(1), {
+  const create = (current = snapshot(1)) => new Editor(current, {
     async saveCanvas(thread, id, change) {
       assert.equal(thread, 't')
       assert.equal(id, surfaceId)
@@ -89,6 +89,40 @@ test('修订冲突保留本机更改，用户决定保留时只覆盖自己改�
   await editor.flush()
   assert.equal(editor.dirty, false)
   assert.equal(editor.revision, 5)
+})
+
+test('保存响应丢失后从新快照核对实际字段，已写入的修改不会再次保存', async () => {
+  const { create, changes } = fixture(async () => { throw new Error('响应丢失') })
+  const first = create()
+  first.edit('/fields/location', '北门')
+  await assert.rejects(first.flush())
+  first.dispose()
+  const saved = snapshot(3, { fields: { location: '北门', rewardAmount: 25 } })
+  const reopened = create(saved)
+  assert.equal(reopened.dirty, false)
+  assert.equal(reopened.conflict, false)
+  assert.equal(create(saved).dirty, false)
+  await reopened.flush()
+  assert.equal(changes.length, 1)
+  assert.deepEqual(reopened.data, { fields: { location: '北门', rewardAmount: 25 } })
+})
+
+test('新版表单替换了字段结构时可查看本机修改和最新数据，不能覆盖新结构', async () => {
+  const { create, changes } = fixture()
+  const editor = create()
+  editor.edit('/fields/location', '北门')
+  editor.restore(snapshot(2, { fields: '新表单' }))
+  assert.equal(editor.conflict, true)
+  assert.equal(editor.canMerge, false)
+  assert.deepEqual(editor.data, { fields: '新表单' })
+  assert.match(editor.differences[0], /北门/)
+  editor.resolve(true)
+  await assert.rejects(editor.flush(), /核对/)
+  editor.resolve(false)
+  assert.equal(editor.conflict, false)
+  assert.equal(editor.dirty, false)
+  await editor.flush()
+  assert.equal(changes.length, 0)
 })
 
 test('其他窗口开始执行或等待答复时重新读取会话，追加上下文与修订号一致，本机修改独立保留', async () => {

@@ -151,17 +151,21 @@ export struct CanvasPanel {
         }
       }.width('100%')
       if (this.model.status.get(editor.id)?.conflict) {
-        Text('其他窗口已修改内容。可在最新版本上保留本机改过的字段，或放弃本机修改。')
+        Text(this.model.status.get(editor.id)?.canMerge ?
+          '其他窗口已修改内容。可在最新版本上保留本机改过的字段，或放弃本机修改。' :
+          '新版表单的字段已变化，无法合并。请先复制下方的本机修改，再使用最新版本。')
           .fontSize(14).fontColor(Ink.gold).lineHeight(21)
         ForEach(editor.differences, (difference: string) => {
-          Text(difference).fontSize(14).fontColor(Ink.secondary).lineHeight(21)
+          Text(difference).fontSize(14).fontColor(Ink.secondary).lineHeight(21).copyOption(CopyOptions.InApp)
         })
         Row({ space: 8 }) {
           Action({ label: '使用最新版本', secondary: true, action: () => editor.resolve(false) }).layoutWeight(1)
-          Action({ label: '保留我的修改', action: () => {
-            editor.resolve(true)
-            this.save(editor, true)
-          } }).layoutWeight(1)
+          if (this.model.status.get(editor.id)?.canMerge) {
+            Action({ label: '保留我的修改', action: () => {
+              editor.resolve(true)
+              this.save(editor, true)
+            } }).layoutWeight(1)
+          }
         }.enabled(this.editable)
       } else if (!this.model.status.get(editor.id)?.open) {
         Action({ label: '重新打开', action: () => this.save(editor, true) }).enabled(this.editable)

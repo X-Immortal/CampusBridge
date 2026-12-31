@@ -100,6 +100,7 @@ export class Editor {
   private flight?: Promise<void>
   private timer?: ReturnType<typeof setTimeout>
   private disposed = false
+  canMerge = true
   error = ''
 
   constructor(snapshot: Canvas, private api: Pick<AssistantApi, 'canvas' | 'saveCanvas'>,
@@ -110,6 +111,7 @@ export class Editor {
       const local = drafts.read(this.id)
       if (local && (!Number.isSafeInteger(local.revision) || !object(local.edits))) throw new Error('无效编辑')
       this.local = local
+      this.reconcile()
     } catch {
       this.error = '无法恢复本机修改，已加载上次保存的内容'
     }
@@ -119,13 +121,31 @@ export class Editor {
   get revision() { return this.state.revision }
   get open() { return this.state.open }
   get dirty() { return !!this.local }
-  get conflict() { return !!this.local && this.local.revision !== this.revision }
+  get conflict() { return !!this.local && (!this.canMerge || this.local.revision !== this.revision) }
   get saving() { return !!this.flight }
   get savedData(): Data { return this.state.data }
   get data(): Data {
     let result = this.state.data
+    if (!this.canMerge) return result
     for (const [path, value] of Object.entries(this.local?.edits ?? {})) result = patch(result, path, value)
     return result
+  }
+
+  private reconcile(): void {
+    this.canMerge = true
+    if (!this.local) return
+    let merged: Data
+    try {
+      merged = this.data
+    } catch {
+      this.canMerge = false
+      return
+    }
+    // 保存响应丢失后，以新快照中实际写入的值为准。
+    if (this.revision > this.local.revision && JSON.stringify(merged) === JSON.stringify(this.savedData)) {
+      this.error = ''
+      this.remember()
+    }
   }
 
   get differences(): string[] {
@@ -152,6 +172,7 @@ export class Editor {
     if (this.disposed || snapshot.surfaceId !== this.id || snapshot.revision < this.revision) return
     this.state = apply(snapshot)
     if (!this.local) this.error = ''
+    this.reconcile()
     this.changed()
   }
 
@@ -162,6 +183,7 @@ export class Editor {
       return
     }
     this.state = apply({ ...event, operations: event.a2ui_operations }, event.baseRevision == null ? undefined : this.state)
+    this.reconcile()
     this.changed()
   }
 
@@ -172,7 +194,6 @@ export class Editor {
     } catch {
       this.error = '无法在本机保留编辑，请先保存'
     }
-    this.changed()
   }
 
   edit(path: string, value: FieldValue): void {
@@ -181,6 +202,7 @@ export class Editor {
     if (JSON.stringify(patch(current, path, value)) === JSON.stringify(current)) return
     this.error = ''
     this.remember({ revision: this.revision, edits: { ...this.local?.edits, [path]: value } })
+    this.changed()
     clearTimeout(this.timer)
     this.timer = setTimeout(() => this.flush().catch(() => {}), 500)
   }
@@ -191,9 +213,11 @@ export class Editor {
 
   resolve(keep: boolean): void {
     this.pause()
-    if (this.saving) return
+    if (this.saving || (keep && !this.canMerge)) return
+    this.canMerge = true
     this.error = ''
     this.remember(keep && this.local ? { ...this.local, revision: this.revision } : undefined)
+    this.changed()
   }
 
   async flush(open?: boolean): Promise<void> {
