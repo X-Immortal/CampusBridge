@@ -130,6 +130,10 @@ class ThreadRuns:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
         snapshot = await self.graph.aget_state(graph_config(thread_id))
+        if snapshot.tasks:
+            snapshot = await close_incomplete_turn(
+                self.graph, thread_id, snapshot=snapshot, failure="上次执行意外中断"
+            )
         replies = await self.threads.queued_replies(
             thread_id, snapshot.values.get("steer_offset", 0)
         )

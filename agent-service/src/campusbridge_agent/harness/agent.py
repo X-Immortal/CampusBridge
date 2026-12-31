@@ -151,7 +151,7 @@ def build_agent(
     )
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [
-        RunControl(threads),
+        RunControl(threads, checkpointer),
         read_only_files(skills),
         skill_index(skills),
         *extra_middleware,

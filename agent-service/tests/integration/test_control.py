@@ -538,3 +538,95 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "publish"
     ]
     assert receipt.status == "success"
+
+
+@pytest.mark.parametrize("scenario", ["continue", "new", "waiting", "approved"])
+async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings, scenario):
+    sent = asyncio.Event()
+
+    class LostResponse(BusinessStub):
+        async def respond(self, request):
+            response = await super().respond(request)
+            if request.method == "POST":
+                sent.set()
+                await asyncio.Event().wait()
+            return response
+
+    model, stub = ScriptedModel(), LostResponse()
+    read = tool_call("get_task_detail", {"taskId": 69}, "read")
+    draft = tool_call("create_task_draft", {"title": "取件"}, "draft")
+    publish = tool_call("publish_task", task_fields(), "publish")
+    calls = [read, draft]
+    if scenario == "waiting":
+        calls.insert(0, publish)
+    elif scenario == "approved":
+        calls = [publish, read, question_call("where")]
+    model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        if scenario == "approved":
+            _, prompt = await run(client, thread, "发布并核对任务")
+            entry = next(
+                i for i in prompt[-1]["outcome"]["interrupts"] if i["reason"] == "tool_approval"
+            )
+            reply = {
+                "interruptId": entry["id"],
+                "status": "resolved",
+                "payload": {"type": "approve"},
+            }
+            submitting = asyncio.create_task(run(client, thread, resume=[reply]))
+        else:
+            submitting = asyncio.create_task(run(client, thread, "保存并核对任务"))
+        await sent.wait()
+        assert (await steer(client, thread, "在北门")).status_code == 200
+        services = app.state.services
+        while True:
+            snapshot = await services.graph.aget_state(graph_config(thread))
+            if any(
+                isinstance(m, ToolMessage) and m.tool_call_id == "read"
+                for m in snapshot.values.get("messages", [])
+            ) and (scenario != "waiting" or snapshot.interrupts):
+                break
+            await asyncio.sleep(0.01)
+        # Lose the worker without invoking Stop or the run's normal error handler.
+        worker = services.runs.active[thread].task
+        worker.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await worker
+        await submitting
+
+    model, fresh = ScriptedModel(), BusinessStub()
+    app = app_with_model(settings, model, fresh)
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        detail = await thread_detail(client, thread)
+        if scenario in {"waiting", "approved"}:
+            (pending,) = detail["pendingInterrupts"]
+            assert pending["reason"] == ("ask_user" if scenario == "approved" else "tool_approval")
+            payload = "明天" if scenario == "approved" else {"type": "reject"}
+            reply = {
+                "interruptId": pending["interruptId"],
+                "status": "resolved",
+                "payload": payload,
+            }
+            _, done = await run(client, thread, resume=[reply])
+        elif scenario == "continue":
+            _, done = await proceed(client, thread)
+        else:
+            _, done = await run(client, thread, "结果如何")
+        assert finished(done) and not fresh.calls
+        (messages,) = model.calls
+        assert sum("在北门" in m.text for m in messages) == 1
+        results = [m for m in messages if isinstance(m, ToolMessage)]
+        assert Counter(m.tool_call_id for m in results) == Counter(
+            c.tool_calls[0]["id"] for c in calls
+        )
+        assert next(m for m in results if m.tool_call_id == "read").status == "success"
+        lost_id = "publish" if scenario == "approved" else "draft"
+        lost = next(m for m in results if m.tool_call_id == lost_id)
+        assert lost.status == "error" and json.loads(lost.text)["outcome"] == "unknown"
+        if scenario == "approved":
+            assert lost.response_metadata["decision"] == "approve"
+        detail = await thread_detail(client, thread)
+        assert detail["executionState"] == "idle"
+        assert [m.get("content") for m in detail["timeline"]].count("在北门") == 1
