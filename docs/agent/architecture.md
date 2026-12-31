@@ -318,6 +318,10 @@ Agent Service 以会话为单位管理执行。接口前缀为 `/api/agent/v1`�
 
 **执行与传输。** 服务端在启动或恢复时登记执行任务，独立运行 Agent。SSE 断开时释放订阅，任务继续执行并保存结果。客户端重新进入时读取会话详情。提交答复并恢复执行的窗口取得本次操作权，部分答复后仍在等待的中断由检查点保留。
 
+**中断恢复。** 同步提问和审批按中断编号恢复原工具调用。同步答复、审批拒绝信息或获批后的执行结果通过对应的 `ToolMessage` 进入上下文。部分答复后，检查点保留已完成的结果和其余待答项。
+
+**登录失效。** 1.0 返回 `401` 后，服务端停止后续推理和新工具调用，保留已产生的结果和待答中断，向客户端返回 `AUTHENTICATION_REQUIRED`。客户端刷新登录态后根据会话详情恢复操作入口。
+
 **停止。** `POST /threads/{threadId}/stop` 作用于请求到达时的会话。执行中收到停止请求后，服务端停止接收追加输入，取消模型推理并保留已生成的内容。所有已开始的工具均按各自的超时和错误处理规则执行完毕。保留实际结果，放弃尚未开始的调用和后续推理。若存在待答中断，通过 LangGraph 的 `END` 结束执行现场，未执行的调用记为已取消。空闲时直接返回。
 
 **结束与继续。** 服务端在交还会话前保存消息、工具结果和中断现场。收尾期间收到的停止请求同样适用于刚产生的中断。完成持久化并释放会话占用后，才向仍连接的窗口发送 `RUN_FINISHED` 或 `RUN_ERROR`。用户点击继续时通过 `forwardedProps.continue` 发起新推理，模型结合已有结果、补充输入和本次所附的上下文决定下一步。时间线保留原有内容，继续操作本身不产生用户发言。
@@ -328,11 +332,12 @@ Agent Service 以会话为单位管理执行。接口前缀为 `/api/agent/v1`�
 
 PostgreSQL 的 `agent_pending_inputs` 表逐条保存追加输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。自增主键 `id` 决定消费顺序，`(thread_id, id)` 索引用于顺序读取和范围清理。会话列表和归属校验只读取会话索引所需的字段。
 
-**消费位点。** LangGraph State 的 `steer_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 提供三项操作。
+**消费位点。** LangGraph State 的 `steer_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 管理队列。
 
 | `threads` 操作 | 数据范围 |
 | --- | --- |
 | `append(thread_id, message)` | 用 `INSERT` 保存一条输入和原消息编号 |
+| `has_after(thread_id, offset)` | 用 `EXISTS` 检查该会话在位点之后是否有消息 |
 | `read_after(thread_id, offset)` | 查询本会话中 `id > offset` 的行，按 `id` 升序返回行号和消息 |
 | `delete_through(thread_id, offset)` | 删除本会话中 `id <= offset` 的行 |
 
@@ -342,7 +347,7 @@ PostgreSQL 的 `agent_pending_inputs` 表逐条保存追加输入。`thread_id` 
 return {"messages": messages, "steer_offset": rows[-1].id}
 ```
 
-`after_model` 在模型准备结束时检查位点之后是否还有输入。有新消息则进入下一次推理，否则结束接收。同一会话内，最后一次检查和关闭接收与追加写入互斥。
+`after_model` 在模型准备结束时通过 `has_after` 检查位点之后是否还有输入。有新消息则进入下一次推理，否则结束接收。同一会话内，最后一次检查和关闭接收与追加写入互斥。
 
 **恢复。** 同步提问、工具审批和 Stop 都保留未消费的消息。恢复执行、点击继续或发送新消息时，从检查点记录的位点接续，先前的补充内容按原顺序排在新发言之前。
 
@@ -355,7 +360,7 @@ return {"messages": messages, "steer_offset": rows[-1].id}
 AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首次下发时在 A2UI 消息数组 `a2ui_operations` 外标注 `presentation: inline | canvas`，后续按 `surfaceId` 关联。快照包含可独立还原的界面，实时局部更新遵循 A2UI 操作语义。
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
-- **Canvas** 开启 `sendDataModel`。客户端在启动或恢复执行前先通过 Canvas API 完成保存。每次输入（含 Steer）通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
+- **Canvas** 开启 `sendDataModel`。客户端在发送新消息或点击继续前先通过 Canvas API 完成保存。用户消息、组件动作、Steer 和 Continue 通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
 - **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，工具调用按模型给出的顺序展示，回执按消息顺序展示。待答问题位于原调用处。会话详情从同一检查点读取消息和 `steer_offset`，再将该会话位点之后的追加输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
 
 #### 授权与写入
@@ -396,7 +401,7 @@ Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 
 
 **持久化。** Canvas Service 统一读写 PostgreSQL 中独立的 Canvas 表。每条记录保存会话归属、`surfaceId`、可重放的 Surface 快照（JSONB）、修订号和打开状态。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 
-**交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端先提交尚未保存的编辑，等待保存成功后再发起、继续或恢复执行。执行期间客户端将本会话的 Canvas 设为只读。发起窗口可查看实时更新、使用 Steer 和 Stop。服务端复用会话的执行状态限制用户写入，执行结束、停止或暂停等待答复后恢复编辑权限。
+**交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端和服务端共用会话状态判断编辑权限。仅空闲时允许用户修改内容和打开状态。执行中和等待答复期间，所有窗口均以只读方式展示本会话的 Canvas。本轮结束或停止后恢复用户编辑权限。
 
 **乐观锁。** 每个 Canvas 有独立的修订号。服务按会话、`surfaceId` 和所见修订号执行条件更新。成功时修订号加一，只有显式打开或关闭才改变打开状态。版本不匹配时向调用方返回冲突错误，调用方可以读取最新内容并决定下一步。
 

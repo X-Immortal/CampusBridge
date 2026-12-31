@@ -3,10 +3,9 @@ from typing import Annotated, Self
 from fastapi import APIRouter, Path, Request
 from pydantic import StrictBool, model_validator
 
-from campusbridge_agent.api.dependencies import OwnedThread, Services
+from campusbridge_agent.api.dependencies import LockedThread, OwnedThread, Services
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.canvas.service import Canvas
-from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject, PositiveId
 from campusbridge_agent.ui.operations import patch_operation
 
@@ -37,12 +36,11 @@ async def get_canvas(
 async def save_canvas(
     request: Request,
     services: Services,
-    thread: OwnedThread,
+    thread: LockedThread,
     surface_id: SurfaceId,
     body: CanvasChange,
 ) -> ApiResponse[Canvas]:
-    if thread.thread_id in services.runs.active:
-        raise ApiError(AgentErrorCode.RUN_ALREADY_ACTIVE, "助手运行期间 Canvas 只读")
+    await services.runs.require_idle(thread.thread_id)
     operations = [patch_operation(surface_id, "", body.data)] if body.data is not None else None
     canvas = await services.canvases.update(
         thread.thread_id, surface_id, body.revision, operations=operations, open=body.open

@@ -40,7 +40,6 @@ from campusbridge_agent.schemas import (
     JsonObject,
     PositiveId,
 )
-from campusbridge_agent.threads import PendingInput
 from campusbridge_agent.ui.questions import (
     Answer,
     QuestionAnswer,
@@ -129,8 +128,8 @@ class StreamInput(RunAgentInput):
     def check_trigger(self) -> Self:
         if self.messages and not self.user_message:
             raise ValueError("每次只接受一条新增用户消息")
-        if self.resume and self.forwarded_props and self.forwarded_props.references:
-            raise ValueError("中断答复只关联原调用，请另发消息附加业务对象")
+        if self.resume and self.forwarded_props and self.forwarded_props.model_fields_set:
+            raise ValueError("中断答复请只提交 resume，沿用本轮上下文")
         sources = (
             bool(self.resume),
             self.user_message is not None,
@@ -238,7 +237,8 @@ def user_input(
             },
             ensure_ascii=False,
         )
-        run.questions.pop(action.question_id)
+        if not steer:
+            run.questions.pop(action.question_id)
     elif action:
         metadata["userAction"] = action.model_dump(by_alias=True, exclude_unset=True)
         text = "界面操作数据\n" + action.content
@@ -291,7 +291,7 @@ def prepare_input(
     body: StreamInput,
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
-    queued: list[PendingInput],
+    queued_replies: list[str | None],
 ) -> PreparedRun:
     props = body.forwarded_props
     run = context.run
@@ -301,9 +301,9 @@ def prepare_input(
         if "surfaceId" in m.response_metadata
     }
     run.questions = unanswered_questions(snapshot.values.get("messages", []))
-    run.preceding_inputs = len(queued)
-    for _, message in queued:
-        if question_id := message.response_metadata.get("questionId"):
+    run.preceding_inputs = len(queued_replies)
+    for question_id in queued_replies:
+        if question_id:
             run.questions.pop(question_id, None)
     pending = {item.id: item for item in snapshot.interrupts}
     resume = body.resume
@@ -330,16 +330,13 @@ def prepare_input(
             resume = [prepare_approval(resume[0], run, raw.value["tool_call_id"])]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
-    if resume or (props and props.continuing):
+    elif props and props.continuing:
         if not snapshot.values.get("messages"):
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
-        control = "resume" if resume else "continue"
         run.initial = HumanMessage(
-            id=f"{control}_{uuid4().hex}",
-            content="用户已答复本次交互。"
-            if resume
-            else "用户点击了继续。结合已有结果和本次输入判断下一步。",
-            response_metadata={**input_metadata(context, props), "control": control},
+            id=f"continue_{uuid4().hex}",
+            content="用户点击了继续。结合已有结果和本次输入判断下一步。",
+            response_metadata={**input_metadata(context, props), "control": "continue"},
         )
     else:
         message = user_input(body.user_message, props, context)

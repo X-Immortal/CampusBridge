@@ -20,9 +20,11 @@ from langgraph.types import StateSnapshot
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 from sqlalchemy.exc import SQLAlchemyError
 
+from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
-from campusbridge_agent.harness.state import graph_config
+from campusbridge_agent.harness.inputs import SteerInput, StreamInput, prepare_input, user_input
+from campusbridge_agent.harness.state import ExecutionState, graph_config
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext, PreparedRun
 from campusbridge_agent.threads import PendingInput, Threads
@@ -48,12 +50,14 @@ class ThreadRuns:
         self,
         graph: AgentGraph,
         threads: Threads,
+        canvases: CanvasService,
         tracing: Tracing,
         tasks: asyncio.TaskGroup,
         on_finish: Callable[[PreparedRun], Awaitable[None]] | None = None,
     ) -> None:
         self.graph = graph
         self.threads = threads
+        self.canvases = canvases
         self.tracing = tracing
         self.tasks = tasks
         self.on_finish = on_finish
@@ -64,26 +68,73 @@ class ThreadRuns:
         """Serialize admission, input delivery and checkpoint handoff within one thread."""
         return self._locks.setdefault(thread_id, asyncio.Lock())
 
-    async def history(self, thread_id: str) -> tuple[StateSnapshot, list[PendingInput]]:
-        """Read the checkpoint and the remaining queue while the caller holds the thread lock."""
+    async def history(
+        self, context: AgentRuntimeContext, window_id: UUID | None
+    ) -> tuple[StateSnapshot, list[PendingInput], ExecutionState, bool]:
+        """Read the checkpoint and remaining queue under the caller's thread lock."""
+        thread_id = context.thread_id
+        assert thread_id
         snapshot = await self.graph.aget_state(graph_config(thread_id))
         queued = await self.threads.read_after(thread_id, snapshot.values.get("steer_offset", 0))
-        return snapshot, queued
+        active = self.active.get(thread_id)
+        if active:
+            return snapshot, queued, ExecutionState.RUNNING, active.initiated_by(context, window_id)
+        state = ExecutionState.WAITING if snapshot.interrupts else ExecutionState.IDLE
+        return snapshot, queued, state, False
+
+    async def require_idle(self, thread_id: str) -> None:
+        self.require_inactive(thread_id)
+        snapshot = await self.graph.aget_state(graph_config(thread_id))
+        if snapshot.interrupts:
+            raise ApiError(
+                AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
+            )
 
     def require_inactive(self, thread_id: str) -> None:
         if thread_id in self.active:
             raise ApiError(AgentErrorCode.RUN_ALREADY_ACTIVE, "此会话正在执行")
 
-    def controlled_by(self, context: AgentRuntimeContext, window_id: UUID) -> ActiveRun | None:
+    def _controlled_by(self, context: AgentRuntimeContext, window_id: UUID) -> ActiveRun | None:
         assert context.thread_id
         active = self.active.get(context.thread_id)
         if active and not active.initiated_by(context, window_id):
             raise ApiError(AgentErrorCode.RUN_ALREADY_ACTIVE, "只有发起窗口可以控制本次执行")
         return active
 
-    def start(self, run: PreparedRun, window_id: UUID) -> MemoryObjectReceiveStream[BaseEvent]:
-        thread_id = run.input.thread_id
+    async def steer(self, body: SteerInput, context: AgentRuntimeContext, window_id: UUID) -> str:
+        thread_id = context.thread_id
+        assert thread_id
+        active = self._controlled_by(context, window_id)
+        if not active:
+            await self.require_idle(thread_id)
+        if (
+            not active
+            or not active.context.run.accepting
+            or active.context.run.authentication_required
+        ):
+            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前执行已停止接收追加输入")
+        run = active.context.run
+        context.run.questions = run.questions
+        message = user_input(
+            body.messages[0] if body.messages else None, body.forwarded_props, context, steer=True
+        )
+        assert message.id
+        await self.threads.append(thread_id, message)
+        if question_id := message.response_metadata.get("questionId"):
+            run.questions.pop(str(question_id), None)
+        return message.id
+
+    async def start(
+        self, body: StreamInput, context: AgentRuntimeContext, window_id: UUID
+    ) -> MemoryObjectReceiveStream[BaseEvent]:
+        thread_id = body.thread_id
         self.require_inactive(thread_id)
+        snapshot = await self.graph.aget_state(graph_config(thread_id))
+        replies = await self.threads.queued_replies(
+            thread_id, snapshot.values.get("steer_offset", 0)
+        )
+        context.run.surface_ids = await self.canvases.surface_ids(thread_id)
+        run = prepare_input(body, context, snapshot, replies)
         run.context.run.input_lock = self.lock(thread_id)
         # A slow reader must not block tool completion, Stop or checkpoint persistence.
         sender, receiver = create_memory_object_stream[BaseEvent](math.inf)
@@ -98,7 +149,7 @@ class ThreadRuns:
         # for cleanup. Only a checkpoint-only Stop competes with admission.
         guard = nullcontext() if thread_id in self.active else self.lock(thread_id)
         async with guard:
-            active = self.controlled_by(context, window_id)
+            active = self._controlled_by(context, window_id)
             if not active:
                 snapshot = await self.graph.aget_state(graph_config(thread_id))
                 if not snapshot.interrupts:

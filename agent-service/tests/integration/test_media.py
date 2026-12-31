@@ -31,13 +31,25 @@ def text(value):
     return {"type": "text", "text": value}
 
 
-async def test_user_photos_and_steer_preserve_blocks_and_references_after_restart(settings):
+async def test_user_photos_and_steer_preserve_blocks_and_references_after_restart(
+    settings, monkeypatch
+):
     model, entered, release = paused_model()
     app = app_with_model(settings, model, BusinessStub())
     parts = [text("地点"), PHOTO, text("对比"), PHOTO]
     refs = [{"type": "task", "taskId": 69}]
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
+        queue = app.state.services.threads
+        read_after = queue.read_after
+        loaded = []
+
+        async def count_reads(thread_id, offset):
+            rows = await read_after(thread_id, offset)
+            loaded.extend(row.message.id for row in rows)
+            return rows
+
+        monkeypatch.setattr(queue, "read_after", count_reads)
         task = asyncio.create_task(run(client, thread, [PHOTO], runId="photos"))
         await entered.wait()
         try:
@@ -55,6 +67,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         _, events = await task
         assert events[-1]["type"] == "RUN_FINISHED"
         assert PNG not in str(events)
+        assert loaded == [resp.json()["data"]["messageId"]]
         turns = [
             m
             for m in model.calls[-1]

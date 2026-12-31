@@ -33,7 +33,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         assert context and context.thread_id
         run = context.run
         run.approvals.clear()
-        if (run.stopping or run.authentication_required) and not run.initial:
+        if run.authentication_required or (run.stopping and not run.initial):
             return {"jump_to": "end"}
         rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
         messages = [row.message for row in rows]
@@ -71,11 +71,13 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         # ToolCallRequest exposes a generic ToolRuntime without the graph's context type.
         context = request.runtime.context  # pyright: ignore[reportUnknownMemberType]
         assert isinstance(context, AgentRuntimeContext)
-        if context.run.stopping:
+        if context.run.stopping or context.run.authentication_required:
             call = request.tool_call
             assert call["id"]
             return ToolMessage(
-                "本次执行已停止，工具未执行。",
+                "登录已失效，工具未执行。"
+                if context.run.authentication_required
+                else "本次执行已停止，工具未执行。",
                 name=call["name"],
                 tool_call_id=call["id"],
                 status=ToolStatus.ERROR.value,
@@ -97,7 +99,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         async with run.input_lock:
             if run.stopping:
                 return {"jump_to": "end"}
-            if await self.threads.read_after(context.thread_id, state.get("steer_offset", 0)):
+            if await self.threads.has_after(context.thread_id, state.get("steer_offset", 0)):
                 return {"jump_to": "model"}
             run.accepting = False
         return None

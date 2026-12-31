@@ -8,8 +8,8 @@ from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from campusbridge_agent.api.inputs import UserAction
 from campusbridge_agent.canvas.tools import canvas_tools
+from campusbridge_agent.harness.inputs import UserAction
 from campusbridge_agent.schemas import JsonObject
 from campusbridge_agent.ui import catalog
 from campusbridge_agent.ui.operations import (

@@ -188,6 +188,7 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     _, failed = await run(client, thread, resume=approval(start))
     assert failed[-1]["code"] == "AUTHENTICATION_REQUIRED", failed
     assert failed[-1]["type"] == "RUN_ERROR"
+    assert len(model.calls) == 1
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
     refreshed = auth_headers(sid="renewed")
     model.enqueue(tool_call("publish_task_draft", args, "new"))
@@ -198,6 +199,32 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     _, done = await run(client, thread, resume=approval(next_panel), headers=refreshed)
     assert finished(done), done
     assert len(stub.publish_requests) == 2 and not stub.drafts
+
+
+async def test_401_preserves_parallel_approval_for_the_refreshed_session(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    stub.routes["GET", "/tasks/69"] = httpx2.Response(401)
+    publish = tool_call("publish_task", task_fields(), "publish")
+    read = tool_call("get_task_detail", {"taskId": 69}, "read")
+    model.enqueue(AIMessage(content="", tool_calls=[*publish.tool_calls, *read.tool_calls]))
+    _, events = await run(client, thread, "发布并查看任务")
+    assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+    assert len(model.calls) == 1 and len(stub.calls) == 1
+    detail = await thread_detail(client, thread)
+    assert detail["executionState"] == "waiting"
+    (approval_item,) = detail["pendingInterrupts"]
+    assert approval_item["approval"]["toolCallId"] == "publish"
+    reply = {
+        "interruptId": approval_item["interruptId"],
+        "status": "resolved",
+        "payload": {"type": "approve"},
+    }
+    _, events = await run(client, thread, resume=[reply], headers=auth_headers(sid="renewed"))
+    assert finished(events)
+    assert [call[:2] for call in stub.calls] == [("GET", "/tasks/69"), ("POST", "/tasks")]
+    assert_paired_tool_messages(model.calls[-1])
+    assert not any(m.response_metadata.get("control") for m in model.calls[-1])
 
 
 async def test_empty_reviews_return_a_structured_result(agent):

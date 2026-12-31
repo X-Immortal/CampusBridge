@@ -355,30 +355,31 @@ async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
     assert data(await read_canvas(client, thread)) == {**INITIAL, "rewardAmount": 15}
 
 
-async def test_user_can_save_immediately_on_interrupt_before_sse_closes(settings):
-    model = ScriptedModel()
-    app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        thread = await create_thread(client)
-        await open_editor(client, model, thread)
-        model.enqueue(question_call())
-
-        async def observe_stream(scope, receive, send):
-            async def save_on_interrupt(event):
-                if b'"RUN_FINISHED"' in event.get("body", b""):
-                    await change_canvas(client, thread, 1, data={"fields": CLIENT})
-                await send(event)
-
-            await app(scope, receive, save_on_interrupt)
-
-        async with http_client(observe_stream) as streaming_client:
-            _, events = await run(streaming_client, thread, "核对地点")
-        assert events[-1]["outcome"]["type"] == "interrupt"
-        assert data(await read_canvas(client, thread)) == CLIENT
+async def test_canvas_is_read_only_until_all_questions_end_or_stop(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    model.enqueue(
+        AIMessage(content="", tool_calls=[question_call(k).tool_calls[0] for k in ("a", "b")])
+    )
+    _, events = await run(client, thread, "核对地点", forwardedProps=sync(INITIAL))
+    reply = answer(events, "按原地点")
+    invalid, _ = await run(client, thread, resume=reply, forwardedProps=sync(CLIENT))
+    assert invalid.status_code == 400
+    _, partial = await run(client, thread, resume=reply)
+    assert len(partial[-1]["outcome"]["interrupts"]) == 1
+    response = await client.patch(
+        canvas_url(thread), json={"revision": 1, "data": {"fields": CLIENT}}, headers=auth_headers()
+    )
+    assert response.status_code == 409 and response.json()["code"] == "INTERRUPT_PENDING"
+    assert data(await read_canvas(client, thread)) == INITIAL
+    response = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+    assert response.json()["data"]["cancelled"]
+    assert data(await change_canvas(client, thread, 1, data={"fields": CLIENT})) == CLIENT
 
 
 @pytest.mark.parametrize("pause", ["stop", "question", "approval"])
-async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer(settings, pause):
+async def test_canvas_access_follows_thread_state_across_restart_and_steer(settings, pause):
     model, entered, release = paused_model(before_call=2)
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
@@ -417,31 +418,35 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
         if pause == "stop":
             assert events[-1]["code"] == "RUN_CANCELLED"
             resume = None
-            props = {"continue": True}
         else:
             reply = "照这个办" if pause == "question" else {"type": "reject"}
             resume = answer(events, reply)
-            props = {}
-        south = {**CLIENT, "location": "南门"}
-        saved = await change_canvas(client, thread, 2, data={"fields": south}, open=pause != "stop")
-        if saved["open"]:
-            props = sync(south, 3)
 
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
-        _, done = await run(client, thread, resume=resume, forwardedProps=props)
+        if resume:
+            response = await client.patch(
+                canvas_url(thread), json={"revision": 2, "open": False}, headers=auth_headers()
+            )
+            assert response.status_code == 409 and response.json()["code"] == "INTERRUPT_PENDING"
+            _, done = await run(client, thread, resume=resume)
+            assert not any(m.response_metadata.get("control") for m in model.calls[-1])
+        else:
+            await change_canvas(client, thread, 2, open=False)
+            _, done = await run(client, thread, forwardedProps={"continue": True})
         assert finished(done) and not frames(done)
         assert message_canvas(model, "按我改的地点")["data"]["fields"] == CLIENT
-        if saved["open"]:
-            assert control_canvas(model)["data"]["fields"] == south
         detail = await thread_detail(client, thread)
+        assert detail["executionState"] == "idle"
         assert [i.get("content") for i in detail["timeline"]].count("按我改的地点") == 1
-        assert detail["canvases"] == [saved]
-        assert saved["revision"] == 3 and data(saved) == south
-        if pause == "stop":
-            assert not saved["open"]
-            assert data(await change_canvas(client, thread, 3, open=True)) == south
+        (saved,) = detail["canvases"]
+        assert data(saved) == CLIENT and saved["open"] == bool(resume)
+        south = {**CLIENT, "location": "南门"}
+        changed = await change_canvas(
+            client, thread, saved["revision"], data={"fields": south}, open=True
+        )
+        assert changed["open"] and data(changed) == south
 
 
 async def test_multiple_canvases_and_independent_revisions(agent):

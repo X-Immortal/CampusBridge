@@ -7,7 +7,6 @@ from pydantic import Field
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ExecutionState
 from campusbridge_agent.schemas import ApiInput, PageResult
 from campusbridge_agent.threads import ThreadView
 from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
@@ -48,15 +47,7 @@ async def get_thread(
     before: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
-    snapshot, queued = await services.runs.history(thread.thread_id)
-    active = services.runs.active.get(thread.thread_id)
-    execution_state = (
-        ExecutionState.RUNNING
-        if active
-        else ExecutionState.WAITING
-        if snapshot.interrupts
-        else ExecutionState.IDLE
-    )
+    snapshot, queued, state, initiator = await services.runs.history(context, window_id)
     canvases = await services.canvases.list_for_thread(thread.thread_id)
     return reply(
         request,
@@ -68,8 +59,8 @@ async def get_thread(
             services.business_tools,
             canvases,
             queued,
-            execution_state,
-            active is not None and active.initiated_by(context, window_id),
+            state,
+            initiator,
         ),
     )
 

@@ -144,7 +144,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 - 通过 Network Kit `requestInStream` 接收增量字节流，使用支持多字节边界续接的增量 UTF-8 解码器避免中文字符跨分片乱码。
 - 使用 `eventsource-parser` 解析完整 SSE 事件帧，反序列化为 `@ag-ui/core` 定义的 `BaseEvent` 并通过 RxJS `Observable` 向上游输出。
 - 根据[执行控制契约](api-guide.md#22-执行控制)，用 `POST /threads/{threadId}/steer` 追加消息，用 `POST /threads/{threadId}/stop` 停止当前工作。发起窗口沿原流接收事件。点击继续时以新 `runId` 在原会话发起推理。
-- 收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时由统一令牌管理器刷新身份，按服务端保存的执行结果恢复。
+- 收到 HTTP `401` 或 `RUN_ERROR`（`AUTHENTICATION_REQUIRED`）时由统一令牌管理器刷新身份。运行因认证失效结束后，重新查询会话详情。`waiting` 时展示待答项，`idle` 时提供继续入口。
 
 ### 5.4 工程依赖边界
 
@@ -183,7 +183,9 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 ### 6.4 编辑同步与会话恢复
 
-独立编辑区开启 `sendDataModel`。用户编辑后防抖保存，发起、继续或恢复执行前等待保存完成。按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)将已打开的 Canvas 数据和修订号随本次输入发送。执行期间同一会话在所有窗口中的 Canvas 只读，按修订号应用服务端更新。版本冲突时保留本地输入并读取最新快照。
+独立编辑区开启 `sendDataModel`。会话空闲时，用户编辑后防抖保存，发送消息或点击继续前等待保存完成。普通消息、组件动作、Steer 和 Continue 按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)携带已打开的 Canvas 数据和修订号。同步答复和审批通过 `resume` 关联原调用，沿用本轮上下文。
+
+所有窗口按 `executionState` 切换编辑权限。`running` 和 `waiting` 时，编辑区只读，按修订号应用服务端更新。收到带中断的 `RUN_FINISHED` 后保持只读，回到 `idle` 时恢复编辑。版本冲突时保留本地输入并读取最新快照。
 
 应用在前台切换栏目或打开详情时可保持订阅。关闭页面或网络断开后，服务端继续执行。返回时通过 `GET /threads/{threadId}` 读取 `executionState` 和 `isInitiator`，分页读取 `timeline`，从 `canvases` 恢复各编辑区。若仍在执行且没有事件流，停留在会话期间定期刷新详情，直到进入等待或空闲。进入等待后按 `pendingInterrupts` 恢复所有待答项。
 
@@ -265,7 +267,7 @@ flowchart LR
 | 业务对象引用 | 从业务页带入一项，再在选择器内跨类别多选、移除一项。核对普通消息和 Steer 请求中的顺序、归属编号及版本，冷启动后按原消息回看 |
 | AGenUI 双向绑定 | 检查目标 SDK 的 `sendDataModel`、局部更新和数据读取。用户改地点后分别通过文字和组件操作要求增加报酬，核对两条路径的请求元数据、模型所见内容和最终字段值 |
 | 跨窗口操作 | 验证断线后任务继续执行、其他窗口只读、跨窗口答复后控制权转移和停止后继续 |
-| 交互恢复 | 核对历史内嵌快照、临时编辑、Canvas 恢复编辑与修订号冲突、1.0 草稿版本冲突。检查旋转、收起、重新打开及退出登录后的数据边界 |
+| 交互恢复 | 核对历史内嵌快照、临时编辑、Canvas 在执行和等待期间只读、回到空闲后恢复编辑及修订号冲突处理、1.0 草稿版本冲突。检查旋转、收起、重新打开及退出登录后的数据边界 |
 | 渲染与设备 | 验证原生业务组件注册、FluidMarkdown 混排、长列表滚动与局部刷新，在签名真机上通过 HTTPS 网关验证实际模型流与工具调用 |
 
 ### 9.2 页面与服务的衔接

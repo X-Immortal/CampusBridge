@@ -23,7 +23,7 @@
 
 | `executionState` | 当前窗口可用操作 |
 | --- | --- |
-| `idle` | 发送新消息、提交表单、回答异步提问或点击继续 |
+| `idle` | 编辑 Canvas、发送新消息、提交表单、回答异步提问或点击继续 |
 | `running` | `isInitiator` 为 `true` 时可追加或停止。其他窗口可查看历史，在执行结束或进入等待后刷新详情 |
 | `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待 |
 
@@ -79,7 +79,7 @@
 | 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
 | 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。请求到达时会话已空闲则返回 `data.cancelled: false` |
 | 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
-| 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
+| 恢复中断 | 以新 `runId` 调用流接口，传 `resume`，`messages` 为空数组，省略 `forwardedProps`。同步问题和工具确认的答复分别见下文 |
 
 Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复或停止。接受答复并恢复执行后，提交窗口成为发起窗口。
 
@@ -156,6 +156,8 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 `RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。
 
+收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后重新查询会话详情。`waiting` 时展示 `pendingInterrupts`，可逐项处理或停止全部等待。`idle` 时可以点击继续。
+
 服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
@@ -208,7 +210,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 }
 ```
 
-同意时，客户端标记“已同意”，随后按 `toolCallId` 展示 `TOOL_CALL_RESULT` 中的实际办理结果。拒绝时，客户端标记“已拒绝”，该调用到此结束，模型收到拒绝信息。其他待确认调用各自等待答复。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
+同意时，客户端标记“已同意”，随后按 `toolCallId` 展示 `TOOL_CALL_RESULT` 中的实际办理结果。拒绝时，客户端标记“已拒绝”，该调用到此结束，模型收到拒绝信息。其他待确认调用各自等待答复。
 
 ## 5. 界面与编辑数据
 
@@ -251,9 +253,9 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 5.3 随输入携带编辑上下文
 
-Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发起、继续或恢复执行前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
+Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发起新一轮或点击继续前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
 
-发送消息、Steer、组件动作、继续或中断答复时，在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
+发送消息、Steer、提交组件动作或点击继续时，在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
 
 例如，地点保存成功后修订号为 2，用户接着要求调整报酬。
 
@@ -274,7 +276,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 ### 5.4 交替编辑与实时更新
 
-执行期间，本会话内所有 Canvas 对用户只读。发起窗口可以查看实时更新、追加要求或停止执行。收到终止事件后恢复编辑。重新进入或从其他窗口查看时，按会话详情的 `executionState` 判断，`idle` 和 `waiting` 均可编辑。
+会话处于 `idle` 时可以保存、关闭或重新打开 Canvas。`running` 和 `waiting` 时，本会话的所有 Canvas 对用户只读，提交修改分别返回 `409 RUN_ALREADY_ACTIVE` 和 `409 INTERRUPT_PENDING`。执行中，发起窗口可以查看实时更新、追加要求或停止执行。收到中断后保持只读，直到本轮结束或用户停止本轮。
 
 模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision` 和 `open`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。
 
