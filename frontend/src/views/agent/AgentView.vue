@@ -99,7 +99,7 @@ onBeforeUnmount(() => {
     <ResizableColumns v-if="!compact" as="aside" name="agent" label="调整历史会话宽度" :min="188" :initial="236" :max="318">
       <AgentHistory class="sidebar" @settings="settings = true" />
     </ResizableColumns>
-    <el-drawer v-else v-model="history" direction="ltr" title="校园助手" size="min(84vw, 320px)" append-to-body :body-style="{ padding: 0 }">
+    <el-drawer v-else v-model="history" direction="ltr" title="校园助手" size="min(84vw, 320px)" append-to-body body-class="agent-drawer-body">
       <AgentHistory @select="history = false" @settings="settings = true" />
     </el-drawer>
     <div class="conversation">
@@ -129,7 +129,7 @@ onBeforeUnmount(() => {
       <AgentComposer :key="id" :thread="thread" :creating="creating" @send="send" />
     </div>
     <template v-if="thread && panel && thread.canvases.editors.size">
-      <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body :body-style="{ padding: 0 }">
+      <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">
         <CanvasPanel :key="id" :thread="thread" />
       </el-drawer>
       <CanvasPanel v-else-if="panel.expanded" :key="id" class="side-editor" :thread="thread" />
@@ -140,13 +140,15 @@ onBeforeUnmount(() => {
 
 <style scoped>
 .agent-page { display: flex; height: 100%; }
+:global(.el-drawer__body.agent-drawer-body) { padding: 0; }
 .sidebar { width: var(--pane-width); }
-.side-editor { flex: 0 0 32%; }
+.side-editor { flex: 0 0 32%; border-left: 1px solid var(--color-divider); }
 .conversation { display: flex; flex: 1; flex-direction: column; }
 header { display: flex; flex: none; align-items: center; min-height: 56px; padding: 0 22px; gap: 16px; border-bottom: 1px solid var(--color-divider); }
+header a, header .el-button { flex: none; }
 header a { display: flex; color: var(--color-text-secondary); }
 header :deep(.el-button svg) { margin-right: 4px; }
-h1 { margin: 0 auto 0 0; font-size: var(--font-size-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+h1 { min-width: 0; margin: 0 auto 0 0; font-size: var(--font-size-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .empty { display: grid; flex: 1; min-height: 0; overflow: auto; align-content: safe center; justify-items: center; padding: 24px 12px; }
 h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
 .empty button { display: flex; width: min(100%, 332px); align-items: center; justify-content: space-between; padding: 10px 12px; gap: 10px; text-align: left; color: var(--color-text-secondary); background: none; border: 0; border-radius: var(--radius-control); font-size: var(--font-size-sm); }
@@ -154,7 +156,7 @@ h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
 .empty button svg { flex: none; color: var(--color-brand); }
 .status-banner { width: min(100% - 32px, 760px); margin: 8px auto; }
 @media (max-width: 780px) {
-  header { min-height: 48px; padding: 0 14px; }
+  header { min-height: 48px; padding: 0 14px; gap: 12px; }
   .empty img { width: 128px; }
 }
 @media (max-height: 630px) { .empty img { display: none; } }

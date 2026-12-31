@@ -56,7 +56,7 @@ function retry() {
 </template>
 
 <style scoped>
-.canvas { height: 100%; display: flex; flex-direction: column; background: var(--color-surface); border-left: 1px solid var(--color-divider); }
+.canvas { height: 100%; display: flex; flex-direction: column; background: var(--color-surface); }
 header, footer { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 header { min-height: 56px; border-bottom: 1px solid var(--color-divider); }
 header strong { flex: none; margin-right: auto; }
