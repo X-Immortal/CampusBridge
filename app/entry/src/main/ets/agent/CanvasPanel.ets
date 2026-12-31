@@ -20,6 +20,7 @@ struct CanvasSurface {
   private manager?: SurfaceManager
   private attached: boolean = false
   private revision: number = 0
+  private components: string = ''
   private dirty: boolean = false
 
   aboutToAppear(): void {
@@ -74,7 +75,10 @@ struct CanvasSurface {
     if (!this.attached || !this.manager) return
     if (this.revision !== this.editor.revision || (this.dirty && !this.editor.dirty)) {
       try {
-        this.render(surfaceChunks(this.editor.id, this.editor.operations()).slice(1))
+        // 只改字段时保留原生控件、焦点和已测出的高度。
+        const chunks = surfaceChunks(this.editor.id, this.editor.operations())
+        this.render(chunks.slice(this.components === chunks[1] ? 2 : 1))
+        this.components = chunks[1]
         this.revision = this.editor.revision
       } catch (error) {
         this.error = '无法同步编辑内容'
