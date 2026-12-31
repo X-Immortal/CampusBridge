@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { useRouter } from 'vue-router'
+import { useBrowsing } from '@/stores/browsing'
 import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
@@ -18,6 +20,8 @@ const MarkdownRender = defineAsyncComponent(async () => {
 })
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, send } = props.thread
+const router = useRouter()
+const browsing = useBrowsing()
 const scroller = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const blocked = computed(() => view.busy || view.stopping || !!view.error)
@@ -49,13 +53,26 @@ function reply(item: AgentSchema<'FormReply'>) {
   return formResult(payload, typeof id === 'string' ? surfaces.value.get(id) : undefined)
 }
 
+function openBusinessPage(event: MouseEvent) {
+  if (event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return
+  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.assistant a[href]') : null
+  if (!link || link.origin !== location.origin) return
+  const { name, params, query, hash } = router.resolve(link.pathname + link.search + link.hash)
+  if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
+  event.preventDefault()
+  const target = { name, params, query, hash }
+  if (!browsing.openTab(target)) void router.push(target)
+}
+
+let restoring = !view.follow
 function latest() {
+  restoring = false
   view.follow = true
   if (scroller.value) scroller.value.scrollTop = scroller.value.scrollHeight
 }
 function scroll() {
   const el = scroller.value
-  if (!el) return
+  if (!el || restoring) return
   view.top = el.scrollTop
   view.follow = el.scrollHeight - el.scrollTop - el.clientHeight < 40
 }
@@ -70,10 +87,17 @@ async function earlier() {
 
 let observer: ResizeObserver
 onMounted(() => {
-  if (view.follow) latest()
-  else scroller.value!.scrollTop = view.top
-  observer = new ResizeObserver(() => { if (view.follow && !view.older) latest() })
+  const el = scroller.value!
+  observer = new ResizeObserver(() => {
+    if (view.follow && !view.older) latest()
+    else if (restoring) {
+      // Markdown 和内嵌界面异步展开后，再恢复离开前的位置。
+      el.scrollTop = view.top
+      if (Math.abs(el.scrollTop - view.top) < 1) restoring = false
+    }
+  })
   observer.observe(content.value!)
+  observer.observe(el)
 })
 watch(() => view.follow, value => { if (value) latest() }, { flush: 'post' })
 onBeforeUnmount(() => observer.disconnect())
@@ -81,7 +105,8 @@ onBeforeUnmount(() => observer.disconnect())
 
 <template>
   <div class="timeline">
-    <div class="scroll" ref="scroller" @scroll="scroll">
+    <div class="scroll" ref="scroller" @scroll="scroll" @wheel="restoring = false" @touchstart="restoring = false"
+      @keydown="restoring = false" @click.capture="openBusinessPage">
       <div ref="content" class="transcript">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
         <template v-for="item of log.items" :key="item.itemId">

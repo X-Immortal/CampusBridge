@@ -1,0 +1,156 @@
+import assert from 'node:assert/strict'
+import type { AgentSchema, TimelineItem } from '@/api/agent'
+import { taskDetail } from '../fixtures'
+import { browserTest, button, result, token } from './fixture'
+import { api, detail, message, respond, setup, stream, thread, url } from './agentFixture'
+
+browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打开业务链接，转义原始 HTML', async page => {
+  const content = '比较这两条任务。\n\n|地点|报酬|\n|---|---|\n|仙林|10|\n|鼓楼|5|\n\n[查看任务](/tasks/1)\n\n<img src=x>\n\n```js\nconst n = 3'
+  const rows = (first: number, count: number): TimelineItem[] => Array.from({ length: count }, (_, i) => ({
+    kind: 'message', role: 'user', content: '这是第 ' + (first + i) + ' 条消息', itemId: 'message:' + (first + i)
+  }))
+  const state = detail({
+    hasMore: true, nextBefore: 'message:11', timeline: [
+      ...rows(11, 4), { kind: 'message', role: 'assistant', itemId: 'message:15', content }, ...rows(16, 14)
+    ]
+  })
+  await setup(page, state)
+  await page.context().route('**/api/v1/tasks/1', route => result(route, taskDetail()))
+  await page.route(thread + '?before=*', route => {
+    assert.equal(new URL(route.request().url()).searchParams.get('before'), 'message:11')
+    return result(route, detail({ timeline: rows(1, 10) }))
+  })
+  await page.goto(url)
+  const answer = page.locator('article.assistant')
+  await answer.getByText('<img src=x>').waitFor()
+  assert.equal(await answer.locator('img[src=x]').count(), 0)
+  assert.equal(await answer.locator('tbody tr').count(), 2)
+  await answer.getByText(/const n = 3/).first().waitFor()
+  const link = answer.locator('a', { hasText: '查看任务' })
+  const [task] = await Promise.all([page.context().waitForEvent('page'), link.click()])
+  await task.waitForURL('**/tasks/1')
+  await task.close()
+  await page.setViewportSize({ width: 375, height: 812 })
+  const scroll = page.locator('.timeline .scroll')
+  await scroll.evaluate(el => { el.scrollTop = 0 })
+  await button(page, '回到最新').waitFor()
+  const row = page.getByText('这是第 11 条消息', { exact: true })
+  const before = (await row.boundingBox())!.y
+  await button(page, '查看更早的消息').click()
+  await page.getByText('这是第 1 条消息', { exact: true }).waitFor()
+  assert.ok(Math.abs((await row.boundingBox())!.y - before) < 2)
+  await message(page).fill('两项任务哪个更近？')
+  await link.scrollIntoViewIfNeeded()
+  const reading = (await link.boundingBox())!.y
+  await link.click()
+  await page.waitForURL('**/tasks/1')
+  await page.goBack()
+  await link.waitFor()
+  assert.equal(await message(page).inputValue(), '两项任务哪个更近？')
+  await page.waitForFunction(y => {
+    const link = document.querySelector('.assistant a')
+    return link && Math.abs(link.getBoundingClientRect().top - y) < 2
+  }, reading)
+  await button(page, '回到最新').click()
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.timeline .scroll')!
+    return el.scrollHeight - el.scrollTop - el.clientHeight < 2
+  })
+})
+
+browserTest('已同意的调用单独展示不确定结果，只有查看原图时才请求受保护的业务图片', async page => {
+  const approval = { toolCallId: 'save', actionName: 'publish_task', actionTitle: '发布任务', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
+  const state = detail({ timeline: [
+    { kind: 'tool_call', itemId: 'call:save', toolCallId: 'save', name: 'publish_task', arguments: {} },
+    { kind: 'decision', itemId: 'decision:saved', decision: 'approve', toolCallId: 'save', approval },
+    { kind: 'tool_result', itemId: 'result:saved', toolCallId: 'save', status: 'error', content: JSON.stringify({ outcome: 'unknown' }) },
+    { kind: 'tool_call', itemId: 'call:image', toolCallId: 'image', name: 'read_completion_image', arguments: {} },
+    { kind: 'tool_result', itemId: 'result:image', toolCallId: 'image', status: 'success',
+      content: JSON.stringify({ message: '已查看交付凭证图片', taskId: 1, proofId: 52, fileId: 17 }) }
+  ] })
+  await setup(page, state)
+  const auth: string[] = []
+  await page.route('**/api/v1/tasks/1/completion/52/images/17', route => {
+    auth.push(route.request().headers().authorization)
+    return route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: '无权访问' } })
+  })
+  await page.goto(url)
+  await page.getByText('已同意', { exact: true }).waitFor()
+  await page.getByText(/操作可能已生效/).waitFor()
+  assert.equal(await page.getByRole('link', { name: '查看业务记录' }).getAttribute('href'), '/workspace/tasks')
+  assert.equal(auth.length, 0)
+  await button(page, '查看原图').click()
+  await page.getByText('图片不可用').waitFor()
+  assert.deepEqual(auth, ['Bearer ' + token])
+})
+
+browserTest('异步卡片可乱序回复，单选、多选与补充文字只提交给对应问题', async page => {
+  const card = (id: string, multiple: boolean): AgentSchema<'QuestionItem'> => ({
+    kind: 'question', itemId: 'question:' + id, status: 'pending',
+    question: { questionId: id, mode: 'async', createdAt: '', questions: [
+      { id: 'place', prompt: multiple ? '能去哪些地方？' : '首选地点？', multiple, allowFreeText: true, options: ['图书馆', '操场'] }
+    ] }
+  })
+  const first = card('first', false)
+  const second = card('second', true)
+  const state = detail({ timeline: [first, second] })
+  await setup(page, state)
+  const calls: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    const input = route.request().postDataJSON()
+    calls.push(input)
+    const { questionId, answer } = input.forwardedProps.userAction
+    const item = questionId === 'first' ? first : second
+    item.status = 'answered'
+    state.timeline.push({ kind: 'form_reply', role: 'user', itemId: 'form_reply:' + questionId, questionId, payload: answer })
+    return respond(route)
+  })
+  await page.goto(url)
+  const questions = page.locator('.question')
+  await questions.first().getByText('操场').click()
+  await questions.last().getByText('图书馆').click()
+  await questions.last().getByPlaceholder('填写答复').fill('食堂')
+  await button(questions.last(), '提交答复').click()
+  await page.locator('article').getByText('图书馆、食堂').waitFor()
+  await button(questions.first(), '提交答复').click()
+  await page.locator('article').getByText('操场').waitFor()
+  assert.ok(calls.every(input => !input.messages.length && !input.resume))
+  assert.deepEqual(calls.map(input => input.forwardedProps?.userAction), [
+    { name: 'answer', questionId: 'second', answer: { place: ['图书馆', '食堂'] } },
+    { name: 'answer', questionId: 'first', answer: { place: '操场' } }
+  ])
+})
+
+browserTest('助手设置只保存变更项，取消清空不删除记忆，关闭记忆后仍可清空', async page => {
+  await setup(page, detail())
+  const settings = { confirmImportantActions: true, memoryEnabled: true }
+  const changes: Partial<typeof settings>[] = []
+  let clears = 0
+  await page.route(api + '/settings', route => {
+    if (route.request().method() === 'PATCH') {
+      const body = route.request().postDataJSON()
+      changes.push(body)
+      Object.assign(settings, body)
+    }
+    return result(route, settings)
+  })
+  await page.route(api + '/memories', route => {
+    if (route.request().method() === 'DELETE') clears++
+    return result(route, null)
+  })
+  await page.goto('/workspace/agent')
+  await button(page, '助手设置').click()
+  for (const name of ['长期记忆', '重要操作执行前确认']) {
+    const toggle = page.getByRole('switch', { name })
+    await toggle.press('Space')
+    await page.getByRole('switch', { name, checked: false }).waitFor({ state: 'attached' })
+  }
+  assert.deepEqual(changes, [{ memoryEnabled: false }, { confirmImportantActions: false }])
+  await button(page, '清空全部记忆').click()
+  await button(page, '取消').click()
+  assert.equal(clears, 0)
+  await button(page, '清空全部记忆').click()
+  await button(page, '清空记忆').click()
+  await page.getByText('已清空全部记忆').waitFor()
+  assert.equal(clears, 1)
+})

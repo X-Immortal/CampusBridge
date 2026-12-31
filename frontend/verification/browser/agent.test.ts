@@ -3,38 +3,13 @@ import { readFileSync } from 'node:fs'
 import { createServer, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
 import { taskDetail } from '../fixtures'
-import type { Page, Route } from 'playwright'
+import type { Route } from 'playwright'
+import { api, detail, message, respond, setup, stream, thread, threadId, url } from './agentFixture'
 import { browserTest, button, image, result, token } from './fixture'
 import type { AgentSchema, Canvas, TimelineItem } from '@/api/agent'
 
 const catalog = JSON.parse(readFileSync('../agent-service/src/campusbridge_agent/ui/campus_catalog.json', 'utf8'))
-const threadId = 'conversation'
-const url = '/workspace/agent/' + threadId
-const api = '**/api/agent/v1'
-const thread = api + '/threads/' + threadId
-const stream = thread + '/runs/stream'
-const message = (page: Page) => page.getByLabel('给校园助手发消息')
 const header = (route: Route) => route.request().headers()['x-window-id']
-
-function detail(options: Partial<AgentSchema<'ThreadDetail'>> = {}): AgentSchema<'ThreadDetail'> {
-  return {
-    threadId, title: '校园互助', status: 'ACTIVE', lastMessagePreview: null, createdAt: '', updatedAt: '',
-    executionState: 'idle', isInitiator: false, pendingInterrupts: [], timeline: [], canvases: [], hasMore: false,
-    nextBefore: null, ...options
-  }
-}
-
-async function setup(page: Page, state: AgentSchema<'ThreadDetail'>) {
-  await page.context().route(api + '/threads?*', route => result(route, { items: [state], page: 1, hasMore: false }))
-  await page.context().route(thread + '?*', route => result(route, state))
-}
-
-function respond(route: Route, events: object[] = [], terminal = true) {
-  const run = { runId: route.request().postDataJSON().runId, threadId }
-  const frames = [{ type: 'RUN_STARTED', ...run }, ...events]
-  if (terminal) frames.push({ type: 'RUN_FINISHED', ...run })
-  return route.fulfill({ contentType: 'text/event-stream', body: frames.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
-}
 
 function canvas(location: string, revision: number, open = true): Canvas {
   const surfaceId = 'draft'
@@ -78,6 +53,8 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   assert.equal(await message(page).inputValue(), '报酬再加五块')
   await button(page, '编辑区').click()
   await button(page, '保留我的编辑').waitFor()
+  await page.getByText('查看最新版本').click()
+  assert.equal(await page.locator('.canvas details input[type=text]').inputValue(), '南门')
   assert.equal(await location.inputValue(), '北门')
   await button(page, '保留我的编辑').click()
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])

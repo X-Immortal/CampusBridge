@@ -3,6 +3,7 @@ import { computed } from 'vue'
 import { PanelRightClose } from '@lucide/vue'
 import type { Conversation } from '@/composables/agent/thread'
 import { useAction } from '@/composables/useRequest'
+import InlineSurface from './InlineSurface.vue'
 import AgentSurface from './AgentSurface.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 
@@ -24,17 +25,16 @@ function retry() {
   <aside v-if="editor" class="canvas" aria-label="编辑区">
     <header>
       <strong>编辑区</strong>
-      <el-select v-model="panel.selected" aria-label="选择编辑内容" size="small">
-        <el-option v-for="item of editors.values()" :key="item.id" :value="item.id" :label="item.id + (item.open ? '' : '（已关闭）')" />
+      <el-select v-if="editors.size > 1" v-model="panel.selected" aria-label="选择编辑内容" size="small">
+        <el-option v-for="(item, index) in [...editors.values()]" :key="item.id" :value="item.id" :label="'文档 ' + (index + 1) + (item.open ? '' : '（已关闭）')" />
       </el-select>
       <el-button link aria-label="收起编辑区" @click="panel.expanded = false"><PanelRightClose :size="18" /></el-button>
     </header>
     <div class="body">
       <StatusBanner v-if="editor.conflict" tone="warning" text="其他窗口已经修改了这份内容，请核对后选择保留的版本。">
-        <details><summary>查看最新数据</summary>
-          <template v-for="(op, i) in editor.conflict.operations" :key="i">
-            <pre v-if="'updateDataModel' in op">{{ op.updateDataModel.value }}</pre>
-          </template>
+        <details>
+          <summary>查看最新版本</summary>
+          <InlineSurface :item="editor.conflict" disabled :building="false" :submitted="false" />
         </details>
         <div>
           <el-button size="small" :disabled="locked" @click="resolve(editor, false)">使用最新版本</el-button>
@@ -59,9 +59,9 @@ function retry() {
 .canvas { height: 100%; display: flex; flex-direction: column; background: var(--color-surface); border-left: 1px solid var(--color-divider); }
 header, footer { display: flex; align-items: center; gap: 14px; padding: 12px 16px; }
 header { min-height: 56px; border-bottom: 1px solid var(--color-divider); }
-header strong { flex: none; }
+header strong { flex: none; margin-right: auto; }
 .body { flex: 1; overflow: auto; padding: 18px; }
 footer { justify-content: space-between; border-top: 1px solid var(--color-divider); font-size: var(--font-size-sm); color: var(--color-text-muted); }
-pre { white-space: pre-wrap; }
+details { width: 100%; }
 .status-banner { margin-bottom: 16px; }
 </style>

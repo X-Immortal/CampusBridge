@@ -116,8 +116,9 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     await flush(editor, !editor.open)
     if (editor.open) select(editor.id)
     else if (panel.selected === editor.id) {
-      panel.selected = [...editors.values()].find(item => item.open)?.id ?? ''
-      panel.expanded = !!panel.selected
+      const next = [...editors.values()].find(item => item.open)
+      if (next) select(next.id)
+      else panel.expanded = false
     }
   }
 
