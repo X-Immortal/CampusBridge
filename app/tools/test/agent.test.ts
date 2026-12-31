@@ -229,3 +229,34 @@ test('异步问题跨页乱序答复后，原卡片与用户消息通过问题�
   ] }, agent)
   assert.deepEqual(seen, ['a/answered/北门', 'b/answered/东门', '3/b', '4/a'])
 })
+
+test('表单回显沿用原控件的标题与选项名称，用户动作保留布尔值、数组和实际选择', async () => {
+  const wire = new Wire(({ runId }, sink) => send(sink, [started(runId), finished(runId)]))
+  const agent = new HarmonyAgent('t', wire, { tokens })
+  const seen: unknown[] = []
+  const timeline = new Timeline({
+    text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) },
+    message(_id, content) { seen.push(content) }
+  })
+  timeline.subscribe(agent)
+  const context = { sites: ['xl', 'gl'], proof: true }
+  const payload = { surfaceId, name: 'submit', sourceComponentId: 'commit', context }
+  const operations = [create, { version: 'v0.9.1', updateComponents: { surfaceId, components: [
+    { id: 'main', component: 'ChoicePicker', label: '可接受的校区', options: [
+      { label: '仙林', value: 'xl' }, { label: '鼓楼', value: 'gl' }
+    ], value: { path: '/campuses' } },
+    { id: 'requirement', component: 'CheckBox', label: '建议附图', value: { path: '/requiresProof' } },
+    { id: 'commit', component: 'Button', child: 'label', action: { event: { name: 'submit',
+      context: { sites: { path: '/campuses' }, proof: { path: '/requiresProof' } } } } },
+    { id: 'label', component: 'Text', text: '提交要求' }
+  ] } }, data]
+  timeline.restore({ pendingInterrupts: [], timeline: [
+    { kind: 'surface', itemId: 's', surfaceId, operations },
+    { kind: 'form_reply', itemId: 'f', role: 'user', payload }
+  ] }, agent)
+  await agent.submit({ userAction: payload })
+  timeline.accepted('extra', { messages: [], forwardedProps: { userAction: payload } })
+  const summary = '可接受的校区 · 仙林、鼓楼\n建议附图 · 是'
+  assert.deepEqual(seen, [summary, summary, summary])
+  assert.deepEqual(wire.inputs[0].forwardedProps, { userAction: payload })
+})

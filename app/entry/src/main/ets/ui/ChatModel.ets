@@ -11,7 +11,7 @@ import { attachment, Attachment, blocks, DisplayBlock, sources, referenceId } fr
 import { Proposal } from '../agent/approval'
 import { ReviewSession } from '../agent/ReviewSession'
 import { Conversation } from '../agent/conversation'
-import { actionReply, formAnswer, latestHistory, olderHistory } from '../agent/history'
+import { formAnswer, latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
 import { CanvasEvent, Projection, readAction } from '../agent/projection'
 import { fieldUpdate, FieldValue, nativeTarget } from '../agent/cards'
@@ -453,12 +453,7 @@ export class ChatModel implements Projection {
       const result = await this.app.api.assistant.steer(this.threadId, this.network.windowId, body)
       if (!this.valid()) return
       accepted?.()
-      if (body.messages.length && this.live) {
-        this.message('message:' + result.messageId, body.messages[0].content as Content, body.forwardedProps?.references ?? [])
-      } else if (body.forwardedProps?.userAction && this.live) {
-        const reply = actionReply(body.forwardedProps.userAction)
-        this.message('message:' + result.messageId, reply.content, [], reply.questionId)
-      }
+      if (this.live) this.conversation?.steered(result.messageId, body)
     } catch (error) {
       this.notice = assistantIssue(error as Error)
       if (error instanceof ServiceError && error.status === 409 && this.live) await this.checkControl()

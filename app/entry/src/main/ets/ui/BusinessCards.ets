@@ -20,15 +20,12 @@ class Binding {
   readonly host?: Host
   readonly type: string
   readonly surface: string
-  readonly component: string
 
-  constructor(instance: number, surface: string, component: string, type: string) {
+  constructor(instance: number, surface: string, type: string) {
     this.host = hosts.get(instance)
     this.type = type
     this.surface = surface
-    this.component = component
   }
-
 }
 
 @ComponentV2
@@ -67,7 +64,7 @@ class CardNode extends A2UIComponent {
 
   constructor(surface: string, id: string, type: string, ptr: bigint, instance: number) {
     super(surface, id, type, ptr, wrapBuilder<[CustomView]>(buildCard), instance)
-    this.binding = new Binding(instance, surface, id, type)
+    this.binding = new Binding(instance, surface, type)
   }
 
   measure(height: number, width: number): void {

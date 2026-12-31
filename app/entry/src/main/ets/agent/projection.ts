@@ -1,7 +1,7 @@
 import type { Approval } from './assistantApi'
-import type { Content, QuestionCard, Reference } from './messages'
-import { catalogItem } from './cards'
-import { actionReply, activityText, formAnswer } from './history'
+import type { Content, QuestionCard, Reference, SteerInput } from './messages'
+import { catalogItem, fields } from './cards'
+import { actionReply, activityText, formAnswer, submittedForm } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
 import type { HarmonyAgent, UserAction } from './HarmonyAgent'
 
@@ -71,7 +71,7 @@ export function readAction(json: string): UserAction {
 }
 
 export class Timeline {
-  private surfaces = new Set<string>()
+  private surfaces = new Map<string, unknown[]>()
   private calls = new Map<string, { name: string, args: object }>()
 
   constructor(private view: Projection) {}
@@ -100,7 +100,7 @@ export class Timeline {
       }
     }
     const retained = new Set(thread.timeline.flatMap(item => item.kind === 'surface' ? [item.surfaceId] : []))
-    for (const id of this.surfaces) {
+    for (const id of this.surfaces.keys()) {
       if (!retained.has(id)) this.apply(id, [{ version: 'v0.9.1', deleteSurface: { surfaceId: id } }])
     }
     for (const item of thread.timeline) {
@@ -115,7 +115,8 @@ export class Timeline {
       } else if (item.kind === 'tool_result') {
         this.result(item.toolCallId, item.content, item.status === 'error')
       } else if (item.kind !== 'tool_call') {
-        const body = item.kind === 'form_reply' ? formAnswer(item.payload) : item.content
+        const body = item.kind === 'form_reply'
+          ? submittedForm(item.payload, this.surfaces.get(String(fields(item.payload).surfaceId))) : item.content
         if (item.role === 'user' && this.view.message) {
           this.view.message(item.itemId, body, item.references ?? [], item.questionId)
         } else if (typeof body === 'string') this.view.text(item.itemId, item.role, body)
@@ -128,8 +129,20 @@ export class Timeline {
 
   private result(id: string, content: string, failed: boolean): void {
     const call = this.calls.get(id)
-    this.view.result?.(call?.name ?? '', content, id, failed, call?.args)
     this.calls.delete(id)
+    if (call && ['ask_user', 'show_ui', 'open_canvas', 'get_canvas', 'update_canvas'].includes(call.name)) return
+    this.view.result?.(call?.name ?? '', content, id, failed, call?.args)
+  }
+
+  accepted(id: string, input: SteerInput): void {
+    const user = input.messages[0]
+    if (user?.role === 'user') {
+      if (this.view.message) this.view.message(id, user.content as Content, input.forwardedProps?.references ?? [])
+      else if (typeof user.content === 'string') this.view.text(id, 'user', user.content)
+    } else if (input.forwardedProps?.userAction) {
+      const reply = actionReply(input.forwardedProps.userAction, this.surfaces)
+      this.view.message?.(id, reply.content, [], reply.questionId)
+    }
   }
 
   subscribe(agent: HarmonyAgent) {
@@ -137,14 +150,7 @@ export class Timeline {
     const observer: AgentSubscriber = {
       onRunStartedEvent: ({ input }) => {
         this.view.started?.()
-        const user = input.messages[0]
-        if (user?.role === 'user') {
-          if (this.view.message) this.view.message(user.id, user.content as Content, input.forwardedProps?.references ?? [])
-          else if (typeof user.content === 'string') this.view.text(user.id, 'user', user.content)
-        } else if (input.forwardedProps?.userAction) {
-          const reply = actionReply(input.forwardedProps.userAction)
-          this.view.message?.('reply:' + input.runId, reply.content, [], reply.questionId)
-        }
+        this.accepted(input.messages[0]?.id ?? 'reply:' + input.runId, input as SteerInput)
       },
       onToolCallStartEvent: ({ event }) => {
         this.calls.set(event.toolCallId, { name: event.toolCallName, args: {} })
@@ -191,7 +197,7 @@ export class Timeline {
         this.view.remove(id, chunks[0])
       } else if (chunks.length) {
         this.view.surface(id, chunks, created)
-        this.surfaces.add(id)
+        this.surfaces.set(id, raw as unknown[])
       }
     } catch (error) {
       this.view.error((error as Error).message)

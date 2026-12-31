@@ -1,7 +1,7 @@
 import { HarmonyAgent, type AgentServices, type Trigger } from './HarmonyAgent'
 import { Timeline, type Projection, type Thread } from './projection'
 import type { StreamPort } from './stream'
-import type { Answer, CanvasContext, QuestionCard, QuestionAnswer } from './messages'
+import type { Answer, CanvasContext, QuestionCard, QuestionAnswer, SteerInput } from './messages'
 
 export function questionReply(card: QuestionCard, answer: Answer): QuestionAnswer {
   if (typeof answer === 'string' ? !answer.trim() : !Object.keys(answer).length) throw new Error('请填写答复')
@@ -25,6 +25,10 @@ export class Conversation {
 
   submit(trigger: Trigger, context?: CanvasContext): Promise<void> {
     return this.agent.submit(trigger, context)
+  }
+
+  steered(id: string, input: SteerInput): void {
+    this.timeline.accepted('message:' + id, input)
   }
 
   async answer(card: QuestionCard, answer: Answer, context?: CanvasContext): Promise<void> {

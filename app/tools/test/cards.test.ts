@@ -63,3 +63,12 @@ test('选择器保留显示名与回传值，文本输入保留前后空格', ()
   assert.deepEqual(field.selected, ['xl'])
   assert.equal(controlState({ value: ' 附注 ' }).value, ' 附注 ')
 })
+
+test('按共享目录分别启用日期和时间选择器，未指定的另一项默认关闭', () => {
+  const time = controlState({ enableTime: true, value: '12:30' })
+  assert.equal(time.time, true)
+  assert.equal(time.date, false)
+  const date = controlState({ enableDate: 'true', value: '2027-01-02' })
+  assert.equal(date.time, false)
+  assert.equal(date.date, true)
+})

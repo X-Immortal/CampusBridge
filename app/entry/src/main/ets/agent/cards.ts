@@ -49,24 +49,17 @@ export function nativeTarget(action: UserAction): NativeTarget | undefined {
 }
 
 export interface ContentState {
-  kind: string
-  title: string
   body: string
-  variant: string
   image?: string
   cover: boolean
 }
 
 export function contentState(raw: object): ContentState {
   const data = fields(raw)
-  const kind = text(data.kind)
   const path = text(data.url)
-  const picture = kind === 'Image'
   const publicFile = /^\/api\/v1\/(?:posts\/[1-9]\d*\/images\/[1-9]\d*|users\/[1-9]\d*\/avatar)$/.test(path)
   return {
-    kind, title: kind === 'AlertBanner' ? text(data.title) : '',
-    body: text(picture ? data.alt : data.text), variant: text(data.variant),
-    image: picture && publicFile ? path : undefined, cover: data.fit === 'cover'
+    body: text(data.alt), image: publicFile ? path : undefined, cover: data.fit === 'cover'
   }
 }
 
@@ -74,8 +67,8 @@ export function catalogItem(value: unknown): Fields | undefined {
   const item = fields(value)
   const type = text(item.component)
   if (type === 'Image') {
-    return { id: item.id, component: 'CampusContent', kind: type, text: item.text, title: item.title,
-      variant: item.variant, url: item.url, alt: item.description, fit: item.fit }
+    return { id: item.id, component: 'CampusContent', url: item.url, alt: item.description, fit: item.fit,
+      weight: item.weight }
   }
   if (!basics.has(type)) return
   if (type === 'TextField' || type === 'ChoicePicker' || type === 'CheckBox' || type === 'Slider' || type === 'DateTimeInput') {
@@ -133,8 +126,8 @@ export function controlState(raw: object): Control {
     checked: data.value === true || data.value === 'true',
     amount: Math.min(max, Math.max(min, numeric(data.value, min))), min, max,
     step: step > 0 && step <= max - min ? step : 1,
-    date: data.enableDate !== false && data.enableDate !== 'false',
-    time: data.enableTime !== false && data.enableTime !== 'false',
+    date: data.enableDate === true || data.enableDate === 'true',
+    time: data.enableTime === true || data.enableTime === 'true',
     value: typeof data.value === 'string' ? data.value : ''
   }
 }
