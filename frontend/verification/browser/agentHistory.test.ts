@@ -154,3 +154,26 @@ browserTest('助手设置只保存变更项，取消清空不删除记忆，关�
   await page.getByText('已清空全部记忆').waitFor()
   assert.equal(clears, 1)
 })
+
+browserTest('草稿与发布回执按返回编号打开业务记录，详情采用业务页面的文案和时间格式', async page => {
+  const draft = { id: 15, title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
+  const task = { id: 144, title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
+  await setup(page, detail({ timeline: [
+    { kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
+    { kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
+    { kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: 15 } },
+    { kind: 'tool_result', itemId: 'result:b', toolCallId: 'b', status: 'success', content: JSON.stringify(task) }
+  ] }))
+  await page.goto(url)
+  const draftLink = page.getByRole('link', { name: '查看草稿', exact: true })
+  const taskLink = page.getByRole('link', { name: '查看任务', exact: true })
+  assert.equal(await draftLink.getAttribute('href'), '/workspace/drafts/15')
+  assert.equal(await taskLink.getAttribute('href'), '/tasks/144')
+  assert.equal(await taskLink.getAttribute('target'), '_blank')
+  await page.getByText('保存任务草稿 · 已完成').click()
+  await page.getByText(/2027年1月1日 08:00/).waitFor()
+  await page.getByText('发布草稿 · 已完成').click()
+  await page.getByText('交付地点', { exact: true }).waitFor()
+  await page.getByText('招募中', { exact: true }).waitFor()
+  assert.equal(await page.getByText('未填写', { exact: true }).count(), 0)
+})

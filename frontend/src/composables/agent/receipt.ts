@@ -26,25 +26,48 @@ const titles: Record<string, string> = {
 }
 
 export function toolTitle(name?: string) {
-  return (name && titles[name]) || '助手操作'
+  return name && Object.hasOwn(titles, name) ? titles[name] : '助手操作'
 }
 
 type Data = Record<string, unknown>
 
+function isId(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
+}
+
 function imagePath(name: string, data: Data) {
   const { userId, conversationId, messageId, postId, fileId, taskId, proofId, id } = data
   switch (name) {
-    case 'read_user_avatar': return '/api/v1/users/' + userId + '/avatar'
-    case 'read_message_image': return `/api/v1/conversations/${conversationId}/messages/${messageId}/image`
-    case 'read_post_image': return `/api/v1/posts/${postId}/images/${fileId}`
-    case 'read_completion_image': return `/api/v1/tasks/${taskId}/completion/${proofId}/images/${fileId}`
-    case 'read_dispute_image': return `/api/v1/disputes/${id}/images/${fileId}`
+    case 'read_user_avatar': return isId(userId) ? '/api/v1/users/' + userId + '/avatar' : undefined
+    case 'read_message_image': return [conversationId, messageId].every(isId) ? `/api/v1/conversations/${conversationId}/messages/${messageId}/image` : undefined
+    case 'read_post_image': return [postId, fileId].every(isId) ? `/api/v1/posts/${postId}/images/${fileId}` : undefined
+    case 'read_completion_image': return [taskId, proofId, fileId].every(isId) ? `/api/v1/tasks/${taskId}/completion/${proofId}/images/${fileId}` : undefined
+    case 'read_dispute_image': return [id, fileId].every(isId) ? `/api/v1/disputes/${id}/images/${fileId}` : undefined
+  }
+}
+
+function savedRecord(name: string, data: Data): { label: string; to: RouteLocationRaw } | undefined {
+  const { id, postId } = data
+  if (!isId(id)) return
+  switch (name) {
+    case 'create_task_draft':
+    case 'update_task_draft':
+      return { label: '查看草稿', to: { name: 'task-draft-edit', params: { draftId: id } } }
+    case 'publish_task':
+    case 'publish_task_draft':
+    case 'edit_task':
+      return { label: '查看任务', to: { name: 'task-detail', params: { taskId: id } } }
+    case 'publish_community_post':
+      return { label: '查看帖子', to: { name: 'post-detail', params: { postId: id } } }
+    case 'reply_to_post':
+      if (isId(postId)) return { label: '查看回复', to: { name: 'post-detail', params: { postId }, query: { reply: id } } }
   }
 }
 
 function recordRoute(name: string, data: Data): RouteLocationRaw {
-  if (Number.isInteger(data.taskId)) return { name: 'task-detail', params: { taskId: Number(data.taskId) } }
-  if (Number.isInteger(data.postId)) return { name: 'post-detail', params: { postId: Number(data.postId) } }
+  if (isId(data.taskId)) return { name: 'task-detail', params: { taskId: data.taskId } }
+  if (isId(data.postId)) return { name: 'post-detail', params: { postId: data.postId } }
+  if (name === 'add_dispute_evidence' && isId(data.id)) return { name: 'dispute-detail', params: { disputeId: data.id } }
   if (name.includes('draft')) return { name: 'task-drafts' }
   if (name.includes('post')) return { name: 'my-posts' }
   if (name.includes('application')) return { name: 'task-applications' }
@@ -58,10 +81,21 @@ export function receipt(result: AgentSchema<'ToolResultItem'>, call?: AgentSchem
   const name = call?.name ?? ''
   const failed = result.status === 'error' || (!!data.code && data.code !== 'SUCCESS')
   const unknown = data.outcome === 'unknown'
-  const text = typeof value === 'string' ? value : typeof data.message === 'string' ? data.message : ''
+  const image = !failed && !unknown ? imagePath(name, data) : undefined
+  const plain = typeof value === 'string'
+  const message = typeof data.message === 'string' && (failed || unknown || image) ? data.message : ''
+  const text = typeof value === 'string' ? value : message
+  const errors = Array.isArray(data.errors)
+    ? data.errors.flatMap(error => typeof error?.message === 'string' ? [error.message] : [])
+    : []
+  const fields = Object.entries(data).filter(([key, field]) =>
+    field != null && !['outcome', 'code', 'avatarUrl', 'coverUrl', 'authorAvatarUrl'].includes(key)
+    && !(text && key === 'message') && (typeof field !== 'object' || (Array.isArray(field) && field.length && field.every(v => typeof v === 'string')))
+  )
   return {
-    value, text, failed, unknown,
-    image: !failed && text ? imagePath(name, data) : undefined,
+    plain, text, failed, unknown, image, errors,
+    fields: fields.length ? Object.fromEntries(fields) : typeof value === 'number' ? value : undefined,
+    record: !failed && !unknown ? savedRecord(name, data) : undefined,
     route: recordRoute(name, call?.arguments ?? data)
   }
 }
