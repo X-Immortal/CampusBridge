@@ -19,7 +19,7 @@ export interface Projection {
   remove(id: string, operation: string): void
   error(message: string): void
   activity?(label: string): void
-  result?(name: string, content: string, callId: string, failed: boolean): void
+  result?(name: string, content: string, callId: string, failed: boolean, args?: object): void
 }
 
 export interface CanvasEvent {
@@ -72,6 +72,7 @@ export function readAction(json: string): UserAction {
 
 export class Timeline {
   private surfaces = new Set<string>()
+  private calls = new Map<string, { name: string, args: object }>()
 
   constructor(private view: Projection) {}
 
@@ -80,15 +81,22 @@ export class Timeline {
       id: item.interruptId, reason: item.reason, message: item.message,
       metadata: { ...(item.reason === 'ask_user' ? item.question : item.approval) }
     }))
-    const calls = new Map<string, string>()
+    this.calls.clear()
+    for (const { approval } of thread.pendingInterrupts) {
+      if (approval) this.calls.set(approval.toolCallId, { name: approval.actionName, args: approval.summary })
+    }
     const replies = new Map<string, string>()
+    const answers = new Map<string, string>()
     const questions = new Set<string>()
     for (const item of thread.timeline) {
-      if (item.kind === 'tool_call') calls.set(item.toolCallId, item.name)
-      if (item.kind === 'decision') calls.set(item.toolCallId, item.approval.actionName)
+      if (item.kind === 'tool_call') this.calls.set(item.toolCallId, { name: item.name, args: item.arguments })
+      if (item.kind === 'decision') {
+        this.calls.set(item.toolCallId, { name: item.approval.actionName, args: item.approval.summary })
+      }
       if (item.kind === 'message' || item.kind === 'form_reply') {
         const body = item.kind === 'message' ? item.content : formAnswer(item.payload)
         if (typeof body === 'string') replies.set(item.itemId, body)
+        if (item.questionId) answers.set(item.questionId, item.itemId)
       }
     }
     const retained = new Set(thread.timeline.flatMap(item => item.kind === 'surface' ? [item.surfaceId] : []))
@@ -99,11 +107,13 @@ export class Timeline {
       if (item.kind === 'surface') this.apply(item.surfaceId, item.operations)
       else if (item.kind === 'question') {
         questions.add(item.question.questionId)
-        this.view.question?.(item.question, item.status, replies.get(item.replyId ?? ''))
+        // 旧页中的问题可能在最新一页才收到答复。
+        const replyId = item.replyId ?? answers.get(item.question.questionId)
+        this.view.question?.(item.question, replyId ? 'answered' : item.status, replies.get(replyId ?? ''))
       } else if (item.kind === 'decision') {
         this.view.decision?.(item.itemId, item.approval, item.decision === 'approve')
       } else if (item.kind === 'tool_result') {
-        this.view.result?.(calls.get(item.toolCallId) ?? '', item.content, item.toolCallId, item.status === 'error')
+        this.result(item.toolCallId, item.content, item.status === 'error')
       } else if (item.kind !== 'tool_call') {
         const body = item.kind === 'form_reply' ? formAnswer(item.payload) : item.content
         if (item.role === 'user' && this.view.message) {
@@ -116,12 +126,16 @@ export class Timeline {
     }
   }
 
+  private result(id: string, content: string, failed: boolean): void {
+    const call = this.calls.get(id)
+    this.view.result?.(call?.name ?? '', content, id, failed, call?.args)
+    this.calls.delete(id)
+  }
+
   subscribe(agent: HarmonyAgent) {
     let changed: string | undefined
-    const calls = new Map<string, string>()
     const observer: AgentSubscriber = {
       onRunStartedEvent: ({ input }) => {
-        calls.clear()
         this.view.started?.()
         const user = input.messages[0]
         if (user?.role === 'user') {
@@ -130,14 +144,15 @@ export class Timeline {
         }
       },
       onToolCallStartEvent: ({ event }) => {
-        calls.set(event.toolCallId, event.toolCallName)
+        this.calls.set(event.toolCallId, { name: event.toolCallName, args: {} })
         this.view.activity?.(activityText(event.toolCallName))
+      },
+      onToolCallEndEvent: ({ event, toolCallName, toolCallArgs }) => {
+        this.calls.set(event.toolCallId, { name: toolCallName, args: toolCallArgs })
       },
       onToolCallResultEvent: ({ event }) => {
         this.view.activity?.('')
-        const name = calls.get(event.toolCallId)
-        calls.delete(event.toolCallId)
-        if (typeof event.content === 'string') this.view.result?.(name ?? '', event.content, event.toolCallId, false)
+        if (typeof event.content === 'string') this.result(event.toolCallId, event.content, false)
       },
       onTextMessageContentEvent: ({ event }) => {
         changed = event.messageId

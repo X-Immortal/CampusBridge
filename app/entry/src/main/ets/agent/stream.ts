@@ -81,8 +81,8 @@ export function stream(input: RunAgentInput, port: StreamPort, session: Session)
         if (!retry && error instanceof ServiceError && error.code === 'AUTHENTICATION_REQUIRED' &&
             (error.status === 401 || error.status === 200)) {
           session.refresh(credential).then(fresh => {
-            // 已有流式事件时无法确认写操作结果，交由用户核对后恢复。
-            if (delivered) throw error
+            // 仅流建立前的 401 可以重试。RUN_ERROR 即使是首个事件也已结束本轮执行。
+            if (delivered || error.status !== 401) throw error
             return connect(fresh, true)
           }).catch(reason => subscriber.error(reason))
         } else subscriber.error(error)

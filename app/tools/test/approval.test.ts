@@ -43,7 +43,7 @@ function api(current: TaskDetailView = task, draft: TaskDraftView = saved, appli
 }
 
 const locked = approval('publish_task_draft', {
-  ...terms, draftId: 8, draftVersion: 2, draftUpdatedAt: update, routeHintAvailable: true
+  ...terms, draftId: 8, draftVersion: 2
 })
 
 test('审批核对中断、工具调用和原始参数，普通提问不能确认操作', () => {
@@ -82,7 +82,7 @@ test('核对发布时拒绝换稿、版本变更、或过期，确认面板展�
 })
 
 test('选人及撤回只针对原申请，撤回后同一人重新申请也不能沿用旧确认', async () => {
-  const select = approval('select_task_applicant', { ...terms, taskId: 3, termsVersion: 4, ...applicant })
+  const select = approval('select_task_applicant', { taskId: 3, termsVersion: 4, applicationId: 6 })
   const withdraw = approval('withdraw_task_application', { applicationId: 6 })
   assert.equal((await inspectApproval(api(open), select, 1, now)).stale, '')
   assert.equal((await inspectApproval(api(open), withdraw, 7, now)).target.taskId, 3)
@@ -109,11 +109,11 @@ test('验收须匹配原凭证和图片数量，已验收、退回、补交后�
 })
 
 test('延期、解除、争议、评价及社区回复均核对实际状态', async () => {
-  const extend = approval('extend_task_deadline', { taskId: 3, originalDeadline: later, deliveryDeadline: '2026-12-22T12:00:00' })
+  const extend = approval('extend_task_deadline', { taskId: 3, deliveryDeadline: '2026-12-22T12:00:00' })
   assert.equal((await inspectApproval(api(), extend, 1, now)).stale, '')
   assert.notDeepEqual(await inspectApproval(api({ ...task, deliveryDeadline: end }), extend, 1, now), await inspectApproval(api(), extend, 1, now))
   const request = { ...sample.negotiation, id: 7, initiatorId: 7, reason: '临时有事', expiresAt: later, status: 'PENDING' as const }
-  const decision = approval('handle_task_release', { ...request, taskId: 3, action: 'ACCEPT', negotiationId: 7, deliveryDeadline: later })
+  const decision = approval('handle_task_release', { taskId: 3, action: 'ACCEPT', negotiationId: 7 })
   assert.equal((await inspectApproval(api({ ...task, negotiations: [request] }), decision, 1, now)).stale, '')
   assert.ok((await inspectApproval(api({ ...task, negotiations: [{ ...request, id: 8 }] }), decision, 1, now)).stale)
   const disputed = api({ ...task, status: 'DISPUTED', dispute: { ...sample.taskDispute, id: 4, status: 'OPEN' } })
@@ -124,4 +124,16 @@ test('延期、解除、争议、评价及社区回复均核对实际状态', as
   const reply = approval('reply_to_post', { postId: 8, content: '已收到' })
   assert.ok((await inspectApproval(api(), reply, 1, now)).stale)
   assert.ok((await inspectApproval(api(), approval('unknown', { taskId: 3 }), 1, now)).stale)
+})
+
+test('无正文的成功回执、审核驳回、结果不明和文件错误分别展示', () => {
+  const result = toolResult(api(), 'confirm_completion', '{"code":"SUCCESS"}', false, { taskId: 42 })
+  assert.equal(result.text, '已验收')
+  assert.equal(result.taskId, 42)
+  assert.ok(!result.failed)
+  assert.equal(toolResult(api(), 'publish_community_post', '{"id":3,"status":"REJECTED"}', false).text, '帖子审核驳回')
+  const unknown = '{"outcome":"unknown","code":"SERVICE_UNAVAILABLE"}'
+  assert.equal(toolResult(api(), 'cancel_task', unknown, true, { taskId: 9 }).taskId, 9)
+  assert.equal(toolResult(api(), 'publish_task_draft', unknown, true, { draftId: 23 }).records, 'published')
+  assert.equal(toolResult(api(), 'read_file', '资料已移除', true).text, '资料已移除')
 })

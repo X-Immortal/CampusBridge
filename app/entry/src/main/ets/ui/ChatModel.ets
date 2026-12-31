@@ -279,10 +279,10 @@ export class ChatModel implements Projection {
     this.progress = label
   }
 
-  result(name: string, content: string, callId: string, failed: boolean): void {
+  result(name: string, content: string, callId: string, failed: boolean, args?: object): void {
     if (!this.valid() || !this.app) return
     const line = this.line('result:' + callId, 'record')
-    line.result = toolResult(this.app.api, name, content, failed)
+    line.result = toolResult(this.app.api, name, content, failed, args)
     line.content = line.result.text
     if (this.restoring || line.result.failed) return
     if (name === 'reply_to_post' || name === 'publish_community_post') this.app.feedVersion++

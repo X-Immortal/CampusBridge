@@ -20,16 +20,18 @@ export struct ReviewPanel {
   @Builder
   buttons() {
     Row({ space: 10 }) {
-      Action({ label: this.session.state === ReviewState.Stale ? '结束本次操作' : '拒绝', secondary: true,
-        action: () => this.session.decide(this.value, false) }).layoutWeight(1)
-      if (this.session.state === ReviewState.Ready) {
+      if (this.value.approval.allowedDecisions?.includes('reject') ?? true) {
+        Action({ label: this.session.state === ReviewState.Stale ? '结束本次操作' : '拒绝', secondary: true,
+          action: () => this.session.decide(this.value, false) }).layoutWeight(1)
+      }
+      if (this.session.state === ReviewState.Ready && (this.value.approval.allowedDecisions?.includes('approve') ?? true)) {
         if (this.session.needsProof(this.value)) {
           Action({ label: '核对凭证图片', action: () => this.session.view(this.value) }).layoutWeight(1.4)
         } else {
           Action({ label: confirmLabel(this.value.approval), danger: this.value.approval.actionName === 'delete_task_draft',
             action: () => this.session.decide(this.value, true) }).layoutWeight(1.4)
         }
-      } else {
+      } else if (this.session.state !== ReviewState.Ready) {
         Action({ label: '重新核对', action: this.session.refresh }).layoutWeight(1)
       }
     }.width('100%').margin({ top: 8 })

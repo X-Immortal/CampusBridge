@@ -114,6 +114,27 @@ struct Dialogue {
     }))
   }
 
+  private async locate(questionId: string): Promise<void> {
+    const chat = this.chat
+    this.follow = false
+    while (this.mounted && chat === this.chat && chat.visible) {
+      const index = chat.lines.findIndex((item: Line) => item.question?.questionId === questionId)
+      if (index >= 0) {
+        this.getUIContext().postFrameCallback(new NextFrame(() => {
+          if (this.mounted && this.chat === chat) this.scroller.scrollToIndex(index + 1, false, ScrollAlign.START)
+        }))
+        return
+      }
+      const before = chat.snapshot?.nextBefore
+      if (!before || !chat.snapshot?.hasMore || chat.busy || chat.loading) {
+        chat.error('原问题尚未加载，请稍后再试')
+        return
+      }
+      await chat.older()
+      if (before === chat.snapshot?.nextBefore) return
+    }
+  }
+
   private choose(q: string): void {
     const chat = this.chat
     chat.draft = q
@@ -154,7 +175,8 @@ struct Dialogue {
         }
         ForEach(this.chat.lines, (item: Line) => {
           ListItem() {
-            AssistantLine({ item: item, chat: this.chat, typing: item.id === this.chat.streaming })
+            AssistantLine({ item: item, chat: this.chat, typing: item.id === this.chat.streaming,
+              locate: (id: string) => this.locate(id) })
               .onSizeChange(() => this.bottom())
           }
         }, (item: Line) => item.instance + ':' + item.key)

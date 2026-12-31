@@ -1,4 +1,5 @@
 import { Page } from '../business/Campus'
+import { Board } from '../tasks/records'
 import { Attachment, DisplayBlock } from '../agent/context'
 import { QuestionPanel } from '../agent/QuestionPanel'
 import { AGenUIContainer } from '@agenui/agenui'
@@ -11,6 +12,16 @@ export struct AssistantLine {
   @Require @Param item: Line
   @Param chat: ChatModel | undefined = undefined
   @Param typing: boolean = false
+  @Event locate: (questionId: string) => void = () => {}
+
+  private openRecords(): void {
+    const records = this.item.result?.records
+    const app = this.chat?.app
+    if (records === 'posts') app?.open(Page.Posts)
+    else if (records === 'drafts') app?.open(Page.Drafts)
+    else if (records) app?.open(Page.Records, { index: records === 'published' ? Board.Published :
+      records === 'applications' ? Board.Applications : Board.Accepted })
+  }
 
   build() {
     Column() {
@@ -36,6 +47,9 @@ export struct AssistantLine {
           if (this.item.result?.read) {
             Button('查看原图').backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(14)
               .onClick(() => this.chat?.app?.open(Page.Images, { read: this.item.result?.read }))
+          } else if (this.item.result?.records) {
+            Button('查看记录').backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(14)
+              .onClick(() => this.openRecords())
           } else if (this.item.result?.taskId || this.item.result?.postId || this.item.result?.draftId) {
             Button(this.item.result?.taskId ? '查看任务' : this.item.result?.draftId ? '查看草稿' : '查看帖子')
               .backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(14).onClick(() => {
@@ -48,6 +62,9 @@ export struct AssistantLine {
         }.width('100%')
       } else {
         Column({ space: 7 }) {
+          if (this.item.questionId) {
+            Text('查看原问题').fontSize(14).fontColor(Ink.brand).onClick(() => this.locate(this.item.questionId))
+          }
           ForEach(this.item.references, (ref: Attachment) => {
             Text(ref.label).fontSize(14).fontColor(Ink.brand).onClick(() => this.chat?.view(ref.reference))
           })

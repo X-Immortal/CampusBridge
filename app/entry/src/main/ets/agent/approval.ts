@@ -36,6 +36,7 @@ export function sameProposal(value: Proposal, latest?: Proposal): boolean {
   const b = latest.approval
   return a.toolCallId === b.toolCallId && a.actionTitle === b.actionTitle &&
     a.actionName === b.actionName && a.riskSummary === b.riskSummary &&
+    JSON.stringify(a.allowedDecisions) === JSON.stringify(b.allowedDecisions) &&
     Object.keys(a.summary).length === Object.keys(b.summary).length &&
     Object.keys(a.summary).every(k => JSON.stringify(a.summary[k]) === JSON.stringify(b.summary[k]))
 }

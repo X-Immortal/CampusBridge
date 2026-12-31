@@ -139,18 +139,20 @@ test('离开窗口只释放本地流，不发送停止指令', async () => {
   assert.equal(wire.destroyed, 1)
 })
 
-test('RUN_ERROR 在已开始的 Run 上只刷新凭据，避免重放已下发的操作', async () => {
-  let refreshes = 0
-  const wire = new Wire((_, sink) => send(sink, [
-    started('r'), { type: 'RUN_ERROR', code: 'AUTHENTICATION_REQUIRED', message: '令牌过期' }
-  ]))
-  await assert.rejects(lastValueFrom(stream(input, wire, {
-    access: tokens.access,
-    async refresh() { refreshes++; return tokens.refresh() }
-  })), { code: 'AUTHENTICATION_REQUIRED' })
-  assert.equal(refreshes, 1)
-  assert.equal(wire.inputs.length, 1)
-  assert.equal(wire.destroyed, 1)
+test('登录失效的 RUN_ERROR 只刷新凭据，即使是首个事件也不重放操作', async () => {
+  for (const prefix of [[], [started('r')]]) {
+    let refreshes = 0
+    const wire = new Wire((_, sink) => send(sink, [
+      ...prefix, { type: 'RUN_ERROR', code: 'AUTHENTICATION_REQUIRED', message: '令牌过期' }
+    ]))
+    await assert.rejects(lastValueFrom(stream(input, wire, {
+      access: tokens.access,
+      async refresh() { refreshes++; return tokens.refresh() }
+    })), { code: 'AUTHENTICATION_REQUIRED' })
+    assert.equal(refreshes, 1)
+    assert.equal(wire.inputs.length, 1)
+    assert.equal(wire.destroyed, 1)
+  }
 })
 
 test('未注册组件和非校园目录不会进入 AGenUI', () => {
@@ -180,4 +182,50 @@ test('AGenUI 将完整快照的根数据转换为可绑定路径并保留原始�
   assert.equal(JSON.parse(chunks[2]).updateDataModel.path, '/')
   assert.equal(data.updateDataModel.path, '')
   assert.equal(update.updateComponents.components[0].id, 'root')
+})
+
+test('恢复审批后直接收到工具回执时沿用调用名称与业务对象，历史决定与结果分别显示', async () => {
+  const wire = new Wire(({ runId }, sink) => send(sink, [
+    started(runId), { type: 'TOOL_CALL_RESULT', messageId: 'm', toolCallId: 'c', role: 'tool',
+      content: '{"code":"SUCCESS"}' }, finished(runId)
+  ]))
+  const agent = new HarmonyAgent('t', wire, { tokens })
+  const seen: unknown[] = []
+  const timeline = new Timeline({
+    text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) },
+    decision(id, approval, ok) { seen.push([id, approval.toolCallId, ok]) },
+    result(name, _content, id, failed, args) { seen.push([id, name, failed, args]) }
+  })
+  timeline.subscribe(agent)
+  const approval = { toolCallId: 'c', actionName: 'confirm_completion', actionTitle: '确认完成凭证',
+    summary: { taskId: 31, proofId: 5 }, riskSummary: '结算给接单者' }
+  timeline.restore({ pendingInterrupts: [{ ...interrupt, interruptId: 'i', reason: 'tool_approval', approval }],
+    timeline: [] }, agent)
+  await agent.submit({ resume: { ...reply, payload: { type: 'approve' } } })
+  assert.deepEqual(seen, [['c', 'confirm_completion', false, approval.summary]])
+  seen.length = 0
+  timeline.restore({ pendingInterrupts: [], timeline: [
+    { kind: 'decision', itemId: 'd', decision: 'approve', toolCallId: 'c', approval },
+    { kind: 'tool_result', itemId: 'r', toolCallId: 'c', content: '{"outcome":"unknown"}', status: 'error' }
+  ] }, agent)
+  assert.deepEqual(seen, [['d', 'c', true], ['c', 'confirm_completion', true, approval.summary]])
+})
+
+test('异步问题跨页乱序答复后，原卡片与用户消息通过问题编号相互关联', () => {
+  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens })
+  const seen: string[] = []
+  const timeline = new Timeline({
+    text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) },
+    question(card, status, answer) { seen.push([card.questionId, status, answer].join('/')) },
+    message(id, _content, _refs, questionId) { seen.push([id, questionId].join('/')) }
+  })
+  const a = { questionId: 'a', mode: 'async' as const, questions: [{ id: 'place', prompt: '地点' }], createdAt: '' }
+  const b = { ...a, questionId: 'b' }
+  timeline.restore({ pendingInterrupts: [], timeline: [
+    { itemId: '1', kind: 'question', question: a, status: 'pending' },
+    { itemId: '2', kind: 'question', question: b, status: 'answered', replyId: '3' },
+    { itemId: '3', kind: 'form_reply', role: 'user', questionId: 'b', payload: { place: '东门' } },
+    { itemId: '4', kind: 'message', role: 'user', questionId: 'a', content: '北门' }
+  ] }, agent)
+  assert.deepEqual(seen, ['a/answered/北门', 'b/answered/东门', '3/b', '4/a'])
 })
