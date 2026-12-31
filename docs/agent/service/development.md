@@ -1,10 +1,10 @@
 # CampusBridge 2.0 助手服务开发与运行
 
-`agent-service/` 使用 Python 3.13 和 uv。业务接口由 1.0 的 `core-service` 提供，启动方法见[业务服务开发与运行](../core/development.md)。客户端请求、事件及恢复示例见[助手接口指南](api-guide.md)。
+`agent-service/` 使用 Python 3.13 和 uv。业务接口由 1.0 的 `core-service` 提供，启动方法见[业务服务开发与运行](../../core/development.md)。客户端请求、事件及恢复示例见[助手接口指南](../api-guide.md)。
 
 ## 1. 环境配置
 
-[开发环境](../../deploy/dev/docker-compose.yml)和[测试环境](../../deploy/test/docker-compose.yml)均使用 `pgvector/pgvector:pg16`，数据库名为 `campusbridge_agent`，默认分别监听 `127.0.0.1:5432` 和 `127.0.0.1:5433`。按[开发环境示例](../../deploy/dev/.env.example)配置 `deploy/dev/.env` 后，从仓库根目录启动助手数据库。
+[开发环境](../../../deploy/dev/docker-compose.yml)和[测试环境](../../../deploy/test/docker-compose.yml)均使用 `pgvector/pgvector:pg16`，数据库名为 `campusbridge_agent`，默认分别监听 `127.0.0.1:5432` 和 `127.0.0.1:5433`。按[开发环境示例](../../../deploy/dev/.env.example)配置 `deploy/dev/.env` 后，从仓库根目录启动助手数据库。
 
 ```bash
 docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
@@ -21,7 +21,7 @@ docker compose -f deploy/dev/docker-compose.yml up -d --wait agent-postgres
 | `MAIN_AGENT` | 对话和长对话摘要共用的模型。未配置时可管理会话、检查服务，启动推理返回 503。兼容接口缺少模型规格时，在 JSON 中用 `max_input_tokens` 指定实际输入上限 |
 | `EMBEDDING`、`EMBEDDING_DIMS` | OpenAI 兼容的向量模型及维度，默认 1,536 维。需与数据库向量列及所选模型一致 |
 | `MEMORY_EXTRACTION` | 可选，Mem0 提取记忆所用的模型，默认复用 `MAIN_AGENT`。提取与向量模型均可用时启用长期记忆 |
-| `MEMORY_EXTRACTION_TURNS`、`MEMORY_IDLE_SECONDS` | 长期记忆提取的触发轮数和空闲秒数，默认分别为 5 和 1,800。达到任一条件后，后台读取[最近几轮有效对话](design/context-engineering.md#32-后台批量提取) |
+| `MEMORY_EXTRACTION_TURNS`、`MEMORY_IDLE_SECONDS` | 长期记忆提取的触发轮数和空闲秒数，默认分别为 5 和 1,800。达到任一条件后，后台读取[最近几轮有效对话](context-engineering.md#32-后台批量提取) |
 | `LANGFUSE_PUBLIC_KEY`、`LANGFUSE_SECRET_KEY`、`LANGFUSE_BASE_URL` | 自托管 Langfuse 项目凭据与服务地址。追踪保留调用、耗时和用量等信息，屏蔽输入输出正文 |
 
 对话模型使用 JSON 对象，`provider` 支持 `openai` 和 `anthropic`，默认 `openai`。向量配置使用同样的 `name`、`api_key` 和可选的 `base_url` 字段。
@@ -44,13 +44,13 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 ```
 
-`GET http://127.0.0.1:8000/api/agent/v1/health` 检查 PostgreSQL 和 pgvector。交互式接口说明位于 `/docs`。使用项目[容器镜像](../../agent-service/Dockerfile)时，入口命令自动执行 `alembic upgrade head`。
+`GET http://127.0.0.1:8000/api/agent/v1/health` 检查 PostgreSQL 和 pgvector。交互式接口说明位于 `/docs`。使用项目[容器镜像](../../../agent-service/Dockerfile)时，入口命令自动执行 `alembic upgrade head`。
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录、待处理输入、账号设置、Canvas | 由[初始化脚本](../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[追加输入](architecture.md#追加输入的保存与消费)逐条存于 `agent_pending_inputs`，通过 SQLAlchemy Core 读写 |
+| 会话目录、待处理输入、账号设置、Canvas | 由[初始化脚本](../../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[追加输入](architecture.md#追加输入的保存与消费)逐条存于 `agent_pending_inputs`，通过 SQLAlchemy Core 读写 |
 | 消息、Steer 消费位点、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
-| 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](design/context-engineering.md) |
+| 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](context-engineering.md) |
 
 开发阶段直接在这份初始化脚本中修改表结构，用空库执行 `alembic upgrade head`，启用 `vector` 扩展并创建应用表。数据库账号权限不足时，由管理员预先启用扩展。
 
@@ -69,14 +69,14 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 完整验收包含 Ruff 格式与静态检查、Pyright、单元和集成测试、Alembic 元数据比对。在 `agent-service/reports/` 中查看 `pytest.xml`、`coverage.xml` 和 `html/index.html`。覆盖率统计助手服务源码的行和分支，排除 OpenAPI 生成的客户端。
 
-离线测试使用应用默认值和测试夹具提供的配置，模型和向量服务分别由脚本模型和本地向量替身代替。供应商 SDK 测试使用模拟 HTTP 响应，检查实际请求体和事件转换。脚本模型验证指定调用的参数、授权和回执。模型能否自行选择目标、切换任务和处理不确定结果，按[核心能力验收条件](srs.md#48-核心能力验收条件)另行评测。
+离线测试使用应用默认值和测试夹具提供的配置，模型和向量服务分别由脚本模型和本地向量替身代替。供应商 SDK 测试使用模拟 HTTP 响应，检查实际请求体和事件转换。脚本模型验证指定调用的参数、授权和回执。模型能否自行选择目标、切换任务和处理不确定结果，按[核心能力验收条件](../srs.md#48-核心能力验收条件)另行评测。
 
 `CAMPUSBRIDGE_REAL_MODEL_SMOKE=1 bash agent-service/test-postgres.sh -k test_configured_main_model` 单独验证真实主模型的流式响应，需配置 `MAIN_AGENT`，并按模型供应商规则计费。
 
 ### 3.1 生成文件
 
-- [业务接口定义](../openapi.yaml)或[业务工具目录](../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
-- 调整 A2UI 组件后重新导出客户端目录和[模型可读的组件说明](../../agent-service/skills/a2ui/SKILL.md)。两份生成物共用[组件目录定义](../../agent-service/src/campusbridge_agent/ui/catalog.py)。
+- [业务接口定义](../../openapi.yaml)或[业务工具目录](../../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
+- 调整 A2UI 组件后重新导出客户端目录和[模型可读的组件说明](../../../agent-service/skills/a2ui/SKILL.md)。两份生成物共用[组件目录定义](../../../agent-service/src/campusbridge_agent/ui/catalog.py)。
 
 ```bash
 cd agent-service
@@ -87,7 +87,7 @@ git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/c
 
 ### 3.2 持续集成
 
-推送到 `main` 时，[统一 CI](../../.github/workflows/ci.yml) 按[变更路径](../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
+推送到 `main` 时，[统一 CI](../../../.github/workflows/ci.yml) 按[变更路径](../../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
 
 流水线核对生成文件，执行完整离线验收，并从空库启动助手镜像检查健康接口。类型检查范围见[类型与契约检查](#33-类型与契约检查)。运行摘要列出测试数量和行、分支覆盖率，`agent-service-reports` 提供 JUnit 和覆盖率报告。
 

@@ -17,4 +17,4 @@
 | Canvas | 界面事件统一按 Surface 处理，缺少独立保存和版本同步 | 区分内嵌快照和 Canvas，检查编辑后发送、收起与关闭、增量更新和冲突恢复 |
 | 记忆管理 | [助手接口](../../app/entry/src/main/ets/agent/assistantApi.ts)仍请求记忆列表、画像更新和单条删除 | 通过 `/settings` 读写账号开关，`DELETE /memories` 清空记忆，单条记忆通过对话管理 |
 
-完整验证场景见[鸿蒙客户端验证清单](../agent/harmonyos-client.md#91-客户端兼容性与设备验证)。
+完整验证场景见[鸿蒙客户端验证清单](../agent/harmonyos/architecture.md#91-客户端兼容性与设备验证)。

@@ -1,14 +1,14 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.16 · **更新日期：** 2027-01-01
+**版本：** 1.17 · **更新日期：** 2027-01-01
 
-[2.0 需求规格](srs.md)定义用户能力与验收条件，[总体架构](architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
+[2.0 需求规格](../srs.md)定义用户能力与验收条件，[总体架构](../architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](product-design.md)。
 
 ## 1. 客户端职责
 
 鸿蒙应用面向游客与普通校园用户，管理后台由 Web 端承载。业务页面与助手共享登录身份、页面导航、视觉资源和业务数据访问层。
 
-- **业务页面**沿用 [Web 产品设计](../core/web-product-design.md) 的字段、状态和操作条件，直接调用 1.0 服务完成任务、社区、私信、通知和个人中心操作。
+- **业务页面**沿用 [Web 产品设计](../../core/web-product-design.md) 的字段、状态和操作条件，直接调用 1.0 服务完成任务、社区、私信、通知和个人中心操作。
 - **助手页面**接收图文消息和结构化输入，显示流式回复、内嵌界面、独立编辑区与提问卡片。模型推理及工具授权由 Agent Service 负责，1.0 按当前账号和业务记录裁决请求。
 - **跨页面协作**通过消息附带的业务引用与原生详情衔接。客户端保留阅读位置、用户输入和未提交的编辑。
 
@@ -51,7 +51,7 @@
 | 流式 Markdown 渲染 | FluidMarkdown（`fluid-markdown`） | 推荐方案 | 增量呈现助手文字 |
 | 生成式 UI 协议 | A2UI | 已确定 | 采用 v0.9.1 的 Surface、双向绑定、数据回传与局部更新语义 |
 | 生成式 UI 渲染器 | AGenUI（`@agenui/agenui`） | 已确定 | 将声明式界面渲染为 ArkUI 原生组件 |
-| A2UI 组件目录 | [共享组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json) | 已确定 | 模型组合目录中的基础控件，客户端负责原生渲染、数据绑定和动作回传 |
+| A2UI 组件目录 | [共享组件目录](../../../agent-service/src/campusbridge_agent/ui/campus_catalog.json) | 已确定 | 模型组合目录中的基础控件，客户端负责原生渲染、数据绑定和动作回传 |
 | 视觉与自适应布局 | 统一 Design Tokens / 主题 + ArkUI 原生布局与断点机制 | 已确定 | 业务页面和助手共用配色、字号及布局规则 |
 
 ### 2.4 数据存储与安全
@@ -122,7 +122,7 @@ Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typ
 
 ### 5.1 扩展官方 `AbstractAgent`
 
-`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。官方 SDK 处理[流式事件](api-guide.md#3-读取事件)。`RUN_FINISHED` 省略 `outcome` 或 `outcome.type` 为 `success` 时正常结束。中断时从 `outcome.interrupts` 读取同步提问和待确认调用。
+`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。官方 SDK 处理[流式事件](../api-guide.md#3-读取事件)。`RUN_FINISHED` 省略 `outcome` 或 `outcome.type` 为 `success` 时正常结束。中断时从 `outcome.interrupts` 读取同步提问和待确认调用。
 
 ### 5.2 技术链路
 
@@ -140,10 +140,10 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 ### 5.3 `HarmonyAgent` 职责边界
 
-- 按[会话交互与工具授权](architecture.md#43-会话交互与工具授权)封装本次 `RunAgentInput`。每个窗口独立生成并持有[窗口标识](api-guide.md#1-登录与会话)，流请求、会话详情、追加和停止请求共用该窗口的 `X-Window-Id`。身份认证和追踪沿用 `Authorization` 与 `X-Trace-Id`。
+- 按[会话输入契约](../api-guide.md#2-开始追加停止与继续)封装本次 `RunAgentInput`。每个窗口独立生成并持有[窗口标识](../api-guide.md#1-登录与会话)，流请求、会话详情、追加和停止请求共用该窗口的 `X-Window-Id`。身份认证和追踪沿用 `Authorization` 与 `X-Trace-Id`。
 - 通过 Network Kit `requestInStream` 接收增量字节流，使用支持多字节边界续接的增量 UTF-8 解码器避免中文字符跨分片乱码。
 - 使用 `eventsource-parser` 解析完整 SSE 事件帧，反序列化为 `@ag-ui/core` 定义的 `BaseEvent` 并通过 RxJS `Observable` 向上游输出。
-- 根据[执行控制契约](api-guide.md#22-执行控制)，用 `POST /threads/{threadId}/steer` 追加消息，用 `POST /threads/{threadId}/stop` 停止当前工作。发起窗口沿原流接收事件。点击继续时以新 `runId` 在原会话发起推理。
+- 根据[执行控制契约](../api-guide.md#22-执行控制)，用 `POST /threads/{threadId}/steer` 追加消息，用 `POST /threads/{threadId}/stop` 停止当前工作。发起窗口沿原流接收事件。点击继续时以新 `runId` 在原会话发起推理。
 - HTTP `401` 和运行错误 `AUTHENTICATION_REQUIRED` 均由统一令牌管理器刷新身份。收到该运行错误时，本轮已终止。刷新成功后重新读取会话详情，移除已取消的待答项，恢复 Canvas 编辑、消息输入和继续入口。
 
 ### 5.4 工程依赖边界
@@ -172,20 +172,20 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 | 来源 | 处理方式 |
 | --- | --- |
-| 新增或追加用户消息 | 按[图文消息契约](api-guide.md#23-图文消息)组织文字和图片，按显示顺序将[业务对象引用](api-guide.md#21-业务对象引用)放入 `forwardedProps.references` |
+| 新增或追加用户消息 | 按[图文消息契约](../api-guide.md#23-图文消息)组织文字和图片，按显示顺序将[业务对象引用](../api-guide.md#21-业务对象引用)放入 `forwardedProps.references` |
 | 内嵌表单 | 默认 `sendDataModel=false`。用户提交时通过 `forwardedProps.userAction` 发送来源和值，显示为一条结构化用户消息 |
 | 异步提问 | 从 `ACTIVITY_SNAPSHOT.content` 读取卡片，将问题标识和答复组成结构化用户消息。各卡可乱序回答或跳过 |
 | 同步提问 | 从中断的 `metadata` 读取同一格式的卡片，使用 `resume` 按中断标识提交答复 |
 | 工具审批 | 通过确认面板提交 `approve` 或 `reject`，服务端接受后显示用户决定。同意后另行展示工具执行结果 |
-| 助手设置 | 按账号读写操作确认与长期记忆开关，支持[清空全部记忆](api-guide.md#6-账号设置与记忆) |
+| 助手设置 | 按账号读写操作确认与长期记忆开关，支持[清空全部记忆](../api-guide.md#6-账号设置与记忆) |
 
-文字、内嵌表单提交和异步答复共用[执行控制](architecture.md#43-会话交互与工具授权)。空闲时发起新执行。执行中只有发起窗口可以追加和停止。等待同步答复或审批时，同一账号任一窗口可按中断标识提交答复或决定，也可结束全部等待。恢复执行后由提交窗口接收事件并控制本次执行。
+ViewModel 按[会话状态与窗口控制权](../architecture.md#23-会话执行与窗口控制)切换输入区、停止按钮和待答项。恢复执行后，提交答复的窗口接收新事件流。
 
 ### 6.4 编辑同步与会话恢复
 
-独立编辑区开启 `sendDataModel`。会话空闲时，用户编辑后防抖保存，发送消息或点击继续前等待保存完成。普通消息、组件动作、Steer 和 Continue 按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)携带已打开的 Canvas 数据和修订号。同步答复和审批通过 `resume` 关联原调用，沿用本轮上下文。
+独立编辑区开启 `sendDataModel`。会话空闲时，用户编辑后防抖保存，发送消息或点击继续前等待保存完成。普通消息、组件动作、Steer 和 Continue 按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)携带已打开的 Canvas 数据和修订号。同步答复和审批通过 `resume` 关联原调用，沿用本轮上下文。
 
-所有窗口按 `executionState` 切换编辑权限。`running` 和 `waiting` 时，编辑区只读，收到局部更新时，只有本地修订号与 `baseRevision` 一致才应用增量并记录 `revision`。断线或版本不匹配时按[实时更新约定](api-guide.md#54-交替编辑与实时更新)读取最新快照。收到带中断的 `RUN_FINISHED` 后保持只读，回到 `idle` 时恢复编辑。版本冲突时保留本地输入并读取最新快照。
+所有窗口按 `executionState` 切换编辑权限。`running` 和 `waiting` 时，编辑区只读，收到局部更新时，只有本地修订号与 `baseRevision` 一致才应用增量并记录 `revision`。断线或版本不匹配时按[实时更新约定](../api-guide.md#54-交替编辑与实时更新)读取最新快照。收到带中断的 `RUN_FINISHED` 后保持只读，回到 `idle` 时恢复编辑。版本冲突时保留本地输入并读取最新快照。
 
 应用在前台切换栏目或打开详情时可保持订阅。关闭页面或网络断开后，服务端继续执行。返回时通过 `GET /threads/{threadId}` 读取 `executionState` 和 `isInitiator`，分页读取 `timeline`，从 `canvases` 恢复各编辑区。若仍在执行且没有事件流，停留在会话期间定期刷新详情，直到进入等待或空闲。进入等待后按 `pendingInterrupts` 恢复所有待答项。
 
@@ -197,11 +197,11 @@ Canvas 的 `revision` 和 1.0 草稿的 `draftVersion` 分别管理。业务页�
 
 验收和退回针对具体任务与本轮 `proofId`。助手可依照委托读取本轮凭证照片，结合文字说明核对交付情况。用户可从对话打开原生履约详情。返回会话时从 `pendingInterrupts` 恢复待确认调用，按 `interruptId` 提交决定。业务服务依据提交的凭证编号和当前任务状态处理调用。
 
-用户发送的图片作为 AG-UI 用户消息内容块提交给 Agent Service，历史页从原消息恢复图片。助手读取业务图片时，客户端从 `TOOL_CALL_RESULT` 和历史 `tool_result` 读取[简短回执与图片引用](api-guide.md#24-业务图片读取回执)。用户点开引用时，客户端与传统页面共用 1.0 业务 SDK，按当前权限读取原图。
+用户发送的图片作为 AG-UI 用户消息内容块提交给 Agent Service，历史页从原消息恢复图片。助手读取业务图片时，客户端从 `TOOL_CALL_RESULT` 和历史 `tool_result` 读取[简短回执与图片引用](../api-guide.md#24-业务图片读取回执)。用户点开引用时，客户端与传统页面共用 1.0 业务 SDK，按当前权限读取原图。
 
 ### 6.6 工具进度与结果恢复
 
-客户端按 `toolCallId` 关联调用、审批决定与回执。`TOOL_CALL_END` 表示参数生成完毕。实时结果读取 `TOOL_CALL_RESULT`，重开会话后从时间线的 `decision` 和 `tool_result` 分别恢复用户决定和办理结果。[文件工具回执](api-guide.md#25-文件工具回执)直接展示简短文本，业务图片按上节处理。
+客户端按 `toolCallId` 关联调用、审批决定与回执。`TOOL_CALL_END` 表示参数生成完毕。实时结果读取 `TOOL_CALL_RESULT`，重开会话后从时间线的 `decision` 和 `tool_result` 分别恢复用户决定和办理结果。[文件工具回执](../api-guide.md#25-文件工具回执)直接展示简短文本，业务图片按上节处理。
 
 服务重启后，客户端刷新会话详情，按 `pendingInterrupts` 恢复仍待处理的事项。已经同意的调用保留决定。写入回执为 `outcome: "unknown"` 时，提示用户操作可能已生效，提供查看相关业务记录的入口。客户端不自动重发写入。
 
@@ -225,7 +225,7 @@ Canvas 的 `revision` 和 1.0 草稿的 `draftVersion` 分别管理。业务页�
 
 ### 7.3 原生令牌认证与并发刷新
 
-登录、刷新与退出分别调用 `POST /api/v1/auth/token/login`、`POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/token/logout`。详见[跨服务认证与并发控制](architecture.md#44-跨服务认证与并发控制)和 [1.0 OpenAPI](../openapi.yaml)。
+登录、刷新与退出分别调用 `POST /api/v1/auth/token/login`、`POST /api/v1/auth/token/refresh`、`POST /api/v1/auth/token/logout`。详见[登录与身份透传](../architecture.md#21-登录与身份透传)和 [1.0 OpenAPI](../../openapi.yaml)。
 
 - `accessToken`（15 分钟 JWT）仅驻留内存。`refreshToken` 存入 **Asset Store Kit**，每次刷新后轮换，会话从登录时算起最多有效 7 天。
 - 业务 SDK 和助手请求共用令牌管理器。并发遇到 `401 AUTHENTICATION_REQUIRED` 时，只发起一次 `POST /api/v1/auth/token/refresh`，所有等待中的请求使用同一份新令牌。长时中断后的恢复请求也通过该管理器取得身份。
@@ -281,6 +281,13 @@ flowchart LR
 
 ### 9.2 页面与服务的衔接
 
-[业务对象选择器](harmonyos-product-design.md#在消息中引用业务对象)复用业务页的 ArkUI 组件，通过 1.0 业务 SDK 搜索、分页和读取详情。选择结果按[引用契约](api-guide.md#21-业务对象引用)保留类型、定位字段和适用的所见版本。标题、昵称和摘要供本地展示。
+[业务对象选择器](product-design.md#在消息中引用业务对象)复用业务页的 ArkUI 组件，通过 1.0 业务 SDK 搜索、分页和读取详情。选择结果按[引用契约](../api-guide.md#21-业务对象引用)保留类型、定位字段和适用的所见版本。标题、昵称和摘要供本地展示。
 
 重开会话时，从时间线各条用户消息的 `references` 恢复引用。缺少本地展示信息时，用对象类型和编号标识引用。点按引用时打开对应业务页面，由 1.0 校验访问权限。返回会话时恢复原阅读位置。
+
+## 10. 客户端架构决策（ADR）
+
+| 编号 | 决策 | 依据 |
+| --- | --- | --- |
+| **ADR-10** | HarmonyOS NEXT、ArkUI、MVVM、State Management V2 与原生导航 | 传统业务与助手共享组件、身份与导航体系 |
+| **ADR-11** | 鸿蒙业务 REST 走 OpenAPI SDK，AG-UI 流优先扩展 `AbstractAgent` | 分别复用业务契约和流式事件处理，适配鸿蒙网络能力 |

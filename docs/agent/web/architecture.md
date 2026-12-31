@@ -2,7 +2,7 @@
 
 **版本：** 1.0 · **更新日期：** 2027-01-01
 
-[Web 助手产品设计](web-product-design.md)定义页面与交互。[助手接口指南](api-guide.md)定义请求、事件和恢复契约。Web 用户端与鸿蒙端共用同一个 Agent Service 和同一份 [A2UI 组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
+[Web 助手产品设计](product-design.md)定义页面与交互。[助手接口指南](../api-guide.md)定义请求、事件和恢复契约。Web 用户端与鸿蒙端共用同一个 Agent Service 和同一份 [A2UI 组件目录](../../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)。
 
 ## 1. 技术选型与职责
 
@@ -18,16 +18,16 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 ## 2. 请求与执行控制
 
-普通请求沿用 [Axios 请求处理](../../frontend/src/api/http.ts)和[登录会话管理](../../frontend/src/stores/session.ts)。业务接口使用 `/api/v1`，助手 REST 和事件流使用 `/api/agent/v1`。本地开发时，在 [Vite 配置](../../frontend/vite.config.ts)的通用 `/api` 代理前添加 `/api/agent/` 规则，指向[助手服务](development.md)（默认 `http://127.0.0.1:8000`）。部署时由同源网关分流。
+普通请求沿用 [Axios 请求处理](../../../frontend/src/api/http.ts)和[登录会话管理](../../../frontend/src/stores/session.ts)。业务接口使用 `/api/v1`，助手 REST 和事件流使用 `/api/agent/v1`。本地开发时，在 [Vite 配置](../../../frontend/vite.config.ts)的通用 `/api` 代理前添加 `/api/agent/` 规则，指向[助手服务](../service/development.md)（默认 `http://127.0.0.1:8000`）。部署时由同源网关分流。
 
 每次请求从当前会话取得内存中的 Bearer 令牌。REST 和事件流共用续期机制。运行中收到 `AUTHENTICATION_REQUIRED` 时，本轮已结束，续期后重新读取会话详情。流中断后先核对历史和执行状态，避免重复提交已受理的输入。
 
-每个标签页创建独立的随机 UUID，路由切换时沿用。按[窗口标识约定](api-guide.md#1-登录与会话)发送 `X-Window-Id`。重新载入后以详情中的 `executionState` 和 `isInitiator` 判断可用操作。会话仍在执行且没有事件流时，在查看期间定期刷新详情。
+每个标签页创建独立的随机 UUID，路由切换时沿用。按[窗口标识约定](../api-guide.md#1-登录与会话)发送 `X-Window-Id`。重新载入后以详情中的 `executionState` 和 `isInitiator` 判断可用操作。会话仍在执行且没有事件流时，在查看期间定期刷新详情。
 
 | 用户操作 | 客户端处理 |
 | --- | --- |
 | 新消息 | 只发送本次用户图文消息，按显示顺序附上 `forwardedProps.references`。SDK 保存的历史留在客户端 |
-| 表单提交或异步答复 | 按[提问与审批](api-guide.md#4-提问与审批)和[内嵌界面](api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
+| 表单提交或异步答复 | 按[提问与审批](../api-guide.md#4-提问与审批)和[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
 | 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。按服务端返回的消息编号与历史合并 |
 | 停止或继续 | 停止调用会话 Stop 接口。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
 | 同步答复或工具审批 | 使用新 `runId`，按 `interruptId` 逐项提交 `resume`，省略 `forwardedProps` |
@@ -38,7 +38,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。界面事件按 `presentation` 选择内嵌容器或 Canvas，将 `a2ui_operations` 交给 SDK。内嵌历史使用时间线中的 `operations`，Canvas 从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 
-Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。收到增量时核对 `baseRevision`，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
+Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。收到增量时核对 `baseRevision`，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
 
 ## 4. 集成验证
 

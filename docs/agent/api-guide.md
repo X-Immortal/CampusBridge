@@ -124,7 +124,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 2.4 业务图片读取回执
 
-[业务图片读取工具](architecture.md#41-业务工具与领域知识)通过 `toolCallId` 关联调用与结果。实时事件 `TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用相同的 JSON 字符串。读取成功时，回执包含简短说明和对应 1.0 接口的定位字段，图片数据留在服务端。读取失败时沿用工具错误回执。
+[业务图片读取工具](service/architecture.md#41-业务工具与领域知识)通过 `toolCallId` 关联调用与结果。实时事件 `TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用相同的 JSON 字符串。读取成功时，回执包含简短说明和对应 1.0 接口的定位字段，图片数据留在服务端。读取失败时沿用工具错误回执。
 
 例如，读取交付凭证照片成功后，`content` 解码后的内容如下。
 

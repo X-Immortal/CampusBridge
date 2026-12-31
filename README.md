@@ -39,7 +39,7 @@ CampusBridge 是校园互助应用，提供校园实名、互助任务、社区�
 
 [OpenAPI](docs/openapi.yaml) 与 [Flyway 迁移脚本](core-service/src/main/resources/db/migration/) 保留在现有生成和维护位置。代码与规格的差距见[工程评审](docs/reviews/README.md)，工程执行约定见 [AGENTS.md](AGENTS.md)。
 
-2.0 业务场景与系统分工见 [2.0 需求规格](docs/agent/srs.md)和 [2.0 总体架构](docs/agent/architecture.md)。Web 端见[助手产品设计](docs/agent/web-product-design.md)和[助手接入架构](docs/agent/web-client.md)。鸿蒙端页面与交互见[鸿蒙客户端产品设计](docs/agent/harmonyos-product-design.md)，实现方案见[鸿蒙客户端架构与技术选型](docs/agent/harmonyos-client.md)。
+2.0 业务场景与系统分工见 [2.0 需求规格](docs/agent/srs.md)和 [2.0 总体架构](docs/agent/architecture.md)。服务内部设计见[助手服务架构](docs/agent/service/architecture.md)。Web 端见[助手产品设计](docs/agent/web/product-design.md)和[助手接入架构](docs/agent/web/architecture.md)。鸿蒙端页面与交互见[鸿蒙客户端产品设计](docs/agent/harmonyos/product-design.md)，实现方案见[鸿蒙客户端架构与技术选型](docs/agent/harmonyos/architecture.md)。
 
 M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursework/README.md)。原 P0～P4 材料见[历史归档](docs/archive/README.md)。
 
@@ -77,11 +77,11 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 
 ### 2.0 助手服务
 
-按[助手服务开发与运行](docs/agent/development.md)配置 PostgreSQL、共享登录密钥和模型。服务默认监听 `127.0.0.1:8000`。会话、追加输入、提问与审批、Canvas 等调用示例见[助手接口指南](docs/agent/api-guide.md)。
+按[助手服务开发与运行](docs/agent/service/development.md)配置 PostgreSQL、共享登录密钥和模型。服务默认监听 `127.0.0.1:8000`。会话、追加输入、提问与审批、Canvas 等调用示例见[助手接口指南](docs/agent/api-guide.md)。
 
 ### 鸿蒙客户端
 
-用 DevEco Studio 打开 [app/](app/)，按[鸿蒙客户端开发与运行](docs/agent/harmonyos-development.md)生成业务 SDK、安装依赖并连接模拟器。单独启动 1.0 服务即可使用发现、任务、消息和个人中心。
+用 DevEco Studio 打开 [app/](app/)，按[鸿蒙客户端开发与运行](docs/agent/harmonyos/development.md)生成业务 SDK、安装依赖并连接模拟器。单独启动 1.0 服务即可使用发现、任务、消息和个人中心。
 
 ## 验证入口
 

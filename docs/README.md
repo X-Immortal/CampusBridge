@@ -15,19 +15,12 @@
 
 2.0 校园助手通过 1.0 业务接口协助用户表达需求、比较方案和办理业务。Web 用户端与鸿蒙应用共用会话、编辑区和账号设置。
 
-| 2.0 核心文档 | 内容 |
-| --- | --- |
-| [2.0 需求规格](agent/srs.md) | 协作场景、三种交互形式、执行控制、账号授权与验收条件 |
-| [2.0 总体架构](agent/architecture.md) | 双后端与客户端分工、SDK 与中间件选型、运行控制和工具授权 |
-| [助手接口指南](agent/api-guide.md) | 会话和设置接口、图文消息、业务对象引用、AG-UI 事件、运行控制、提问与工具确认、Canvas 保存与编辑上下文 |
-| [助手服务开发与运行](agent/development.md) | 服务配置、迁移、启动、验证和接口代码生成 |
-| [上下文工程设计](agent/design/context-engineering.md) | 多模态消息与增量持久化、提示缓存、滚动摘要、Mem0 批量提取与记忆工具 |
-| [Web 助手产品设计](agent/web-product-design.md) | 业务入口、对话与编辑区布局、跨标签页操作与恢复 |
-| [Web 助手接入架构](agent/web-client.md) | Vue、AG-UI、A2UI Web Core 与 Lit、流式 Markdown 和集成验证 |
-| [鸿蒙客户端产品设计](agent/harmonyos-product-design.md) | 业务页面、助手对话、内嵌界面、独立编辑区与提问卡片 |
-| [鸿蒙客户端架构与技术选型](agent/harmonyos-client.md) | ArkUI 与 MVVM、业务 SDK、AG-UI 传输、AGenUI 数据同步与恢复 |
-| [鸿蒙客户端开发与运行](agent/harmonyos-development.md) | SDK 生成、依赖安装、模拟器联调、网关配置与发布构建 |
-| [2.0 待决与后续演进事项](agent/open-questions.md) | 课程要求、端侧兼容性、图文消息与增量检查点验证及后续扩展条件 |
+| 范围 | 文档 | 主要内容 |
+| --- | --- | --- |
+| 共享 | [需求规格](agent/srs.md) · [总体架构](agent/architecture.md) · [助手接口指南](agent/api-guide.md) · [待决事项](agent/open-questions.md) | 用户能力、服务分工、跨端协作、通信契约与验收条件 |
+| 助手服务 | [服务架构](agent/service/architecture.md) · [上下文工程](agent/service/context-engineering.md) · [开发与运行](agent/service/development.md) | 推理循环、工具授权、执行恢复、长期记忆、服务配置与验证 |
+| 鸿蒙客户端 | [产品设计](agent/harmonyos/product-design.md) · [客户端架构](agent/harmonyos/architecture.md) · [开发与运行](agent/harmonyos/development.md) | 业务页面与助手、ArkUI、AGenUI、构建与设备联调 |
+| Web 用户端 | [助手产品设计](agent/web/product-design.md) · [助手接入架构](agent/web/architecture.md) · [前端开发与运行](core/development.md) | 对话与编辑区布局、标签页协作、Vue、AG-UI 与 A2UI 渲染 |
 
 ## 其他资料
 
@@ -40,4 +33,4 @@
 | [openapi.yaml](openapi.yaml) | 由 Controller/DTO 导出的实际接口契约 |
 | [数据库迁移脚本](../core-service/src/main/resources/db/migration/) | Flyway 维护的完整数据库结构与增量迁移 |
 
-1.0 开发以 `core/` 为准，2.0 助手服务开发以 `agent/` 为准。课程材料和历史归档供追溯。工程评审用于记录实现与规格的差距。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。
+1.0 开发以 `core/` 为准，2.0 助手和两端接入以 `agent/` 为准。课程材料和历史归档供追溯。工程评审用于记录实现与规格的差距。文件存储的实现与验证见[本地文件存储实施与验证](reviews/local-file-storage-gap.md)。
