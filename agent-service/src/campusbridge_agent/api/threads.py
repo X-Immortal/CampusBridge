@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, Query, Request
 from pydantic import Field
 
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
-from campusbridge_agent.api.responses import ApiResponse, reply
+from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.schemas import ApiInput, PageResult
 from campusbridge_agent.threads import ThreadView
@@ -37,7 +37,7 @@ async def list_threads(
     return reply(request, await services.threads.list_for_account(context, page, size))
 
 
-@router.get("/{threadId}", response_model_exclude_unset=True)
+@router.get("/{threadId}", response_model_exclude_unset=True, responses=error_responses(404))
 async def get_thread(
     request: Request,
     services: Services,
@@ -65,7 +65,7 @@ async def get_thread(
     )
 
 
-@router.delete("/{threadId}")
+@router.delete("/{threadId}", responses=error_responses(404, 409))
 async def archive_thread(
     request: Request, services: Services, context: ThreadRuntime, thread: LockedThread
 ) -> ApiResponse[None]:

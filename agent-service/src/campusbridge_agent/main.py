@@ -7,11 +7,18 @@ import httpx2
 from fastapi import APIRouter, FastAPI, Request
 from psycopg import Error as PostgresError
 from psycopg_pool import PoolTimeout
+from pydantic.alias_generators import to_camel
 
 from campusbridge_agent.api.canvases import router as canvas_router
 from campusbridge_agent.api.dependencies import AppServices, Services
 from campusbridge_agent.api.memories import router as memory_router
-from campusbridge_agent.api.responses import ApiResponse, ErrorResponse, install_responses, reply
+from campusbridge_agent.api.responses import (
+    ApiResponse,
+    ErrorResponse,
+    error_responses,
+    install_responses,
+    reply,
+)
 from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.settings import router as settings_router
 from campusbridge_agent.api.threads import router as threads_router
@@ -33,13 +40,19 @@ from campusbridge_agent.tools.registry import ToolRegistry
 
 router = APIRouter(
     prefix="/api/agent/v1",
-    responses={"4XX": {"model": ErrorResponse}, "5XX": {"model": ErrorResponse}},
+    generate_unique_id_function=lambda route: to_camel(route.name),
+    responses={
+        **error_responses(500),
+        "default": {"model": ErrorResponse, "description": "其他请求错误"},
+    },
 )
-router.include_router(threads_router)
-router.include_router(canvas_router)
-router.include_router(runs_router)
-router.include_router(memory_router)
-router.include_router(settings_router)
+authenticated = APIRouter(responses=error_responses(401, 403))
+authenticated.include_router(threads_router, responses=error_responses(400))
+authenticated.include_router(canvas_router, responses=error_responses(400, 404))
+authenticated.include_router(runs_router, responses=error_responses(400, 404, 409))
+authenticated.include_router(memory_router, responses=error_responses(503))
+authenticated.include_router(settings_router)
+router.include_router(authenticated)
 
 
 class HealthView(ApiModel):
@@ -49,7 +62,7 @@ class HealthView(ApiModel):
     business_service: bool | None
 
 
-@router.get("/health", tags=["health"])
+@router.get("/health", tags=["health"], responses=error_responses(503))
 async def health(request: Request, services: Services) -> ApiResponse[HealthView]:
     try:
         async with services.database.pool.connection(timeout=3) as connection:

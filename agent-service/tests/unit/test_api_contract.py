@@ -6,13 +6,30 @@ from campusbridge_agent.main import create_app
 def test_openapi_describes_agent_responses_and_stream():
     schema = create_app().openapi()
     definitions = schema["components"]["schemas"]
+    assert set(definitions["ResponseMeta"]["required"]) == {"requestId", "timestamp"}
+    operations = [
+        op["operationId"] for methods in schema["paths"].values() for op in methods.values()
+    ]
+    assert len(operations) == len(set(operations))
+    assert all(re.fullmatch("[a-z][a-zA-Z0-9]*", name) for name in operations)
     for path, methods in schema["paths"].items():
         for operation in methods.values():
             responses = operation["responses"]
-            assert "422" not in responses
-            assert responses["4XX"]["content"]["application/json"]["schema"]["$ref"].endswith(
-                "/ErrorResponse"
-            )
+            assert not {"422", "4XX", "5XX"} & responses.keys()
+            assert {"500", "default"} <= responses.keys()
+            if path.endswith("/health"):
+                assert "401" not in responses and "503" in responses
+            else:
+                assert {"401", "403"} <= responses.keys()
+            if "{threadId}" in path:
+                assert "404" in responses
+            if path.endswith("/stream"):
+                assert {"400", "409", "503"} <= responses.keys()
+            for status, response in responses.items():
+                if status != "200":
+                    assert response["content"]["application/json"]["schema"] == {
+                        "$ref": "#/components/schemas/ErrorResponse"
+                    }
             content = responses["200"]["content"]
             if path.endswith("/stream"):
                 assert set(content) == {"text/event-stream"}

@@ -17,7 +17,7 @@
 
 | 范围 | 文档 | 主要内容 |
 | --- | --- | --- |
-| 共享 | [需求规格](agent/srs.md) · [总体架构](agent/architecture.md) · [助手接口指南](agent/api-guide.md) · [待决事项](agent/open-questions.md) | 用户能力、服务分工、跨端协作、通信契约与验收条件 |
+| 共享 | [需求规格](agent/srs.md) · [总体架构](agent/architecture.md) · [助手接口指南](agent/api-guide.md) · [助手 OpenAPI](agent/openapi.yaml) · [待决事项](agent/open-questions.md) | 用户能力、服务分工、跨端协作、通信契约与验收条件 |
 | 助手服务 | [服务架构](agent/service/architecture.md) · [上下文工程](agent/service/context-engineering.md) · [开发与运行](agent/service/development.md) | 推理循环、工具授权、执行恢复、长期记忆、服务配置与验证 |
 | 鸿蒙客户端 | [产品设计](agent/harmonyos/product-design.md) · [客户端架构](agent/harmonyos/architecture.md) · [开发与运行](agent/harmonyos/development.md) | 业务页面与助手、ArkUI、AGenUI、构建与设备联调 |
 | Web 用户端 | [助手产品设计](agent/web/product-design.md) · [助手接入架构](agent/web/architecture.md) · [前端开发与运行](core/development.md) | 对话与编辑区布局、标签页协作、Vue、AG-UI 与 A2UI 渲染 |

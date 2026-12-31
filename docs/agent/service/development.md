@@ -75,6 +75,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 ### 3.1 生成文件
 
+- 修改助手 HTTP 接口后，运行 `uv run --locked python scripts/export_openapi.py` 导出[助手 OpenAPI](../openapi.yaml)，与接口实现一并提交。导出只读取 FastAPI 路由和模型，无需启动数据库或模型服务。
 - [业务接口定义](../../openapi.yaml)或[业务工具目录](../../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
 - 调整 A2UI 组件后重新导出客户端目录和[模型可读的组件说明](../../../agent-service/skills/a2ui/SKILL.md)。两份生成物共用[组件目录定义](../../../agent-service/src/campusbridge_agent/ui/catalog.py)。
 
@@ -82,12 +83,13 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 cd agent-service
 uv run --locked python scripts/generate_business_client.py
 uv run --locked python scripts/generate_ui_catalog.py
-git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/campus_catalog.json skills/a2ui
+uv run --locked python scripts/export_openapi.py
+git diff -- ../docs/agent/openapi.yaml src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/campus_catalog.json skills/a2ui
 ```
 
 ### 3.2 持续集成
 
-推送到 `main` 时，[统一 CI](../../../.github/workflows/ci.yml) 按[变更路径](../../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
+推送到 `main` 时，[统一 CI](../../../.github/workflows/ci.yml) 按[变更路径](../../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、助手与业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
 
 流水线核对生成文件，执行完整离线验收，并从空库启动助手镜像检查健康接口。类型检查范围见[类型与契约检查](#33-类型与契约检查)。运行摘要列出测试数量和行、分支覆盖率，`agent-service-reports` 提供 JUnit 和覆盖率报告。
 

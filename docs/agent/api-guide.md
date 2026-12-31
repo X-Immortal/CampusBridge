@@ -1,10 +1,10 @@
 # CampusBridge 2.0 助手接口指南
 
-接口前缀为 `/api/agent/v1`。本文面向客户端，说明新增输入、流式输出和重新进入会话时怎样衔接。业务规则见[需求规格](srs.md)，职责分工见[总体架构](architecture.md)。服务运行时可从 `/openapi.json` 读取请求与响应类型。
+接口前缀为 `/api/agent/v1`。本文面向客户端，说明新增输入、流式输出和重新进入会话时怎样衔接。业务规则见[需求规格](srs.md)，职责分工见[总体架构](architecture.md)。各接口的参数、请求体和响应类型见 [OpenAPI](openapi.yaml)，运行中的服务通过 `/openapi.json` 提供同一份契约。
 
 ## 1. 登录与会话
 
-除 `GET /health` 外，请求使用 1.0 签发的 `Authorization: Bearer <accessToken>`。客户端可传 `X-Trace-Id`，响应头返回本次追踪号。JSON 成功响应含 `code`、`message`、`data`、`meta.requestId`，失败时以 `errors` 列出字段问题。
+除 `GET /health` 外，请求使用 1.0 签发的 `Authorization: Bearer <accessToken>`。客户端可传 `X-Trace-Id`，响应头返回本次追踪号。JSON 响应结构、追踪号和通用错误码沿用[公共响应与错误契约](../core/api-guide.md#1-公共响应序列化与错误契约)。
 
 | 方法与路径 | 用法 |
 | --- | --- |
@@ -295,7 +295,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 ## 7. 请求异常
 
-流建立前，`400` 表示输入格式或内容不符合约定，`401` 要求重新认证，`403` 表示账号不具备操作资格，`404` 表示资源不可用，`503` 表示所需服务或模型尚未就绪。`409` 按错误码处理。
+普通 HTTP 请求和流建立前的错误遵循[公共错误契约](../core/api-guide.md#1-公共响应序列化与错误契约)。助手服务返回 `409` 时，客户端按下表处理。流建立后的错误通过 [`RUN_ERROR` 事件](#3-读取事件) 返回。
 
 | 错误码 | 处理 |
 | --- | --- |

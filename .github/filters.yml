@@ -16,6 +16,7 @@ frontend:
   - '!**/*.md'
 
 agent_service:
+  - 'docs/agent/openapi.yaml'
   - 'agent-service/**'
   - 'docs/openapi.yaml'
   - 'core-service/src/main/**'

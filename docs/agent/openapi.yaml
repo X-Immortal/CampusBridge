@@ -1,0 +1,3077 @@
+openapi: 3.1.0
+info:
+  title: CampusBridge Agent Service
+  version: 0.1.0
+paths:
+  /api/agent/v1/threads:
+    post:
+      tags:
+      - threads
+      summary: Create Thread
+      operationId: createThread
+      security:
+      - HTTPBearer: []
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/CreateThread'
+              - type: 'null'
+              title: Body
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ThreadView_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags:
+      - threads
+      summary: List Threads
+      operationId: listThreads
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: page
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100000
+          minimum: 1
+          default: 1
+          title: Page
+      - name: size
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 20
+          title: Size
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_PageResult_ThreadView__'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/threads/{threadId}:
+    get:
+      tags:
+      - threads
+      summary: Get Thread
+      operationId: getThread
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Before
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          default: 30
+          title: Limit
+      - name: X-Window-Id
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: uuid
+          - type: 'null'
+          title: X-Window-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ThreadDetail_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    delete:
+      tags:
+      - threads
+      summary: Archive Thread
+      operationId: archiveThread
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_NoneType_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/threads/{threadId}/canvases/{surfaceId}:
+    get:
+      tags:
+      - canvases
+      summary: Get Canvas
+      operationId: getCanvas
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: surfaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Surfaceid
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_Canvas_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - canvases
+      summary: Save Canvas
+      operationId: saveCanvas
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: surfaceId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Surfaceid
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CanvasChange'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_Canvas_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/threads/{threadId}/runs/stream:
+    post:
+      tags:
+      - runs
+      summary: Run Stream
+      operationId: runStream
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      - name: X-Window-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Window-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StreamInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            text/event-stream:
+              schema:
+                type: string
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 服务暂时不可用，请稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/threads/{threadId}/steer:
+    post:
+      tags:
+      - runs
+      summary: Steer Run
+      operationId: steerRun
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      - name: X-Window-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Window-Id
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/SteerInput'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_SteerResult_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/threads/{threadId}/stop:
+    post:
+      tags:
+      - runs
+      summary: Stop Thread
+      operationId: stopThread
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Threadid
+      - name: X-Window-Id
+        in: header
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: X-Window-Id
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_StopResult_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: 资源状态冲突
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+  /api/agent/v1/memories:
+    delete:
+      tags:
+      - memories
+      summary: Clear Memories
+      operationId: clearMemories
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_NoneType_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 服务暂时不可用，请稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/agent/v1/settings:
+    get:
+      tags:
+      - settings
+      summary: Get Settings
+      operationId: getSettings
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssistantSettings_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+    patch:
+      tags:
+      - settings
+      summary: Update Settings
+      operationId: updateSettings
+      requestBody:
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AssistantSettings'
+        required: true
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_AssistantSettings_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+      security:
+      - HTTPBearer: []
+  /api/agent/v1/health:
+    get:
+      tags:
+      - health
+      summary: Health
+      operationId: health
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_HealthView_'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: 服务暂时不可用，请稍后重试
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+components:
+  schemas:
+    A2uiClientDataModel:
+      properties:
+        version:
+          type: string
+          enum:
+          - v0.9
+          - v0.9.1
+          title: Version
+          default: v0.9
+        surfaces:
+          additionalProperties:
+            additionalProperties: true
+            type: object
+          type: object
+          title: Surfaces
+          description: A map of surface IDs to data models.
+      additionalProperties: false
+      type: object
+      required:
+      - surfaces
+      title: A2uiClientDataModel
+    ActivityMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: activity
+          title: Role
+          default: activity
+        activityType:
+          type: string
+          title: Activitytype
+        content:
+          additionalProperties: true
+          type: object
+          title: Content
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - activityType
+      - content
+      title: ActivityMessage
+      description: 'Structured progress that is not conversation content, materialised
+        as a
+
+        message so it keeps its place in the sequence. Stands alone rather than
+
+        composing BaseMessage, because its content is an object rather than a
+
+        string.'
+    AgentErrorCode:
+      type: string
+      enum:
+      - VALIDATION_FAILED
+      - AUTHENTICATION_REQUIRED
+      - ACCESS_DENIED
+      - RESOURCE_NOT_FOUND
+      - INTERRUPT_PENDING
+      - BUSINESS_CONFLICT
+      - RUN_ALREADY_ACTIVE
+      - RUN_CANCELLED
+      - AGENT_RUN_FAILED
+      - INTERNAL_ERROR
+      - BUSINESS_API_INVALID_RESPONSE
+      - SERVICE_UNAVAILABLE
+      - HTTP_ERROR
+      title: AgentErrorCode
+    Answer:
+      anyOf:
+      - type: string
+      - additionalProperties:
+          anyOf:
+          - type: string
+          - items:
+              type: string
+            type: array
+        type: object
+    ApiResponse_AssistantSettings_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/AssistantSettings'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[AssistantSettings]
+    ApiResponse_Canvas_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/Canvas'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[Canvas]
+    ApiResponse_HealthView_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/HealthView'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[HealthView]
+    ApiResponse_NoneType_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          type: 'null'
+          title: Data
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[NoneType]
+    ApiResponse_PageResult_ThreadView__:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/PageResult_ThreadView_'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[PageResult[ThreadView]]
+    ApiResponse_SteerResult_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/SteerResult'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[SteerResult]
+    ApiResponse_StopResult_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/StopResult'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[StopResult]
+    ApiResponse_ThreadDetail_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/ThreadDetail'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[ThreadDetail]
+    ApiResponse_ThreadView_:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          $ref: '#/components/schemas/ThreadView'
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[ThreadView]
+    ApplicationReference:
+      properties:
+        type:
+          type: string
+          const: application
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        applicationId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Applicationid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - taskId
+      - applicationId
+      title: ApplicationReference
+    ApprovalDecision:
+      type: string
+      enum:
+      - approve
+      - reject
+      title: ApprovalDecision
+    ApprovalDetail:
+      properties:
+        toolCallId:
+          type: string
+          title: Toolcallid
+        actionName:
+          type: string
+          title: Actionname
+        actionTitle:
+          type: string
+          title: Actiontitle
+        summary:
+          $ref: '#/components/schemas/JsonObject'
+        riskSummary:
+          type: string
+          title: Risksummary
+      type: object
+      required:
+      - toolCallId
+      - actionName
+      - actionTitle
+      - summary
+      - riskSummary
+      title: ApprovalDetail
+    AssistantMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: assistant
+          title: Role
+          default: assistant
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+        content:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Content
+        toolCalls:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ToolCall'
+            type: array
+          - type: 'null'
+          title: Toolcalls
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      title: AssistantMessage
+      description: 'A message from the agent. Content is optional because a turn may
+        consist
+
+        only of tool calls.'
+    AssistantSettings:
+      properties:
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
+          default: true
+        memoryEnabled:
+          type: boolean
+          title: Memoryenabled
+          default: true
+      additionalProperties: false
+      type: object
+      title: AssistantSettings
+    AudioPart:
+      properties:
+        type:
+          type: string
+          const: audio
+          title: Type
+          default: audio
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        source:
+          oneOf:
+          - $ref: '#/components/schemas/DataSource'
+          - $ref: '#/components/schemas/UrlSource'
+          - $ref: '#/components/schemas/FileSource'
+          title: Source
+          discriminator:
+            propertyName: type
+            mapping:
+              data: '#/components/schemas/DataSource'
+              file: '#/components/schemas/FileSource'
+              url: '#/components/schemas/UrlSource'
+        metadata:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - source
+      title: AudioPart
+      description: An audio part.
+    BusinessReference:
+      oneOf:
+      - $ref: '#/components/schemas/TaskReference'
+      - $ref: '#/components/schemas/DraftReference'
+      - $ref: '#/components/schemas/ApplicationReference'
+      - $ref: '#/components/schemas/ProofReference'
+      - $ref: '#/components/schemas/NegotiationReference'
+      - $ref: '#/components/schemas/PostReference'
+      - $ref: '#/components/schemas/ReplyReference'
+      - $ref: '#/components/schemas/UserReference'
+      - $ref: '#/components/schemas/NotificationReference'
+      discriminator:
+        propertyName: type
+        mapping:
+          application: '#/components/schemas/ApplicationReference'
+          draft: '#/components/schemas/DraftReference'
+          negotiation: '#/components/schemas/NegotiationReference'
+          notification: '#/components/schemas/NotificationReference'
+          post: '#/components/schemas/PostReference'
+          proof: '#/components/schemas/ProofReference'
+          reply: '#/components/schemas/ReplyReference'
+          task: '#/components/schemas/TaskReference'
+          user: '#/components/schemas/UserReference'
+    Canvas:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+        revision:
+          type: integer
+          title: Revision
+        open:
+          type: boolean
+          title: Open
+        operations:
+          items:
+            anyOf:
+            - $ref: '#/components/schemas/CreateSurfaceMessage'
+            - $ref: '#/components/schemas/UpdateComponentsMessage'
+            - $ref: '#/components/schemas/UpdateDataModelMessage'
+            - $ref: '#/components/schemas/DeleteSurfaceMessage'
+          type: array
+          title: Operations
+      type: object
+      required:
+      - surfaceId
+      - revision
+      - open
+      - operations
+      title: Canvas
+    CanvasChange:
+      properties:
+        revision:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Revision
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/JsonObject'
+          - type: 'null'
+        open:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Open
+      additionalProperties: false
+      type: object
+      required:
+      - revision
+      title: CanvasChange
+    Context:
+      properties:
+        description:
+          type: string
+          title: Description
+        value:
+          type: string
+          title: Value
+      additionalProperties: true
+      type: object
+      required:
+      - description
+      - value
+      title: Context
+      description: 'A named piece of ambient information given to the agent for the
+        run,
+
+        distinct from the conversation.'
+    CreateSurface:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+          description: The unique identifier for the UI surface to be rendered.
+        catalogId:
+          type: string
+          title: Catalogid
+          description: A string that uniquely identifies this catalog. It is recommended
+            to prefix this with an internet domain that you own, to avoid conflicts
+            e.g. mycompany.com:somecatalog'.
+        theme:
+          anyOf:
+          - x-a2ui-def-ref: catalog.json#/$defs/theme
+          - type: 'null'
+          title: Theme
+          description: 'Theme parameters for the surface (e.g., {''primaryColor'':
+            ''#FF0000''}). These must validate against the ''theme'' schema defined
+            in the catalog.'
+        sendDataModel:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Senddatamodel
+          description: If true, the client will send the full data model of this surface
+            in the metadata of every A2A message sent to the server that created the
+            surface. Defaults to false.
+      additionalProperties: false
+      type: object
+      required:
+      - surfaceId
+      - catalogId
+      title: CreateSurface
+      description: Signals the client to create a new surface and begin rendering
+        it. It is an error to send 'createSurface' for a surfaceId that already exists
+        without first deleting it. When this message is sent, the client will expect
+        'updateComponents' and/or 'updateDataModel' messages for the same surfaceId
+        that define the component tree.
+      x-a2ui-inline: true
+    CreateSurfaceMessage:
+      properties:
+        version:
+          type: string
+          enum:
+          - v0.9
+          - v0.9.1
+          title: Version
+          default: v0.9
+        createSurface:
+          $ref: '#/components/schemas/CreateSurface'
+      additionalProperties: false
+      type: object
+      required:
+      - createSurface
+      - version
+      title: CreateSurfaceMessage
+    CreateThread:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Title
+      additionalProperties: false
+      type: object
+      title: CreateThread
+    DataSource:
+      properties:
+        type:
+          type: string
+          const: data
+          title: Type
+          default: data
+        value:
+          type: string
+          title: Value
+        mimeType:
+          type: string
+          title: Mimetype
+      additionalProperties: true
+      type: object
+      required:
+      - value
+      - mimeType
+      title: DataSource
+      description: Bytes carried inline.
+    DecisionItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        kind:
+          type: string
+          const: decision
+          title: Kind
+        toolCallId:
+          type: string
+          title: Toolcallid
+        approval:
+          $ref: '#/components/schemas/ApprovalDetail'
+        decision:
+          $ref: '#/components/schemas/ApprovalDecision'
+      type: object
+      required:
+      - itemId
+      - kind
+      - toolCallId
+      - approval
+      - decision
+      title: DecisionItem
+    DeleteSurface:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+          description: The unique identifier for the UI surface to be deleted.
+      additionalProperties: false
+      type: object
+      required:
+      - surfaceId
+      title: DeleteSurface
+      description: Signals the client to delete the surface identified by 'surfaceId'.
+        A createSurface message MUST have been previously sent for the 'surfaceId'
+        in this message; the surface's catalog is the one specified by that createSurface.
+      x-a2ui-inline: true
+    DeleteSurfaceMessage:
+      properties:
+        version:
+          type: string
+          enum:
+          - v0.9
+          - v0.9.1
+          title: Version
+          default: v0.9
+        deleteSurface:
+          $ref: '#/components/schemas/DeleteSurface'
+      additionalProperties: false
+      type: object
+      required:
+      - deleteSurface
+      - version
+      title: DeleteSurfaceMessage
+    DeveloperMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: developer
+          title: Role
+          default: developer
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+        content:
+          type: string
+          title: Content
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - content
+      title: DeveloperMessage
+      description: Instructions from the application developer.
+    DocumentPart:
+      properties:
+        type:
+          type: string
+          const: document
+          title: Type
+          default: document
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        source:
+          oneOf:
+          - $ref: '#/components/schemas/DataSource'
+          - $ref: '#/components/schemas/UrlSource'
+          - $ref: '#/components/schemas/FileSource'
+          title: Source
+          discriminator:
+            propertyName: type
+            mapping:
+              data: '#/components/schemas/DataSource'
+              file: '#/components/schemas/FileSource'
+              url: '#/components/schemas/UrlSource'
+        metadata:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - source
+      title: DocumentPart
+      description: A document part.
+    DraftReference:
+      properties:
+        type:
+          type: string
+          const: draft
+          title: Type
+        draftId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Draftid
+        draftVersion:
+          anyOf:
+          - type: integer
+            exclusiveMaximum: 9.223372036854776e+18
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Draftversion
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - draftId
+      title: DraftReference
+    ErrorResponse:
+      properties:
+        code:
+          anyOf:
+          - $ref: '#/components/schemas/AgentErrorCode'
+          - $ref: '#/components/schemas/ErrorResponseCode'
+          title: Code
+        message:
+          type: string
+          title: Message
+        errors:
+          items:
+            $ref: '#/components/schemas/FieldIssue'
+          type: array
+          title: Errors
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - errors
+      - meta
+      title: ErrorResponse
+    ErrorResponseCode:
+      type: string
+      enum:
+      - ACCESS_DENIED
+      - ALREADY_CHECKED_IN_TODAY
+      - APPLICATION_NOT_FOUND
+      - AUTHENTICATION_REQUIRED
+      - AUTH_SERVICE_UNAVAILABLE
+      - CONTENT_BLOCKED
+      - CONVERSATION_BLOCKED
+      - CONVERSATION_NOT_FOUND
+      - CSRF_VALIDATION_FAILED
+      - DISPUTE_ALREADY_EXISTS
+      - DUPLICATE_REVIEW
+      - EMAIL_ALREADY_EXISTS
+      - EMAIL_CODE_DAILY_LIMIT_REACHED
+      - EMAIL_CODE_RATE_LIMITED
+      - EMAIL_SEND_FAILED
+      - FILE_NOT_FOUND
+      - FILE_SAVE_FAILED
+      - INSUFFICIENT_POINTS
+      - INTERNAL_ERROR
+      - INVALID_CREDENTIALS
+      - INVALID_EMAIL_CODE
+      - INVALID_PASSWORD_RESET_TOKEN
+      - INVALID_REGISTRATION_TOKEN
+      - INVALID_REQUEST
+      - LOGIN_RATE_LIMITED
+      - METHOD_NOT_ALLOWED
+      - NOTIFICATION_NOT_FOUND
+      - NOT_ACCEPTABLE
+      - POST_NOT_FOUND
+      - RATE_LIMITED
+      - REPLY_NOT_FOUND
+      - REPORT_NOT_FOUND
+      - REQUEST_TOO_LARGE
+      - RESOURCE_CONFLICT
+      - RESOURCE_NOT_FOUND
+      - SERVICE_UNAVAILABLE
+      - STUDENT_NUMBER_ALREADY_VERIFIED
+      - TASK_DEADLINE_EXPIRED
+      - TASK_NOT_FOUND
+      - TASK_STATE_CONFLICT
+      - UNSUPPORTED_MEDIA_TYPE
+      - USER_NOT_FOUND
+      - VALIDATION_FAILED
+      - VERIFICATION_CANCELLATION_NOT_ALLOWED
+      - VERIFICATION_NOT_FOUND
+      - VERIFICATION_REQUIRED
+      - VERIFICATION_SAVE_FAILED
+      - VERIFICATION_SUBMISSION_NOT_ALLOWED
+      title: ErrorResponseCode
+    ExecutionState:
+      type: string
+      enum:
+      - idle
+      - running
+      - waiting
+      title: ExecutionState
+    FieldIssue:
+      properties:
+        field:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Field
+        message:
+          type: string
+          title: Message
+      type: object
+      required:
+      - field
+      - message
+      title: FieldIssue
+    FileSource:
+      properties:
+        type:
+          type: string
+          const: file
+          title: Type
+          default: file
+        value:
+          type: string
+          title: Value
+        provider:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Provider
+        mimeType:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mimetype
+      additionalProperties: true
+      type: object
+      required:
+      - value
+      title: FileSource
+      description: 'Bytes already at the provider, named by a handle the provider
+        issued: an
+
+        OpenAI or Anthropic file id, a Gemini file URI, a storage URL only that
+
+        provider can read. No bytes travel and nothing is fetched. Only the
+
+        provider that minted the handle can resolve it; a peer that cannot drops
+
+        the part as it drops any part it cannot use.'
+    FormReply:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        references:
+          items:
+            $ref: '#/components/schemas/BusinessReference'
+          type: array
+          title: References
+        questionId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Questionid
+        kind:
+          type: string
+          const: form_reply
+          title: Kind
+        role:
+          type: string
+          const: user
+          title: Role
+        payload:
+          $ref: '#/components/schemas/JsonValue'
+      type: object
+      required:
+      - itemId
+      - kind
+      - role
+      - payload
+      title: FormReply
+    ForwardedProps:
+      properties:
+        userAction:
+          anyOf:
+          - $ref: '#/components/schemas/UserAction'
+          - $ref: '#/components/schemas/QuestionAnswer'
+          - type: 'null'
+          title: Useraction
+        references:
+          items:
+            $ref: '#/components/schemas/BusinessReference'
+          type: array
+          title: References
+        a2uiClientDataModel:
+          anyOf:
+          - $ref: '#/components/schemas/A2uiClientDataModel'
+          - type: 'null'
+        canvasRevisions:
+          patternProperties:
+            ^[A-Za-z0-9_-]{1,80}$:
+              type: integer
+              exclusiveMaximum: 9.223372036854776e+18
+              exclusiveMinimum: 0.0
+          type: object
+          title: Canvasrevisions
+        continue:
+          type: boolean
+          title: Continue
+          default: false
+      additionalProperties: false
+      type: object
+      title: ForwardedProps
+    FunctionCall:
+      properties:
+        name:
+          type: string
+          title: Name
+        arguments:
+          type: string
+          title: Arguments
+      additionalProperties: true
+      type: object
+      required:
+      - name
+      - arguments
+      title: FunctionCall
+      description: The name and arguments of a tool call.
+    HealthView:
+      properties:
+        status:
+          type: string
+          const: UP
+          title: Status
+          default: UP
+        postgres:
+          type: boolean
+          title: Postgres
+        pgvector:
+          type: boolean
+          title: Pgvector
+        businessService:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Businessservice
+      type: object
+      required:
+      - postgres
+      - pgvector
+      - businessService
+      title: HealthView
+    ImagePart:
+      properties:
+        type:
+          type: string
+          const: image
+          title: Type
+          default: image
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        source:
+          oneOf:
+          - $ref: '#/components/schemas/DataSource'
+          - $ref: '#/components/schemas/UrlSource'
+          - $ref: '#/components/schemas/FileSource'
+          title: Source
+          discriminator:
+            propertyName: type
+            mapping:
+              data: '#/components/schemas/DataSource'
+              file: '#/components/schemas/FileSource'
+              url: '#/components/schemas/UrlSource'
+        metadata:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - source
+      title: ImagePart
+      description: An image part.
+    InterruptReason:
+      type: string
+      enum:
+      - ask_user
+      - tool_approval
+      title: InterruptReason
+    JsonObject:
+      additionalProperties:
+        $ref: '#/components/schemas/JsonValue'
+      type: object
+    JsonValue: {}
+    MessageItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        references:
+          items:
+            $ref: '#/components/schemas/BusinessReference'
+          type: array
+          title: References
+        questionId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Questionid
+        kind:
+          type: string
+          const: message
+          title: Kind
+        role:
+          type: string
+          enum:
+          - user
+          - assistant
+          title: Role
+        content:
+          anyOf:
+          - type: string
+          - items:
+              anyOf:
+              - $ref: '#/components/schemas/TextPart'
+              - $ref: '#/components/schemas/ImagePart'
+            type: array
+          title: Content
+      type: object
+      required:
+      - itemId
+      - kind
+      - role
+      - content
+      title: MessageItem
+    NegotiationReference:
+      properties:
+        type:
+          type: string
+          const: negotiation
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        negotiationId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Negotiationid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - taskId
+      - negotiationId
+      title: NegotiationReference
+    NotificationReference:
+      properties:
+        type:
+          type: string
+          const: notification
+          title: Type
+        notificationId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Notificationid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - notificationId
+      title: NotificationReference
+    PageResult_ThreadView_:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ThreadView'
+          type: array
+          title: Items
+        page:
+          type: integer
+          title: Page
+        size:
+          type: integer
+          title: Size
+        hasMore:
+          type: boolean
+          title: Hasmore
+      type: object
+      required:
+      - items
+      - page
+      - size
+      - hasMore
+      title: PageResult[ThreadView]
+    PendingInterrupt:
+      properties:
+        interruptId:
+          type: string
+          title: Interruptid
+        reason:
+          $ref: '#/components/schemas/InterruptReason'
+        message:
+          type: string
+          title: Message
+        question:
+          anyOf:
+          - $ref: '#/components/schemas/QuestionCard'
+          - type: 'null'
+        approval:
+          anyOf:
+          - $ref: '#/components/schemas/ApprovalDetail'
+          - type: 'null'
+      type: object
+      required:
+      - interruptId
+      - reason
+      - message
+      title: PendingInterrupt
+    PostReference:
+      properties:
+        type:
+          type: string
+          const: post
+          title: Type
+        postId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Postid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - postId
+      title: PostReference
+    ProofReference:
+      properties:
+        type:
+          type: string
+          const: proof
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        proofId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Proofid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - taskId
+      - proofId
+      title: ProofReference
+    Question:
+      properties:
+        id:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Id
+        prompt:
+          type: string
+          maxLength: 500
+          minLength: 1
+          pattern: \S
+          title: Prompt
+        options:
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          type: array
+          maxItems: 20
+          title: Options
+        multiple:
+          type: boolean
+          title: Multiple
+          default: false
+        allowFreeText:
+          type: boolean
+          title: Allowfreetext
+          default: true
+      additionalProperties: false
+      type: object
+      required:
+      - id
+      - prompt
+      title: Question
+    QuestionAnswer:
+      properties:
+        name:
+          type: string
+          const: answer
+          title: Name
+        questionId:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Questionid
+        answer:
+          $ref: '#/components/schemas/Answer'
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - questionId
+      - answer
+      title: QuestionAnswer
+    QuestionCard:
+      properties:
+        questionId:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Questionid
+        mode:
+          $ref: '#/components/schemas/QuestionMode'
+        questions:
+          items:
+            $ref: '#/components/schemas/Question'
+          type: array
+          maxItems: 10
+          minItems: 1
+          title: Questions
+        createdAt:
+          type: string
+          title: Createdat
+      type: object
+      required:
+      - questionId
+      - mode
+      - questions
+      - createdAt
+      title: QuestionCard
+    QuestionItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        kind:
+          type: string
+          const: question
+          title: Kind
+          default: question
+        question:
+          $ref: '#/components/schemas/QuestionCard'
+        status:
+          $ref: '#/components/schemas/QuestionStatus'
+        replyId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Replyid
+      type: object
+      required:
+      - itemId
+      - question
+      - status
+      title: QuestionItem
+    QuestionMode:
+      type: string
+      enum:
+      - sync
+      - async
+      title: QuestionMode
+    QuestionStatus:
+      type: string
+      enum:
+      - pending
+      - answered
+      - cancelled
+      title: QuestionStatus
+    ReasoningMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: reasoning
+          title: Role
+          default: reasoning
+        content:
+          type: string
+          title: Content
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - content
+      title: ReasoningMessage
+      description: 'A span of the agent''s reasoning, materialised as a message. Stands
+        alone
+
+        rather than composing BaseMessage, because it carries no name.'
+    ReplyReference:
+      properties:
+        type:
+          type: string
+          const: reply
+          title: Type
+        postId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Postid
+        replyId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Replyid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - postId
+      - replyId
+      title: ReplyReference
+    ResponseMeta:
+      properties:
+        requestId:
+          type: string
+          title: Requestid
+        timestamp:
+          type: string
+          format: date-time
+          title: Timestamp
+      type: object
+      required:
+      - requestId
+      - timestamp
+      title: ResponseMeta
+    ResumeEntry:
+      properties:
+        interruptId:
+          type: string
+          title: Interruptid
+        status:
+          type: string
+          enum:
+          - resolved
+          - cancelled
+          title: Status
+        payload:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Payload
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - interruptId
+      - status
+      title: ResumeEntry
+      description: An answer to one interrupt, sent on the run that continues from
+        it.
+    SteerInput:
+      properties:
+        messages:
+          items:
+            $ref: '#/components/schemas/UserMessage'
+          type: array
+          maxItems: 1
+          title: Messages
+        forwardedProps:
+          anyOf:
+          - $ref: '#/components/schemas/ForwardedProps'
+          - type: 'null'
+      additionalProperties: false
+      type: object
+      title: SteerInput
+    SteerResult:
+      properties:
+        messageId:
+          type: string
+          title: Messageid
+      type: object
+      required:
+      - messageId
+      title: SteerResult
+    StopResult:
+      properties:
+        cancelled:
+          type: boolean
+          title: Cancelled
+      type: object
+      required:
+      - cancelled
+      title: StopResult
+    StreamInput:
+      properties:
+        threadId:
+          type: string
+          title: Threadid
+        runId:
+          type: string
+          pattern: ^[A-Za-z0-9_-]{1,80}$
+          title: Runid
+        protocolVersion:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Protocolversion
+        parentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Parentrunid
+        state:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: State
+        messages:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/DeveloperMessage'
+            - $ref: '#/components/schemas/SystemMessage'
+            - $ref: '#/components/schemas/AssistantMessage'
+            - $ref: '#/components/schemas/UserMessage'
+            - $ref: '#/components/schemas/ToolMessage'
+            - $ref: '#/components/schemas/ActivityMessage'
+            - $ref: '#/components/schemas/ReasoningMessage'
+            discriminator:
+              propertyName: role
+              mapping:
+                activity: '#/components/schemas/ActivityMessage'
+                assistant: '#/components/schemas/AssistantMessage'
+                developer: '#/components/schemas/DeveloperMessage'
+                reasoning: '#/components/schemas/ReasoningMessage'
+                system: '#/components/schemas/SystemMessage'
+                tool: '#/components/schemas/ToolMessage'
+                user: '#/components/schemas/UserMessage'
+          type: array
+          maxItems: 1
+          title: Messages
+        tools:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Tool'
+            type: array
+          - type: 'null'
+          title: Tools
+        context:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Context'
+            type: array
+          - type: 'null'
+          title: Context
+        forwardedProps:
+          anyOf:
+          - $ref: '#/components/schemas/ForwardedProps'
+          - type: 'null'
+        resume:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ResumeEntry'
+            type: array
+          - type: 'null'
+          title: Resume
+      additionalProperties: true
+      type: object
+      required:
+      - threadId
+      - runId
+      - messages
+      title: StreamInput
+    SurfaceItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        kind:
+          type: string
+          const: surface
+          title: Kind
+        surfaceId:
+          type: string
+          title: Surfaceid
+        operations:
+          items:
+            anyOf:
+            - $ref: '#/components/schemas/CreateSurfaceMessage'
+            - $ref: '#/components/schemas/UpdateComponentsMessage'
+            - $ref: '#/components/schemas/UpdateDataModelMessage'
+            - $ref: '#/components/schemas/DeleteSurfaceMessage'
+          type: array
+          title: Operations
+      type: object
+      required:
+      - itemId
+      - kind
+      - surfaceId
+      - operations
+      title: SurfaceItem
+    SystemMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: system
+          title: Role
+          default: system
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+        content:
+          type: string
+          title: Content
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - content
+      title: SystemMessage
+      description: Instructions from the system.
+    TaskReference:
+      properties:
+        type:
+          type: string
+          const: task
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        termsVersion:
+          anyOf:
+          - type: integer
+            exclusiveMaximum: 9.223372036854776e+18
+            exclusiveMinimum: 0.0
+          - type: 'null'
+          title: Termsversion
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - taskId
+      title: TaskReference
+    TextPart:
+      properties:
+        type:
+          type: string
+          const: text
+          title: Type
+          default: text
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        text:
+          type: string
+          title: Text
+        metadata:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - text
+      title: TextPart
+      description: A text part.
+    ThreadDetail:
+      properties:
+        threadId:
+          type: string
+          title: Threadid
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        status:
+          $ref: '#/components/schemas/ThreadStatus'
+        lastMessagePreview:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Lastmessagepreview
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+        updatedAt:
+          type: string
+          format: date-time
+          title: Updatedat
+        executionState:
+          $ref: '#/components/schemas/ExecutionState'
+        isInitiator:
+          type: boolean
+          title: Isinitiator
+        timeline:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageItem'
+            - $ref: '#/components/schemas/FormReply'
+            - $ref: '#/components/schemas/DecisionItem'
+            - $ref: '#/components/schemas/QuestionItem'
+            - $ref: '#/components/schemas/SurfaceItem'
+            - $ref: '#/components/schemas/ToolCallItem'
+            - $ref: '#/components/schemas/ToolResultItem'
+            discriminator:
+              propertyName: kind
+              mapping:
+                decision: '#/components/schemas/DecisionItem'
+                form_reply: '#/components/schemas/FormReply'
+                message: '#/components/schemas/MessageItem'
+                question: '#/components/schemas/QuestionItem'
+                surface: '#/components/schemas/SurfaceItem'
+                tool_call: '#/components/schemas/ToolCallItem'
+                tool_result: '#/components/schemas/ToolResultItem'
+          type: array
+          title: Timeline
+        canvases:
+          items:
+            $ref: '#/components/schemas/Canvas'
+          type: array
+          title: Canvases
+        hasMore:
+          type: boolean
+          title: Hasmore
+        nextBefore:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextbefore
+        pendingInterrupts:
+          items:
+            $ref: '#/components/schemas/PendingInterrupt'
+          type: array
+          title: Pendinginterrupts
+      type: object
+      required:
+      - threadId
+      - title
+      - status
+      - lastMessagePreview
+      - createdAt
+      - updatedAt
+      - executionState
+      - isInitiator
+      - timeline
+      - canvases
+      - hasMore
+      - nextBefore
+      - pendingInterrupts
+      title: ThreadDetail
+    ThreadStatus:
+      type: string
+      enum:
+      - ACTIVE
+      - ARCHIVED
+      title: ThreadStatus
+    ThreadView:
+      properties:
+        threadId:
+          type: string
+          title: Threadid
+        title:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Title
+        status:
+          $ref: '#/components/schemas/ThreadStatus'
+        lastMessagePreview:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Lastmessagepreview
+        createdAt:
+          type: string
+          format: date-time
+          title: Createdat
+        updatedAt:
+          type: string
+          format: date-time
+          title: Updatedat
+      type: object
+      required:
+      - threadId
+      - title
+      - status
+      - lastMessagePreview
+      - createdAt
+      - updatedAt
+      title: ThreadView
+    Tool:
+      properties:
+        name:
+          type: string
+          title: Name
+        description:
+          type: string
+          title: Description
+        parameters:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Parameters
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - name
+      - description
+      title: Tool
+      description: A tool the agent may call.
+    ToolCall:
+      properties:
+        id:
+          type: string
+          title: Id
+        type:
+          type: string
+          const: function
+          title: Type
+          default: function
+        function:
+          $ref: '#/components/schemas/FunctionCall'
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - function
+      title: ToolCall
+      description: 'A call an assistant message made. Carries no subagent attribution
+        of its
+
+        own and inherits its containing message''s, since several calls can share
+
+        one parent.'
+    ToolCallItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        kind:
+          type: string
+          const: tool_call
+          title: Kind
+        toolCallId:
+          type: string
+          title: Toolcallid
+        name:
+          type: string
+          title: Name
+        arguments:
+          $ref: '#/components/schemas/JsonObject'
+      type: object
+      required:
+      - itemId
+      - kind
+      - toolCallId
+      - name
+      - arguments
+      title: ToolCallItem
+    ToolMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: tool
+          title: Role
+          default: tool
+        content:
+          anyOf:
+          - type: string
+          - items:
+              oneOf:
+              - $ref: '#/components/schemas/TextPart'
+              - $ref: '#/components/schemas/ImagePart'
+              - $ref: '#/components/schemas/AudioPart'
+              - $ref: '#/components/schemas/VideoPart'
+              - $ref: '#/components/schemas/DocumentPart'
+              discriminator:
+                propertyName: type
+                mapping:
+                  audio: '#/components/schemas/AudioPart'
+                  document: '#/components/schemas/DocumentPart'
+                  image: '#/components/schemas/ImagePart'
+                  text: '#/components/schemas/TextPart'
+                  video: '#/components/schemas/VideoPart'
+            type: array
+          title: Content
+        toolCallId:
+          type: string
+          title: Toolcallid
+        error:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Error
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - content
+      - toolCallId
+      title: ToolMessage
+      description: 'What a tool returned, as a message in the conversation. Stands
+        alone
+
+        rather than composing BaseMessage, because it carries no name.'
+    ToolResultItem:
+      properties:
+        itemId:
+          type: string
+          title: Itemid
+        createdAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Createdat
+        kind:
+          type: string
+          const: tool_result
+          title: Kind
+        toolCallId:
+          type: string
+          title: Toolcallid
+        status:
+          $ref: '#/components/schemas/ToolStatus'
+        content:
+          type: string
+          title: Content
+      type: object
+      required:
+      - itemId
+      - kind
+      - toolCallId
+      - status
+      - content
+      title: ToolResultItem
+    ToolStatus:
+      type: string
+      enum:
+      - success
+      - error
+      title: ToolStatus
+    UpdateComponents:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+          description: The unique identifier for the UI surface to be updated.
+        components:
+          items:
+            x-a2ui-def-ref: catalog.json#/$defs/anyComponent
+          type: array
+          minItems: 1
+          title: Components
+          description: A list containing all UI components for the surface.
+      additionalProperties: false
+      type: object
+      required:
+      - surfaceId
+      - components
+      title: UpdateComponents
+      description: Updates a surface with a new set of components. This message can
+        be sent multiple times to update the component tree of an existing surface.
+        One of the components in one of the components lists MUST have an 'id' of
+        'root' to serve as the root of the component tree. A createSurface message
+        MUST have been previously sent for the 'surfaceId' in this message; the surface's
+        catalog is the one specified by that createSurface.
+      x-a2ui-inline: true
+    UpdateComponentsMessage:
+      properties:
+        version:
+          type: string
+          enum:
+          - v0.9
+          - v0.9.1
+          title: Version
+          default: v0.9
+        updateComponents:
+          $ref: '#/components/schemas/UpdateComponents'
+      additionalProperties: false
+      type: object
+      required:
+      - updateComponents
+      - version
+      title: UpdateComponentsMessage
+    UpdateDataModel:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+          description: The unique identifier for the UI surface this data model update
+            applies to.
+        path:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Path
+          description: An optional path to a location within the data model (e.g.,
+            '/user/name'). If omitted, or set to '/', refers to the entire data model.
+        value:
+          anyOf:
+          - additionalProperties: true
+          - type: 'null'
+          title: Value
+          description: The data to be updated in the data model. If present, the value
+            at 'path' is replaced (or created). If omitted, the key at 'path' is removed.
+      additionalProperties: false
+      type: object
+      required:
+      - surfaceId
+      title: UpdateDataModel
+      description: Updates the data model for an existing surface. This message can
+        be sent multiple times to update the data model. A createSurface message MUST
+        have been previously sent for the 'surfaceId' in this message; the surface's
+        catalog is the one specified by that createSurface.
+      x-a2ui-inline: true
+    UpdateDataModelMessage:
+      properties:
+        version:
+          type: string
+          enum:
+          - v0.9
+          - v0.9.1
+          title: Version
+          default: v0.9
+        updateDataModel:
+          $ref: '#/components/schemas/UpdateDataModel'
+      additionalProperties: false
+      type: object
+      required:
+      - updateDataModel
+      - version
+      title: UpdateDataModelMessage
+    UrlSource:
+      properties:
+        type:
+          type: string
+          const: url
+          title: Type
+          default: url
+        value:
+          type: string
+          title: Value
+        mimeType:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Mimetype
+      additionalProperties: true
+      type: object
+      required:
+      - value
+      title: UrlSource
+      description: Bytes referenced by URL, fetched by whoever needs them.
+    UserAction:
+      properties:
+        name:
+          type: string
+          title: Name
+          description: The name of the action, taken from the component's action.event.name
+            property.
+        surfaceId:
+          type: string
+          title: Surfaceid
+          description: The id of the surface where the event originated.
+        sourceComponentId:
+          type: string
+          title: Sourcecomponentid
+          description: The id of the component that triggered the event.
+        timestamp:
+          type: string
+          title: Timestamp
+          default: ''
+        context:
+          $ref: '#/components/schemas/JsonObject'
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - surfaceId
+      - sourceComponentId
+      title: UserAction
+      description: Clients may omit the action timestamp and empty context.
+    UserMessage:
+      properties:
+        subagentRunId:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Subagentrunid
+        id:
+          type: string
+          title: Id
+        role:
+          type: string
+          const: user
+          title: Role
+          default: user
+        name:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Name
+        encryptedValue:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Encryptedvalue
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+          - type: 'null'
+          title: Metadata
+        content:
+          anyOf:
+          - type: string
+          - items:
+              oneOf:
+              - $ref: '#/components/schemas/TextPart'
+              - $ref: '#/components/schemas/ImagePart'
+              - $ref: '#/components/schemas/AudioPart'
+              - $ref: '#/components/schemas/VideoPart'
+              - $ref: '#/components/schemas/DocumentPart'
+              discriminator:
+                propertyName: type
+                mapping:
+                  audio: '#/components/schemas/AudioPart'
+                  document: '#/components/schemas/DocumentPart'
+                  image: '#/components/schemas/ImagePart'
+                  text: '#/components/schemas/TextPart'
+                  video: '#/components/schemas/VideoPart'
+            type: array
+          title: Content
+      additionalProperties: true
+      type: object
+      required:
+      - id
+      - content
+      title: UserMessage
+      description: A message from the person using the application.
+    UserReference:
+      properties:
+        type:
+          type: string
+          const: user
+          title: Type
+        userId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Userid
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - userId
+      title: UserReference
+    VideoPart:
+      properties:
+        type:
+          type: string
+          const: video
+          title: Type
+          default: video
+        id:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Id
+        source:
+          oneOf:
+          - $ref: '#/components/schemas/DataSource'
+          - $ref: '#/components/schemas/UrlSource'
+          - $ref: '#/components/schemas/FileSource'
+          title: Source
+          discriminator:
+            propertyName: type
+            mapping:
+              data: '#/components/schemas/DataSource'
+              file: '#/components/schemas/FileSource'
+              url: '#/components/schemas/UrlSource'
+        metadata:
+          anyOf:
+          - {}
+          - type: 'null'
+          title: Metadata
+      additionalProperties: true
+      type: object
+      required:
+      - source
+      title: VideoPart
+      description: A video part.
+  securitySchemes:
+    HTTPBearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT

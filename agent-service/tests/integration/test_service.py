@@ -1,3 +1,4 @@
+from datetime import datetime
 from uuid import uuid4
 
 import httpx2
@@ -7,6 +8,9 @@ from langgraph.checkpoint.base import empty_checkpoint
 from scripted import PREFIX, create_thread, http_client, run, success
 from support import access_token, auth_headers
 
+from campusbridge_agent.clients.generated.models.error_response import (
+    ErrorResponse as CoreErrorResponse,
+)
 from campusbridge_agent.main import create_app
 from campusbridge_agent.models.registry import ModelRegistry
 
@@ -46,6 +50,34 @@ async def test_health_reports_optional_business_probe_without_account_credential
         health = await client.get(f"{PREFIX}/health")
         assert health.is_success
         assert health.json()["data"]["businessService"] is available
+
+
+async def test_http_error_contract(app):
+    async with http_client(app) as client:
+        endpoint = f"{PREFIX}/threads"
+        headers = auth_headers()
+        malformed = await client.post(
+            endpoint, content="{", headers={**headers, "Content-Type": "application/json"}
+        )
+        assert malformed.status_code == 400
+        assert malformed.json()["code"] == "INVALID_REQUEST"
+        assert malformed.json()["errors"] == []
+        invalid = await client.post(endpoint, json={"title": ""}, headers=headers)
+        assert invalid.status_code == 400
+        assert invalid.json()["code"] == "VALIDATION_FAILED"
+        assert invalid.json()["errors"] == [{"field": "title", "message": "长度不符合要求"}]
+        query = await client.get(endpoint, params={"size": 0}, headers=headers)
+        assert query.json()["errors"] == [{"field": "size", "message": "数值超出允许范围"}]
+        method = await client.put(endpoint, headers=headers)
+        assert method.status_code == 405
+        assert method.json()["code"] == "METHOD_NOT_ALLOWED"
+        assert method.headers["Allow"]
+        for failure in (malformed, invalid, query, method):
+            assert CoreErrorResponse.from_dict(failure.json()).to_dict() == failure.json()
+        for response in (malformed, invalid, method, await client.get(endpoint, headers=headers)):
+            meta = response.json()["meta"]
+            assert meta["requestId"] == response.headers["X-Trace-Id"]
+            assert datetime.fromisoformat(meta["timestamp"]).tzinfo is not None
 
 
 async def test_authenticated_session_directory_and_trace(app):

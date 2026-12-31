@@ -5,7 +5,7 @@ from fastapi import APIRouter, Header, Request
 from fastapi.responses import StreamingResponse
 
 from campusbridge_agent.api.dependencies import LockedThread, OwnedThread, Services, ThreadRuntime
-from campusbridge_agent.api.responses import ApiResponse, reply
+from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
 from campusbridge_agent.api.stream import RunStreamResponse
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.inputs import SteerInput, StreamInput
@@ -22,7 +22,10 @@ class StopResult(ApiModel):
 @router.post(
     "/{threadId}/runs/stream",
     response_class=StreamingResponse,
-    responses={200: {"content": {RunStreamResponse.media_type: {"schema": {"type": "string"}}}}},
+    responses={
+        **error_responses(503),
+        200: {"content": {RunStreamResponse.media_type: {"schema": {"type": "string"}}}},
+    },
 )
 async def run_stream(
     request: Request,
