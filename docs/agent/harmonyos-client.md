@@ -1,6 +1,6 @@
 # CampusBridge 2.0 鸿蒙客户端总体架构与技术选型
 
-**版本：** 1.13 · **更新日期：** 2026-12-31
+**版本：** 1.14 · **更新日期：** 2026-12-31
 
 [2.0 需求规格](srs.md)定义用户能力与验收条件，[总体架构](architecture.md)定义服务端职责和跨端契约。本文说明鸿蒙应用如何接入两个服务、组织客户端状态和呈现对话。页面与交互见[鸿蒙客户端产品设计](harmonyos-product-design.md)。
 
@@ -93,7 +93,7 @@ ArkUI 渲染业务页面和对话外壳，接收用户操作。FluidMarkdown 显
 
 ### 3.4 跨语言边界
 
-生成的业务 SDK 与协议处理模块使用 `.ts`。`@ag-ui/client` 负责消息拼接、事件订阅和 `STATE_SNAPSHOT` / `STATE_DELTA` 状态更新。ArkTS 的 `.ets` 层通过 `@ObservedV2` 与 `@Trace` 将变化映射到受影响的消息、卡片或编辑字段。
+生成的业务 SDK 与协议处理模块使用 `.ts`。`@ag-ui/client` 负责消息拼接和事件订阅。ArkTS 的 `.ets` 层通过 `@ObservedV2` 与 `@Trace` 将变化映射到受影响的消息、卡片或编辑字段。
 
 ## 4. 业务 API、确定性接口与实时通道接入
 
@@ -122,7 +122,7 @@ Java Business Service → OpenAPI (docs/openapi.yaml) → OpenAPI Generator (typ
 
 ### 5.1 扩展官方 `AbstractAgent`
 
-`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。消息、协议事件和共享状态补丁（RFC 6902 JSON Patch）由官方 SDK 处理。
+`HarmonyAgent` 扩展 `@ag-ui/client` 的 `AbstractAgent`，使用 Network Kit 接入 HTTP 与 SSE。官方 SDK 处理[流式事件](api-guide.md#3-读取事件)。`RUN_FINISHED` 省略 `outcome` 或返回 `success` 时正常结束。中断时从 `outcome.interrupts` 读取同步提问和待确认调用。
 
 ### 5.2 技术链路
 
@@ -134,7 +134,7 @@ HarmonyOS Network Kit (requestInStream)
 增量 UTF-8 解码 + eventsource-parser
     ↕ AG-UI BaseEvent / RxJS Observable
 HarmonyAgent（扩展 AbstractAgent）
-    ↕ @ag-ui/client 消息与状态处理
+    ↕ @ag-ui/client 消息与事件处理
 ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 ```
 
@@ -174,9 +174,9 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | --- | --- |
 | 新增或追加用户消息 | 按[图文消息契约](api-guide.md#23-图文消息)组织文字和图片，按显示顺序将[业务对象引用](api-guide.md#21-业务对象引用)放入 `forwardedProps.references` |
 | 内嵌表单 | 默认 `sendDataModel=false`。用户提交时通过 `forwardedProps.userAction` 发送来源和值，显示为一条结构化用户消息 |
-| 异步提问 | 将问题标识和答复组成结构化用户消息。各卡独立更新，允许乱序回答或跳过 |
-| 同步提问 | 输入区关联当前问题，使用 `resume` 提交带中断标识的答复，恢复该调用 |
-| 工具审批 | 用确认面板替换普通输入入口，`resume` 提交针对该调用的 `approve` 或 `reject` |
+| 异步提问 | 从 `ACTIVITY_SNAPSHOT.content` 读取卡片，将问题标识和答复组成结构化用户消息。各卡可乱序回答或跳过 |
+| 同步提问 | 从中断的 `metadata` 读取同一格式的卡片，使用 `resume` 按中断标识提交答复 |
+| 工具审批 | 通过确认面板提交 `approve` 或 `reject`，服务端接受后显示用户决定。同意后另行展示工具执行结果 |
 | 助手设置 | 按账号读写操作确认与长期记忆开关，支持[清空全部记忆](api-guide.md#6-账号设置与记忆) |
 
 文字、内嵌表单提交和异步答复共用[执行控制](architecture.md#43-会话交互与工具授权)。生成中将新消息追加给当前执行，空闲时发起新一轮。同步提问时可以答复或停止，审批时由用户确认或拒绝。应用在前台时，切换主导航或打开详情保持当前订阅。
@@ -187,7 +187,7 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 
 模型补丁到达时，对照发出请求时的值应用更新。用户后来改动的其他字段保持原值。若同一字段被双方改成不同值，保留用户输入，显示助手建议供选择。此处处理临时编辑冲突，保存到 1.0 时另按 `draftVersion` 核对业务版本。
 
-重新进入会话时，通过 `GET /api/agent/v1/threads/{threadId}` 分页恢复 `timeline`，还原图文消息、工具回执、内嵌快照、提问卡片和关联答复。编辑区按最近同步内容和本机未提交的修改恢复，保留收起状态。已保存或明确放弃的修改清除对应本地暂存。切换账号或退出登录时清理原账号的私有缓存。
+重新进入会话时，通过 `GET /api/agent/v1/threads/{threadId}` 从 `pendingInterrupts` 恢复待答问题和待确认调用，分页读取 `timeline` 还原图文消息、工具回执、内嵌快照、提问卡片和关联答复。编辑区按最近同步内容和本机未提交的修改恢复，保留收起状态。已保存或明确放弃的修改清除对应本地暂存。切换账号或退出登录时清理原账号的私有缓存。
 
 待答问题和待确认调用由服务端记录恢复。核对期间相应操作不可用。原提议失效（`409 APPROVAL_STALE`）时停用对应按钮。结果不明（`WRITE_ALREADY_ATTEMPTED`）时提供业务记录查询入口。
 

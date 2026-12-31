@@ -17,7 +17,7 @@
 
 `message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户消息或内嵌表单提交附有[业务对象引用](#21-业务对象引用)时，对应项的 `references` 保留原顺序和各自的所见版本。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
-工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和实际回执。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
+工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和执行后的回执。被拒绝的调用保留 `decision`。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
 会话详情的 `canvases` 由 Canvas Service 提供，包含本会话各个 Canvas 的最新快照和打开状态。`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
 
@@ -133,14 +133,16 @@
 
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
-| `RUN_STARTED`、`STATE_SNAPSHOT`、`STATE_DELTA` | 进入本轮，按快照和 JSON Patch 更新运行状态及待确认摘要。历史记录通过会话详情分页加载 |
+| `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本轮事件。会话历史通过详情接口分页读取 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
 | `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
-| `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示提问卡 |
-| `RUN_FINISHED` | `outcome.type` 为 `success` 时结束，为 `interrupt` 时读取 `outcome.interrupts`，按各项的 `id` 和 `reason` 呈现待答内容 |
+| `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示异步提问卡 |
+| `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
 
 `RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。
+
+服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。断线或重新进入会话时，从会话详情读取 `timeline`、`pendingInterrupts` 和 `canvases`。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
@@ -148,7 +150,7 @@
 
 同步和异步提问答复只关联原问题。需要附加业务对象时另发消息。
 
-提问卡的 `content` 含 `questionId`、`mode`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
+两种提问共用同一张卡片的数据结构。异步卡片从 `ACTIVITY_SNAPSHOT.content` 读取，同步卡片从中断的 `metadata` 读取。卡片含 `questionId`、`mode`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
 
 **异步提问**使用 `mode: async`。可以继续发言、先回答其他卡片或稍后再答。原执行仍在运行时用 Steer，结束后用新执行。两者都可提交下列 `forwardedProps`。
 
@@ -162,7 +164,7 @@
 }
 ```
 
-一批待处理中断共用 `pendingInterrupts` 中的 `runId`。等待答复时，使用该编号调用停止接口会结束整批等待，包括仍待确认的调用。部分答复后，以剩余中断所列的编号为准。已停止的中断无法再次答复。
+等待答复时，使用本次 `RUN_FINISHED.runId` 调用停止接口可结束整批等待。部分答复后按新一轮 `outcome.interrupts` 展示剩余中断。重新进入会话时，以 `pendingInterrupts` 中的 `runId` 和 `interruptId` 分别定位运行和待答项。
 
 **同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId`、`question` 和用于停止的 `runId`。
 
@@ -192,7 +194,7 @@
 }
 ```
 
-确认后按原调用参数执行，拒绝后将拒绝结果交还模型。其他待确认调用各自等待答复。会话详情按 `toolCallId` 关联原调用、用户决定和办理结果。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
+同意时，客户端标记“已同意”，随后按 `toolCallId` 展示 `TOOL_CALL_RESULT` 中的实际办理结果。拒绝时，客户端标记“已拒绝”，该调用到此结束，模型收到拒绝信息。其他待确认调用各自等待答复。收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，刷新登录态后可点击继续，由模型结合已有结果重新判断。
 
 ## 5. 界面与编辑数据
 
