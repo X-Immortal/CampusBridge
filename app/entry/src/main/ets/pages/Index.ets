@@ -47,7 +47,7 @@ struct Index {
 
   @Monitor('app.userId')
   accountChanged(): void {
-    if (!this.app.userId) this.space.clear()
+    this.space.accountChanged()
   }
 
   aboutToAppear(): void {

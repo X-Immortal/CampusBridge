@@ -38,6 +38,13 @@ export class AssistantSpace {
   initialize(app: Campus, context: common.UIAbilityContext): void {
     this.app = app
     this.context = context
+    this.accountChanged()
+  }
+
+  accountChanged(): void {
+    const user = this.app?.userId ?? 0
+    if (this.owner && this.owner !== user) this.clear()
+    this.owner = user
   }
 
   clear(): void {
@@ -86,7 +93,7 @@ export class AssistantSpace {
   create(source?: ThreadSource, id: string = ''): ChatModel {
     const chat = new ChatModel(this.network)
     if (this.context && this.app?.userId) {
-      this.owner = this.app.userId
+      this.accountChanged()
       chat.open(this.context, this.app, source, id)
       if (source) this.scoped.add(chat)
       else {
