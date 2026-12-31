@@ -1,20 +1,34 @@
 # 鸿蒙助手接口适配评审
 
-2027-01-01 按提交 `d611adb7` 静态核对鸿蒙客户端、[助手接口指南](../agent/api-guide.md)与服务端实现。未执行设备联调。[此前的模拟器验证](harmonyos-2026-12-26.md)针对当时的服务端和客户端。
+2027-01-01 对照[助手接口指南](../agent/api-guide.md)、[鸿蒙客户端产品设计](../agent/harmonyos/product-design.md)和[设备验证清单](../agent/harmonyos/architecture.md#91-客户端兼容性与设备验证)，复核 `d611adb7` 初审发现的七项差异。模拟器场景在适配过程中分批验证，最终构建和自动化测试基于 `8e4d1ff8`。
 
-## 直接影响对话和界面展示的差异
+## 验证环境
 
-- [流式传输](../../app/entry/src/main/ets/agent/Network.ets)缺少[执行接口](../../agent-service/src/campusbridge_agent/api/runs.py)要求的 `X-Window-Id`。启动请求会在建立事件流前被拒绝。每个窗口需在执行、查询详情、追加和停止时沿用同一标识。
-- [界面事件处理](../../app/entry/src/main/ets/agent/projection.ts)只接受 `v0.9`，会拒绝[服务端下发](../../agent-service/src/campusbridge_agent/ui/operations.py)的 `v0.9.1` 操作。两端使用相同的目录地址，但[客户端注册的业务卡片](../../app/entry/src/main/ets/agent/cards.ts)未列入[服务端组件目录](../../agent-service/src/campusbridge_agent/ui/catalog.py)。需按目录验证基础控件组合、绑定和动作回传。
+- 在 macOS 上使用 DevEco 工具链和 HarmonyOS 7.0.0（API 26）ARM64 手机、Mate X7 折叠屏模拟器。测试包使用独立包名，访问本机 HTTP 网关。
+- 协议与异常场景使用测试账号、可控的接口响应和[脚本模型](../../agent-service/tests/scripted.py)。业务联调使用本地 Spring Boot、MySQL、Redis、FastAPI、LangGraph 和 PostgreSQL，模型与向量服务使用测试实现。业务写入后从数据库核对实际结果。
+- [客户端测试](../../app/tools/test/)直接读取[助手 OpenAPI](../agent/openapi.yaml)和[共享组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)，核对请求路径、方法、窗口参数、九类业务引用和十五种组件。
 
-## 其余接口差异
+## 接口与交互验证
 
-| 场景 | 客户端现状 | 联调时核对 |
-| --- | --- | --- |
-| 业务引用与图片 | [创建会话](../../app/entry/src/main/ets/agent/assistantApi.ts)附带业务编号，[消息入口](../../app/entry/src/main/ets/agent/HarmonyAgent.ts)只支持文字、组件动作和中断答复 | 新消息与追加输入携带图文内容块及 `forwardedProps.references`，历史按原顺序恢复 |
-| 执行控制 | 按运行编号调用取消接口，缺少追加和继续入口 | 按会话调用 Steer、Stop，继续时生成新运行编号，跨窗口按执行状态和发起身份限制操作 |
-| 提问与审批 | [会话交互](../../app/entry/src/main/ets/agent/conversation.ts)只处理首个中断，历史读取单个 `pendingInterrupt` | 按编号分别处理 `pendingInterrupts`，恢复异步问题、用户决定和工具结果 |
-| Canvas | 界面事件统一按 Surface 处理，缺少独立保存和版本同步 | 区分内嵌快照和 Canvas，检查编辑后发送、收起与关闭、增量更新和冲突恢复 |
-| 记忆管理 | [助手接口](../../app/entry/src/main/ets/agent/assistantApi.ts)仍请求记忆列表、画像更新和单条删除 | 通过 `/settings` 读写账号开关，`DELETE /memories` 清空记忆，单条记忆通过对话管理 |
+| 初审范围 | 验证结果 |
+| --- | --- |
+| [流式传输](../../app/entry/src/main/ets/agent/Network.ets) | 同一窗口的执行、详情、追加和停止请求使用相同的 `X-Window-Id`。重启后换用新标识，原执行仍在运行，客户端显示只读进度并定期刷新。自动化测试覆盖中文跨分片、流截断和登录失效后不重放操作。 |
+| [执行控制](../../app/entry/src/main/ets/ui/ChatModel.ets) | 发起窗口追加要求并停止后，已接收的补充消息只显示一次。另一窗口可在等待时答复或停止全部等待。继续执行时保留原对话，使用新运行编号。 |
+| [提问与审批](../../app/entry/src/main/ets/agent/conversation.ts) | 同步问题可先答第二项，重启后仍可回答第一项。异步问题可在执行中追加答复，也可在本轮结束后答复。延迟结束事件 8 秒时，原卡片和答复或拒绝决定已在运行中显示，刷新后无重复。 |
+| [图文与业务引用](../../app/entry/src/main/ets/agent/ReferencePicker.ets) | 从任务页带入任务，再选两份申请、帖子、草稿、用户和通知。请求中七项顺序及版本与所见一致。可从消息打开申请详情。系统选图后可调整顺序、单独发图，重启后图文顺序保留，点第二张从第二张开始浏览。 |
+| [内嵌界面](../../app/entry/src/main/ets/agent/projection.ts) | 已渲染 `v0.9.1` 内嵌表单并回传按钮绑定值。设备实测文本、复选、多选、滑块和时间输入。提交后保留原界面，历史答复按字段和选项名称显示“可接受的校区 · 仙林、鼓楼”。 |
+| [独立编辑区](../../app/entry/src/main/ets/agent/canvas.ts) | 折叠时可收起面板，展开后与对话并排。继续和表单提交携带已打开编辑区的数据和修订号，关闭后可重开。对照服务端生成的 386 组有效数据更新，列表增删、嵌套路径和根替换的结果一致。 |
+| [助手设置](../../app/entry/src/main/ets/agent/PreferencesPage.ets) | 两个开关分别提交变化字段。关闭长期记忆后仍可清空。关闭操作确认后，新委托直接执行，既有审批在重启后仍要求用户决定。 |
 
-完整验证场景见[鸿蒙客户端验证清单](../agent/harmonyos/architecture.md#91-客户端兼容性与设备验证)。
+## 业务写入与异常恢复
+
+- **发布及选人**。业务页把草稿从第 1 版改到第 2 版后，旧审批提示版本变化，无法确认。按第 2 版确认发布后，原草稿移除，任务进入招募，可用积分从 24 降至 14，冻结积分从 46 增至 56。同时等待取消招募和另一任务选人时，只同意选人。选中的申请获接受，另一份被拒绝，前一任务仍在招募。
+- **服务重启**。业务服务完成发布后，在助手收到结果前终止助手进程。重启后仍可回答另一项提问，历史保留“已同意”并提示操作可能已生效。“查看记录”可打开新任务。数据库仅有一条对应任务和一笔冻结记录。随后关闭确认并委托取消，10 积分退回。
+- **工具记录**。目录、文件和内容检索显示简短回执。构造 32 项历史，让凭证图片的调用和结果分处两页。客户端补齐调用后可通过业务 SDK 读取原图，加载更早消息后阅读位置保持不变。
+- **编辑冲突**。另一窗口修改地点与报酬后，旧修订提交返回 409。重启后选择保留本机修改，只覆盖地点，报酬保留 24。模拟保存成功但响应丢失时，新快照已包含本机修改，重启后无需重交。保存失败且新版字段结构不兼容时，可查看和复制旧输入。冷启动后直接退出账号，原账号的本机编辑文件已清除。
+
+## 构建与未覆盖范围
+
+按[鸿蒙客户端开发说明](../agent/harmonyos/development.md)生成业务 SDK 与四个本地 HAR，严格类型检查和 114 项测试通过。调试及发布模式均生成未签名 HAP，包名为 `edu.nju.campusbridge2`，面向手机和平板，仅声明联网权限。发布构建使用示例 HTTPS 地址。
+
+尚未验证签名真机、实际 HTTPS 网关、真实模型与向量服务、长会话性能和持续弱网。构建仍报告资源重名、第三方库类型及私信图片剪贴板权限警告。

@@ -23,9 +23,9 @@ hvigorw assembleHap --no-daemon
 | --- | --- |
 | 发现、任务、社区、账号与积分 | [1.0 业务服务](../../core/development.md)提供 `/api/v1/` 下的 REST 接口 |
 | 私信、通知与角标更新 | 同一业务服务的 `/api/v1/ws/chat` 支持 WebSocket 升级，`/api/v1/notifications/stream` 使用 SSE |
-| 助手会话、设置、提问与确认 | 同一网关将 `/api/agent/` 转发至[助手服务](../service/development.md)，保留流式响应。代理规则见[演示环境配置](../../../deploy/test/nginx/default.conf) |
+| 助手会话、执行控制、编辑区与账号设置 | 同一网关将 `/api/agent/` 转发至[助手服务](../service/development.md)，保留 `X-Window-Id` 和流式响应。代理规则见[演示环境配置](../../../deploy/test/nginx/default.conf) |
 
-助手请求与事件格式见[助手接口指南](../api-guide.md)，当前客户端与服务端的差异见[接口适配评审](../../reviews/harmonyos-agent-2027-01-01.md)。
+助手请求与事件格式见[助手接口指南](../api-guide.md)。验证跨窗口操作时，用两个窗口登录同一测试账号，打开同一会话。每个窗口独立生成标识。发起窗口可以追加要求或停止执行，等待答复时可在另一窗口处理其中一项。
 
 调试包未指定网关时使用 `http://127.0.0.1:8080`。本机服务或网关监听 8080 时，在模拟器启动后执行以下命令。若宿主机监听其他端口，只替换 `rport` 末尾的端口号。连接多台设备时，在 `hdc` 后加 `-t <设备标识>`。
 
@@ -56,4 +56,5 @@ hvigorw assembleHap -p buildMode=release --no-daemon
 - [页面与导航](../../../app/entry/src/main/ets/pages/Index.ets)管理五个主入口、详情栈和宽窗分栏。[业务会话](../../../app/entry/src/main/ets/business/session.ts)统一处理 REST 和流式请求的凭据轮换。访问令牌驻留内存，刷新令牌按网关源地址存入 Asset Store Kit。
 - [业务 SDK 生成脚本](../../../app/tools/generate.mjs)校验 OpenAPI Generator CLI 7.28.0 的 SHA-256，在输入副本中规范化中文标签与操作名，通过[模板](../../../app/tools/templates/api.mustache)生成 `business/api.ts`，同时写入 `business/origin.ts`。带图表单使用 `@ohos/axios` 的 FormData 提交 JSON 部件和文件字节。
 - [依赖打包脚本](../../../app/tools/package-agent.mjs)将 AG-UI Client、AG-UI Core、RxJS 和 `eventsource-parser` 打成四个本地 HAR。[HarmonyAgent](../../../app/entry/src/main/ets/agent/HarmonyAgent.ts)接入 Network Kit 流式传输，[ChatModel](../../../app/entry/src/main/ets/ui/ChatModel.ets)将消息、工具状态与 A2UI 操作交给 FluidMarkdown、AGenUI 和原生业务组件展示。
-- `npm test --prefix tools` 执行严格类型检查和 Node 测试，需先安装 OHPM 依赖。模拟器联调范围、设备限制和待测项见[鸿蒙客户端验证记录](../../reviews/harmonyos-2026-12-26.md)。
+- `npm test --prefix tools` 执行严格类型检查和 Node 测试，需先安装 OHPM 依赖。测试直接读取[助手 OpenAPI](../openapi.yaml) 和[共享组件目录](../../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)，核对请求路径、方法、窗口参数、业务引用和组件适配。更新这两份文件后重新执行测试。
+- 模拟器联调范围和设备限制见[鸿蒙助手接口适配评审](../../reviews/harmonyos-agent-2027-01-01.md)与[鸿蒙客户端验证记录](../../reviews/harmonyos-2026-12-26.md)。
