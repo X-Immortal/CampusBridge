@@ -100,7 +100,7 @@ export function formAnswer(value: unknown): string {
   }).filter(Boolean).join('\n') || '已提交表单'
 }
 
-// 表单中的选项值、字段名由模型指定。用当时的组件解释提交值，避免用后来的绑定覆盖历史答复。
+// 表单中的选项和字段名由组件解释，用户输入始终取自提交记录。
 export function submittedForm(value: unknown, operations: unknown[] = []): string {
   const action = fields(value)
   if (typeof action.sourceComponentId !== 'string' || !action.surfaceId) return formAnswer(value)
@@ -110,6 +110,7 @@ export function submittedForm(value: unknown, operations: unknown[] = []): strin
   })
   const button = nodes.find(node => node.id === action.sourceComponentId)
   const event = fields(fields(button?.action).event)
+  if (event.name !== action.name) return formAnswer(value)
   const bindings = fields(event.context)
   const context = Object.entries(fields(action.context))
   if (!context.length) {
@@ -132,9 +133,9 @@ export function submittedForm(value: unknown, operations: unknown[] = []): strin
   }).join('\n')
 }
 
-export function actionReply(action: QuestionAnswer | UserAction, forms: Map<string, unknown[]>): {
+export function actionReply(action: QuestionAnswer | UserAction, operations?: unknown[]): {
   content: string, questionId?: string
 } {
   return 'questionId' in action ? { content: formAnswer(action.answer), questionId: action.questionId }
-    : { content: submittedForm(action, forms.get(action.surfaceId)) }
+    : { content: submittedForm(action, operations) }
 }

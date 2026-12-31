@@ -1,4 +1,4 @@
-import type { Approval } from './assistantApi'
+import type { Approval, Canvas } from './assistantApi'
 import type { Content, QuestionCard, Reference, SteerInput } from './messages'
 import { catalogItem, fields } from './cards'
 import { actionReply, activityText, formAnswer, submittedForm } from './history'
@@ -56,6 +56,7 @@ export type Item = { itemId: string } & (
 export interface Thread {
   timeline: Item[]
   pendingInterrupts: Pending[]
+  canvases?: Canvas[]
 }
 
 export function readAction(json: string): UserAction {
@@ -72,11 +73,17 @@ export function readAction(json: string): UserAction {
 
 export class Timeline {
   private surfaces = new Map<string, unknown[]>()
+  private canvases = new Map<string, unknown[]>()
   private calls = new Map<string, { name: string, args: object }>()
 
   constructor(private view: Projection) {}
 
+  private form(id: string): unknown[] | undefined {
+    return this.surfaces.get(id) ?? this.canvases.get(id)
+  }
+
   restore(thread: Thread, agent: HarmonyAgent) {
+    this.canvases = new Map(thread.canvases?.map(item => [item.surfaceId, item.operations]))
     agent.pendingInterrupts = thread.pendingInterrupts.map(item => ({
       id: item.interruptId, reason: item.reason, message: item.message,
       metadata: { ...(item.reason === 'ask_user' ? item.question : item.approval) }
@@ -116,7 +123,7 @@ export class Timeline {
         this.result(item.toolCallId, item.content, item.status === 'error')
       } else if (item.kind !== 'tool_call') {
         const body = item.kind === 'form_reply'
-          ? submittedForm(item.payload, this.surfaces.get(String(fields(item.payload).surfaceId))) : item.content
+          ? submittedForm(item.payload, this.form(String(fields(item.payload).surfaceId))) : item.content
         if (item.role === 'user' && this.view.message) {
           this.view.message(item.itemId, body, item.references ?? [], item.questionId)
         } else if (typeof body === 'string') this.view.text(item.itemId, item.role, body)
@@ -140,7 +147,8 @@ export class Timeline {
       if (this.view.message) this.view.message(id, user.content as Content, input.forwardedProps?.references ?? [])
       else if (typeof user.content === 'string') this.view.text(id, 'user', user.content)
     } else if (input.forwardedProps?.userAction) {
-      const reply = actionReply(input.forwardedProps.userAction, this.surfaces)
+      const action = input.forwardedProps.userAction
+      const reply = actionReply(action, 'surfaceId' in action ? this.form(action.surfaceId) : undefined)
       this.view.message?.(id, reply.content, [], reply.questionId)
     }
   }

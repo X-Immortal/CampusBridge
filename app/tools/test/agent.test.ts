@@ -259,4 +259,11 @@ test('表单回显沿用原控件的标题与选项名称，用户动作保留�
   const summary = '可接受的校区 · 仙林、鼓楼\n建议附图 · 是'
   assert.deepEqual(seen, [summary, summary, summary])
   assert.deepEqual(wire.inputs[0].forwardedProps, { userAction: payload })
+  seen.length = 0
+  const latest = { version: 'v0.9.1', updateDataModel: { surfaceId, path: '',
+    value: { campuses: ['gl'], requiresProof: false } } }
+  timeline.restore({ pendingInterrupts: [], timeline: [{ kind: 'form_reply', itemId: 'f', role: 'user', payload }],
+    canvases: [{ surfaceId, revision: 2, open: true, operations: [create, operations[1], latest] }] }, agent)
+  await agent.submit({ userAction: payload })
+  assert.deepEqual(seen, [summary, summary])
 })
