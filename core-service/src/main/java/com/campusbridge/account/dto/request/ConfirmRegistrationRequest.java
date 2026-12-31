@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.CodePointLength;
+import org.jspecify.annotations.Nullable;
 
 public record ConfirmRegistrationRequest(
         @NotBlank @Email @Size(min = 1, max = 120) String email,
@@ -16,7 +17,7 @@ public record ConfirmRegistrationRequest(
         @NotBlank @Size(min = 8, max = 32) @Pattern(regexp = PasswordPolicy.PATTERN) String password,
         @Schema(minLength = 1, maxLength = Nicknames.MAX_LENGTH, description = "昵称长度按 Unicode 码点计算")
         @Pattern(regexp = Nicknames.FORMAT)
-        @CodePointLength(min = 1, max = Nicknames.MAX_LENGTH) String nickname) {
+        @CodePointLength(min = 1, max = Nicknames.MAX_LENGTH) @Nullable String nickname) {
     public ConfirmRegistrationRequest {
         email = EmailAddresses.normalize(email);
     }

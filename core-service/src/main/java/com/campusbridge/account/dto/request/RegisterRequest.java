@@ -9,6 +9,7 @@ import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Size;
 import org.hibernate.validator.constraints.CodePointLength;
+import org.jspecify.annotations.Nullable;
 
 @Schema(description = "邮箱注册请求")
 public record RegisterRequest(
@@ -17,7 +18,7 @@ public record RegisterRequest(
         @NotBlank @Size(min = 6, max = 6) @Pattern(regexp = "^[0-9]{6}$") String code,
         @Schema(minLength = 1, maxLength = Nicknames.MAX_LENGTH, description = "昵称长度按 Unicode 码点计算")
         @Pattern(regexp = Nicknames.FORMAT)
-        @CodePointLength(min = 1, max = Nicknames.MAX_LENGTH) String nickname) {
+        @CodePointLength(min = 1, max = Nicknames.MAX_LENGTH) @Nullable String nickname) {
     public RegisterRequest {
         email = EmailAddresses.normalize(email);
     }

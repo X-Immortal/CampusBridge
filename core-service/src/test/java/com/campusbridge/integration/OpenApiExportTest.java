@@ -3,11 +3,13 @@ package com.campusbridge.integration;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.common.web.ErrorResponse;
+import com.campusbridge.community.dto.request.UpdatePostRequest;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.enums.ReplyStatus;
 import com.campusbridge.discovery.dto.view.TaskDetailView;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
 import com.campusbridge.discovery.dto.view.TaskReputation;
+import com.campusbridge.governance.dto.request.PunishReportRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;
 import com.campusbridge.task.dto.view.TaskRecordView;
 import com.campusbridge.task.dto.view.TaskView;
@@ -17,6 +19,7 @@ import com.campusbridge.task.enums.TaskRole;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import io.swagger.v3.core.util.Yaml31;
+import jakarta.validation.Validator;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -46,6 +49,7 @@ class OpenApiExportTest {
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
+    @Autowired private Validator validator;
 
     @Test
     void exportMatchesTheRunningContract() throws Exception {
@@ -57,6 +61,7 @@ class OpenApiExportTest {
         assertFalse(contract.path("paths").propertyStream()
                 .anyMatch(entry -> entry.getKey().startsWith("/api/v1/")));
         var schemas = contract.at("/components/schemas");
+        assertNullableEnums(schemas);
         assertJsonResponses(schemas);
         assertViewFields(schemas);
         assertTaskVisibility(schemas);
@@ -84,7 +89,8 @@ class OpenApiExportTest {
         assertTokenAuthContract(contract);
         assertRegistrationContract(contract);
         assertPasswordResetContract(contract);
-        assertAccountValidation(contract.at("/components/schemas"));
+        assertAccountValidation(schemas);
+        assertRequestFields(schemas);
         assertCommunityAndAccountContract(contract);
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("termsVersion"));
         assertTrue(contract.at("/components/schemas/TaskDetailView/properties").has("submissions"));
@@ -102,6 +108,17 @@ class OpenApiExportTest {
         }
         assertArrayEquals(Files.readAllBytes(CONTRACT), liveYaml,
                 "Run OpenApiExportTest with -DupdateOpenApi=true to regenerate docs/openapi.yaml");
+    }
+
+    private static void assertNullableEnums(JsonNode schemas) {
+        for (var schema : schemas) {
+            for (var field : schema.path("properties")) {
+                if (field.has("enum") && strings(field.path("type")).contains("null")) {
+                    assertTrue(field.path("enum").valueStream().anyMatch(JsonNode::isNull),
+                            () -> "内联枚举排除了 null，请使用 @Schema(enumAsRef = true) " + field);
+                }
+            }
+        }
     }
 
     private void assertJsonResponses(JsonNode schemas) {
@@ -336,6 +353,38 @@ class OpenApiExportTest {
         assertEquals(nickname, schemas.at("/CreateVerificationRequest/properties/realName/pattern").asText());
     }
 
+    private void assertRequestFields(JsonNode schemas) throws Exception {
+        var post = schemas.path("UpdatePostRequest");
+        assertTrue(strings(post.path("required")).contains("tags"));
+        assertFalse(strings(post.path("required")).contains("keepFileIds"));
+        var ids = post.at("/properties/keepFileIds");
+        assertEquals(List.of("array", "null"), strings(ids.path("type")));
+        assertEquals(9, ids.path("maxItems").asInt());
+        assertEquals("integer", ids.at("/items/type").asText());
+        assertEquals(0, ids.at("/items/exclusiveMinimum").asInt(-1));
+        var request = json.readValue("""
+                {"title":"标题","content":"正文","tags":[],"keepFileIds":null}
+                """, UpdatePostRequest.class);
+        assertTrue(validator.validate(request).isEmpty());
+        var invalid = json.readValue("""
+                {"title":"标题","content":"正文","tags":[],"keepFileIds":[null]}
+                """, UpdatePostRequest.class);
+        assertFalse(validator.validate(invalid).isEmpty());
+
+        assertTrue(strings(schemas.at("/CreateReport/required")).contains("targetId"));
+        var disable = schemas.at("/PunishReportRequest/properties/disableAccount");
+        assertEquals(List.of("boolean", "null"), strings(disable.path("type")));
+        assertEquals(json.valueToTree(false), disable.path("default"));
+        for (String body : List.of("{}", "{\"disableAccount\":null}")) {
+            assertFalse(json.readValue(body, PunishReportRequest.class).disableAccount());
+        }
+
+        assertEquals("string", schemas.at("/CreateTaskRequest/properties/category/type").asText());
+        assertTrue(strings(schemas.at("/CreateTaskRequest/required")).contains("category"));
+        assertEquals("null", schemas.at("/SaveTaskDraftRequest/properties/category/oneOf/1/type").asText());
+        assertEquals("null", schemas.at("/SendMessageRequest/properties/context/oneOf/1/type").asText());
+    }
+
     private void assertCommunityAndAccountContract(JsonNode contract) {
         var paths = contract.path("paths");
         for (String path : List.of("/users/{userId}/posts", "/users/{userId}/followers",
@@ -361,8 +410,6 @@ class OpenApiExportTest {
         assertEquals("updatePost", update.path("operationId").asText());
         assertTrue(update.at("/requestBody/content").has("application/json"));
         assertTrue(update.at("/requestBody/content").has("multipart/form-data"));
-        assertTrue(contract.path("components").path("schemas").path("UpdatePostRequest")
-                .path("properties").has("keepFileIds"));
         assertFalse(paths.has("/posts/{postId}/replies/{replyId}/accept"));
     }
 

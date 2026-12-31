@@ -1,6 +1,6 @@
 # 开发、配置与验证
 
-**版本：** 1.12 · **更新日期：** 2026-12-25
+**版本：** 1.13 · **更新日期：** 2026-12-31
 
 ## 本地运行
 
@@ -95,6 +95,8 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 `test-mysql.sh` 需要 Docker、OpenSSL、JDK 17 和 Maven。脚本启动独立的 MySQL、Redis 容器，执行 Flyway 迁移，退出时自动清理容器和数据。传入一个 Maven Surefire 的 `-Dtest` 参数时，只运行选中的测试。无参数时执行 Maven 全量验证，启用 OpenAPI 契约核对和 JaCoCo 覆盖率统计，随后连续两次导入演示数据并核对一致性。
 
 本地打开 `core-service/target/site/jacoco/index.html` 查看覆盖率。CI 在运行摘要中展示行覆盖率和分支覆盖率，完整报告可从 `core-service-jacoco` 构件下载。
+
+业务响应 DTO 放在标有 `@NullMarked` 的 `dto.view` 包中。允许空值的字段标注 `@Nullable`，默认仍会出现在 JSON 中。需要在值为 `null` 时省略的字段使用 `@JsonInclude(NON_NULL)`。请求字段的必填性和取值范围优先由 Jakarta Validation 声明。请求和响应中的可空枚举使用 `@Schema(enumAsRef = true)`，使 OpenAPI 用 `oneOf` 分别表达枚举值与 `null`。
 
 OpenAPI 测试核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && npm run gen:api && npm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
