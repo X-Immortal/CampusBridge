@@ -26,7 +26,8 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       log.streaming.add('message:' + event.messageId)
     },
     onTextMessageContentEvent({ event, textMessageBuffer }) {
-      put({ kind: 'message', role: 'assistant', itemId: 'message:' + event.messageId, content: textMessageBuffer })
+      // AG-UI 在通知订阅者之后才会把当前分片写入缓冲区。
+      put({ kind: 'message', role: 'assistant', itemId: 'message:' + event.messageId, content: textMessageBuffer + event.delta })
     },
     onTextMessageEndEvent({ event }) {
       log.streaming.delete('message:' + event.messageId)

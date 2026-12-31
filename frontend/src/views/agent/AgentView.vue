@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, History, PanelRightOpen, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
+import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAction } from '@/composables/useRequest'
 import type { Message } from '@/composables/agent/thread'
@@ -68,6 +69,10 @@ function refreshVisible() {
   if (document.hidden || !current || current.view.loading || current.view.busy || current.view.connected) return
   void current.refresh()
 }
+
+onTabChange(change => {
+  if (change.kind === 'agent' && change.threadId === id.value && !thread.value?.view.busy) void thread.value?.refresh()
+})
 
 const poll = window.setInterval(() => {
   if (thread.value?.log.state !== 'idle') refreshVisible()

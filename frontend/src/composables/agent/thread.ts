@@ -4,6 +4,7 @@ import { steer, stopRun, threadDetail, type Action, type AgentSchema, type Refer
 import { streamRun, type RunInput } from '@/api/agent-stream'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
+import { announceChange } from '@/composables/tabChanges'
 import { errorMessage } from '@/composables/useRequest'
 import { createCanvases } from './canvases'
 import { timelineEvents, type Pending, type Timeline } from './timeline'
@@ -35,8 +36,10 @@ function localReply(command: Command, id: string): TimelineItem | undefined {
 export function createConversation(id: string, onChanged: () => void) {
   const session = useSessionStore()
   const version = session.sessionVersion
-  const lifetime = new AbortController()
-  const current = () => !lifetime.signal.aborted && session.isCurrent(version)
+  let disposed = false
+  let stream: AbortController | undefined
+  const current = () => !disposed && session.isCurrent(version)
+  const announce = () => announceChange({ kind: 'agent', threadId: id })
   const log = reactive<Timeline>({
     items: [], pending: [], state: 'idle', initiator: false, notice: '',
     streaming: new Set(), building: new Set()
@@ -48,13 +51,22 @@ export function createConversation(id: string, onChanged: () => void) {
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
 
-  async function refresh() {
-    if (!current() || view.connected) return
+  async function refresh(checkControl = false) {
+    if (!current() || (view.connected && !checkControl)) return
     const request = ++generation
     view.loading = true
     try {
       const detail = await threadDetail(id)
       if (!current() || request !== generation) return
+      if (view.connected) {
+        // 追加冲突时先核对执行权。仍由本窗口执行时保留尚未写入历史的输出。
+        if (detail.executionState === 'running' && detail.isInitiator) return
+        stream?.abort()
+        stream = undefined
+        view.connected = false
+        log.streaming.clear()
+      }
+      log.building.clear()
       const first = detail.hasMore ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
       if (first > 0) log.items.splice(first, log.items.length - first, ...detail.timeline)
       else {
@@ -123,6 +135,8 @@ export function createConversation(id: string, onChanged: () => void) {
   }
 
   async function run(command: Command, input: RunInput, messageId: string) {
+    const connection = new AbortController()
+    stream = connection
     view.connected = true
     let started = false
     let terminal = false
@@ -137,6 +151,7 @@ export function createConversation(id: string, onChanged: () => void) {
           log.state = 'running'
           log.initiator = true
           accepted(command, messageId)
+          if (current()) announce()
           view.busy = false
         },
         onRunFinishedEvent(result) {
@@ -145,18 +160,23 @@ export function createConversation(id: string, onChanged: () => void) {
         },
         onRunErrorEvent({ event }) {
           terminal = true
+          log.state = 'idle'
+          log.initiator = false
+          log.pending = []
           renew = event.code === 'AUTHENTICATION_REQUIRED'
           log.notice = event.code === 'RUN_CANCELLED' ? '已停止' : event.message
         }
-      }, lifetime.signal)
+      }, connection.signal)
     } catch (error) {
       if (error instanceof ApiError) log.notice = error.message
     } finally {
-      view.connected = false
-      log.streaming.clear()
-      if (!started) view.busy = false
-      if (!terminal && !log.notice) log.notice = '连接已中断，请核对会话记录后再操作'
-      if (current()) {
+      if (current() && stream === connection) {
+        stream = undefined
+        view.connected = false
+        log.streaming.clear()
+        if (!started) view.busy = false
+        if (!terminal && !log.notice) log.notice = '连接已中断，请核对会话记录后再操作'
+        if (started) announce()
         if (renew) await session.renewSession(version, token).catch(() => {})
         await refresh()
         if (current()) onChanged()
@@ -181,7 +201,10 @@ export function createConversation(id: string, onChanged: () => void) {
       const input = buildInput(command, messageId)
       if (running && !input.resume) {
         const result = await steer(id, input)
-        if (current()) accepted(command, result.messageId)
+        if (current()) {
+          accepted(command, result.messageId)
+          announce()
+        }
         view.busy = false
       } else {
         await run(command, input, messageId)
@@ -190,7 +213,7 @@ export function createConversation(id: string, onChanged: () => void) {
       view.busy = false
       if (!current()) return
       log.notice = errorMessage(error)
-      if (error instanceof ApiError && error.status === 409) await refresh()
+      if (error instanceof ApiError && error.status === 409) await refresh(true)
     }
   }
 
@@ -199,7 +222,11 @@ export function createConversation(id: string, onChanged: () => void) {
     view.stopping = true
     try {
       const result = await stopRun(id)
-      if (result.cancelled) log.notice = '已停止'
+      if (!current()) return
+      if (result.cancelled) {
+        log.notice = '已停止'
+        announce()
+      }
       await refresh()
     } catch (error) {
       log.notice = errorMessage(error)
@@ -210,7 +237,8 @@ export function createConversation(id: string, onChanged: () => void) {
   }
 
   function dispose() {
-    lifetime.abort()
+    disposed = true
+    stream?.abort()
     canvases.dispose()
   }
 

@@ -3,6 +3,7 @@ import { clearFeedMemory } from './feedMemory'
 
 export type TabChange =
   | { kind: 'profile' }
+  | { kind: 'agent'; threadId: string }
   | { kind: 'check-in' }
   | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
   | { kind: 'block'; userId: number; blocked: boolean }

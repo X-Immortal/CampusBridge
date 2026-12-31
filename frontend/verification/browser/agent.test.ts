@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
+import { createServer, type ServerResponse } from 'node:http'
+import { once } from 'node:events'
 import { taskDetail } from '../fixtures'
 import type { Page, Route } from 'playwright'
 import { browserTest, button, image, result, token } from './fixture'
@@ -302,4 +304,92 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   await page.locator('article').getByText('西门').waitFor()
   assert.equal(await place.inputValue(), '北门')
   assert.ok(await surface.evaluate(el => (el as HTMLElement).inert))
+})
+
+browserTest('两个空闲窗口同步执行权，流中显示最新中文分片，停止后保留输出并可继续', async page => {
+  const state = detail({ canvases: [canvas('东门', 1)] })
+  await setup(page, state)
+  const text = '先确认一下取件地点。'
+  let owner = ''
+  let output: ServerResponse
+  let runId = ''
+  const frame = (event: object) => 'data: ' + JSON.stringify(event) + '\n\n'
+  const server = createServer(async (request, response) => {
+    let input = ''
+    for await (const chunk of request) input += chunk
+    runId = JSON.parse(input).runId
+    output = response
+    state.executionState = 'running'
+    response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' })
+    response.write(frame({ type: 'RUN_STARTED', runId, threadId }))
+    response.write(frame({ type: 'TEXT_MESSAGE_START', messageId: 'a1', role: 'assistant' }))
+    for (const delta of ['先确认一下', '取件地点。']) response.write(frame({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'a1', delta }))
+  })
+  server.listen(0, '127.0.0.1')
+  try {
+    await once(server, 'listening')
+    const address = server.address()
+    assert.ok(address && typeof address === 'object')
+    await page.route(stream, route => {
+      owner = header(route)
+      return route.continue({ url: 'http://127.0.0.1:' + address.port + '/stream' })
+    })
+    await page.context().route(thread + '?*', route => result(route, { ...state, isInitiator: state.executionState === 'running' && header(route) === owner }))
+    await page.route(thread + '/stop', route => {
+      state.executionState = 'idle'
+      state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:a1', content: text }]
+      output.end(frame({ type: 'RUN_ERROR', code: 'RUN_CANCELLED', message: '本轮已停止' }))
+      return result(route, { cancelled: true })
+    })
+    await page.goto(url)
+    const other = await page.context().newPage()
+    await other.goto(url)
+    await message(other).fill('请保留这份输入')
+    await message(page).fill('代取快递')
+    await button(page, '发送').click()
+    await page.locator('article.assistant').getByText(text).waitFor()
+    await other.getByText('其他窗口正在执行').waitFor()
+    assert.equal(await message(other).isDisabled(), true)
+    for (const window of [page, other]) assert.ok(await window.locator('.canvas a2ui-surface').evaluate(el => el.hasAttribute('inert')))
+    await button(page, '停止').click()
+    await page.getByText('已停止', { exact: true }).waitFor()
+    await button(other, '继续').waitFor()
+    assert.equal(await message(other).inputValue(), '请保留这份输入')
+    assert.equal(await message(other).isEnabled(), true)
+    await page.route(stream, route => {
+      const input = route.request().postDataJSON()
+      assert.equal(input.forwardedProps.continue, true)
+      assert.notEqual(input.runId, runId)
+      assert.deepEqual(input.messages, [])
+      return respond(route)
+    })
+    await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '继续').click()])
+  } finally {
+    server.closeAllConnections()
+    server.close()
+  }
+})
+
+browserTest('执行中登录过期时先续期再核对历史，已受理的输入不重发', async page => {
+  const state = detail()
+  await setup(page, state)
+  let runs = 0
+  const tokens: string[] = []
+  await page.route('**/api/v1/auth/refresh', route => result(route, { accessToken: runs ? token + '2' : token }))
+  await page.route(thread + '?*', route => {
+    tokens.push(route.request().headers().authorization)
+    return result(route, state)
+  })
+  await page.route(stream, route => {
+    runs++
+    state.timeline = [{ kind: 'message', role: 'user', itemId: 'message:saved', content: '帮我看看' }]
+    return respond(route, [{ type: 'RUN_ERROR', message: '登录需要续期', code: 'AUTHENTICATION_REQUIRED' }], false)
+  })
+  await page.goto(url)
+  await message(page).fill('帮我看看')
+  await Promise.all([page.waitForResponse('**/threads/conversation?*'), button(page, '发送').click()])
+  await page.getByText('登录需要续期').waitFor()
+  assert.equal(tokens.at(-1), 'Bearer ' + token + '2')
+  assert.equal(await page.locator('article.user').count(), 1)
+  assert.equal(runs, 1)
 })

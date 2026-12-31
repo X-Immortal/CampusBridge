@@ -1,5 +1,6 @@
 import { reactive, shallowReactive } from 'vue'
 import { getCanvas, saveCanvas, type AgentSchema, type Canvas } from '@/api/agent'
+import { announceChange } from '@/composables/tabChanges'
 import { ApiError } from '@/api/http'
 import { createSurface, type Surface, type SurfaceFrame } from './surface'
 
@@ -85,6 +86,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
       const saved = await saveCanvas(threadId, editor.id, { revision: editor.revision, data, open })
       editor.revision = saved.revision
       editor.open = saved.open
+      if (!disposed) announceChange({ kind: 'agent', threadId })
     } catch (error) {
       editor.dirty ||= !!data
       editor.error = '保存失败，请重试'
