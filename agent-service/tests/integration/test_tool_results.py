@@ -10,6 +10,7 @@ from scripted import (
     app_with_model,
     approval,
     create_thread,
+    finished,
     http_client,
     run,
     task_fields,
@@ -38,7 +39,7 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
             tool_call("create_task_draft", fields, "same"),
         )
         _, events = await run(client, thread, "帮我分别存下三份草稿")
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert [d["title"] for d in stub.drafts.values()] == ["取快递", "还图书", "取快递"]
         assert [c[0] for c in stub.calls] == ["POST"] * 3
         history = (await thread_detail(client, thread))["timeline"]
@@ -74,7 +75,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     model.enqueue(tool_call("cancel_task", {"taskId": 69}, "cancel"))
     _, panel = await run(client, thread, "取消任务")
     _, done = await run(client, thread, resume=approval(panel))
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     (message,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
     result = json.loads(message.text)
     assert message.status == "error"
@@ -120,7 +121,7 @@ async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
             tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two")
         )
         _, events = await run(client, thread, "按相同内容各发一份")
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert [c[:2] for c in stub.calls] == [("POST", "/tasks"), ("POST", "/tasks")]
         history = (await thread_detail(client, thread))["timeline"]
         assert not any(m["kind"] == "decision" for m in history)
@@ -149,7 +150,7 @@ async def test_unapproved_call_reports_authentication_from_status(agent):
     _, done = await run(
         client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
     )
-    assert done[-1]["outcome"]["type"] == "success", done[-1]
+    assert finished(done), done[-1]
     assert_paired_tool_messages(model.calls[-2])
     assert any(
         m.tool_call_id == "new-read" and "69" in m.text
@@ -178,7 +179,7 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     assert next_panel[-1]["outcome"]["interrupts"][0]["toolCallId"] == "new"
     assert len(stub.publish_requests) == 1
     _, done = await run(client, thread, resume=approval(next_panel), headers=refreshed)
-    assert done[-1]["outcome"]["type"] == "success", done
+    assert finished(done), done
     assert len(stub.publish_requests) == 2 and not stub.drafts
 
 

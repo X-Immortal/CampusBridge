@@ -12,11 +12,12 @@ from campusbridge_agent.canvas.service import Canvas
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
+    interrupted_run_id,
 )
 from campusbridge_agent.memory.threads import ThreadView
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject
 from campusbridge_agent.skills.catalog import FILE_TOOLS
-from campusbridge_agent.ui.interrupts import Interrupts, PendingInterrupt
+from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.questions import QuestionCard
 from campusbridge_agent.ui.receipts import tool_receipt
@@ -170,7 +171,10 @@ def history_backwards(
         if isinstance(message, ToolMessage):
             if card := metadata.get("question"):
                 cards[message.tool_call_id] = QuestionCard.model_validate(card)
-            if message.name in visible_tools:
+            if (
+                message.name in visible_tools
+                and metadata.get("decision") != ApprovalDecision.REJECT
+            ):
                 yield ToolResultItem(
                     item_id=f"result:{message.id}",
                     kind="tool_result",
@@ -232,12 +236,15 @@ def thread_detail(
     if thread.pending_inputs:
         recorded = {m.id for m in messages}
         messages = [*messages, *(m for m in thread.pending_inputs if m.id not in recorded)]
-    screen = Interrupts.from_checkpoint(snapshot)
-    cards = {
-        raw.value["tool_call_id"]: question
-        for raw in snapshot.interrupts
-        if (question := screen.interrupts[raw.id].question)
-    }
+    run_id = interrupted_run_id(snapshot)
+    pending: list[PendingInterrupt] = []
+    cards: dict[str, QuestionCard] = {}
+    if run_id:
+        for raw in snapshot.interrupts:
+            info = describe_interrupt(raw, run_id)
+            pending.append(info)
+            if info.question:
+                cards[raw.value["tool_call_id"]] = info.question
     page: list[HistoryItem] = []
     more = False
     for item in history_backwards(messages, business_tools.union(FILE_TOOLS), cards):
@@ -252,7 +259,7 @@ def thread_detail(
     page.reverse()
     return ThreadDetail(
         **thread.model_dump(),
-        pending_interrupts=list(screen.interrupts.values()),
+        pending_interrupts=pending,
         canvases=canvases,
         timeline=page,
         has_more=more,

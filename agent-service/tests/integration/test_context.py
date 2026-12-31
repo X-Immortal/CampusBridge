@@ -12,6 +12,7 @@ from scripted import (
     app_with_model,
     create_thread,
     fill_history,
+    finished,
     http_client,
     run,
     thread_detail,
@@ -75,7 +76,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
         tool_call("list_my_task_drafts", {}, "drafts"),
     )
     _, events = await run(client, thread, "帮我看看")
-    assert events[-1]["outcome"]["type"] == "success", events[-1]
+    assert finished(events), events[-1]
     assert "东校区取件草稿" not in str(events)
     assert "history-0 " not in str(events)
     summary_input = next(m.text for call in model.calls for m in call if "history-0 " in m.text)
@@ -105,7 +106,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     assert original["references"] == early[0].response_metadata["references"]
     model.calls.clear()
     _, following = await run(client, thread, "再查一次")
-    assert following[-1]["outcome"]["type"] == "success"
+    assert finished(following)
     assert any("东校区取件草稿" in m.text for m in model.calls[-1])
     assert all("history-0 " not in m.text for call in model.calls for m in call)
 
@@ -131,7 +132,7 @@ async def test_skill_directory_and_reference_read(agent):
     thread = await create_thread(client)
     model.enqueue(tool_call("read_file", {"file_path": "/skills/task-publishing/SKILL.md"}))
     _, events = await run(client, thread, "怎么发布？")
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     assert any("/skills/task-publishing/SKILL.md" in m.text for m in model.calls[0])
     assert any(
         isinstance(m, ToolMessage) and "create_task_draft" in str(m.content)
@@ -145,7 +146,7 @@ async def test_a2ui_skill_is_loaded_on_demand(agent):
     path = "/skills/a2ui/SKILL.md"
     model.enqueue(tool_call("read_file", {"file_path": path}))
     _, events = await run(client, thread, "帮我画一张任务卡片")
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     initial = "\n".join(m.text for m in model.calls[0])
     assert path in initial and "---END A2UI JSON SCHEMA---" not in initial
     result = next(m.text for m in model.calls[-1] if isinstance(m, ToolMessage))

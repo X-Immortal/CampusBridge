@@ -293,7 +293,17 @@ async def run(client, thread_id, message=None, *, resume=None, headers=None, **b
         for line in response.text.splitlines()
         if line.startswith("data: ")
     ]
+    assert all(
+        e["type"] not in {"STATE_SNAPSHOT", "STATE_DELTA", "MESSAGES_SNAPSHOT"} for e in events
+    )
     return response, events
+
+
+def finished(events):
+    last = events[-1]
+    return last["type"] == "RUN_FINISHED" and (
+        "outcome" not in last or last["outcome"]["type"] == "success"
+    )
 
 
 def button_action(events):

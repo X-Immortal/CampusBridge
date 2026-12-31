@@ -1,5 +1,14 @@
 from langchain_core.messages import AIMessage, ToolMessage
-from scripted import PREFIX, answer, create_thread, question_call, run, thread_detail, tool_call
+from scripted import (
+    PREFIX,
+    answer,
+    create_thread,
+    finished,
+    question_call,
+    run,
+    thread_detail,
+    tool_call,
+)
 from support import auth_headers
 
 from campusbridge_agent.harness.state import graph_config
@@ -76,7 +85,7 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     assert pending[1]["status"] == "pending"
     _, partial = await run(client, thread, resume=answer(events, {"type": "reject"}, 1))
     _, done = await run(client, thread, resume=answer(partial, "北门"))
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     history = (await thread_detail(client, thread))["timeline"]
     assert history[1]["itemId"] == pending[1]["itemId"]
     assert history[1]["status"] == "answered"
@@ -84,8 +93,12 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     assert [i["kind"] for i in history if i.get("toolCallId") == "cancel"] == [
         "tool_call",
         "decision",
-        "tool_result",
     ]
+    assert [
+        event["toolCallId"]
+        for event in events + partial + done
+        if event["type"] == "TOOL_CALL_RESULT"
+    ] == ["detail"]
     before = None
     for item in reversed(history):
         items, before = await page(client, thread, 1, before)

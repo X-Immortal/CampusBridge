@@ -10,6 +10,7 @@ from scripted import (
     answer,
     app_with_model,
     create_thread,
+    finished,
     http_client,
     paused_model,
     question_call,
@@ -89,7 +90,7 @@ def data(canvas):
 async def open_editor(client, model, thread):
     model.enqueue(tool_call("open_canvas", EDITOR, "open"))
     _, events = await run(client, thread, "一起编辑")
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     (frame,) = frames(events)
     assert frame["presentation"] == "canvas" and frame["revision"] == 1
     create, components, initial = frame["a2ui_operations"]
@@ -135,7 +136,7 @@ async def test_saved_canvas_and_model_patch_survive_restart_without_a_checkpoint
         assert saved["open"] and saved["revision"] == 2
         model.enqueue(amount(2))
         _, events = await run(client, thread, "报酬再加五块", forwardedProps=sync(CLIENT, 2))
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert message_canvas(model, "报酬再加五块") == {"revision": 2, "data": {"fields": CLIENT}}
         (patch,) = frames(events)
         assert patch["open"] and patch["baseRevision"] == 2 and patch["revision"] == 3
@@ -170,7 +171,7 @@ async def test_saved_canvas_and_model_patch_survive_restart_without_a_checkpoint
 
         model.enqueue(tool_call("create_task_draft", UPDATED, "save"))
         _, saved = await run(client, thread, "保存到草稿箱")
-        assert saved[-1]["outcome"]["type"] == "success", saved
+        assert finished(saved), saved
         assert stub.drafts[100]["location"] == "北门" and stub.drafts[100]["rewardAmount"] == 15
 
 
@@ -337,7 +338,7 @@ async def test_canvas_replaces_children_and_rolls_back_an_invalid_batch(agent):
         ),
     )
     _, events = await run(client, thread, "只保留编辑器")
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     failed = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "invalid"
     )
@@ -428,7 +429,7 @@ async def test_read_only_during_run_then_edit_and_resume_without_replaying_steer
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, **follow_up)
-        assert done[-1]["outcome"]["type"] == "success" and not frames(done)
+        assert finished(done) and not frames(done)
         assert message_canvas(model, "按我改的地点")["data"]["fields"] == CLIENT
         if saved["open"]:
             assert control_canvas(model)["data"]["fields"] == south
@@ -544,7 +545,7 @@ async def test_partial_show_ui_emits_progress_before_final_component_and_keeps_o
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "推荐两件")
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         args = json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS"))
         assert args["surface_id"] == "recommend"
         previews = [

@@ -5,6 +5,7 @@ from scripted import (
     ScriptedModel,
     app_with_model,
     create_thread,
+    finished,
     http_client,
     run,
     tool_call,
@@ -56,7 +57,7 @@ async def test_notifications_are_only_read_on_request(settings):
             )
         )
         _, events = await run(client, thread, "看下第二页申请通知")
-        assert events[-1]["outcome"]["type"] == "success"
+        assert finished(events)
         assert [c[1] for c in stub.calls] == ["/notifications/unread-count", "/notifications"]
         assert dict(stub.queries[-1]) == {
             "unreadOnly": "true",
@@ -123,7 +124,7 @@ async def test_fulfillments_use_one_page_of_business_summaries(settings):
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "查看我的履约")
-        assert events[-1]["outcome"]["type"] == "success"
+        assert finished(events)
         page = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
         assert page["items"] == rows
         assert [c[1] for c in stub.calls] == ["/users/me/tasks"]

@@ -4,6 +4,7 @@ from scripted import (
     app_with_model,
     approval,
     create_thread,
+    finished,
     http_client,
     run,
     success,
@@ -60,7 +61,7 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
             "/posts/73/replies/11/children",
         ]
         _, final = await run(client, thread, resume=approval(events))
-        assert final[-1]["outcome"]["type"] == "success"
+        assert finished(final)
         assert any(
             event["type"] == "TOOL_CALL_RESULT" and "rootReplyId" in event["content"]
             for event in final

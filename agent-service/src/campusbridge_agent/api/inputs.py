@@ -8,7 +8,15 @@ from typing import Annotated, Self
 from uuid import uuid4
 
 from a2ui.core.schema.v0_9.client_to_server import A2uiClientAction, A2uiClientDataModel
-from ag_ui.core import DataSource, ImagePart, ResumeEntry, RunAgentInput, TextPart, UserMessage
+from ag_ui.core import (
+    DataSource,
+    ImagePart,
+    Message,
+    ResumeEntry,
+    RunAgentInput,
+    TextPart,
+    UserMessage,
+)
 from langchain_core.messages import ContentBlock, HumanMessage
 from langgraph.types import Interrupt, StateSnapshot
 from PIL import Image
@@ -23,12 +31,11 @@ from pydantic import (
 )
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ApprovalDecision, ApprovalReply, InterruptReason
+from campusbridge_agent.harness.state import ApprovalReply, InterruptReason
 from campusbridge_agent.runtime import AgentRuntimeContext, RunState
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
-    ApiModel,
     BusinessReference,
     Identifier,
     JsonObject,
@@ -63,7 +70,7 @@ class UserAction(A2uiClientAction):
         return self
 
 
-class ForwardedProps(ApiModel):
+class ForwardedProps(ApiInput):
     user_action: UserAction | QuestionAnswer | None = None
     references: list[BusinessReference] = Field(default_factory=list)
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
@@ -106,6 +113,7 @@ class SteerInput(ApiInput):
 
 class StreamInput(RunAgentInput):
     run_id: Identifier
+    messages: list[Message] = Field(max_length=1)
     forwarded_props: ForwardedProps | None = None
 
     @property
@@ -114,11 +122,13 @@ class StreamInput(RunAgentInput):
 
     @property
     def user_message(self) -> UserMessage | None:
-        last = self.messages[-1] if self.messages else None
-        return last if isinstance(last, UserMessage) else None
+        message = self.messages[0] if self.messages else None
+        return message if isinstance(message, UserMessage) else None
 
     @model_validator(mode="after")
     def check_trigger(self) -> Self:
+        if self.messages and not self.user_message:
+            raise ValueError("每次只接受一条新增用户消息")
         if self.resume and self.forwarded_props and self.forwarded_props.references:
             raise ValueError("中断答复只关联原调用，请另发消息附加业务对象")
         sources = (
@@ -277,8 +287,8 @@ def prepare_approval(entry: ResumeEntry, run: RunState, call_id: str) -> ResumeE
         decision = ApprovalReply.model_validate(entry.payload).type
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
-    if entry.status == "cancelled":
-        decision = ApprovalDecision.REJECT
+    if entry.status != "resolved":
+        raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批答复的状态须为 resolved")
     run.approvals[call_id] = decision
     return ResumeEntry(
         interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}

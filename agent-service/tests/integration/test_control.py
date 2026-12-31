@@ -10,6 +10,7 @@ from scripted import (
     answer,
     app_with_model,
     create_thread,
+    finished,
     http_client,
     paused_model,
     question_call,
@@ -67,7 +68,7 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         finally:
             release.set()
         _, events = await running
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert [m.content for m in model.calls[0][:-1]] == [
             m.content for m in model.calls[-1][: len(model.calls[0]) - 1]
         ]
@@ -132,7 +133,7 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
         finally:
             release.set()
         _, events = await running
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert len(stub.calls) == 1
         inputs = model.calls[-1]
         assert any(isinstance(m, ToolMessage) and "69" in m.text for m in inputs)
@@ -150,7 +151,7 @@ async def test_continue_button_reasons_again_without_a_fake_message(agent):
     await run(client, thread, "帮我看看")
     model.enqueue(AIMessage(content="续上一段"))
     _, events = await proceed(client, thread)
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     assert "点击了继续" in str(model.calls[-1])
     assert [item["content"] for item in (await thread_detail(client, thread))["timeline"]] == [
         "帮我看看",
@@ -185,7 +186,7 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, resume=answer(events, "鼓楼"))
-        assert done[-1]["outcome"]["type"] == "success", done
+        assert finished(done), done
         (steered,) = [m for m in model.calls[-1] if m.text.endswith("只考虑这两位")]
         assert json.loads(steered.text.split("\n", 1)[0])["references"] == refs
         timeline = (await thread_detail(client, thread))["timeline"]
@@ -214,7 +215,7 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
             "已找到三条",
         ]
         _, done = await proceed(client, thread)
-        assert done[-1]["outcome"]["type"] == "success", done
+        assert finished(done), done
         assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
 
 
@@ -261,7 +262,7 @@ async def test_client_disconnect_keeps_text_already_sent(settings):
             "已找到三条",
         ]
         _, events = await proceed(client, thread)
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert [m.text for m in model.calls[-1]].count("已找到三条") == 1
 
 
@@ -297,7 +298,7 @@ async def test_client_disconnect_waits_for_submitted_draft_write(settings):
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
         assert json.loads(saved["content"])["id"] == 100
         _, events = await proceed(client, thread)
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
 
 
@@ -319,7 +320,7 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
     assert card["question"]["questionId"] == key and card["status"] == "cancelled"
     assert (await run(client, thread, resume=answer(events, "选第一条")))[0].status_code == 409
     _, done = await proceed(client, thread)
-    assert done[-1]["outcome"]["type"] == "success", done
+    assert finished(done), done
     assert not stub.calls
     assert any(isinstance(m, ToolMessage) and m.status == "error" for m in model.calls[-1])
 
@@ -359,7 +360,7 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
         assert json.loads(saved["content"])["id"] == 100
         _, done = await proceed(client, thread)
-        assert done[-1]["outcome"]["type"] == "success", done
+        assert finished(done), done
         assert len(stub.drafts) == 1
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
         prior = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
@@ -380,7 +381,7 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         assert stopped[-1]["code"] == "RUN_CANCELLED"
         release.set()
         _, next_run = await run(client, thread, "改成明天上午")
-        assert next_run[-1]["outcome"]["type"] == "success"
+        assert finished(next_run)
         messages = [
             m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
@@ -426,7 +427,7 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
             0
         ].status_code == 409
         _, done = await proceed(client, thread)
-        assert done[-1]["outcome"]["type"] == "success"
+        assert finished(done)
         assert len(model.calls) == 2
         assert all(method == "GET" for method, *_ in stub.calls)
         results = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
@@ -466,7 +467,7 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
     (decision,) = [item for item in detail["timeline"] if item["kind"] == "decision"]
     assert decision["decision"] == "approve"
     _, done = await proceed(client, thread)
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     assert len(stub.publish_requests) == 1
     (receipt,) = [
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "publish"

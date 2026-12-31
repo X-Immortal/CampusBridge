@@ -1,7 +1,5 @@
-from dataclasses import dataclass
-
 from ag_ui.core import Interrupt as UiInterrupt
-from langgraph.types import Interrupt, StateSnapshot
+from langgraph.types import Interrupt
 from pydantic import Field
 
 from campusbridge_agent.harness.state import (
@@ -9,7 +7,6 @@ from campusbridge_agent.harness.state import (
     ApprovalDetail,
     ApprovalReply,
     InterruptReason,
-    interrupted_run_id,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
@@ -68,30 +65,16 @@ def describe_interrupt(raw: Interrupt, run_id: str) -> PendingInterrupt:
     )
 
 
-@dataclass(frozen=True)
-class Interrupts:
-    interrupts: dict[str, PendingInterrupt]
-
-    @classmethod
-    def from_checkpoint(cls, snapshot: StateSnapshot) -> "Interrupts":
-        run_id = interrupted_run_id(snapshot)
-        if not run_id:
-            return cls({})
-        return cls({raw.id: describe_interrupt(raw, run_id) for raw in snapshot.interrupts})
-
-    def describe_outcome(self, items: list[UiInterrupt]) -> None:
-        for item in items:
-            info = self.interrupts[item.id]
-            item.reason = info.reason
-            item.message = info.message
-            if not info.approval:
-                assert info.question
-                item.metadata = info.question.model_dump(by_alias=True)
-                item.response_schema = None
-                continue
-            item.tool_call_id = info.approval.tool_call_id
-            item.metadata = {
-                **info.approval.model_dump(by_alias=True),
-                "allowedDecisions": list(ApprovalDecision),
-            }
-            item.response_schema = ApprovalReply.model_json_schema()
+def stream_interrupt(raw: Interrupt, run_id: str) -> UiInterrupt:
+    info = describe_interrupt(raw, run_id)
+    item = UiInterrupt(id=raw.id, reason=info.reason, message=info.message)
+    if info.question:
+        item.metadata = info.question.model_dump(by_alias=True)
+    elif info.approval:
+        item.tool_call_id = info.approval.tool_call_id
+        item.metadata = {
+            **info.approval.model_dump(mode="json", by_alias=True),
+            "allowedDecisions": list(ApprovalDecision),
+        }
+        item.response_schema = ApprovalReply.model_json_schema()
+    return item

@@ -6,6 +6,7 @@ from scripted import (
     answer,
     app_with_model,
     create_thread,
+    finished,
     http_client,
     question_call,
     run,
@@ -45,7 +46,7 @@ async def test_invalid_question_returns_a_tool_error_and_allows_correction(agent
         question_call("corrected", mode="async", questions=QUESTIONS),
     )
     _, events = await run(client, thread, "补充校区和时间")
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     (card,) = cards(events)
     assert card["questions"][0]["id"] == "site"
     error = next(
@@ -62,9 +63,9 @@ async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "一起确定地点和时间")
-        (card,) = cards(events)
+        assert not cards(events)
+        card = events[-1]["outcome"]["interrupts"][0]["metadata"]
         assert card["mode"] == "sync"
-        assert events[-1]["outcome"]["interrupts"][0]["metadata"] == card
         assert "a2ui_operations" not in str(events)
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -83,7 +84,7 @@ async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
         ):
             assert (await run(client, thread, resume=answer(events, bad)))[0].status_code == 400
         _, done = await run(client, thread, resume=answer(events, VALID))
-        assert done[-1]["outcome"]["type"] == "success", done
+        assert finished(done), done
         assert any(isinstance(m, ToolMessage) and "北门" in m.text for m in model.calls[-1])
         detail = await thread_detail(client, thread)
         assert not detail["pendingInterrupts"]
@@ -102,7 +103,8 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
         AIMessage(content="", tool_calls=[question_call(key).tool_calls[0] for key in ("a", "b")])
     )
     _, events = await run(client, thread, "两件事分别问")
-    questions = cards(events)
+    assert not cards(events)
+    questions = [i["metadata"] for i in events[-1]["outcome"]["interrupts"]]
     assert len(questions) == 2 and questions[0]["questionId"] != questions[1]["questionId"]
     first = answer(events, "明天")[0]
     second = {**answer(events, None, 1)[0], "status": "cancelled"}
@@ -114,7 +116,7 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
         _, partial = await run(client, thread, resume=[second])
         assert [i["id"] for i in partial[-1]["outcome"]["interrupts"]] == [first["interruptId"]]
         _, done = await run(client, thread, resume=[first])
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     detail = await thread_detail(client, thread)
     assert sorted(c["status"] for c in history(detail).values()) == ["answered", "cancelled"]
     assert len([m for m in detail["timeline"] if m.get("content") == "明天"]) == 1
@@ -131,7 +133,7 @@ async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "先帮我找几个候选")
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         first, second = cards(events)
         assert first["mode"] == second["mode"] == "async"
         assert first["questionId"] != second["questionId"]
@@ -149,7 +151,7 @@ async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
             "pending",
         ]
         _, done = await run(client, thread, forwardedProps=reply(second, "暂时待定"))
-        assert done[-1]["outcome"]["type"] == "success"
+        assert finished(done)
         assert second["questionId"] in model.calls[-1][-2].text
         assert (await run(client, thread, forwardedProps=reply(second, "重复")))[
             0
@@ -171,7 +173,10 @@ async def test_card_answer_only_references_the_question(agent, mode):
     thread = await create_thread(client)
     model.enqueue(question_call(mode=mode))
     _, events = await run(client, thread, "选地点")
-    (card,) = cards(events)
+    if mode == "sync":
+        card = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    else:
+        (card,) = cards(events)
     data = (
         {"resume": answer(events, "北门")}
         if mode == "sync"
@@ -182,7 +187,7 @@ async def test_card_answer_only_references_the_question(agent, mode):
     assert (await run(client, thread, **invalid))[0].status_code == 400
     assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"
     _, done = await run(client, thread, **data)
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     assert all(
         "references" not in item for item in (await thread_detail(client, thread))["timeline"]
     )

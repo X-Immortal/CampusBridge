@@ -5,6 +5,7 @@ from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     answer,
     create_thread,
+    finished,
     question_call,
     run,
     task_fields,
@@ -54,7 +55,7 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
             ]
         },
     )
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     assert [(m, path) for m, path, *_ in stub.calls] == [
         ("GET", "/task-drafts/7"),
         ("GET", "/task-drafts/8"),
@@ -79,7 +80,7 @@ async def test_replace_only_sends_the_model_supplied_content(agent):
     fields = {"title": "只留标题", "requiresProof": False, "rewardAmount": None}
     model.enqueue(tool_call("update_task_draft", {"draftId": 7, "draftVersion": 1, **fields}))
     _, events = await run(client, thread, "把原来的内容清掉")
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     assert [call[:3] for call in stub.calls] == [("PUT", "/task-drafts/7", fields)]
 
 
@@ -118,7 +119,7 @@ async def test_draft_conflict_is_returned_to_model_before_any_new_lookup(agent):
         ),
     )
     _, done = await run(client, thread, "草稿报酬加五块")
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     assert "RESOURCE_CONFLICT" in model.calls[1][-2].text
     assert [c[0] for c in stub.calls] == ["PUT", "GET", "PUT"]
     assert stub.drafts[7]["location"] == "北门" and stub.drafts[7]["rewardAmount"] == 15
@@ -137,7 +138,7 @@ async def test_identical_draft_saves_are_independent_calls(agent, parallel):
     _, events = await run(client, thread, "先存两份一样的草稿")
     if not parallel:
         _, events = await run(client, thread, resume=answer(events, "再存一份相同的"))
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     assert [c[0] for c in stub.calls] == ["POST", "POST"]
     history = (await thread_detail(client, thread))["timeline"]
     results = {
@@ -169,7 +170,7 @@ async def test_question_reply_can_refer_to_another_draft(agent):
         forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
     )
     _, events = await run(client, thread, resume=answer(asked, "改的是 8 号草稿，鼓楼"))
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     assert [c[:2] for c in stub.calls] == [("PUT", "/task-drafts/8")]
     assert stub.drafts[8]["campus"] == "鼓楼"
     assert any("改一下校区" in m.text and '"draftId": 7' in m.text for m in model.calls[-1])
@@ -188,7 +189,7 @@ async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
         "更新草稿",
         forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
     )
-    assert events[-1]["outcome"]["type"] == "success", events
+    assert finished(events), events
     assert not stub.calls
     (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
     assert result.status == "error"

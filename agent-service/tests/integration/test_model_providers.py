@@ -11,6 +11,7 @@ from scripted import (
     BusinessStub,
     app_with_model,
     create_thread,
+    finished,
     http_client,
     run,
     thread_detail,
@@ -291,5 +292,5 @@ async def test_model_exhaustion_returns_a_public_error_without_saving_exception_
     assert "internal-provider-key" not in str(events)
     assert "internal-provider-key" not in str(await thread_detail(client, thread))
     _, resumed = await run(client, thread, forwardedProps={"continue": True})
-    assert resumed[-1]["outcome"]["type"] == "success"
+    assert finished(resumed)
     assert "internal-provider-key" not in str(model.calls[-1])

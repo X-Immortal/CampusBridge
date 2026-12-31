@@ -20,6 +20,8 @@ def test_openapi_describes_agent_responses_and_stream():
             model = definitions[content["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]]
             assert set(model["required"]) == {"code", "message", "data", "meta"}
             assert model["properties"]["data"].keys() & {"$ref", "type"}
+    assert definitions["StreamInput"]["properties"]["messages"]["maxItems"] == 1
+    assert definitions["ForwardedProps"]["additionalProperties"] is False
     timeline = definitions["ThreadDetail"]["properties"]["timeline"]["items"]
     assert set(timeline["discriminator"]["mapping"]) == {
         "message",

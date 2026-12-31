@@ -6,6 +6,7 @@ from scripted import (
     answer,
     approval,
     create_thread,
+    finished,
     question_call,
     run,
     task_fields,
@@ -26,7 +27,7 @@ async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_quest
     model.enqueue(tool_call("create_task_draft", task_fields(), "draft"))
     reply = "送到图书馆，报酬 10 元"
     _, saved = await run(client, thread, resume=answer(asked, reply))
-    assert saved[-1]["outcome"]["type"] == "success"
+    assert finished(saved)
     assert any(
         isinstance(m, ToolMessage) and json.loads(m.text) == reply
         for call in model.calls
@@ -50,7 +51,7 @@ async def test_model_can_read_a_draft_and_submit_full_content_after_a_sync_quest
     assert "冻结 13 积分" in panel["riskSummary"]
     assert not stub.publish_requests
     _, final = await run(client, thread, resume=approval(events))
-    assert final[-1]["outcome"]["type"] == "success"
+    assert finished(final)
     (published,) = stub.publish_requests
     assert published["rewardAmount"] == 13
 
@@ -63,7 +64,7 @@ async def test_business_service_decides_eligibility_even_with_a_stale_claim(agen
     model.enqueue(tool_call("get_task_draft", {"draftId": 100.0}, "draft"))
     _, events = await run(client, thread, "实名刚通过，现在能看到草稿了吗", headers=headers)
     assert [c[:2] for c in stub.calls] == [("GET", "/task-drafts/100")]
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     (reply,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
     assert json.loads(reply.text)["title"] == "校园取件"
 
@@ -134,7 +135,7 @@ async def test_compare_applicants_then_approve_selection(agent):
     ]
     assert not [call for call in stub.calls if call[0] == "POST"]
     _, final = await run(client, thread, resume=approval(events))
-    assert final[-1]["outcome"]["type"] == "success"
+    assert finished(final)
     assert [call[1] for call in stub.calls if call[0] == "POST"] == [
         "/tasks/69/applications/7/accept"
     ]
@@ -150,18 +151,12 @@ async def test_provider_release_request_needs_approval(agent):
     provider = auth_headers(202)
     thread = await create_thread(client, provider)
     _, events = await run(client, thread, "我要退出接单", headers=provider)
-    approval_delta = next(
-        patch["value"][0]["approval"]
-        for event in events
-        if event["type"] == "STATE_DELTA"
-        for patch in event["delta"]
-        if patch["path"] == "/pendingInterrupts" and patch["value"]
-    )
-    assert approval_delta["actionName"] == "request_task_release"
-    assert "对方同意" in approval_delta["riskSummary"]
+    panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert panel["actionName"] == "request_task_release"
+    assert "对方同意" in panel["riskSummary"]
     assert all(method == "GET" for method, *_ in stub.calls)
     _, final = await run(client, thread, resume=approval(events), headers=provider)
-    assert final[-1]["outcome"]["type"] == "success"
+    assert finished(final)
     assert [call[1] for call in stub.calls if call[0] == "POST"] == ["/tasks/69/negotiations"]
 
 
@@ -192,7 +187,7 @@ async def test_completion_approval_uses_the_specified_proof(agent):
     assert "结算给接单者" in panel["riskSummary"]
     assert all(method == "GET" for method, *_ in stub.calls)
     _, final = await run(client, owner, resume=approval(events))
-    assert final[-1]["outcome"]["type"] == "success"
+    assert finished(final)
     assert [call[1] for call in stub.calls if call[0] == "POST"] == [
         "/tasks/69/completion/confirm",
     ]

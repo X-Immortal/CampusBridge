@@ -17,6 +17,7 @@ from scripted import (
     approval,
     create_thread,
     fill_history,
+    finished,
     http_client,
     paused_model,
     question_call,
@@ -580,7 +581,7 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     assert points["balance"] == 0
     assert [call[:2] for call in stub.calls] == [("GET", "/points")]
     _, events = await run(client, thread, resume=approval(start), headers=headers)
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     assert any(
         "INSUFFICIENT_POINTS" in e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
     )

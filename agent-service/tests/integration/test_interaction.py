@@ -13,6 +13,7 @@ from scripted import (
     app_with_model,
     button_action,
     create_thread,
+    finished,
     http_client,
     question_call,
     run,
@@ -41,7 +42,7 @@ async def test_question_keeps_each_user_text_once(settings, mode):
             reply = {"name": "answer", "questionId": card["questionId"], "answer": second}
             _, events = await run(client, thread, forwardedProps={"userAction": reply})
         _, events = await run(client, thread, resume=answer(events, {"value": "上午"}))
-        assert events[-1]["outcome"]["type"] == "success"
+        assert finished(events)
         detail = await thread_detail(client, thread)
         assert detail["lastMessagePreview"] == second
         assert [
@@ -78,7 +79,7 @@ async def test_messages_and_question_replies_use_the_same_text_limits(agent, mod
     assert (await thread_detail(client, thread))["pendingInterrupts"] == pending
     response, events = await submit(boundary)
     assert response.status_code == 200, response.text
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     detail = await thread_detail(client, thread)
     assert detail["pendingInterrupts"] == []
     assert [item["content"] for item in detail["timeline"] if item.get("role") == "user"][
@@ -128,7 +129,7 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             assert events[-1]["code"] == "RUN_CANCELLED", json.dumps(events)
             assert not app.state.services.active_threads
             _, restarted = await run(client, thread, "接着查看", runId="run_after_cancel")
-            assert restarted[-1]["outcome"]["type"] == "success", restarted
+            assert finished(restarted), restarted
         finally:
             if not running.done():
                 running.cancel()
@@ -164,7 +165,7 @@ async def test_six_live_streams_can_run_on_independent_threads(settings):
         finally:
             release.set()
             results = await asyncio.gather(*calls)
-        assert all(events[-1]["outcome"]["type"] == "success" for _, events in results)
+        assert all(finished(events) for _, events in results)
         assert not app.state.services.active_threads
 
 
@@ -268,7 +269,7 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
         lookup = AsyncMock(side_effect=locked_lookup)
         monkeypatch.setattr(app.state.services.threads, "get", lookup)
         _, resumed = await run(client, thread, "继续")
-        assert resumed[-1]["outcome"]["type"] == "success"
+        assert finished(resumed)
         lookup.assert_awaited_once()
 
 
@@ -305,7 +306,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
             )
         )
         _, first = await run(client, thread, "帮我看看附近任务")
-        assert first[-1]["outcome"]["type"] == "success"
+        assert finished(first)
 
         action = button_action(first)
         refs = [{"type": "post", "postId": 125}]
@@ -313,14 +314,10 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         response, events = await run(
             client,
             thread,
-            messages=[
-                {"id": "hist-user", "role": "user", "content": "帮我看看附近任务"},
-                {"id": "hist-ai", "role": "assistant", "content": "处理完成"},
-            ],
             forwardedProps={"userAction": action, "references": refs},
         )
         assert response.status_code == 200, response.text
-        assert events[-1]["outcome"]["type"] == "success", events
+        assert finished(events), events
         action_message = model.calls[-1][-2].text.split("\n", 1)[-1]
         assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
@@ -355,6 +352,18 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
             "context": {"taskId": 69},
         }
         resume = [{"interruptId": "int-1", "status": "resolved", "payload": {"ok": True}}]
+
+        user = {"id": "msg1", "role": "user", "content": "第一条"}
+        assistant = {"id": "msg2", "role": "assistant", "content": "历史回复"}
+        for body in (
+            {"messages": [user, {**user, "id": "msg3"}]},
+            {"messages": [assistant], "forwardedProps": {"userAction": action}},
+            {"messages": [assistant], "forwardedProps": {"continue": True}},
+            {"messages": [user], "forwardedProps": {"referneces": []}},
+        ):
+            response, _ = await run(client, thread, **body)
+            assert response.status_code == 400 and response.json()["code"] == "VALIDATION_FAILED"
+        assert not (await thread_detail(client, thread))["timeline"]
 
         history_only, _ = await run(
             client,
@@ -433,7 +442,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
                 }
             ],
         )
-        assert approved[-1]["outcome"]["type"] == "success", approved
+        assert finished(approved), approved
 
         model.enqueue(question_call("sync-question"))
         _, asked = await run(client, thread, "帮我发个跑腿")
@@ -444,7 +453,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert blocked_ask_action.json()["code"] == "INTERRUPT_PENDING"
 
         _, answered = await run(client, thread, resume=answer(asked, "送到南门"))
-        assert answered[-1]["outcome"]["type"] == "success", answered
+        assert finished(answered), answered
         assert not app.state.services.active_threads
 
 
@@ -506,7 +515,7 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
         and message.status == "error"
         for message in model.calls[-1]
     )
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
 
 
@@ -558,7 +567,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
         )
     )
     _, rejected = await run(client, thread, "更新卡片")
-    assert rejected[-1]["outcome"]["type"] == "success"
+    assert finished(rejected)
     assert not any(event["type"] in {"ACTIVITY_SNAPSHOT", "STATE_DELTA"} for event in rejected)
     assert any(
         isinstance(m, ToolMessage)
@@ -609,7 +618,7 @@ async def test_business_references_stay_in_order_on_their_own_message(agent):
     _, events = await run(
         client, thread, "先不用查询，看看这条引用", forwardedProps={"references": refs}
     )
-    assert events[-1]["outcome"]["type"] == "success"
+    assert finished(events)
     assert not stub.calls
     source, plain = model.calls[-1][-2].text.split("\n", 1)
     assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"

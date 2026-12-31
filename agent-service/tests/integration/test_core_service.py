@@ -18,6 +18,7 @@ from scripted import (
     ScriptedModel,
     approval,
     create_thread,
+    finished,
     http_client,
     run,
     task_fields,
@@ -118,9 +119,7 @@ async def services(core_url, settings, monkeypatch):
 
 
 def result(events):
-    assert events[-1]["type"] == "RUN_FINISHED" and events[-1]["outcome"]["type"] == "success", (
-        events
-    )
+    assert events[-1]["type"] == "RUN_FINISHED" and finished(events), events
     (data,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     return data
 
@@ -329,9 +328,7 @@ async def test_two_identical_calls_create_distinct_drafts_against_core(services)
         tool_call("create_task_draft", args, "second"),
     )
     _, events = await run(client, thread, "先存两份一样的草稿", headers=headers)
-    assert events[-1]["type"] == "RUN_FINISHED" and events[-1]["outcome"]["type"] == "success", (
-        events
-    )
+    assert events[-1]["type"] == "RUN_FINISHED" and finished(events), events
     created = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     assert len(created) == 2
     ids = {item["id"] for item in created}

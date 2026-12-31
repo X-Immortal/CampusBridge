@@ -2,7 +2,7 @@ import json
 
 import httpx2
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -10,6 +10,7 @@ from scripted import (
     app_with_model,
     approval,
     create_thread,
+    finished,
     http_client,
     run,
     task_fields,
@@ -53,7 +54,7 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
         assert (await run(client, other, resume=consent))[0].status_code == 409
         headers = auth_headers(sid="refreshed")
         _, end = await run(client, thread, resume=consent, headers=headers)
-        assert end[-1]["outcome"]["type"] == "success", end
+        assert finished(end), end
         assert (await run(client, thread, resume=consent))[0].status_code == 409
         ((method, path, sent, bearer),) = stub.calls
         assert (method, path) == ("POST", "/task-drafts/100/publish")
@@ -71,7 +72,7 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
         assert receipt["status"] == "success" and json.loads(receipt["content"])["id"] == 69
 
 
-async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
+async def test_rejection_is_a_decision_and_new_call_can_change_target(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     first = {"taskId": 69, "applicationId": 7, "termsVersion": 3}
@@ -86,7 +87,8 @@ async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
     _, asked = await run(client, thread, "选甲", forwardedProps={"references": refs})
     _, declined = await run(client, thread, resume=approval(asked, "reject"))
     assert not stub.calls
-    assert any(e["type"] == "TOOL_CALL_RESULT" and "REJECTED" in e["content"] for e in declined)
+    assert not any(e["type"] == "TOOL_CALL_RESULT" for e in declined)
+    assert any(isinstance(m, ToolMessage) and "REJECTED" in m.text for m in model.calls[-1])
     model.enqueue(tool_call("select_task_applicant", second, "second"))
     _, new = await run(client, thread, "改选乙", forwardedProps={"references": refs})
     pending = new[-1]["outcome"]["interrupts"][0]["metadata"]
@@ -94,7 +96,7 @@ async def test_rejection_is_one_result_and_new_call_can_change_target(agent):
     assert (await run(client, thread, resume=approval(asked)))[0].status_code == 409
     assert not stub.calls
     _, final = await run(client, thread, resume=approval(new))
-    assert final[-1]["outcome"]["type"] == "success"
+    assert finished(final)
     assert [c[:3] for c in stub.calls] == [
         ("POST", "/tasks/69/applications/8/accept", {"termsVersion": 3})
     ]
@@ -113,7 +115,7 @@ async def test_edit_task_forwards_full_content_without_loading_task(agent):
     _, events = await run(client, thread, "取件位置改成北门")
     assert not stub.calls
     _, done = await run(client, thread, resume=approval(events))
-    assert done[-1]["outcome"]["type"] == "success"
+    assert finished(done)
     ((method, path, sent, _),) = stub.calls
     assert (method, path) == ("PUT", "/tasks/69")
     assert sent["termsVersion"] == 3
@@ -157,6 +159,9 @@ async def test_approval_accepts_only_a_single_decision_for_the_pending_call(agen
         consent[0]["payload"] = payload
         response, _ = await run(client, thread, resume=consent)
         assert response.status_code == 400
+    cancelled = approval(events)
+    cancelled[0]["status"] = "cancelled"
+    assert (await run(client, thread, resume=cancelled))[0].status_code == 400
     assert not stub.calls
     await run(client, thread, resume=approval(events, decision="reject"))
 
@@ -210,7 +215,8 @@ async def test_invalid_write_fields_do_not_open_an_approval(agent):
     ]:
         model.enqueue(tool_call(name, args, name))
         _, events = await run(client, thread, "提交")
-        assert events[-1]["outcome"]["type"] == "success"
+        assert finished(events)
+        assert [e["toolCallId"] for e in events if e["type"] == "TOOL_CALL_RESULT"] == [name]
         assert "VALIDATION_FAILED" in str(events)
     assert not stub.calls
 
@@ -244,7 +250,7 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
             )
         )
         _, direct = await run(client, thread, "直接发")
-        assert direct[-1]["outcome"]["type"] == "success", direct
+        assert finished(direct), direct
         assert len(stub.publish_requests) == 1
         assert (await thread_detail(client, thread))["pendingInterrupts"] == []
     finally:
@@ -308,7 +314,7 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
         _, done = await run(client, thread, resume=decide(first, "reject"))
     finally:
         await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": True})
-    assert done[-1]["outcome"]["type"] == "success", done
+    assert finished(done), done
     assert set(stub.drafts) == {100}
     assert sum(call[0] == "DELETE" for call in stub.calls) == 1
     detail = await thread_detail(client, thread)
@@ -320,4 +326,6 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
     results = {
         i["toolCallId"]: i["status"] for i in detail["timeline"] if i["kind"] == "tool_result"
     }
-    assert results == {"first": "error", "second": "success", "third": "success"}
+    assert results == {"second": "success", "third": "success"}
+    for stream, calls in ((events, ["third"]), (partial, ["second"]), (done, [])):
+        assert [e["toolCallId"] for e in stream if e["type"] == "TOOL_CALL_RESULT"] == calls

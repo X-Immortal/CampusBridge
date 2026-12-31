@@ -11,9 +11,6 @@ from ag_ui.core import (
     RunAgentInput,
     RunErrorEvent,
     RunFinishedEvent,
-    RunFinishedSuccessOutcome,
-    StateDeltaEvent,
-    StateSnapshotEvent,
     ToolCallArgsEvent,
     ToolCallEndEvent,
     ToolCallResultEvent,
@@ -22,19 +19,21 @@ from ag_ui.core import (
 from ag_ui.core import Interrupt as UiInterrupt
 from ag_ui_langgraph import LangGraphAgent
 from ag_ui_langgraph.agent import ProcessedEvents
+from ag_ui_langgraph.types import State
 from langchain.agents import AgentState
 from langchain_core.messages import ToolMessage
 from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
+from langchain_core.runnables.schema import StreamEvent
 from langgraph.constants import TAG_NOSTREAM
 from langgraph.graph.state import CompiledStateGraph
-from langgraph.types import Command, StateSnapshot
+from langgraph.types import Command, Interrupt, StateSnapshot
 
+from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
-from campusbridge_agent.harness.state import graph_config
+from campusbridge_agent.harness.state import ApprovalDecision
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import JsonObject
-from campusbridge_agent.ui.interrupts import Interrupts
+from campusbridge_agent.ui.interrupts import stream_interrupt
 from campusbridge_agent.ui.preview import InlinePreview
 from campusbridge_agent.ui.receipts import tool_receipt
 
@@ -62,6 +61,10 @@ class CampusUiAgent(LangGraphAgent):
         self.context = context
         self.final_state: StateSnapshot | None = None
 
+    def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
+        assert self.context.run_id
+        return [stream_interrupt(raw, self.context.run_id) for raw in lg_interrupts]
+
     def _build_command_from_agui_resume(
         self, entries: list[ResumeEntry], *, open_interrupts: list[UiInterrupt] | None = None
     ) -> Command[str]:
@@ -78,7 +81,7 @@ class CampusUiAgent(LangGraphAgent):
         return options
 
     async def _handle_single_event(
-        self, event: Any, state: Any
+        self, event: StreamEvent, state: State
     ) -> AsyncGenerator[ProcessedEvents, None]:
         # ag-ui-langgraph recognizes the legacy internal-call marker only.
         if TAG_NOSTREAM in (event.get("tags") or ()) and event["event"].startswith(
@@ -98,17 +101,20 @@ class CampusUiAgent(LangGraphAgent):
         # Some providers send the first arguments with the tool name. The adapter
         # currently turns that chunk into START alone, losing the opening JSON.
         initial = None
+        handled = False
         async for item in super()._handle_single_event(event, state):
             yield item
+            if isinstance(item, ToolCallResultEvent):
+                handled = True
             if (
                 isinstance(item, ToolCallStartEvent)
                 and event.get("event") == "on_chat_model_stream"
             ):
-                chunk = event["data"]["chunk"]
+                chunk = event["data"].get("chunk")
                 calls = (
                     chunk.get("tool_call_chunks")
                     if isinstance(chunk, dict)
-                    else chunk.tool_call_chunks
+                    else getattr(chunk, "tool_call_chunks", None)
                 )
                 if calls and (args := calls[0].get("args")):
                     initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
@@ -116,11 +122,27 @@ class CampusUiAgent(LangGraphAgent):
                 initial = None
         if initial:
             yield initial
+        # Validation can finish in middleware before on_tool_start. Only inspect
+        # this tool node's output when the SDK emitted no result for the error.
+        if not handled and event["event"] == "on_chain_end" and event["name"] == "tools":
+            output = event["data"].get("output")
+            if isinstance(output, dict):
+                for msg in output.get("messages", ()):
+                    if (
+                        isinstance(msg, ToolMessage)
+                        and msg.status == "error"
+                        and msg.name in OPERATIONS
+                        and msg.response_metadata.get("decision") != ApprovalDecision.REJECT
+                    ):
+                        for result in self._tool_result_events(msg, event):
+                            yield result
 
     def _tool_result_events(
-        self, tool_msg: ToolMessage, event: Any
+        self, tool_msg: ToolMessage, event: StreamEvent
     ) -> Generator[ProcessedEvents, None, None]:
         # Project before AG-UI serializes multimodal blocks. Keep the graph message intact.
+        if "userReply" in tool_msg.response_metadata:
+            return
         receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
         yield from super()._tool_result_events(receipt, event)
 
@@ -130,18 +152,10 @@ class CampusUiAgent(LangGraphAgent):
         # History is paginated by the thread API. Avoid translating the entire
         # checkpoint into a second copy of the conversation for each SSE stream.
         self.final_state = await self.graph.aget_state(config)
-        yield StateSnapshotEvent(snapshot=self.get_state_snapshot(self.final_state.values))
+        return
+        yield  # Keep the SDK's async generator contract without emitting snapshots.
 
-    async def events(
-        self, input: RunAgentInput, snapshot: StateSnapshot
-    ) -> AsyncIterator[BaseEvent]:
-        values = dict(snapshot.values)
-        history_size = len(values.get("messages", []))
-        reported: set[str] = set()
-        screen = Interrupts.from_checkpoint(snapshot)
-        previous = public_state(screen)
-        config = graph_config(input.thread_id)
-
+    async def events(self, input: RunAgentInput) -> AsyncIterator[BaseEvent]:
         previews: dict[str, InlinePreview] = {}
         async for event in self.run(input):
             if isinstance(event, ToolCallStartEvent) and event.tool_call_name == "show_ui":
@@ -153,15 +167,17 @@ class CampusUiAgent(LangGraphAgent):
                 if frame := preview.feed(event.delta, self.context.run.surface_ids):
                     yield frame
                 continue
-            elif isinstance(event, ToolCallResultEvent):
-                reported.add(event.tool_call_id)
             elif isinstance(event, ToolCallEndEvent):
                 previews.pop(event.tool_call_id, None)
-            if event.type == EventType.RUN_STARTED:
-                yield event
-                yield StateSnapshotEvent(snapshot=previous)
+            if event.type in (
+                EventType.STATE_SNAPSHOT,
+                EventType.STATE_DELTA,
+                EventType.MESSAGES_SNAPSHOT,
+            ):
                 continue
-            if isinstance(event, RunErrorEvent):
+            if isinstance(event, RunErrorEvent) or (
+                isinstance(event, RunFinishedEvent) and self.context.run.authentication_required
+            ):
                 auth_error = self.context.run.authentication_required
                 yield RunErrorEvent(
                     code=AgentErrorCode.AUTHENTICATION_REQUIRED
@@ -170,74 +186,10 @@ class CampusUiAgent(LangGraphAgent):
                     message="请刷新访问令牌" if auth_error else "会话执行失败，请重试",
                     usage=event.usage,
                 )
-                continue
-            if isinstance(event, CustomEvent) and event.name == "a2ui-surface":
+            elif isinstance(event, CustomEvent) and event.name in {"a2ui-surface", "question"}:
+                key = "surfaceId" if event.name == "a2ui-surface" else "questionId"
                 yield ActivitySnapshotEvent(
-                    message_id=event.value["surfaceId"],
-                    activity_type=event.name,
-                    content=event.value,
+                    message_id=event.value[key], activity_type=event.name, content=event.value
                 )
-                continue
-            if isinstance(event, CustomEvent) and event.name == "question":
-                yield ActivitySnapshotEvent(
-                    message_id=event.value["questionId"],
-                    activity_type="question",
-                    content=event.value,
-                )
-                continue
-            if event.type in (EventType.STATE_DELTA, EventType.MESSAGES_SNAPSHOT):
-                continue
-            if isinstance(event, (StateSnapshotEvent, RunFinishedEvent)):
-                if isinstance(event, RunFinishedEvent):
-                    if self.final_state is None:
-                        self.final_state = await self.graph.aget_state(config)
-                    values = self.final_state.values
-                    screen = Interrupts.from_checkpoint(self.final_state)
-                    # Rejections and middleware errors can complete without on_tool_end.
-                    for message in values.get("messages", [])[history_size:]:
-                        if (
-                            isinstance(message, ToolMessage)
-                            and message.tool_call_id not in reported
-                        ):
-                            yield ToolCallResultEvent(
-                                tool_call_id=message.tool_call_id,
-                                message_id=message.id or message.tool_call_id,
-                                content=tool_receipt(message),
-                                role="tool",
-                            )
-                    if self.context.run.authentication_required:
-                        yield RunErrorEvent(
-                            code=AgentErrorCode.AUTHENTICATION_REQUIRED, message="请刷新访问令牌"
-                        )
-                        continue
-                public = public_state(screen)
-                changes = [
-                    {"op": "replace", "path": f"/{key}", "value": value}
-                    for key, value in public.items()
-                    if previous[key] != value
-                ]
-                if changes:
-                    yield StateDeltaEvent.model_validate({"delta": changes})
-                previous = public
-                if not isinstance(event, RunFinishedEvent):
-                    continue
-                outcome = event.outcome
-                if outcome and outcome.type == "interrupt":
-                    screen.describe_outcome(outcome.interrupts)
-                    for raw in outcome.interrupts:
-                        question = screen.interrupts[raw.id].question
-                        if question:
-                            yield ActivitySnapshotEvent(
-                                message_id=question.question_id,
-                                activity_type="question",
-                                content=question.model_dump(by_alias=True),
-                            )
-                elif outcome is None:
-                    event.outcome = RunFinishedSuccessOutcome()
-            yield event
-
-
-def public_state(screen: Interrupts) -> JsonObject:
-    return {
-        "pendingInterrupts": [info.model_dump(by_alias=True) for info in screen.interrupts.values()]
-    }
+            else:
+                yield event

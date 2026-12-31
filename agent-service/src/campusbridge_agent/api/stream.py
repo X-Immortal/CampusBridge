@@ -45,7 +45,7 @@ async def produce_events(
 
     try:
         with tracing_context(enabled=False):
-            async for event in agent.events(input, run.snapshot):
+            async for event in agent.events(input):
                 if context.run.stopping:
                     continue
                 if isinstance(event, RunErrorEvent):
