@@ -1,7 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
 from ..business_api import Operation
-from .api.chat import read_message_image
+from .api.chat import list_conversations, list_messages, read_message_image
 from .api.community import (
     create_post_with_images,
     create_reply,
@@ -12,7 +12,7 @@ from .api.community import (
     locate_reply,
     read_image_1,
 )
-from .api.disputes import evidence, image, open_with_images
+from .api.disputes import detail, evidence, image, open_with_images
 from .api.follows import followers, following
 from .api.notifications import get_notification, list_1, unread_count
 from .api.points import account
@@ -66,6 +66,59 @@ OPERATIONS: dict[str, Operation] = {
         invoke=lambda client, args: read_avatar.asyncio_detailed(
             client=client,
             user_id=args["userId"],
+        ),
+    ),
+    "list_conversations": Operation(
+        summary="分页查询本人会话",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "page": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 1,
+                    "description": "页码，从 1 开始",
+                    "minimum": 1,
+                },
+                "size": {
+                    "type": "integer",
+                    "format": "int32",
+                    "default": 20,
+                    "description": "每页条数",
+                    "maximum": 100,
+                    "minimum": 1,
+                },
+            },
+            "required": [],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: list_conversations.asyncio_detailed(
+            client=client,
+            page=args["page"] if "page" in args else UNSET,
+            size=args["size"] if "size" in args else UNSET,
+        ),
+    ),
+    "list_messages": Operation(
+        summary="按游标查询会话消息。图片消息的 conversationId 和 id 分别对应 read_message_image 的 conversationId 和 messageId",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {
+                "conversationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "beforeId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "afterId": {"type": "integer", "format": "int64", "minimum": 0},
+                "size": {"type": "integer", "format": "int32", "maximum": 100, "minimum": 1},
+            },
+            "required": ["conversationId"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: list_messages.asyncio_detailed(
+            client=client,
+            conversation_id=args["conversationId"],
+            before_id=args["beforeId"] if "beforeId" in args else UNSET,
+            after_id=args["afterId"] if "afterId" in args else UNSET,
+            size=args["size"] if "size" in args else UNSET,
         ),
     ),
     "read_message_image": Operation(
@@ -122,6 +175,20 @@ OPERATIONS: dict[str, Operation] = {
             task_id=args["taskId"],
             proof_id=args["proofId"],
             file_id=args["fileId"],
+        ),
+    ),
+    "get_dispute_detail": Operation(
+        summary="读取履约争议详情。id 为任务详情中的争议编号，images 中的 file.id 用于查看举证图片",
+        writing=False,
+        schema={
+            "type": "object",
+            "properties": {"id": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "required": ["id"],
+            "additionalProperties": False,
+        },
+        invoke=lambda client, args: detail.asyncio_detailed(
+            client=client,
+            id=args["id"],
         ),
     ),
     "read_dispute_image": Operation(

@@ -502,6 +502,52 @@ async def accepted_task(core):
     return task["id"], provider
 
 
+async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services):
+    client, model, core, _ = services
+    owner = await login(core, "liangfan")
+    thread = await create_thread(client, owner)
+
+    async def query(name, args):
+        model.enqueue(tool_call(name, args, name))
+        _, events = await run(client, thread, "查看相关记录", headers=owner)
+        return result(events)
+
+    task = await query("get_task_detail", {"taskId": 2})
+    dispute_id = task["dispute"]["id"]
+    dispute = await query("get_dispute_detail", {"id": dispute_id})
+    evidence = {"id": dispute_id, "fileId": dispute["images"][0]["file"]["id"]}
+    assert await query("read_dispute_image", evidence) == {
+        "message": "已查看争议举证图片",
+        **evidence,
+    }
+
+    chats = await query("list_conversations", {"size": 100})
+    chat = next(row for row in chats["items"] if row["peerUserId"] == 2)
+    messages = await query("list_messages", {"conversationId": chat["id"]})
+    photo = next(msg for msg in messages["items"] if msg["type"] == "IMAGE")
+    ids = {"conversationId": photo["conversationId"], "messageId": photo["id"]}
+    assert await query("read_message_image", ids) == {"message": "已查看私聊图片", **ids}
+    for name in ("read_dispute_image", "read_message_image"):
+        result_message = next(
+            m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == name
+        )
+        assert result_message.content_blocks[-1]["type"] == "image"
+
+    other = await login(core, "caixi")
+    other_thread = await create_thread(client, other)
+    for name, args in [
+        ("get_dispute_detail", {"id": dispute_id}),
+        ("list_messages", {"conversationId": chat["id"]}),
+    ]:
+        model.enqueue(tool_call(name, args, name))
+        _, events = await run(client, other_thread, "查询详情", headers=other)
+        assert "code" in result(events)
+        assert (
+            next(m for m in reversed(model.calls[-1]) if isinstance(m, ToolMessage)).status
+            == "error"
+        )
+
+
 async def test_proof_image_permissions_and_receipt_match_core_service(services):
     client, model, core, owner = services
     task_id, provider = await accepted_task(core)

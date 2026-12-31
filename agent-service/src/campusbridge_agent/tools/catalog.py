@@ -2,9 +2,12 @@
 
 EXPOSED_OPERATIONS = {
     "readAvatar": "read_user_avatar",
+    "listConversations": "list_conversations",
+    "listMessages": "list_messages",
     "readMessageImage": "read_message_image",
     "readImage_1": "read_post_image",
     "readCompletionImage": "read_completion_image",
+    "detail": "get_dispute_detail",
     "image": "read_dispute_image",
     "getMyProfile": "get_my_profile",
     "account": "get_my_points",
@@ -58,6 +61,8 @@ EXPOSED_OPERATIONS = {
 
 # Additional guidance for the model where the OpenAPI summary is terse.
 TOOL_NOTES = {
+    "detail": "id 为任务详情中的争议编号，images 中的 file.id 用于查看举证图片",
+    "listMessages": "图片消息的 conversationId 和 id 分别对应 read_message_image 的 conversationId 和 messageId",
     "acceptDirect": "需要完成校园实名认证",
     "createApplication": "需要完成校园实名认证",
     "editTask": "需要完成校园实名认证。提交修改后的完整任务约定",
