@@ -262,7 +262,9 @@ def prepare_questions(
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "提问中断编号重复或无效")
     replies = []
     for entry in entries:
-        question = QuestionCard.model_validate(pending[entry.interrupt_id].value["question"])
+        question = QuestionCard.model_validate(
+            pending[entry.interrupt_id].value["response_metadata"]["question"]
+        )
         payload = None if entry.status == "cancelled" else read_answer(question, entry.payload)
         replies.append(
             ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=payload)

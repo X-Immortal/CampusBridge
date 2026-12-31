@@ -102,14 +102,15 @@ async def ask_user(
     data = card.model_dump(by_alias=True)
     metadata: JsonObject = {"question": data}
     if mode == "sync":
+        metadata["questionId"] = card.question_id
         response = interrupt(
             {
                 "type": InterruptReason.ASK_USER.value,
-                "question": data,
+                "response_metadata": metadata,
                 "tool_call_id": runtime.tool_call_id,
             }
         )
-        metadata.update(userReply=response is not None, questionId=card.question_id)
+        metadata["userReply"] = response is not None
     else:
         runtime.context.run.questions[card.question_id] = data
         await adispatch_custom_event("question", data)

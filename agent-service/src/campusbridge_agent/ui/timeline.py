@@ -1,5 +1,5 @@
 import json
-from datetime import timedelta
+from collections.abc import Iterator, Sequence
 from typing import Annotated, Literal
 
 from ag_ui.core import ImagePart, TextPart
@@ -24,11 +24,7 @@ from campusbridge_agent.ui.receipts import tool_receipt
 
 class TimelineItem(ApiModel):
     item_id: str
-    created_at: str
-
-    @property
-    def cursor(self) -> str:
-        return f"{self.created_at}|{self.item_id}"
+    created_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class QuestionItem(TimelineItem):
@@ -104,7 +100,7 @@ class ThreadDetail(ThreadView):
 
 
 def conversation_item(
-    message: BaseMessage, created_at: str
+    message: BaseMessage, created_at: str | None
 ) -> MessageItem | FormReply | DecisionItem | None:
     if isinstance(message, ToolMessage) and (panel := message.response_metadata.get("approval")):
         return DecisionItem(
@@ -157,6 +153,73 @@ def conversation_item(
     )
 
 
+def history_backwards(
+    messages: Sequence[BaseMessage],
+    visible_tools: frozenset[str],
+    cards: dict[str, QuestionCard],
+) -> Iterator[HistoryItem]:
+    """Read towards older pages, encountering each reply before its question."""
+    replies: dict[str, str | None] = {}
+    for message in reversed(messages):
+        metadata = message.response_metadata
+        created_at = metadata.get("createdAt")
+        item = conversation_item(message, created_at)
+        if question_id := metadata.get("questionId"):
+            replies[question_id] = item.item_id if item else None
+
+        if isinstance(message, ToolMessage):
+            if card := metadata.get("question"):
+                cards[message.tool_call_id] = QuestionCard.model_validate(card)
+            if message.name in visible_tools:
+                yield ToolResultItem(
+                    item_id=f"result:{message.id}",
+                    kind="tool_result",
+                    created_at=created_at,
+                    tool_call_id=message.tool_call_id,
+                    status=message.status,
+                    content=tool_receipt(message),
+                )
+            if (key := metadata.get("surfaceId")) and message.artifact:
+                yield SurfaceItem(
+                    item_id=f"surface:{key}",
+                    kind="surface",
+                    created_at=created_at,
+                    surface_id=key,
+                    operations=Operations.validate_python(message.artifact),
+                )
+
+        if isinstance(message, AIMessage):
+            for call in reversed(message.tool_calls):
+                if not (call_id := call["id"]):
+                    continue
+                if question := cards.pop(call_id, None):
+                    question_id = question.question_id
+                    reply_id = replies.get(question_id)
+                    yield QuestionItem(
+                        kind="question",
+                        item_id=f"question:{question_id}",
+                        created_at=question.created_at,
+                        question=question,
+                        reply_id=reply_id,
+                        status="answered"
+                        if reply_id
+                        else "cancelled"
+                        if question_id in replies
+                        else "pending",
+                    )
+                if call["name"] in visible_tools:
+                    yield ToolCallItem(
+                        item_id=f"call:{message.id}:{call_id}",
+                        kind="tool_call",
+                        created_at=created_at,
+                        tool_call_id=call_id,
+                        name=call["name"],
+                        arguments=call["args"],
+                    )
+        if item:
+            yield item
+
+
 def thread_detail(
     snapshot: StateSnapshot,
     thread: ThreadView,
@@ -165,91 +228,33 @@ def thread_detail(
     business_tools: frozenset[str],
     canvases: list[Canvas],
 ) -> ThreadDetail:
-    visible_tools = business_tools.union(FILE_TOOLS)
-    values = snapshot.values
-    items: list[HistoryItem] = []
-    cards: dict[str, QuestionCard] = {}
-    replies: dict[str, str | None] = {}
-    messages = values.get("messages", [])
-    recorded = {m.id for m in messages}
-    pending = [m for m in thread.pending_inputs if m.id not in recorded]
-    for index, message in enumerate([*messages, *pending]):
-        created_at = message.response_metadata.get("createdAt")
-        if created_at is None:
-            created_at = (thread.created_at + timedelta(microseconds=index)).isoformat()
-        if isinstance(message, AIMessage):
-            for call in message.tool_calls:
-                if call["name"] in visible_tools and call["id"]:
-                    items.append(
-                        ToolCallItem(
-                            item_id=f"call:{message.id}:{call['id']}",
-                            kind="tool_call",
-                            created_at=created_at,
-                            tool_call_id=call["id"],
-                            name=call["name"],
-                            arguments=call["args"],
-                        )
-                    )
-        if isinstance(message, ToolMessage) and message.name in visible_tools:
-            items.append(
-                ToolResultItem(
-                    item_id=f"result:{message.id}",
-                    kind="tool_result",
-                    created_at=created_at,
-                    tool_call_id=message.tool_call_id,
-                    status=message.status,
-                    content=tool_receipt(message),
-                )
-            )
-        if isinstance(message, ToolMessage) and (key := message.response_metadata.get("surfaceId")):
-            if message.artifact:
-                items.append(
-                    SurfaceItem(
-                        item_id=f"surface:{key}",
-                        kind="surface",
-                        created_at=created_at,
-                        surface_id=key,
-                        operations=Operations.validate_python(message.artifact),
-                    )
-                )
-        if card := message.response_metadata.get("question"):
-            cards[card["questionId"]] = QuestionCard.model_validate(card)
-        item = conversation_item(message, created_at)
-        if key := message.response_metadata.get("questionId"):
-            replies[key] = item.item_id if item else None
-        if item:
-            items.append(item)
-
+    messages = snapshot.values.get("messages", [])
+    if thread.pending_inputs:
+        recorded = {m.id for m in messages}
+        messages = [*messages, *(m for m in thread.pending_inputs if m.id not in recorded)]
     screen = Interrupts.from_checkpoint(snapshot)
-    for info in screen.interrupts.values():
-        if info.question:
-            cards[info.question.question_id] = info.question
-    for question_id, question in cards.items():
-        reply_id = replies.get(question_id)
-        items.append(
-            QuestionItem(
-                kind="question",
-                item_id=f"question:{question_id}",
-                created_at=question.created_at,
-                question=question,
-                reply_id=reply_id,
-                status="answered"
-                if reply_id
-                else "cancelled"
-                if question_id in replies
-                else "pending",
-            )
-        )
-    items.sort(key=lambda item: item.cursor)
-    if before:
-        items = [item for item in items if item.cursor < before]
-    page = items[-limit:]
-    more = len(items) > limit
+    cards = {
+        raw.value["tool_call_id"]: question
+        for raw in snapshot.interrupts
+        if (question := screen.interrupts[raw.id].question)
+    }
+    page: list[HistoryItem] = []
+    more = False
+    for item in history_backwards(messages, business_tools.union(FILE_TOOLS), cards):
+        if before is not None:
+            if item.item_id == before:
+                before = None
+            continue
+        if len(page) == limit:
+            more = True
+            break
+        page.append(item)
+    page.reverse()
     return ThreadDetail(
         **thread.model_dump(),
         pending_interrupts=list(screen.interrupts.values()),
         canvases=canvases,
         timeline=page,
         has_more=more,
-        next_before=page[0].cursor if more else None,
+        next_before=page[0].item_id if more else None,
     )

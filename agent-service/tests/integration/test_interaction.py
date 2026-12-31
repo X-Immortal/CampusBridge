@@ -217,7 +217,6 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
             "user",
             "assistant",
         ]
-        assert [i["createdAt"] for i in whole] == sorted(i["createdAt"] for i in whole)
         ops = whole[1]["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
@@ -226,6 +225,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         }
         assert "new" not in str(ops)
         latest = await page(limit=2)
+        assert latest["nextBefore"] == latest["timeline"][0]["itemId"]
         middle = await page(limit=2, before=latest["nextBefore"])
         first = await page(limit=2, before=middle["nextBefore"])
         assert latest["hasMore"] and middle["hasMore"] and not first["hasMore"]

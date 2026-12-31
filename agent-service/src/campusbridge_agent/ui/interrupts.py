@@ -50,12 +50,13 @@ def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDet
 def describe_interrupt(raw: Interrupt, run_id: str) -> PendingInterrupt:
     value = raw.value
     if value["type"] == InterruptReason.ASK_USER:
+        question = QuestionCard.model_validate(value["response_metadata"]["question"])
         return PendingInterrupt(
             interrupt_id=raw.id,
             reason=InterruptReason.ASK_USER,
             run_id=run_id,
-            message=value["question"]["questions"][0]["prompt"],
-            question=QuestionCard.model_validate(value["question"]),
+            message=question.questions[0].prompt,
+            question=question,
         )
     approval = approval_detail(value["tool_call_id"], value["name"], value["args"])
     return PendingInterrupt(
