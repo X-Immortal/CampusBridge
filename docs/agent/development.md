@@ -34,7 +34,7 @@ MAIN_AGENT='{"provider":"openai","name":"chat-model","api_key":"replace-me","bas
 EMBEDDING='{"name":"embedding-model","api_key":"replace-me","base_url":"https://model.example.invalid/v1"}'
 ```
 
-## 2. 迁移与启动
+## 2. 初始化与启动
 
 从仓库根目录执行以下命令。工作进程在内存中按会话管理活动执行、追加输入和取消请求，同一实例使用一个 Uvicorn worker。不同会话可以并发运行。
 
@@ -45,15 +45,15 @@ uv run --locked alembic upgrade head
 uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 ```
 
-`GET http://127.0.0.1:8000/api/agent/v1/health` 检查 PostgreSQL 和 pgvector。交互式接口说明位于 `/docs`。使用项目[容器镜像](../../agent-service/Dockerfile)时，入口命令自动执行 Alembic 升级。
+`GET http://127.0.0.1:8000/api/agent/v1/health` 检查 PostgreSQL 和 pgvector。交互式接口说明位于 `/docs`。使用项目[容器镜像](../../agent-service/Dockerfile)时，入口命令自动执行 `alembic upgrade head`。
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录与待处理消息、账号设置、Canvas | SQLAlchemy Core 表与显式语句，结构变更追加到 [Alembic 迁移目录](../../agent-service/migrations/versions/) |
+| 会话目录与待处理消息、记忆提取进度、账号设置、Canvas | SQLAlchemy Core 表与显式语句，表结构由[初始化脚本](../../agent-service/migrations/versions/0001_agent_schema.py)统一定义 |
 | 消息、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](design/context-engineering.md) |
 
-[初始迁移](../../agent-service/migrations/versions/0001_agent_schema.py)负责在空库中启用 `vector` 扩展并创建应用表。[记忆进度迁移](../../agent-service/migrations/versions/0002_memory_progress.py)为账号增加召回版本和记忆起始时间，为会话增加提取进度。已完成初始迁移的数据库直接执行 `alembic upgrade head`，从升级后的新增对话开始批量提取。迁移账号没有启用扩展的权限时，由数据库管理员预先启用。使用早期开发版的环境需新建空库并切换 `AGENT_DATABASE_URL`，旧库数据需另行迁移。
+开发阶段直接在这份初始化脚本中修改表结构，用空库执行 `alembic upgrade head`，启用 `vector` 扩展并创建应用表。数据库账号权限不足时，由管理员预先启用扩展。
 
 ## 3. 验证与生成文件
 
@@ -66,7 +66,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 | 对接真实 1.0 服务 | `bash agent-service/test-postgres.sh tests/integration/test_core_service.py` |
 | 完整验收 | `bash agent-service/test-postgres.sh` |
 
-单元测试可直接在本地运行。集成测试脚本通过 Docker 启动独立的 PostgreSQL 和 pgvector，执行 Alembic 迁移。双服务测试另行启动 Java 业务服务、MySQL 和 Redis，验证账号权限、版本冲突、写入结果与图片访问。脚本退出时清理临时环境。传入 pytest 路径或 `-k` 筛选表达式即可定向验证。
+单元测试可直接在本地运行。集成测试脚本通过 Docker 启动独立的 PostgreSQL 和 pgvector，执行初始化脚本。双服务测试另行启动 Java 业务服务、MySQL 和 Redis，验证账号权限、版本冲突、写入结果与图片访问。脚本退出时清理临时环境。传入 pytest 路径或 `-k` 筛选表达式即可定向验证。
 
 完整验收包含 Ruff 格式与静态检查、Pyright、单元和集成测试、Alembic 元数据比对。在 `agent-service/reports/` 中查看 `pytest.xml`、`coverage.xml` 和 `html/index.html`。覆盖率统计助手服务源码的行和分支，排除 OpenAPI 生成的客户端。
 

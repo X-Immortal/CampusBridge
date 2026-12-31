@@ -21,7 +21,7 @@
 
 - **模型供应商**。按实际端点检查用户图片与工具图片的支持情况。使用同一组图文样例验证视觉摘要和图片 Token 估算，详见[上下文工程验证](design/context-engineering.md#42-多模态与增量持久化)。
 - **AG-UI**。核对 Python 与鸿蒙端 SDK 对用户图文消息的编解码和历史回看。验证图片工具的实时回执与历史记录只传递操作结果和引用，客户端能按引用向 1.0 请求原图。
-- **LangGraph**。[DeltaChannel](https://docs.langchain.com/oss/python/langgraph/checkpointers) 处于 Beta 阶段。升级时用已有 PostgreSQL 检查点验证消息更新、快照重放和执行恢复，覆盖普通消息通道写入的旧会话与增量会话。
+- **LangGraph**。[DeltaChannel](https://docs.langchain.com/oss/python/langgraph/checkpointers) 处于 Beta 阶段。在 PostgreSQL 上验证增量写入、同编号消息更新、快照重放和中断恢复。
 
 ## 2. 后续迭代演进事项（非首阶段阻塞）
 

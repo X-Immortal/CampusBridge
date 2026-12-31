@@ -3,7 +3,6 @@ import re
 from base64 import b64decode
 
 import httpx2
-from langchain.agents import create_agent
 from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
 from langgraph.channels.delta import DeltaChannel
 from scripted import (
@@ -243,15 +242,13 @@ async def test_summary_sees_images_and_history_can_reopen_the_original(agent, se
         )
 
 
-async def test_delta_history_recovers_old_checkpoints_and_id_updates(app):
-    services = app.state.services
-    graph = services.graph
+async def test_delta_history_preserves_message_updates_across_snapshots(app):
+    graph = app.state.services.graph
     assert isinstance(graph.channels["messages"], DeltaChannel)
     async with http_client(app) as client:
         thread = await create_thread(client)
     config = {"configurable": {"thread_id": thread}}
-    legacy = create_agent(model=ScriptedModel(), checkpointer=services.database.checkpointer)
-    await legacy.aupdate_state(
+    await graph.aupdate_state(
         config, {"messages": [HumanMessage("最初", id="first")]}, as_node="__start__"
     )
     assert (await graph.aget_state(config)).values["messages"][0].text == "最初"
