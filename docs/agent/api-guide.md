@@ -19,7 +19,15 @@
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和执行后的回执。被拒绝的调用保留 `decision`。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
-会话详情的 `canvases` 由 Canvas Service 提供，包含本会话各个 Canvas 的最新快照和打开状态。`pendingInterrupts` 列出仍待答复的同步提问和工具确认。
+会话详情用 `executionState` 表示当前执行状态。`canvases` 提供各个 Canvas 的最新快照和打开状态。`timeline` 在已保存的消息后展示尚待处理的追加输入。
+
+| `executionState` | 当前窗口可用操作 |
+| --- | --- |
+| `idle` | 发送新消息、提交表单、回答异步提问或点击继续 |
+| `running` | `isInitiator` 为 `true` 时可追加或停止。其他窗口可查看历史，在执行结束或进入等待后刷新详情 |
+| `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待 |
+
+**窗口标识。** 每个客户端窗口创建时生成一个随机 UUID，在该窗口存续期间沿用。启动、继续、恢复执行和调用 Steer、Stop 时通过 `X-Window-Id` 请求头发送。查询详情时带上同一请求头，服务端按登录会话和窗口标识返回 `isInitiator`。仅当前执行的发起窗口为 `true`，省略请求头查询时为 `false`。所有请求均按登录账号校验会话归属。
 
 ## 2. 开始、追加、停止与继续
 
@@ -68,12 +76,16 @@
 
 | 操作 | 请求和响应 |
 | --- | --- |
-| 运行中追加 | `POST /threads/{threadId}/runs/{runId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。有打开的 Canvas 时，按[编辑上下文约定](#53-随输入携带编辑上下文)传递所见内容。返回 `runId` 和 `messageId`，回答仍从原流接收 |
-| 停止 | `POST /threads/{threadId}/runs/{runId}/cancel`。客户端立即停止显示新内容。执行中或等待中断时均可停止。已受理返回 `cancelled: true`，目标运行已结束时返回 `cancelled: false`。已经提交的业务操作按实际结果处理 |
+| 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
+| 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。请求到达时会话已空闲则返回 `data.cancelled: false` |
 | 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`。同步问题和工具确认的答复分别见下文 |
 
-当前工具返回后，下一次推理会看到追加的消息。若原流已结束且追加请求返回 `404` 或 `409`，将未被接收的内容作为新执行发送。连接中断后，可从会话详情查看已有回复、办理结果和待答中断，再决定是否继续。
+Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复或停止。接受答复并恢复执行后，提交窗口成为发起窗口。
+
+**追加输入。** 已开始的工具先完成，下一次推理按顺序使用补充内容。暂停或停止后，已接收的消息随会话保留。若 Steer 返回 `409`，保留未接收的输入并刷新详情。会话空闲时可改用普通消息发送，等待答复时先处理待答项，其他窗口执行期间仅查看进度。
+
+**停止。** 服务端取消模型生成，保留已有输出。尚未开始的工作取消，已开始的工具全部完成后保留实际结果。等待停止期间客户端可以显示“正在停止”。原流仍连接时以 `RUN_ERROR` 的 `RUN_CANCELLED` 表示停止完成。等待答复或流已断开时，停止完成后刷新会话详情。
 
 ### 2.3 图文消息
 
@@ -142,7 +154,7 @@
 
 `RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。
 
-服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。断线或重新进入会话时，从会话详情读取 `timeline`、`pendingInterrupts` 和 `canvases`。
+服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
@@ -164,9 +176,9 @@
 }
 ```
 
-等待答复时，使用本次 `RUN_FINISHED.runId` 调用停止接口可结束整批等待。部分答复后按新一轮 `outcome.interrupts` 展示剩余中断。重新进入会话时，以 `pendingInterrupts` 中的 `runId` 和 `interruptId` 分别定位运行和待答项。
+部分答复后按新一轮 `outcome.interrupts` 展示剩余中断。重新进入会话时，以 `pendingInterrupts` 中的 `interruptId` 定位待答项。调用[会话停止接口](#22-执行控制)结束全部等待，保留已经提交的答复、决定和实际执行结果。
 
-**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId`、`question` 和用于停止的 `runId`。
+**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId` 和 `question`。
 
 ```json
 {
@@ -260,7 +272,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 ### 5.4 交替编辑与实时更新
 
-执行期间，本会话内所有 Canvas 对用户只读。用户可以查看更新、追加要求或停止执行。收到 `RUN_FINISHED`（包括等待提问答复或工具确认）或 `RUN_ERROR` 后恢复编辑。执行中停止以流中的 `RUN_CANCELLED` 为准。等待答复时流已结束，停止接口成功后重新读取会话详情。
+执行期间，本会话内所有 Canvas 对用户只读。发起窗口可以查看实时更新、追加要求或停止执行。收到终止事件后恢复编辑。重新进入或从其他窗口查看时，按会话详情的 `executionState` 判断，`idle` 和 `waiting` 均可编辑。
 
 模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision` 和 `open`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。
 
@@ -281,6 +293,6 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 | 错误码 | 处理 |
 | --- | --- |
-| `RUN_ALREADY_ACTIVE` | 当前会话正在运行，追加内容使用原执行的 Steer 接口。用户可在本轮结束、停止或等待答复后保存 Canvas |
+| `RUN_ALREADY_ACTIVE` | 执行期间重复启动、从其他窗口控制执行或保存 Canvas 时，刷新会话详情。只有发起窗口可以追加或停止 |
 | `INTERRUPT_PENDING` | 从会话详情恢复待答问题或待确认调用 |
-| `BUSINESS_CONFLICT` | 核对问题答复状态或当前执行。Canvas 请求的修订号无效时，保留本地修改并读取最新快照 |
+| `BUSINESS_CONFLICT` | 当前执行已结束或已停止接收追加输入时，按[执行控制](#22-执行控制)处理未接收的消息。答复冲突时刷新问题状态。Canvas 修订号冲突时保留本地修改并读取最新快照 |

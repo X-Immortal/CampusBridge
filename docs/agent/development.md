@@ -36,7 +36,7 @@ EMBEDDING='{"name":"embedding-model","api_key":"replace-me","base_url":"https://
 
 ## 2. 初始化与启动
 
-从仓库根目录执行以下命令。同一实例使用一个 Uvicorn worker，不同会话可以并发运行。进程内按会话管理活动执行、追加输入、取消请求和记忆提取调度。进程重启后计数和计时重新开始，未触发的提取可以丢失。
+从仓库根目录执行以下命令。Agent Service 以单实例、单 Uvicorn worker 运行，不同会话可以并发执行。服务进程管理活跃会话，客户端断线后任务继续执行。PostgreSQL 保存待处理输入和 LangGraph 检查点。进程重启后，记忆提取重新计数和计时，未触发的提取可以丢失。
 
 ```bash
 cd agent-service
@@ -49,7 +49,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录与待处理消息、账号设置、Canvas | SQLAlchemy Core 表与显式语句，表结构由[初始化脚本](../../agent-service/migrations/versions/0001_agent_schema.py)统一定义 |
+| 会话目录、待处理输入、账号设置、Canvas | 由[初始化脚本](../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[追加输入](architecture.md#追加输入的保存与消费)逐条存于 `agent_pending_inputs`，通过 SQLAlchemy Core 读写 |
 | 消息、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](design/context-engineering.md) |
 
@@ -108,3 +108,8 @@ git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/c
 - **有限取值。** 业务状态、角色、操作和执行结果使用 `StrEnum`，优先复用 OpenAPI 生成的枚举与响应模型。可辨识联合的标签沿用 `Literal`。工具回执与历史展示共用同一套结果类型。
 - **动态数据。** A2UI 绑定值和开放的 JSON 载荷使用 `JsonValue` 等明确类型。动态工具注册、框架回调或第三方 SDK 声明不足时，将 `Any`、`cast()` 和检查豁免限定在相应适配处，注明具体依据。
 - **接口边界。** 应用自有输入采用统一的 Pydantic 基类，使用 `camelCase` 字段名和 `extra="forbid"`。AG-UI 与 A2UI 的协议字段沿用 SDK 定义。契约测试覆盖非法字段、消息数量和触发条件互斥，核对流式回执与历史展示的一致性。
+
+### 3.4 会话控制与消息交接验证
+
+- **会话运行。** 用独立窗口发起请求，验证互斥、断线后继续执行及等待时跨窗口答复。并行中断只答一项后直接按会话停止。在终止事件送达而 SSE 尚未关闭时发起下一项操作，核对停止与中断交接期间的历史和继续执行结果。
+- **追加与停止。** 在 PostgreSQL 中验证多条图文追加的取出顺序，覆盖停止、等待答复与再次推理。并行工具中途停止时，检查所有已开始的工具都有实际结果，未开始的调用和后续推理未执行。
