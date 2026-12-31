@@ -27,7 +27,6 @@ agent_service:
   - 'deploy/mysql/my.cnf'
   - 'deploy/mysql/reseed_demo_data.sql'
   - 'deploy/demo-files/**'
-  - '.github/workflows/agent-service.yml'
   - '.github/workflows/ci.yml'
   - '.github/filters.yml'
 

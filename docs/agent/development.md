@@ -88,6 +88,6 @@ git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/c
 
 ### 3.2 持续集成
 
-工作分支推送助手服务、Skills、业务接口定义、测试部署配置或相关 CI 配置的变更时，GitHub Actions 运行[助手服务检查](../../.github/workflows/agent-service.yml)。主分支由[统一 CI](../../.github/workflows/ci.yml) 调用同一套检查，[触发范围](../../.github/filters.yml)还包括双服务联调依赖的 1.0 服务、数据库配置和演示数据。
+推送到 `main` 时，[统一 CI](../../.github/workflows/ci.yml) 按[变更路径](../../.github/filters.yml)决定是否运行助手服务检查。检查范围包括助手服务和 Skills、业务接口定义、双服务联调依赖的 1.0 服务、测试部署配置、演示数据及相关 CI 配置。
 
 流水线核对生成文件，执行完整离线验收，并从空库启动助手镜像检查健康接口。运行摘要列出测试数量和行、分支覆盖率，`agent-service-reports` 提供 JUnit 和覆盖率报告。
