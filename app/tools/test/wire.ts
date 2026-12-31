@@ -8,6 +8,7 @@ export function decoder() {
 
 export class Wire implements StreamPort {
   inputs: RunAgentInput[] = []
+  paths: string[] = []
   destroyed = 0
   serial = 0
   decoder = decoder
@@ -15,6 +16,7 @@ export class Wire implements StreamPort {
   constructor(readonly reply: (input: RunAgentInput, sink: StreamSink) => void) {}
   post(path: string, body: string, token: string, trace: string, sink: StreamSink) {
     const input = JSON.parse(body)
+    this.paths.push(path)
     this.inputs.push(input)
     this.reply(input, sink)
     return () => { this.destroyed++ }

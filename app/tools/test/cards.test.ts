@@ -1,9 +1,16 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { cardEvent, catalogItem, contentState, controlState, fieldUpdate, nativeTarget } from '../../entry/src/main/ets/agent/cards'
-import { readAction } from '../../entry/src/main/ets/agent/projection'
+import { catalogId, readAction } from '../../entry/src/main/ets/agent/projection'
 
 test('模型只能下发共享目录的基础组件，审批和业务页面由本机管理', () => {
+  const source = new URL('../../../agent-service/src/campusbridge_agent/ui/campus_catalog.json', import.meta.url)
+  const catalog = JSON.parse(readFileSync(source, 'utf8'))
+  assert.equal(catalog.catalogId, catalogId)
+  for (const component of Object.keys(catalog.components)) {
+    assert.ok(catalogItem({ component, id: 'item', action: { event: { name: 'select' } } }), component)
+  }
   for (const component of ['ApprovalConfirmPanel', 'TaskCard', 'TaskDraftEditor', 'Markdown', 'AlertBanner', 'Badge']) {
     assert.equal(catalogItem({ component }), undefined)
   }

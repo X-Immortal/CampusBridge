@@ -1,12 +1,28 @@
 import * as sample from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { parse } from 'yaml'
 import type { AxiosInstance, AxiosRequestConfig } from '@ohos/axios'
+import { compose, type Reference } from '../../entry/src/main/ets/agent/messages'
 import { draftSource, sources, taskSource } from '../../entry/src/main/ets/agent/context'
 import { Conversation } from '../../entry/src/main/ets/agent/conversation'
 import { formAnswer, latestHistory, olderHistory } from '../../entry/src/main/ets/agent/history'
 import { Wire, send, tokens } from './wire'
 import { AssistantApi, type ThreadDetail } from '../../entry/src/main/ets/agent/assistantApi'
+
+interface Operation {
+  operationId: string
+  parameters?: { name: string, in: string, required: boolean }[]
+}
+
+interface Schema {
+  properties: Record<string, { const?: string }>
+  discriminator?: { mapping: Record<string, string> }
+}
+
+const spec: { paths: Record<string, Record<string, Operation>>, components: { schemas: Record<string, Schema> } } =
+  parse(readFileSync(new URL('../../../docs/agent/openapi.yaml', import.meta.url), 'utf8'))
 
 function client(body: unknown = { code: 'SUCCESS', data: null }) {
   const requests: AxiosRequestConfig[] = []
@@ -112,6 +128,60 @@ function dialogue() {
     { text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) } })
   return { wire, chat }
 }
+
+test('助手实际请求与 2.0 OpenAPI 中的资源路径、方法和窗口参数一致', async () => {
+  const { api, requests } = client()
+  const { chat, wire } = dialogue()
+  await api.create()
+  await api.threads()
+  await api.thread('t', 'win')
+  await api.canvas('t', 'draft')
+  await api.saveCanvas('t', 'draft', { revision: 1, open: false })
+  await api.steer('t', 'win', compose({ text: '补充要求' }, () => 'm'))
+  await api.stop('t', 'win')
+  await api.archive('t')
+  await api.settings()
+  await api.updateSettings({ confirmImportantActions: true })
+  await api.clearMemories()
+  await chat.submit({ text: '问候' })
+  await chat.dispose()
+  const routes = new Map(Object.entries(spec.paths).flatMap(([path, methods]) =>
+    Object.entries(methods).map(([method, operation]) =>
+      [method.toUpperCase() + ' ' + path.replace('{threadId}', 't').replace('{surfaceId}', 'draft'), operation] as const)))
+  const operations = requests.map(request => {
+    const route = request.method + ' ' + request.url
+    const operation = routes.get(route)
+    assert.ok(operation, route)
+    const header = operation.parameters?.find(p => p.in === 'header' && p.name === 'X-Window-Id')
+    assert.equal(request.headers?.['X-Window-Id'], header ? 'win' : undefined, route)
+    return operation.operationId
+  })
+  assert.deepEqual(operations, ['createThread', 'listThreads', 'getThread', 'getCanvas', 'saveCanvas',
+    'steerRun', 'stopThread', 'archiveThread', 'getSettings', 'updateSettings', 'clearMemories'])
+  const run = routes.get('POST ' + wire.paths[0])
+  assert.equal(run?.operationId, 'runStream')
+  assert.ok(run.parameters?.some(p => p.in === 'header' && p.name === 'X-Window-Id' && p.required))
+})
+
+test('用户消息中的业务引用类型和定位字段与 2.0 OpenAPI 一致', () => {
+  const references: Reference[] = [
+    { type: 'task', taskId: 1, termsVersion: 2 }, { type: 'draft', draftId: 2, draftVersion: 3 },
+    { type: 'application', taskId: 1, applicationId: 4 }, { type: 'proof', taskId: 1, proofId: 5 },
+    { type: 'negotiation', taskId: 1, negotiationId: 6 }, { type: 'post', postId: 7 },
+    { type: 'reply', postId: 7, replyId: 8 }, { type: 'user', userId: 9 }, { type: 'notification', notificationId: 10 }
+  ]
+  const sent = compose({ text: '请比较', references }, () => 'm').forwardedProps?.references
+  assert.ok(sent)
+  const schemas = spec.components.schemas
+  const types = schemas.BusinessReference.discriminator?.mapping
+  assert.ok(types)
+  assert.deepEqual(sent.map(item => item.type).sort(), Object.keys(types).sort())
+  for (const ref of sent) {
+    const schema: Schema = schemas[types[ref.type].replace('#/components/schemas/', '')]
+    assert.equal(schema.properties.type.const, ref.type)
+    assert.deepEqual(Object.keys(ref).sort(), Object.keys(schema.properties).sort())
+  }
+})
 
 test('多项等待按中断编号恢复，只提交所选决定，答复不携带上下文', async () => {
   const { chat, wire } = dialogue()
