@@ -50,7 +50,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 | 数据 | 管理方式 |
 | --- | --- |
 | 会话目录、待处理输入、账号设置、Canvas | 由[初始化脚本](../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[追加输入](architecture.md#追加输入的保存与消费)逐条存于 `agent_pending_inputs`，通过 SQLAlchemy Core 读写 |
-| 消息、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
+| 消息、Steer 消费位点、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](design/context-engineering.md) |
 
 开发阶段直接在这份初始化脚本中修改表结构，用空库执行 `alembic upgrade head`，启用 `vector` 扩展并创建应用表。数据库账号权限不足时，由管理员预先启用扩展。
@@ -112,4 +112,6 @@ git diff -- src/campusbridge_agent/clients/generated src/campusbridge_agent/ui/c
 ### 3.4 会话控制与消息交接验证
 
 - **会话运行。** 用独立窗口发起请求，验证互斥、断线后继续执行及等待时跨窗口答复。并行中断只答一项后直接按会话停止。在终止事件送达而 SSE 尚未关闭时发起下一项操作，核对停止与中断交接期间的历史和继续执行结果。
-- **追加与停止。** 在 PostgreSQL 中验证多条图文追加的取出顺序，覆盖停止、等待答复与再次推理。并行工具中途停止时，检查所有已开始的工具都有实际结果，未开始的调用和后续推理未执行。
+- **追加与停止。** 在同一会话连续追加文字、图片和业务引用，穿插另一会话的输入。核对每个会话的消费顺序、消息编号与附件。覆盖同步提问、审批、Stop 和 Continue。并行工具中途停止时，检查已开始的工具都有实际结果，后续调用与推理未执行。
+- **消费位点与恢复。** 分别在读取消息后但尚未保存检查点时、已保存检查点但尚未清理队列时终止进程。重启后核对消息历史和 `steer_offset`。前一种情况应从旧位点重新读取，后一种情况应沿用已保存的消息。检查时间线和恢复后的模型输入中每条追加消息都只出现一次。
+- **队列清理。** 在历史读取期间触发收尾清理，再模拟清理失败，分别验证历史完整性和后续消费顺序。下一次执行收尾时核对删除范围，仅清理当前会话已持久化位点及之前的行，保留未消费消息和其他会话的记录。
