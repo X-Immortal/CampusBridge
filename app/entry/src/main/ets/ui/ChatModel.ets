@@ -1,6 +1,5 @@
 import { openNotification } from '../messages/OpenNotification'
 import { CanvasModel } from '../agent/CanvasModel'
-import { CanvasEvent } from '../agent/projection'
 import { Answer, compose, Content, MessageInput, Picture, QuestionCard, Reference, Submission } from '../agent/messages'
 import { changesBusiness, ResultView, toolResult } from '../agent/results'
 import { readUploads } from './Attachments'
@@ -12,9 +11,9 @@ import { attachment, Attachment, blocks, DisplayBlock, sources, referenceId } fr
 import { Proposal } from '../agent/approval'
 import { ReviewSession } from '../agent/ReviewSession'
 import { Conversation } from '../agent/conversation'
-import { formAnswer, latestHistory, olderHistory } from '../agent/history'
+import { actionReply, formAnswer, latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
-import { Projection, readAction } from '../agent/projection'
+import { CanvasEvent, Projection, readAction } from '../agent/projection'
 import { fieldUpdate, FieldValue, nativeTarget } from '../agent/cards'
 import { sample } from '../agent/sample'
 import { Campus, Page } from '../business/Campus'
@@ -85,6 +84,7 @@ export class ChatModel implements Projection {
   private accepted?: () => void
   private poll: number = -1
   private network: Network
+  private labels: Map<string, string> = new Map()
 
   constructor(network: Network = new Network(apiOrigin)) {
     this.network = network
@@ -122,6 +122,7 @@ export class ChatModel implements Projection {
     if (!value) this.reviews.forEach((review: ReviewSession) => review.pause())
     this.schedule()
   }
+  incoming?: (id: string) => void
   finished?: (model: ChatModel) => void
   app?: Campus
   private user: number = 0
@@ -188,7 +189,10 @@ export class ChatModel implements Projection {
     if (!item) {
       item = new Line(id, role, instance)
       this.byId.set(id, item)
-      if (!this.restoring) this.lines.push(item)
+      if (!this.restoring) {
+        this.lines.push(item)
+        if (!this.visible && this.threadId && role !== 'user') this.incoming?.(this.threadId)
+      }
     }
     if (this.restoring) this.restoring.push(item)
     else this.change++
@@ -206,7 +210,11 @@ export class ChatModel implements Projection {
     if (!this.valid()) return
     const item = this.line(id, 'user')
     item.blocks = blocks(content)
-    item.references = references.map((ref: Reference) => attachment(ref))
+    item.references = references.map((ref: Reference) => {
+      const value = attachment(ref)
+      value.label = this.labels.get(JSON.stringify(ref)) ?? value.label
+      return value
+    })
     item.questionId = questionId ?? ''
   }
 
@@ -393,6 +401,7 @@ export class ChatModel implements Projection {
 
   async send(text: string): Promise<void> {
     if (!this.writable || (!text.trim() && !this.images.length)) return
+    const running = this.running
     this.sending = true
     try {
       const pictures: Picture[] = []
@@ -404,8 +413,14 @@ export class ChatModel implements Projection {
         }
       }
       if (!this.valid()) return
+      if (this.running !== running || this.waiting || this.stopping || this.needsSync) {
+        this.sending = false
+        this.notice = '会话状态已变化，请核对后再发送'
+        return
+      }
       const input: MessageInput = { text, pictures, references: this.references.map(item => item.reference) }
       this.dispatch(input, () => {
+        this.references.forEach(item => this.labels.set(JSON.stringify(item.reference), item.label))
         this.draft = ''
         this.images = []
         this.references = []
@@ -433,19 +448,36 @@ export class ChatModel implements Projection {
     this.sending = true
     try {
       const context = await this.canvasModel?.context(false)
-      if (!this.valid() || !this.canControl || this.stopping) return
+      if (!this.valid() || !this.running || !this.canControl || this.stopping) return
       const body = compose(input, () => this.network.id(), context)
       const result = await this.app.api.assistant.steer(this.threadId, this.network.windowId, body)
       if (!this.valid()) return
       accepted?.()
       if (body.messages.length && this.live) {
         this.message('message:' + result.messageId, body.messages[0].content as Content, body.forwardedProps?.references ?? [])
+      } else if (body.forwardedProps?.userAction && this.live) {
+        const reply = actionReply(body.forwardedProps.userAction)
+        this.message('message:' + result.messageId, reply.content, [], reply.questionId)
       }
     } catch (error) {
       this.notice = assistantIssue(error as Error)
+      if (error instanceof ServiceError && error.status === 409 && this.live) await this.checkControl()
     } finally {
       this.sending = false
       if (!this.busy) this.refresh()
+    }
+  }
+
+  private async checkControl(): Promise<void> {
+    const chat = this.conversation
+    if (!chat || !this.app) return
+    try {
+      const latest = await this.app.api.assistant.thread(this.threadId, this.network.windowId, undefined, 1)
+      if (!this.valid() || !this.live || chat !== this.conversation) return
+      // 仍有执行权时保留正在生成的内容。失去执行权后由原流的结束流程重新读取会话。
+      if (latest.executionState !== 'running' || !latest.isInitiator) await chat.detach()
+    } catch (error) {
+      this.notice = assistantIssue(error as Error)
     }
   }
 
@@ -493,8 +525,10 @@ export class ChatModel implements Projection {
     try {
       const result = await this.app.api.assistant.stop(this.threadId, this.network.windowId)
       this.stopped = result.cancelled
+      if (!result.cancelled && this.live) await this.checkControl()
     } catch (error) {
       this.error(assistantIssue(error as Error))
+      if (error instanceof ServiceError && error.status === 409 && this.live) await this.checkControl()
     } finally {
       this.stopping = false
       if (!this.busy) await this.refresh()
@@ -506,6 +540,7 @@ export class ChatModel implements Projection {
     this.canvasModel?.close()
     clearTimeout(this.poll)
     this.reviews.forEach((review: ReviewSession) => review.pause())
+    this.incoming = undefined
     this.finished = undefined
     this.conversation?.dispose().catch(() => {})
     if (this.manager) detachCards(this.manager.getInstanceId())

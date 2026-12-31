@@ -1,6 +1,7 @@
 import { clock, localTime, timestamp } from '../business/format'
 import type { ThreadDetail } from './assistantApi'
 import type { Thread } from './projection'
+import type { QuestionAnswer, UserAction } from './messages'
 
 type Item = Thread['timeline'][number]
 
@@ -68,4 +69,9 @@ export function formAnswer(value: unknown): string {
     const shown = (key === 'deliveryDeadline' || key === 'deadline') && /^\d{4}-\d{2}-\d{2}T/.test(text) && Number.isFinite(timestamp(text)) ? clock(localTime(timestamp(text))) : text
     return labels[key] ? labels[key] + ' · ' + shown : shown
   }).filter(Boolean).join('\n') || '已提交表单'
+}
+
+export function actionReply(action: QuestionAnswer | UserAction): { content: string, questionId?: string } {
+  return 'questionId' in action ? { content: formAnswer(action.answer), questionId: action.questionId }
+    : { content: formAnswer(action) }
 }

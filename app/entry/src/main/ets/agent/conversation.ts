@@ -49,6 +49,10 @@ export class Conversation {
 
   dispose(): Promise<void> {
     this.subscription.unsubscribe()
+    return this.detach()
+  }
+
+  detach(): Promise<void> {
     return this.agent.detachActiveRun()
   }
 }

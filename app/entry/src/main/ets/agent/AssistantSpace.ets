@@ -41,7 +41,7 @@ export class AssistantSpace {
   }
 
   clear(): void {
-    if (this.owner && this.context && !this.app?.userId) LocalCanvases.clear(this.context.filesDir, this.owner)
+    if (this.owner && this.context && this.owner !== this.app?.userId) LocalCanvases.clear(this.context.filesDir, this.owner)
     this.owner = 0
     this.generation++
     this.starting = false
@@ -98,6 +98,7 @@ export class AssistantSpace {
         }
         this.drafts.delete(id)
       }
+      chat.incoming = (id: string) => { this.unread.add(id) }
       chat.finished = (model: ChatModel): void => {
         if (model.threadId) this.historyVersion++
         if (model.threadId && !model.visible) this.unread.add(model.threadId)

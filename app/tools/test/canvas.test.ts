@@ -131,3 +131,19 @@ test('打开编辑器时回传相同字段不产生无效版本，网络失败�
   assert.equal(editor.dirty, false)
   assert.equal(changes.length, 2)
 })
+
+test('本机编辑记录损坏不阻断会话，已保存的 Canvas 仍可查看与重新编辑', async () => {
+  const editor = new Editor(snapshot(3), {
+    async canvas() { return snapshot(3) },
+    async saveCanvas(_, _id, change) { return snapshot(4, change.data) }
+  }, 't', {
+    read() { throw new Error('本机文件损坏') },
+    write() {}
+  }, () => {})
+  assert.match(editor.error, /本机/)
+  assert.deepEqual(editor.data, initial)
+  editor.edit('/fields/rewardAmount', 20)
+  await editor.flush()
+  assert.equal(editor.error, '')
+  assert.equal(editor.revision, 4)
+})

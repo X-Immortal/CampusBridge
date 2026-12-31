@@ -67,6 +67,7 @@ struct Dialogue {
 
   aboutToAppear(): void {
     this.mounted = true
+    this.updateSheet()
     this.bottom()
   }
 
@@ -220,9 +221,14 @@ struct Dialogue {
     }.width('100%').layoutWeight(1)
   }
 
-  @Monitor('chat.canvasModel.expanded', 'chat.app.wide', 'chat')
+  @Computed
+  get showSheet(): boolean {
+    return !!this.chat.canvasModel?.expanded && !this.chat.app?.wide
+  }
+
+  @Monitor('showSheet')
   updateSheet(): void {
-    this.sheetOpen = !!this.chat.canvasModel?.expanded && !this.chat.app?.wide
+    this.sheetOpen = this.showSheet
   }
 
   @Builder

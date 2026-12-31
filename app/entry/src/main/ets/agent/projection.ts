@@ -1,7 +1,7 @@
 import type { Approval } from './assistantApi'
 import type { Content, QuestionCard, Reference } from './messages'
 import { catalogItem } from './cards'
-import { activityText, formAnswer } from './history'
+import { actionReply, activityText, formAnswer } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
 import type { HarmonyAgent, UserAction } from './HarmonyAgent'
 
@@ -141,6 +141,9 @@ export class Timeline {
         if (user?.role === 'user') {
           if (this.view.message) this.view.message(user.id, user.content as Content, input.forwardedProps?.references ?? [])
           else if (typeof user.content === 'string') this.view.text(user.id, 'user', user.content)
+        } else if (input.forwardedProps?.userAction) {
+          const reply = actionReply(input.forwardedProps.userAction)
+          this.view.message?.('reply:' + input.runId, reply.content, [], reply.questionId)
         }
       },
       onToolCallStartEvent: ({ event }) => {

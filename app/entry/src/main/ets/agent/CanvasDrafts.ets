@@ -21,23 +21,31 @@ export class LocalCanvases implements CanvasDrafts {
 
   read(id: string): LocalEdit | undefined {
     const path = this.prefix + id
-    if (!fileIo.accessSync(path)) return undefined
-    return JSON.parse(fileIo.readTextSync(path)) as LocalEdit
+    try {
+      if (!fileIo.accessSync(path)) return undefined
+      return JSON.parse(fileIo.readTextSync(path)) as LocalEdit
+    } catch (error) {
+      throw new Error('无法读取本机编辑记录')
+    }
   }
 
   write(id: string, value?: LocalEdit): void {
     const path = this.prefix + id
-    if (!value) {
-      if (fileIo.accessSync(path)) fileIo.unlinkSync(path)
-      return
-    }
-    const temp = path + '.tmp'
-    const file = fileIo.openSync(temp, fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY)
     try {
-      fileIo.writeSync(file.fd, JSON.stringify(value))
-    } finally {
-      fileIo.closeSync(file)
+      if (!value) {
+        if (fileIo.accessSync(path)) fileIo.unlinkSync(path)
+        return
+      }
+      const temp = path + '.tmp'
+      const file = fileIo.openSync(temp, fileIo.OpenMode.CREATE | fileIo.OpenMode.TRUNC | fileIo.OpenMode.WRITE_ONLY)
+      try {
+        fileIo.writeSync(file.fd, JSON.stringify(value))
+      } finally {
+        fileIo.closeSync(file)
+      }
+      fileIo.renameSync(temp, path)
+    } catch (error) {
+      throw new Error('无法更新本机编辑记录')
     }
-    fileIo.renameSync(temp, path)
   }
 }

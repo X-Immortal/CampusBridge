@@ -97,7 +97,13 @@ export class Editor {
   constructor(snapshot: Canvas, private api: Pick<AssistantApi, 'canvas' | 'saveCanvas'>,
     private thread: string, private drafts: CanvasDrafts, private changed: () => void) {
     this.state = apply(snapshot)
-    this.local = drafts.read(this.id)
+    try {
+      const local = drafts.read(this.id)
+      if (local && (!Number.isSafeInteger(local.revision) || !object(local.edits))) throw new Error('无效编辑')
+      this.local = local
+    } catch {
+      this.error = '无法恢复本机修改，已加载上次保存的内容'
+    }
   }
 
   get id() { return this.state.id }
