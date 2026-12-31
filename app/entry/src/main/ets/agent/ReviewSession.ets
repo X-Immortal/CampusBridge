@@ -5,7 +5,7 @@ import { ThreadDetail, ThreadSource } from './assistantApi'
 import { Proposal, proposal, reviewTarget, ReviewTarget, sameProposal } from './approval'
 import { inspectApproval, Inspection } from './inspection'
 
-export enum ReviewState { Checking, Ready, Stale, Failed, Sending, Uncertain }
+export enum ReviewState { Checking, Ready, Stale, Failed, Sending }
 
 @ObservedV2
 export class ReviewSession {
@@ -13,8 +13,6 @@ export class ReviewSession {
   @Trace checked?: Inspection
   @Trace state: ReviewState = ReviewState.Checking
   @Trace viewed?: ReviewTarget
-  @Trace uncertain?: Proposal
-  @Trace dismissed: boolean = false
   private generation: number = 0
   private owner: number
   private app: Campus
@@ -22,9 +20,14 @@ export class ReviewSession {
   private send: (value: Proposal, approve: boolean) => void
   readonly refresh: () => void
 
-  constructor(app: Campus, source: ThreadSource | undefined, thread: () => string, refresh: () => void,
+  readonly windowId: string
+  readonly interruptId: string
+
+  constructor(app: Campus, windowId: string, interruptId: string, source: ThreadSource | undefined, thread: () => string, refresh: () => void,
     send: (value: Proposal, approve: boolean) => void) {
     this.app = app
+    this.windowId = windowId
+    this.interruptId = interruptId
     this.owner = app.userId
     this.thread = thread
     this.refresh = refresh
@@ -55,14 +58,10 @@ export class ReviewSession {
   async restore(detail: ThreadDetail, visible: boolean): Promise<void> {
     this.pause()
     const key = this.generation
-    const value = proposal(detail)
+    const value = proposal(detail, this.interruptId)
     if (!this.current || !sameProposal(this.current, value)) this.checked = undefined
     this.current = value
     if (!visible || !value || !this.active(key)) return
-    if (value.approval.approvalId === this.uncertain?.approval.approvalId) {
-      this.state = ReviewState.Uncertain
-      return
-    }
     try {
       const result = await this.inspect(value)
       if (!this.active(key)) return
@@ -75,7 +74,7 @@ export class ReviewSession {
 
   needsProof(value: Proposal): boolean {
     const data = value.approval.summary
-    return value.approval.actionName === 'handle_completion_proof' && Number(data.attachmentCount) > 0 &&
+    return (this.checked?.attachmentCount ?? 0) > 0 &&
       (this.viewed?.taskId !== data.taskId || this.viewed?.proofId !== data.proofId)
   }
 
@@ -86,9 +85,9 @@ export class ReviewSession {
     const key = ++this.generation
     this.state = ReviewState.Checking
     try {
-      const latest = await this.app.api.assistant.thread(this.thread())
+      const latest = await this.app.api.assistant.thread(this.thread(), this.windowId)
       if (!this.active(key)) return
-      if (!sameProposal(value, proposal(latest))) {
+      if (!sameProposal(value, proposal(latest, this.interruptId))) {
         this.refresh()
         return
       }
@@ -116,7 +115,7 @@ export class ReviewSession {
         negotiationId: target.negotiationId, done: () => {
           if (this.current === value && proofId) this.viewed = target
         } })
-    } else if (target.draftId && this.state !== ReviewState.Uncertain && this.uncertain !== value) {
+    } else if (target.draftId) {
       this.app.open(Page.TaskEdit, { id: target.draftId, text: 'draft' })
     } else if (target.postId) {
       this.app.open(Page.Post, { id: target.postId, replyId: target.replyId })

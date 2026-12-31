@@ -187,8 +187,4 @@ export class Services {
       this.notifications.unreadCount().then(r => r.data.data?.unreadCount)
     ].map(request => request.catch(() => undefined)))
   }
-
-  cancel(threadId: string, runId: string): Promise<void> {
-    return this.assistant.cancel(threadId, runId)
-  }
 }

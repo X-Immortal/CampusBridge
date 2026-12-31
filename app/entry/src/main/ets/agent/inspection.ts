@@ -1,16 +1,17 @@
-import type { TaskDetailView, TaskDraftView } from '../business/api'
+import type { TaskDetailView } from '../business/api'
 import { clock, taskState, timestamp } from '../business/format'
 import type { Services } from '../business/session'
 import { discussion } from '../community/discussion'
 import { draft, fromTask, validation } from '../tasks/form'
 import { checkResponse, Operation, operations, pending } from '../tasks/workflow'
 import type { Approval } from './assistantApi'
-import { fulfillmentOp, ReviewRow, reviewTarget, ReviewTarget, reviewTitle, word } from './approval'
+import { fulfillmentOp, ReviewRow, reviewTarget, ReviewTarget, reviewRows, word } from './approval'
 import { identifier } from './cards'
 
 export interface Inspection {
   target: ReviewTarget
   context: ReviewRow[]
+  attachmentCount?: number
   stale: string
 }
 
@@ -18,32 +19,19 @@ const changed = '操作对象或内容已变化，请重新核对'
 const termsChanged = '任务约定已变化，请重新核对'
 const unavailable = '当前无法办理这项操作'
 
-function sameTime(a: unknown, b?: string): boolean {
-  return !!b && timestamp(word(a)) === timestamp(b)
-}
-
-function sameTerms(data: Approval['summary'], item: TaskDraftView | TaskDetailView): boolean {
-  const values = draft(fromTask(item))
-  return Object.entries(values).every(([key, value]) => {
-    if (key === 'routeHint') return true
-    if (key === 'deadline' || key === 'deliveryDeadline') {
-      return value ? sameTime(data[key], String(value)) : !data[key]
-    }
-    return (value === '' ? undefined : value) === (data[key] === '' ? undefined : data[key] ?? undefined)
-  })
-}
-
-async function draftCheck(api: Services, value: Approval, id: number, user: number, now: number): Promise<string> {
+async function publishCheck(api: Services, value: Approval, now: number): Promise<string> {
   const data = value.summary
+  const balance = data.rewardType === 'ONLINE' ? (await api.points.account()).data.data?.balance : undefined
+  return validation(draft(fromTask(data)), false, balance, undefined, now)?.message ?? ''
+}
+
+async function draftCheck(api: Services, result: Inspection, value: Approval, id: number, user: number, now: number): Promise<string> {
   const item = (await api.tasks.getTaskDraft(id)).data.data
   if (!item || item.requesterId !== user || item.id !== id) return '草稿已发布或删除'
-  if (!item.draftVersion || item.draftVersion !== data.draftVersion ||
-    !sameTime(data.draftUpdatedAt, item.updatedAt) || !sameTerms(data, item) ||
-    !!item.routeHint !== !!data.routeHintAvailable) return '草稿已更新，请核对最新版'
+  if (!item.draftVersion || item.draftVersion !== value.summary.draftVersion) return '草稿已更新，请核对最新版'
+  result.context.push({ label: '原草稿', value: item.title || '未命名草稿' })
   if (value.actionName === 'delete_task_draft') return ''
-  if (value.actionName !== 'publish_task') return unavailable
-  const balance = item.rewardType === 'ONLINE' ? (await api.points.account()).data.data?.balance : undefined
-  return validation(draft(fromTask(item)), false, balance, undefined, now)?.message ?? ''
+  return publishCheck(api, value, now)
 }
 
 async function withdrawal(api: Services, item: Inspection, user: number): Promise<string> {
@@ -68,9 +56,9 @@ async function withdrawal(api: Services, item: Inspection, user: number): Promis
 async function community(api: Services, item: Inspection, value: Approval): Promise<string> {
   const data = value.summary
   if (!word(data.content).trim()) return changed
-  if (data.mode === 'post') return word(data.title).trim() ? '' : changed
+  if (value.actionName === 'publish_community_post') return word(data.title).trim() ? '' : changed
   const id = item.target.postId
-  if (!id || data.mode !== 'reply') return changed
+  if (!id) return changed
   const detail = (await api.posts.getPostDetail(id)).data.data
   if (!detail?.post || detail.post.id !== id || detail.post.status !== 'PUBLISHED') return '帖子已无法回复'
   item.context.push({ label: '帖子', value: detail.post.title ?? '' })
@@ -82,22 +70,20 @@ async function community(api: Services, item: Inspection, value: Approval): Prom
   return ''
 }
 
-async function recruitment(api: Services, value: Approval, task: TaskDetailView, user: number, now: number): Promise<string> {
+async function recruitment(api: Services, item: Inspection, value: Approval, task: TaskDetailView, user: number, now: number): Promise<string> {
   const data = value.summary
   const name = value.actionName
   const id = task.id
-  if (!id || !task.termsVersion || data.termsVersion !== task.termsVersion) return termsChanged
+  if (!id || (name !== 'cancel_task' && (!task.termsVersion || data.termsVersion !== task.termsVersion))) return termsChanged
   const owner = user === task.requesterId
   if (name === 'edit_task') {
     if (!owner || task.status !== 'OPEN' || task.candidateCount !== 0) return '已有申请或招募已结束，暂时无法修改'
-    if (data.rewardType !== task.rewardType || (data.rewardAmount ?? null) !== (task.rewardAmount ?? null) ||
-      !!data.routeHintAvailable !== !!task.routeHint) return termsChanged
+    if (data.rewardType !== task.rewardType || (data.rewardAmount ?? null) !== (task.rewardAmount ?? null)) return termsChanged
     return validation(draft(fromTask(data)), false, undefined, task.createdAt, now)?.message ?? ''
   }
-  if (!sameTerms(data, task)) return termsChanged
+  item.context.push(...reviewRows({ ...value, summary: { ...task, routeHint: undefined } }))
   if (name === 'cancel_task') {
-    if (!owner || (task.status !== 'OPEN' && task.status !== 'PENDING_REVIEW') ||
-      data.status !== task.status || data.candidateCount !== task.candidateCount) return '招募状态或申请人数已变化'
+    if (!owner || (task.status !== 'OPEN' && task.status !== 'PENDING_REVIEW')) return '招募状态或申请人数已变化'
     return ''
   }
   if (task.status !== 'OPEN' || !(timestamp(task.deadline) > now)) return '任务已结束招募'
@@ -110,8 +96,9 @@ async function recruitment(api: Services, value: Approval, task: TaskDetailView,
   if (name !== 'select_task_applicant' || !owner || !identifier(data.applicationId)) return unavailable
   const list = (await api.applications.listApplications(id)).data.data
   const person = list?.find(row => row.applicationId === data.applicationId)
-  return person && person.status === 'PENDING' && person.applicantId === data.applicantId &&
-    person.nickname === data.nickname && person.message === data.message ? '' : '原申请已变化，请重新选择申请人'
+  if (!person || person.status !== 'PENDING') return '原申请已变化，请重新选择申请人'
+  item.context.push({ label: '申请人', value: person.nickname ?? '' }, { label: '申请留言', value: person.message ?? '' })
+  return ''
 }
 
 async function fulfillment(api: Services, item: Inspection, value: Approval, op: Operation,
@@ -136,25 +123,23 @@ async function fulfillment(api: Services, item: Inspection, value: Approval, op:
   if (op === Operation.Confirm || op === Operation.Reject) {
     const entry = task.submissions?.[0]
     const proof = entry?.proof
-    if (!proof?.id || proof.id !== data.proofId || proof.taskId !== task.id || proof.description !== data.description ||
-      !sameTime(data.submittedAt, proof.submittedAt) || !sameTime(data.deliveryDeadline, proof.deliveryDeadline) ||
-      (entry?.attachments?.length ?? 0) !== data.attachmentCount) return '已收到其他轮次的凭证，请核对最新提交'
-    if (data.rewardType !== task.rewardType || (data.rewardAmount ?? null) !== (task.rewardAmount ?? null)) return termsChanged
+    if (!proof?.id || proof.id !== data.proofId || proof.taskId !== task.id) return '已收到其他轮次的凭证，请核对最新提交'
+    item.attachmentCount = entry?.attachments?.length ?? 0
+    item.context.push(...reviewRows({ ...value, summary: { description: proof.description, submittedAt: proof.submittedAt,
+      attachmentCount: item.attachmentCount, rewardType: task.rewardType, rewardAmount: task.rewardAmount } }))
   }
-  if (op === Operation.Extend && !sameTime(data.originalDeadline, task.deliveryDeadline)) return '交付期限已变化'
+  if (op === Operation.Extend) item.context.push({ label: '原交付截止', value: clock(task.deliveryDeadline) })
   if (value.actionName === 'handle_task_release') {
     const request = pending(task, now)
-    if (!request?.id || request.id !== data.negotiationId || request.initiatorId !== data.initiatorId ||
-      request.reason !== data.reason || !sameTime(data.expiresAt, request.expiresAt)) return '取消申请已变化'
+    if (!request?.id || request.id !== data.negotiationId) return '解除申请已变化'
+    item.context.push({ label: '解除原因', value: request.reason ?? '' }, { label: '答复截止', value: clock(request.expiresAt) })
   }
-  if ((value.actionName === 'request_task_release' || value.actionName === 'handle_task_release') &&
-    !sameTime(data.deliveryDeadline, task.deliveryDeadline)) return '交付期限已变化'
-  if (op === Operation.Evidence && task.dispute?.id !== data.disputeId) return '平台处理记录已变化'
+  if (op === Operation.Evidence && task.dispute?.id !== data.id) return '平台处理记录已变化'
   if (op === Operation.Deliver || op === Operation.Release) {
     item.context.push({ label: '交付截止', value: clock(task.deliveryDeadline) })
   }
   const text = op === Operation.Deliver ? data.description : op === Operation.Decline ? data.rejectionReason :
-    op === Operation.Review ? data.comment : op === Operation.Dispute || op === Operation.Evidence ? data.text :
+    op === Operation.Review ? data.comment : op === Operation.Dispute ? data.reason : op === Operation.Evidence ? data.note :
     op === Operation.Reject || op === Operation.Release ? data.reason : ''
   return checkResponse(task, op, {
     text: word(text), rating: identifier(data.rating) ?? 0, deadline: word(data.deliveryDeadline), pictures: 0
@@ -164,20 +149,23 @@ async function fulfillment(api: Services, item: Inspection, value: Approval, op:
 export async function inspectApproval(api: Services, value: Approval, user: number, now = Date.now()): Promise<Inspection> {
   const item: Inspection = { target: reviewTarget(value), context: [], stale: '' }
   const target = item.target
-  if (!user || !reviewTitle(value)) item.stale = unavailable
-  else if (value.actionName === 'publish_community_post') item.stale = await community(api, item, value)
+  if (!user || (!fulfillmentOp(value) && !['publish_task', 'publish_task_draft', 'delete_task_draft', 'edit_task',
+    'cancel_task', 'submit_task_application', 'withdraw_task_application', 'select_task_applicant', 'accept_task_directly',
+    'publish_community_post', 'reply_to_post'].includes(value.actionName))) item.stale = unavailable
+  else if (value.actionName === 'publish_task') item.stale = await publishCheck(api, value, now)
+  else if (value.actionName === 'publish_community_post' || value.actionName === 'reply_to_post') item.stale = await community(api, item, value)
   else if (value.actionName === 'withdraw_task_application') item.stale = await withdrawal(api, item, user)
-  else if (target.draftId) item.stale = await draftCheck(api, value, target.draftId, user, now)
+  else if (target.draftId) item.stale = await draftCheck(api, item, value, target.draftId, user, now)
   else {
     const op = fulfillmentOp(value)
-    const disputeId = identifier(value.summary.disputeId)
+    const disputeId = identifier(value.summary.id)
     if (op === Operation.Evidence && disputeId) {
       target.taskId = (await api.disputes.detail(disputeId)).data.data?.dispute?.taskId
     }
     const task = target.taskId ? (await api.tasks.getTaskDetail(target.taskId)).data.data : undefined
     if (!task || task.id !== target.taskId) item.stale = changed
     else if (op) item.stale = await fulfillment(api, item, value, op, task, user, now)
-    else item.stale = await recruitment(api, value, task, user, now)
+    else item.stale = await recruitment(api, item, value, task, user, now)
   }
   return item
 }

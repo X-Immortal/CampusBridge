@@ -2,7 +2,7 @@ import * as sample from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AxiosInstance, AxiosRequestConfig } from '@ohos/axios'
-import { draftSource, stillRelevant, taskSource } from '../../entry/src/main/ets/agent/context'
+import { draftSource, sources, taskSource } from '../../entry/src/main/ets/agent/context'
 import { Conversation } from '../../entry/src/main/ets/agent/conversation'
 import { formAnswer, latestHistory, olderHistory } from '../../entry/src/main/ets/agent/history'
 import { Wire, send, tokens } from './wire'
@@ -19,7 +19,7 @@ function client(body: unknown = { code: 'SUCCESS', data: null }) {
   return { requests, api }
 }
 
-test('原生页发起会话只发送业务引用，历史游标原样传给分页接口', async () => {
+test('原生页创建会话只发送标题，历史游标原样传给分页接口', async () => {
   const { api, requests } = client()
   const task = { taskId: 9, title: '  归还图书  ', termsVersion: 2, proofId: 4,
     routeHint: '仅履约双方可见', imageUrls: ['private.jpg'] }
@@ -28,27 +28,27 @@ test('原生页发起会话只发送业务引用，历史游标原样传给分�
   await api.create()
   await api.threads(3)
   const cursor = '2026-12-23T00:01:23+00:00|message:1'
-  await api.thread('th/3', cursor)
+  await api.thread('th/3', 'w', cursor)
   await api.threads(1, 40)
   assert.deepEqual(requests[0], { method: 'POST', url: '/api/agent/v1/threads',
-    data: { taskId: 9, title: '归还图书', termsVersion: 2, proofId: 4 } })
-  assert.deepEqual(requests[1].data, { draftId: 3, draftVersion: 7 })
+    data: { title: '归还图书' } })
+  assert.deepEqual(requests[1].data, {})
   assert.deepEqual(requests[2].data, {})
   assert.deepEqual(requests[3].params, { page: 3, size: 20 })
   assert.deepEqual(requests[4], { method: 'GET', url: '/api/agent/v1/threads/th%2F3',
-    params: { before: cursor, limit: 30 } })
+    headers: { 'X-Window-Id': 'w' }, params: { before: cursor, limit: 30 } })
   assert.deepEqual(requests[5].params, { page: 1, size: 40 })
 })
 
-test('停止仅取消当前轮次，删除会话与清空记忆使用各自的资源路径', async () => {
+test('按会话停止执行或等待，删除会话与清空记忆使用各自的资源路径', async () => {
   const { api, requests } = client()
-  await api.cancel('a/b', 'c/d')
+  await api.stop('a/b', 'w')
   await api.archive('a/b')
   await api.settings()
   await api.updateSettings({ memoryEnabled: false })
   await api.clearMemories()
   assert.deepEqual(requests.map(r => [r.method, r.url]), [
-    ['POST', '/api/agent/v1/threads/a%2Fb/runs/c%2Fd/cancel'],
+    ['POST', '/api/agent/v1/threads/a%2Fb/stop'],
     ['DELETE', '/api/agent/v1/threads/a%2Fb'],
     ['GET', '/api/agent/v1/settings'],
     ['PATCH', '/api/agent/v1/settings'],
@@ -66,23 +66,22 @@ test('仅启用业务服务时不把站点首页或错误响应当作空会话',
 
 function thread(...ids: string[]): ThreadDetail {
   return {
-    threadId: 't', title: null, activeDraftId: null, status: 'ACTIVE', lastMessagePreview: null,
-    updatedAt: '', createdAt: '', hasMore: true, nextBefore: ids[0], activeDraftVersion: null,
-    activeTaskContext: null, pendingApproval: null, pendingInterrupt: null,
+    threadId: 't', title: null, status: 'ACTIVE', lastMessagePreview: null,
+    updatedAt: '', createdAt: '', hasMore: true, nextBefore: ids[0], executionState: 'idle',
+    isInitiator: false, canvases: [], pendingInterrupts: [],
     timeline: ids.map(id => ({ kind: 'message', itemId: id, role: 'user', content: id }))
   }
 }
 
 test('刷新最新页保留向前翻阅的位置，移除已答复的问题，旧页不能恢复过期审批', () => {
   const current = thread('2', '3')
-  current.pendingInterrupt = { reason: 'ask_user', interruptId: 'q', message: '地点？', surfaceId: 'form' }
-  current.timeline.splice(1, 0, { kind: 'surface', surfaceId: 'form', operations: [] })
+  current.pendingInterrupts = [{ reason: 'ask_user', interruptId: 'q', message: '地点？' }]
   const older = olderHistory(current, { ...thread('1', '2'), hasMore: false, nextBefore: null })
-  assert.equal(older.pendingInterrupt?.interruptId, 'q')
+  assert.equal(older.pendingInterrupts[0].interruptId, 'q')
   const newer = latestHistory(older, thread('3', '4'))
   assert.deepEqual(newer.timeline, thread('1', '2', '3', '4').timeline)
   assert.equal(newer.nextBefore, null)
-  assert.equal(newer.pendingInterrupt, null)
+  assert.deepEqual(newer.pendingInterrupts, [])
   assert.deepEqual(latestHistory(newer, thread('5', '6')), thread('5', '6'))
   assert.throws(() => olderHistory(newer, { ...older, threadId: 'another' }))
   assert.equal(formAnswer({ requiresProof: false, deliveryDeadline: '2026-12-27T20:30:00', description: '' }),
@@ -99,55 +98,49 @@ test('从业务页咨询只带当前版本和本轮凭证编号，切换对象�
   assert.equal(taskSource({ ...task, status: 'PENDING_CONFIRMATION', myRole: null }, new Set([1])).proofId, undefined)
   const saved = draftSource({ ...sample.taskDraft, title: '', id: 4, draftVersion: 2, routeHint: '门牌' })
   assert.deepEqual(saved, { title: '未命名草稿', draftId: 4, draftVersion: 2 })
-  const current = { ...thread(), activeDraftId: 4, activeDraftVersion: 3 }
-  assert.equal(stillRelevant(saved, current), true)
-  assert.equal(stillRelevant(source, current), false)
-  assert.equal(stillRelevant(saved, { ...current, activeDraftId: 8 }), false)
+  assert.deepEqual(sources(source).map(item => item.reference), [
+    { type: 'task', taskId: 91, termsVersion: 5 }, { type: 'proof', taskId: 91, proofId: 704 }
+  ])
+  assert.deepEqual(sources(saved)[0].reference, { type: 'draft', draftId: 4, draftVersion: 2 })
 })
 
 function dialogue() {
   const wire = new Wire(({ threadId, runId }, sink) => send(sink, [
     { type: 'RUN_STARTED', threadId, runId }, { type: 'RUN_FINISHED', threadId, runId, outcome: { type: 'success' } }
   ]))
-  const chat = new Conversation('t', wire, { tokens, async cancel() {} },
+  const chat = new Conversation('t', wire, { tokens },
     { text() {}, surface() {}, remove() {}, error(message) { assert.fail(message) } })
   return { wire, chat }
 }
 
-test('旧卡片、查看详情和过期问题不能替代本轮补充，取消只恢复当前中断', async () => {
+test('多项等待按中断编号恢复，只提交所选决定，答复不携带上下文', async () => {
   const { chat, wire } = dialogue()
-  const pendingInterrupt = { reason: 'ask_user' as const, surfaceId: 'question', interruptId: 'q', message: '地点？' }
-  const event = (surfaceId: string, name = 'answer') => JSON.stringify({ version: 'v0.9',
-    action: { surfaceId, name, sourceComponentId: 'save', context: { campus: '仙林' } } })
-  chat.restore({ timeline: [], pendingInterrupt })
-  await assert.rejects(chat.action(event('other')), /回答当前/)
-  await assert.rejects(chat.action(event('question', 'navigateNative')), /本机/)
-  await assert.rejects(chat.dismissQuestion('earlier'))
+  const question = { questionId: 'q1', mode: 'sync' as const, questions: [{ id: 'where', prompt: '地点？' }], createdAt: '' }
+  const approval = { toolCallId: 'a', actionTitle: '发布任务', actionName: 'publish_task', summary: {}, riskSummary: '冻结积分' }
+  const pending = { reason: 'ask_user' as const, interruptId: 'q', message: '地点？', question }
+  chat.restore({ timeline: [], pendingInterrupts: [pending,
+    { reason: 'tool_approval', interruptId: 'i', approval, message: '发布任务' }] })
+  await assert.rejects(chat.submit({ text: '确认' }), { code: 'INTERRUPT_PENDING' })
+  await assert.rejects(chat.decide('q', 'a', true))
+  await assert.rejects(chat.decide('i', 'b', true))
+  await assert.rejects(chat.answer({ ...question, questionId: 'old' }, '仙林'))
   assert.equal(wire.inputs.length, 0)
-  await chat.action(event('question'))
-  assert.deepEqual(wire.inputs[0].resume, [{ interruptId: 'q', status: 'resolved', payload: { campus: '仙林' } }])
-  chat.restore({ timeline: [], pendingInterrupt })
-  await chat.dismissQuestion('q')
-  assert.deepEqual(wire.inputs[1].resume, [{ interruptId: 'q', status: 'cancelled', payload: null }])
+  await chat.decide('i', 'a', false)
+  assert.deepEqual(wire.inputs[0].resume, [{ interruptId: 'i', status: 'resolved', payload: { type: 'reject' } }])
+  assert.equal(wire.inputs[0].forwardedProps, undefined)
+  chat.restore({ timeline: [], pendingInterrupts: [pending] })
+  await assert.rejects(chat.decide('i', 'a', true))
+  await chat.answer(question, { where: '仙林' })
+  assert.deepEqual(wire.inputs[1].resume, [{ interruptId: 'q', status: 'resolved', payload: { where: '仙林' } }])
+  await chat.answer({ ...question, mode: 'async' }, '鼓楼')
+  assert.deepEqual(wire.inputs[2].forwardedProps, { userAction: { name: 'answer', questionId: 'q1', answer: '鼓楼' } })
+  await chat.submit({ continue: true })
+  assert.deepEqual(wire.inputs[3].forwardedProps, { continue: true })
+  assert.deepEqual(wire.inputs[3].messages, [])
+  assert.equal(new Set(wire.inputs.map(item => item.runId)).size, 4)
   await chat.dispose()
 })
 
-test('确认只使用本轮服务端审批标识，普通文字和错误编号不发起写入', async () => {
-  const { chat, wire } = dialogue()
-  chat.restore({ timeline: [], pendingInterrupt: {
-    reason: 'tool_approval', surfaceId: 'panel_a', interruptId: 'i', approvalId: 'a', message: '选定接单人' } })
-  await assert.rejects(chat.send('确认'), { code: 'INTERRUPT_PENDING' })
-  await assert.rejects(chat.decide('j', 'a', true))
-  await assert.rejects(chat.decide('i', 'b', true))
-  await assert.rejects(chat.dismissQuestion('i'))
-  assert.equal(wire.inputs.length, 0)
-  await chat.decide('i', 'a', false)
-  assert.deepEqual(wire.inputs[0].resume, [
-    { interruptId: 'i', status: 'resolved', payload: { approvalId: 'a', decisions: [{ type: 'reject' }] } }
-  ])
-  await assert.rejects(chat.decide('i', 'a', true))
-  await chat.dispose()
-})
 test('带图凭证在原生页显示本轮全部附件后才可交给助手核对', () => {
   const task = { ...sample.taskDetail, id: 91, myRole: 'REQUESTER' as const, status: 'PENDING_CONFIRMATION' as const, submissions: [
     { proof: { ...sample.completionProof, id: 13 }, attachments: [{ ...sample.file, id: 52 }, { ...sample.file, id: 53 }] },
@@ -157,4 +150,26 @@ test('带图凭证在原生页显示本轮全部附件后才可交给助手核�
   assert.equal(taskSource(task, new Set([51, 52])).proofId, undefined)
   assert.equal(taskSource(task, new Set([52, 53])).proofId, 13)
   assert.equal(taskSource({ ...task, submissions: [{ proof: { ...sample.completionProof, id: 14 }, attachments: [] }] }).proofId, 14)
+})
+
+test('图文、引用和追加按同一格式提交，详情、追加和停止共用窗口标识', async () => {
+  const { api, requests } = client()
+  const { chat, wire } = dialogue()
+  const picture = { type: 'image' as const, source: { type: 'data' as const, mimeType: 'image/png', value: 'aW1n' } }
+  const references = [{ type: 'post' as const, postId: 7 }, { type: 'task' as const, taskId: 4, termsVersion: 2 }]
+  await chat.submit({ text: '比较', pictures: [picture], references })
+  const { messages, forwardedProps } = wire.inputs[0]
+  assert.deepEqual(messages[0].content, [{ type: 'text', text: '比较' }, picture])
+  assert.deepEqual(forwardedProps, { references })
+  await api.thread('t', 'win')
+  await api.steer('t', 'win', { messages: [messages[0] as import('@ag-ui/core').UserMessage], forwardedProps })
+  await api.stop('t', 'win')
+  assert.deepEqual(requests.map(r => r.headers?.['X-Window-Id']), ['win', 'win', 'win'])
+  assert.deepEqual(requests[1].data, { messages, forwardedProps })
+  assert.equal(requests[2].data, undefined)
+  await chat.submit({ text: '', pictures: [picture] })
+  assert.deepEqual(wire.inputs[1].messages[0].content, [picture])
+  assert.equal(wire.inputs[1].forwardedProps?.references, undefined)
+  await assert.rejects(chat.submit({ text: '字'.repeat(8001) }))
+  await chat.dispose()
 })

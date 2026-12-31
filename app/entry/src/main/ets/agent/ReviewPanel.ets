@@ -1,5 +1,5 @@
 import { Action, InfoRow, Ink, SectionTitle } from '../ui/Common'
-import { confirmLabel, Proposal, reviewRows, ReviewRow, reviewTitle } from './approval'
+import { confirmLabel, Proposal, reviewRows, ReviewRow } from './approval'
 import { ReviewSession, ReviewState } from './ReviewSession'
 
 @ComponentV2
@@ -9,7 +9,6 @@ export struct ReviewPanel {
 
   private link(): string {
     const data = this.value.approval.summary
-    if (this.session.state === ReviewState.Uncertain) return '查看记录'
     if (data.draftId) return '查看草稿'
     if (data.proofId) return '履约详情'
     if (data.postId) return '查看帖子'
@@ -21,7 +20,7 @@ export struct ReviewPanel {
   @Builder
   buttons() {
     Row({ space: 10 }) {
-      Action({ label: this.session.state === ReviewState.Stale ? '结束本次操作' : '不执行', secondary: true,
+      Action({ label: this.session.state === ReviewState.Stale ? '结束本次操作' : '拒绝', secondary: true,
         action: () => this.session.decide(this.value, false) }).layoutWeight(1)
       if (this.session.state === ReviewState.Ready) {
         if (this.session.needsProof(this.value)) {
@@ -38,12 +37,9 @@ export struct ReviewPanel {
 
   build() {
     Column({ space: 5 }) {
-      SectionTitle({ title: reviewTitle(this.value.approval) || '核对操作', more: this.link(),
+      SectionTitle({ title: this.value.approval.actionTitle, more: this.link(),
         action: () => this.session.view(this.value) })
-      if (this.session.state === ReviewState.Uncertain) {
-        Text('结果待核对，请先查看业务记录。').fontSize(15).lineHeight(22).fontColor(Ink.gold)
-        Action({ label: '重新查询', secondary: true, action: this.session.refresh })
-      } else if (this.session.state === ReviewState.Stale) {
+      if (this.session.state === ReviewState.Stale) {
         Text(this.session.checked?.stale).fontSize(15).lineHeight(22).fontColor(Ink.gold)
         this.buttons()
       } else {

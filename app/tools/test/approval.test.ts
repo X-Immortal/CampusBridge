@@ -1,10 +1,11 @@
+import { toolResult } from '../../entry/src/main/ets/agent/results'
 import * as sample from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { TaskDetailView, TaskDraftView } from '../../entry/src/main/ets/business/api'
 import type { Services } from '../../entry/src/main/ets/business/session'
 import type { Approval, ThreadDetail } from '../../entry/src/main/ets/agent/assistantApi'
-import { confirmLabel, matches, proposal, receipt, reviewRows, sameProposal } from '../../entry/src/main/ets/agent/approval'
+import { confirmLabel, proposal, reviewRows, sameProposal } from '../../entry/src/main/ets/agent/approval'
 import { inspectApproval } from '../../entry/src/main/ets/agent/inspection'
 
 const now = Date.parse('2026-12-18T08:00:00+08:00')
@@ -22,7 +23,7 @@ const task: TaskDetailView = { ...open, myRole: 'REQUESTER', providerId: 7, stat
 const applicant = { applicationId: 6, applicantId: 7, nickname: '同学甲', message: '晚上有空' }
 
 function approval(actionName: string, summary: Record<string, unknown>): Approval {
-  return { approvalId: 'a', actionName, summary, riskSummary: '核对后继续' }
+  return { toolCallId: 'a', actionTitle: '发布任务', actionName, summary, riskSummary: '核对后继续' }
 }
 
 function api(current: TaskDetailView = task, draft: TaskDraftView = saved, applicationId = 6) {
@@ -41,45 +42,43 @@ function api(current: TaskDetailView = task, draft: TaskDraftView = saved, appli
   } as unknown as Services
 }
 
-const locked = approval('publish_task', {
+const locked = approval('publish_task_draft', {
   ...terms, draftId: 8, draftVersion: 2, draftUpdatedAt: update, routeHintAvailable: true
 })
 
-test('中断、审批、卡片和锁定内容必须同时吻合，普通提问或同名旧卡无权确认', () => {
-  const pendingInterrupt = { interruptId: 'i', reason: 'tool_approval', surfaceId: 'panel_a', approvalId: 'a' } as const
-  const detail = { pendingApproval: locked, pendingInterrupt } as unknown as ThreadDetail
-  const value = proposal(detail)!
-  assert.ok(matches(value, 'panel_a', 'i', 'a'))
-  assert.ok(!matches(value, 'panel_a', 'old', 'a'))
-  assert.ok(!matches(value, 'copy', 'i', 'a'))
-  assert.ok(sameProposal(value, proposal(detail)))
+test('审批核对中断、工具调用和原始参数，普通提问不能确认操作', () => {
+  const item = { interruptId: 'i', reason: 'tool_approval', message: '', approval: locked } as const
+  const detail = { pendingInterrupts: [item] } as unknown as ThreadDetail
+  const value = proposal(detail, 'i')!
+  assert.ok(sameProposal(value, proposal(detail, 'i')))
   assert.ok(!sameProposal(value, { ...value, approval: { ...locked, summary: { ...locked.summary, rewardAmount: 99 } } }))
-  assert.ok(!proposal({ ...detail, pendingInterrupt: null }))
-  assert.ok(!proposal({ ...detail, pendingInterrupt: { ...pendingInterrupt, message: '', reason: 'ask_user' } }))
-  assert.ok(!proposal({ ...detail, pendingApproval: { ...locked, approvalId: 'other' } }))
+  assert.ok(!proposal(detail, 'old'))
+  assert.ok(!proposal({ ...detail, pendingInterrupts: [{ ...item, reason: 'ask_user' }] }, 'i'))
+  assert.ok(!sameProposal(value, { ...value, approval: { ...locked, toolCallId: 'other' } }))
   assert.equal(confirmLabel(locked), '确认发布')
 })
 
-test('写入结果仅使用本轮对应工具的成功返回，错误或其他任务不能产生已办提示', () => {
+test('使用实际回执展示发布结果，结果不明时提示先查询', () => {
   const response = JSON.stringify({ id: 21, status: 'PENDING_REVIEW', rewardType: 'ONLINE', rewardAmount: 12 })
-  assert.deepEqual(receipt(locked, 'publish_task', response),
-    { text: '待审核 · 已冻结 12 积分', label: '查看任务', target: { taskId: 21 } })
-  assert.equal(receipt(locked, 'get_task_detail', response), undefined)
-  assert.equal(receipt(locked, 'publish_task', '{"code":"WRITE_ALREADY_ATTEMPTED"}'), undefined)
-  const picked = approval('select_task_applicant', { applicationId: 6, taskId: 9 })
-  assert.equal(receipt(picked, 'select_task_applicant', '{"id":6,"status":"ACCEPTED","taskId":10}'), undefined)
-  assert.equal(receipt(picked, 'select_task_applicant', '{"id":6,"status":"ACCEPTED","taskId":9}')?.target.taskId, 9)
+  assert.deepEqual(toolResult(api(), 'publish_task_draft', response, false), { text: '待审核 · 已冻结 12 积分', taskId: 21 })
+  assert.equal(toolResult(api(), 'publish_task', response, true).failed, true)
+  assert.match(toolResult(api(), 'publish_task', '{"outcome":"unknown"}', false).text, /可能已生效/)
+  assert.equal(toolResult(api(), 'select_task_applicant', '{"status":"ACCEPTED","taskId":9}', false).taskId, 9)
+  assert.equal(reviewRows({ ...locked, summary: { deadline: '2027-01-01T21:00:00Z' } })
+    .find(row => row.label === '招募截止')?.value, '2027-01-02 05:00')
 })
 
-test('核对发布时拒绝换稿、版本变更、内容不一致或过期，锁定摘要不展示私密备注', async () => {
+test('核对发布时拒绝换稿、版本变更、或过期，确认面板展示实际提交内容', async () => {
   assert.equal((await inspectApproval(api(), locked, 1, now)).stale, '')
-  for (const change of [{ draftVersion: 3 }, { id: 99 }, { title: '新标题' }, { rewardAmount: 60 }, { routeHint: '' }]) {
+  for (const change of [{ draftVersion: 3 }, { id: 99 }]) {
     assert.ok((await inspectApproval(api(task, { ...saved, ...change }), locked, 1, now)).stale)
   }
   assert.ok((await inspectApproval(api(), locked, 1, now + 3 * 86400000)).stale)
   const lines = reviewRows({ ...locked, summary: { ...locked.summary, routeHint: '门牌', proofUrl: 'file.png' } })
   assert.ok(lines.some(line => line.value === terms.completionStandard))
-  assert.doesNotMatch(JSON.stringify(lines), /门牌|file.png/)
+  assert.match(JSON.stringify(lines), /门牌/)
+  assert.doesNotMatch(JSON.stringify(lines), /file.png/)
+  assert.equal((await inspectApproval(api(), { ...locked, summary: { ...locked.summary, rewardAmount: 15 } }, 1, now)).stale, '')
 })
 
 test('选人及撤回只针对原申请，撤回后同一人重新申请也不能沿用旧确认', async () => {
@@ -97,11 +96,11 @@ test('验收须匹配原凭证和图片数量，已验收、退回、补交后�
   const proof = { ...sample.completionProof, id: 17, taskId: 3, description: '打印好了', submittedAt: update, deliveryDeadline: later }
   const current: TaskDetailView = { ...task, status: 'PENDING_CONFIRMATION', autoConfirmAt: later,
     submissions: [{ proof, attachments: [{ ...sample.file, id: 9 }] }] }
-  const review = approval('handle_completion_proof', { ...proof, proofId: 17, attachmentCount: 1,
-    action: 'confirm', title: task.title, rewardType: 'ONLINE', rewardAmount: 12 })
+  const review = approval('confirm_completion', { taskId: 3, proofId: 17 })
   assert.equal((await inspectApproval(api(current), review, 1, now)).stale, '')
+  assert.equal((await inspectApproval(api(current), review, 1, now)).attachmentCount, 1)
   assert.equal(confirmLabel(review), '确认验收')
-  for (const submissions of [[{ proof: { ...proof, id: 18 }, attachments: [{ ...sample.file, id: 9 }] }], [{ proof, attachments: [] }]]) {
+  for (const submissions of [[{ proof: { ...proof, id: 18 }, attachments: [{ ...sample.file, id: 9 }] }]]) {
     assert.ok((await inspectApproval(api({ ...current, submissions }), review, 1, now)).stale)
   }
   assert.match((await inspectApproval(api(), review, 1, now)).stale, /退回/)
@@ -112,17 +111,17 @@ test('验收须匹配原凭证和图片数量，已验收、退回、补交后�
 test('延期、解除、争议、评价及社区回复均核对实际状态', async () => {
   const extend = approval('extend_task_deadline', { taskId: 3, originalDeadline: later, deliveryDeadline: '2026-12-22T12:00:00' })
   assert.equal((await inspectApproval(api(), extend, 1, now)).stale, '')
-  assert.ok((await inspectApproval(api({ ...task, deliveryDeadline: end }), extend, 1, now)).stale)
+  assert.notDeepEqual(await inspectApproval(api({ ...task, deliveryDeadline: end }), extend, 1, now), await inspectApproval(api(), extend, 1, now))
   const request = { ...sample.negotiation, id: 7, initiatorId: 7, reason: '临时有事', expiresAt: later, status: 'PENDING' as const }
   const decision = approval('handle_task_release', { ...request, taskId: 3, action: 'ACCEPT', negotiationId: 7, deliveryDeadline: later })
   assert.equal((await inspectApproval(api({ ...task, negotiations: [request] }), decision, 1, now)).stale, '')
   assert.ok((await inspectApproval(api({ ...task, negotiations: [{ ...request, id: 8 }] }), decision, 1, now)).stale)
   const disputed = api({ ...task, status: 'DISPUTED', dispute: { ...sample.taskDispute, id: 4, status: 'OPEN' } })
-  const evidence = approval('manage_task_dispute', { mode: 'add_evidence', disputeId: 4, text: '新说明' })
+  const evidence = approval('add_dispute_evidence', { id: 4, note: '新说明' })
   assert.equal((await inspectApproval(disputed, evidence, 1, now)).stale, '')
   const review = approval('submit_fulfillment_review', { taskId: 3, rating: 5 })
   assert.ok((await inspectApproval(api({ ...task, status: 'COMPLETED' }), review, 1, now)).stale)
-  const reply = approval('publish_community_post', { postId: 8, mode: 'reply', content: '已收到' })
+  const reply = approval('reply_to_post', { postId: 8, content: '已收到' })
   assert.ok((await inspectApproval(api(), reply, 1, now)).stale)
   assert.ok((await inspectApproval(api(), approval('unknown', { taskId: 3 }), 1, now)).stale)
 })

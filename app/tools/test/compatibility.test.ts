@@ -27,7 +27,7 @@ test('本地 HAR 的 JS 入口在缺少 Web 和 Node 全局对象时仍能执行
     surface(id: string, ops: string[]) { lines.push(id + ':' + ops.length) },
     error(message: string) { lines.push(message) }
   })
-  await dialog.send('任务')
+  await dialog.submit({ text: '任务' })
   await dialog.dispose()
   assert.deepEqual(lines, ['任务', '**校园互助**\n\n', '**校园互助**\n\n有一项任务可供查看。', 'task_m1:3'])
 })

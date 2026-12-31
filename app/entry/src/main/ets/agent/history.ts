@@ -1,11 +1,11 @@
-import { clock } from '../business/format'
+import { clock, localTime, timestamp } from '../business/format'
 import type { ThreadDetail } from './assistantApi'
 import type { Thread } from './projection'
 
 type Item = Thread['timeline'][number]
 
 function key(item: Item): string {
-  return item.kind === 'surface' ? 'surface:' + item.surfaceId : item.itemId
+  return item.itemId
 }
 
 // 最新页替换重叠区，保留已向上翻阅的记录。中断面板的寿命以本次会话快照为准。
@@ -15,9 +15,7 @@ export function latestHistory(previous: ThreadDetail | undefined, page: ThreadDe
   const boundary = previous.timeline.findIndex(item => key(item) === first)
   if (boundary <= 0) return page
   const updated = new Set(page.timeline.map(key))
-  const pending = previous.pendingInterrupt?.surfaceId
-  const prefix = previous.timeline.slice(0, boundary).filter(item => !updated.has(key(item)) &&
-    !(item.kind === 'surface' && item.surfaceId === pending && pending !== page.pendingInterrupt?.surfaceId))
+  const prefix = previous.timeline.slice(0, boundary).filter(item => !updated.has(key(item)))
   return {
     ...page, timeline: prefix.concat(page.timeline), hasMore: previous.hasMore, nextBefore: previous.nextBefore
   }
@@ -33,6 +31,8 @@ export function olderHistory(current: ThreadDetail, page: ThreadDetail): ThreadD
 }
 
 const activity: Record<string, string> = {
+  ls: '正在浏览目录', glob: '正在查找文件', grep: '正在检索资料', read_file: '正在阅读资料',
+  create_task_draft: '正在保存草稿', update_task_draft: '正在更新草稿', publish_task_draft: '正在核对发布信息',
   search_open_tasks: '正在查找任务', get_task_detail: '正在查看任务约定',
   list_my_tasks: '正在查看我的任务', list_pending_tasks: '正在整理待办',
   list_my_task_drafts: '正在查看草稿箱', get_task_draft: '正在查看草稿',
@@ -59,10 +59,13 @@ export function formAnswer(value: unknown): string {
   if (typeof value === 'boolean') return value ? '是' : '否'
   if (typeof value !== 'object') return String(value)
   if (Array.isArray(value)) return value.map(formAnswer).join('、')
+  if ('surfaceId' in value && 'sourceComponentId' in value && 'context' in value) {
+    return formAnswer(value.context)
+  }
   return Object.entries(value).map(([key, field]) => {
     const text = formAnswer(field)
     if (!text) return ''
-    const shown = (key === 'deliveryDeadline' || key === 'deadline') && /^\d{4}-\d{2}-\d{2}T/.test(text) ? clock(text) : text
+    const shown = (key === 'deliveryDeadline' || key === 'deadline') && /^\d{4}-\d{2}-\d{2}T/.test(text) && Number.isFinite(timestamp(text)) ? clock(localTime(timestamp(text))) : text
     return labels[key] ? labels[key] + ' · ' + shown : shown
   }).filter(Boolean).join('\n') || '已提交表单'
 }

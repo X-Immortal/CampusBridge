@@ -1,3 +1,7 @@
+import { addPictures, PhotoStrip } from '../ui/Attachments'
+import { Attachment } from './context'
+import { ReviewSession } from './ReviewSession'
+import { ReviewPanel } from './ReviewPanel'
 import { KeyCode } from '@kit.InputKit'
 import { LengthMetrics } from '@kit.ArkUI'
 import { AssistantLine } from '../ui/AssistantLine'
@@ -79,10 +83,7 @@ struct Dialogue {
     this.getUIContext().postFrameCallback(new NextFrame(() => {
       this.scrolling = false
       if (this.mounted && this.chat.visible && this.follow && this.chat.lines.length) {
-        const pending = this.chat.snapshot?.pendingInterrupt
-        const index = pending?.approvalId ? this.chat.lines.findIndex(line => line.id === pending.surfaceId) : -1
-        if (index >= 0) this.scroller.scrollToIndex(index + 1, false, ScrollAlign.START)
-        else this.scroller.scrollEdge(Edge.Bottom)
+        this.scroller.scrollEdge(Edge.Bottom)
       }
     }))
   }
@@ -119,7 +120,7 @@ struct Dialogue {
 
   @Computed
   get canSend(): boolean {
-    return !!this.chat.draft.trim() && !this.chat.needsSync && !this.chat.loading && !this.chat.busy
+    return (!!this.chat.draft.trim() || !!this.chat.images.length) && this.chat.writable
   }
 
   private send(): void {
@@ -148,20 +149,23 @@ struct Dialogue {
         }
         ForEach(this.chat.lines, (item: Line) => {
           ListItem() {
-            AssistantLine({ item: item, typing: item.id === this.chat.streaming })
+            AssistantLine({ item: item, chat: this.chat, typing: item.id === this.chat.streaming })
               .onSizeChange(() => this.bottom())
           }
         }, (item: Line) => item.instance + ':' + item.key)
+        ForEach(this.chat.reviews, (review: ReviewSession) => {
+          ListItem() {
+            if (review.current && this.chat.waiting) {
+              ReviewPanel({ session: review, value: review.current })
+                .enabled(!this.chat.loading && !this.chat.stopping && !this.chat.needsSync)
+                .backgroundColor(Ink.faint).borderRadius(16)
+            }
+          }
+        }, (review: ReviewSession) => review.interruptId)
         ListItem() {
-          if (this.chat.outcome && !this.chat.busy && !this.chat.snapshot?.pendingInterrupt) {
-            Row({ space: 8 }) {
-              Text(this.chat.outcome.text).fontSize(14).fontColor(Ink.secondary).layoutWeight(1)
-              Button(this.chat.outcome.label).backgroundColor(Ink.soft).fontColor(Ink.brand)
-                .fontSize(14).height(38).onClick(() => this.chat.showRecord())
-            }.width('100%').padding({ bottom: 10 })
-          } else if (this.chat.stopped) {
+          if (this.chat.stopped && !this.chat.running) {
             Text('已停止生成').fontSize(13).fontColor(Ink.muted)
-          } else if (this.chat.busy && (!this.chat.streaming || this.chat.progress)) {
+          } else if ((this.chat.busy || this.chat.running) && (!this.chat.streaming || this.chat.progress || this.chat.stopping)) {
             Row({ space: 8 }) {
               LoadingProgress().color(Ink.brand).height(18).width(18)
               Text(this.chat.stopping ? '正在停止' : this.chat.progress || '正在思考…')
@@ -178,7 +182,7 @@ struct Dialogue {
         .onDidScroll((offset: number, _state: ScrollState) => {
           if (offset > 0 && this.scroller.isAtEnd()) this.follow = true
         }).onSizeChange(() => this.bottom())
-      if (!this.follow && !this.chat.snapshot?.pendingInterrupt?.approvalId) {
+      if (!this.follow) {
         Button('回到最新').fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.paper)
           .border({ width: 0.8, color: Ink.brandLine, radius: 20 }).margin({ bottom: 8 }).height(36)
           .onClick(() => {
@@ -189,44 +193,61 @@ struct Dialogue {
     }.width('100%').layoutWeight(1)
   }
 
+  private async addImage(): Promise<void> {
+    const chat = this.chat
+    try {
+      const images = await addPictures(chat.images, 9, false)
+      if (chat === this.chat && chat.writable) chat.images = images
+    } catch (error) {
+      chat.error((error as Error).message)
+    }
+  }
+
   @Builder
   input() {
-    if (this.chat.source?.title && !this.chat.snapshot?.pendingInterrupt?.approvalId) {
-      Row({ space: 8 }) {
-        SymbolGlyph($r('sys.symbol.doc_text')).fontSize(16).fontColor([Ink.brand])
-        Text(this.chat.source?.title).fontSize(14).fontColor(Ink.secondary).maxLines(1)
-          .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
-      }.width('100%').padding({ left: 20, right: 20, top: 6, bottom: 4 })
-    }
-    if (this.chat.review?.uncertain && !this.chat.review.dismissed && !this.chat.busy) {
-      Row() {
-        Text('结果待核对').fontColor(Ink.gold).fontSize(14).layoutWeight(1)
-        Button('查看记录').backgroundColor(Color.Transparent).fontColor(Ink.brand).fontSize(14)
-          .onClick(() => {
-            if (this.chat.review?.uncertain) this.chat.review.view(this.chat.review.uncertain)
-          })
-        IconButton({ label: '关闭提醒', icon: $r('sys.symbol.xmark'), diameter: 14,
-          action: () => {
-            if (this.chat.review) this.chat.review.dismissed = true
-          } })
-      }.width('100%').padding({ left: 20, right: 6 })
-    }
-    if (this.chat.snapshot?.pendingInterrupt && !this.chat.busy &&
-      (this.chat.snapshot?.pendingInterrupt?.reason !== 'tool_approval' || !this.chat.review?.current)) {
-      Row({ space: 12 }) {
-        Text(this.chat.snapshot?.pendingInterrupt?.message).fontSize(14).fontColor(Ink.secondary)
-          .layoutWeight(1).maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis })
-        if (this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user') {
-          Button('取消本轮').fontSize(14).fontColor(Ink.brand).backgroundColor(Color.Transparent)
-            .onClick(() => this.chat.dismiss())
-        }
-      }.padding({ left: 18, right: 8, top: 6, bottom: 6 }).width('100%')
-    }
-    if (this.chat.busy || !this.chat.snapshot?.pendingInterrupt ||
-        this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user') {
+    if (this.chat.running || this.chat.waiting) {
       Row({ space: 6 }) {
+        Text(this.chat.stopping ? '正在停止' : this.chat.waiting ? '请处理待答事项' :
+          this.chat.canControl ? '可以继续补充要求' : '助手正在其他窗口处理').fontSize(14)
+          .fontColor(Ink.secondary).layoutWeight(1)
+        if (this.chat.canControl) {
+          Button(this.chat.waiting ? '停止全部等待' : '停止').fontSize(14).fontColor(Ink.brand)
+            .backgroundColor(Ink.soft).enabled(!this.chat.stopping).onClick(() => this.chat.cancel())
+        } else {
+          Button('刷新').fontSize(14).fontColor(Ink.brand).backgroundColor(Ink.soft).onClick(() => this.chat.refresh())
+        }
+      }.width('100%').padding({ left: 10, right: 6 })
+    } else if (this.chat.threadId && this.chat.lines.length && !this.chat.busy) {
+      Row() {
+        Blank()
+        Button('继续').fontSize(14).height(32).fontColor(Ink.brand).backgroundColor(Color.Transparent)
+          .enabled(this.chat.writable).onClick(() => this.chat.resume())
+      }.width('100%')
+    }
+    if (!this.chat.waiting) {
+      if (this.chat.references.length) {
+        Scroll() {
+          Row({ space: 6 }) {
+            ForEach(this.chat.references, (item: Attachment, index: number) => {
+              Row() {
+                Text(item.label).fontSize(14).fontColor(Ink.brand).maxLines(1).constraintSize({ maxWidth: 175 })
+                  .textOverflow({ overflow: TextOverflow.Ellipsis }).onClick(() => this.chat.view(item.reference))
+                IconButton({ label: '移除引用', icon: $r('sys.symbol.xmark'), diameter: 13,
+                  action: () => { this.chat.references.splice(index, 1) } })
+              }.padding({ left: 10 }).backgroundColor(Ink.soft).borderRadius(16)
+            }, (item: Attachment, i: number) => i + item.label)
+          }
+        }.scrollable(ScrollDirection.Horizontal).width('100%').align(Alignment.Start).enabled(this.chat.writable)
+      }
+      if (this.chat.images.length && this.chat.app) {
+        PhotoStrip({ app: this.chat.app, uris: this.chat.images, update: (uris: string[]) => { this.chat.images = uris } })
+          .enabled(this.chat.writable)
+      }
+      Row({ space: 2 }) {
+        IconButton({ label: '添加图片', icon: $r('sys.symbol.picture'), diameter: 20,
+          action: () => this.addImage() }).enabled(this.chat.writable && this.chat.images.length < 9)
         TextArea({ text: this.chat.draft,
-          placeholder: this.chat.snapshot?.pendingInterrupt?.reason === 'ask_user' ? '补充信息…' : '问问校园助手…' })
+          placeholder: this.chat.running ? '补充要求…' : '问问校园助手…' }).enabled(this.chat.writable)
           .id('assistantInput-' + this.getUniqueId())
           .fontSize(16).fontColor(Ink.text).maxLines(5).maxLength(8000).backgroundColor(Color.Transparent)
           .padding({ left: 12, right: 4, top: 11, bottom: 11 }).layoutWeight(1)
@@ -240,13 +261,8 @@ struct Dialogue {
             this.send()
             return true
           })
-        IconButton({ icon: this.chat.busy ? $r('sys.symbol.stop_circle_fill') : $r('sys.symbol.arrow_up_circle_fill'),
-          label: this.chat.busy ? '停止' : '发送', diameter: 35,
-          tint: this.chat.busy || this.canSend ? Ink.brand : Ink.brandLine,
-          action: () => {
-            if (this.chat.busy) this.chat.cancel()
-            else this.send()
-          } }).enabled(this.chat.busy ? !this.chat.stopping : this.canSend)
+        IconButton({ icon: $r('sys.symbol.arrow_up_circle_fill'), label: '发送', diameter: 35,
+          tint: this.canSend ? Ink.brand : Ink.brandLine, action: () => this.send() }).enabled(this.canSend)
       }.width('100%').alignItems(VerticalAlign.Bottom).padding(5).borderRadius(26).backgroundColor(Ink.paper)
         .border({ width: 1, color: this.keyboard ? Ink.brandLine : Ink.line })
         .shadow({ radius: 14, color: '#0D472754', offsetY: 3 }).margin({ top: 6, bottom: 11 })
@@ -255,7 +271,7 @@ struct Dialogue {
 
   build() {
     Column() {
-      if (this.chat.lines.length || this.chat.busy) {
+      if (this.chat.lines.length || this.chat.busy || this.chat.running || this.chat.waiting) {
         this.body()
       } else if (this.chat.loading || this.chat.needsSync) {
         Notice({ busy: this.chat.loading, title: '无法读取对话', body: this.chat.notice, label: '重新查询',

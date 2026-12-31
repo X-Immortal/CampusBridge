@@ -1,11 +1,15 @@
+import { Page } from '../business/Campus'
+import { Attachment, DisplayBlock } from '../agent/context'
+import { QuestionPanel } from '../agent/QuestionPanel'
 import { AGenUIContainer } from '@agenui/agenui'
 import { Ink, NextFrame } from './Common'
-import { Line } from './ChatModel'
+import { ChatModel, Line } from './ChatModel'
 import { Reply } from './Reply'
 
 @ComponentV2
 export struct AssistantLine {
   @Require @Param item: Line
+  @Param chat: ChatModel | undefined = undefined
   @Param typing: boolean = false
 
   build() {
@@ -23,8 +27,41 @@ export struct AssistantLine {
         }
       } else if (this.item.role === 'assistant') {
         Reply({ content: this.item.content, typing: this.typing })
+      } else if (this.item.question && this.chat) {
+        QuestionPanel({ item: this.item, card: this.item.question, chat: this.chat })
+      } else if (this.item.role === 'record') {
+        Row({ space: 6 }) {
+          Text(this.item.content).fontSize(14).lineHeight(21).layoutWeight(1)
+            .fontColor(this.item.result?.failed ? Ink.gold : Ink.secondary)
+          if (this.item.result?.read) {
+            Button('查看原图').backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(14)
+              .onClick(() => this.chat?.app?.open(Page.Images, { read: this.item.result?.read }))
+          } else if (this.item.result?.taskId || this.item.result?.postId || this.item.result?.draftId) {
+            Button(this.item.result?.taskId ? '查看任务' : this.item.result?.draftId ? '查看草稿' : '查看帖子')
+              .backgroundColor(Ink.soft).fontColor(Ink.brand).fontSize(14).onClick(() => {
+                const result = this.item.result
+                if (result?.taskId) this.chat?.app?.open(Page.Task, { id: result.taskId })
+                else if (result?.postId) this.chat?.app?.open(Page.Post, { id: result.postId })
+                else if (result?.draftId) this.chat?.app?.open(Page.TaskEdit, { id: result.draftId, text: 'draft' })
+              })
+          }
+        }.width('100%')
       } else {
-        Text(this.item.content).fontSize(16).lineHeight(24).fontColor(Ink.text).copyOption(CopyOptions.InApp)
+        Column({ space: 7 }) {
+          ForEach(this.item.references, (ref: Attachment) => {
+            Text(ref.label).fontSize(14).fontColor(Ink.brand).onClick(() => this.chat?.view(ref.reference))
+          })
+          ForEach(this.item.blocks, (block: DisplayBlock) => {
+            if (block.image) {
+              Image(block.image).width(180).height(152).borderRadius(10).objectFit(ImageFit.Contain)
+                .onClick(() => {
+                  if (block.image) this.chat?.app?.open(Page.Images, { images: [block.image] })
+                })
+            } else {
+              Text(block.text).fontSize(16).lineHeight(24).fontColor(Ink.text).copyOption(CopyOptions.InApp)
+            }
+          })
+        }.alignItems(HorizontalAlign.Start)
           .padding({ left: 14, right: 14, top: 10, bottom: 10 }).constraintSize({ maxWidth: '88%' })
           .backgroundColor(Ink.soft).borderRadius({ topLeft: 16, topRight: 5, bottomLeft: 16, bottomRight: 16 })
       }

@@ -9,19 +9,19 @@ import { lastValueFrom } from 'rxjs'
 import { Wire, send, tokens } from './wire'
 
 const surfaceId = 'task7'
-const create = { version: 'v0.9', createSurface: { surfaceId, catalogId } }
-const update = { version: 'v0.9', updateComponents: { surfaceId, components: [
-  { id: 'root', component: 'TaskCard', title: { path: '/title' }, taskId: 7 }
+const create = { version: 'v0.9.1', createSurface: { surfaceId, catalogId } }
+const update = { version: 'v0.9.1', updateComponents: { surfaceId, components: [
+  { id: 'root', component: 'Text', text: { path: '/title' } }
 ] } }
-const data = { version: 'v0.9', updateDataModel: { surfaceId, path: '', value: { title: '借书' } } }
+const data = { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { title: '借书' } } }
 const operations = [create, update, data]
 const snapshot = {
   type: 'ACTIVITY_SNAPSHOT', messageId: surfaceId, activityType: 'a2ui-surface',
-  content: { a2ui_operations: operations }
+  content: { presentation: 'inline', surfaceId, a2ui_operations: operations }
 }
 const interrupt = { id: 'i', reason: 'tool_approval', message: '确认操作' }
 const reply = { interruptId: 'i', status: 'resolved' as const,
-  payload: { approvalId: 'a', decisions: [{ type: 'reject' }] } }
+  payload: { type: 'reject' } }
 const action = { name: 'askTask', sourceComponentId: 'ask', surfaceId, context: { taskId: 7 } }
 const input: RunAgentInput = { threadId: 't', runId: 'r', messages: [], tools: [], context: [], resume: [reply] }
 const started = (runId: string) => ({ type: 'RUN_STARTED', threadId: 't', runId })
@@ -60,9 +60,9 @@ test('逐字节 UTF-8 与 CRLF 分帧，SDK 拼接消息、应用补丁并仅投
     { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm', delta: '校' },
     { type: 'TEXT_MESSAGE_CONTENT', messageId: 'm', delta: '园📚' },
     { type: 'TEXT_MESSAGE_END', messageId: 'm' },
-    snapshot, { ...snapshot, content: { a2ui_operations: [create, data] } }, finished(runId, true)
+    snapshot, { ...snapshot, content: { presentation: 'inline', surfaceId, a2ui_operations: [create, data] } }, finished(runId, true)
   ]))
-  const agent = new HarmonyAgent('t', wire, { tokens, async cancel() {} })
+  const agent = new HarmonyAgent('t', wire, { tokens })
   const { calls } = projection(agent)
   await agent.submit({ text: '查询' })
   assert.deepEqual(calls, ['id2:查询', 'm:校', 'm:校园📚',
@@ -78,18 +78,18 @@ test('逐字节 UTF-8 与 CRLF 分帧，SDK 拼接消息、应用补丁并仅投
 
 test('冷启动按 timeline 混排，挂起审批只能恢复，动作剔除 timestamp，旧消息不重发', async () => {
   const wire = new Wire(({ runId }, sink) => send(sink, [started(runId), finished(runId)]))
-  const agent = new HarmonyAgent('t', wire, { tokens, async cancel() {} })
+  const agent = new HarmonyAgent('t', wire, { tokens })
   const { calls, timeline } = projection(agent)
   timeline.restore({ timeline: [
     { kind: 'message', itemId: 'm', content: '上文', role: 'user' },
-    { kind: 'surface', surfaceId, operations },
+    { kind: 'surface', itemId: 's', surfaceId, operations },
     { kind: 'form_reply', itemId: 'f', payload: { ok: true }, role: 'user' }
-  ], pendingInterrupt: { interruptId: 'i', reason: 'tool_approval', approvalId: 'a', message: '确认', surfaceId } }, agent)
+  ], pendingInterrupts: [{ interruptId: 'i', reason: 'tool_approval', message: '确认' }] }, agent)
   assert.deepEqual(calls, ['m:上文', 'task7:createSurface,updateComponents,updateDataModel', 'f:是'])
   await assert.rejects(agent.submit({ userAction: action }), { code: 'INTERRUPT_PENDING' })
   await agent.submit({ resume: reply })
   await agent.submit({ text: '新消息' })
-  await agent.submit({ userAction: readAction(JSON.stringify({ version: 'v0.9', action: { ...action, timestamp: 0 } })) })
+  await agent.submit({ userAction: readAction(JSON.stringify({ version: 'v0.9.1', action: { ...action, timestamp: 0 } })) })
   assert.deepEqual(wire.inputs[0].resume, [reply])
   assert.deepEqual(wire.inputs[0].messages, [])
   assert.equal(wire.inputs[1].messages.length, 1)
@@ -102,13 +102,13 @@ test('冷启动按 timeline 混排，挂起审批只能恢复，动作剔除 tim
 
 test('ask_user 文本答复转为单条 resume，Surface 删除时投影退场', async () => {
   const wire = new Wire(({ runId }, sink) => send(sink, [started(runId),
-    { ...snapshot, content: { a2ui_operations: [{ version: 'v0.9', deleteSurface: { surfaceId } }] } },
+    { ...snapshot, content: { presentation: 'inline', surfaceId, a2ui_operations: [{ version: 'v0.9.1', deleteSurface: { surfaceId } }] } },
     finished(runId)]))
-  const agent = new HarmonyAgent('t', wire, { tokens, async cancel() {} })
+  const agent = new HarmonyAgent('t', wire, { tokens })
   const { calls, timeline } = projection(agent)
-  timeline.restore({ timeline: [{ kind: 'surface', surfaceId, operations }],
-    pendingInterrupt: { interruptId: 'q', reason: 'ask_user', surfaceId, message: '地点？' } }, agent)
-  await agent.submit({ text: '图书馆' })
+  timeline.restore({ timeline: [{ kind: 'surface', itemId: 's', surfaceId, operations }],
+    pendingInterrupts: [{ interruptId: 'q', reason: 'ask_user', message: '地点？' }] }, agent)
+  await agent.submit({ resume: { interruptId: 'q', status: 'resolved', payload: '图书馆' } })
   assert.deepEqual(wire.inputs[0].resume, [{ interruptId: 'q', status: 'resolved', payload: '图书馆' }])
   assert.equal(calls.at(-1), 'delete:task7')
 })
@@ -129,16 +129,14 @@ test('HTTP 409、RUN_ERROR、截断与非法 JSON 均通过 Observable 报错', 
   }
 })
 
-test('停止生成同时销毁本地请求和取消服务端 Run', async () => {
+test('离开窗口只释放本地流，不发送停止指令', async () => {
   const wire = new Wire(() => {})
-  const cancelled: string[] = []
-  const agent = new HarmonyAgent('t', wire, { tokens, async cancel(t, r) { cancelled.push(t, r) } })
+  const agent = new HarmonyAgent('t', wire, { tokens })
   const task = agent.submit({ text: '开始' })
   await new Promise(resolve => setImmediate(resolve))
-  await agent.abortRun()
+  await agent.detachActiveRun()
   await task
   assert.equal(wire.destroyed, 1)
-  assert.deepEqual(cancelled, ['t', wire.inputs[0].runId])
 })
 
 test('RUN_ERROR 在已开始的 Run 上只刷新凭据，避免重放已下发的操作', async () => {
@@ -156,14 +154,14 @@ test('RUN_ERROR 在已开始的 Run 上只刷新凭据，避免重放已下发�
 })
 
 test('未注册组件和非校园目录不会进入 AGenUI', () => {
-  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens, async cancel() {} })
+  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens })
   const { calls, timeline } = projection(agent)
-  timeline.restore({ pendingInterrupt: null, timeline: [
-    { kind: 'surface', surfaceId, operations: [
-      { version: 'v0.9', createSurface: { surfaceId, catalogId: 'unknown' } }
+  timeline.restore({ pendingInterrupts: [], timeline: [
+    { kind: 'surface', itemId: 's', surfaceId, operations: [
+      { version: 'v0.9.1', createSurface: { surfaceId, catalogId: 'unknown' } }
     ] },
-    { kind: 'surface', surfaceId, operations: [create, {
-      version: 'v0.9', updateComponents: { surfaceId, components: [{ id: 'root', component: 'Web' }] }
+    { kind: 'surface', itemId: 's', surfaceId, operations: [create, {
+      version: 'v0.9.1', updateComponents: { surfaceId, components: [{ id: 'root', component: 'Web' }] }
     }] }
   ] }, agent)
   assert.equal(calls.length, 2)
@@ -171,14 +169,14 @@ test('未注册组件和非校园目录不会进入 AGenUI', () => {
 })
 
 test('AGenUI 将完整快照的根数据转换为可绑定路径并保留原始消息', () => {
-  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens, async cancel() {} })
+  const agent = new HarmonyAgent('t', new Wire(() => {}), { tokens })
   const chunks: string[] = []
   const timeline = new Timeline({
     text() {}, remove() {}, surface(_id, items) { chunks.push(...items) }, error(message) { assert.fail(message) }
   })
-  timeline.restore({ timeline: [{ kind: 'surface', surfaceId, operations }], pendingInterrupt: null }, agent)
+  timeline.restore({ timeline: [{ kind: 'surface', itemId: 's', surfaceId, operations }], pendingInterrupts: [] }, agent)
   const [card] = JSON.parse(chunks[1]).updateComponents.components
-  assert.equal(card.taskId, 7)
+  assert.equal(card.text.path, '/title')
   assert.equal(JSON.parse(chunks[2]).updateDataModel.path, '/')
   assert.equal(data.updateDataModel.path, '')
   assert.equal(update.updateComponents.components[0].id, 'root')

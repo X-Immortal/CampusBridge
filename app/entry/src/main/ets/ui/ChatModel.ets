@@ -1,12 +1,15 @@
+import { Answer, compose, Content, MessageInput, Picture, QuestionCard, Reference, Submission } from '../agent/messages'
+import { changesBusiness, ResultView, toolResult } from '../agent/results'
+import { readUploads } from './Attachments'
 import { common } from '@kit.AbilityKit'
 import { util } from '@kit.ArkTS'
 import { ISurfaceManagerListener, Surface, SurfaceManager } from '@agenui/agenui'
-import { ThreadDetail, ThreadSource } from '../agent/assistantApi'
-import { draftSource, stillRelevant, taskSource } from '../agent/context'
-import { Proposal, receipt, Receipt } from '../agent/approval'
+import { Approval, ThreadDetail, ThreadSource } from '../agent/assistantApi'
+import { attachment, Attachment, blocks, DisplayBlock, sources, referenceId } from '../agent/context'
+import { Proposal } from '../agent/approval'
 import { ReviewSession } from '../agent/ReviewSession'
 import { Conversation } from '../agent/conversation'
-import { latestHistory, olderHistory } from '../agent/history'
+import { formAnswer, latestHistory, olderHistory } from '../agent/history'
 import { Network } from '../agent/Network'
 import { Projection, readAction } from '../agent/projection'
 import { fieldUpdate, FieldValue, nativeTarget } from '../agent/cards'
@@ -19,6 +22,13 @@ import { attachCards, detachCards } from './BusinessCards'
 @ObservedV2
 export class Line {
   @Trace content: string = ''
+  @Trace blocks: DisplayBlock[] = []
+  @Trace references: Attachment[] = []
+  @Trace question?: QuestionCard
+  @Trace status: string = ''
+  @Trace reply: string = ''
+  @Trace questionId: string = ''
+  @Trace result?: ResultView
   @Trace height: number = 0
   @Trace ready: boolean = false
   pending: string[] = []
@@ -39,8 +49,7 @@ export class Line {
 
 export function assistantIssue(error: Error): string {
   if (error instanceof ServiceError) {
-    if (error.code === 'APPROVAL_STALE') return '操作已变化，请核对最新进展'
-    if (error.code === 'WRITE_ALREADY_ATTEMPTED') return '结果待核对，请先查看业务记录'
+    if (error.code === 'AUTHENTICATION_REQUIRED') return '登录状态已变化，请核对已保存的结果'
     if (error.status === 404 && error.code === 'RESOURCE_NOT_FOUND') return error.message
     if (error.status && error.status !== 404 && error.status < 500) return error.message
   }
@@ -63,9 +72,40 @@ export class ChatModel implements Projection {
   @Trace needsSync: boolean = false
   @Trace source?: ThreadSource
   @Trace streaming: string = ''
-  @Trace review?: ReviewSession
-  @Trace outcome?: Receipt
-  private approving?: Proposal
+  @Trace reviews: ReviewSession[] = []
+  @Trace references: Attachment[] = []
+  @Trace images: string[] = []
+  @Trace sending: boolean = false
+  @Trace live: boolean = false
+  private accepted?: () => void
+  private poll: number = -1
+  private network: Network
+
+  constructor(network: Network = new Network(apiOrigin)) {
+    this.network = network
+  }
+
+  @Computed
+  get running(): boolean {
+    return this.busy ? this.live : this.snapshot?.executionState === 'running'
+  }
+
+  @Computed
+  get waiting(): boolean {
+    return !this.busy && this.snapshot?.executionState === 'waiting'
+  }
+
+  @Computed
+  get canControl(): boolean {
+    return this.waiting || (this.running && (this.live || this.snapshot?.isInitiator === true))
+  }
+
+  @Computed
+  get writable(): boolean {
+    return !this.loading && !this.needsSync && !this.stopping && !this.sending &&
+      (this.running ? this.canControl : !this.busy && !this.waiting)
+  }
+
   private presented: boolean = false
 
   get visible(): boolean {
@@ -74,15 +114,14 @@ export class ChatModel implements Projection {
 
   set visible(value: boolean) {
     this.presented = value
-    if (!value) this.review?.pause()
+    if (!value) this.reviews.forEach((review: ReviewSession) => review.pause())
+    this.schedule()
   }
   finished?: (model: ChatModel) => void
-  private app?: Campus
+  app?: Campus
   private user: number = 0
-  private readonly network: Network = new Network(apiOrigin)
   private byId: Map<string, Line> = new Map()
   private restoring?: Line[]
-  private generated: Line[] = []
   private manager?: SurfaceManager
   private conversation?: Conversation
   private closed: boolean = false
@@ -91,14 +130,11 @@ export class ChatModel implements Projection {
     this.app = app
     this.user = app?.userId ?? 0
     this.source = source
+    this.references = sources(source)
     this.threadId = id
     const manager = new SurfaceManager(context)
     this.manager = manager
-    if (app) {
-      this.review = new ReviewSession(app, source, () => this.threadId, () => this.refresh(),
-        (value: Proposal, approve: boolean) => this.decide(value, approve))
-    }
-    attachCards(manager.getInstanceId(), app, this.review, (event: string) => this.action(event),
+    attachCards(manager.getInstanceId(), app, (event: string) => this.action(event),
       (id: string, path: string, value: FieldValue) => {
         if (this.valid() && this.byId.has(id)) this.render([fieldUpdate(id, path, value)])
       })
@@ -134,22 +170,42 @@ export class ChatModel implements Projection {
 
   private line(id: string, role: string, instance: number = 0): Line {
     let item = this.byId.get(id)
-    if (!item && this.restoring && role !== 'surface') {
-      const index = this.generated.findIndex((line: Line) => line.role === role)
-      if (index >= 0) {
-        item = this.generated.splice(index, 1)[0]
-        item.id = id
-      }
-    }
     if (!item) {
       item = new Line(id, role, instance)
-      if (!this.restoring && role !== 'surface') this.generated.push(item)
       this.byId.set(id, item)
       if (!this.restoring) this.lines.push(item)
     }
     if (this.restoring) this.restoring.push(item)
     else this.change++
     return item
+  }
+
+  started(): void {
+    if (!this.valid()) return
+    this.live = true
+    this.accepted?.()
+    this.accepted = undefined
+  }
+
+  message(id: string, content: Content, references: Reference[], questionId?: string): void {
+    if (!this.valid()) return
+    const item = this.line(id, 'user')
+    item.blocks = blocks(content)
+    item.references = references.map((ref: Reference) => attachment(ref))
+    item.questionId = questionId ?? ''
+  }
+
+  question(card: QuestionCard, status: string, reply?: string): void {
+    if (!this.valid()) return
+    const line = this.line('question:' + card.questionId, 'question')
+    line.question = card
+    line.status = status
+    line.reply = reply ?? ''
+    this.progress = ''
+  }
+
+  decision(id: string, approval: Approval, approved: boolean): void {
+    this.line(id, 'record').content = approval.actionTitle + (approved ? ' · 已同意' : ' · 已拒绝')
   }
 
   text(id: string, role: string, content: string): void {
@@ -208,19 +264,43 @@ export class ChatModel implements Projection {
     this.progress = label
   }
 
-  result(name: string, content: string): void {
-    if (!this.valid() || !this.approving || this.outcome) return
-    this.outcome = receipt(this.approving.approval, name, content)
+  result(name: string, content: string, callId: string, failed: boolean): void {
+    if (!this.valid() || !this.app) return
+    const line = this.line('result:' + callId, 'record')
+    line.result = toolResult(this.app.api, name, content, failed)
+    line.content = line.result.text
+    if (this.restoring || line.result.failed) return
+    if (name === 'reply_to_post' || name === 'publish_community_post') this.app.feedVersion++
+    else if (changesBusiness(name)) {
+      this.app.taskChanged()
+      this.app.pointsVersion++
+    }
   }
 
-  showRecord(): void {
-    const target = this.outcome?.target
-    if (target?.taskId) this.app?.open(Page.Task, { id: target.taskId })
-    if (target?.postId) this.app?.open(Page.Post, { id: target.postId, replyId: target.replyId })
+  view(ref: Reference): void {
+    const app = this.app
+    if (!app) return
+    const id = referenceId(ref)
+    if (ref.type === 'draft') app.open(Page.TaskEdit, { id, text: 'draft' })
+    else if (ref.type === 'user') app.open(Page.Profile, { id })
+    else if (ref.type === 'post') app.open(Page.Post, { id })
+    else if (ref.type === 'reply') app.open(Page.Post, { id: ref.postId, replyId: id })
+    else if (ref.type === 'notification') this.notification(id)
+    else app.open(Page.Task, { id: ref.taskId, proofId: ref.type === 'proof' ? id : undefined,
+      applicationId: ref.type === 'application' ? id : undefined,
+      negotiationId: ref.type === 'negotiation' ? id : undefined })
+  }
+
+  private async notification(id: number): Promise<void> {
+    try {
+      const item = (await this.app?.api.notifications.getNotification(id))?.data.data
+      if (this.valid() && item) this.notice = item.title + ' · ' + item.content
+    } catch (error) {
+      this.notice = '通知已不可见'
+    }
   }
 
   private restore(detail: ThreadDetail): void {
-    if (this.source && !stillRelevant(this.source, detail)) this.source = undefined
     this.snapshot = detail
     const restored: Line[] = []
     this.restoring = restored
@@ -229,7 +309,6 @@ export class ChatModel implements Projection {
     } finally {
       this.restoring = undefined
     }
-    this.generated = []
     this.lines = restored
     this.byId.clear()
     restored.forEach((line: Line) => this.byId.set(line.id, line))
@@ -237,49 +316,33 @@ export class ChatModel implements Projection {
     this.change++
   }
 
-  private async sync(): Promise<void> {
-    if (!this.threadId || !this.app || !this.valid()) return
-    const detail = await this.app.api.assistant.thread(this.threadId)
-    if (!this.valid()) return
-    const previous = this.snapshot
-    const oldId = previous ? previous.activeDraftId : this.source?.draftId
-    const oldVersion = previous ? previous.activeDraftVersion : this.source?.draftVersion
-    this.restore(latestHistory(previous, detail))
-    if ((this.busy || previous) && ((oldId ?? null) !== detail.activeDraftId ||
-        (oldVersion ?? null) !== detail.activeDraftVersion)) this.app.taskVersion++
-    await this.refreshSource(detail)
-    if (this.valid()) await this.review?.restore(detail, this.visible)
+  private schedule(): void {
+    clearTimeout(this.poll)
+    if (this.valid() && this.visible && !this.busy && !this.needsSync && this.running) {
+      this.poll = setTimeout(() => this.refresh(), 3000)
+    }
   }
 
-  private async refreshSource(detail: ThreadDetail): Promise<void> {
-    if (!this.app || !this.valid()) return
-    const draftId = detail.activeDraftId
-    const taskId = detail.activeTaskContext?.taskId
-    try {
-      if (draftId && (!taskId || this.source?.draftId)) {
-        const saved = (await this.app.api.tasks.getTaskDraft(draftId)).data.data
-        if (this.valid()) this.source = saved ? draftSource(saved) : undefined
-      } else if (taskId && (!draftId || this.source?.taskId)) {
-        const task = (await this.app.api.tasks.getTaskDetail(taskId)).data.data
-        if (this.valid()) this.source = task ? taskSource(task) : undefined
-      }
-    } catch (error) {
-      this.source = undefined
-    }
+  private async sync(): Promise<void> {
+    const app = this.app
+    if (!this.threadId || !app || !this.valid()) return
+    const detail = await app.api.assistant.thread(this.threadId, this.network.windowId)
+    if (!this.valid()) return
+    this.restore(latestHistory(this.snapshot, detail))
+    this.reviews = detail.pendingInterrupts.filter(item => !!item.approval).map(item =>
+      this.reviews.find((review: ReviewSession) => review.interruptId === item.interruptId) ??
+        new ReviewSession(app, this.network.windowId, item.interruptId, this.source, () => this.threadId,
+          () => this.refresh(), (value: Proposal, approve: boolean) => this.decide(value, approve)))
+    await Promise.all(this.reviews.map((review: ReviewSession) => review.restore(detail, this.visible)))
   }
 
   recheck(): void {
-    if (!this.visible || this.busy || this.loading || this.needsSync) return
-    if (this.review?.current) {
-      this.refresh()
-    } else if (this.snapshot?.activeDraftId) {
-      this.refreshSource(this.snapshot)
-    }
+    if (this.visible && !this.needsSync && (this.waiting || this.running)) this.refresh()
   }
 
   async refresh(): Promise<void> {
     if (this.loading || this.busy || !this.threadId || !this.valid()) return
-    this.review?.pause()
+    this.reviews.forEach((review: ReviewSession) => review.pause())
     this.loading = true
     this.notice = ''
     try {
@@ -289,6 +352,7 @@ export class ChatModel implements Projection {
       this.notice = assistantIssue(error as Error)
     } finally {
       this.loading = false
+      this.schedule()
     }
   }
 
@@ -297,21 +361,82 @@ export class ChatModel implements Projection {
     if (!snapshot?.nextBefore || !this.app || this.busy || this.loading || !this.valid()) return
     this.loading = true
     try {
-      const more = await this.app.api.assistant.thread(this.threadId, snapshot.nextBefore)
+      const more = await this.app.api.assistant.thread(this.threadId, this.network.windowId, snapshot.nextBefore)
       if (this.valid() && snapshot === this.snapshot) this.restore(olderHistory(snapshot, more))
     } catch (error) {
       this.notice = assistantIssue(error as Error)
     } finally {
       this.loading = false
+      this.schedule()
     }
   }
 
-  send(text: string): void {
-    if (!text.trim()) return
-    this.perform((chat: Conversation) => {
-      if (this.snapshot?.pendingInterrupt?.reason === 'ask_user') this.text(this.network.id(), 'user', text)
-      return chat.send(text)
-    }, text)
+  async send(text: string): Promise<void> {
+    if (!this.writable || (!text.trim() && !this.images.length)) return
+    this.sending = true
+    try {
+      const pictures: Picture[] = []
+      if (this.images.length) {
+        const encoder = new util.Base64Helper()
+        for (const file of await readUploads(this.images)) {
+          pictures.push({ type: 'image', source: { type: 'data', mimeType: file.type,
+            value: await encoder.encodeToString(new Uint8Array(file.bytes)) } })
+        }
+      }
+      if (!this.valid()) return
+      const input: MessageInput = { text, pictures, references: this.references.map(item => item.reference) }
+      this.dispatch(input, () => {
+        this.draft = ''
+        this.images = []
+        this.references = []
+        this.sending = false
+      })
+    } catch (error) {
+      this.sending = false
+      this.error((error as Error).message)
+    }
+  }
+
+  private dispatch(input: Submission, accepted?: () => void): void {
+    if (this.running) this.steer(input, accepted)
+    else this.perform((chat: Conversation) => chat.submit(input), accepted)
+  }
+
+  private async steer(input: Submission, accepted?: () => void): Promise<void> {
+    if (!this.app || !this.canControl || this.stopping || !this.valid()) {
+      this.sending = false
+      return
+    }
+    this.sending = true
+    try {
+      const body = compose(input, () => this.network.id())
+      const result = await this.app.api.assistant.steer(this.threadId, this.network.windowId, body)
+      if (!this.valid()) return
+      accepted?.()
+      if (body.messages.length && this.live) {
+        this.message('message:' + result.messageId, body.messages[0].content as Content, body.forwardedProps?.references ?? [])
+      }
+    } catch (error) {
+      this.notice = assistantIssue(error as Error)
+    } finally {
+      this.sending = false
+      if (!this.busy) this.refresh()
+    }
+  }
+
+  resume(): void {
+    if (this.writable && !this.running) this.dispatch({ continue: true })
+  }
+
+  answer(card: QuestionCard, answer: Answer): void {
+    if (!this.valid() || this.sending || this.stopping || this.needsSync || this.loading) return
+    if (card.mode === 'sync' && this.waiting) {
+      this.perform((chat: Conversation) => chat.answer(card, answer))
+    } else if (card.mode === 'async' && this.writable) {
+      this.dispatch({ userAction: { name: 'answer', questionId: card.questionId, answer } }, () => {
+        this.question(card, 'answered', formAnswer(answer))
+      })
+    }
   }
 
   private action(event: string): void {
@@ -327,32 +452,34 @@ export class ChatModel implements Projection {
         else app.open(Page.Task, { id: target.taskId, proofId: target.proofId })
         return
       }
-      const pending = this.snapshot?.pendingInterrupt
-      if (pending && (pending.reason !== 'ask_user' || pending.surfaceId !== action.surfaceId)) {
-        return this.error('请先处理当前问题或确认操作')
-      }
-      this.perform((chat: Conversation) => chat.action(event))
+      if (this.writable) this.dispatch({ userAction: action })
     } catch (error) {
       this.error('暂时无法处理这张卡片')
     }
   }
 
-  dismiss(): void {
-    const pending = this.snapshot?.pendingInterrupt
-    if (pending?.reason === 'ask_user') this.perform((chat: Conversation) => chat.dismissQuestion(pending.interruptId))
-  }
-
-  cancel(): void {
-    if (!this.busy || this.stopping) return
+  async cancel(): Promise<void> {
+    if (!this.app) {
+      await this.conversation?.dispose()
+      return
+    }
+    if (!this.valid() || !this.canControl || this.stopping) return
     this.stopping = true
-    this.conversation?.cancel().catch((error: Error) => {
-      if (!(error instanceof ServiceError && error.status === 404)) this.error('已停止显示，请重新核对本轮进展')
-    })
+    try {
+      const result = await this.app.api.assistant.stop(this.threadId, this.network.windowId)
+      this.stopped = result.cancelled
+    } catch (error) {
+      this.error(assistantIssue(error as Error))
+    } finally {
+      this.stopping = false
+      if (!this.busy) await this.refresh()
+    }
   }
 
   close(): void {
     this.closed = true
-    this.review?.pause()
+    clearTimeout(this.poll)
+    this.reviews.forEach((review: ReviewSession) => review.pause())
     this.finished = undefined
     this.conversation?.dispose().catch(() => {})
     if (this.manager) detachCards(this.manager.getInstanceId())
@@ -361,62 +488,45 @@ export class ChatModel implements Projection {
   }
 
   private decide(value: Proposal, approve: boolean): void {
-    if (!this.visible || this.busy || this.loading || this.needsSync || !this.valid()) {
-      this.refresh()
-      return
-    }
-    this.perform((chat: Conversation) => chat.decide(value.interruptId, value.approval.approvalId, approve),
-      '', approve ? value : undefined)
+    if (!this.visible || !this.waiting || this.loading || this.needsSync || !this.valid()) return
+    this.perform((chat: Conversation) => chat.decide(value.interruptId, value.approval.toolCallId, approve))
   }
 
-  private async perform(run: (chat: Conversation) => Promise<void>, text: string = '', write?: Proposal): Promise<void> {
-    if (!this.valid() || this.busy || this.loading || this.needsSync) return
+  private async perform(run: (chat: Conversation) => Promise<void>, accepted?: () => void): Promise<void> {
+    if (!this.valid() || this.busy || this.loading || this.needsSync || this.stopping) {
+      this.sending = false
+      return
+    }
     this.busy = true
-    this.approving = write
-    this.outcome = undefined
-    if (write && this.review) this.review.dismissed = false
+    this.accepted = accepted
     this.stopped = false
     this.notice = ''
     this.progress = ''
-    if (text) this.draft = ''
     try {
       if (!this.threadId && this.app) {
-        const created = await this.app.api.assistant.create(this.source)
+        const created = await this.app.api.assistant.create(this.references.length ? this.source : undefined)
         if (!this.valid()) return
         this.threadId = created.threadId
         this.conversation = new Conversation(this.threadId, this.network, this.app.api, this)
       }
-      if (this.stopping || !this.conversation) {
-        if (text && !this.draft) this.draft = text
-        return
-      }
-      await run(this.conversation)
+      if (this.conversation) await run(this.conversation)
     } catch (error) {
-      if (text && !this.draft && !this.stopping) this.draft = text
-      if (!this.stopping) this.notice = assistantIssue(error as Error)
-      if (write && this.review && (!(error instanceof ServiceError) || error.code === 'WRITE_ALREADY_ATTEMPTED' ||
-        error.status >= 500 || !error.status)) this.review.uncertain = write
+      if (error instanceof ServiceError && error.code === 'RUN_CANCELLED') this.stopped = true
+      else this.notice = assistantIssue(error as Error)
     } finally {
+      this.live = false
+      if (this.accepted) this.sending = false
+      this.accepted = undefined
       this.progress = ''
-      this.approving = undefined
-      if (write && this.valid() && this.app) {
-        if (write.approval.actionName === 'publish_community_post') this.app.feedVersion++
-        else {
-          this.app.pointsVersion++
-          this.app.taskChanged()
-        }
-      }
       try {
         await this.sync()
       } catch (error) {
         this.needsSync = true
-        if (write && this.review) this.review.uncertain = write
         this.notice = '会话进度待核对，请重新查询'
       }
       this.streaming = ''
-      this.stopped = this.stopping
-      this.stopping = false
       this.busy = false
+      this.schedule()
       if (this.valid()) this.finished?.(this)
     }
   }

@@ -1,6 +1,12 @@
-import { HarmonyAgent, type AgentServices } from './HarmonyAgent'
-import { Timeline, readAction, type Projection, type Thread } from './projection'
+import { HarmonyAgent, type AgentServices, type Trigger } from './HarmonyAgent'
+import { Timeline, type Projection, type Thread } from './projection'
 import type { StreamPort } from './stream'
+import type { Answer, CanvasContext, QuestionCard, QuestionAnswer } from './messages'
+
+export function questionReply(card: QuestionCard, answer: Answer): QuestionAnswer {
+  if (typeof answer === 'string' ? !answer.trim() : !Object.keys(answer).length) throw new Error('请填写答复')
+  return { name: 'answer', questionId: card.questionId, answer }
+}
 
 export class Conversation {
   private readonly agent: HarmonyAgent
@@ -17,42 +23,32 @@ export class Conversation {
     this.timeline.restore(thread, this.agent)
   }
 
-  send(text: string): Promise<void> {
-    return this.agent.submit({ text })
+  submit(trigger: Trigger, context?: CanvasContext): Promise<void> {
+    return this.agent.submit(trigger, context)
   }
 
-  async action(json: string): Promise<void> {
-    const userAction = readAction(json)
-    if (userAction.name === 'navigateNative') throw new Error('请在本机打开详情')
-    const interrupt = this.agent.pendingInterrupts[0]
-    if (interrupt?.reason === 'ask_user') {
-      if (userAction.surfaceId !== interrupt.metadata?.surfaceId) throw new Error('请先回答当前问题')
-      await this.agent.submit({ resume: { interruptId: interrupt.id, status: 'resolved', payload: userAction.context } })
-    } else await this.agent.submit({ userAction })
+  async answer(card: QuestionCard, answer: Answer, context?: CanvasContext): Promise<void> {
+    const reply = questionReply(card, answer)
+    if (card.mode === 'async') return this.submit({ userAction: reply }, context)
+    const pending = this.agent.pendingInterrupts.find(item =>
+      item.reason === 'ask_user' && item.metadata?.questionId === card.questionId)
+    if (!pending) throw new Error('当前问题已变化')
+    await this.submit({ resume: { interruptId: pending.id, status: 'resolved', payload: answer } })
   }
 
-  async dismissQuestion(interruptId: string): Promise<void> {
-    const pending = this.agent.pendingInterrupts[0]
-    if (pending?.reason !== 'ask_user' || pending.id !== interruptId) throw new Error('当前问题已变化')
-    await this.agent.submit({ resume: { interruptId, status: 'cancelled', payload: null } })
-  }
-
-  async decide(interruptId: string, approvalId: string, approve: boolean): Promise<void> {
-    const pending = this.agent.pendingInterrupts[0]
-    if (!approvalId || !pending || pending.reason === 'ask_user' || pending.id !== interruptId ||
-        pending.metadata?.approvalId !== approvalId || pending.metadata?.surfaceId !== 'panel_' + approvalId) {
+  async decide(interruptId: string, toolCallId: string, approve: boolean): Promise<void> {
+    const pending = this.agent.pendingInterrupts.find(item => item.id === interruptId)
+    const type = approve ? 'approve' : 'reject'
+    const allowed = pending?.metadata?.allowedDecisions
+    if (!toolCallId || pending?.reason !== 'tool_approval' || pending.metadata?.toolCallId !== toolCallId ||
+      (allowed !== undefined && (!Array.isArray(allowed) || !allowed.includes(type)))) {
       throw new Error('待确认操作已变化，请重新核对')
     }
-    const payload = { approvalId, decisions: [{ type: approve ? 'approve' : 'reject' }] }
-    await this.agent.submit({ resume: { interruptId, status: 'resolved', payload } })
-  }
-
-  cancel(): Promise<void> {
-    return this.agent.abortRun()
+    await this.submit({ resume: { interruptId, status: 'resolved', payload: { type } } })
   }
 
   dispose(): Promise<void> {
     this.subscription.unsubscribe()
-    return this.cancel()
+    return this.agent.detachActiveRun()
   }
 }

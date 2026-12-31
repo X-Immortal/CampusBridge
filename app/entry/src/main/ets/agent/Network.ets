@@ -5,8 +5,11 @@ import { StreamPort, StreamSink } from './stream'
 export class Network implements StreamPort {
   private origin: string
 
-  constructor(origin: string) {
+  readonly windowId: string
+
+  constructor(origin: string, windowId: string = util.generateRandomUUID()) {
     this.origin = origin
+    this.windowId = windowId
   }
 
   id(): string {
@@ -34,7 +37,8 @@ export class Network implements StreamPort {
           'Content-Type': 'application/json',
           'Accept': 'text/event-stream',
           'Authorization': 'Bearer ' + token,
-          'X-Trace-Id': trace
+          'X-Trace-Id': trace,
+          'X-Window-Id': this.windowId
         },
         usingCache: false,
         extraData: body

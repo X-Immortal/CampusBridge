@@ -1,3 +1,5 @@
+import { Network } from './Network'
+import { apiOrigin } from '../business/Platform'
 import { common } from '@kit.AbilityKit'
 import { Campus } from '../business/Campus'
 import { ChatModel } from '../ui/ChatModel'
@@ -16,6 +18,7 @@ export class AssistantSpace {
   @Trace starting: boolean = false
   @Trace keyboard: boolean = false
   @Trace unread: Set<string> = new Set()
+  private readonly network: Network = new Network(apiOrigin)
   private app?: Campus
   private context?: common.UIAbilityContext
   private generation: number = 0
@@ -70,7 +73,7 @@ export class AssistantSpace {
   }
 
   create(source?: ThreadSource, id: string = ''): ChatModel {
-    const chat = new ChatModel()
+    const chat = new ChatModel(this.network)
     if (this.context && this.app?.userId) {
       chat.open(this.context, this.app, source, id)
       if (source) this.scoped.add(chat)

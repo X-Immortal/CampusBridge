@@ -1,3 +1,5 @@
+import type { Approval } from './assistantApi'
+import type { Content, QuestionCard, Reference } from './messages'
 import { catalogItem } from './cards'
 import { activityText, formAnswer } from './history'
 import type { AgentSubscriber } from '@ag-ui/client'
@@ -7,35 +9,59 @@ export const catalogId = 'https://campusbridge.local/a2ui/v0_9/campus_catalog.js
 const identifier = /^[A-Za-z0-9_-]{1,80}$/
 
 export interface Projection {
+  started?(): void
+  message?(id: string, content: Content, references: Reference[], questionId?: string): void
+  question?(card: QuestionCard, status: string, reply?: string): void
+  decision?(id: string, approval: Approval, approved: boolean): void
+  canvas?(event: CanvasEvent): void
   text(id: string, role: string, content: string): void
   surface(id: string, operations: string[], created: boolean): void
   remove(id: string, operation: string): void
   error(message: string): void
   activity?(label: string): void
-  result?(name: string, content: string): void
+  result?(name: string, content: string, callId: string, failed: boolean): void
+}
+
+export interface CanvasEvent {
+  surfaceId: string
+  revision: number
+  baseRevision?: number
+  open: boolean
+  a2ui_operations: unknown[]
 }
 
 export interface Pending {
   interruptId: string
-  reason: 'ask_user' | 'tool_approval' | 'CONNECTION_RETRY' | 'AUTHENTICATION_REQUIRED'
+  reason: 'ask_user' | 'tool_approval'
   message: string
-  surfaceId: string
-  approvalId?: string
+  question?: QuestionCard
+  approval?: Approval
 }
 
+interface Reply {
+  references?: Reference[]
+  questionId?: string
+}
+
+export type Item = { itemId: string } & (
+  | ({ kind: 'message', role: 'user' | 'assistant', content: Content } & Reply)
+  | ({ kind: 'form_reply', role: 'user', payload: unknown } & Reply)
+  | { kind: 'question', question: QuestionCard, status: 'pending' | 'answered' | 'cancelled', replyId?: string | null }
+  | { kind: 'decision', toolCallId: string, decision: 'approve' | 'reject', approval: Approval }
+  | { kind: 'tool_call', toolCallId: string, name: string, arguments: object }
+  | { kind: 'tool_result', toolCallId: string, status: 'success' | 'error', content: string }
+  | { kind: 'surface', surfaceId: string, operations: unknown[] }
+)
+
 export interface Thread {
-  timeline: Array<
-    { kind: 'message', itemId: string, role: 'user' | 'assistant', content: string } |
-    { kind: 'form_reply', itemId: string, role: 'user', payload: unknown } |
-    { kind: 'surface', surfaceId: string, operations: unknown[] }
-  >
-  pendingInterrupt: Pending | null
+  timeline: Item[]
+  pendingInterrupts: Pending[]
 }
 
 export function readAction(json: string): UserAction {
   const { version, action } = JSON.parse(json)
   const { name, surfaceId, sourceComponentId, context = {} } = action ?? {}
-  if (version !== 'v0.9' || ![name, surfaceId, sourceComponentId].every(
+  if (!['v0.9', 'v0.9.1'].includes(version) || ![name, surfaceId, sourceComponentId].every(
     key => typeof key === 'string' && identifier.test(key)) ||
     !context || typeof context !== 'object' || Array.isArray(context)) {
     throw new Error('A2UI 动作格式错误')
@@ -50,19 +76,43 @@ export class Timeline {
   constructor(private view: Projection) {}
 
   restore(thread: Thread, agent: HarmonyAgent) {
-    const pending = thread.pendingInterrupt
-    agent.pendingInterrupts = pending ? [{
-      id: pending.interruptId, reason: pending.reason, message: pending.message,
-      metadata: { surfaceId: pending.surfaceId, approvalId: pending.approvalId }
-    }] : []
+    agent.pendingInterrupts = thread.pendingInterrupts.map(item => ({
+      id: item.interruptId, reason: item.reason, message: item.message,
+      metadata: { ...(item.reason === 'ask_user' ? item.question : item.approval) }
+    }))
+    const calls = new Map<string, string>()
+    const replies = new Map<string, string>()
+    const questions = new Set<string>()
+    for (const item of thread.timeline) {
+      if (item.kind === 'tool_call') calls.set(item.toolCallId, item.name)
+      if (item.kind === 'decision') calls.set(item.toolCallId, item.approval.actionName)
+      if (item.kind === 'message' || item.kind === 'form_reply') {
+        const body = item.kind === 'message' ? item.content : formAnswer(item.payload)
+        if (typeof body === 'string') replies.set(item.itemId, body)
+      }
+    }
     const retained = new Set(thread.timeline.flatMap(item => item.kind === 'surface' ? [item.surfaceId] : []))
     for (const id of this.surfaces) {
-      if (!retained.has(id)) this.apply(id, [{ version: 'v0.9', deleteSurface: { surfaceId: id } }])
+      if (!retained.has(id)) this.apply(id, [{ version: 'v0.9.1', deleteSurface: { surfaceId: id } }])
     }
     for (const item of thread.timeline) {
       if (item.kind === 'surface') this.apply(item.surfaceId, item.operations)
-      else this.view.text(item.itemId, item.role,
-        item.kind === 'form_reply' ? formAnswer(item.payload) : item.content)
+      else if (item.kind === 'question') {
+        questions.add(item.question.questionId)
+        this.view.question?.(item.question, item.status, replies.get(item.replyId ?? ''))
+      } else if (item.kind === 'decision') {
+        this.view.decision?.(item.itemId, item.approval, item.decision === 'approve')
+      } else if (item.kind === 'tool_result') {
+        this.view.result?.(calls.get(item.toolCallId) ?? '', item.content, item.toolCallId, item.status === 'error')
+      } else if (item.kind !== 'tool_call') {
+        const body = item.kind === 'form_reply' ? formAnswer(item.payload) : item.content
+        if (item.role === 'user' && this.view.message) {
+          this.view.message(item.itemId, body, item.references ?? [], item.questionId)
+        } else if (typeof body === 'string') this.view.text(item.itemId, item.role, body)
+      }
+    }
+    for (const item of thread.pendingInterrupts) {
+      if (item.question && !questions.has(item.question.questionId)) this.view.question?.(item.question, 'pending')
     }
   }
 
@@ -70,7 +120,15 @@ export class Timeline {
     let changed: string | undefined
     const calls = new Map<string, string>()
     const observer: AgentSubscriber = {
-      onRunStartedEvent: () => { calls.clear() },
+      onRunStartedEvent: ({ input }) => {
+        calls.clear()
+        this.view.started?.()
+        const user = input.messages[0]
+        if (user?.role === 'user') {
+          if (this.view.message) this.view.message(user.id, user.content as Content, input.forwardedProps?.references ?? [])
+          else if (typeof user.content === 'string') this.view.text(user.id, 'user', user.content)
+        }
+      },
       onToolCallStartEvent: ({ event }) => {
         calls.set(event.toolCallId, event.toolCallName)
         this.view.activity?.(activityText(event.toolCallName))
@@ -79,16 +137,11 @@ export class Timeline {
         this.view.activity?.('')
         const name = calls.get(event.toolCallId)
         calls.delete(event.toolCallId)
-        if (name && typeof event.content === 'string') this.view.result?.(name, event.content)
+        if (typeof event.content === 'string') this.view.result?.(name ?? '', event.content, event.toolCallId, false)
       },
       onTextMessageContentEvent: ({ event }) => {
         changed = event.messageId
         this.view.activity?.('')
-      },
-      onNewMessage: ({ message }) => {
-        if (message.role === 'user' && typeof message.content === 'string') {
-          this.view.text(message.id, 'user', message.content)
-        }
       },
       onMessagesChanged: ({ messages }) => {
         if (!changed) return
@@ -100,8 +153,11 @@ export class Timeline {
         }
       },
       onActivitySnapshotEvent: ({ event }) => {
-        if (event.activityType === 'a2ui-surface') {
-          this.apply(event.messageId, event.content.a2ui_operations)
+        const content = event.content
+        if (event.activityType === 'question') this.view.question?.(content as QuestionCard, 'pending')
+        else if (event.activityType === 'a2ui-surface') {
+          if (content.presentation === 'canvas') this.view.canvas?.(content as CanvasEvent)
+          else if (content.presentation === 'inline') this.apply(content.surfaceId, content.a2ui_operations)
         }
       }
     }
@@ -115,7 +171,7 @@ export class Timeline {
     let exists = !created
     for (const op of raw) {
       const data = op?.createSurface ?? op?.updateComponents ?? op?.updateDataModel ?? op?.deleteSurface
-      if (op?.version !== 'v0.9' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
+      if (op?.version !== 'v0.9.1' || data?.surfaceId !== id || Object.keys(op).length !== 2) {
         return this.view.error('A2UI 版本或 Surface 标识不匹配')
       }
       if (op.createSurface) {
@@ -132,13 +188,13 @@ export class Timeline {
         if (!Array.isArray(data.components)) return this.view.error('卡片内容不完整')
         const components = data.components.map(catalogItem)
         if (components.includes(undefined)) return this.view.error('暂不支持这张卡片')
-        chunks.push(JSON.stringify({ version: op.version, updateComponents: { ...data, components } }))
+        chunks.push(JSON.stringify({ version: 'v0.9', updateComponents: { ...data, components } }))
         continue
       }
       // AGenUI 的根路径使用 /，服务端完整快照使用空 JSON Pointer。
       if (op.updateDataModel && data.path === '') {
-        chunks.push(JSON.stringify({ version: op.version, updateDataModel: { ...data, path: '/' } }))
-      } else chunks.push(JSON.stringify(op))
+        chunks.push(JSON.stringify({ version: 'v0.9', updateDataModel: { ...data, path: '/' } }))
+      } else chunks.push(JSON.stringify({ ...op, version: 'v0.9' }))
     }
     if (chunks.length) {
       this.view.surface(id, chunks, created)
