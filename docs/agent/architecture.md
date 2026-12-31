@@ -1,6 +1,6 @@
 # CampusBridge 2.0 总体架构设计
 
-**版本：** 1.38 · **更新日期：** 2026-12-31
+**版本：** 1.39 · **更新日期：** 2026-12-31
 
 Agent Service 管理会话、Canvas、账号设置和长期记忆。校园助手采用单主 Agent。模型根据用户目标决定如何查证、比较、表达和行动。Agent Harness 通过通用推理循环提供**消息与上下文、生成式 UI、工具执行**三类能力。1.0 业务服务管理校园互助记录并裁决业务请求。
 
@@ -42,7 +42,7 @@ flowchart TB
         FastAPI -->|Canvas API| Canvas
         Harness -->|Canvas 工具| Canvas
         FastAPI -->|清空账号记忆| Memory
-        Harness -->|召回与记忆工具| Memory
+        Harness -->|记忆中间件、工具与运行钩子| Memory
         Memory --> PG
         Canvas --> PG
         Harness --> PG
@@ -82,7 +82,7 @@ flowchart TB
 | 业务服务 | Java 17、Spring Boot、Spring Security、MyBatis-Plus、MySQL、Redis | 账号、业务规则、事务、实时通知与私信 |
 | 助手服务 | Python、FastAPI、Pydantic、`uv` | HTTP 与 SSE 接入、请求校验、依赖管理 |
 | Agent 运行时 | LangChain `create_agent()`、LangGraph | 单主模型的工具循环、流式事件、检查点与中断恢复 |
-| 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端。业务工具和助手基础工具全量常驻，Skills 索引常驻，正文与参考资料按需读取 |
+| 领域能力 | LangChain Tools、`openapi-python-client`、Agent Skills | 按 [1.0 OpenAPI](../openapi.yaml) 生成业务客户端。业务工具、助手基础工具和 Skills 索引常驻。记忆工具随账号开关提供，技能正文与参考资料按需读取 |
 | 会话与应用数据 | PostgreSQL、LangGraph PostgreSQL Checkpointer、`DeltaChannel`、psycopg、SQLAlchemy Core、Alembic | 框架管理消息增量、快照与执行恢复，应用管理会话索引、待处理输入、Canvas 和账号设置 |
 | 长期记忆 | [Mem0 OSS](https://docs.mem0.ai/components/vectordbs/dbs/pgvector)（`mem0ai`）与 PostgreSQL `pgvector` | 按账号管理自然语言记忆，支持后台批量提取、会话首次召回和模型主动读写 |
 | 模型与观测 | LangChain 模型集成、自托管 Langfuse | 供应商适配、模型和工具调用追踪、用量与延迟分析 |
@@ -95,6 +95,7 @@ flowchart TB
 | 技能与历史检索 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 技能索引常驻。模型通过[只读文件工具](design/context-engineering.md#12-虚拟文件系统与历史检索)查找和阅读共享资料及本会话归档 |
 | 长对话 | Deep Agents `SummarizationMiddleware` | 消息及工具结果依次追加，接近输入上限时主模型生成[滚动摘要](design/context-engineering.md#2-单级滚动摘要)，框架按摘要覆盖位置恢复后续原文 |
 | 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
+| 账号长期记忆 | `memory` 模块提供的 LangChain 中间件 | 按运行上下文中的账号配置提供记忆工具，首次召回的内容随会话保存。运行钩子将对话活动交给模块内部调度 |
 | 模型可用性 | LangChain `ModelRetryMiddleware`，有备用模型时使用 `ModelFallbackMiddleware` | 用于主推理请求的暂时性故障。摘要失败直接向本轮返回错误 |
 
 ### 2.2 HarmonyOS 客户端选型概要
@@ -124,8 +125,8 @@ flowchart LR
     Skills["Skills 索引"] --> Input
     Model --> Files["只读文件工具"]
     Files -->|领域资料、历史原文和图片| Input
-    Memory["Memory Service"] -->|自动召回| Input
-    Model --> MemoryTools["记忆工具"]
+    Memory["Memory Service"] -->|开启后首次召回| Input
+    Model -->|按账号开关提供| MemoryTools["记忆工具"]
     MemoryTools <--> Memory
     MemoryTools -->|结构化结果| Input
     Model -->|文字或界面描述| Output["流式消息与生成式 UI"]
@@ -205,7 +206,7 @@ flowchart TB
     Runs -->|执行事件| UI["AG-UI 适配"]
     API -->|订阅事件并通过 SSE 返回| UI
     Runs -->|待处理输入| Threads
-    API -->|会话活动| Batch["进程内提取调度"]
+    Core -->|可选的中间件、工具与运行钩子| Memory["长期记忆模块"]
     API -->|Canvas API| Canvas["Canvas Service"]
     Core -->|Canvas 工具| Canvas
     Canvas --> A2UI["A2UI SDK"]
@@ -213,11 +214,9 @@ flowchart TB
     Core -->|授权设置| Settings
     Core --> History["LangGraph Checkpointer"]
     Core -->|业务工具| SDK["1.0 OpenAPI 客户端"]
-    API -->|清空账号记忆| Memory["Memory Service"]
-    Core -->|首次召回与记忆工具| Memory
-    Batch -->|近期对话| History
-    Batch --> Memory
-    Memory -->|记忆开关| Settings
+    API -->|清空账号记忆| Memory
+    Settings -.->|开关变更| Memory
+    Memory -->|读取近期对话| History
     Memory --> Mem0["Mem0 OSS · pgvector"]
 ```
 
@@ -228,8 +227,8 @@ Agent Service 按业务领域和基础设施职责划分模块。简单模块可
 | `api` | HTTP 契约、请求校验、身份与会话归属检查、依赖注入及流式响应 |
 | `config`、`database` | 前者解析配置与环境变量，后者管理连接池、初始化 Checkpointer 并集中定义应用表 |
 | `threads` | 会话目录、归属查询、归档及待处理消息的存取 |
-| `settings` | 按账号管理工具确认设置和记忆开关 |
-| `memory` | Mem0 客户端、记忆工具、首次召回与进程内提取调度 |
+| `settings` | 按账号读取和保存工具确认设置与记忆开关 |
+| `memory` | Mem0 接入、账号隔离、开关生效、记忆工具、首次召回与上下文注入、后台提取及调度 |
 | `canvas` | Canvas API 和模型工具共用的读取、保存、修订号校验与 Surface 更新 |
 | `harness` | Agent 装配、执行任务与窗口互斥、运行控制中间件及工具审批 |
 | `clients`、`tools` | 前者提供生成的 1.0 客户端与通信适配，后者注册业务工具并映射参数和结果 |
@@ -275,16 +274,16 @@ FastAPI 在 `lifespan` 中统一装配和释放共享资源，服务通过构造
 | 内容 | 保存与使用方式 |
 | --- | --- |
 | 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存摘要、摘要覆盖位置和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
-| 模型输入 | 系统提示、工具定义与 Skills 索引保持稳定。在摘要后按会话顺序保留近期消息，首次召回的记忆作为会话内容参与压缩。末尾附上当前时间 |
+| 模型输入 | 相同能力配置下，系统提示、工具定义与 Skills 索引保持稳定。在摘要后按会话顺序保留近期消息，首次召回的记忆作为会话内容参与压缩。末尾附上当前时间 |
 | 长对话 | 主模型优先[复用 Agent 提示生成滚动摘要](design/context-engineering.md#22-摘要生成与历史恢复)。框架按覆盖位置接续近期原文，完整历史可供回看。摘要生成最终失败时通过 `RUN_ERROR` 结束本轮 |
 | 长期记忆 | Memory Service 从登录身份取得 `user_id`，按账号开关控制记忆读写，按编号操作时校验条目归属。自动提取、召回与[对话中的记忆工具](design/context-engineering.md#34-模型记忆工具)共用同一账号的 Mem0 OSS 记忆 |
-| 后台提取 | 服务进程按会话累计轮数、记录空闲时间。达到任一阈值后从 LangGraph 读取最近几轮对话，交给 Mem0 提取。提取模型默认复用主模型 |
+| 后台提取 | 记忆模块为已开启记忆的账号按会话累计轮数、记录空闲时间。达到任一阈值后从 LangGraph 读取最近几轮对话，交给 Mem0 提取。提取模型默认复用主模型 |
 | Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
 | 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
-开启长期记忆时，新会话首次推理通过固定语义查询加载账号背景。自动召回和后台提取尽力执行，失败时记录日志，对话照常进行。模型可在需要时主动检索最新记忆。
+**可选能力。** Harness 在共享执行图上装配记忆模块提供的中间件、工具和运行钩子。记忆中间件根据运行上下文中的账号配置提供记忆工具。开启时，新会话首次推理通过固定语义查询召回个人背景并写入会话。公共上下文中间件提供输入附带信息与当前时间。会话管理、运行控制、流式响应和滚动摘要可以独立运行。
 
-Mem0 管理账号记忆，LangGraph 保存当时读入会话的内容。记忆变动影响后续检索，已读内容随会话保留和压缩。关闭时暂停记忆读写。关闭或清空时撤销该账号待执行的提取，清空或重新开启后从新的发言开始积累。
+**开关与数据归属。** 账号设置保存开关，记忆模块负责应用变更、管理提取任务和清空账号记忆。Mem0 管理跨会话条目，LangGraph 保留会话当时读到的内容。自动召回和后台提取尽力执行，失败时记录日志，对话照常进行。
 
 记忆范围见 [FR-AGENT-03](srs.md#43-个性化与多层记忆)，压缩、缓存和检索见[上下文工程设计](design/context-engineering.md)。
 
