@@ -5,7 +5,7 @@ import json
 from uuid import uuid4
 
 import pytest
-from langchain_core.messages import AIMessage
+from langchain_core.messages import AIMessage, HumanMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -23,6 +23,8 @@ from scripted import (
     tool_call,
 )
 from support import auth_headers
+
+from campusbridge_agent.harness.control import RunControl
 
 
 async def test_answering_window_owns_execution_until_the_next_handoff(settings):
@@ -109,30 +111,36 @@ async def test_terminal_event_releases_thread_before_sse_closes(settings, action
         assert (await thread_detail(client, thread))["executionState"] == "idle"
 
 
-async def test_stop_during_final_index_update_also_ends_new_interrupts(settings, monkeypatch):
+@pytest.mark.parametrize("operation", ["touch", "delete_through"])
+@pytest.mark.parametrize("waiting", [True, False])
+async def test_stop_during_handoff_releases_thread(
+    settings, monkeypatch, stop_requested, operation, waiting
+):
     model = ScriptedModel()
-    model.enqueue(question_call())
+    if waiting:
+        model.enqueue(question_call())
     app = app_with_model(settings, model, BusinessStub())
     entered, release = asyncio.Event(), asyncio.Event()
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
         thread = await create_thread(client)
         services = app.state.services
-        touch = services.threads.touch
+        await services.threads.append(thread, HumanMessage(id="location", content="鼓楼"))
+        original = getattr(services.threads, operation)
 
-        async def pause(context, messages):
+        async def pause(*args):
             entered.set()
             await release.wait()
-            await touch(context, messages)
+            await original(*args)
 
-        monkeypatch.setattr(services.threads, "touch", pause)
+        monkeypatch.setattr(services.threads, operation, pause)
         running = asyncio.create_task(run(client, thread, "发个问题"))
         try:
             await entered.wait()
             stopping = asyncio.create_task(
                 client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
             )
-            done, _ = await asyncio.wait([stopping], timeout=0.1)
-            assert not done and services.runs.active[thread].context.run.stopping
+            await stop_requested.wait()
+            assert not stopping.done()
         finally:
             release.set()
         assert (await stopping).json()["data"] == {"cancelled": True}
@@ -145,7 +153,46 @@ async def test_stop_during_final_index_update_also_ends_new_interrupts(settings,
         assert finished(events)
 
 
-async def test_stop_waits_for_every_started_tool_and_streams_actual_results(settings):
+async def test_stop_before_tool_entry_skips_the_call_and_next_inference(
+    settings, monkeypatch, stop_requested
+):
+    entered, release = asyncio.Event(), asyncio.Event()
+    original = RunControl.awrap_tool_call
+
+    async def pause(self, request, handler):
+        entered.set()
+        await release.wait()
+        return await original(self, request, handler)
+
+    monkeypatch.setattr(RunControl, "awrap_tool_call", pause)
+    model, stub = ScriptedModel(), BusinessStub()
+    model.enqueue(tool_call("create_task_draft", task_fields(), "create"))
+    app = app_with_model(settings, model, stub)
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "存为草稿"))
+        try:
+            await entered.wait()
+            stopping = asyncio.create_task(
+                client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+            )
+            await stop_requested.wait()
+        finally:
+            release.set()
+        assert (await stopping).json()["data"]["cancelled"]
+        _, events = await running
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        assert not stub.calls and len(model.calls) == 1
+        detail = await thread_detail(client, thread)
+        (item,) = [i for i in detail["timeline"] if i["kind"] == "tool_result"]
+        assert item["toolCallId"] == "create" and item["status"] == "error"
+        _, events = await run(client, thread, forwardedProps={"continue": True})
+        assert finished(events) and not stub.calls
+
+
+async def test_stop_waits_for_every_started_tool_and_streams_actual_results(
+    settings, stop_requested
+):
     started = {method: asyncio.Event() for method in ("POST", "GET")}
     release = {method: asyncio.Event() for method in started}
 
@@ -174,9 +221,9 @@ async def test_stop_waits_for_every_started_tool_and_streams_actual_results(sett
             stopping = asyncio.create_task(
                 client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
             )
+            await stop_requested.wait()
             release["POST"].set()
-            done, _ = await asyncio.wait([stopping], timeout=0.1)
-            assert not done and app.state.services.runs.active[thread].context.run.stopping
+            assert not stopping.done()
         finally:
             for gate in release.values():
                 gate.set()

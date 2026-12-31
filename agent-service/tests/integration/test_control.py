@@ -385,7 +385,9 @@ async def test_stop_sync_question_closes_only_its_own_run(agent):
 
 
 @pytest.mark.parametrize("pause_write", [True, False])
-async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(settings, pause_write):
+async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(
+    settings, pause_write, stop_requested
+):
     from scripted import task_fields
 
     entered, release = asyncio.Event(), asyncio.Event()
@@ -410,8 +412,8 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(set
         model.calls.clear()
         try:
             stopping = asyncio.create_task(stop(client, thread))
-            done, _ = await asyncio.wait([stopping], timeout=0.1)
-            assert not done
+            await stop_requested.wait()
+            assert not stopping.done()
             assert (await steer(client, thread, "追加")).json()["code"] == "BUSINESS_CONFLICT"
         finally:
             release.set()

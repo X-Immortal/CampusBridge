@@ -120,7 +120,6 @@ def create_app(
                 business_tools=frozenset(tools.tools),
                 memories=memories,
                 runs=ThreadRuns(graph, threads, tracing, tasks, on_finish),
-                tracing=tracing,
                 graph=graph,
             )
             yield

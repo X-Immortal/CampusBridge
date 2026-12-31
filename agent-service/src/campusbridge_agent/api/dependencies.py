@@ -15,7 +15,6 @@ from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.runs import ThreadRuns
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
-from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.threads import Threads, ThreadView
@@ -32,7 +31,6 @@ class AppServices:
     business: BusinessApi
     business_tools: frozenset[str]
     memories: MemoryService
-    tracing: Tracing
     graph: AgentGraph
     runs: ThreadRuns
 

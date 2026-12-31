@@ -7,7 +7,7 @@ from pydantic import Field
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, reply
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ExecutionState, graph_config
+from campusbridge_agent.harness.state import ExecutionState
 from campusbridge_agent.schemas import ApiInput, PageResult
 from campusbridge_agent.threads import ThreadView
 from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
@@ -48,10 +48,7 @@ async def get_thread(
     before: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
-    snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-    queued = await services.threads.read_after(
-        thread.thread_id, snapshot.values.get("steer_offset", 0)
-    )
+    snapshot, queued = await services.runs.history(thread.thread_id)
     active = services.runs.active.get(thread.thread_id)
     execution_state = (
         ExecutionState.RUNNING
@@ -81,7 +78,7 @@ async def get_thread(
 async def archive_thread(
     request: Request, services: Services, context: ThreadRuntime, thread: LockedThread
 ) -> ApiResponse[None]:
-    services.runs.require_idle(thread.thread_id)
+    services.runs.require_inactive(thread.thread_id)
     if not await services.threads.archive(context):
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
     return reply(request, None)

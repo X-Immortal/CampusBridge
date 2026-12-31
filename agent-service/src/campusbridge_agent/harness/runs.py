@@ -4,7 +4,7 @@ import asyncio
 import logging
 import math
 from collections.abc import Awaitable, Callable
-from contextlib import suppress
+from contextlib import nullcontext, suppress
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from uuid import UUID
@@ -25,7 +25,7 @@ from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.state import graph_config
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext, PreparedRun
-from campusbridge_agent.threads import Threads
+from campusbridge_agent.threads import PendingInput, Threads
 from campusbridge_agent.ui.adapter import CampusUiAgent
 
 logger = logging.getLogger(__name__)
@@ -64,7 +64,13 @@ class ThreadRuns:
         """Serialize admission, input delivery and checkpoint handoff within one thread."""
         return self._locks.setdefault(thread_id, asyncio.Lock())
 
-    def require_idle(self, thread_id: str) -> None:
+    async def history(self, thread_id: str) -> tuple[StateSnapshot, list[PendingInput]]:
+        """Read the checkpoint and the remaining queue while the caller holds the thread lock."""
+        snapshot = await self.graph.aget_state(graph_config(thread_id))
+        queued = await self.threads.read_after(thread_id, snapshot.values.get("steer_offset", 0))
+        return snapshot, queued
+
+    def require_inactive(self, thread_id: str) -> None:
         if thread_id in self.active:
             raise ApiError(AgentErrorCode.RUN_ALREADY_ACTIVE, "此会话正在执行")
 
@@ -77,7 +83,7 @@ class ThreadRuns:
 
     def start(self, run: PreparedRun, window_id: UUID) -> MemoryObjectReceiveStream[BaseEvent]:
         thread_id = run.input.thread_id
-        self.require_idle(thread_id)
+        self.require_inactive(thread_id)
         run.context.run.input_lock = self.lock(thread_id)
         # A slow reader must not block tool completion, Stop or checkpoint persistence.
         sender, receiver = create_memory_object_stream[BaseEvent](math.inf)
@@ -88,7 +94,10 @@ class ThreadRuns:
     async def stop(self, context: AgentRuntimeContext, window_id: UUID) -> bool:
         thread_id = context.thread_id
         assert thread_id
-        async with self.lock(thread_id):
+        # Signal a live task immediately, including while it holds the input lock
+        # for cleanup. Only a checkpoint-only Stop competes with admission.
+        guard = nullcontext() if thread_id in self.active else self.lock(thread_id)
+        async with guard:
             active = self.controlled_by(context, window_id)
             if not active:
                 snapshot = await self.graph.aget_state(graph_config(thread_id))
@@ -211,9 +220,6 @@ class ThreadRuns:
         if self.on_finish:
             await self.on_finish(run)
         async with context.run.input_lock:
-            # Stop can arrive while the newly suspended execution is updating the index.
-            if context.run.stopping and snapshot.interrupts:
-                snapshot = await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
             if offset := snapshot.values.get("steer_offset"):
                 try:
                     await self.threads.delete_through(thread_id, offset)
@@ -223,3 +229,5 @@ class ThreadRuns:
                         context.trace_id,
                         type(exc).__name__,
                     )
+            if context.run.stopping and snapshot.interrupts:
+                await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)

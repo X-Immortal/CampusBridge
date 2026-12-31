@@ -37,11 +37,8 @@ async def run_stream(
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "请求中的会话编号与路径不一致")
     if services.models.main_agent is None:
         raise ApiError(AgentErrorCode.SERVICE_UNAVAILABLE, "主模型尚未配置")
-    services.runs.require_idle(thread.thread_id)
-    snapshot = await services.graph.aget_state(graph_config(thread.thread_id))
-    queued = await services.threads.read_after(
-        thread.thread_id, snapshot.values.get("steer_offset", 0)
-    )
+    services.runs.require_inactive(thread.thread_id)
+    snapshot, queued = await services.runs.history(thread.thread_id)
     context.run.surface_ids = await services.canvases.surface_ids(thread.thread_id)
     run = prepare_input(body, context, snapshot, queued)
     events = services.runs.start(run, window_id)
