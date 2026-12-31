@@ -3,6 +3,7 @@ import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, r
 import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
+import { formResult } from '@/composables/agent/form'
 import { toolTitle } from '@/composables/agent/receipt'
 import AgentReferences from './AgentReferences.vue'
 import AgentFields from './AgentFields.vue'
@@ -25,6 +26,7 @@ const calls = computed(() => new Map(log.items.filter(row => row.kind === 'tool_
 const completed = computed(() => new Set(log.items.filter(row => row.kind === 'tool_result' || row.kind === 'decision').map(row => row.toolCallId)))
 const questions = computed(() => new Map(log.items.filter(row => row.kind === 'question').map(row => [row.question.questionId, row])))
 const pendingQuestions = computed(() => new Map(log.pending.filter(p => p.question).map(p => [p.question!.questionId, p])))
+const surfaces = computed(() => new Map(log.items.filter(item => item.kind === 'surface').map(item => [item.surfaceId, item])))
 const submitted = computed(() => new Set(log.items.flatMap(item => {
   const action = item.kind === 'form_reply' && item.payload
   return action && typeof action === 'object' && 'surfaceId' in action ? [action.surfaceId] : []
@@ -37,14 +39,14 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
   else if (card.mode === 'async') void send({ type: 'action', action: { name: 'answer', questionId, answer: value } })
 }
 
-function formContent(payload: unknown) {
-  if (payload && typeof payload === 'object' && 'sourceComponentId' in payload && 'context' in payload) return payload.context
-  return payload
-}
-
-function labels(id?: string | null) {
-  const card = id && questions.value.get(id)
-  return card ? Object.fromEntries(card.question.questions.map(q => [q.id, q.prompt])) : undefined
+function reply(item: AgentSchema<'FormReply'>) {
+  const { payload, questionId } = item
+  if (questionId) {
+    const card = questions.value.get(questionId)
+    return { data: payload, labels: card && Object.fromEntries(card.question.questions.map(q => [q.id, q.prompt])) }
+  }
+  const id = payload && typeof payload === 'object' && 'surfaceId' in payload && payload.surfaceId
+  return formResult(payload, typeof id === 'string' ? surfaces.value.get(id) : undefined)
 }
 
 function latest() {
@@ -87,7 +89,7 @@ onBeforeUnmount(() => observer.disconnect())
             <AgentReferences v-if="item.references?.length" :items="item.references" />
             <template v-if="item.kind === 'form_reply'">
               <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
-              <AgentFields :data="formContent(item.payload)" :labels="labels(item.questionId)" />
+              <AgentFields v-bind="reply(item)" />
             </template>
             <MarkdownRender v-else-if="item.role === 'assistant' && typeof item.content === 'string'"
               mode="chat" html-policy="escape" :content="item.content" :final="!log.streaming.has(item.itemId)" />

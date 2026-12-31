@@ -1,7 +1,6 @@
 import { renderMarkdown } from '@a2ui/markdown-it'
-import { setMarkdownRenderer } from '@a2ui/web_core/v0_9/basic_catalog'
 import { basicCatalog } from '@a2ui/lit/v0_9'
-import { MessageProcessor, type ActionPayload, type A2uiMessage } from '@a2ui/web_core/v0_9'
+import { MessageProcessor, setMarkdownRenderer, type ActionPayload, type A2uiMessage } from '@a2ui/web_core/v0_9'
 import { markRaw, toRaw } from 'vue'
 import type { Canvas, AgentSchema } from '@/api/agent'
 

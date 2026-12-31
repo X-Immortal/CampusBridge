@@ -239,3 +239,67 @@ browserTest('编辑草稿时问助手只引用已保存版本，原标签页保�
   assert.ok(!assistant.url().includes('刚改过的标题'))
   assert.equal(await title.inputValue(), '刚改过的标题')
 })
+
+browserTest('共享目录所有控件都能渲染，提交后显示选择文案并保留原始快照', async page => {
+  const surfaceId = 'fields'
+  const context = Object.fromEntries(['location', 'flag', 'time', 'day', 'amount'].map(key => [key, { path: '/' + key }]))
+  const components = [
+    { id: 'root', component: 'Column', children: ['row', 'pic', 'line', 'tabs', 'list', 'place', 'flag', 'time', 'day', 'amount', 'send'] },
+    { id: 'row', component: 'Row', children: ['icon', 'title'] },
+    { id: 'icon', component: 'Icon', name: 'locationOn' },
+    { id: 'title', component: 'Text', text: '**仙林校区**' },
+    { id: 'pic', component: 'Image', url: 'https://example.invalid/map.png', description: '地图', variant: 'icon' },
+    { id: 'line', component: 'Divider' },
+    { id: 'tabs', component: 'Tabs', tabs: [{ title: '要求', child: 'card' }, { title: '说明', child: 'caption' }] },
+    { id: 'card', component: 'Card', child: 'note' },
+    { id: 'note', component: 'Text', text: '取件说明' },
+    { id: 'caption', component: 'Text', text: '补充说明' },
+    { id: 'list', component: 'List', children: { componentId: 'entry', path: '/items' } },
+    { id: 'entry', component: 'Text', text: { path: 'name' } },
+    { id: 'place', component: 'TextField', label: '送达地点', value: context.location },
+    { id: 'flag', component: 'CheckBox', label: '轻拿轻放', value: context.flag },
+    { id: 'time', component: 'ChoicePicker', label: '时间', options: [{ value: 'am', label: '上午' }, { value: 'pm', label: '下午' }], value: context.time },
+    { id: 'day', component: 'DateTimeInput', enableDate: true, label: '日期', value: context.day },
+    { id: 'amount', component: 'Slider', label: '报酬', min: 0, max: 50, value: context.amount },
+    { id: 'send', component: 'Button', variant: 'primary', child: 'label', action: { event: { name: 'submit', context } } },
+    { id: 'label', component: 'Text', text: '提交选择' }
+  ]
+  assert.deepEqual(new Set(components.map(c => c.component)), new Set(Object.keys(catalog.components)))
+  const value = { location: '北门', flag: false, time: ['am'], day: '2027-01-02', amount: 15, items: [{ name: '包裹一' }, { name: '包裹二' }] }
+  const state = detail({ timeline: [{ kind: 'surface', itemId: 'surface:fields', surfaceId, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
+  ] }] })
+  await setup(page, state)
+  await page.route('https://example.invalid/map.png', route => route.fulfill({ contentType: 'image/png', body: image }))
+  let payload: AgentSchema<'UserAction'> | undefined
+  await page.route(stream, route => {
+    payload = route.request().postDataJSON().forwardedProps.userAction
+    state.timeline.push({ kind: 'form_reply', role: 'user', itemId: 'form_reply:1', payload })
+    return respond(route)
+  })
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.goto(url)
+  const surface = page.locator('a2ui-surface')
+  await surface.getByText('仙林校区', { exact: true }).waitFor()
+  await surface.getByText('取件说明').waitFor()
+  await surface.getByText('说明', { exact: true }).click()
+  await surface.getByText('补充说明').waitFor()
+  await surface.getByText('包裹二').waitFor()
+  assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
+  const place = surface.locator('input[type=text]')
+  await place.fill('西门')
+  await surface.getByText('轻拿轻放').click()
+  await surface.getByText('下午').click()
+  await surface.locator('input[type=date]').fill('2027-01-05')
+  await surface.locator('input[type=range]').press('ArrowRight')
+  await surface.getByText('提交选择').click()
+  await page.locator('article').getByText('下午').waitFor()
+  assert.equal(payload?.sourceComponentId, 'send')
+  assert.deepEqual(payload?.context, { location: '西门', flag: true, time: ['pm'], day: '2027-01-05', amount: 16 })
+  await page.reload()
+  await page.locator('article').getByText('西门').waitFor()
+  assert.equal(await place.inputValue(), '北门')
+  assert.ok(await surface.evaluate(el => (el as HTMLElement).inert))
+})

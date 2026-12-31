@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import '@fontsource/material-icons'
 import '@a2ui/lit/v0_9'
 import type { Surface } from '@/composables/agent/surface'
 
@@ -13,6 +14,8 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 .agent-surface {
   display: block;
   overflow: auto;
+  padding: 2px;
+  accent-color: var(--color-brand);
   overflow-wrap: anywhere;
   --a2ui-color-background: var(--color-surface);
   --a2ui-color-on-background: var(--color-text);

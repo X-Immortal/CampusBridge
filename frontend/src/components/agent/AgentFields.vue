@@ -33,7 +33,7 @@ function display(value: unknown, key?: string) {
 <template>
   <dl v-if="entries.length">
     <template v-for="[key, value] in entries" :key="key">
-      <dt>{{ labels?.[key] || (Object.hasOwn(keys, key) ? keys[key] : key) }}</dt>
+      <dt>{{ labels && Object.hasOwn(labels, key) ? labels[key] : Object.hasOwn(keys, key) ? keys[key] : key }}</dt>
       <dd>{{ display(value, key) }}</dd>
     </template>
   </dl>
