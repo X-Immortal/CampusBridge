@@ -129,7 +129,7 @@ async def test_draft_conflict_is_returned_to_model_before_any_new_lookup(agent):
     )
     _, done = await run(client, thread, "草稿报酬加五块")
     assert finished(done)
-    assert "RESOURCE_CONFLICT" in model.calls[1][-2].text
+    assert "RESOURCE_CONFLICT" in model.calls[1][-1].text
     assert [c[0] for c in stub.calls] == ["PUT", "GET", "PUT"]
     assert stub.drafts[7]["location"] == "北门" and stub.drafts[7]["rewardAmount"] == 15
 

@@ -311,7 +311,7 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         )
         assert response.status_code == 200, response.text
         assert finished(events), events
-        action_message = model.calls[-1][-2].text.split("\n", 1)[-1]
+        action_message = model.calls[-1][-1].text.split("\n", 1)[-1]
         assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
         detail = await thread_detail(client, thread)
@@ -609,7 +609,7 @@ async def test_business_references_stay_in_order_on_their_own_message(agent):
     )
     assert finished(events)
     assert not stub.calls
-    source, plain = model.calls[-1][-2].text.split("\n", 1)
+    source, plain = model.calls[-1][-1].text.split("\n", 1)
     assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"
     await run(client, thread, "现在说另一件事", forwardedProps={"references": []})
     assert [

@@ -22,7 +22,7 @@ from scripted import (
 from support import PNG, auth_headers
 
 
-async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(agent):
+async def test_current_time_only_in_latest_input_header(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("list_my_task_drafts", {}, "drafts"))
@@ -34,17 +34,14 @@ async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(
     await run(client, thread, forwardedProps={"continue": True})
     await run(client, thread, "下一步")
     assert len(model.calls) == 5
-    for before, after in zip(model.calls, model.calls[1:], strict=False):
-        assert [(m.type, m.content) for m in before[:-1]] == [
-            (m.type, m.content) for m in after[: len(before) - 1]
-        ]
     for call in model.calls:
-        assert re.fullmatch(
-            r"当前时间 \d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+08:00（Asia/Shanghai）", call[-1].text
-        )
-        assert all(not m.text.startswith("当前时间 ") for m in call[:-1])
+        users = [m for m in call if isinstance(m, HumanMessage)]
+        header = json.loads(users[-1].text.split("\n", 1)[0])
+        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+08:00", header["currentTime"])
+        assert all("currentTime" not in m.text for m in users[:-1])
         assert "Bearer " not in str(call)
-    assert isinstance(model.calls[1][-2], ToolMessage)
+    assert model.calls[0][-1].text.endswith("帮我看看")
+    assert isinstance(model.calls[1][-1], ToolMessage)
     headers = [
         json.loads(m.text.split("\n", 1)[0])
         for m in model.calls[-1]
@@ -65,7 +62,7 @@ async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(
     state = await client._transport.app.state.services.graph.aget_state(
         {"configurable": {"thread_id": thread}}
     )
-    assert all(not m.text.startswith("当前时间 ") for m in state.values["messages"])
+    assert "currentTime" not in str(state.values["messages"])
 
 
 async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
@@ -96,6 +93,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     for call in turns:
         assert all("history-0 " not in m.text for m in call)
         assert any("东校区取件草稿" in m.text for m in call)
+        assert any("currentTime" in m.text and m.text.endswith("帮我看看") for m in call)
 
     saved = (await services.graph.aget_state(config)).values["messages"]
     assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
