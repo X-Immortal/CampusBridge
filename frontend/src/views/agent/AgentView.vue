@@ -175,14 +175,14 @@ h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .history-toggle + header { padding-left: 48px; }
 .opening { display: flex; gap: 32px; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
 .empty { display: grid; flex: 1; min-height: 0; overflow: auto; align-content: safe center; justify-items: center; padding: 24px 12px; }
-.empty:has(h2) { padding-top: clamp(24px, 8dvh, 72px); }
+.empty:has(h2) { grid-template-columns: fit-content(100%); justify-content: center; padding-top: clamp(24px, 8dvh, 72px); }
 /* 补偿末尾全角问号的右侧留白。 */
 h2 { margin: 12px 0 20px; padding-left: .45em; font-size: var(--font-size-xl); font-weight: 600; }
 .empty button {
   position: relative;
-  width: min(100%, 332px);
+  justify-self: stretch;
   padding: 10px 30px;
-  text-align: center;
+  text-align: left;
   text-wrap: balance;
   color: var(--color-text-secondary);
   background: none;
