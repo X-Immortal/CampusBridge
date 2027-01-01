@@ -3,7 +3,8 @@ import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { ClickOutside as vClickOutside } from 'element-plus'
 import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
 import type { Reference } from '@/composables/agent/references'
-import type { Conversation, Picture } from '@/composables/agent/thread'
+import type { Picture } from '@/composables/agent/input'
+import type { Conversation } from '@/composables/agent/thread'
 import type { Draft } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
@@ -45,13 +46,12 @@ function menuKey(event: KeyboardEvent) {
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
-const viewer = computed(() => running.value && !props.thread?.log.initiator)
+const viewer = computed(() => props.thread?.controls.viewer)
 const sending = computed(() => props.creating || props.thread?.view.busy)
-const busy = computed(() => sending.value || props.thread?.view.stopping || reading.value)
-const blocked = computed(() => busy.value || viewer.value || waiting.value || !!props.thread?.view.error ||
-  (!!props.thread && !props.thread.view.loaded))
+const busy = computed(() => reading.value || props.creating)
+const canSend = computed(() => !busy.value && (props.thread?.controls.canSend ?? true))
 const hasMessage = computed(() => !!draft.value.text.trim() || !!draft.value.pictures.length)
-const ready = computed(() => !blocked.value && hasMessage.value && draft.value.text.length <= 8000)
+const ready = computed(() => canSend.value && hasMessage.value && draft.value.text.length <= 8000)
 const showStop = computed(() => props.thread?.view.stopping || waiting.value || (running.value && !viewer.value && !hasMessage.value))
 const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止')
 const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value)
@@ -139,10 +139,10 @@ function submit() {
         <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
           :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
-        <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !!thread.view.error" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
+        <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !thread.controls.canStop" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
           <Square :size="14" fill="currentColor" />
         </button>
-        <button v-else-if="thread && showContinue" class="send" type="button" :disabled="blocked" aria-label="继续" title="继续"
+        <button v-else-if="thread && showContinue" class="send" type="button" :disabled="busy || !thread.controls.canContinue" aria-label="继续" title="继续"
           @click="thread.send({ type: 'continue' })">
           <Play :size="16" fill="currentColor" />
         </button>

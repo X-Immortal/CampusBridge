@@ -1,13 +1,13 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, toRaw, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, History, PanelRightOpen, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
-import { useAgentDrafts } from '@/stores/agentDrafts'
+import { takeDraft, useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAction } from '@/composables/useRequest'
-import type { Message } from '@/composables/agent/thread'
+import type { Message } from '@/composables/agent/input'
 import AgentHistory from '@/components/agent/AgentHistory.vue'
 import AgentSettings from '@/components/agent/AgentSettings.vue'
 import AgentUserMessage from '@/components/agent/AgentUserMessage.vue'
@@ -36,37 +36,24 @@ const panel = computed(() => thread.value?.canvases.panel)
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
 
 function send() {
-  const input = draft.value
-  const text = input.text.trim()
-  if (!text && !input.pictures.length) return
-  const message: Message = {
-    content: input.pictures.length ? [...(text ? [{ type: 'text' as const, text }] : []), ...input.pictures.map(toRaw)] : text
-  }
-  const saved = { ...input }
-  function restore() {
-    // The user may already be composing the next message when the request is rejected.
-    input.text = [saved.text, input.text].filter(Boolean).join('\n')
-    input.pictures.unshift(...saved.pictures)
-  }
   void run(async () => {
-    input.text = ''
-    input.pictures = []
-    let target = thread.value
-    if (!target) {
-      opening.value = message
-      try {
-        target = await store.start()
-      } catch (error) {
-        opening.value = undefined
-        restore()
-        throw error
-      }
+    const input = takeDraft(draft.value)
+    if (!input) return
+    if (thread.value) {
+      void thread.value.send(input)
+      return
     }
-    void target.send({ type: 'message', message, restore })
-    if (opening.value) {
-      if (route.name === 'agent' && !id.value) await router.replace(drafts.target)
+    opening.value = input.message
+    try {
+      const target = await store.start()
+      void target.send(input)
+    } catch (error) {
       opening.value = undefined
+      input.restore()
+      throw error
     }
+    if (route.name === 'agent' && !id.value) await router.replace(drafts.target)
+    opening.value = undefined
   })
 }
 

@@ -1,40 +1,17 @@
 import { markRaw, reactive } from 'vue'
-import type { UserMessage } from '@ag-ui/core'
-import { steer, stopRun, threadDetail, type Action, type AgentSchema, type TimelineItem } from '@/api/agent'
+import { steer, stopRun, threadDetail, type AgentSchema } from '@/api/agent'
 import { streamRun, type RunInput } from '@/api/agent-stream'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
 import { announceChange } from '@/composables/tabChanges'
 import { errorMessage } from '@/composables/useRequest'
 import { createCanvases } from './canvases'
-import { timelineEvents, type Pending, type Timeline } from './timeline'
-
-export type Picture = { type: 'image'; source: { type: 'data'; mimeType: string; value: string } }
-export type Message = { content: string | (Picture | { type: 'text'; text: string })[] }
-type Command =
-  | { type: 'message'; message: Message; restore: () => void }
-  | { type: 'action'; action: Action }
-  | { type: 'continue' }
-  | { type: 'resume'; interrupt: Pending; payload: AgentSchema<'Answer'> }
+import { acceptInput, buildInput, type Command } from './input'
+import { timelineEvents, type Timeline } from './timeline'
 
 function rejected(error: unknown) {
   return error instanceof ApiError && (error.code === 'SERVICE_UNAVAILABLE' ||
     (error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 408))
-}
-
-function localReply(command: Exclude<Command, { type: 'message' }>, id: string): TimelineItem | undefined {
-  if (command.type === 'continue') return
-  if (command.type === 'resume' && command.interrupt.approval) {
-    const approval = command.interrupt.approval
-    return {
-      kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id,
-      decision: typeof command.payload === 'object' && command.payload.type === 'approve' ? 'approve' : 'reject'
-    }
-  }
-  const answer = command.type === 'resume'
-    ? { questionId: command.interrupt.question?.questionId, answer: command.payload }
-    : 'questionId' in command.action ? command.action : { questionId: undefined, answer: command.action }
-  return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, questionId: answer.questionId, payload: answer.answer }
 }
 
 export function createConversation(id: string, directory: {
@@ -55,6 +32,20 @@ export function createConversation(id: string, directory: {
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
     busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true, anchorId: ''
   })
+
+  function available() {
+    return view.loaded && !view.error && !view.busy && !view.stopping && (!view.connected || log.state === 'running')
+  }
+
+  const controls = {
+    get viewer() { return log.state === 'running' && !log.initiator },
+    get canSend() { return available() && log.state !== 'waiting' && !this.viewer },
+    get canResume() { return available() && log.state === 'waiting' },
+    get canStop() { return available() && log.state !== 'idle' && !this.viewer },
+    get canEdit() { return available() && log.state === 'idle' },
+    get canContinue() { return available() && log.state === 'idle' && view.canContinue }
+  }
+
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
 
@@ -110,43 +101,6 @@ export function createConversation(id: string, directory: {
     }
   }
 
-  function accepted(command: Command, messageId: string) {
-    if (command.type === 'message') {
-      const input = log.items.find(row => row.itemId === 'message:' + messageId)
-      if (input && !input.turnStartedAt) input.turnStartedAt = log.startedAt
-      return
-    }
-    const item = localReply(command, messageId)
-    if (item && !log.items.some(row => row.itemId === item.itemId)) {
-      item.turnStartedAt = log.startedAt
-      log.items.push(item)
-    }
-    if (item?.kind === 'form_reply' && item.questionId) {
-      const question = log.items.find(row => row.kind === 'question' && row.question.questionId === item.questionId)
-      if (question?.kind === 'question') {
-        question.status = 'answered'
-        question.replyId = item.itemId
-      }
-    }
-    if (command.type === 'resume') log.pending = log.pending.filter(p => p.interruptId !== command.interrupt.interruptId)
-  }
-
-  function buildInput(command: Command, messageId: string): RunInput {
-    if (command.type === 'resume') {
-      return { messages: [], resume: [{ interruptId: command.interrupt.interruptId, status: 'resolved', payload: command.payload }] }
-    }
-    const messages: UserMessage[] = command.type === 'message'
-      ? [{ role: 'user', id: messageId, content: command.message.content }]
-      : []
-    return {
-      messages,
-      forwardedProps: {
-        ...canvases.context(), continue: command.type === 'continue',
-        userAction: command.type === 'action' ? command.action : undefined
-      }
-    }
-  }
-
   function freezeTimer() {
     if (log.startedAt) {
       log.stopped.set(log.startedAt, Math.max(0, Date.now() - Date.parse(log.startedAt)))
@@ -180,7 +134,7 @@ export function createConversation(id: string, directory: {
           log.state = 'running'
           log.initiator = true
           view.canContinue = false
-          accepted(command, messageId)
+          acceptInput(log, command, messageId)
           if (current()) {
             directory.started()
             announce()
@@ -223,10 +177,9 @@ export function createConversation(id: string, directory: {
 
   async function send(command: Command) {
     const running = log.state === 'running'
-    if (!current() || view.busy || view.stopping || !view.loaded || view.error ||
-      (view.connected && !running) || (running && !log.initiator) ||
-      (command.type === 'continue' && !view.canContinue) ||
-      (command.type === 'resume') !== (log.state === 'waiting')) {
+    const allowed = command.type === 'resume' ? controls.canResume
+      : command.type === 'continue' ? controls.canContinue : controls.canSend
+    if (!current() || !allowed) {
       if (command.type === 'message') command.restore()
       return
     }
@@ -246,12 +199,12 @@ export function createConversation(id: string, directory: {
     try {
       if (log.state === 'idle') await canvases.flushAll()
       if (!current()) return
-      const input = buildInput(command, messageId)
+      const input = buildInput(command, messageId, canvases)
       if (running && !input.resume) {
         steering = true
         await steer(id, input)
         if (current()) {
-          accepted(command, messageId)
+          acceptInput(log, command, messageId)
           announce()
         }
         view.busy = false
@@ -276,7 +229,7 @@ export function createConversation(id: string, directory: {
   }
 
   async function stop() {
-    if (!current() || view.error || view.stopping || view.busy || log.state === 'idle' || (log.state === 'running' && !log.initiator)) return
+    if (!current() || !controls.canStop) return
     const connected = view.connected
     view.stopping = true
     try {
@@ -301,7 +254,7 @@ export function createConversation(id: string, directory: {
     canvases.dispose()
   }
 
-  return markRaw({ log, view, canvases, refresh, loadOlder, send, stop, dispose })
+  return markRaw({ log, view, controls, canvases, refresh, loadOlder, send, stop, dispose })
 }
 
 export type Conversation = ReturnType<typeof createConversation>

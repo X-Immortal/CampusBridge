@@ -19,7 +19,7 @@ import ToolReceipt from './ToolReceipt.vue'
 
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
-const { log, view, send } = props.thread
+const { log, view, controls, send } = props.thread
 const { scroll, latest, earlier, cancelRestore } = useTimelineScroll(props.thread)
 const running = computed(() => log.state === 'running' && !view.error && !view.stopping)
 const activity = computed(() => {
@@ -28,8 +28,6 @@ const activity = computed(() => {
   if (log.items.at(-1)?.kind === 'tool_call' || log.building.size) return '正在处理'
   return '正在思考'
 })
-const blocked = computed(() => view.busy || view.stopping || !!view.error)
-const canSend = computed(() => !blocked.value && (log.state === 'idle' || (log.state === 'running' && log.initiator)))
 const index = computed(() => indexTimeline(log))
 const expanded = ref(new Set<string>())
 const rows = computed(() => turnRows(log, index.value, expanded.value))
@@ -67,10 +65,10 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
             <AgentMarkdown :content="item.content" :streaming="log.streaming.has(item.itemId)"
               :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />
           </article>
-          <InlineSurface v-else-if="item.kind === 'surface'" :item="item" :disabled="!canSend" :building="log.building.has(item.itemId)"
+          <InlineSurface v-else-if="item.kind === 'surface'" :item="item" :disabled="!controls.canSend" :building="log.building.has(item.itemId)"
             :submitted="index.submitted.has(item.surfaceId)" @submit="send({ type: 'action', action: $event })" />
           <QuestionCard v-else-if="item.kind === 'question'" :card="item.question" :status="item.status"
-            :disabled="item.question.mode === 'sync' ? blocked || !index.pendingQuestions.has(item.question.questionId) : !canSend"
+            :disabled="item.question.mode === 'sync' ? !controls.canResume || !index.pendingQuestions.has(item.question.questionId) : !controls.canSend"
             @answer="answer(item.question, $event)" />
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />
@@ -82,10 +80,10 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
         </template>
         <RunActivity v-if="!log.startedAt && (view.busy || running)" :label="activity" />
         <template v-for="pending in log.pending" :key="pending.interruptId">
-          <ApprovalPanel v-if="pending.approval" :approval="pending.approval" :disabled="blocked || log.state !== 'waiting'"
+          <ApprovalPanel v-if="pending.approval" :approval="pending.approval" :disabled="!controls.canResume"
             :allowed="pending.allowedDecisions" @decide="send({ type: 'resume', interrupt: pending, payload: { type: $event } })" />
           <QuestionCard v-else-if="pending.question && !index.questions.has(pending.question.questionId)" :card="pending.question" status="pending"
-            :disabled="blocked || log.state !== 'waiting'" @answer="answer(pending.question!, $event)" />
+            :disabled="!controls.canResume" @answer="answer(pending.question!, $event)" />
         </template>
       </div>
       <div ref="space" class="reply-space" aria-hidden="true" />

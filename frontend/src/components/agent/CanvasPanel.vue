@@ -10,7 +10,7 @@ import StatusBanner from '@/components/shared/StatusBanner.vue'
 const props = defineProps<{ thread: Conversation }>()
 const { editors, panel, toggle, resolve, flush } = props.thread.canvases
 const editor = computed(() => editors.get(panel.selected) ?? editors.values().next().value)
-const locked = computed(() => props.thread.log.state !== 'idle' || props.thread.view.busy || !!props.thread.view.error)
+const locked = computed(() => !props.thread.controls.canEdit)
 const { run, busy } = useAction()
 
 function retry() {

@@ -1,10 +1,29 @@
 import { defineStore } from 'pinia'
-import { computed, reactive, ref, watch } from 'vue'
-import type { Picture } from '@/composables/agent/thread'
+import { computed, reactive, ref, toRaw, watch } from 'vue'
+import type { Message, Picture } from '@/composables/agent/input'
 import { referenceMarkdown, type Reference } from '@/composables/agent/references'
 import { useSessionStore } from './session'
 
 export type Draft = { key: symbol; text: string; pictures: Picture[] }
+
+export function takeDraft(input: Draft) {
+  const text = input.text.trim()
+  if (!text && !input.pictures.length) return
+  const saved = { ...input }
+  const message: Message = {
+    content: input.pictures.length ? [...(text ? [{ type: 'text' as const, text }] : []), ...input.pictures.map(toRaw)] : text
+  }
+  input.text = ''
+  input.pictures = []
+
+  function restore() {
+    // 等待接收期间，用户可能已经开始写下一条消息。
+    input.text = [saved.text, input.text].filter(Boolean).join('\n')
+    input.pictures.unshift(...saved.pictures)
+  }
+
+  return { type: 'message' as const, message, restore }
+}
 
 export const useAgentDrafts = defineStore('agentDrafts', () => {
   const session = useSessionStore()
