@@ -1,13 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, History, PanelRightOpen, SquarePen } from '@lucide/vue'
+import { ArrowUpRight, ChevronDown, History, PanelRightOpen, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { takeDraft, useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAction } from '@/composables/useRequest'
 import type { Message } from '@/composables/agent/input'
+import AgentThreadMenu from '@/components/agent/AgentThreadMenu.vue'
 import AgentHistory from '@/components/agent/AgentHistory.vue'
 import AgentSettings from '@/components/agent/AgentSettings.vue'
 import AgentUserMessage from '@/components/agent/AgentUserMessage.vue'
@@ -91,9 +92,18 @@ onMounted(() => {
       <AgentHistory @select="history = false" @settings="settings = true" />
     </el-drawer>
     <div class="conversation">
-      <header>
-        <el-button v-if="compact" link aria-label="历史会话" @click="history = true"><History :size="19" /></el-button>
-        <h1>{{ thread?.view.title || '新对话' }}</h1>
+      <button v-if="compact" class="history-toggle" type="button" aria-label="历史会话" title="历史会话" @click="history = true">
+        <History :size="19" />
+      </button>
+      <header v-if="thread || opening">
+        <h1>
+          <AgentThreadMenu v-if="thread?.view.loaded" v-slot="{ busy }" :thread-id="id" :title="thread.view.title" placement="bottom-start">
+            <button type="button" class="title" :disabled="busy" :title="thread.view.title || '新对话'">
+              <span>{{ thread.view.title || '新对话' }}</span><ChevronDown :size="15" aria-hidden="true" />
+            </button>
+          </AgentThreadMenu>
+          <span v-else>{{ thread?.view.title || '新对话' }}</span>
+        </h1>
         <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
         <el-button v-if="thread?.canvases.editors.size && panel && !panel.expanded" link type="primary" @click="panel.expanded = true">
           <PanelRightOpen :size="17" />编辑区
@@ -141,12 +151,28 @@ onMounted(() => {
 :global(.el-drawer__body.agent-drawer-body) { padding: 0; }
 .sidebar { width: var(--pane-width); }
 .side-editor { flex: 0 0 32%; border-left: 1px solid var(--color-divider); }
-.conversation { display: flex; flex: 1; flex-direction: column; }
-header { display: flex; flex: none; align-items: center; min-height: 56px; padding: 0 22px; gap: 16px; border-bottom: 1px solid var(--color-divider); }
+.conversation { position: relative; display: flex; flex: 1; flex-direction: column; }
+header { display: flex; flex: none; align-items: center; min-height: 48px; padding: 0 16px; gap: 12px; }
 header a, header .el-button { flex: none; }
 header a { display: flex; color: var(--color-text-secondary); }
 header :deep(.el-button svg) { margin-right: 4px; }
-h1 { min-width: 0; margin: 0 auto 0 0; font-size: var(--font-size-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+h1 { display: flex; margin: 0 auto 0 0; min-width: 0; font-size: var(--font-size-base); font-weight: 500; }
+h1 :deep(.el-dropdown) { min-width: 0; color: inherit; font: inherit; }
+h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.title, .history-toggle {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 8px;
+  background: transparent;
+  color: inherit;
+  border: 0;
+  border-radius: var(--radius-control);
+}
+.title svg { flex: none; color: var(--color-text-muted); }
+.title:hover, .title[aria-expanded="true"], .history-toggle:hover { background: var(--color-surface-hover); }
+.history-toggle { position: absolute; top: 5px; left: 8px; padding: 10px; color: var(--color-text-secondary); }
+.history-toggle + header { padding-left: 48px; }
 .opening { display: flex; gap: 32px; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
 .empty { display: grid; flex: 1; min-height: 0; overflow: auto; align-content: safe center; justify-items: center; padding: 24px 12px; }
 h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
@@ -155,7 +181,7 @@ h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
 .empty button svg { flex: none; color: var(--color-brand); }
 .status-banner { width: min(100% - 32px, 760px); margin: 8px auto; }
 @media (max-width: 780px) {
-  header { min-height: 48px; padding: 0 14px; gap: 12px; }
+  header { padding-right: 14px; }
   .empty img { width: 128px; }
 }
 @media (max-height: 630px) { .empty img { display: none; } }

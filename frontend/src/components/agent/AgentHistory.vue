@@ -1,37 +1,13 @@
 <script setup lang="ts">
-import { Ellipsis, LoaderCircle, Pencil, Settings, SquarePen, Trash2 } from '@lucide/vue'
-import { ElMessageBox } from 'element-plus'
-import type { AgentSchema } from '@/api/agent'
+import { Ellipsis, LoaderCircle, Settings, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
-import { useAction } from '@/composables/useRequest'
+import AgentThreadMenu from './AgentThreadMenu.vue'
 
 const emit = defineEmits<{ select: []; settings: [] }>()
 const store = useAgentStore()
 const drafts = useAgentDrafts()
-const { busy, run } = useAction()
-
-async function rename(item: AgentSchema<'ThreadView'>) {
-  const result = await ElMessageBox.prompt('对话标题', '重命名对话', {
-    inputValue: item.title ?? '', confirmButtonText: '保存', cancelButtonText: '取消',
-    inputValidator: value => {
-      const title = value?.trim()
-      if (!title) return '请输入对话标题'
-      return Array.from(title).length <= 120 || '标题最多 120 个字符'
-    }
-  }).catch(() => null)
-  if (result && result.value.trim() !== item.title) {
-    await run(() => store.rename(item.threadId, result.value.trim()))
-  }
-}
-
-async function remove(id: string) {
-  const confirmed = await ElMessageBox.confirm('删除后，这段对话将从历史列表中移除，无法恢复。', '删除对话？', {
-    confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
-  }).catch(() => false)
-  if (confirmed && await run(() => store.archive(id), '对话已删除')) emit('select')
-}
 </script>
 
 <template>
@@ -45,18 +21,12 @@ async function remove(id: string) {
         <router-link :to="{ name: 'agent', params: { threadId: item.threadId } }" @click="emit('select')">
           <span>{{ item.title || '新对话' }}</span>
         </router-link>
-        <el-dropdown trigger="click" placement="bottom-end">
+        <AgentThreadMenu v-slot="{ busy }" :thread-id="item.threadId" :title="item.title" placement="bottom-end" @removed="emit('select')">
           <button type="button" aria-label="对话操作" title="对话操作" :disabled="busy">
             <LoaderCircle v-if="store.isRunning(item.threadId)" class="running" :size="16" aria-label="执行中" />
             <Ellipsis :size="16" />
           </button>
-          <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item :icon="Pencil" @click="rename(item)">重命名</el-dropdown-item>
-              <el-dropdown-item :icon="Trash2" divided @click="remove(item.threadId)"><span class="is-danger">删除</span></el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        </AgentThreadMenu>
       </div>
       <InfiniteFeedFooter v-if="store.hasMore && store.threads.length" :count="store.threads.length" :has-more="store.hasMore"
         :loading="false" :loading-more="store.loading" :error="store.error" item-label="段对话" @load-more="store.directory(true)" />
@@ -98,6 +68,5 @@ nav { flex: 1; overflow: auto; overscroll-behavior: contain; }
 @media (hover: hover) {
   .row:not(:hover, :focus-within) button:not([aria-expanded="true"], :has(.running)) { opacity: 0; }
 }
-.is-danger { color: var(--color-danger-text); }
 .settings { border-top: 1px solid var(--color-divider); color: var(--color-text-secondary); }
 </style>
