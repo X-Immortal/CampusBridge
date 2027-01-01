@@ -470,7 +470,8 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     output = response
     state.executionState = 'running'
     response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' })
-    response.write(frame({ type: 'RUN_STARTED', runId, threadId }))
+    state.turnStartedAt = new Date(Date.now() - 4000).toISOString()
+    response.write(frame({ type: 'RUN_STARTED', runId, threadId, metadata: { turnStartedAt: state.turnStartedAt } }))
     const resumed = requestBody.forwardedProps.continue
     const messageId = resumed ? 'a2' : 'a1'
     response.write(frame({ type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' }))
@@ -492,7 +493,8 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await page.route(thread + '/stop', route => {
       state.executionState = 'idle'
       state.canContinue = true
-      state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:a1', content: text }]
+      state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:a1', content: text, turnStartedAt: state.turnStartedAt }]
+      state.turnStartedAt = null
       output.end(frame({ type: 'RUN_ERROR', code: 'RUN_CANCELLED', message: '本轮已停止' }))
       return result(route, { cancelled: true })
     })
@@ -503,6 +505,9 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await message(page).fill('代取快递')
     await button(page, '发送').click()
     await page.locator('article.assistant').getByText(text).waitFor()
+    const elapsed = page.locator('.timer').first()
+    const initial = await elapsed.innerText()
+    await page.getByText(initial, { exact: true }).waitFor({ state: 'hidden' })
     await other.getByText('其他窗口正在执行').waitFor()
     assert.equal(await message(other).isDisabled(), true)
     for (const window of [page, other]) assert.ok(await window.locator('.canvas a2ui-surface').evaluate(el => el.hasAttribute('inert')))
@@ -510,6 +515,8 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await page.getByText('已停止', { exact: true }).waitFor()
     await button(page, '继续').waitFor()
     await other.getByText('其他窗口正在执行').waitFor({ state: 'hidden' })
+    const stopped = await elapsed.innerText()
+    await page.locator('article.assistant').getByText(text).waitFor()
     assert.equal(await button(other, '继续').count(), 0)
     assert.ok(await button(other, '发送').isEnabled())
     assert.equal(await message(other).inputValue(), '请保留这份输入')
@@ -531,6 +538,9 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await page.route(thread + '/stop', route => result(route, { cancelled: false }))
     await button(page, '继续').click()
     await page.locator('article.assistant').getByText('已确认取件地点。').waitFor()
+    const resumedAt = await page.locator('.timer').nth(1).innerText()
+    await page.waitForFunction(label => document.querySelectorAll('.timer')[1]?.textContent !== label, resumedAt)
+    assert.equal(await elapsed.innerText(), stopped)
     await Promise.all([page.waitForResponse('**/stop'), button(page, '停止').click()])
     await button(page, '停止').waitFor()
     assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
@@ -542,7 +552,7 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await page.getByText(/未能确认补充要求/).waitFor()
     assert.equal(await message(page).inputValue(), '')
     assert.equal(await page.locator('article.user').getByText('改到下午').count(), 1)
-    output!.write(frame({ type: 'RUN_FINISHED', threadId, runId }))
+    output!.write(frame({ type: 'RUN_FINISHED', threadId, runId, metadata: { finalAnswerId: 'a2', durationMs: 6100 } }))
     await button(page, '发送').waitFor()
     assert.ok(await button(page, '发送').isDisabled())
     assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
@@ -618,4 +628,68 @@ browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可�
   assert.equal(await location.inputValue(), '北门')
   assert.equal(await message(page).inputValue(), '等一下发出')
   assert.equal(state.canvases[0].open, true)
+})
+
+browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开且保留办理结果', async page => {
+  const turnStartedAt = new Date(Date.now() - 8000).toISOString()
+  const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'publish', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
+  const state = detail({
+    executionState: 'waiting', turnStartedAt,
+    pendingInterrupts: [{ interruptId: 'approve', reason: 'tool_approval', message: '', approval }],
+    timeline: [
+      { kind: 'message', role: 'user', itemId: 'message:user', content: '查查通知，再发布代取任务。', turnStartedAt },
+      { kind: 'message', role: 'assistant', itemId: 'message:plan', content: '我先查一下通知。', turnStartedAt },
+      { kind: 'tool_call', itemId: 'call:read', toolCallId: 'read', name: 'get_unread_count', arguments: {}, turnStartedAt },
+      { kind: 'tool_result', itemId: 'result:read', toolCallId: 'read', status: 'success', content: '{"unreadCount":3}', turnStartedAt },
+      { kind: 'message', role: 'user', itemId: 'message:steer', content: '时间改到下午。', turnStartedAt },
+      { kind: 'tool_call', itemId: 'call:publish', toolCallId: 'publish', name: 'publish_task', arguments: {}, turnStartedAt }
+    ]
+  })
+  await setup(page, state)
+  const content = '任务已发布，你还有 3 条未读通知。'
+  await page.route(stream, route => {
+    const run = { threadId, runId: route.request().postDataJSON().runId }
+    state.executionState = 'idle'
+    state.pendingInterrupts = []
+    state.turnStartedAt = null
+    state.timeline.push(
+      { kind: 'decision', itemId: 'decision:p', decision: 'approve', toolCallId: 'publish', approval, turnStartedAt },
+      { kind: 'tool_result', itemId: 'result:p', toolCallId: 'publish', status: 'success', content: '{"id":44}', turnStartedAt },
+      { kind: 'message', role: 'assistant', itemId: 'message:answer', content, durationMs: 12600, turnStartedAt }
+    )
+    const events = [
+      { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
+      { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId: 'publish', messageId: 'p', content: '{"id":44}', metadata: { status: 'success' } },
+      { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: content },
+      { type: 'TEXT_MESSAGE_END', messageId: 'answer' },
+      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer', durationMs: 12600 } }
+    ]
+    return route.fulfill({ contentType: 'text/event-stream', body: events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
+  })
+  await page.goto(url)
+  await page.getByText('未读通知 3 条').waitFor()
+  const timer = page.getByText(/^已工作 \d+ 秒$/)
+  const before = await timer.innerText()
+  await page.getByText(before, { exact: true }).waitFor({ state: 'hidden' })
+  assert.notEqual(await timer.innerText(), before)
+  await button(page, '同意').click()
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    const toggle = button(page, '已工作 12 秒')
+    await toggle.waitFor()
+    await page.getByText(content).waitFor()
+    await page.getByText('时间改到下午。').waitFor()
+    await page.getByText('已同意', { exact: true }).waitFor()
+    await page.getByRole('link', { name: '查看任务' }).waitFor()
+    assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
+    assert.equal(await page.getByText('未读通知 3 条').count(), 0)
+    assert.equal(await page.getByText('我先查一下通知。').count(), 0)
+    await toggle.click()
+    await page.getByText('未读通知 3 条').waitFor()
+    await page.getByText('我先查一下通知。').waitFor()
+    assert.equal(await page.getByText(content).count(), 1)
+    await toggle.click()
+    assert.equal(await page.getByText('未读通知 3 条').count(), 0)
+  }
 })

@@ -31,6 +31,8 @@ class RunState:
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stoppable: bool = True
+    turn_started_at: str | None = None
+    duration_ms: int | None = None
     final_answer_id: str | None = None
     stop_reason: StopReason | None = None
     in_model: bool = False

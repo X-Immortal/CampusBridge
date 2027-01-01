@@ -9,7 +9,13 @@ from dataclasses import dataclass
 from uuid import UUID
 from weakref import WeakValueDictionary
 
-from ag_ui.core import BaseEvent, RunErrorEvent, RunFinishedEvent, TextMessageContentEvent
+from ag_ui.core import (
+    BaseEvent,
+    RunErrorEvent,
+    RunFinishedEvent,
+    RunStartedEvent,
+    TextMessageContentEvent,
+)
 from anyio import BrokenResourceError, create_memory_object_stream
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
 from langchain_core.messages import AIMessage
@@ -235,6 +241,11 @@ class ThreadRuns:
                         else:
                             state.accepting = False
                         continue
+                    if isinstance(event, RunStartedEvent) and state.turn_started_at:
+                        event.metadata = {
+                            **(event.metadata or {}),
+                            "turnStartedAt": state.turn_started_at,
+                        }
                     if isinstance(event, TextMessageContentEvent):
                         if event.message_id != message_id:
                             message_id = event.message_id
@@ -282,6 +293,16 @@ class ThreadRuns:
                 else None,
                 snapshot=snapshot,
             )
+        if (
+            isinstance(terminal, RunFinishedEvent)
+            and state.final_answer_id
+            and state.duration_ms is not None
+        ):
+            terminal.metadata = {
+                **(terminal.metadata or {}),
+                "finalAnswerId": state.final_answer_id,
+                "durationMs": state.duration_ms,
+            }
         return terminal, snapshot
 
     async def _finish(self, run: PreparedRun, snapshot: StateSnapshot | None) -> None:

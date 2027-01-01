@@ -49,7 +49,7 @@ export function createConversation(id: string, directory: {
   const announce = () => announceChange({ kind: 'agent', threadId: id })
   const log = reactive<Timeline>({
     items: [], pending: [], state: 'idle', initiator: false, notice: '',
-    streaming: new Set(), building: new Set()
+    streaming: new Set(), building: new Set(), stopped: new Map()
   })
   const view = reactive({
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
@@ -74,6 +74,8 @@ export function createConversation(id: string, directory: {
         log.items = detail.timeline
         view.next = detail.nextBefore
       }
+      log.startedAt = detail.turnStartedAt ?? undefined
+      if (log.startedAt) log.stopped.delete(log.startedAt)
       log.state = detail.executionState
       log.pending = detail.pendingInterrupts
       log.initiator = detail.isInitiator
@@ -108,9 +110,16 @@ export function createConversation(id: string, directory: {
   }
 
   function accepted(command: Command, messageId: string) {
-    if (command.type === 'message') return
+    if (command.type === 'message') {
+      const input = log.items.find(row => row.itemId === 'message:' + messageId)
+      if (input && !input.turnStartedAt) input.turnStartedAt = log.startedAt
+      return
+    }
     const item = localReply(command, messageId)
-    if (item && !log.items.some(row => row.itemId === item.itemId)) log.items.push(item)
+    if (item && !log.items.some(row => row.itemId === item.itemId)) {
+      item.turnStartedAt = log.startedAt
+      log.items.push(item)
+    }
     if (item?.kind === 'form_reply' && item.questionId) {
       const question = log.items.find(row => row.kind === 'question' && row.question.questionId === item.questionId)
       if (question?.kind === 'question') {
@@ -138,6 +147,13 @@ export function createConversation(id: string, directory: {
     }
   }
 
+  function freezeTimer() {
+    if (log.startedAt) {
+      log.stopped.set(log.startedAt, Math.max(0, Date.now() - Date.parse(log.startedAt)))
+      log.startedAt = undefined
+    }
+  }
+
   async function run(command: Command, input: RunInput, messageId: string) {
     const connection = new AbortController()
     stream = connection
@@ -157,8 +173,10 @@ export function createConversation(id: string, directory: {
     try {
       await streamRun(id, input, {
         ...events,
-        onRunStartedEvent() {
+        onRunStartedEvent({ event }) {
           started = true
+          const start = event.metadata?.turnStartedAt
+          if (typeof start === 'string') log.startedAt = start
           log.state = 'running'
           log.initiator = true
           view.canContinue = false
@@ -178,6 +196,7 @@ export function createConversation(id: string, directory: {
         async onRunErrorEvent({ event }) {
           if (event.code === 'abort' || !current()) return
           endStream()
+          freezeTimer()
           log.state = 'idle'
           log.initiator = false
           log.pending = []
@@ -197,6 +216,7 @@ export function createConversation(id: string, directory: {
     }
     if (stream === connection && current()) {
       endStream()
+      freezeTimer()
       view.error = '连接已中断'
     }
   }
@@ -217,7 +237,7 @@ export function createConversation(id: string, directory: {
     const messageId = 'input_' + crypto.getRandomValues(new Uint32Array(3)).join('_')
     const itemId = 'message:' + messageId
     if (command.type === 'message') {
-      log.items.push({ ...command.message, kind: 'message', role: 'user', itemId })
+      log.items.push({ ...command.message, kind: 'message', role: 'user', itemId, turnStartedAt: log.startedAt })
     }
     let steering = false
     try {
@@ -259,6 +279,7 @@ export function createConversation(id: string, directory: {
       const result = await stopRun(id)
       if (!current()) return
       if (result.cancelled && !connected) {
+        freezeTimer()
         log.notice = '已停止'
         announce()
       }

@@ -78,6 +78,10 @@ const tools: Record<string, { title: string; icon: Component }> = {
   update_canvas: { title: '更新编辑区', icon: FilePenLine }
 }
 
+export function isBusinessAction(name: string) {
+  return Object.hasOwn(actions, name)
+}
+
 export function toolDisplay(name: string) {
   return Object.hasOwn(tools, name) ? tools[name] : { title: '助手操作', icon: Wrench }
 }
@@ -164,7 +168,7 @@ export function receipt(result: AgentSchema<'ToolResultItem'>, call?: AgentSchem
   const data = isData(value) ? value : {}
   const name = call?.name ?? ''
   const { title, icon } = toolDisplay(name)
-  const action = Object.hasOwn(actions, name)
+  const action = isBusinessAction(name)
   const unknown = data.outcome === 'unknown'
   if (result.status === 'error' || unknown) {
     const text = typeof value === 'string' ? value : typeof data.message === 'string' ? data.message : ''

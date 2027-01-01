@@ -346,7 +346,7 @@ async def test_failure_before_completion_is_saved_keeps_turn_unfinished(
     async def fail_before_save(self, state, runtime):
         nonlocal reached_cutoff
         update = await original(self, state, runtime)
-        if update == {"unfinished": False} and previous is not None:
+        if update and update.get("unfinished") is False and previous is not None:
             reached_cutoff = True
             raise TimeoutError("completion not saved")
         return update
@@ -370,7 +370,9 @@ async def test_failure_before_completion_is_saved_keeps_turn_unfinished(
             patch.setattr(graph, "aget_state", read_checkpoint)
             _, events = await run(client, thread, "查通知")
         assert reached_cutoff and events[-1]["code"] == "AGENT_RUN_FAILED"
-        assert (await thread_detail(client, thread))["canContinue"]
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"]
+        assert "durationMs" not in detail["timeline"][-1]
 
 
 async def test_stop_before_tool_entry_skips_the_call_and_next_inference(

@@ -1485,6 +1485,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -1779,6 +1784,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -1933,6 +1943,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -1948,6 +1963,12 @@ components:
           - type: string
           - type: 'null'
           title: Questionid
+        durationMs:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Durationms
         kind:
           type: string
           const: message
@@ -2184,6 +2205,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2457,6 +2483,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2603,6 +2634,11 @@ components:
           title: Updatedat
         executionState:
           $ref: '#/components/schemas/ExecutionState'
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         isInitiator:
           type: boolean
           title: Isinitiator
@@ -2772,6 +2808,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2867,6 +2908,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string

@@ -7,6 +7,8 @@ export type Pending = AgentSchema<'PendingInterrupt'> & { allowedDecisions?: Age
 export type Timeline = {
   items: TimelineItem[]
   pending: Pending[]
+  startedAt?: string
+  stopped: Map<string, number>
   streaming: Set<string>
   building: Set<string>
   state: AgentSchema<'ExecutionState'>
@@ -17,6 +19,7 @@ export type Timeline = {
 export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscriber {
   const uiCalls = new Set<string>()
   function put(item: TimelineItem) {
+    item.turnStartedAt = log.startedAt
     const index = log.items.findIndex(existing => existing.itemId === item.itemId)
     if (index < 0) log.items.push(item)
     else log.items[index] = item
@@ -82,6 +85,12 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
           !(item.kind === 'tool_call' && uiCalls.has(item.toolCallId)))
         log.building.clear()
       }
+      const { finalAnswerId, durationMs } = result.event.metadata ?? {}
+      if (result.outcome === 'success' && typeof finalAnswerId === 'string' && typeof durationMs === 'number') {
+        const final = log.items.find(item => item.itemId === 'message:' + finalAnswerId)
+        if (final?.kind === 'message' && final.role === 'assistant') final.durationMs = durationMs
+      }
+      if (result.outcome !== 'interrupt') log.startedAt = undefined
       log.state = result.outcome === 'interrupt' ? 'waiting' : 'idle'
       log.initiator = false
       log.pending = []

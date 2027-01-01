@@ -86,6 +86,10 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             "只看仙林",
         ]
         assert detail["title"] == "找任务"
+        start = events[0]["metadata"]["turnStartedAt"]
+        assert pending["turnStartedAt"] == start
+        assert all(row["turnStartedAt"] == start for row in detail["timeline"])
+        assert [row["content"] for row in detail["timeline"] if "durationMs" in row] == ["只看今晚"]
         assert [
             m.text.split("\n", 1)[-1]
             for m in model.calls[-1]

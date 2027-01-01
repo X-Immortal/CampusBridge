@@ -1,5 +1,6 @@
 import asyncio
 from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
 from typing import Any, NotRequired
 from uuid import uuid4
 
@@ -132,7 +133,14 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
                 return {"jump_to": "model"}
             run.final_answer_id = message.id
             run.finish()
-        return {"unfinished": False}
+        if not run.turn_started_at:
+            return {"unfinished": False}
+        elapsed = datetime.now(UTC) - datetime.fromisoformat(run.turn_started_at)
+        run.duration_ms = max(0, int(elapsed.total_seconds() * 1000))
+        # Replace the same message by ID in the checkpoint that closes the turn.
+        metadata = {**message.response_metadata, "durationMs": run.duration_ms}
+        final = message.model_copy(update={"response_metadata": metadata})
+        return {"unfinished": False, "messages": [final]}
 
 
 def cancelled_result(call: ToolCall, pending: Interrupt | None = None) -> ToolMessage:

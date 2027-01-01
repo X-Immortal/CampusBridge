@@ -5,7 +5,7 @@ from enum import StrEnum
 from typing import Annotated, Literal, Self
 
 from langchain.agents.middleware.human_in_the_loop import ToolApprovalRequest
-from langchain_core.messages import BaseMessage, ToolMessage
+from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
 from langgraph.types import Interrupt
 from pydantic import Field, StrictBool, StringConstraints, TypeAdapter, model_validator
 from typing_extensions import TypedDict
@@ -100,11 +100,22 @@ class MessageContext(ApiModel):
         return self.model_dump(mode="json", by_alias=True, exclude_none=True)
 
 
+def turn_start(message: BaseMessage) -> str | None:
+    """Only a new request or Continue starts a clock. Steer and Resume share it."""
+    if not isinstance(message, HumanMessage):
+        return None
+    metadata = MessageMetadata.of(message)
+    if metadata.steer or metadata.control == "memory":
+        return None
+    return metadata.created_at
+
+
 class MessageMetadata(MessageContext):
     """Application fields stored alongside provider metadata."""
 
     control: Literal["continue", "memory"] | None = None
     steer: bool | None = None
+    duration_ms: int | None = None
     user_action: JsonObject | None = None
     question: QuestionCard | None = None
     question_id: str | None = None

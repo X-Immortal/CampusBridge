@@ -7,6 +7,8 @@ import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { formResult } from '@/composables/agent/form'
+import { turnRows } from '@/composables/agent/turns'
+import TurnTimer from './TurnTimer.vue'
 import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
@@ -27,6 +29,15 @@ const blocked = computed(() => view.busy || view.stopping || !!view.error)
 const canSend = computed(() => !blocked.value && (log.state === 'idle' || (log.state === 'running' && log.initiator)))
 const calls = computed(() => new Map(log.items.filter(row => row.kind === 'tool_call').map(row => [row.toolCallId, row])))
 const completed = computed(() => new Set(log.items.filter(row => row.kind === 'tool_result' || row.kind === 'decision').map(row => row.toolCallId)))
+const expanded = ref(new Set<string>())
+const rows = computed(() => turnRows(log, calls.value, expanded.value))
+
+async function toggle(start: string) {
+  if (!expanded.value.delete(start)) expanded.value.add(start)
+  await nextTick()
+  scroll()
+}
+
 const questions = computed(() => new Map(log.items.filter(row => row.kind === 'question').map(row => [row.question.questionId, row])))
 const pendingQuestions = computed(() => new Map(log.pending.filter(p => p.question).map(p => [p.question!.questionId, p])))
 const surfaces = computed(() => new Map(log.items.filter(item => item.kind === 'surface').map(item => [item.surfaceId, item])))
@@ -108,8 +119,9 @@ onBeforeUnmount(() => observer.disconnect())
       @keydown="restoring = false" @click.capture="openBusinessPage">
       <div ref="content" class="transcript">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
-        <template v-for="item of log.items" :key="item.itemId">
-          <AgentUserMessage v-if="item.kind === 'form_reply'" :references="item.references">
+        <template v-for="item of rows" :key="item.itemId">
+          <TurnTimer v-if="item.kind === 'timer'" :timer="item" :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
+          <AgentUserMessage v-else-if="item.kind === 'form_reply'" :references="item.references">
             <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
             <AgentFields v-bind="reply(item)" />
           </AgentUserMessage>

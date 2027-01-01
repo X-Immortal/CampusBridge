@@ -39,7 +39,7 @@ async def test_parallel_file_receipts_follow_checkpoint_order_across_pages(agent
         tool_call("glob", {"pattern": "/skills/*/SKILL.md"}, "a"),
     ]
     model.enqueue(AIMessage(content="我查一下资料", tool_calls=[c.tool_calls[0] for c in calls]))
-    await run(client, thread, "看看发布的规则")
+    _, events = await run(client, thread, "看看发布的规则")
     graph = client._transport.app.state.services.graph
     snapshot = await graph.aget_state(graph_config(thread))
     results = [m for m in snapshot.values["messages"] if isinstance(m, ToolMessage)]
@@ -53,6 +53,17 @@ async def test_parallel_file_receipts_follow_checkpoint_order_across_pages(agent
         *(4 * ["tool_result"]),
         "assistant",
     ]
+    start = events[0]["metadata"]["turnStartedAt"]
+    assert start == whole[2]["createdAt"]
+    assert all(i["turnStartedAt"] == start for i in whole[2:])
+    assert whole[0]["turnStartedAt"] != start
+    final = events[-1]["metadata"]
+    assert whole[-1]["itemId"] == "message:" + final["finalAnswerId"]
+    assert whole[-1]["durationMs"] == final["durationMs"] >= 0
+    assert "durationMs" not in whole[3]
+    assert [e["messageId"] for e in events if e["type"] == "TEXT_MESSAGE_START"].count(
+        final["finalAnswerId"]
+    ) == 1
     assert [i["toolCallId"] for i in whole[4:8]] == ["z", "d", "b", "a"]
     assert [i["toolCallId"] for i in whole[8:12]] == [m.tool_call_id for m in results]
     assert all("createdAt" not in i for i in whole[8:12])
@@ -74,7 +85,9 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     ]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     _, events = await run(client, thread, "先核对任务")
-    pending = (await thread_detail(client, thread))["timeline"]
+    waiting = await thread_detail(client, thread)
+    assert waiting["turnStartedAt"] == events[0]["metadata"]["turnStartedAt"]
+    pending = waiting["timeline"]
     assert [i["kind"] for i in pending] == [
         "message",
         "question",
@@ -86,6 +99,10 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     _, partial = await run(client, thread, resume=answer(events, {"type": "reject"}, 1))
     _, done = await run(client, thread, resume=answer(partial, "北门"))
     assert finished(done)
+    start = events[0]["metadata"]["turnStartedAt"]
+    assert partial[0]["metadata"]["turnStartedAt"] == done[0]["metadata"]["turnStartedAt"] == start
+    assert "durationMs" not in (partial[-1].get("metadata") or {})
+    assert done[-1]["metadata"]["durationMs"] > 0
     history = (await thread_detail(client, thread))["timeline"]
     assert history[1]["itemId"] == pending[1]["itemId"]
     assert history[1]["status"] == "answered"

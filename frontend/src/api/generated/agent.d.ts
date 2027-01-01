@@ -544,6 +544,8 @@ export interface components {
         DecisionItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /**
@@ -689,6 +691,8 @@ export interface components {
         FormReply: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /** References */
@@ -783,12 +787,16 @@ export interface components {
         MessageItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /** References */
             references?: components["schemas"]["BusinessReference"][];
             /** Questionid */
             questionId?: string | null;
+            /** Durationms */
+            durationMs?: number | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -911,6 +919,8 @@ export interface components {
         QuestionItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /**
@@ -1051,6 +1061,8 @@ export interface components {
         SurfaceItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /**
@@ -1141,6 +1153,8 @@ export interface components {
              */
             updatedAt: string;
             executionState: components["schemas"]["ExecutionState"];
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Isinitiator */
             isInitiator: boolean;
             /** Cancontinue */
@@ -1228,6 +1242,8 @@ export interface components {
         ToolCallItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /**
@@ -1275,6 +1291,8 @@ export interface components {
         ToolResultItem: {
             /** Itemid */
             itemId: string;
+            /** Turnstartedat */
+            turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
             /**

@@ -40,6 +40,7 @@ from campusbridge_agent.messages import (
     QuestionCard,
     QuestionMode,
     interrupt_value,
+    turn_start,
 )
 from campusbridge_agent.runtime import AgentRuntimeContext, PreparedRun, RunState
 from campusbridge_agent.schemas import (
@@ -336,6 +337,12 @@ def prepare_input(
             id=message.id, content=body.user_message.content if body.user_message else message.text
         )
 
+    if message is not None:
+        run.turn_started_at = turn_start(message)
+    else:
+        run.turn_started_at = next(
+            (start for m in reversed(snapshot_messages(snapshot)) if (start := turn_start(m))), None
+        )
     prepared = PreparedRun(
         input=RunAgentInput(
             thread_id=body.thread_id,

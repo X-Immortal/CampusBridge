@@ -18,6 +18,8 @@
 
 时间线各页遵循会话消息顺序，较早的一页接到列表顶部。`itemId` 标识展示项。`nextBefore` 对应当前页首项的 `itemId`，下一页返回该项之前的内容。`createdAt` 仅表示已记录的发生时间，原生工具等未记录时间的项目省略该字段。
 
+时间线的 `turnStartedAt` 标明本轮输入的接收时间。Steer、同步答复和审批沿用起点，点击继续开启新一轮。执行中或等待时，会话详情的 `turnStartedAt` 提供当前起点。助手最终回答的 `durationMs` 表示从接收输入到确认业务完成的毫秒数，包含等待时间。
+
 `message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户消息或内嵌表单提交附有[业务对象引用](#21-业务对象引用)时，对应项的 `references` 保留原顺序和各自的所见版本。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和执行后的回执。被拒绝的调用保留 `decision`。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
@@ -154,11 +156,11 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
-| `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本轮事件。新消息、界面操作和继续请求携带的输入已保存。客户端保留已展示的输入，断线后按会话详情核对 |
+| `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本次执行的事件。`metadata.turnStartedAt` 提供本轮起点。新消息、界面操作和继续请求携带的输入已保存。客户端保留已展示的输入，断线后按会话详情核对 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
 | `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT.metadata.status` 提供 `success` 或 `error`，与历史中 `tool_result.status` 一致。`content` 提供调用回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示异步提问卡 |
-| `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |
+| `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。`metadata.finalAnswerId` 对应最终回答的 `messageId`，`metadata.durationMs` 提供本轮耗时。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
 
 `RUN_FINISHED` 和 `RUN_ERROR` 可携带 `usage`，汇总本轮实际收到的模型用量，包括内部调用。客户端按终态统计，未提供用量表示缺少计量数据。内部模型调用的正文、推理内容和工具片段仅供服务端使用。

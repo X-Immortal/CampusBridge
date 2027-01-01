@@ -168,6 +168,9 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
             _, events = await run(client, thread, "帮我看两条草稿和任务 69")
 
     assert events[-1]["type"] == "RUN_FINISHED", events[-1]
+    assert {e["messageId"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT"} == {
+        events[-1]["metadata"]["finalAnswerId"]
+    }
     expected = {CALL_ID: {"size": 2}}
     paths = ["/task-drafts/page"]
     if provider == "openai":
