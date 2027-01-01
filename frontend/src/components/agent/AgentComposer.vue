@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import type { InputInstance } from 'element-plus'
-import { ArrowUp, ImagePlus, Link2, LoaderCircle, Square, X, Play } from '@lucide/vue'
+import { ArrowUp, Plus, ImagePlus, Link2, LoaderCircle, Square, X, Play } from '@lucide/vue'
 import type { Conversation, Picture } from '@/composables/agent/thread'
 import { useAgentDrafts, type Draft } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
@@ -108,11 +108,16 @@ function enter(event: Event | KeyboardEvent) {
         </div>
       </div>
       <div class="entry" :class="{ expanded }">
-        <div class="tools">
-          <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
-          <button type="button" aria-label="添加图片" title="添加图片" :disabled="reading" @click="fileInput?.click()"><ImagePlus :size="20" /></button>
-          <button type="button" aria-label="添加引用" title="添加引用" @click="picking = true"><Link2 :size="20" /></button>
-        </div>
+        <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
+        <el-dropdown class="tools" trigger="click" placement="top-start">
+          <button type="button" aria-label="添加图片或引用" title="添加图片或引用"><Plus :size="22" /></button>
+          <template #dropdown>
+            <el-dropdown-menu>
+              <el-dropdown-item :icon="ImagePlus" :disabled="reading" @click="fileInput?.click()">添加图片</el-dropdown-item>
+              <el-dropdown-item :icon="Link2" @click="picking = true">添加引用</el-dropdown-item>
+            </el-dropdown-menu>
+          </template>
+        </el-dropdown>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text" />
         <el-input ref="textarea" v-model="draft.text" type="textarea" resize="none" :autosize="{ minRows: 1, maxRows: 6 }"
           aria-label="给校园助手发消息" :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'"
@@ -138,11 +143,12 @@ function enter(event: Event | KeyboardEvent) {
 <style scoped>
 .composer { width: min(100% - 40px, 760px); margin: 0 auto 22px; }
 .status { margin: 0 4px 6px; }
-.tools, .pictures { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
+.pictures { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
 form { border-radius: var(--radius-modal); padding: 10px 12px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 3px var(--color-brand-glow); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
-.tools { grid-area: 2 / 1; }
+.tools { grid-area: 2 / 1; color: var(--color-text); }
+.tools button { border-radius: var(--radius-pill); }
 .entry small { grid-area: 2 / 2; justify-self: end; }
 .entry .send { grid-area: 2 / 3; }
 .entry :deep(.el-textarea) { grid-area: 2 / 2; }
@@ -169,7 +175,6 @@ button:disabled { opacity: .55; }
 .pictures button { position: absolute; top: -5px; right: -5px; background: var(--color-surface); padding: 3px; box-shadow: var(--shadow-sm); }
 @media (max-width: 780px) {
   .entry { column-gap: 6px; }
-  .tools { gap: 2px; }
   .composer { width: calc(100% - 24px); margin-bottom: max(12px, env(safe-area-inset-bottom)); }
 }
 </style>
