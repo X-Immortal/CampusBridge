@@ -33,7 +33,10 @@ function localReply(command: Command, id: string): TimelineItem | undefined {
   return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, questionId: answer.questionId, payload: answer.answer }
 }
 
-export function createConversation(id: string, onChanged: () => void) {
+export function createConversation(id: string, directory: {
+  started: () => void
+  loaded: (detail: AgentSchema<'ThreadDetail'>) => void
+}) {
   const session = useSessionStore()
   const version = session.sessionVersion
   let disposed = false
@@ -78,7 +81,8 @@ export function createConversation(id: string, onChanged: () => void) {
       log.initiator = detail.isInitiator
       view.canContinue = detail.canContinue
       detail.canvases.forEach(snapshot => canvases.load(snapshot))
-      view.title = detail.title || detail.lastMessagePreview || '新对话'
+      view.title = detail.title ?? ''
+      directory.loaded(detail)
       view.loaded = true
       view.error = ''
     } catch (error) {
@@ -153,7 +157,10 @@ export function createConversation(id: string, onChanged: () => void) {
           log.initiator = true
           view.canContinue = false
           accepted(command, messageId)
-          if (current()) announce()
+          if (current()) {
+            directory.started()
+            announce()
+          }
           view.busy = false
         },
         onRunFinishedEvent(result) {
@@ -181,7 +188,6 @@ export function createConversation(id: string, onChanged: () => void) {
         if (started) announce()
         if (renew) await session.renewSession(version, token).catch(() => {})
         await refresh()
-        if (current()) onChanged()
       }
     }
   }

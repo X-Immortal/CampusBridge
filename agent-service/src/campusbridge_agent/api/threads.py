@@ -2,7 +2,7 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Request
-from pydantic import Field
+from pydantic import StringConstraints
 
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
@@ -14,8 +14,15 @@ from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
 router = APIRouter(prefix="/threads", tags=["threads"])
 
 
+ThreadTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)]
+
+
 class CreateThread(ApiInput):
-    title: str | None = Field(default=None, min_length=1, max_length=120)
+    title: ThreadTitle | None = None
+
+
+class RenameThread(ApiInput):
+    title: ThreadTitle
 
 
 @router.post("")
@@ -63,6 +70,16 @@ async def get_thread(
             initiator,
         ),
     )
+
+
+@router.patch("/{threadId}", responses=error_responses(404))
+async def rename_thread(
+    request: Request, services: Services, context: ThreadRuntime, body: RenameThread
+) -> ApiResponse[ThreadView]:
+    thread = await services.threads.rename(context, body.title)
+    if thread is None:
+        raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
+    return reply(request, thread)
 
 
 @router.delete("/{threadId}", responses=error_responses(404, 409))

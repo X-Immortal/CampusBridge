@@ -5,7 +5,7 @@ import httpx2
 import pytest
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.base import empty_checkpoint
-from scripted import PREFIX, create_thread, http_client, run, success
+from scripted import PREFIX, create_thread, http_client, run, success, thread_detail
 from support import access_token, auth_headers
 
 from campusbridge_agent.clients.generated.models.error_response import (
@@ -107,6 +107,27 @@ async def test_authenticated_session_directory_and_trace(app):
         assert visible.json()["data"]["title"] == "测试会话"
         assert (await client.delete(endpoint, headers=headers)).status_code == 200
         assert (await client.get(endpoint, headers=headers)).status_code == 404
+
+
+async def test_thread_title_is_initialized_once_and_only_the_owner_can_rename(agent):
+    client, _, _ = agent
+    thread = await create_thread(client)
+    path = f"{PREFIX}/threads/{thread}"
+    await run(client, thread, "帮我看看\n" + "任务" * 70)
+    expected = ("帮我看看 " + "任务" * 70)[:120]
+    assert (await thread_detail(client, thread))["title"] == expected
+    for title in ("   ", "名" * 121):
+        invalid = await client.patch(path, headers=auth_headers(), json={"title": title})
+        assert invalid.status_code == 400
+    change = {"title": "  周末安排  "}
+    assert (await client.patch(path, headers=auth_headers(102), json=change)).status_code == 404
+    assert (await thread_detail(client, thread))["title"] == expected
+    updated = await client.patch(path, headers=auth_headers(), json=change)
+    assert updated.json()["data"]["title"] == "周末安排"
+    await run(client, thread, "查看通知")
+    assert (await thread_detail(client, thread))["title"] == "周末安排"
+    assert (await client.delete(path, headers=auth_headers())).status_code == 200
+    assert (await client.patch(path, headers=auth_headers(), json=change)).status_code == 404
 
 
 async def test_framework_checkpoint_roundtrip(app):

@@ -178,7 +178,7 @@ browserTest('草稿与发布回执按返回编号打开业务记录，详情采�
   assert.equal(await page.getByText('未填写', { exact: true }).count(), 0)
 })
 
-browserTest('归档当前会话后返回新对话，不再请求已归档的详情', async page => {
+browserTest('重命名同步更新列表和标题，确认删除当前对话后返回新对话', async page => {
   let archived = false
   let readsAfterArchive = 0
   const state = detail({ timeline: [{ kind: 'message', itemId: 'message:task', role: 'user', content: '帮我比较任务' }] })
@@ -188,15 +188,35 @@ browserTest('归档当前会话后返回新对话，不再请求已归档的详�
     return result(route, state)
   })
   await page.route(thread, route => {
+    if (route.request().method() === 'PATCH') {
+      state.title = route.request().postDataJSON().title
+      return result(route, state)
+    }
     archived = route.request().method() === 'DELETE'
     return result(route, null)
   })
   await page.goto(url)
   await message(page).fill('未发送的内容')
-  await button(page, '归档对话').click()
-  await button(page, '归档').click()
+  const menu = button(page, '对话操作')
+  await menu.click()
+  await page.getByRole('menuitem', { name: '重命名' }).click()
+  const input = page.getByRole('dialog').getByRole('textbox')
+  await input.fill('   ')
+  await button(page, '保存').click()
+  await page.getByText('请输入对话标题').waitFor()
+  await input.fill('  周末安排  ')
+  await button(page, '保存').click()
+  await page.getByRole('heading', { name: '周末安排' }).waitFor()
+  await page.getByRole('link', { name: '周末安排' }).waitFor()
+  await menu.click()
+  await page.getByRole('menuitem', { name: '删除' }).click()
+  await button(page, '取消').click()
+  assert.equal(archived, false)
+  await menu.click()
+  await page.getByRole('menuitem', { name: '删除' }).click()
+  await button(page, '删除').click()
   await page.waitForURL('**/workspace/agent')
-  await page.getByText('对话已归档').waitFor()
+  await page.getByText('对话已删除').waitFor()
   assert.ok(archived)
   assert.equal(readsAfterArchive, 0)
   assert.equal(await message(page).inputValue(), '')

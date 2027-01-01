@@ -1,7 +1,7 @@
 import { useRouter } from 'vue-router'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, watch } from 'vue'
-import { archiveThread, createThread, listThreads, type AgentSchema } from '@/api/agent'
+import { archiveThread, createThread, listThreads, renameThread, type AgentSchema } from '@/api/agent'
 import { createConversation, type Conversation } from '@/composables/agent/thread'
 import { errorMessage } from '@/composables/useRequest'
 import { useSessionStore } from './session'
@@ -37,7 +37,11 @@ export const useAgentStore = defineStore('agent', () => {
       const result = await listThreads(more ? page + 1 : 1)
       if (request !== sequence) return
       const merged = new Map((more ? threads.value : []).map(item => [item.threadId, item]))
-      for (const item of result.items) merged.set(item.threadId, item)
+      for (const item of result.items) {
+        merged.set(item.threadId, item)
+        const thread = conversations.get(item.threadId)
+        if (thread) thread.view.title = item.title ?? ''
+      }
       threads.value = [...merged.values()]
       page = result.page
       hasMore.value = result.hasMore
@@ -51,7 +55,17 @@ export const useAgentStore = defineStore('agent', () => {
   function conversation(id: string) {
     const cached = conversations.get(id)
     if (cached) return cached
-    const thread = createConversation(id, () => { void directory() })
+    const thread = createConversation(id, {
+      started() {
+        const index = threads.value.findIndex(item => item.threadId === id)
+        if (index < 0 || !threads.value[index].title) void directory()
+        else if (index > 0) threads.value.unshift(...threads.value.splice(index, 1))
+      },
+      loaded(detail) {
+        const item = threads.value.find(row => row.threadId === id)
+        if (item) item.title = detail.title
+      }
+    })
     conversations.set(id, thread)
     return thread
   }
@@ -63,6 +77,14 @@ export const useAgentStore = defineStore('agent', () => {
     threads.value.unshift(entry)
     drafts.assignNew(entry.threadId)
     return thread
+  }
+
+  async function rename(id: string, title: string) {
+    const updated = await renameThread(id, title)
+    const entry = threads.value.find(item => item.threadId === id)
+    if (entry) entry.title = updated.title
+    const thread = conversations.get(id)
+    if (thread) thread.view.title = updated.title ?? ''
   }
 
   async function archive(id: string) {
@@ -77,5 +99,5 @@ export const useAgentStore = defineStore('agent', () => {
     await directory()
   }
 
-  return { threads, loading, error, hasMore, directory, conversation, start, archive }
+  return { threads, loading, error, hasMore, directory, conversation, start, rename, archive }
 })

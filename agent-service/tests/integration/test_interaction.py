@@ -45,7 +45,7 @@ async def test_question_keeps_each_user_text_once(settings, mode):
         _, events = await run(client, thread, resume=answer(events, {"value": "上午"}))
         assert finished(events)
         detail = await thread_detail(client, thread)
-        assert detail["lastMessagePreview"] == second
+        assert detail["title"] == first
         assert [
             item["content"]
             for item in detail["timeline"]
@@ -266,7 +266,7 @@ async def test_failed_stream_and_preparation_release_thread(settings, monkeypatc
         assert finished(resumed)
 
 
-async def test_user_action_is_a_structured_message_and_preserves_preview(settings):
+async def test_user_action_is_a_structured_message_and_preserves_title(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -315,7 +315,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         assert json.loads(action_message.removeprefix("界面操作数据\n")) == action
 
         detail = await thread_detail(client, thread)
-        assert detail["lastMessagePreview"] == "帮我看看附近任务"
+        assert detail["title"] == "帮我看看附近任务"
         assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
             "user",
             "surface",
@@ -331,7 +331,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         listed = (await client.get(f"{PREFIX}/threads", headers=auth_headers())).json()["data"][
             "items"
         ]
-        assert listed[0]["lastMessagePreview"] == "帮我看看附近任务"
+        assert listed[0]["title"] == "帮我看看附近任务"
 
 
 async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
@@ -394,7 +394,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         assert not app.state.services.runs.active
 
 
-async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_preview(settings):
+async def test_pending_interrupt_rejects_non_resume_inputs_without_changing_title(settings):
     stub = BusinessStub()
     model = ScriptedModel()
     stub.task["requesterId"] = 202
@@ -422,7 +422,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
         assert blocked_action.json()["code"] == "INTERRUPT_PENDING"
 
         detail = await thread_detail(client, thread)
-        assert detail["lastMessagePreview"] == "帮我接 69 号任务"
+        assert detail["title"] == "帮我接 69 号任务"
         assert detail["pendingInterrupts"][0]["interruptId"] == interrupt["id"]
 
         _, approved = await run(

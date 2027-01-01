@@ -35,6 +35,10 @@ export function threadDetail(id: string, before?: string) {
   return request<AgentSchema<'ThreadDetail'>>({ ...config, url: threadPath(id), params: { before, limit: 100 } })
 }
 
+export function renameThread(id: string, title: string) {
+  return request<AgentSchema<'ThreadView'>>({ ...config, url: threadPath(id), method: 'PATCH', data: { title } })
+}
+
 export function archiveThread(id: string) {
   return request<void>({ ...config, url: threadPath(id), method: 'DELETE' })
 }

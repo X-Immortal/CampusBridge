@@ -1,9 +1,8 @@
-from collections.abc import Sequence
 from datetime import datetime
 from typing import NamedTuple
 from uuid import uuid4
 
-from langchain_core.messages import BaseMessage, HumanMessage
+from langchain_core.messages import HumanMessage
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
@@ -26,20 +25,11 @@ class ThreadView(ApiModel):
 _thread_index = select(*(threads.c[name] for name in ThreadView.model_fields))
 
 
-def last_user_text(messages: Sequence[BaseMessage]) -> str | None:
-    for message in reversed(messages):
-        meta = MessageMetadata.of(message)
-        text = meta.reply(message)
-        if (
-            text is None
-            and isinstance(message, HumanMessage)
-            and not meta.control
-            and meta.user_action is None
-        ):
-            text = message.text
-        if isinstance(text, str):
-            return text or "[图片]"
-    return None
+def initial_title(message: HumanMessage) -> str | None:
+    meta = MessageMetadata.of(message)
+    if meta.control or meta.user_action is not None or meta.question_id:
+        return None
+    return " ".join(message.text.split())[:120] or "图片消息"
 
 
 class PendingInput(NamedTuple):
@@ -101,6 +91,17 @@ class Threads:
             row = (await connection.execute(statement)).mappings().one_or_none()
         return ThreadView.model_validate(row) if row else None
 
+    async def rename(self, context: AgentRuntimeContext, title: str) -> ThreadView | None:
+        statement = (
+            update(threads)
+            .where(*self._owned(context), threads.c.thread_id == context.thread_id)
+            .values(title=title)
+            .returning(threads)
+        )
+        async with self.engine.begin() as connection:
+            row = (await connection.execute(statement)).mappings().one_or_none()
+        return ThreadView.model_validate(row) if row else None
+
     async def archive(self, context: AgentRuntimeContext) -> bool:
         statement = (
             update(threads)
@@ -118,7 +119,16 @@ class Threads:
         statement = insert(pending_inputs).values(
             thread_id=thread_id, message_id=message.id, message=message.model_dump(mode="json")
         )
+        activity = (
+            update(threads)
+            .where(threads.c.thread_id == thread_id, threads.c.status == ThreadStatus.ACTIVE)
+            .values(
+                title=func.coalesce(threads.c.title, initial_title(message)), updated_at=func.now()
+            )
+            .returning(threads.c.thread_id)
+        )
         async with self.engine.begin() as connection:
+            (await connection.execute(activity)).scalar_one()
             await connection.execute(statement)
 
     @staticmethod
@@ -155,14 +165,12 @@ class Threads:
         async with self.engine.begin() as connection:
             await connection.execute(statement)
 
-    async def touch(self, context: AgentRuntimeContext, messages: Sequence[BaseMessage]) -> None:
+    async def touch(self, context: AgentRuntimeContext) -> None:
         statement = (
             update(threads)
             .where(*self._owned(context), threads.c.thread_id == context.thread_id)
             .values(updated_at=func.now())
             .returning(threads.c.thread_id)
         )
-        if preview := last_user_text(messages):
-            statement = statement.values(last_message_preview=preview[:160])
         async with self.engine.begin() as connection:
             (await connection.execute(statement)).scalar_one()

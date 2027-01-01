@@ -252,7 +252,7 @@ Agent Service 以会话为单位管理执行。接口前缀为 `/api/agent/v1`�
 
 **接收。** 服务端在同一会话锁内校验发起权限，按接收顺序保存新消息和运行中的追加输入。图文、表单提交、异步答复及 Continue 携带的上下文共用一个队列。新执行在队列写入提交后启动，Steer 提交后返回消息编号。同步答复和审批按中断编号恢复原工具调用。当前执行任务是该会话的唯一消费者。
 
-PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。自增主键 `id` 决定消费顺序，`(thread_id, id)` 索引用于顺序读取和范围清理。会话列表和归属校验只读取会话索引所需的字段。
+PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。自增主键 `id` 决定消费顺序，`(thread_id, id)` 索引用于顺序读取和范围清理。输入入队和更新会话活跃时间在同一事务内完成。首次收到用户图文消息时，仅在标题为空时写入默认标题。会话列表和归属校验只读取会话索引所需的字段。
 
 **消费位点。** LangGraph State 的 `steer_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 管理队列。
 

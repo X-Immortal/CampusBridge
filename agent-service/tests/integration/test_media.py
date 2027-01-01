@@ -82,9 +82,9 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         assert header["type"] == "text" and json.loads(header["text"])["references"] == refs
     cold = app_with_model(settings, ScriptedModel(), BusinessStub())
     async with cold.router.lifespan_context(cold), http_client(cold) as client:
-        users = [
-            i for i in (await thread_detail(client, thread))["timeline"] if i.get("role") == "user"
-        ]
+        detail = await thread_detail(client, thread)
+        assert detail["title"] == "图片消息"
+        users = [i for i in detail["timeline"] if i.get("role") == "user"]
         assert [i["content"] for i in users] == [[PHOTO], parts]
         assert users[1]["references"] == refs
 

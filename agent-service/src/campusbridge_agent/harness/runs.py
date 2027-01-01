@@ -290,7 +290,7 @@ class ThreadRuns:
         try:
             if snapshot is None:
                 snapshot = await self.graph.aget_state(graph_config(thread_id))
-            await self.threads.touch(context, snapshot_messages(snapshot))
+            await self.threads.touch(context)
         except Exception as exc:
             logger.warning(
                 "Thread index update failed trace_id=%s error_type=%s",

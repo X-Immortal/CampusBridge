@@ -37,7 +37,8 @@ export interface paths {
         delete: operations["archiveThread"];
         options?: never;
         head?: never;
-        patch?: never;
+        /** Rename Thread */
+        patch: operations["renameThread"];
         trace?: never;
     };
     "/api/agent/v1/threads/{threadId}/canvases/{surfaceId}": {
@@ -958,6 +959,11 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** RenameThread */
+        RenameThread: {
+            /** Title */
+            title: string;
+        };
         /** ReplyReference */
         ReplyReference: {
             /**
@@ -1731,6 +1737,86 @@ export interface operations {
             };
             /** @description 资源状态冲突 */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 服务器内部错误 */
+            500: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 其他请求错误 */
+            default: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    renameThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                threadId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RenameThread"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApiResponse_ThreadView_"];
+                };
+            };
+            /** @description 请求参数错误 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请登录后再操作 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 无权执行此操作 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 请求的资源不存在 */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

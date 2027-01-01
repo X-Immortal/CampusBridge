@@ -85,7 +85,7 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             "只看今晚的",
             "只看仙林",
         ]
-        assert detail["lastMessagePreview"] == "只看仙林"
+        assert detail["title"] == "找任务"
         assert [
             m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
@@ -269,6 +269,8 @@ async def test_restart_before_first_inference_preserves_input_and_steer(settings
             running = asyncio.create_task(run(client, thread, "找任务"))
             await entered.wait()
             assert (await steer(client, thread, "只看今晚")).status_code == 200
+            listing = await client.get(f"{PREFIX}/threads", headers=auth_headers())
+            assert listing.json()["data"]["items"][0]["title"] == "找任务"
             rows = await read(thread, 0)
             worker = services.runs.active[thread].task
             worker.cancel()
@@ -599,7 +601,7 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         ]
         assert messages == ["查找任务", "只看今晚", "改成明天上午"]
         detail = await thread_detail(client, thread)
-        assert detail["lastMessagePreview"] == "改成明天上午"
+        assert detail["title"] == "查找任务"
         assert [m["content"] for m in detail["timeline"] if m.get("role") == "user"] == messages
 
 

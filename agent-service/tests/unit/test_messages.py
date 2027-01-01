@@ -6,7 +6,6 @@ from langgraph.types import Interrupt
 
 from campusbridge_agent.memory.extraction import dialogue
 from campusbridge_agent.messages import MessageContext, MessageMetadata, interrupt_value
-from campusbridge_agent.threads import last_user_text
 from campusbridge_agent.ui.timeline import FormReply, MessageItem, conversation_item
 
 TIMESTAMP = "2026-12-12T09:20:00+00:00"
@@ -35,7 +34,7 @@ def test_saved_input_retains_context_and_keeps_provider_fields_out_of_model_head
 
 
 @pytest.mark.parametrize("answer", ["仙林", {"site": "仙林"}])
-def test_saved_answers_share_preview_and_timeline_semantics(answer):
+def test_saved_answers_share_timeline_semantics(answer):
     sync = ToolMessage(
         json.dumps(answer),
         tool_call_id="ask",
@@ -50,10 +49,8 @@ def test_saved_answers_share_preview_and_timeline_semantics(answer):
         assert isinstance(item, (MessageItem, FormReply)) and item.question_id == "q_site"
         if isinstance(answer, str):
             assert isinstance(item, MessageItem) and item.content == answer
-            assert last_user_text([message]) == answer
         else:
             assert isinstance(item, FormReply) and item.payload == answer
-            assert last_user_text([message]) is None
     assert json.loads(dialogue([sync], None)[0]["content"]) == {
         "questions": CARD["questions"],
         "answer": answer,

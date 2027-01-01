@@ -11,7 +11,10 @@
 | `POST /threads` | 创建会话，可传 `title`。响应的 `data.threadId` 用于后续请求 |
 | `GET /threads?page=1&size=20` | 按最近更新时间倒序返回 `items`、`page`、`size`、`hasMore`。每页最多 100 条 |
 | `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
-| `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录 |
+| `PATCH /threads/{threadId}` | 提交 `title` 重命名会话，返回更新后的会话目录项 |
+| `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录。执行中的会话返回 409 |
+
+标题去除首尾空白后为 1 至 120 个字符。未指定标题的会话在首条图文消息入队时，取合并连续空白后的前 120 个字符作为标题，纯图片使用“图片消息”。后续消息保留已有标题。
 
 时间线各页遵循会话消息顺序，较早的一页接到列表顶部。`itemId` 标识展示项。`nextBefore` 对应当前页首项的 `itemId`，下一页返回该项之前的内容。`createdAt` 仅表示已记录的发生时间，原生工具等未记录时间的项目省略该字段。
 
