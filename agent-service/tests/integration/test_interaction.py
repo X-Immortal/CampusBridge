@@ -27,22 +27,16 @@ from support import auth_headers
 from campusbridge_agent.schemas import INPUT_LIMIT
 
 
-@pytest.mark.parametrize("mode", ["sync", "async"])
-async def test_question_keeps_each_user_text_once(settings, mode):
+async def test_question_keeps_each_user_text_once(settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
-        model.enqueue(question_call(mode=mode))
+        model.enqueue(question_call())
         first, second = "我偏好在仙林接单，帮我看看", "我更喜欢上午接单"
         _, events = await run(client, thread, first)
         model.enqueue(question_call("followup"))
-        if mode == "sync":
-            _, events = await run(client, thread, resume=answer(events, second))
-        else:
-            card = next(e["content"] for e in events if e.get("activityType") == "question")
-            reply = {"name": "answer", "questionId": card["questionId"], "answer": second}
-            _, events = await run(client, thread, forwardedProps={"userAction": reply})
+        _, events = await run(client, thread, resume=answer(events, second))
         _, events = await run(client, thread, resume=answer(events, {"value": "上午"}))
         assert finished(events)
         detail = await thread_detail(client, thread)
@@ -422,7 +416,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         assert not app.state.services.runs.active
 
 
-async def test_pending_interrupt_rejects_non_resume_inputs_without_changing_title(settings):
+async def test_approval_blocks_messages_and_pending_interrupts_block_form_actions(settings):
     stub = BusinessStub()
     model = ScriptedModel()
     stub.task["requesterId"] = 202

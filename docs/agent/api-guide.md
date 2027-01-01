@@ -30,9 +30,9 @@
 
 | `executionState` | 当前窗口可用操作 |
 | --- | --- |
-| `idle` | 编辑 Canvas、发送新消息、提交表单、回答异步提问。`canContinue` 为 `true` 时可点击继续 |
+| `idle` | 编辑 Canvas、发送新消息、提交表单。`canContinue` 为 `true` 时可点击继续 |
 | `running` | `isInitiator` 为 `true` 时可追加或停止。其他窗口可查看历史，在执行结束或进入等待后刷新详情 |
-| `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待 |
+| `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待。仅等待提问时也可直接发送消息 |
 
 **服务重启。** 重新读取会话详情，按当前状态提交答复、发送新消息或继续。执行恢复后，从时间线查看上次调用的回执。写入缺少结果时，回执含 `outcome: "unknown"`。已确认的操作保留决定，仍待答的中断沿用原标识。
 
@@ -77,13 +77,14 @@
 | 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
 | 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。会话空闲时，或本轮已成功或失败、仅剩内部收尾时，返回 `data.cancelled: false` |
 | 继续 | 服务端重新检查继续条件。空闲会话没有未完成的工作时返回 `409 BUSINESS_CONFLICT`。以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
+| 等待提问时直接发消息 | 所有待答项均为 `ask_user` 时，通过流接口提交一条普通图文消息。服务端将待答问题标为 `cancelled`，按追加输入处理该消息并沿用本轮计时。有待审批操作时发送消息或在等待期间提交表单，返回 `409 INTERRUPT_PENDING` |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`，`messages` 为空数组，省略 `forwardedProps`。同步问题和工具确认的答复分别见下文 |
 
 Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复或停止。接受答复并恢复执行后，提交窗口成为发起窗口。
 
 **追加输入。** Steer 成功返回的 `data.messageId` 表示服务端已保存该消息。已开始的工具先完成，助手在下一次推理时按接收顺序使用补充内容。等待答复、停止或服务重启后，客户端可从会话详情查看已接收的消息，恢复或继续时无需重发。
 
-若 Steer 返回 `409`，保留未接收的输入并刷新详情。会话空闲时可改用普通消息发送，等待答复时先处理待答项，其他窗口执行期间仅查看进度。
+若 Steer 返回 `409`，保留未接收的输入并刷新详情。会话空闲时可改用普通消息发送，等待答复时按待答项类型处理，其他窗口执行期间仅查看进度。
 
 **停止。** 助手给出最终回答并处理完所有工具调用和补充输入时，停止和追加同时截止。执行失败时，两项操作也随即截止。此后发起窗口调用 Stop 得到 `cancelled: false`，原流保留本轮的成功或失败结果。客户端等待终止事件或刷新会话详情。
 
@@ -150,7 +151,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 | `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本次执行的事件。`metadata.turnStartedAt` 提供本轮起点。新消息、界面操作和继续请求携带的输入已保存。客户端保留已展示的输入，断线后按会话详情核对 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 过程说明与最终回答分别使用独立的 `messageId`。按编号拼接 `delta`，按出现顺序展示。单条文字结束后仍可收到工具调用和后续文字 |
 | `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT.metadata.status` 提供 `success` 或 `error`，与历史中 `tool_result.status` 一致。`content` 提供调用回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
-| `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示异步提问卡 |
+| `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面 |
 | `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。`metadata.finalAnswerId` 对应最终回答的 `messageId`，`metadata.durationMs` 提供本轮耗时。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
 
@@ -164,25 +165,11 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ## 4. 提问与审批
 
-同步和异步提问答复只关联原问题。需要附加业务对象时另发消息。
-
-两种提问共用同一张卡片的数据结构。异步卡片从 `ACTIVITY_SNAPSHOT.content` 读取，同步卡片从中断的 `metadata` 读取。卡片含 `questionId`、`mode`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
-
-**异步提问**使用 `mode: async`。可以继续发言、先回答其他卡片或稍后再答。原执行仍在运行时用 Steer，结束后用新执行。两者都可提交下列 `forwardedProps`。
-
-```json
-{
-  "userAction": {
-    "name": "answer",
-    "questionId": "q_site",
-    "answer": {"site": "仙林", "slots": ["上午", "下午"]}
-  }
-}
-```
+**提问卡**由 `reason: ask_user` 的中断提供。从 `metadata` 读取 `questionId`、`questions`、`createdAt`。每题有 `id`、`prompt`，可带 `options`、`multiple` 和 `allowFreeText`。自然语言答复用字符串。结构化答复以题目 `id` 为键，单选和填写用字符串，多选用字符串数组。时间线用 `questionId` 和 `replyId` 关联原卡与答复，状态为 `pending`、`answered` 或 `cancelled`。
 
 部分答复后按新一轮 `outcome.interrupts` 展示剩余中断。重新进入会话时，以 `pendingInterrupts` 中的 `interruptId` 定位待答项。调用[会话停止接口](#22-执行控制)结束全部等待，保留已经提交的答复、决定和实际执行结果。
 
-**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。卡片中的问题均已跳过时，提交该卡的 `interruptId` 和 `status: cancelled`，省略 `payload`。历史记录将该卡标为 `cancelled`，不生成用户答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId` 和 `question`。
+**提交卡片。** 将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。卡片中的问题均已跳过时，提交该卡的 `interruptId` 和 `status: cancelled`，省略 `payload`。历史记录将该卡标为 `cancelled`，不生成用户答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId` 和 `question`。
 
 ```json
 {

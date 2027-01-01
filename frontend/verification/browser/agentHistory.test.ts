@@ -185,55 +185,84 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
   assert.deepEqual(auth, ['Bearer ' + token])
 })
 
-browserTest('异步卡片可乱序回复，单选、多选与补充文字只提交给对应问题', async page => {
-  const card = (id: string, multiple: boolean): AgentSchema<'QuestionItem'> => ({
-    kind: 'question', itemId: 'question:' + id, status: 'pending',
-    question: { questionId: id, mode: 'async', createdAt: '', questions: [
-      { id: 'place', prompt: multiple ? '能去哪些地方？' : '首选地点？', multiple, allowFreeText: true, options: ['图书馆', '操场'] }
-    ] }
-  })
-  const first = card('first', false)
-  const second = card('second', true)
-  const state = detail({ timeline: [first, second] })
-  await setup(page, state)
+browserTest('同轮独立卡片按各自的中断提交，单选点选即发，多选保留补充文字', async page => {
+  const cards: AgentSchema<'QuestionCard'>[] = ['first', 'second'].map((id, i) => ({
+    questionId: id, createdAt: '', questions: [
+      { id: 'place', prompt: i ? '能去哪些地方？' : '首选地点？', multiple: !!i, allowFreeText: true, options: ['图书馆', '操场'] }
+    ]
+  }))
+  const turnStartedAt = new Date().toISOString()
+  await setup(page, detail({
+    executionState: 'waiting', turnStartedAt,
+    timeline: cards.map(question => ({ kind: 'question', itemId: 'question:' + question.questionId, turnStartedAt, status: 'pending', question })),
+    pendingInterrupts: cards.map(question => ({ interruptId: question.questionId, reason: 'ask_user', message: '', question }))
+  }))
   const calls: AgentSchema<'StreamInput'>[] = []
   await page.route(stream, route => {
     const input = route.request().postDataJSON()
     calls.push(input)
-    const { questionId, answer } = input.forwardedProps.userAction
-    const item = questionId === 'first' ? first : second
-    item.status = 'answered'
-    state.timeline.push({ kind: 'form_reply', role: 'user', itemId: 'form_reply:' + questionId, questionId, payload: answer })
+    if (calls.length === 1) {
+      return respond(route, [{ type: 'RUN_FINISHED', threadId, runId: input.runId,
+        outcome: { type: 'interrupt', interrupts: [{ id: 'first', reason: 'ask_user', metadata: cards[0] }] } }], false)
+    }
     return respond(route)
   })
   await page.goto(url)
-  const cardView = page.locator('.question')
+  const card = page.locator('.question')
+  await card.getByText('单选', { exact: true }).waitFor()
+  await card.getByRole('textbox').fill('教学楼')
   await button(page, '回答问题').click()
-  await cardView.getByText('单选', { exact: true }).waitFor()
-  assert.equal(await button(cardView, '跳过').count(), 1)
-  await cardView.getByRole('textbox').fill('教学楼')
-  await button(page, '回答问题').click()
-  await cardView.getByText('多选', { exact: true }).waitFor()
-  await cardView.getByText('图书馆').click()
-  await cardView.getByRole('textbox').fill('食堂')
-  await button(cardView, '发送').click()
+  await card.getByText('多选', { exact: true }).waitFor()
+  await button(card, '图书馆').click()
+  await card.getByRole('textbox').fill('食堂')
+  await button(card, '发送').click()
   await page.locator('article').getByText('图书馆、食堂').waitFor()
-  await button(page, '回答问题').click()
-  assert.equal(await cardView.getByRole('textbox').inputValue(), '教学楼')
-  await button(cardView, '操场').click()
-  assert.equal(await button(cardView, '操场').getAttribute('aria-pressed'), 'true')
-  assert.equal(calls.length, 1)
-  await button(cardView, '发送').click()
+  assert.equal(await card.getByRole('textbox').inputValue(), '教学楼')
+  await button(card, '操场').click()
   await page.locator('article').getByText('操场').waitFor()
-  assert.ok(calls.every(input => !input.messages.length && !input.resume))
-  assert.deepEqual(calls.map(input => input.forwardedProps?.userAction), [
-    { name: 'answer', questionId: 'second', answer: { place: ['图书馆', '食堂'] } },
-    { name: 'answer', questionId: 'first', answer: { place: '操场' } }
+  assert.deepEqual(calls.map(input => input.resume), [
+    [{ interruptId: 'second', status: 'resolved', payload: { place: ['图书馆', '食堂'] } }],
+    [{ interruptId: 'first', status: 'resolved', payload: { place: '操场' } }]
   ])
 })
 
+browserTest('等待提问时可直接发消息，拒收保留卡片和草稿，受理后只显示一次原话', async page => {
+  const question: AgentSchema<'QuestionCard'> = { questionId: 'site', createdAt: '', questions: [
+    { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: true, options: ['鼓楼', '仙林'] }
+  ] }
+  await setup(page, detail({
+    executionState: 'waiting',
+    timeline: [{ kind: 'question', itemId: 'question:site', status: 'pending', question }],
+    pendingInterrupts: [{ interruptId: 'ask', reason: 'ask_user', message: '', question }]
+  }))
+  const calls: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    calls.push(route.request().postDataJSON())
+    if (calls.length === 1) return route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '测试拒收' } })
+    return respond(route)
+  })
+  await page.goto(url)
+  const card = page.locator('.question')
+  const composer = page.locator('.composer')
+  await button(composer, '停止全部等待').waitFor()
+  await card.getByRole('textbox').fill('鼓楼附近')
+  const text = '换个方向，帮我看看帖子'
+  await message(page).fill(text)
+  await button(composer, '发送').click()
+  await page.getByText('测试拒收').waitFor()
+  assert.equal(await message(page).textContent(), text)
+  assert.equal(await card.getByRole('textbox').inputValue(), '鼓楼附近')
+  await message(page).press('Enter')
+  await page.getByText('已跳过').waitFor()
+  assert.equal(await card.count(), 0)
+  assert.equal(await page.locator('article').getByText(text).count(), 1)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].messages[0].content, text)
+  assert.ok(!calls[1].resume && !calls[1].forwardedProps?.userAction)
+})
+
 browserTest('同步提问逐题作答，收起保留选择，跳过的题不提交', async page => {
-  const question: AgentSchema<'QuestionCard'> = { questionId: 'task', mode: 'sync', createdAt: '', questions: [
+  const question: AgentSchema<'QuestionCard'> = { questionId: 'task', createdAt: '', questions: [
     { id: 'type', prompt: '需要什么帮助？', multiple: false, allowFreeText: true, options: ['取快递', '搬书'] },
     { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: false, options: ['鼓楼', '仙林'] },
     { id: 'time', prompt: '希望何时完成？', multiple: false, allowFreeText: true }
@@ -290,7 +319,7 @@ browserTest('同步提问逐题作答，收起保留选择，跳过的题不提�
 })
 
 browserTest('多题末题单选可改选或跳过，确认发送后才提交已答内容', async page => {
-  const question: AgentSchema<'QuestionCard'> = { questionId: 'task', mode: 'sync', createdAt: '', questions: [
+  const question: AgentSchema<'QuestionCard'> = { questionId: 'task', createdAt: '', questions: [
     { id: 'type', prompt: '需要什么帮助？', multiple: false, allowFreeText: false, options: ['取快递', '搬书'] },
     { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: false, options: ['鼓楼', '仙林'] }
   ] }
@@ -322,7 +351,7 @@ browserTest('多题末题单选可改选或跳过，确认发送后才提交已�
 })
 
 browserTest('独立单题卡点选单选项直接发送', async page => {
-  const question: AgentSchema<'QuestionCard'> = { questionId: 'site', mode: 'sync', createdAt: '', questions: [
+  const question: AgentSchema<'QuestionCard'> = { questionId: 'site', createdAt: '', questions: [
     { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: false, options: ['鼓楼', '仙林'] }
   ] }
   await setup(page, detail({
@@ -340,7 +369,7 @@ browserTest('独立单题卡点选单选项直接发送', async page => {
 })
 
 browserTest('跳过同步提问只结束当前卡片，不发送草稿或取消其他等待', async page => {
-  const first: AgentSchema<'QuestionCard'> = { questionId: 'task', mode: 'sync', createdAt: '', questions: [
+  const first: AgentSchema<'QuestionCard'> = { questionId: 'task', createdAt: '', questions: [
     { id: 'type', prompt: '需要什么帮助？', multiple: false, allowFreeText: true },
     { id: 'time', prompt: '什么时间方便？', multiple: false, allowFreeText: true }
   ] }

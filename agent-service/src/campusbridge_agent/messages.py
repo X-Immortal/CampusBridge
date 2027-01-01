@@ -2,7 +2,6 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from enum import StrEnum
 from typing import Annotated, Any, Literal, Self
 
 from langchain.agents.middleware.human_in_the_loop import ToolApprovalRequest
@@ -32,11 +31,6 @@ def text_blocks(content: MessageContent) -> Iterator[tuple[AssistantPhase | None
             yield phase if phase in ("commentary", "final_answer") else None, block.get("text", "")
 
 
-class QuestionMode(StrEnum):
-    SYNC = "sync"
-    ASYNC = "async"
-
-
 Option = Annotated[str, StringConstraints(min_length=1, max_length=200, strip_whitespace=True)]
 
 
@@ -61,7 +55,6 @@ Questions = Annotated[list[Question], Field(min_length=1, max_length=10)]
 
 class QuestionCard(ApiModel):
     question_id: Identifier
-    mode: QuestionMode
     questions: Questions
     created_at: str
 
@@ -82,12 +75,6 @@ class QuestionCard(ApiModel):
                 raise ValueError("答复为空或重复")
             if not q.allow_free_text and set(values) - set(q.options):
                 raise ValueError("请使用原问题提供的选项")
-
-
-class QuestionAnswer(ApiInput):
-    name: Literal["answer"]
-    question_id: Identifier
-    answer: Answer
 
 
 ANSWER = TypeAdapter(Answer)
@@ -142,7 +129,7 @@ class MessageMetadata(MessageContext):
         return self.wire()
 
     def reply(self, message: BaseMessage) -> Answer | None:
-        """Synchronous answers use tool content, asynchronous ones use user metadata."""
+        """Read tool replies and previously saved answers from conversation history."""
         if isinstance(message, ToolMessage) and self.user_reply:
             return ANSWER.validate_json(message.text)
         return self.answer

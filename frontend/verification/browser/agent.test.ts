@@ -163,7 +163,7 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   await message(other).fill('')
   assert.equal(await button(other, '停止').count(), 0)
   const first = owner
-  const question = { questionId: 'q1', mode: 'sync' as const, createdAt: '', questions: [
+  const question = { questionId: 'q1', createdAt: '', questions: [
     { id: 'place', prompt: '送到哪里？', multiple: false, allowFreeText: true }
   ] }
   const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'call', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }

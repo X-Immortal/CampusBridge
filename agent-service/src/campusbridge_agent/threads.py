@@ -165,14 +165,6 @@ class Threads:
         async with self.engine.connect() as connection:
             return (await connection.execute(select(exists))).scalar_one()
 
-    async def queued_replies(self, thread_id: str, offset: int) -> list[str | None]:
-        """One optional question ID per queued input, without fetching media at admission."""
-        question = pending_inputs.c.message["response_metadata"]["questionId"].as_string()
-        async with self.engine.connect() as connection:
-            return list(
-                await connection.scalars(select(question).where(self._after(thread_id, offset)))
-            )
-
     async def read_after(self, thread_id: str, offset: int) -> list[PendingInput]:
         statement = (
             select(pending_inputs.c.id, pending_inputs.c.message)

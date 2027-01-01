@@ -219,9 +219,6 @@ export interface components {
          * @enum {string}
          */
         AgentErrorCode: "VALIDATION_FAILED" | "AUTHENTICATION_REQUIRED" | "ACCESS_DENIED" | "RESOURCE_NOT_FOUND" | "INTERRUPT_PENDING" | "BUSINESS_CONFLICT" | "RUN_ALREADY_ACTIVE" | "RUN_CANCELLED" | "AGENT_RUN_FAILED" | "INTERNAL_ERROR" | "BUSINESS_API_INVALID_RESPONSE" | "SERVICE_UNAVAILABLE" | "HTTP_ERROR";
-        Answer: string | {
-            [key: string]: string | string[];
-        };
         /** ApiResponse[AssistantSettings] */
         ApiResponse_AssistantSettings_: {
             /**
@@ -686,8 +683,7 @@ export interface components {
         };
         /** ForwardedProps */
         ForwardedProps: {
-            /** Useraction */
-            userAction?: components["schemas"]["UserAction"] | components["schemas"]["QuestionAnswer"] | null;
+            userAction?: components["schemas"]["UserAction"] | null;
             a2uiClientDataModel?: components["schemas"]["A2uiClientDataModel"] | null;
             /** Canvasrevisions */
             canvasRevisions?: {
@@ -819,22 +815,10 @@ export interface components {
              */
             allowFreeText: boolean;
         };
-        /** QuestionAnswer */
-        QuestionAnswer: {
-            /**
-             * Name
-             * @constant
-             */
-            name: "answer";
-            /** Questionid */
-            questionId: string;
-            answer: components["schemas"]["Answer"];
-        };
         /** QuestionCard */
         QuestionCard: {
             /** Questionid */
             questionId: string;
-            mode: components["schemas"]["QuestionMode"];
             /** Questions */
             questions: components["schemas"]["Question"][];
             /** Createdat */
@@ -858,11 +842,6 @@ export interface components {
             /** Replyid */
             replyId?: string | null;
         };
-        /**
-         * QuestionMode
-         * @enum {string}
-         */
-        QuestionMode: "sync" | "async";
         /**
          * QuestionStatus
          * @enum {string}

@@ -4,7 +4,7 @@ import { request } from './http'
 export type AgentSchema<K extends keyof components['schemas']> = components['schemas'][K]
 export type TimelineItem = AgentSchema<'ThreadDetail'>['timeline'][number]
 export type Canvas = AgentSchema<'Canvas'>
-export type Action = AgentSchema<'UserAction'> | AgentSchema<'QuestionAnswer'>
+export type QuestionReply = Record<string, string | string[]>
 export const agentPrefix = '/api/agent/v1'
 
 // Each document owns its controls, including tabs opened by duplicating another tab.

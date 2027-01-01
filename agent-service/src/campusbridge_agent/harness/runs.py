@@ -32,7 +32,6 @@ from campusbridge_agent.harness.state import (
     snapshot_messages,
     unfinished,
 )
-from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext, PreparedRun
 from campusbridge_agent.threads import PendingInput, Threads
@@ -126,15 +125,11 @@ class ThreadRuns:
             await self.require_idle(thread_id)
         if not active or not active.context.run.accepting:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前执行已停止接收追加输入")
-        run = active.context.run
-        context.run.questions = run.questions
         message = user_input(
             body.messages[0] if body.messages else None, body.forwarded_props, context, steer=True
         )
         assert message.id
         await self.threads.append(thread_id, message)
-        if question_id := MessageMetadata.of(message).question_id:
-            run.questions.pop(question_id, None)
         return message.id
 
     async def start(
@@ -143,8 +138,11 @@ class ThreadRuns:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
-        replies = await self.threads.queued_replies(thread_id, input_offset(snapshot))
-        run, message = prepare_input(body, context, snapshot, replies)
+        continuing = body.forwarded_props and body.forwarded_props.continuing
+        queued = bool(continuing) and await self.threads.has_after(
+            thread_id, input_offset(snapshot)
+        )
+        run, message = prepare_input(body, context, snapshot, has_queued_input=queued)
         # Admission holds the same lock as Steer. Commit before exposing RUN_STARTED.
         if message is not None:
             await self.threads.append(thread_id, message)

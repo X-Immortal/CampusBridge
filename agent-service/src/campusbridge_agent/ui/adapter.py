@@ -203,10 +203,11 @@ class CampusUiAgent(LangGraphAgent):
                     message="会话执行失败，请重试",
                     usage=event.usage,
                 )
-            elif isinstance(event, CustomEvent) and event.name in {"a2ui-surface", "question"}:
-                key = "surfaceId" if event.name == "a2ui-surface" else "questionId"
+            elif isinstance(event, CustomEvent) and event.name == "a2ui-surface":
                 yield ActivitySnapshotEvent(
-                    message_id=event.value[key], activity_type=event.name, content=event.value
+                    message_id=event.value["surfaceId"],
+                    activity_type=event.name,
+                    content=event.value,
                 )
             else:
                 yield event

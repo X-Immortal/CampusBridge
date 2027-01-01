@@ -18,7 +18,6 @@ if TYPE_CHECKING:
     from langgraph.graph.state import CompiledStateGraph  # pyright: ignore[reportMissingTypeStubs]
 
     from campusbridge_agent.harness.state import ApprovalDecision
-    from campusbridge_agent.messages import QuestionCard
 
 
 type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTICATION_REQUIRED]
@@ -36,7 +35,6 @@ class RunState:
     final_answer_id: str | None = None
     stop_reason: StopReason | None = None
     in_model: bool = False
-    questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
 
     def finish(self) -> None:
         self.accepting = False

@@ -12,7 +12,6 @@ from campusbridge_agent.ui.timeline import FormReply, MessageItem, conversation_
 TIMESTAMP = "2026-12-12T09:20:00+00:00"
 CARD = {
     "questionId": "q_site",
-    "mode": "sync",
     "createdAt": TIMESTAMP,
     "questions": [
         {"id": "site", "prompt": "校区", "options": [], "multiple": False, "allowFreeText": True}

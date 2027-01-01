@@ -28,7 +28,8 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 | 用户操作 | 客户端处理 |
 | --- | --- |
 | 新消息 | 只发送本次用户图文消息，在文字中按原位置写入[业务引用](../api-guide.md#21-业务对象引用)。SDK 保存的历史留在客户端 |
-| 表单提交或异步答复 | 按[提问与审批](../api-guide.md#4-提问与审批)和[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
+| 等待提问时直接发消息 | 仅有提问中断时使用普通图文请求，收到 `RUN_STARTED` 后将待答卡片标为已跳过 |
+| 表单提交 | 按[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
 | 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。沿用本地回显，送达情况未知时提示用户核对 |
 | 停止或继续 | 停止调用会话 Stop 接口。返回 `cancelled: false` 时保持原流，按终止事件或会话详情更新按钮。会话详情的 `canContinue` 决定空闲时能否继续。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
 | 同步答复或工具审批 | 使用新 `runId`，按 `interruptId` 逐项提交 `resume`，省略 `forwardedProps` |
@@ -43,7 +44,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 进入助手页面时加载 Markdown 渲染器。Markstream 使用 [KaTeX](https://katex.org/) 排版助手正文中的行内公式和独立公式，代码中的公式保留原文。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#21-业务对象引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
-收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Canvas 直接应用界面事件，从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
+从 `ACTIVITY_SNAPSHOT` 读取 `a2ui-surface` 界面事件。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Canvas 直接应用界面事件，从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 
 Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。收到增量时核对 `baseRevision`，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
 

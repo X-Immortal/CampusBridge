@@ -39,7 +39,11 @@ export function createConversation(id: string, directory: {
 
   const controls = {
     get viewer() { return log.state === 'running' && !log.initiator },
-    get canSend() { return available() && log.state !== 'waiting' && !this.viewer },
+    get waitingForQuestions() {
+      return log.state === 'waiting' && log.pending.length > 0 && log.pending.every(item => item.question)
+    },
+    get canSubmitForm() { return available() && log.state !== 'waiting' && !this.viewer },
+    get canSend() { return this.canSubmitForm || (available() && this.waitingForQuestions) },
     get canResume() { return available() && log.state === 'waiting' },
     get canStop() { return available() && log.state !== 'idle' && !this.viewer },
     get canEdit() { return available() && log.state === 'idle' },
@@ -186,7 +190,8 @@ export function createConversation(id: string, directory: {
   async function send(command: Command) {
     const running = log.state === 'running'
     const allowed = command.type === 'resume' ? controls.canResume
-      : command.type === 'continue' ? controls.canContinue : controls.canSend
+      : command.type === 'continue' ? controls.canContinue
+      : command.type === 'action' ? controls.canSubmitForm : controls.canSend
     if (!current() || !allowed) {
       if (command.type === 'message') command.restore()
       return
@@ -212,7 +217,7 @@ export function createConversation(id: string, directory: {
         steering = true
         await steer(id, input)
         if (current()) {
-          acceptInput(log, command, messageId)
+          if (command.type === 'action') acceptInput(log, command, messageId)
           announce()
         }
         view.busy = false

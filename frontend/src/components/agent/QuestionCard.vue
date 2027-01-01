@@ -1,14 +1,14 @@
 <script setup lang="ts">
 import { computed, reactive, ref } from 'vue'
 import { ArrowLeft, ArrowRight, ChevronDown, MessageCircleQuestionMark, Pencil } from '@lucide/vue'
-import type { AgentSchema } from '@/api/agent'
+import type { AgentSchema, QuestionReply } from '@/api/agent'
 
-const props = defineProps<{ card: AgentSchema<'QuestionCard'>; open: boolean; grouped: boolean; disabled: boolean }>()
-const emit = defineEmits<{ answer: [value: AgentSchema<'Answer'>]; close: []; skip: [] }>()
+const props = defineProps<{ card: AgentSchema<'QuestionCard'>; open: boolean; disabled: boolean }>()
+const emit = defineEmits<{ answer: [value: QuestionReply | null]; close: [] }>()
 const page = ref(0)
 const question = computed(() => props.card.questions[page.value])
 const last = computed(() => page.value === props.card.questions.length - 1)
-const confirmLast = computed(() => last.value && (props.card.questions.length > 1 || props.grouped))
+const confirmLast = computed(() => last.value && props.card.questions.length > 1)
 const fields = reactive(props.card.questions.map(() => ({ selected: new Set<string>(), text: '' })))
 const field = computed(() => fields[page.value])
 const answer = computed(() => {
@@ -39,10 +39,7 @@ function skipPage() {
   field.value.text = ''
   field.value.selected.clear()
   if (!last.value) page.value++
-  else if (!ready.value) {
-    if (props.card.mode === 'sync') emit('skip')
-    else emit('close')
-  }
+  else if (!ready.value) emit('answer', null)
 }
 
 function enter(event: KeyboardEvent) {

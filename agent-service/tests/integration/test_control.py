@@ -102,54 +102,6 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         assert (await steer(client, thread, "下一轮")).json()["code"] == "BUSINESS_CONFLICT"
 
 
-async def test_async_answer_steers_after_query_finishes_and_marks_the_card(settings):
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    class Waiting(BusinessStub):
-        async def respond(self, request):
-            entered.set()
-            await release.wait()
-            return await super().respond(request)
-
-    model, stub = ScriptedModel(), Waiting()
-    model.enqueue(question_call(mode="async"), tool_call("get_task_detail", {"taskId": 69}))
-    app = app_with_model(settings, model, stub)
-    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
-        thread = await create_thread(client)
-        running = asyncio.create_task(run(client, thread, "看看校区", runId="current"))
-        await entered.wait()
-        try:
-            pending = await thread_detail(client, thread)
-            card = next(i["question"] for i in pending["timeline"] if i["kind"] == "question")
-            body = {
-                "forwardedProps": {
-                    "userAction": {
-                        "name": "answer",
-                        "questionId": card["questionId"],
-                        "answer": "鼓楼",
-                    }
-                }
-            }
-            response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
-            assert response.status_code == 200, response.text
-            assert (
-                await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
-            ).status_code == 409
-            assert not stub.calls
-        finally:
-            release.set()
-        _, events = await running
-        assert finished(events), events
-        assert len(stub.calls) == 1
-        inputs = model.calls[-1]
-        assert any(isinstance(m, ToolMessage) and "69" in m.text for m in inputs)
-        assert "鼓楼" in inputs[-1].text and "createdAt" in inputs[-1].text
-        detail = await thread_detail(client, thread)
-        assert (
-            next(i["status"] for i in detail["timeline"] if i["kind"] == "question") == "answered"
-        )
-
-
 async def test_continue_requires_unfinished_work(agent):
     client, model, _ = agent
     thread = await create_thread(client)
@@ -725,6 +677,10 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
     )
     thread = await create_thread(client)
     _, start = await run(client, thread, "发布任务", runId="current")
+    blocked, _ = await run(client, thread, "换个校区")
+    assert blocked.status_code == 409 and blocked.json()["code"] == "INTERRUPT_PENDING"
+    assert len((await thread_detail(client, thread))["pendingInterrupts"]) == 2
+    assert not stub.publish_requests
     _, response = await run(
         client, thread, resume=answer(start, {"type": "approve"}), runId="partial"
     )

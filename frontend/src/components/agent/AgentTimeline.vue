@@ -2,7 +2,6 @@
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { ArrowDown, MessageCircleQuestionMark } from '@lucide/vue'
-import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
 import { indexTimeline, turnRows } from '@/composables/agent/turns'
@@ -35,7 +34,7 @@ const rows = computed(() => turnRows(log, index.value, expanded.value))
 provide(inlineSurfaces, {
   get: id => log.surfaces.get(id),
   submitted: id => index.value.submitted.has(id),
-  get disabled() { return !controls.canSend },
+  get disabled() { return !controls.canSubmitForm },
   submit: action => { void send({ type: 'action', action }) }
 })
 
@@ -46,24 +45,11 @@ async function toggle(start: string) {
 }
 
 const activeQuestion = ref<string>()
-watch(() => index.value.answerable, (cards, previous) => {
+watch(() => index.value.pendingQuestions, (cards, previous) => {
   const active = activeQuestion.value
-  const sync = index.value.pendingQuestions.keys().next().value
-  const latest = log.items.at(-1)
-  if (active && !cards.has(active)) activeQuestion.value = sync
-  if (sync && !previous?.has(sync)) activeQuestion.value = sync
-  if (!activeQuestion.value && !sync && latest?.kind === 'question') {
-    const id = latest.question.questionId
-    if (cards.has(id) && !previous?.has(id)) activeQuestion.value = id
-  }
+  const first = cards.keys().next().value
+  if ((active && !cards.has(active)) || (first && !previous?.has(first))) activeQuestion.value = first
 }, { immediate: true })
-
-function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> | null) {
-  const questionId = card.questionId
-  const interrupt = index.value.pendingQuestions.get(questionId)
-  if (interrupt) void send({ type: 'resume', interrupt, payload: value })
-  else if (card.mode === 'async' && value !== null) void send({ type: 'action', action: { name: 'answer', questionId, answer: value } })
-}
 </script>
 
 <template>
@@ -86,8 +72,8 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> 
           </article>
           <section v-else-if="item.kind === 'question'" class="prompts">
             <p v-for="question in item.question.questions" :key="question.id">{{ question.prompt }}</p>
-            <button v-if="index.answerable.has(item.question.questionId) && activeQuestion !== item.question.questionId"
-              class="quiet-control" type="button" :disabled="item.question.mode === 'async' && !controls.canSend"
+            <button v-if="index.pendingQuestions.has(item.question.questionId) && activeQuestion !== item.question.questionId"
+              class="quiet-control" type="button" :disabled="!controls.canResume"
               @click="activeQuestion = item.question.questionId">
               <MessageCircleQuestionMark :size="15" />回答问题
             </button>
@@ -111,10 +97,9 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> 
     </div>
     <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" title="回到最新" @click="latest"><ArrowDown :size="18" /></button>
   </div>
-  <QuestionCard v-for="[id, card] in index.answerable" :key="id" :card="card" :open="activeQuestion === id"
-    :grouped="index.groupedQuestions.has(id)"
-    :disabled="card.mode === 'sync' ? !controls.canResume : !controls.canSend"
-    @close="activeQuestion = undefined" @skip="answer(card, null)" @answer="answer(card, $event)" />
+  <QuestionCard v-for="[id, interrupt] in index.pendingQuestions" :key="id" :card="interrupt.question"
+    :open="activeQuestion === id" :disabled="!controls.canResume" @close="activeQuestion = undefined"
+    @answer="send({ type: 'resume', interrupt, payload: $event })" />
 </template>
 
 <style scoped>

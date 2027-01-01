@@ -134,12 +134,11 @@ def tool_call(name: str, args: Mapping[str, object], call_id: str = "scripted-to
 def question_call(
     key: str = "question",
     *,
-    mode: str = "sync",
     questions: Sequence[Mapping[str, object]] | None = None,
 ) -> AIMessage:
     return tool_call(
         "ask_user",
-        {"mode": mode, "questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
+        {"questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
         key,
     )
 

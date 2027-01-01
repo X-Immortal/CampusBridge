@@ -46,14 +46,16 @@ function menuKey(event: KeyboardEvent) {
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
-const awaitingApproval = computed(() => waiting.value && !props.thread?.log.pending.some(item => item.question))
+const waitingForQuestions = computed(() => props.thread?.controls.waitingForQuestions)
+const awaitingApproval = computed(() => waiting.value && !waitingForQuestions.value)
 const viewer = computed(() => props.thread?.controls.viewer)
 const sending = computed(() => props.creating || props.thread?.view.busy)
 const busy = computed(() => reading.value || props.creating)
 const canSend = computed(() => !busy.value && (props.thread?.controls.canSend ?? true))
 const hasMessage = computed(() => !!draft.value.text.trim() || !!draft.value.pictures.length)
 const ready = computed(() => canSend.value && hasMessage.value && draft.value.text.length <= 8000)
-const showStop = computed(() => props.thread?.view.stopping || waiting.value || (running.value && !viewer.value && !hasMessage.value))
+const showStop = computed(() => props.thread?.view.stopping || awaitingApproval.value
+  || (!hasMessage.value && (waitingForQuestions.value || (running.value && !viewer.value))))
 const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止')
 const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value)
 const wrapped = ref(false)
@@ -138,7 +140,7 @@ function submit() {
           @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text" />
         <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
-          :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'" />
+          :placeholder="waitingForQuestions ? '直接发消息将跳过待答问题…' : running && !viewer ? '补充要求…' : '输入你的问题…'" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !thread.controls.canStop" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
           <Square :size="14" fill="currentColor" />

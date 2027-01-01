@@ -36,9 +36,7 @@ from campusbridge_agent.messages import (
     CanvasContext,
     InterruptValue,
     MessageMetadata,
-    QuestionAnswer,
     QuestionCard,
-    QuestionMode,
     interrupt_value,
     turn_start,
 )
@@ -74,7 +72,7 @@ class UserAction(A2uiClientAction):
 
 
 class ForwardedProps(ApiInput):
-    user_action: UserAction | QuestionAnswer | None = None
+    user_action: UserAction | None = None
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
@@ -107,7 +105,7 @@ class StreamInput(RunAgentInput):
     forwarded_props: ForwardedProps | None = None
 
     @property
-    def user_action(self) -> UserAction | QuestionAnswer | None:
+    def user_action(self) -> UserAction | None:
         return self.forwarded_props.user_action if self.forwarded_props else None
 
     @property
@@ -206,29 +204,11 @@ def user_input(
     steer: bool = False,
 ) -> HumanMessage:
     action = props.user_action if props else None
-    run = context.run
     metadata = input_metadata(context, props)
     if steer:
         metadata.steer = True
     message_id = f"user_{uuid4().hex}"
-    if isinstance(action, QuestionAnswer):
-        card = run.questions.get(action.question_id)
-        if card is None:
-            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
-        answer = read_answer(card, action.answer)
-        metadata.question_id = action.question_id
-        metadata.answer = answer
-        text = "用户答复\n" + json.dumps(
-            {
-                "questionId": action.question_id,
-                "questions": card.model_dump(by_alias=True)["questions"],
-                "answer": answer,
-            },
-            ensure_ascii=False,
-        )
-        if not steer:
-            run.questions.pop(action.question_id)
-    elif action:
+    if action:
         metadata.user_action = action.model_dump(by_alias=True, exclude_unset=True)
         text = "界面操作数据\n" + action.content
     else:
@@ -278,29 +258,26 @@ def prepare_input(
     body: StreamInput,
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
-    queued_replies: list[str | None],
+    *,
+    has_queued_input: bool,
 ) -> tuple[PreparedRun, HumanMessage | None]:
     props = body.forwarded_props
     run = context.run
-    for previous in snapshot_messages(snapshot):
-        metadata = MessageMetadata.of(previous)
-        if (card := metadata.question) and card.mode == QuestionMode.ASYNC:
-            run.questions[card.question_id] = card
-        if metadata.question_id:
-            run.questions.pop(metadata.question_id, None)
-    for question_id in queued_replies:
-        if question_id:
-            run.questions.pop(question_id, None)
     resume = body.resume
     latest = None
     message = None
-    if snapshot.interrupts and not resume:
-        raise ApiError(
-            AgentErrorCode.INTERRUPT_PENDING,
-            "请先处理待答问题和工具确认，或停止本次运行",
-        )
-    if resume:
+    if snapshot.interrupts or resume:
         pending = {item.id: interrupt_value(item) for item in snapshot.interrupts}
+        if not resume:
+            if not body.user_message or any(
+                item["type"] != "ask_user" for item in pending.values()
+            ):
+                raise ApiError(
+                    AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
+                )
+            # Complete the question calls before the next model step consumes the queued message.
+            message = user_input(body.user_message, props, context, steer=True)
+            resume = [ResumeEntry(interrupt_id=key, status="cancelled") for key in pending]
         raw = pending.get(resume[0].interrupt_id)
         if not raw:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
@@ -314,7 +291,7 @@ def prepare_input(
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif props and props.continuing:
-        if not can_continue(snapshot, has_queued_input=bool(queued_replies)):
+        if not can_continue(snapshot, has_queued_input=has_queued_input):
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前会话没有可继续的内容")
         metadata = input_metadata(context, props)
         metadata.control = "continue"
@@ -330,12 +307,13 @@ def prepare_input(
             id=message.id, content=body.user_message.content if body.user_message else message.text
         )
 
-    if message is not None:
-        run.turn_started_at = turn_start(message)
-    else:
+    if resume:
         run.turn_started_at = next(
             (start for m in reversed(snapshot_messages(snapshot)) if (start := turn_start(m))), None
         )
+    else:
+        assert message is not None
+        run.turn_started_at = turn_start(message)
     prepared = PreparedRun(
         input=RunAgentInput(
             thread_id=body.thread_id,
@@ -345,6 +323,6 @@ def prepare_input(
             resume=resume,
         ),
         context=context,
-        starts_turn=latest is not None and not isinstance(body.user_action, QuestionAnswer),
+        starts_turn=latest is not None,
     )
     return prepared, message

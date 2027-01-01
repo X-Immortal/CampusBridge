@@ -1,5 +1,5 @@
 import type { UserMessage } from '@ag-ui/core'
-import type { Action, AgentSchema, TimelineItem } from '@/api/agent'
+import type { AgentSchema, QuestionReply, TimelineItem } from '@/api/agent'
 import type { RunInput } from '@/api/agent-stream'
 import type { Canvases } from './canvases'
 import type { Pending, Timeline } from './timeline'
@@ -8,9 +8,9 @@ export type Picture = { type: 'image'; source: { type: 'data'; mimeType: string;
 export type Message = { content: string | (Picture | { type: 'text'; text: string })[] }
 export type Command =
   | { type: 'message'; message: Message; restore: () => void }
-  | { type: 'action'; action: Action }
+  | { type: 'action'; action: AgentSchema<'UserAction'> }
   | { type: 'continue' }
-  | { type: 'resume'; interrupt: Pending; payload: AgentSchema<'Answer'> | null }
+  | { type: 'resume'; interrupt: Pending; payload: QuestionReply | null }
 
 export function buildInput(command: Command, messageId: string, canvases: Canvases): RunInput {
   if (command.type === 'resume') {
@@ -38,20 +38,30 @@ function localReply(command: Exclude<Command, { type: 'message' }>, id: string):
     if (approval) {
       return {
         kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id,
-        decision: typeof payload === 'object' && payload.type === 'approve' ? 'approve' : 'reject'
+        decision: payload.type === 'approve' ? 'approve' : 'reject'
       }
     }
+    return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, questionId: command.interrupt.question?.questionId, payload }
   }
-  const answer = command.type === 'resume'
-    ? { questionId: command.interrupt.question?.questionId, answer: command.payload }
-    : 'questionId' in command.action ? command.action : { questionId: undefined, answer: command.action }
-  return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, questionId: answer.questionId, payload: answer.answer }
+  return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, payload: command.action }
+}
+
+function finishQuestion(log: Timeline, questionId: string, replyId?: string) {
+  const question = log.items.find(row => row.kind === 'question' && row.question.questionId === questionId)
+  if (question?.kind === 'question') {
+    question.status = replyId ? 'answered' : 'cancelled'
+    question.replyId = replyId
+  }
 }
 
 export function acceptInput(log: Timeline, command: Command, messageId: string) {
   if (command.type === 'message') {
     const input = log.items.find(row => row.itemId === 'message:' + messageId)
     if (input && !input.turnStartedAt) input.turnStartedAt = log.startedAt
+    for (const pending of log.pending) {
+      if (pending.question) finishQuestion(log, pending.question.questionId)
+    }
+    log.pending = log.pending.filter(pending => !pending.question)
     return
   }
   const item = localReply(command, messageId)
@@ -59,14 +69,8 @@ export function acceptInput(log: Timeline, command: Command, messageId: string) 
     item.turnStartedAt = log.startedAt
     log.items.push(item)
   }
-  const questionId = command.type === 'resume' ? command.interrupt.question?.questionId
-    : item?.kind === 'form_reply' ? item.questionId : undefined
-  if (questionId) {
-    const question = log.items.find(row => row.kind === 'question' && row.question.questionId === questionId)
-    if (question?.kind === 'question') {
-      question.status = item ? 'answered' : 'cancelled'
-      question.replyId = item?.itemId
-    }
+  if (command.type === 'resume') {
+    if (command.interrupt.question) finishQuestion(log, command.interrupt.question.questionId, item?.itemId)
+    log.pending = log.pending.filter(p => p.interruptId !== command.interrupt.interruptId)
   }
-  if (command.type === 'resume') log.pending = log.pending.filter(p => p.interruptId !== command.interrupt.interruptId)
 }

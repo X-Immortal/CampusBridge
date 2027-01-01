@@ -60,10 +60,6 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       })
     },
     async onActivitySnapshotEvent({ event }) {
-      if (event.activityType === 'question') {
-        const question = event.content as AgentSchema<'QuestionCard'>
-        put({ kind: 'question', itemId: 'question:' + question.questionId, question, status: 'pending' })
-      }
       if (event.activityType !== 'a2ui-surface') return
       const frame = event.content as SurfaceFrame
       if (frame.presentation === 'canvas') {

@@ -949,16 +949,6 @@ components:
       - SERVICE_UNAVAILABLE
       - HTTP_ERROR
       title: AgentErrorCode
-    Answer:
-      anyOf:
-      - type: string
-      - additionalProperties:
-          anyOf:
-          - type: string
-          - items:
-              type: string
-            type: array
-        type: object
     ApiResponse_AssistantSettings_:
       properties:
         code:
@@ -1751,9 +1741,7 @@ components:
         userAction:
           anyOf:
           - $ref: '#/components/schemas/UserAction'
-          - $ref: '#/components/schemas/QuestionAnswer'
           - type: 'null'
-          title: Useraction
         a2uiClientDataModel:
           anyOf:
           - $ref: '#/components/schemas/A2uiClientDataModel'
@@ -1991,33 +1979,12 @@ components:
       - id
       - prompt
       title: Question
-    QuestionAnswer:
-      properties:
-        name:
-          type: string
-          const: answer
-          title: Name
-        questionId:
-          type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
-          title: Questionid
-        answer:
-          $ref: '#/components/schemas/Answer'
-      additionalProperties: false
-      type: object
-      required:
-      - name
-      - questionId
-      - answer
-      title: QuestionAnswer
     QuestionCard:
       properties:
         questionId:
           type: string
           pattern: ^[A-Za-z0-9_-]{1,80}$
           title: Questionid
-        mode:
-          $ref: '#/components/schemas/QuestionMode'
         questions:
           items:
             $ref: '#/components/schemas/Question'
@@ -2031,7 +1998,6 @@ components:
       type: object
       required:
       - questionId
-      - mode
       - questions
       - createdAt
       title: QuestionCard
@@ -2070,12 +2036,6 @@ components:
       - question
       - status
       title: QuestionItem
-    QuestionMode:
-      type: string
-      enum:
-      - sync
-      - async
-      title: QuestionMode
     QuestionStatus:
       type: string
       enum:
