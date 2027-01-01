@@ -130,7 +130,6 @@ def create_app(
                 canvases=canvases,
                 accounts=accounts,
                 business=business,
-                business_tools=frozenset(tools.tools),
                 memories=memories,
                 runs=ThreadRuns(graph, threads, canvases, tracing, tasks, on_finish),
                 graph=graph,

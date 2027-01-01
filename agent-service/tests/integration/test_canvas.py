@@ -126,6 +126,32 @@ def receipt(model, call_id):
     )
 
 
+async def test_canvas_tools_keep_matching_stream_and_history_receipts(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call("open_canvas", EDITOR, "open"),
+        tool_call("get_canvas", {"surface_id": "draft"}, "read"),
+        amount(1),
+    )
+    _, events = await run(client, thread, "打开并修改草稿")
+    assert finished(events)
+    items = (await thread_detail(client, thread))["timeline"]
+    calls = [i for i in items if i["kind"] == "tool_call"]
+    assert [i["name"] for i in calls] == ["open_canvas", "get_canvas", "update_canvas"]
+    assert all(i["arguments"] == {} for i in calls)
+    live = [
+        (e["toolCallId"], e["metadata"]["status"], e["content"])
+        for e in events
+        if e["type"] == "TOOL_CALL_RESULT"
+    ]
+    history = [
+        (i["toolCallId"], i["status"], i["content"]) for i in items if i["kind"] == "tool_result"
+    ]
+    assert live == history == [(key, "success", "{}") for key in ("open", "read", "add")]
+    assert "operations" in json.loads(receipt(model, "read").text)
+
+
 async def test_saved_canvas_and_model_patch_survive_restart_without_a_checkpoint(settings):
     model, stub = ScriptedModel(), BusinessStub()
     app = app_with_model(settings, model, stub)
@@ -311,6 +337,11 @@ async def test_invalid_creation_allows_retry_with_the_same_surface_id(agent):
     _, events = await run(client, thread, "创建编辑区")
     assert receipt(model, "invalid").status == "error"
     assert receipt(model, "retry").status == "success"
+    assert [
+        (e["toolCallId"], e["metadata"]["status"])
+        for e in events
+        if e["type"] == "TOOL_CALL_RESULT"
+    ] == [("invalid", "error"), ("retry", "success")]
     (created,) = frames(events)
     assert created["surfaceId"] == "draft" and created["revision"] == 1
 

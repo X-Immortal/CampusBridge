@@ -90,12 +90,13 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     pending = waiting["timeline"]
     assert [i["kind"] for i in pending] == [
         "message",
+        "tool_call",
         "question",
         "tool_call",
         "tool_call",
         "tool_result",
     ]
-    assert pending[1]["status"] == "pending"
+    assert pending[2]["status"] == "pending"
     _, partial = await run(client, thread, resume=answer(events, {"type": "reject"}, 1))
     _, done = await run(client, thread, resume=answer(partial, "北门"))
     assert finished(done)
@@ -104,9 +105,9 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     assert "durationMs" not in (partial[-1].get("metadata") or {})
     assert done[-1]["metadata"]["durationMs"] > 0
     history = (await thread_detail(client, thread))["timeline"]
-    assert history[1]["itemId"] == pending[1]["itemId"]
-    assert history[1]["status"] == "answered"
-    assert history[1]["replyId"] == next(i["itemId"] for i in history if i.get("content") == "北门")
+    assert history[2]["itemId"] == pending[2]["itemId"]
+    assert history[2]["status"] == "answered"
+    assert history[2]["replyId"] == next(i["itemId"] for i in history if i.get("content") == "北门")
     assert [i["kind"] for i in history if i.get("toolCallId") == "cancel"] == [
         "tool_call",
         "decision",
@@ -115,7 +116,13 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
         event["toolCallId"]
         for event in events + partial + done
         if event["type"] == "TOOL_CALL_RESULT"
-    ] == ["detail"]
+    ] == ["detail", "site"]
+    assert [
+        i["content"]
+        for i in history
+        if i.get("toolCallId") == "site" and i["kind"] == "tool_result"
+    ] == ["{}"]
+    assert sum(i.get("content") == "北门" for i in history) == 1
     before = None
     for item in reversed(history):
         items, before = await page(client, thread, 1, before)

@@ -151,12 +151,12 @@ async def test_identical_draft_saves_are_independent_calls(agent, parallel):
     assert [c[0] for c in stub.calls] == ["POST", "POST"]
     history = (await thread_detail(client, thread))["timeline"]
     results = {
-        i["toolCallId"]: json.loads(i["content"])["id"]
-        for i in history
-        if i["kind"] == "tool_result"
+        i["toolCallId"]: json.loads(i["content"]) for i in history if i["kind"] == "tool_result"
     }
+    if not parallel:
+        assert results.pop("question") == {}
     assert results.keys() == {"a", "b"}
-    assert set(results.values()) == {100, 101}
+    assert {draft["id"] for draft in results.values()} == {100, 101}
 
 
 async def test_question_reply_can_refer_to_another_draft(agent):

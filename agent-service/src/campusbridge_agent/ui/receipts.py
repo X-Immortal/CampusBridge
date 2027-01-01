@@ -2,13 +2,21 @@
 
 from langchain_core.messages import ToolMessage
 
-from campusbridge_agent.schemas import ToolStatus
+from campusbridge_agent.clients.generated.operations import OPERATIONS
+from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.skills.catalog import FILE_TOOLS
 
 
-def tool_receipt(message: ToolMessage) -> str:
-    name = message.name
+def tool_arguments(name: str, args: JsonObject) -> JsonObject:
+    return args if name in OPERATIONS or name in FILE_TOOLS else {}
+
+
+def tool_receipt(message: ToolMessage, *, fallback_name: str = "") -> str:
+    name = message.name or fallback_name
     if name not in FILE_TOOLS:
+        # The card, editor or user's answer already carries the content.
+        if message.status == ToolStatus.SUCCESS and name not in OPERATIONS:
+            return "{}"
         return message.text
     if message.status == ToolStatus.ERROR:
         return message.text.partition("\n")[0][:200] or "读取资料失败"

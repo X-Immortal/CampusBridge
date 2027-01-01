@@ -18,11 +18,10 @@ from campusbridge_agent.harness.state import (
 )
 from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value, turn_start
 from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
-from campusbridge_agent.skills.catalog import FILE_TOOLS
 from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
-from campusbridge_agent.ui.receipts import tool_receipt
+from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
 
 
 class TimelineItem(ApiModel):
@@ -171,7 +170,6 @@ def conversation_item(
 
 def history_backwards(
     messages: Sequence[BaseMessage],
-    visible_tools: frozenset[str],
     cards: dict[str, QuestionCard],
 ) -> Iterator[HistoryItem]:
     """Read towards older pages, encountering each reply before its question."""
@@ -194,7 +192,7 @@ def history_backwards(
         if isinstance(message, ToolMessage):
             if metadata.question:
                 cards[message.tool_call_id] = metadata.question
-            if message.name in visible_tools and metadata.decision != ApprovalDecision.REJECT:
+            if metadata.decision != ApprovalDecision.REJECT:
                 yield ToolResultItem(
                     item_id=f"result:{message.id}",
                     kind="tool_result",
@@ -234,16 +232,15 @@ def history_backwards(
                         if question_id in replies
                         else QuestionStatus.PENDING,
                     )
-                if call["name"] in visible_tools:
-                    yield ToolCallItem(
-                        item_id=f"call:{message.id}:{call_id}",
-                        kind="tool_call",
-                        turn_started_at=started_at,
-                        created_at=created_at,
-                        tool_call_id=call_id,
-                        name=call["name"],
-                        arguments=call["args"],
-                    )
+                yield ToolCallItem(
+                    item_id=f"call:{message.id}:{call_id}",
+                    kind="tool_call",
+                    turn_started_at=started_at,
+                    created_at=created_at,
+                    tool_call_id=call_id,
+                    name=call["name"],
+                    arguments=tool_arguments(call["name"], call["args"]),
+                )
         if item:
             item.turn_started_at = started_at
             yield item
@@ -254,7 +251,6 @@ def thread_detail(
     thread: ThreadView,
     before: str | None,
     limit: int,
-    business_tools: frozenset[str],
     canvases: list[Canvas],
     queued: list[PendingInput],
     execution_state: ExecutionState,
@@ -277,7 +273,7 @@ def thread_detail(
         started_at = next((start for m in reversed(messages) if (start := turn_start(m))), None)
     page: list[HistoryItem] = []
     more = False
-    for item in history_backwards(messages, business_tools.union(FILE_TOOLS), cards):
+    for item in history_backwards(messages, cards):
         if before is not None:
             if item.item_id == before:
                 before = None

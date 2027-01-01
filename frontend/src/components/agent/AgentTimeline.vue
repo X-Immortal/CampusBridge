@@ -161,7 +161,7 @@ onBeforeUnmount(() => observer.disconnect())
             @answer="answer(item.question, $event)" />
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="calls.get(item.toolCallId)" />
-          <small v-else-if="item.kind === 'tool_call' && !completed.has(item.toolCallId)" class="tool-step muted"
+          <small v-else-if="item.kind === 'tool_call' && log.state !== 'waiting' && !completed.has(item.toolCallId)" class="tool-step muted"
             :class="{ running }">
             <component :is="toolDisplay(item.name).icon" :size="15" aria-hidden="true" />
             {{ toolDisplay(item.name).title }}{{ log.state === 'running' ? '…' : '' }}

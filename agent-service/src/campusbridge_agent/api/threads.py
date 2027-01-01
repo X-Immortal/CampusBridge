@@ -63,7 +63,6 @@ async def get_thread(
             thread,
             before,
             limit,
-            services.business_tools,
             canvases,
             queued,
             state,

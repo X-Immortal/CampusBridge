@@ -215,22 +215,29 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         whole = (await page())["timeline"]
         assert [i.get("role", i["kind"]) for i in whole] == [
             "user",
+            "tool_call",
             "surface",
+            "tool_result",
             "assistant",
             "user",
+            "tool_call",
+            "tool_result",
             "assistant",
         ]
-        ops = whole[1]["operations"]
+        assert whole[1]["name"] == "show_ui" and whole[1]["arguments"] == {}
+        assert whole[3]["status"] == "success" and whole[3]["content"] == "{}"
+        assert whole[6]["name"] == "update_canvas" and whole[7]["status"] == "error"
+        ops = whole[2]["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
             "items": [{"taskId": 69, "title": "old"}],
             "total": 1,
         }
         assert "new" not in str(ops)
-        latest = await page(limit=2)
+        latest = await page(limit=3)
         assert latest["nextBefore"] == latest["timeline"][0]["itemId"]
-        middle = await page(limit=2, before=latest["nextBefore"])
-        first = await page(limit=2, before=middle["nextBefore"])
+        middle = await page(limit=3, before=latest["nextBefore"])
+        first = await page(limit=3, before=middle["nextBefore"])
         assert latest["hasMore"] and middle["hasMore"] and not first["hasMore"]
         assert first["nextBefore"] is None
         assert first["timeline"] + middle["timeline"] + latest["timeline"] == whole
@@ -319,7 +326,9 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         assert detail["title"] == "帮我看看附近任务"
         assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
             "user",
+            "tool_call",
             "surface",
+            "tool_result",
             "assistant",
             "user",
             "assistant",

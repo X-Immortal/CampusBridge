@@ -71,6 +71,10 @@ const tools: Record<string, { title: string; icon: Component }> = {
   locate_post_reply: { title: '定位回复', icon: Search },
   list_post_replies: { title: '查询回复', icon: MessageCircle },
   list_reply_children: { title: '查询评论', icon: MessageCircle },
+  search_memories: { title: '查找记忆', icon: Search },
+  add_memory: { title: '添加记忆', icon: FilePenLine },
+  update_memory: { title: '更新记忆', icon: FilePenLine },
+  delete_memory: { title: '删除记忆', icon: Trash2 },
   show_ui: { title: '生成界面', icon: PanelRight },
   ask_user: { title: '整理问题', icon: MessageCircle },
   open_canvas: { title: '打开编辑区', icon: PanelRight },
@@ -143,10 +147,10 @@ function recordRoute(name: string, data: Data): RouteLocationRaw {
 }
 
 function querySummary(name: string, value: unknown, data: Data, keyword: unknown) {
+  if (!Object.hasOwn(tools, name)) return '助手操作已完成'
   if (typeof value === 'string') return value
   if (name === 'get_unread_count' && typeof data.unreadCount === 'number') return `未读通知 ${data.unreadCount} 条`
   if (name === 'get_pending_task_count' && typeof value === 'number') return `待办任务 ${value} 项`
-  if (!Object.hasOwn(tools, name)) return '助手操作已完成'
   const { title } = toolDisplay(name)
   if (Array.isArray(data.items) && typeof data.total === 'number') {
     const term = typeof keyword === 'string' && keyword ? `「${keyword}」` : ''

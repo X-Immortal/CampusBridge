@@ -413,6 +413,18 @@ async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent,
     deleted = await act(client, model, owned, uid, "delete_memory", key)
     assert deleted == {"message": "Memory deleted successfully!"}
     assert not await services.memories.client.get(saved["memory_id"])
+    history = (await client.get(f"{PREFIX}/threads/{owned}", headers=auth_headers(uid))).json()[
+        "data"
+    ]["timeline"]
+    calls = [item for item in history if item["kind"] == "tool_call"]
+    assert [item["name"] for item in calls] == [
+        "add_memory",
+        "search_memories",
+        "update_memory",
+        "delete_memory",
+    ]
+    assert all(item["arguments"] == {} for item in calls)
+    assert [item["content"] for item in history if item["kind"] == "tool_result"] == ["{}"] * 4
     assert "未找到" in await memory_error(client, model, owned, uid, "delete_memory", key)
 
 

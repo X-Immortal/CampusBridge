@@ -27,7 +27,6 @@ from langchain_core.runnables.schema import StreamEvent
 from langgraph.constants import TAG_NOSTREAM
 from langgraph.types import Command, Interrupt
 
-from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision
 from campusbridge_agent.messages import MessageMetadata
@@ -68,6 +67,7 @@ class CampusUiAgent(LangGraphAgent):
             emit_subagent_events=False,
         )
         self.context = context
+        self._reported_errors: set[str] = set()
 
     def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
         return [stream_interrupt(raw) for raw in lg_interrupts]
@@ -112,11 +112,8 @@ class CampusUiAgent(LangGraphAgent):
         # Some providers send the first arguments with the tool name. The adapter
         # currently turns that chunk into START alone, losing the opening JSON.
         initial = None
-        handled = False
         async for item in super()._handle_single_event(event, state):
             yield item
-            if isinstance(item, ToolCallResultEvent):
-                handled = True
             if (
                 isinstance(item, ToolCallStartEvent)
                 and event.get("event") == "on_chat_model_stream"
@@ -135,14 +132,14 @@ class CampusUiAgent(LangGraphAgent):
             yield initial
         # Validation can finish in middleware before on_tool_start. Only inspect
         # this tool node's output when the SDK emitted no result for the error.
-        if not handled and event["event"] == "on_chain_end" and event["name"] == "tools":
+        if event["event"] == "on_chain_end" and event["name"] == "tools":
             output: AgentState | None = event["data"].get("output")
             if isinstance(output, dict):
                 for msg in output.get("messages", ()):
                     if (
                         isinstance(msg, ToolMessage)
                         and msg.status == ToolStatus.ERROR
-                        and msg.name in OPERATIONS
+                        and msg.tool_call_id not in self._reported_errors
                         and MessageMetadata.of(msg).decision != ApprovalDecision.REJECT
                     ):
                         for result in self._tool_result_events(msg, event):
@@ -152,12 +149,14 @@ class CampusUiAgent(LangGraphAgent):
         self, tool_msg: ToolMessage, event: StreamEvent
     ) -> Generator[ProcessedEvents, None, None]:
         # Project before AG-UI serializes multimodal blocks. Keep the graph message intact.
-        if MessageMetadata.of(tool_msg).user_reply is not None:
-            return
-        receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
+        receipt = tool_msg.model_copy(
+            update={"content": tool_receipt(tool_msg, fallback_name=event["name"])}
+        )
         # The SDK accepts both LangChain ToolMessage and an untyped legacy variant.
         for item in super()._tool_result_events(receipt, event):  # pyright: ignore[reportUnknownMemberType]
             if isinstance(item, ToolCallResultEvent):
+                if tool_msg.status == ToolStatus.ERROR:
+                    self._reported_errors.add(tool_msg.tool_call_id)
                 item.metadata = {**(item.metadata or {}), "status": tool_msg.status}
             yield item
 

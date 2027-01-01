@@ -29,7 +29,6 @@ class AppServices:
     threads: Threads
     canvases: CanvasService
     business: BusinessApi
-    business_tools: frozenset[str]
     memories: MemoryService
     graph: AgentGraph
     runs: ThreadRuns

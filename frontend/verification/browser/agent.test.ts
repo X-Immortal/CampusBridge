@@ -22,6 +22,56 @@ function canvas(location: string, revision: number, open = true): Canvas {
   ] }
 }
 
+browserTest('单独更新画布时可以展开用时，刷新后仍显示一次操作和最新画布', async page => {
+  const state = detail({ canvases: [canvas('东门', 1)] })
+  await setup(page, state)
+  await page.route(stream, route => {
+    const run = { threadId, runId: route.request().postDataJSON().runId }
+    const turnStartedAt = new Date().toISOString()
+    const toolCallId = 'patch'
+    const content = '地点已修改。'
+    const editor = canvas('北门', 2)
+    state.canvases = [editor]
+    state.timeline = [
+      { kind: 'message', role: 'user', itemId: 'message:user', content: '换到北门', turnStartedAt },
+      { kind: 'tool_call', name: 'update_canvas', itemId: 'call:patch', arguments: {}, toolCallId, turnStartedAt },
+      { kind: 'tool_result', status: 'success', content: '{}', itemId: 'result:patch', toolCallId, turnStartedAt },
+      { kind: 'message', role: 'assistant', itemId: 'message:answer', content, turnStartedAt, durationMs: 7100 }
+    ]
+    const events = [
+      { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
+      { type: 'TOOL_CALL_START', toolCallId, toolCallName: 'update_canvas' },
+      { type: 'TOOL_CALL_ARGS', toolCallId, delta: '{"surface_id":"draft","revision":1,"data_path":"/fields/location","value":"北门"}' },
+      { type: 'TOOL_CALL_END', toolCallId },
+      { type: 'ACTIVITY_SNAPSHOT', messageId: 'draft', activityType: 'a2ui-surface', content: {
+        surfaceId: 'draft', presentation: 'canvas', revision: 2, open: true, baseRevision: 1, a2ui_operations: editor.operations.slice(-1)
+      } },
+      { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId, messageId: 'patch', content: '{}', metadata: { status: 'success' } },
+      { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: content },
+      { type: 'TEXT_MESSAGE_END', messageId: 'answer' },
+      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer', durationMs: 7100 } }
+    ]
+    return route.fulfill({ contentType: 'text/event-stream', body: events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
+  })
+  await page.goto(url)
+  await message(page).fill('换到北门')
+  await button(page, '发送').click()
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await page.getByText('地点已修改。').waitFor()
+    const timer = button(page, '已工作 7 秒')
+    const receipt = page.getByText('已更新编辑区', { exact: true })
+    assert.equal(await receipt.count(), 0)
+    await timer.click()
+    await receipt.waitFor()
+    assert.equal(await page.locator('.tool-step').count(), 1)
+    assert.equal(await page.locator('.canvas input[type=text]').last().inputValue(), '北门')
+    await timer.click()
+    await receipt.waitFor({ state: 'hidden' })
+  }
+})
+
 browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和输入，关闭后不再随消息发送', async page => {
   const state = detail({ canvases: [canvas('东门', 1)] })
   await setup(page, state)

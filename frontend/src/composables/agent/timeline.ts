@@ -17,7 +17,6 @@ export type Timeline = {
 }
 
 export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscriber {
-  const uiCalls = new Set<string>()
   function put(item: TimelineItem) {
     item.turnStartedAt = log.startedAt
     const index = log.items.findIndex(existing => existing.itemId === item.itemId)
@@ -37,9 +36,6 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       log.streaming.delete('message:' + event.messageId)
     },
     onToolCallStartEvent({ event }) {
-      if (['ask_user', 'show_ui', 'open_canvas', 'get_canvas', 'update_canvas'].includes(event.toolCallName)) {
-        uiCalls.add(event.toolCallId)
-      }
       put({
         kind: 'tool_call', itemId: 'call:' + event.toolCallId, toolCallId: event.toolCallId,
         name: event.toolCallName, arguments: {}
@@ -52,10 +48,6 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       })
     },
     onToolCallResultEvent({ event }) {
-      if (uiCalls.has(event.toolCallId)) {
-        if (event.metadata?.status !== 'error') return
-        uiCalls.delete(event.toolCallId)
-      }
       put({
         kind: 'tool_result', itemId: 'result:' + event.messageId, toolCallId: event.toolCallId,
         content: typeof event.content === 'string' ? event.content : JSON.stringify(event.content),
@@ -79,10 +71,8 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       }
     },
     onRunFinishedEvent(result) {
-      // 保留已提交的界面与提问卡，移除临时预览和对应的生成进度。
-      if (uiCalls.size || log.building.size) {
-        log.items = log.items.filter(item => !log.building.has(item.itemId) &&
-          !(item.kind === 'tool_call' && uiCalls.has(item.toolCallId)))
+      if (log.building.size) {
+        log.items = log.items.filter(item => !log.building.has(item.itemId))
         log.building.clear()
       }
       const { finalAnswerId, durationMs } = result.event.metadata ?? {}

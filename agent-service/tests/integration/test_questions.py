@@ -53,6 +53,11 @@ async def test_invalid_question_returns_a_tool_error_and_allows_correction(agent
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "bad"
     )
     assert error.status == "error" and error.text
+    assert [
+        (e["toolCallId"], e["metadata"]["status"])
+        for e in events
+        if e["type"] == "TOOL_CALL_RESULT"
+    ] == [("bad", "error"), ("corrected", "success")]
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
 
 
