@@ -40,6 +40,14 @@ browserTest('助手正文按对象类型展示业务引用，流式消息和历�
     assert.doesNotMatch(await answer.innerText(), /cb:|134|9007199254740993/)
     assert.equal(await answer.getByRole('link', { name: '猫咪帖子' }).getAttribute('target'), '_blank')
   }
+  const website = answer.locator('a[href="https://example.org/"]')
+  const postLink = answer.getByRole('link', { name: '猫咪帖子' })
+  for (const [link, tip] of [[website, 'https://example.org/'], [postLink, '帖子 · 猫咪帖子']] as const) {
+    assert.equal(await link.evaluate(el => getComputedStyle(el).textDecorationLine), 'none')
+    await link.hover()
+    await page.getByRole('tooltip', { name: tip, exact: true }).waitFor()
+    assert.equal(await link.evaluate(el => getComputedStyle(el).textDecorationStyle), 'dashed')
+  }
   await answer.getByRole('button', { name: '取件提醒' }).click()
   await page.getByRole('dialog', { name: '通知详情' }).getByText('明早九点取件').waitFor()
 })

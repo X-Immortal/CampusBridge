@@ -123,7 +123,12 @@ strong { font-size: var(--font-size-sm); }
   --fade-duration: 120ms;
 }
 .assistant :deep(.paragraph-node) { margin-block: 0.5em; }
-.assistant :deep(a) { color: var(--color-brand); text-decoration: underline; }
+.assistant :deep(li .paragraph-node) { margin-block: 0; }
+.assistant :deep(a) { color: var(--color-brand); text-decoration: none; }
+.assistant :deep(a:is(:hover, :focus-visible)) {
+  text-decoration: underline dashed 1px;
+  text-underline-offset: 0.18em;
+}
 .assistant :deep(pre) { overflow: auto; }
 .latest { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--color-surface); box-shadow: var(--shadow-sm); }
 @media (max-width: 780px) { .transcript { width: calc(100% - 28px); } }

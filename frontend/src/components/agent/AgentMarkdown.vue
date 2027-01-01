@@ -39,7 +39,7 @@ const plain = computed(() => props.content.replace(/\[([^\]\n]+)\]\(cb:[^)\s]*(?
 </script>
 
 <template>
-  <MarkdownRender v-if="MarkdownRender" mode="chat" :class="{ live }" custom-id="agent" html-policy="escape" :content="content" :final="final"
+  <MarkdownRender v-if="MarkdownRender" mode="chat" show-tooltips :class="{ live }" custom-id="agent" html-policy="escape" :content="content" :final="final"
     :smooth-streaming="smooth" :smooth-streaming-options="pacing" :fade="smooth" />
   <span v-else class="plain">{{ plain }}</span>
   <AgentCopyButton v-if="copyable && plain" :text="plain" />

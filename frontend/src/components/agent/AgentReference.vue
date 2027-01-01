@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { getNotification } from '@/api/notification'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -7,8 +7,14 @@ import { X } from '@lucide/vue'
 import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/agent/references'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 
-defineProps<{ item: Reference; removable?: boolean }>()
+const props = defineProps<{ item: Reference; removable?: boolean }>()
 defineEmits<{ remove: [] }>()
+const tip = computed(() => {
+  const { item, removable } = props
+  if (removable) return
+  const kind = referenceKinds[item.type].name
+  return item.label && item.label !== kind ? kind + ' · ' + item.label : kind
+})
 const visible = ref(false)
 const { data, load, error, loading } = useRequest<Awaited<ReturnType<typeof getNotification>>>()
 function previewNotification(id: number) {
@@ -18,7 +24,8 @@ function previewNotification(id: number) {
 </script>
 
 <template>
-  <span class="reference" :title="referenceLabel(item)">
+  <span class="reference" :title="removable ? referenceLabel(item) : undefined"
+    :data-tip="tip" data-tip-class="agent-link-tip">
     <component :is="referenceKinds[item.type].icon" :size="16" :aria-label="referenceKinds[item.type].name" />
     <button v-if="item.type === 'notification'" class="name" type="button" @click="previewNotification(item.notificationId)">
       {{ referenceLabel(item) }}
@@ -51,7 +58,7 @@ function previewNotification(id: number) {
 .reference > svg { flex: none; }
 button { padding: 0; background: transparent; border: 0; }
 .name { display: block; min-width: 0; max-width: 18em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; color: inherit; font: inherit; font-weight: 500; text-decoration: none; }
-.name:hover { text-decoration: underline; }
+.name:is(:hover, :focus-visible) { text-decoration: underline dashed 1px; text-underline-offset: 0.18em; }
 .remove { display: grid; place-items: center; flex: none; width: 20px; height: 20px; border-radius: 50%; color: var(--color-text-muted); }
 .remove:hover { background: var(--color-surface-active); }
 @media (hover: hover) {
