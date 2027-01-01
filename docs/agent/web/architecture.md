@@ -36,7 +36,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 用户消息先以临时编号展示。服务端独立分配消息编号，重新加载时采用历史记录中的编号。收到 `RUN_FINISHED` 后直接使用事件流中的内容和结束状态，正常完成时清除继续入口，等待答复时展示 `outcome.interrupts`。停止或执行失败后读取详情确认 `canContinue` 和已保存的结果。
 
-按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
+进入助手页面时加载 Markdown 渲染器。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
 收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。界面事件按 `presentation` 选择内嵌容器或 Canvas，将 `a2ui_operations` 交给 SDK。内嵌历史使用时间线中的 `operations`，Canvas 从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 

@@ -247,6 +247,43 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
   assert.equal(reads, 0)
 })
 
+browserTest('快速返回的整段回复逐步显示，减少动态效果时直接显示全文', async page => {
+  const content = '周末可以在仙林校区接单，建议提前确认送达时间和取件地点。'.repeat(4)
+  await setup(page, detail())
+  let run = 0
+  await page.route(stream, route => {
+    const messageId = 'reply-' + ++run
+    return respond(route, [
+      { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId, delta: content },
+      { type: 'TEXT_MESSAGE_END', messageId }
+    ])
+  })
+  await page.goto(url)
+  for (const reduced of [false, true]) {
+    await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })
+    await message(page).fill('周末有什么任务？')
+    const trace = await page.evaluateHandle(index => {
+      const lengths = new Set<number>()
+      const observer = new MutationObserver(() => {
+        const text = document.querySelectorAll('article.assistant')[index]?.textContent?.trim()
+        if (text) lengths.add(text.length)
+      })
+      observer.observe(document.body, { childList: true, subtree: true, characterData: true })
+      return { lengths, observer }
+    }, run)
+    await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
+    await page.locator('article.assistant').nth(run - 1).getByText(content, { exact: true }).waitFor()
+    const lengths = await trace.evaluate(({ observer, lengths }) => {
+      observer.disconnect()
+      return [...lengths]
+    })
+    await trace.dispose()
+    assert.equal(lengths.at(-1), content.length)
+    assert.equal(lengths.length > 1, !reduced)
+  }
+})
+
 browserTest('收到开始事件前断线，保留回显，手动加载后以已保存的消息为准', async page => {
   const state = detail()
   await setup(page, state)

@@ -1,12 +1,14 @@
 <script setup lang="ts">
-import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useBrowsing } from '@/stores/browsing'
 import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { formResult } from '@/composables/agent/form'
 import { toolTitle } from '@/composables/agent/receipt'
+import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
 import QuestionCard from './QuestionCard.vue'
@@ -14,10 +16,7 @@ import ApprovalPanel from './ApprovalPanel.vue'
 import InlineSurface from './InlineSurface.vue'
 import ToolReceipt from './ToolReceipt.vue'
 
-const MarkdownRender = defineAsyncComponent(async () => {
-  await import('markstream-vue/index.css')
-  return import('markstream-vue')
-})
+const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, send } = props.thread
 const router = useRouter()
@@ -116,7 +115,8 @@ onBeforeUnmount(() => observer.disconnect())
           </AgentUserMessage>
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :content="item.content" :references="item.references" />
           <article v-else-if="item.kind === 'message' && typeof item.content === 'string'" class="assistant">
-            <MarkdownRender mode="chat" html-policy="escape" :content="item.content" :final="!log.streaming.has(item.itemId)" />
+            <AgentMarkdown :content="item.content" :streaming="log.streaming.has(item.itemId)"
+              :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />
           </article>
           <InlineSurface v-else-if="item.kind === 'surface'" :item="item" :disabled="!canSend" :building="log.building.has(item.itemId)"
             :submitted="submitted.has(item.surfaceId)" @submit="send({ type: 'action', action: $event })" />
@@ -147,6 +147,11 @@ onBeforeUnmount(() => observer.disconnect())
 .transcript { display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow-wrap: anywhere; }
 strong { font-size: var(--font-size-sm); }
 .assistant { line-height: 1.75; overflow-x: auto; }
+.assistant :deep(.markstream-vue) {
+  --ms-font-sans: var(--font-sans);
+  --ms-font-mono: var(--font-mono);
+  --fade-duration: 120ms;
+}
 .assistant :deep(.paragraph-node) { margin-block: 0.5em; }
 .assistant :deep(a) { color: var(--color-brand); text-decoration: underline; }
 .assistant :deep(pre) { overflow: auto; }
