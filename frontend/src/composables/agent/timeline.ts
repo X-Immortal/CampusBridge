@@ -30,7 +30,12 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
     },
     onTextMessageContentEvent({ event, textMessageBuffer }) {
       // AG-UI 在通知订阅者之后才会把当前分片写入缓冲区。
-      put({ kind: 'message', role: 'assistant', itemId: 'message:' + event.messageId, content: textMessageBuffer + event.delta })
+      const itemId = 'message:' + event.messageId
+      const content = textMessageBuffer + event.delta
+      const last = log.items.at(-1)
+      // 连续分片只更新正文，保持时间线中的消息和关联对象稳定。
+      if (last?.kind === 'message' && last.itemId === itemId) last.content = content
+      else put({ kind: 'message', role: 'assistant', itemId, content })
     },
     onTextMessageEndEvent({ event }) {
       log.streaming.delete('message:' + event.messageId)

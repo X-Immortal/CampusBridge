@@ -1,4 +1,5 @@
 import type { AgentSchema, TimelineItem } from '@/api/agent'
+import { formResult } from './form'
 import { isBusinessAction } from './receipt'
 import type { Timeline } from './timeline'
 
@@ -14,23 +15,64 @@ function isInput(item: TimelineItem) {
   return item.kind === 'form_reply' || (item.kind === 'message' && item.role === 'user')
 }
 
-// Keep user replies, approvals and business receipts at their original positions.
-export function turnRows(log: Timeline, calls: Map<string, AgentSchema<'ToolCallItem'>>, expanded: Set<string>) {
-  const completed = new Map<string, number>()
+export function indexTimeline(log: Timeline) {
+  const calls = new Map<string, AgentSchema<'ToolCallItem'>>()
+  const completedCalls = new Set<string>()
+  const questions = new Map<string, AgentSchema<'QuestionCard'>>()
+  const surfaces = new Map<string, AgentSchema<'SurfaceItem'>>()
+  const submitted = new Set<string>()
+  const pendingQuestions = new Map(log.pending.flatMap(item =>
+    item.question ? [[item.question.questionId, item] as const] : []
+  ))
+  const durations = new Map<string, number>()
   let latestInput: TimelineItem | undefined
   for (const item of log.items) {
     if (log.startedAt && item.turnStartedAt === log.startedAt && isInput(item)) latestInput = item
-    if (item.kind === 'message' && item.role === 'assistant' && item.turnStartedAt && item.durationMs != null) {
-      completed.set(item.turnStartedAt, item.durationMs)
+    switch (item.kind) {
+      case 'message':
+        if (item.role === 'assistant' && item.turnStartedAt && item.durationMs != null) {
+          durations.set(item.turnStartedAt, item.durationMs)
+        }
+        break
+      case 'tool_call': calls.set(item.toolCallId, item); break
+      case 'tool_result':
+      case 'decision': completedCalls.add(item.toolCallId); break
+      case 'question': questions.set(item.question.questionId, item.question); break
+      case 'surface': surfaces.set(item.surfaceId, item); break
+      case 'form_reply': {
+        const id = surfaceId(item.payload)
+        if (id) submitted.add(id)
+      }
     }
   }
 
+  function reply({ questionId, payload }: AgentSchema<'FormReply'>) {
+    if (questionId) {
+      const card = questions.get(questionId)
+      return { data: payload, labels: card && Object.fromEntries(card.questions.map(q => [q.id, q.prompt])) }
+    }
+    const id = surfaceId(payload)
+    return formResult(payload, id ? surfaces.get(id) : undefined)
+  }
+
+  return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, reply }
+}
+
+function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
+  if (payload && typeof payload === 'object' && 'surfaceId' in payload && typeof payload.surfaceId === 'string') {
+    return payload.surfaceId
+  }
+}
+
+// 用户答复、审批和业务回执保留在原位置。
+export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>, expanded: Set<string>) {
+  const { calls, durations, latestInput } = index
   const rows: (TimelineItem | TurnTimer)[] = []
   const timers = new Map<string, TurnTimer>()
   function addTimer(start: string) {
     const timer: TurnTimer = {
       kind: 'timer', itemId: 'timer:' + start, start, collapsible: false,
-      duration: completed.get(start) ?? log.stopped.get(start)
+      duration: durations.get(start) ?? log.stopped.get(start)
     }
     timers.set(start, timer)
     rows.push(timer)
@@ -39,7 +81,7 @@ export function turnRows(log: Timeline, calls: Map<string, AgentSchema<'ToolCall
 
   for (const item of log.items) {
     const start = item.turnStartedAt
-    if (!start || (start !== log.startedAt && !completed.has(start) && !log.stopped.has(start))) {
+    if (!start || (start !== log.startedAt && !durations.has(start) && !log.stopped.has(start))) {
       rows.push(item)
       continue
     }
@@ -51,7 +93,7 @@ export function turnRows(log: Timeline, calls: Map<string, AgentSchema<'ToolCall
       continue
     }
     const timer = timers.get(start) ?? addTimer(start)
-    if (completed.has(start)) {
+    if (durations.has(start)) {
       const query = item.kind === 'tool_result' && item.status === 'success' && calls.get(item.toolCallId)
       if ((item.kind === 'message' && item.role === 'assistant' && item.durationMs == null)
         || (query && !isBusinessAction(query.name))) {
