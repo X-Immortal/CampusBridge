@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, MessageCircleQuestionMark, Pencil }
 import type { AgentSchema } from '@/api/agent'
 
 const props = defineProps<{ card: AgentSchema<'QuestionCard'>; open: boolean; disabled: boolean }>()
-const emit = defineEmits<{ answer: [value: AgentSchema<'Answer'>]; close: [] }>()
+const emit = defineEmits<{ answer: [value: AgentSchema<'Answer'>]; close: []; skip: [] }>()
 const page = ref(0)
 const question = computed(() => props.card.questions[page.value])
 const last = computed(() => page.value === props.card.questions.length - 1)
@@ -33,7 +33,7 @@ function select(option: string) {
   advance()
 }
 
-function skip() {
+function skipPage() {
   field.value.text = ''
   field.value.selected.clear()
   page.value++
@@ -62,6 +62,8 @@ function advance() {
         {{ page + 1 }}/{{ card.questions.length }}
         <button type="button" aria-label="下一题" :disabled="last" @click="page++"><ArrowRight :size="15" /></button>
       </nav>
+      <button v-if="card.mode === 'sync'" type="button" class="skip" :disabled="disabled"
+        title="不提交这张卡的答案，让助手继续" @click="emit('skip')">{{ card.questions.length > 1 ? '全部跳过' : '跳过' }}</button>
       <button type="button" aria-label="收起问题" title="收起并保留已填内容" @click="emit('close')">
         <ChevronDown :size="17" />
       </button>
@@ -82,7 +84,7 @@ function advance() {
           @input="!question.multiple && field.selected.clear()"
           @keydown.enter.exact="enter" />
       </label>
-      <button v-if="!last" type="button" class="skip" :disabled="disabled" title="清空本题答案并进入下一题" @click="skip">跳过此题</button>
+      <button v-if="!last" type="button" class="skip" :disabled="disabled" title="清空本题答案并进入下一题" @click="skipPage">跳过此题</button>
       <button v-if="question.multiple || question.allowFreeText !== false || (last && ready)" type="submit" class="next"
         :disabled="!ready || disabled">{{ last ? '发送' : '下一步' }}</button>
     </form>
@@ -91,6 +93,7 @@ function advance() {
 
 <style scoped>
 .question {
+  container-type: inline-size;
   display: flex;
   flex-direction: column;
   width: min(100% - 40px, 760px);
@@ -121,6 +124,7 @@ p {
 small { margin-left: 6px; font-size: var(--font-size-xs); font-weight: 400; color: var(--color-text-muted); white-space: nowrap; }
 nav { flex: none; gap: 2px; font-size: var(--font-size-xs); font-variant-numeric: tabular-nums; }
 header button { flex: none; width: 28px; height: 28px; border-radius: 50%; }
+header .skip { width: auto; border-radius: var(--radius-pill); font-size: var(--font-size-xs); }
 header button:hover:enabled, .skip:hover:enabled { background: var(--color-surface-hover); color: var(--color-text); }
 .body { overflow-y: auto; overflow-wrap: anywhere; overscroll-behavior: contain; }
 .option, label { justify-content: flex-start; min-height: 34px; padding: 5px 9px; text-align: left; border-radius: 10px; }
@@ -163,6 +167,11 @@ form button { flex: none; border-radius: var(--radius-pill); min-height: 34px; p
 .skip { padding-inline: 8px; color: var(--color-text-secondary); }
 .next { background: var(--color-brand); color: var(--color-text-on-primary); }
 .next:hover:enabled { background: var(--color-brand-hover); }
+@container (max-width: 440px) {
+  header:has(nav) { flex-wrap: wrap; }
+  header:has(nav) > svg { margin-right: auto; }
+  header:has(nav) p { order: 1; flex-basis: 100%; }
+}
 @media (max-width: 780px) {
   .question { width: calc(100% - 24px); }
   header { gap: 4px; }

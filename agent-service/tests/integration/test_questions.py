@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
@@ -112,7 +114,7 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
     questions = [i["metadata"] for i in events[-1]["outcome"]["interrupts"]]
     assert len(questions) == 2 and questions[0]["questionId"] != questions[1]["questionId"]
     first = answer(events, "明天")[0]
-    second = {**answer(events, None, 1)[0], "status": "cancelled"}
+    second = {"interruptId": events[-1]["outcome"]["interrupts"][1]["id"], "status": "cancelled"}
     for bad in ([first, first], [first, {**second, "interruptId": "no"}]):
         assert (await run(client, thread, resume=bad))[0].status_code == 400
     if together:
@@ -122,7 +124,12 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
         assert [i["id"] for i in partial[-1]["outcome"]["interrupts"]] == [first["interruptId"]]
         _, done = await run(client, thread, resume=[first])
     assert finished(done)
+    results = {
+        m.tool_call_id: json.loads(m.text) for m in model.calls[-1] if isinstance(m, ToolMessage)
+    }
+    assert results == {"a": "明天", "b": {"skipped": True}}
     detail = await thread_detail(client, thread)
+    assert not any(item["kind"] == "form_reply" for item in detail["timeline"])
     assert sorted(c["status"] for c in history(detail).values()) == ["answered", "cancelled"]
     assert len([m for m in detail["timeline"] if m.get("content") == "明天"]) == 1
 

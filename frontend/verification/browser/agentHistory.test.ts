@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import type { AgentSchema, TimelineItem } from '@/api/agent'
 import { taskDetail } from '../fixtures'
 import { browserTest, button, post, result, token } from './fixture'
-import { api, detail, message, respond, setup, stream, thread, url } from './agentFixture'
+import { api, detail, message, respond, setup, stream, thread, threadId, url } from './agentFixture'
 
 browserTest('助手正文按对象类型展示业务引用，流式消息和历史使用相同的详情入口', async page => {
   const state = detail()
@@ -211,6 +211,7 @@ browserTest('异步卡片可乱序回复，单选、多选与补充文字只提�
   await button(page, '回答问题').click()
   await cardView.getByText('单选', { exact: true }).waitFor()
   assert.equal(await button(cardView, '跳过此题').count(), 0)
+  assert.equal(await button(cardView, '跳过').count(), 0)
   await cardView.getByRole('textbox').fill('教学楼')
   await button(page, '回答问题').click()
   await cardView.getByText('多选', { exact: true }).waitFor()
@@ -284,6 +285,60 @@ browserTest('同步提问逐题作答，收起保留选择，跳过的题不提�
     [{ interruptId: 'ask', status: 'resolved', payload: { type: '取资料', time: '明天下午' } }]
   ])
   assert.equal(await button(page, '回答问题').count(), 0)
+})
+
+browserTest('跳过同步提问只结束当前卡片，不发送草稿或取消其他等待', async page => {
+  const first: AgentSchema<'QuestionCard'> = { questionId: 'task', mode: 'sync', createdAt: '', questions: [
+    { id: 'type', prompt: '需要什么帮助？', multiple: false, allowFreeText: true },
+    { id: 'time', prompt: '什么时间方便？', multiple: false, allowFreeText: true }
+  ] }
+  const second = { ...first, questionId: 'site', questions: [
+    { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: true }
+  ] }
+  const state = detail({
+    executionState: 'waiting',
+    timeline: [first, second].map(question => ({ kind: 'question', itemId: 'question:' + question.questionId, status: 'pending', question })),
+    pendingInterrupts: [first, second].map(question => ({ interruptId: 'ask-' + question.questionId, reason: 'ask_user', message: '', question }))
+  })
+  await setup(page, state)
+  const requests: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    const input = route.request().postDataJSON()
+    requests.push(input)
+    const item = state.timeline[requests.length - 1]
+    if (item.kind === 'question') item.status = 'cancelled'
+    state.pendingInterrupts.shift()
+    if (requests.length === 1) {
+      return respond(route, [{ type: 'RUN_FINISHED', threadId, runId: input.runId, outcome: {
+        type: 'interrupt', interrupts: [{ id: 'ask-site', reason: 'ask_user', metadata: second }]
+      } }], false)
+    }
+    state.executionState = 'idle'
+    return respond(route, [
+      { type: 'TEXT_MESSAGE_START', role: 'assistant', messageId: 'next' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'next', delta: '先整理已知信息。' },
+      { type: 'TEXT_MESSAGE_END', messageId: 'next' }
+    ])
+  })
+  await page.goto(url)
+  const card = page.locator('.question')
+  await card.getByRole('textbox').fill('不提交的内容')
+  await button(card, '下一步').click()
+  await button(card, '全部跳过').click()
+  await card.getByText('在哪个校区？').waitFor()
+  await button(card, '跳过').click()
+  await page.getByText('先整理已知信息。').waitFor()
+  assert.deepEqual(requests.map(r => r.resume), [
+    [{ interruptId: 'ask-task', status: 'cancelled' }],
+    [{ interruptId: 'ask-site', status: 'cancelled' }]
+  ])
+  assert.ok(requests.every(r => !r.messages.length && !r.forwardedProps))
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await page.getByText('未作答').nth(1).waitFor()
+    assert.equal(await page.getByText('我的答复').count(), 0)
+    assert.equal(await button(page, '回答问题').count(), 0)
+  }
 })
 
 browserTest('助手设置只保存变更项，取消清空不删除记忆，关闭记忆后仍可清空', async page => {

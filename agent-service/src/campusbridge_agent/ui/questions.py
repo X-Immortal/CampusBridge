@@ -47,6 +47,8 @@ async def ask_user(
         )
         response = interrupt(INTERRUPT_VALUE.dump_python(request, mode="json", by_alias=True))
         metadata.user_reply = response is not None
+        if response is None:
+            response = {"skipped": True}
     else:
         runtime.context.run.questions[card.question_id] = card
         await adispatch_custom_event("question", card.model_dump(mode="json", by_alias=True))

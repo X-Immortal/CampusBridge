@@ -10,11 +10,13 @@ export type Command =
   | { type: 'message'; message: Message; restore: () => void }
   | { type: 'action'; action: Action }
   | { type: 'continue' }
-  | { type: 'resume'; interrupt: Pending; payload: AgentSchema<'Answer'> }
+  | { type: 'resume'; interrupt: Pending; payload: AgentSchema<'Answer'> | null }
 
 export function buildInput(command: Command, messageId: string, canvases: Canvases): RunInput {
   if (command.type === 'resume') {
-    return { messages: [], resume: [{ interruptId: command.interrupt.interruptId, status: 'resolved', payload: command.payload }] }
+    const { interrupt: { interruptId }, payload } = command
+    const entry = payload === null ? { interruptId, status: 'cancelled' as const } : { interruptId, status: 'resolved' as const, payload }
+    return { messages: [], resume: [entry] }
   }
   const messages: UserMessage[] = command.type === 'message'
     ? [{ role: 'user', id: messageId, content: command.message.content }]
@@ -30,11 +32,14 @@ export function buildInput(command: Command, messageId: string, canvases: Canvas
 
 function localReply(command: Exclude<Command, { type: 'message' }>, id: string): TimelineItem | undefined {
   if (command.type === 'continue') return
-  if (command.type === 'resume' && command.interrupt.approval) {
-    const approval = command.interrupt.approval
-    return {
-      kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id,
-      decision: typeof command.payload === 'object' && command.payload.type === 'approve' ? 'approve' : 'reject'
+  if (command.type === 'resume') {
+    const { payload, interrupt: { approval } } = command
+    if (payload === null) return
+    if (approval) {
+      return {
+        kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id,
+        decision: typeof payload === 'object' && payload.type === 'approve' ? 'approve' : 'reject'
+      }
     }
   }
   const answer = command.type === 'resume'
@@ -54,11 +59,13 @@ export function acceptInput(log: Timeline, command: Command, messageId: string) 
     item.turnStartedAt = log.startedAt
     log.items.push(item)
   }
-  if (item?.kind === 'form_reply' && item.questionId) {
-    const question = log.items.find(row => row.kind === 'question' && row.question.questionId === item.questionId)
+  const questionId = command.type === 'resume' ? command.interrupt.question?.questionId
+    : item?.kind === 'form_reply' ? item.questionId : undefined
+  if (questionId) {
+    const question = log.items.find(row => row.kind === 'question' && row.question.questionId === questionId)
     if (question?.kind === 'question') {
-      question.status = 'answered'
-      question.replyId = item.itemId
+      question.status = item ? 'answered' : 'cancelled'
+      question.replyId = item?.itemId
     }
   }
   if (command.type === 'resume') log.pending = log.pending.filter(p => p.interruptId !== command.interrupt.interruptId)

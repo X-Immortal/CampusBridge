@@ -58,11 +58,11 @@ watch(() => index.value.answerable, (cards, previous) => {
   }
 }, { immediate: true })
 
-function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>) {
+function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> | null) {
   const questionId = card.questionId
   const interrupt = index.value.pendingQuestions.get(questionId)
   if (interrupt) void send({ type: 'resume', interrupt, payload: value })
-  else if (card.mode === 'async') void send({ type: 'action', action: { name: 'answer', questionId, answer: value } })
+  else if (card.mode === 'async' && value !== null) void send({ type: 'action', action: { name: 'answer', questionId, answer: value } })
 }
 </script>
 
@@ -91,7 +91,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
               @click="activeQuestion = item.question.questionId">
               <MessageCircleQuestionMark :size="15" />回答问题
             </button>
-            <small v-else-if="item.status === 'cancelled'" class="muted">已取消</small>
+            <small v-else-if="item.status === 'cancelled'" class="muted">未作答</small>
           </section>
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />
@@ -113,7 +113,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
   </div>
   <QuestionCard v-for="[id, card] in index.answerable" :key="id" :card="card" :open="activeQuestion === id"
     :disabled="card.mode === 'sync' ? !controls.canResume : !controls.canSend"
-    @close="activeQuestion = undefined" @answer="answer(card, $event)" />
+    @close="activeQuestion = undefined" @skip="answer(card, null)" @answer="answer(card, $event)" />
 </template>
 
 <style scoped>
