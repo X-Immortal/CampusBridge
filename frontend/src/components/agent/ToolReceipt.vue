@@ -1,31 +1,36 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
+import { Check, CircleAlert } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
-import { receipt, toolTitle } from '@/composables/agent/receipt'
+import { receipt } from '@/composables/agent/receipt'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import AgentFields from './AgentFields.vue'
 
 const props = defineProps<{ call?: AgentSchema<'ToolCallItem'>; result: AgentSchema<'ToolResultItem'> }>()
 const info = computed(() => receipt(props.result, props.call))
-const title = computed(() => toolTitle(props.call?.name) + ' · ' +
-  (info.value.unknown ? '结果不明' : info.value.failed ? '办理失败' : '已完成'))
 const preview = ref(false)
 </script>
 
 <template>
   <div class="receipt" :class="{ failed: info.failed }">
-    <details v-if="info.fields !== undefined">
-      <summary>{{ title }}</summary>
+    <details v-if="info.fields">
+      <summary>{{ info.title }}</summary>
       <AgentFields :data="info.fields" />
     </details>
-    <span v-else-if="!info.plain">{{ title }}</span>
-    <span v-if="info.text">{{ info.text }}</span>
-    <span v-for="(error, index) in info.errors" :key="index">{{ error }}</span>
-    <span v-if="info.unknown && !info.text.includes('可能已生效')">操作可能已生效，请先核对记录。</span>
-    <BrowseLink v-if="info.unknown" class="action-link" :to="info.route">查看业务记录</BrowseLink>
+    <div v-else class="summary">
+      <CircleAlert v-if="info.failed" :size="15" />
+      <Check v-else :size="15" />
+      <span>{{ info.title }}</span>
+      <el-button v-if="info.image" link type="primary" @click="preview = true">查看原图</el-button>
+    </div>
+    <template v-if="info.failed">
+      <span v-if="info.text">{{ info.text }}</span>
+      <span v-for="(error, index) in info.errors" :key="index">{{ error }}</span>
+      <span v-if="info.unknown && !info.text.includes('可能已生效')">操作可能已生效，请先核对记录。</span>
+      <BrowseLink v-if="info.route" class="action-link" :to="info.route">查看业务记录</BrowseLink>
+    </template>
     <BrowseLink v-if="info.record" class="action-link" :to="info.record.to">{{ info.record.label }}</BrowseLink>
-    <el-button v-if="info.image" link type="primary" @click="preview = true">查看原图</el-button>
     <el-dialog v-if="info.image && preview" v-model="preview" title="原图" append-to-body align-center width="min(94vw, 640px)">
       <BusinessImage :src="info.image" alt="业务原图" fit="contain" class="original" />
     </el-dialog>
@@ -33,7 +38,13 @@ const preview = ref(false)
 </template>
 
 <style scoped>
-.receipt { display: grid; justify-items: start; gap: 5px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
-.failed, .failed summary { color: var(--color-warning-text); }
+.receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
+.receipt + .receipt { margin-top: -8px; }
+.summary { display: flex; align-items: center; gap: 6px; }
+.summary svg { flex: none; }
+.action-link { min-width: 0; }
+details[open] { width: 100%; }
+.failed { color: var(--color-warning-text); }
+.failed > span { width: 100%; }
 .original { width: 100%; max-height: 70dvh; }
 </style>

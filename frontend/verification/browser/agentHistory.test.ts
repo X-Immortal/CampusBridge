@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { AgentSchema, TimelineItem } from '@/api/agent'
 import { taskDetail } from '../fixtures'
-import { browserTest, button, result, token } from './fixture'
+import { browserTest, button, post, result, token } from './fixture'
 import { api, detail, message, respond, setup, stream, thread, url } from './agentFixture'
 
 browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打开业务链接，转义原始 HTML', async page => {
@@ -56,6 +56,49 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
     const el = document.querySelector('.timeline .scroll')!
     return el.scrollHeight - el.scrollTop - el.clientHeight < 2
   })
+})
+
+browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接和一条图片回执', async page => {
+  const calls = [
+    { name: 'search_community_posts', args: { keyword: '自习' }, data: { items: [post], page: 1, size: 20, total: 181 } },
+    { name: 'get_post_detail', args: { postId: post.id }, data: { post, likedByCurrentUser: false, markedByCurrentUser: true } },
+    { name: 'read_post_image', args: { postId: post.id, fileId: 17 }, data: { message: '已查看帖子图片', postId: post.id, fileId: 17 } },
+    { name: 'get_unread_count', args: {}, data: { social: 0, system: 0, task: 0, unreadCount: 0 } }
+  ]
+  const state = detail()
+  await setup(page, state)
+  await page.route(stream, route => respond(route, calls.flatMap(({ name, args, data }, index) => {
+    const toolCallId = String(index)
+    const content = JSON.stringify(data)
+    state.timeline.push(
+      { kind: 'tool_call', itemId: 'call:' + index, toolCallId, name, arguments: args },
+      { kind: 'tool_result', itemId: 'result:' + index, toolCallId, content, status: 'success' }
+    )
+    return [
+      { type: 'TOOL_CALL_START', toolCallId, toolCallName: name },
+      { type: 'TOOL_CALL_ARGS', toolCallId, delta: JSON.stringify(args) },
+      { type: 'TOOL_CALL_END', toolCallId },
+      { type: 'TOOL_CALL_RESULT', toolCallId, messageId: 'result' + index, role: 'tool', content, metadata: { status: 'success' } }
+    ]
+  })))
+  await page.goto(url)
+  await message(page).fill('找找自习帖，顺便查一下未读通知')
+  await button(page, '发送').click()
+  const timeline = page.locator('.transcript')
+  for (const width of [1280, 375]) {
+    if (width === 375) {
+      await page.setViewportSize({ width, height: 812 })
+      await page.reload()
+    }
+    await timeline.getByText('未读通知 0 条').waitFor()
+    await timeline.getByText('搜索帖子「自习」 · 共 181 条').waitFor()
+    assert.equal(await timeline.getByRole('link', { name: post.title }).getAttribute('href'), '/posts/1')
+    assert.equal(await timeline.getByText(/已查看帖子图片/).count(), 1)
+    assert.equal(await button(page, '查看原图').count(), 1)
+    assert.equal(await timeline.locator('details, dl').count(), 0)
+    assert.doesNotMatch(await timeline.innerText(), /页码|每页条数|likedByCurrentUser|markedByCurrentUser|unreadCount|文件编号/)
+    assert.ok(await timeline.evaluate(el => el.scrollWidth <= el.clientWidth))
+  }
 })
 
 browserTest('已同意的调用单独展示不确定结果，只有查看原图时才请求受保护的业务图片', async page => {
