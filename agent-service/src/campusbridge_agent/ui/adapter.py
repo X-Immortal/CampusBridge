@@ -10,6 +10,9 @@ from ag_ui.core import (
     ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
+    TextMessageContentEvent,
+    TextMessageEndEvent,
+    TextMessageStartEvent,
     ToolCallArgsEvent,
     ToolCallResultEvent,
     ToolCallStartEvent,
@@ -28,11 +31,12 @@ from langgraph.types import Command, Interrupt
 
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision
-from campusbridge_agent.messages import MessageMetadata
+from campusbridge_agent.messages import AssistantPhase, MessageContent, MessageMetadata, text_blocks
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.ui.interrupts import stream_interrupt
 from campusbridge_agent.ui.receipts import tool_receipt
+from campusbridge_agent.ui.replies import ReplyText
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -42,6 +46,7 @@ class ModelOutput(TypedDict, total=False):
     """Fields read when LangGraph streams a serialized message."""
 
     usage_metadata: UsageMetadata | None
+    content: MessageContent
     tool_call_chunks: list[ToolCallChunk]
 
 
@@ -66,6 +71,8 @@ class CampusUiAgent(LangGraphAgent):
         )
         self.context = context
         self._reported_errors: set[str] = set()
+        self.reply = ReplyText("")
+        self._phase: AssistantPhase | None = None
 
     def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
         return [stream_interrupt(raw) for raw in lg_interrupts]
@@ -107,23 +114,40 @@ class CampusUiAgent(LangGraphAgent):
                 )
                 self._record_usage(event, usage, streamed=streamed)
             return
+        calls: list[ToolCallChunk] | None = None
+        if event["event"] == "on_chat_model_start":
+            self._phase = None
+        elif event["event"] == "on_chat_model_stream":
+            chunk: AIMessageChunk | ModelOutput | None = event["data"].get("chunk")
+            if isinstance(chunk, dict):
+                calls = chunk.get("tool_call_chunks")
+                content = chunk.get("content", "")
+            else:
+                calls = getattr(chunk, "tool_call_chunks", None)
+                content = getattr(chunk, "content", "")
+            # Responses announces phase in an empty block before the first text delta.
+            for phase, _ in text_blocks(content):
+                if phase:
+                    self._phase = phase
         # Some providers send the first arguments with the tool name. The adapter
         # currently turns that chunk into START alone, losing the opening JSON.
         initial = None
         async for item in super()._handle_single_event(event, state):
+            if isinstance(item, TextMessageStartEvent):
+                if item.message_id != self.reply.message_id:
+                    self.reply = ReplyText(item.message_id)
+                item.message_id = self.reply.start(self._phase)
+                self._phase = None
+            elif isinstance(item, TextMessageContentEvent):
+                for part in self.reply.stream(self._phase, item):
+                    yield part
+                self._phase = None
+                continue
+            elif isinstance(item, TextMessageEndEvent) and item.message_id == self.reply.message_id:
+                item.message_id = self.reply.last_id
             yield item
-            if (
-                isinstance(item, ToolCallStartEvent)
-                and event.get("event") == "on_chat_model_stream"
-            ):
-                chunk: AIMessageChunk | ModelOutput | None = event["data"].get("chunk")
-                calls = (
-                    chunk.get("tool_call_chunks")
-                    if isinstance(chunk, dict)
-                    else getattr(chunk, "tool_call_chunks", None)
-                )
-                if calls and (args := calls[0].get("args")):
-                    initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
+            if isinstance(item, ToolCallStartEvent) and calls and (args := calls[0].get("args")):
+                initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
             elif isinstance(item, ToolCallArgsEvent):
                 initial = None
         if initial:

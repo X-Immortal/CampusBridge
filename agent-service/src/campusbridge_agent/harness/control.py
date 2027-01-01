@@ -21,7 +21,7 @@ from campusbridge_agent.harness.state import (
     graph_config,
     snapshot_messages,
 )
-from campusbridge_agent.messages import MessageMetadata, interrupt_value
+from campusbridge_agent.messages import MessageMetadata, interrupt_value, text_blocks
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.threads import Threads
@@ -122,6 +122,9 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         message = state["messages"][-1]
         if not isinstance(message, AIMessage) or message.tool_calls:
             return None
+        phases = {phase for phase, text in text_blocks(message.content) if text}
+        if phases == {"commentary"}:
+            return {"jump_to": "model"}
         async with run.input_lock:
             if run.stop_reason:
                 return {"jump_to": "end"}

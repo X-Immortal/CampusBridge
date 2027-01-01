@@ -852,6 +852,7 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     ]
   })
   await setup(page, state)
+  const progress = '我再核对一下发布时间。'
   const content = '任务已发布，你还有 3 条未读通知。'
   await page.route(stream, route => {
     const run = { threadId, runId: route.request().postDataJSON().runId }
@@ -861,15 +862,19 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     state.timeline.push(
       { kind: 'decision', itemId: 'decision:p', decision: 'approve', toolCallId: 'publish', approval, turnStartedAt },
       { kind: 'tool_result', itemId: 'result:p', toolCallId: 'publish', status: 'success', content: '{"id":44}', turnStartedAt },
-      { kind: 'message', role: 'assistant', itemId: 'message:answer', content, durationMs: 12600, turnStartedAt }
+      { kind: 'message', role: 'assistant', itemId: 'message:answer', content: progress, turnStartedAt },
+      { kind: 'message', role: 'assistant', itemId: 'message:answer:1', content, durationMs: 12600, turnStartedAt }
     )
     const events = [
       { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
       { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId: 'publish', messageId: 'p', content: '{"id":44}', metadata: { status: 'success' } },
       { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
-      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: content },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: progress },
       { type: 'TEXT_MESSAGE_END', messageId: 'answer' },
-      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer', durationMs: 12600 } }
+      { type: 'TEXT_MESSAGE_START', messageId: 'answer:1', role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer:1', delta: content },
+      { type: 'TEXT_MESSAGE_END', messageId: 'answer:1' },
+      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer:1', durationMs: 12600 } }
     ]
     return route.fulfill({ contentType: 'text/event-stream', body: events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
   })
@@ -891,9 +896,11 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
     assert.equal(await page.getByText('未读通知 3 条').count(), 0)
     assert.equal(await page.getByText('我先查一下通知。').count(), 0)
+    assert.equal(await page.getByText(progress).count(), 0)
     await toggle.click()
     await page.getByText('未读通知 3 条').waitFor()
     await page.getByText('我先查一下通知。').waitFor()
+    await page.getByText(progress, { exact: true }).waitFor()
     assert.equal(await page.getByText(content).count(), 1)
     await toggle.click()
     assert.equal(await page.getByText('未读通知 3 条').count(), 0)

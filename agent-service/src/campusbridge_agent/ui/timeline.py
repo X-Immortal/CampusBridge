@@ -18,12 +18,18 @@ from campusbridge_agent.harness.state import (
     can_continue,
     snapshot_messages,
 )
-from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value, turn_start
+from campusbridge_agent.messages import (
+    MessageMetadata,
+    QuestionCard,
+    interrupt_value,
+    turn_start,
+)
 from campusbridge_agent.schemas import ApiModel, JsonObject, ToolStatus
 from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
+from campusbridge_agent.ui.replies import ReplyText
 
 
 class TimelineItem(ApiModel):
@@ -151,7 +157,7 @@ def conversation_item(
             for part in convert_langchain_multimodal_to_agui(message.content)
             if isinstance(part, (ImagePart, TextPart))
         ]
-    elif isinstance(message, (HumanMessage, AIMessage)):
+    elif isinstance(message, HumanMessage):
         text = message.text
     else:
         return None
@@ -161,9 +167,8 @@ def conversation_item(
         item_id=f"message:{message.id}",
         kind="message",
         created_at=created_at,
-        role="assistant" if isinstance(message, AIMessage) else "user",
+        role="user",
         content=text,
-        duration_ms=metadata.duration_ms,
         question_id=metadata.question_id,
     )
 
@@ -240,6 +245,17 @@ def history_backwards(
                     tool_call_id=call_id,
                     name=call["name"],
                     arguments=tool_arguments(call["name"], call["args"]),
+                )
+            reply = ReplyText.from_message(message)
+            for part in reversed(reply.parts):
+                yield MessageItem(
+                    item_id=f"message:{part.message_id}",
+                    kind="message",
+                    created_at=created_at,
+                    turn_started_at=started_at,
+                    role="assistant",
+                    content=part.text,
+                    duration_ms=metadata.duration_ms if part.message_id == reply.last_id else None,
                 )
         if item:
             item.turn_started_at = started_at

@@ -101,7 +101,7 @@ class ScriptedModel(BaseChatModel):
 
 
 def paused_model(
-    before_call: int = 0, partial: str | None = None
+    before_call: int = 0, partial: str | list[AIMessageChunk] | None = None
 ) -> tuple[ScriptedModel, asyncio.Event, asyncio.Event]:
     entered, release = asyncio.Event(), asyncio.Event()
 
@@ -114,7 +114,10 @@ def paused_model(
             **kwargs: Any,
         ) -> AsyncIterator[ChatGenerationChunk]:
             if len(self.calls) == before_call and not entered.is_set():
-                if partial:
+                if isinstance(partial, list):
+                    for chunk in partial:
+                        yield ChatGenerationChunk(message=chunk)
+                elif partial:
                     yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
                 entered.set()
                 await release.wait()

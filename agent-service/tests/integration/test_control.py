@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 from core_data import error_response
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.constants import END
 from scripted import (
     PREFIX,
@@ -378,6 +378,38 @@ async def test_restart_during_inference_preserves_unfinished_request(settings):
         assert finished(events)
         assert sum(m.text.endswith("只看周末") for m in fresh.calls[-1]) == 1
         assert not (await thread_detail(client, thread))["canContinue"]
+
+
+async def test_stop_during_final_answer_keeps_progress_and_partial_text_once(settings):
+    blocks = [("commentary", "先看看草稿。"), ("final_answer", "有两条")]
+    chunks = [
+        AIMessageChunk(content=[{"type": "text", "index": i, **part}])
+        for i, (phase, text) in enumerate(blocks)
+        for part in ({"phase": phase, "text": ""}, {"text": text})
+    ]
+    model, entered, _ = paused_model(partial=chunks)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "看看草稿"))
+        await entered.wait()
+        await asyncio.sleep(0.08)
+        assert (await stop(client, thread)).status_code == 200
+        _, events = await running
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"]
+        rows = detail["timeline"][1:]
+        assert [row["content"] for row in rows] == [text for _, text in blocks]
+        assert [row["itemId"] for row in rows] == [
+            "message:" + e["messageId"] for e in events if e["type"] == "TEXT_MESSAGE_START"
+        ]
+        _, done = await proceed(client, thread)
+        assert finished(done)
+        (partial,) = [m for m in model.calls[-1] if isinstance(m, AIMessage)]
+        assert partial.content == [
+            {"type": "text", "phase": phase, "text": text} for phase, text in blocks
+        ]
 
 
 async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):

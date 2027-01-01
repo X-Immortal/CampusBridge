@@ -14,11 +14,9 @@ from ag_ui.core import (
     RunErrorEvent,
     RunFinishedEvent,
     RunStartedEvent,
-    TextMessageContentEvent,
 )
 from anyio import BrokenResourceError, create_memory_object_stream
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
-from langchain_core.messages import AIMessage
 from langgraph.types import StateSnapshot
 
 # LangSmith leaves optional trace parents untyped. This scope only disables tracing.
@@ -228,8 +226,6 @@ class ThreadRuns:
         state = context.run
         callbacks = self.tracing.callbacks(context.trace_id, thread_id, context.user_id)
         agent = CampusUiAgent(self.graph, context, config={"callbacks": callbacks})
-        message_id = None
-        tokens: list[str] = []
         terminal: Terminal | None = None
         try:
             with tracing_context(enabled=False):
@@ -246,11 +242,6 @@ class ThreadRuns:
                             **(event.metadata or {}),
                             "turnStartedAt": state.turn_started_at,
                         }
-                    if isinstance(event, TextMessageContentEvent):
-                        if event.message_id != message_id:
-                            message_id = event.message_id
-                            tokens.clear()
-                        tokens.append(event.delta)
                     with suppress(BrokenResourceError):
                         sender.send_nowait(event)
         except asyncio.CancelledError:
@@ -275,19 +266,10 @@ class ThreadRuns:
                     thread_id=thread_id, run_id=run.input.run_id, usage=terminal.usage
                 )
         if state.stop_reason or isinstance(terminal, RunErrorEvent):
-            partial = (
-                AIMessage(
-                    content="".join(tokens),
-                    id=message_id,
-                    response_metadata=MessageMetadata().timestamped(),
-                )
-                if tokens and isinstance(terminal, RunErrorEvent)
-                else None
-            )
             snapshot = await close_incomplete_turn(
                 self.graph,
                 thread_id,
-                partial,
+                agent.reply.partial() if isinstance(terminal, RunErrorEvent) else None,
                 failure=terminal.message
                 if isinstance(terminal, RunErrorEvent) and not state.stop_reason
                 else None,
@@ -300,7 +282,9 @@ class ThreadRuns:
         ):
             terminal.metadata = {
                 **(terminal.metadata or {}),
-                "finalAnswerId": state.final_answer_id,
+                "finalAnswerId": agent.reply.last_id
+                if agent.reply.message_id == state.final_answer_id
+                else state.final_answer_id,
                 "durationMs": state.duration_ms,
             }
         return terminal, snapshot

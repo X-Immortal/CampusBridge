@@ -148,7 +148,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
 | `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本次执行的事件。`metadata.turnStartedAt` 提供本轮起点。新消息、界面操作和继续请求携带的输入已保存。客户端保留已展示的输入，断线后按会话详情核对 |
-| `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
+| `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 过程说明与最终回答分别使用独立的 `messageId`。按编号拼接 `delta`，按出现顺序展示。单条文字结束后仍可收到工具调用和后续文字 |
 | `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT.metadata.status` 提供 `success` 或 `error`，与历史中 `tool_result.status` 一致。`content` 提供调用回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示异步提问卡 |
 | `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。`metadata.finalAnswerId` 对应最终回答的 `messageId`，`metadata.durationMs` 提供本轮耗时。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |

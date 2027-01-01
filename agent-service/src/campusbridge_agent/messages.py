@@ -1,8 +1,9 @@
 """Application data attached to LangChain messages and question interrupts."""
 
+from collections.abc import Iterator
 from datetime import UTC, datetime
 from enum import StrEnum
-from typing import Annotated, Literal, Self
+from typing import Annotated, Any, Literal, Self
 
 from langchain.agents.middleware.human_in_the_loop import ToolApprovalRequest
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
@@ -14,6 +15,21 @@ from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
 from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject
 
 type Answer = str | dict[str, str | list[str]]
+type AssistantPhase = Literal["commentary", "final_answer"]
+type MessageContent = str | list[str | dict[Any, Any]]
+
+
+def text_blocks(content: MessageContent) -> Iterator[tuple[AssistantPhase | None, str]]:
+    """Read visible text and native phase markers, including empty streaming markers."""
+    if isinstance(content, str):
+        yield None, content
+        return
+    for block in content:
+        if isinstance(block, str):
+            yield None, block
+        elif block.get("type") == "text":
+            phase = block.get("phase")
+            yield phase if phase in ("commentary", "final_answer") else None, block.get("text", "")
 
 
 class QuestionMode(StrEnum):
