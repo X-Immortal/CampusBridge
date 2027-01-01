@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
 import type { InputInstance } from 'element-plus'
 import { ArrowUp, ImagePlus, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
 import { referenceKinds } from '@/composables/agent/references'
@@ -36,11 +36,13 @@ const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止'
 const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value && !draft.value.references.length)
 const wrapped = ref(false)
 const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || !!draft.value.references.length)
+watch(expanded, () => textarea.value?.resizeTextarea(), { flush: 'post' })
 const measure = ref<HTMLElement>()
 // Measure against the compact row even when the editor spans the full width.
 const observer = new ResizeObserver(([entry]) => {
+  const wasExpanded = expanded.value
   wrapped.value = entry.contentRect.height > Math.ceil(parseFloat(getComputedStyle(entry.target).lineHeight))
-  void nextTick(() => textarea.value?.resizeTextarea())
+  if (expanded.value === wasExpanded) textarea.value?.resizeTextarea()
 })
 onMounted(() => observer.observe(measure.value!))
 onBeforeUnmount(() => observer.disconnect())
@@ -64,8 +66,10 @@ async function attach(files: File[]) {
   if (error) return notify('warning', error)
   const target = draft.value
   reading.value = true
-  try { target.pictures.push(...await Promise.all(files.map(read))) }
-  catch { notify('error', '图片读取失败，请重新选择') }
+  try {
+    target.pictures.push(...await Promise.all(files.map(read)))
+    textarea.value?.focus()
+  } catch { notify('error', '图片读取失败，请重新选择') }
   finally { reading.value = false }
 }
 
@@ -105,15 +109,15 @@ function enter(event: Event | KeyboardEvent) {
       <span v-else-if="waiting">等待答复或确认</span>
       <span v-else>其他窗口正在执行</span>
     </div>
-    <form @submit.prevent="submit">
-      <div v-if="sources.length" class="pictures">
+    <form @submit.prevent="submit" @click.self="textarea?.focus()">
+      <div v-if="sources.length" class="pictures" @click.self="textarea?.focus()">
         <div v-for="(src, index) of sources" :key="index">
           <el-image :src="src" :preview-src-list="sources" :initial-index="index" preview-teleported fit="cover" alt="待发送图片" />
-          <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1)"><X :size="14" /></button>
+          <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1); textarea?.focus()"><X :size="14" /></button>
         </div>
       </div>
-      <AgentReferences v-if="draft.references.length" :items="draft.references" removable @remove="draft.references.splice($event, 1)" />
-      <div class="entry" :class="{ expanded }">
+      <AgentReferences v-if="draft.references.length" :items="draft.references" removable @remove="draft.references.splice($event, 1); textarea?.focus()" />
+      <div class="entry" :class="{ expanded }" @click.self="textarea?.focus()">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
         <el-dropdown class="tools" trigger="click" placement="top-start" :show-arrow="false" :persistent="false"
           :append-to="composer" :popper-style="menuStyle" popper-class="add-menu" max-height="min(44dvh, 380px)">
@@ -130,8 +134,8 @@ function enter(event: Event | KeyboardEvent) {
           </template>
         </el-dropdown>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text" />
-        <el-input ref="textarea" v-model="draft.text" type="textarea" resize="none" :autosize="{ minRows: 1, maxRows: 6 }"
-          aria-label="给校园助手发消息" :placeholder="draft.references.length || sources.length ? '' : running && !viewer ? '补充要求…' : '输入你的问题…'"
+        <el-input ref="textarea" v-model="draft.text" type="textarea" resize="none" :autosize="{ minRows: expanded ? 2 : 1, maxRows: 6 }"
+          aria-label="给校园助手发消息" :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'"
           maxlength="8000" @keydown="enter" @paste="paste" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !!thread.view.error" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
@@ -155,10 +159,8 @@ function enter(event: Event | KeyboardEvent) {
 <style scoped>
 .composer { position: relative; width: min(100% - 40px, 760px); margin: 0 auto 22px; }
 .status { margin: 0 4px 6px; }
-.pictures { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
-form { border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
-form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 3px var(--color-brand-glow); }
-form:has(.expanded) { border-radius: var(--radius-modal); }
+form { cursor: text; border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
+form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 1px var(--color-brand-glow), var(--shadow-sm); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
 .tools { grid-area: 2 / 1; color: var(--color-text); }
 .tools button { border-radius: var(--radius-pill); }
@@ -181,10 +183,10 @@ form:has(.expanded) { border-radius: var(--radius-modal); }
 .entry small { grid-area: 2 / 2; justify-self: end; }
 .entry .send { grid-area: 2 / 3; }
 .entry :deep(.el-textarea) { grid-area: 2 / 2; }
-.expanded :deep(.el-textarea) { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 16px); margin: 6px 8px 8px; }
+.expanded :deep(.el-textarea) { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 20px); margin: 10px 10px 18px; }
 .measure, .entry :deep(.el-textarea__inner) {
   font: inherit;
-  font-size: var(--font-size-base);
+  font-size: 1rem;
   line-height: 1.5;
   padding: 0;
   white-space: pre-wrap;
@@ -198,14 +200,25 @@ button:hover:not(:disabled) { color: var(--color-brand); background: var(--color
 button:disabled { opacity: .55; }
 .send { background: var(--color-brand); color: var(--color-text-on-primary); width: 34px; height: 34px; border-radius: var(--radius-pill); padding: 0; }
 .send:hover:not(:disabled) { background: var(--color-brand-hover); color: var(--color-text-on-primary); }
-.composer :deep(.references) { margin: 6px 8px 0; max-height: 16dvh; overflow: auto; }
-.pictures { overflow: auto; padding: 6px; }
-.pictures div { flex: none; position: relative; }
-.pictures .el-image { width: min(112px, 16dvh); aspect-ratio: 1; border-radius: var(--radius-card); display: block; }
-@media (hover: hover) {
-  .pictures div:not(:hover, :focus-within) button { opacity: 0; }
+.composer :deep(.references) { margin: 8px 10px 0; max-height: 16dvh; overflow: auto; }
+.pictures { display: flex; gap: 10px; padding: 4px 4px 14px; overflow-x: auto; }
+.pictures > div { flex: none; position: relative; }
+.pictures .el-image {
+  display: block;
+  width: min(122px, 16.5dvh, 26vw);
+  aspect-ratio: 1;
+  border-radius: 14px;
+  background: var(--color-surface-subtle);
+  border: var(--card-border);
 }
-.pictures button { position: absolute; top: -5px; right: -5px; background: var(--color-surface); padding: 3px; box-shadow: var(--shadow-sm); }
+@media (hover: hover) {
+  .pictures > div:not(:hover, :focus-within) button { opacity: 0; }
+}
+.pictures button { position: absolute; top: 5px; right: 5px; background: var(--color-surface); border-radius: var(--radius-pill); padding: 4px; box-shadow: var(--shadow-sm); }
+@media (max-height: 630px), (max-width: 780px) {
+  .pictures { padding-bottom: 6px; }
+  .expanded :deep(.el-textarea) { margin-block: 8px 10px; }
+}
 @media (max-width: 780px) {
   .entry { column-gap: 6px; }
   .composer { width: calc(100% - 24px); margin-bottom: max(12px, env(safe-area-inset-bottom)); }
