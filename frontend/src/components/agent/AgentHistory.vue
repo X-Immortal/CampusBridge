@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { Ellipsis, Pencil, Settings, SquarePen, Trash2 } from '@lucide/vue'
+import { Ellipsis, LoaderCircle, Pencil, Settings, SquarePen, Trash2 } from '@lucide/vue'
 import { ElMessageBox } from 'element-plus'
 import type { AgentSchema } from '@/api/agent'
 import { useAgentStore } from '@/stores/agent'
@@ -46,6 +46,7 @@ async function remove(id: string) {
         </router-link>
         <el-dropdown trigger="click" placement="bottom-end">
           <button type="button" aria-label="对话操作" title="对话操作" :disabled="busy">
+            <LoaderCircle v-if="store.isRunning(item.threadId)" class="running" :size="16" aria-label="执行中" />
             <Ellipsis :size="16" />
           </button>
           <template #dropdown>
@@ -79,9 +80,19 @@ nav { flex: 1; overflow: auto; }
 .row:hover, .settings:hover { background: var(--color-surface-hover); }
 .row.selected { background: var(--side-active-bg); color: var(--side-active-color); font-weight: 600; }
 .row button { color: var(--color-text-muted); }
+.running { color: var(--color-brand); }
+.running + svg { display: none; }
+@media (hover: hover) {
+  .row:is(:hover, :focus-within) .running { display: none; }
+  .row:is(:hover, :focus-within) .running + svg { display: block; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .running { animation: spin 1.1s linear infinite; }
+  @keyframes spin { to { transform: rotate(1turn); } }
+}
 .row button:hover { color: var(--color-brand); }
 @media (hover: hover) {
-  .row:not(:hover, :focus-within) button:not([aria-expanded="true"]) { opacity: 0; }
+  .row:not(:hover, :focus-within) button:not([aria-expanded="true"], :has(.running)) { opacity: 0; }
 }
 .is-danger { color: var(--color-danger-text); }
 .settings { border-top: 1px solid var(--color-divider); color: var(--color-text-secondary); }

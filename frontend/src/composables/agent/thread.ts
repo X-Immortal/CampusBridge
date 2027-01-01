@@ -53,7 +53,7 @@ export function createConversation(id: string, directory: {
   })
   const view = reactive({
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
-    busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true
+    busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true, anchorId: ''
   })
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
@@ -74,6 +74,7 @@ export function createConversation(id: string, directory: {
         log.items = detail.timeline
         view.next = detail.nextBefore
       }
+      view.anchorId = ''
       log.startedAt = detail.turnStartedAt ?? undefined
       if (log.startedAt) log.stopped.delete(log.startedAt)
       log.state = detail.executionState
@@ -236,7 +237,10 @@ export function createConversation(id: string, directory: {
     log.notice = ''
     const messageId = 'input_' + crypto.getRandomValues(new Uint32Array(3)).join('_')
     const itemId = 'message:' + messageId
+    const previousAnchor = view.anchorId
     if (command.type === 'message') {
+      view.follow = true
+      view.anchorId = itemId
       log.items.push({ ...command.message, kind: 'message', role: 'user', itemId, turnStartedAt: log.startedAt })
     }
     let steering = false
@@ -263,6 +267,7 @@ export function createConversation(id: string, directory: {
         return
       }
       if (command.type === 'message') {
+        view.anchorId = previousAnchor
         log.items = log.items.filter(item => item.itemId !== itemId)
         command.restore()
       }

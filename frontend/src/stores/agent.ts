@@ -99,5 +99,10 @@ export const useAgentStore = defineStore('agent', () => {
     await directory()
   }
 
-  return { threads, loading, error, hasMore, directory, conversation, start, rename, archive }
+  function isRunning(id: string) {
+    const thread = conversations.get(id)
+    return thread && !thread.view.error && (thread.view.busy || thread.log.state === 'running')
+  }
+
+  return { threads, loading, error, hasMore, directory, conversation, start, rename, archive, isRunning }
 })

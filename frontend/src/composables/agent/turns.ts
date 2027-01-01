@@ -10,10 +10,16 @@ export type TurnTimer = {
   collapsible: boolean
 }
 
+function isInput(item: TimelineItem) {
+  return item.kind === 'form_reply' || (item.kind === 'message' && item.role === 'user')
+}
+
 // Keep user replies, approvals and business receipts at their original positions.
 export function turnRows(log: Timeline, calls: Map<string, AgentSchema<'ToolCallItem'>>, expanded: Set<string>) {
   const completed = new Map<string, number>()
+  let latestInput: TimelineItem | undefined
   for (const item of log.items) {
+    if (log.startedAt && item.turnStartedAt === log.startedAt && isInput(item)) latestInput = item
     if (item.kind === 'message' && item.role === 'assistant' && item.turnStartedAt && item.durationMs != null) {
       completed.set(item.turnStartedAt, item.durationMs)
     }
@@ -37,9 +43,11 @@ export function turnRows(log: Timeline, calls: Map<string, AgentSchema<'ToolCall
       rows.push(item)
       continue
     }
-    if (!timers.has(start) && (item.kind === 'form_reply' || (item.kind === 'message' && item.role === 'user'))) {
+    // 追加要求后，运行提示跟到最新输入下方，计时起点不变。
+    const activeInput = start === log.startedAt ? latestInput : undefined
+    if (!timers.has(start) && (activeInput || isInput(item))) {
       rows.push(item)
-      addTimer(start)
+      if (!activeInput || item === activeInput) addTimer(start)
       continue
     }
     const timer = timers.get(start) ?? addTimer(start)

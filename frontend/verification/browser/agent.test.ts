@@ -244,6 +244,7 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
   await message(page).fill('帮我查通知')
   await message(page).press('Enter')
   await page.locator('article.user').getByText('帮我查通知').waitFor()
+  await page.getByText('正在思考', { exact: true }).waitFor()
   assert.equal(await message(page).inputValue(), '')
   assert.ok(await message(page).isEditable())
   await page.keyboard.insertText('顺便查一下待办')
@@ -260,6 +261,65 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
   assert.equal(await page.locator('article.user').count(), 1)
   assert.equal(await button(page, '继续').count(), 0)
   assert.equal(reads, 0)
+})
+
+browserTest('新消息靠上显示，短回复保留位置，上翻后长回复不抢滚动', async page => {
+  const timeline: TimelineItem[] = Array.from({ length: 18 }, (_, i) => ({
+    kind: 'message', role: 'user', itemId: 'message:' + i, content: '之前的问题 ' + i
+  }))
+  await setup(page, detail({ timeline }))
+  let release!: () => void
+  let count = 0
+  let pending: Promise<void>
+  await page.route(stream, async route => {
+    const messageId = 'answer' + ++count
+    const delta = count === 1 ? '今晚可以去。' : '先确认取件时间。\n\n'.repeat(30)
+    await pending
+    await respond(route, [
+      { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId, delta },
+      { type: 'TEXT_MESSAGE_END', messageId }
+    ])
+  })
+  await page.goto(url)
+  const scroll = page.locator('.timeline .scroll')
+  const position = () => page.waitForFunction(() => {
+    const viewport = document.querySelector('.timeline .scroll')!
+    const last = viewport.querySelectorAll('article.user')
+    const y = last[last.length - 1].getBoundingClientRect().top - viewport.getBoundingClientRect().top
+    return y > 16 && y < 32
+  })
+  for (const text of ['今晚能去吗？', '具体怎么安排？']) {
+    if (count) {
+      await page.setViewportSize({ width: 390, height: 844 })
+      await page.emulateMedia({ reducedMotion: 'reduce' })
+    }
+    pending = new Promise<void>(resolve => { release = resolve })
+    await message(page).fill(text)
+    await Promise.all([page.waitForRequest('**/runs/stream'), message(page).press('Enter')])
+    await page.getByText('正在思考', { exact: true }).waitFor()
+    await position()
+    if (text === '今晚能去吗？') {
+      release()
+      await page.getByText('今晚可以去。').waitFor()
+      await position()
+    } else {
+      await scroll.evaluate(el => { el.scrollTop -= 180 })
+      await button(page, '回到最新').waitFor()
+      const top = await scroll.evaluate(el => el.scrollTop)
+      release()
+      await page.getByText('先确认取件时间。').last().waitFor()
+      assert.equal(await scroll.evaluate(el => el.scrollTop), top)
+      await button(page, '回到最新').click()
+      await page.waitForFunction(() => {
+        const el = document.querySelector('.timeline .scroll')!
+        const bottom = el.querySelectorAll('article.assistant')[1].getBoundingClientRect().bottom
+        const gap = el.getBoundingClientRect().bottom - bottom
+        return gap > 44 && gap < 100
+      })
+    }
+    assert.equal(await page.getByText('正在思考', { exact: true }).count(), 0)
+  }
 })
 
 browserTest('快速返回的整段回复逐步显示，减少动态效果时直接显示全文', async page => {
@@ -660,6 +720,8 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await message(page).fill('代取快递')
     await button(page, '发送').click()
     await page.locator('article.assistant').getByText(text).waitFor()
+    await page.getByText('正在回复', { exact: true }).waitFor()
+    await page.locator('.history [aria-label="执行中"]').waitFor()
     const elapsed = page.locator('.timer').first()
     const initial = await elapsed.innerText()
     await page.getByText(initial, { exact: true }).waitFor({ state: 'hidden' })

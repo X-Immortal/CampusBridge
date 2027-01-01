@@ -12,6 +12,7 @@ import type { Message } from '@/composables/agent/thread'
 import AgentHistory from '@/components/agent/AgentHistory.vue'
 import AgentSettings from '@/components/agent/AgentSettings.vue'
 import AgentUserMessage from '@/components/agent/AgentUserMessage.vue'
+import RunActivity from '@/components/agent/RunActivity.vue'
 import AgentTimeline from '@/components/agent/AgentTimeline.vue'
 import AgentComposer from '@/components/agent/AgentComposer.vue'
 import CanvasPanel from '@/components/agent/CanvasPanel.vue'
@@ -66,7 +67,6 @@ function send() {
         throw error
       }
     }
-    target.view.follow = true
     void target.send({ type: 'message', message, restore })
     if (opening.value) {
       if (route.name === 'agent' && !id.value) await router.replace(drafts.target)
@@ -129,6 +129,7 @@ onMounted(() => {
       <AgentTimeline v-if="thread && (thread.log.items.length || thread.log.pending.length)" :key="id" :thread="thread" />
       <div v-else-if="opening && !thread" class="opening">
         <AgentUserMessage v-bind="opening" />
+        <RunActivity />
       </div>
       <div v-else-if="thread && !thread.view.loaded" class="empty">{{ thread.view.loading ? '正在读取对话…' : '' }}</div>
       <div v-else class="empty">
@@ -164,7 +165,7 @@ header a, header .el-button { flex: none; }
 header a { display: flex; color: var(--color-text-secondary); }
 header :deep(.el-button svg) { margin-right: 4px; }
 h1 { min-width: 0; margin: 0 auto 0 0; font-size: var(--font-size-lg); font-weight: 600; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.opening { display: flex; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
+.opening { display: flex; gap: 32px; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
 .empty { display: grid; flex: 1; min-height: 0; overflow: auto; align-content: safe center; justify-items: center; padding: 24px 12px; }
 h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
 .empty button { display: flex; width: min(100%, 332px); align-items: center; justify-content: space-between; padding: 10px 12px; gap: 10px; text-align: left; color: var(--color-text-secondary); background: none; border: 0; border-radius: var(--radius-control); font-size: var(--font-size-sm); }
