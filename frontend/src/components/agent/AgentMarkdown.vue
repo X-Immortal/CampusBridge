@@ -2,6 +2,7 @@
 import { shallowRef } from 'vue'
 import type { SmoothMarkdownStreamOptions } from 'markstream-vue'
 import 'markstream-vue/index.css'
+import 'katex/dist/katex.min.css'
 
 // 进入助手页时开始加载，加载期间或失败时仍可直接阅读正文。
 const MarkdownRender = shallowRef<typeof import('markstream-vue').default>()

@@ -315,3 +315,36 @@ browserTest('重命名同步更新列表和标题，确认删除当前对话后�
   assert.equal(await message(page).textContent(), '')
   assert.equal(await page.getByText('帮我比较任务').count(), 0)
 })
+
+browserTest('助手流式回复和历史回看都排版行内与独立公式，窄屏长公式可单独滚动', async page => {
+  const state = detail()
+  const inline = '\\zeta(s)'
+  const block = '\\operatorname{Re}(s)=\\tfrac12'
+  const long = 'a_1+a_2+'.repeat(10) + 'a_n'
+  const content = '函数 \\(' + inline + '\\) 和 $x^2$。\n\n\\[' + block + '\\]\n\n$$' + long + '$$\n\n示例 ' + '`$x^2$`'
+  await setup(page, state)
+  await page.route(stream, route => {
+    const messageId = 'math'
+    state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:' + messageId, content }]
+    return respond(route, [
+      { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
+      ...content.match(/[\s\S]{1,5}/g)!.map(delta => ({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta })),
+      { type: 'TEXT_MESSAGE_END', messageId }
+    ])
+  })
+  await page.goto(url)
+  await message(page).fill('展示公式')
+  await button(page, '发送').click()
+  const answer = page.locator('article.assistant')
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await answer.locator('.katex-html').nth(3).waitFor()
+    assert.deepEqual(await answer.locator('.katex annotation').allTextContents(), [inline, 'x^2', block, long])
+    assert.equal(await answer.locator('.katex-display').count(), 2)
+    assert.equal(await answer.locator('code').textContent(), '$x^2$')
+  }
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.evaluate(() => document.fonts.ready)
+  assert.ok(await answer.locator('.math-block').last().evaluate(el => el.scrollWidth > el.clientWidth && getComputedStyle(el).overflowX === 'auto'))
+  assert.ok(await answer.evaluate(el => el.scrollWidth === el.clientWidth))
+})
