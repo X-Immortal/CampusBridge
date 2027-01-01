@@ -182,7 +182,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 部分答复后按新一轮 `outcome.interrupts` 展示剩余中断。重新进入会话时，以 `pendingInterrupts` 中的 `interruptId` 定位待答项。调用[会话停止接口](#22-执行控制)结束全部等待，保留已经提交的答复、决定和实际执行结果。
 
-**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。跳过整张卡片时，提交该卡的 `interruptId` 和 `status: cancelled`，省略 `payload`。历史记录将该卡标为 `cancelled`，不生成用户答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId` 和 `question`。
+**同步提问**使用 `mode: sync`。`reason` 为 `ask_user`，`metadata` 提供提问卡。将中断的 `id` 作为 `interruptId`，在 `payload` 中提交答复。卡片中的问题均已跳过时，提交该卡的 `interruptId` 和 `status: cancelled`，省略 `payload`。历史记录将该卡标为 `cancelled`，不生成用户答复。冷启动后可从 `pendingInterrupts` 取得 `interruptId` 和 `question`。
 
 ```json
 {

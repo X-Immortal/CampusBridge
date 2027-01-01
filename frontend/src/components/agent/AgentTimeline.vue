@@ -112,6 +112,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> 
     <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" title="回到最新" @click="latest"><ArrowDown :size="18" /></button>
   </div>
   <QuestionCard v-for="[id, card] in index.answerable" :key="id" :card="card" :open="activeQuestion === id"
+    :grouped="index.groupedQuestions.has(id)"
     :disabled="card.mode === 'sync' ? !controls.canResume : !controls.canSend"
     @close="activeQuestion = undefined" @skip="answer(card, null)" @answer="answer(card, $event)" />
 </template>

@@ -19,11 +19,24 @@ export function indexTimeline(log: Timeline) {
   const calls = new Map<string, AgentSchema<'ToolCallItem'>>()
   const completedCalls = new Set<string>()
   const questions = new Map<string, AgentSchema<'QuestionCard'>>()
+  const firstQuestionByTurn = new Map<string, string>()
+  const groupedQuestions = new Set<string>()
   const answerable = new Map<string, AgentSchema<'QuestionCard'>>()
   const submitted = new Set<string>()
   const pendingQuestions = new Map<string, Pending>()
   const durations = new Map<string, number>()
   let latestInput: TimelineItem | undefined
+
+  // 同轮其他卡片答完后，最后一张仍需确认发送。
+  function trackQuestion(id: string, turn?: string | null) {
+    const key = turn ?? log.startedAt ?? ''
+    const first = firstQuestionByTurn.get(key)
+    if (first) {
+      groupedQuestions.add(first)
+      groupedQuestions.add(id)
+    } else firstQuestionByTurn.set(key, id)
+  }
+
   for (const item of log.items) {
     if (log.startedAt && item.turnStartedAt === log.startedAt && isInput(item)) latestInput = item
     switch (item.kind) {
@@ -38,6 +51,7 @@ export function indexTimeline(log: Timeline) {
       case 'question': {
         const card = item.question
         questions.set(card.questionId, card)
+        trackQuestion(card.questionId, item.turnStartedAt)
         if (item.status === 'pending' && card.mode === 'async') answerable.set(card.questionId, card)
         break
       }
@@ -51,6 +65,7 @@ export function indexTimeline(log: Timeline) {
   // 同步问题可能在当前历史页之外，仍可通过中断信息回答。
   for (const pending of log.pending) {
     if (!pending.question) continue
+    if (!questions.has(pending.question.questionId)) trackQuestion(pending.question.questionId, log.startedAt)
     pendingQuestions.set(pending.question.questionId, pending)
     answerable.set(pending.question.questionId, pending.question)
   }
@@ -64,7 +79,7 @@ export function indexTimeline(log: Timeline) {
     return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
-  return { calls, completedCalls, questions, pendingQuestions, answerable, submitted, durations, latestInput, reply }
+  return { calls, completedCalls, questions, pendingQuestions, groupedQuestions, answerable, submitted, durations, latestInput, reply }
 }
 
 function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
