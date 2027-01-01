@@ -1,7 +1,7 @@
 import type { AgentSchema, TimelineItem } from '@/api/agent'
 import { formResult } from './form'
 import { isBusinessAction } from './receipt'
-import type { Timeline } from './timeline'
+import type { Pending, Timeline } from './timeline'
 
 export type TurnTimer = {
   kind: 'timer'
@@ -19,10 +19,9 @@ export function indexTimeline(log: Timeline) {
   const calls = new Map<string, AgentSchema<'ToolCallItem'>>()
   const completedCalls = new Set<string>()
   const questions = new Map<string, AgentSchema<'QuestionCard'>>()
+  const answerable = new Map<string, AgentSchema<'QuestionCard'>>()
   const submitted = new Set<string>()
-  const pendingQuestions = new Map(log.pending.flatMap(item =>
-    item.question ? [[item.question.questionId, item] as const] : []
-  ))
+  const pendingQuestions = new Map<string, Pending>()
   const durations = new Map<string, number>()
   let latestInput: TimelineItem | undefined
   for (const item of log.items) {
@@ -36,12 +35,24 @@ export function indexTimeline(log: Timeline) {
       case 'tool_call': calls.set(item.toolCallId, item); break
       case 'tool_result':
       case 'decision': completedCalls.add(item.toolCallId); break
-      case 'question': questions.set(item.question.questionId, item.question); break
+      case 'question': {
+        const card = item.question
+        questions.set(card.questionId, card)
+        if (item.status === 'pending' && card.mode === 'async') answerable.set(card.questionId, card)
+        break
+      }
       case 'form_reply': {
         const id = surfaceId(item.payload)
         if (id) submitted.add(id)
       }
     }
+  }
+
+  // 同步问题可能在当前历史页之外，仍可通过中断信息回答。
+  for (const pending of log.pending) {
+    if (!pending.question) continue
+    pendingQuestions.set(pending.question.questionId, pending)
+    answerable.set(pending.question.questionId, pending.question)
   }
 
   function reply({ questionId, payload }: AgentSchema<'FormReply'>) {
@@ -53,7 +64,7 @@ export function indexTimeline(log: Timeline) {
     return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
-  return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, reply }
+  return { calls, completedCalls, questions, pendingQuestions, answerable, submitted, durations, latestInput, reply }
 }
 
 function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
@@ -102,5 +113,10 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
     rows.push(item)
   }
   if (log.startedAt && !timers.has(log.startedAt)) addTimer(log.startedAt)
+  for (const [id, pending] of index.pendingQuestions) {
+    if (pending.question && !index.questions.has(id)) {
+      rows.push({ kind: 'question', question: pending.question, itemId: 'question:' + id, status: 'pending' })
+    }
+  }
   return rows
 }

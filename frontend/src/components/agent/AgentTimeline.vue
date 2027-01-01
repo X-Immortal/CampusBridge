@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref } from 'vue'
+import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { ArrowDown } from '@lucide/vue'
+import { ArrowDown, MessageCircleQuestionMark } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
@@ -45,6 +45,19 @@ async function toggle(start: string) {
   scroll()
 }
 
+const activeQuestion = ref<string>()
+watch(() => index.value.answerable, (cards, previous) => {
+  const active = activeQuestion.value
+  const sync = index.value.pendingQuestions.keys().next().value
+  const latest = log.items.at(-1)
+  if (active && !cards.has(active)) activeQuestion.value = sync
+  if (sync && !previous?.has(sync)) activeQuestion.value = sync
+  if (!activeQuestion.value && !sync && latest?.kind === 'question') {
+    const id = latest.question.questionId
+    if (cards.has(id) && !previous?.has(id)) activeQuestion.value = id
+  }
+}, { immediate: true })
+
 function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>) {
   const questionId = card.questionId
   const interrupt = index.value.pendingQuestions.get(questionId)
@@ -71,9 +84,15 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
             <AgentMarkdown :content="item.content" :copyable="item.durationMs != null || (!item.turnStartedAt && !log.streaming.has(item.itemId))" :streaming="log.streaming.has(item.itemId)"
               :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />
           </article>
-          <QuestionCard v-else-if="item.kind === 'question'" :card="item.question" :status="item.status"
-            :disabled="item.question.mode === 'sync' ? !controls.canResume || !index.pendingQuestions.has(item.question.questionId) : !controls.canSend"
-            @answer="answer(item.question, $event)" />
+          <section v-else-if="item.kind === 'question'" class="prompts">
+            <p v-for="question in item.question.questions" :key="question.id">{{ question.prompt }}</p>
+            <button v-if="index.answerable.has(item.question.questionId) && activeQuestion !== item.question.questionId"
+              class="quiet-control" type="button" :disabled="item.question.mode === 'async' && !controls.canSend"
+              @click="activeQuestion = item.question.questionId">
+              <MessageCircleQuestionMark :size="15" />回答问题
+            </button>
+            <small v-else-if="item.status === 'cancelled'" class="muted">已取消</small>
+          </section>
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />
           <small v-else-if="item.kind === 'tool_call' && log.state !== 'waiting' && !index.completedCalls.has(item.toolCallId)" class="tool-step muted"
@@ -86,20 +105,24 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
         <template v-for="pending in log.pending" :key="pending.interruptId">
           <ApprovalPanel v-if="pending.approval" :approval="pending.approval" :disabled="!controls.canResume"
             :allowed="pending.allowedDecisions" @decide="send({ type: 'resume', interrupt: pending, payload: { type: $event } })" />
-          <QuestionCard v-else-if="pending.question && !index.questions.has(pending.question.questionId)" :card="pending.question" status="pending"
-            :disabled="!controls.canResume" @answer="answer(pending.question!, $event)" />
         </template>
       </div>
       <div ref="space" class="reply-space" aria-hidden="true" />
     </div>
     <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" title="回到最新" @click="latest"><ArrowDown :size="18" /></button>
   </div>
+  <QuestionCard v-for="[id, card] in index.answerable" :key="id" :card="card" :open="activeQuestion === id"
+    :disabled="card.mode === 'sync' ? !controls.canResume : !controls.canSend"
+    @close="activeQuestion = undefined" @answer="answer(card, $event)" />
 </template>
 
 <style scoped>
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0 clamp(44px, 9vh, 88px); overflow-wrap: anywhere; }
+.prompts { display: grid; justify-items: start; gap: 10px; }
+.prompts p { margin: 0; line-height: 1.75; }
+.prompts button { border-radius: var(--radius-pill); }
 .reply-space { transition-property: none; }
 .user + .timer, .user + .activity { margin-top: 2px; }
 .moving .user[data-anchor] + :is(.timer, .activity) { opacity: 0; }

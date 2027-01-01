@@ -207,19 +207,72 @@ browserTest('异步卡片可乱序回复，单选、多选与补充文字只提�
     return respond(route)
   })
   await page.goto(url)
-  const questions = page.locator('.question')
-  await questions.first().getByText('操场').click()
-  await questions.last().getByText('图书馆').click()
-  await questions.last().getByPlaceholder('填写答复').fill('食堂')
-  await button(questions.last(), '提交答复').click()
+  const cardView = page.locator('.question')
+  await button(page, '回答问题').click()
+  await cardView.getByText('操场').click()
+  await button(page, '回答问题').click()
+  await cardView.getByText('图书馆').click()
+  await cardView.getByRole('textbox').fill('食堂')
+  await button(cardView, '发送').click()
   await page.locator('article').getByText('图书馆、食堂').waitFor()
-  await button(questions.first(), '提交答复').click()
+  await button(page, '回答问题').click()
+  assert.equal(await button(cardView, '操场').getAttribute('aria-pressed'), 'true')
+  await button(cardView, '发送').click()
   await page.locator('article').getByText('操场').waitFor()
   assert.ok(calls.every(input => !input.messages.length && !input.resume))
   assert.deepEqual(calls.map(input => input.forwardedProps?.userAction), [
     { name: 'answer', questionId: 'second', answer: { place: ['图书馆', '食堂'] } },
     { name: 'answer', questionId: 'first', answer: { place: '操场' } }
   ])
+})
+
+browserTest('同步提问逐题作答，收起保留选择，跳过的题不提交', async page => {
+  const question: AgentSchema<'QuestionCard'> = { questionId: 'task', mode: 'sync', createdAt: '', questions: [
+    { id: 'type', prompt: '需要什么帮助？', multiple: false, allowFreeText: true, options: ['取快递', '搬书'] },
+    { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: false, options: ['鼓楼', '仙林'] },
+    { id: 'time', prompt: '希望何时完成？', multiple: false, allowFreeText: true }
+  ] }
+  await setup(page, detail({
+    executionState: 'waiting',
+    timeline: [{ kind: 'question', itemId: 'question:task', status: 'pending', question }],
+    pendingInterrupts: [{ interruptId: 'ask', reason: 'ask_user', message: '', question }]
+  }))
+  const requests: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    requests.push(route.request().postDataJSON())
+    return respond(route)
+  })
+  await page.setViewportSize({ width: 390, height: 780 })
+  await page.goto(url)
+  const card = page.locator('.question')
+  await card.waitFor()
+  const rect = (await card.boundingBox())!
+  const composer = (await page.locator('.composer').boundingBox())!
+  assert.equal(rect.width, composer.width)
+  assert.ok(rect.y + rect.height <= composer.y)
+  assert.ok(await button(card, '下一步').isDisabled())
+  await button(card, '取快递').click()
+  await card.getByRole('textbox').fill('取资料')
+  assert.equal(await button(card, '取快递').getAttribute('aria-pressed'), 'false')
+  await button(card, '下一步').click()
+  assert.equal(await card.getByRole('textbox').count(), 0)
+  await button(card, '仙林').click()
+  await button(card, '收起问题').click()
+  await button(page, '回答问题').click()
+  assert.equal(await button(card, '仙林').getAttribute('aria-pressed'), 'true')
+  await button(card, '跳过').click()
+  await card.getByRole('textbox').fill('明天下午')
+  await button(card, '上一题').click()
+  assert.equal(await button(card, '仙林').getAttribute('aria-pressed'), 'false')
+  await button(card, '下一题').click()
+  assert.equal(await card.getByRole('textbox').inputValue(), '明天下午')
+  assert.equal(requests.length, 0)
+  await button(card, '发送').click()
+  await card.waitFor({ state: 'hidden' })
+  assert.deepEqual(requests.map(input => input.resume), [
+    [{ interruptId: 'ask', status: 'resolved', payload: { type: '取资料', time: '明天下午' } }]
+  ])
+  assert.equal(await button(page, '回答问题').count(), 0)
 })
 
 browserTest('助手设置只保存变更项，取消清空不删除记忆，关闭记忆后仍可清空', async page => {
