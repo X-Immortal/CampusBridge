@@ -75,7 +75,7 @@ function reply(item: AgentSchema<'FormReply'>) {
 function openBusinessPage(event: MouseEvent) {
   if (event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.assistant a[href]') : null
-  if (!link || link.origin !== location.origin) return
+  if (!link || link.origin !== location.origin || link.closest('.references')) return
   const { name, params, query, hash } = router.resolve(link.pathname + link.search + link.hash)
   if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
   event.preventDefault()

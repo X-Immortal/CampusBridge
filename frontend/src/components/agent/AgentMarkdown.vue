@@ -5,7 +5,10 @@ import 'markstream-vue/index.css'
 
 // 进入助手页时开始加载，加载期间或失败时仍可直接阅读正文。
 const MarkdownRender = shallowRef<typeof import('markstream-vue').default>()
-void import('markstream-vue').then(module => { MarkdownRender.value = module.default }).catch(() => {})
+void Promise.all([import('markstream-vue'), import('./AgentMarkdownLink.vue')]).then(([markdown, link]) => {
+  markdown.setCustomComponents('agent', { link: link.default })
+  MarkdownRender.value = markdown.default
+}).catch(() => {})
 
 const pacing: SmoothMarkdownStreamOptions = {
   maxCommitFps: 60,
@@ -26,12 +29,15 @@ const props = defineProps<{ content: string; streaming: boolean; immediate: bool
 // 历史正文直接显示。实时回复收到结束事件后，让渲染器平滑显示余下的文字。
 const live = props.streaming
 const smooth = computed(() => live && !props.immediate)
+// 中断时保留未闭合链接的加载态，避免 Markdown 将截断的地址作为正文显示。
+const final = computed(() => !props.streaming && !/\]\(cb:[^\s)]*$/i.test(props.content))
+const plain = computed(() => props.content.replace(/\[([^\]\n]+)\]\(cb:[^)\s]*(?:\)|$)/gi, '$1'))
 </script>
 
 <template>
-  <MarkdownRender v-if="MarkdownRender" mode="chat" html-policy="escape" :content="content" :final="!streaming"
+  <MarkdownRender v-if="MarkdownRender" mode="chat" custom-id="agent" html-policy="escape" :content="content" :final="final"
     :smooth-streaming="smooth" :smooth-streaming-options="pacing" :fade="smooth" />
-  <span v-else class="plain">{{ content }}</span>
+  <span v-else class="plain">{{ plain }}</span>
 </template>
 
 <style scoped>

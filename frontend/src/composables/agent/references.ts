@@ -14,6 +14,32 @@ export const referenceKinds = {
   negotiation: { icon: FileX2, name: '解除申请', hint: '选择任务的解除申请' }
 }
 
+export function parseReferenceLink(href: string): Reference | undefined {
+  const match = /^cb:\/\/([a-z]+)\/([1-9]\d*)(?:\/([1-9]\d*))?$/.exec(href)
+  if (!match) return
+  const [, type, parent, child] = match
+  const id = Number(parent)
+  if (!Number.isSafeInteger(id)) return
+  if (child) {
+    const childId = Number(child)
+    if (!Number.isSafeInteger(childId)) return
+    switch (type) {
+      case 'reply': return { type, postId: id, replyId: childId }
+      case 'application': return { type, taskId: id, applicationId: childId }
+      case 'proof': return { type, taskId: id, proofId: childId }
+      case 'negotiation': return { type, taskId: id, negotiationId: childId }
+    }
+    return
+  }
+  switch (type) {
+    case 'task': return { type, taskId: id }
+    case 'draft': return { type, draftId: id }
+    case 'post': return { type, postId: id }
+    case 'user': return { type, userId: id }
+    case 'notification': return { type, notificationId: id }
+  }
+}
+
 export function referenceKey(item: Reference) {
   switch (item.type) {
     case 'task': return 'task:' + item.taskId + ':' + (item.termsVersion ?? '')

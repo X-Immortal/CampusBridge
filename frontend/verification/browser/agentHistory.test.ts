@@ -4,6 +4,56 @@ import { taskDetail } from '../fixtures'
 import { browserTest, button, post, result, token } from './fixture'
 import { api, detail, message, respond, setup, stream, thread, url } from './agentFixture'
 
+browserTest('助手正文按对象类型展示业务引用，流式消息和历史使用相同的详情入口', async page => {
+  const state = detail()
+  const links = [
+    ['搬书', 'task/3', '/tasks/3'], ['取件草稿', 'draft/9', '/workspace/drafts/9'],
+    ['猫咪帖子', 'post/134', '/posts/134'], ['小林', 'user/4', '/users/4'],
+    ['图书馆门口', 'reply/134/21', '/posts/134?reply=21'], ['小赵的申请', 'application/3/12', '/tasks/3?application=12'],
+    ['送达照片', 'proof/3/13', '/tasks/3?proof=13'], ['时间冲突', 'negotiation/3/14', '/tasks/3?negotiation=14']
+  ]
+  const content = '可以看看' + links.map(([name, path]) => '[' + name + '](cb://' + path + ')').join('、')
+    + '，还有[取件提醒](cb://notification/7)。\n\n[缺少帖子](cb://reply/21) [无效](cb://task/0) [未知](cb://other/1)'
+    + ' [超出范围](cb://user/9007199254740993) [多余参数](cb://post/2/3) [官网](https://example.org/)'
+  await setup(page, state)
+  await page.route('**/api/v1/notifications/7', route => result(route, { title: '取件提醒', content: '明早九点取件' }))
+  await page.route(stream, route => {
+    const messageId = 'reply'
+    state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:' + messageId, content }]
+    return respond(route, [
+      { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
+      ...content.match(/[\s\S]{1,7}/g)!.map(delta => ({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta })),
+      { type: 'TEXT_MESSAGE_END', messageId }
+    ])
+  })
+  await page.goto(url)
+  await message(page).fill('查看记录')
+  await button(page, '发送').click()
+  const answer = page.locator('article.assistant')
+  for (const reload of [false, true]) {
+    if (reload) await page.reload()
+    await answer.locator('a[href="https://example.org/"]').waitFor()
+    for (const [name, , href] of links) {
+      assert.equal(await answer.getByRole('link', { name, exact: true }).getAttribute('href'), href)
+    }
+    assert.equal(await answer.locator('a').count(), links.length + 1)
+    assert.doesNotMatch(await answer.innerText(), /cb:|134|9007199254740993/)
+    assert.equal(await answer.getByRole('link', { name: '猫咪帖子' }).getAttribute('target'), '_blank')
+  }
+  await answer.getByRole('button', { name: '取件提醒' }).click()
+  await page.getByRole('dialog', { name: '通知详情' }).getByText('明早九点取件').waitFor()
+})
+
+browserTest('中断时尚未写完的引用只显示名称，代码里的链接保持原文', async page => {
+  const content = '示例 `[帖子](cb://post/1)`，你可以看看[代领包裹](cb://task/123'
+  await setup(page, detail({ canContinue: true, timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:partial', content }] }))
+  await page.goto(url)
+  const answer = page.locator('article.assistant')
+  await answer.locator('code').waitFor()
+  assert.equal(await answer.textContent(), '示例 [帖子](cb://post/1)，你可以看看代领包裹')
+  assert.equal(await answer.locator('a').count(), 0)
+})
+
 browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打开业务链接，转义原始 HTML', async page => {
   const content = '比较这两条任务。\n\n|地点|报酬|\n|---|---|\n|仙林|10|\n|鼓楼|5|\n\n[查看任务](/tasks/1)\n\n<img src=x>\n\n```js\nconst n = 3'
   const rows = (first: number, count: number): TimelineItem[] => Array.from({ length: count }, (_, i) => ({
