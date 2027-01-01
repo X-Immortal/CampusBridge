@@ -40,10 +40,9 @@ flowchart TB
     API -->|订阅事件并通过 SSE 返回| UI
     Runs -->|待处理输入| Threads
     Core -->|可选的中间件、工具与运行钩子| Memory["长期记忆模块"]
-    API -->|Canvas API| Canvas["Canvas Service"]
-    Core -->|Canvas 工具| Canvas
-    Canvas --> A2UI["A2UI SDK"]
-    Core -->|内嵌界面| A2UI
+    API -->|会话详情与 Canvas API| Surfaces["Surface Service"]
+    Core -->|界面工具| Surfaces
+    Surfaces --> A2UI["A2UI SDK"]
     Core -->|授权设置| Settings
     Core --> History["LangGraph Checkpointer"]
     Core -->|业务工具| SDK["1.0 OpenAPI 客户端"]
@@ -62,13 +61,13 @@ Agent Service 按业务领域和基础设施职责划分模块。简单模块可
 | `threads` | 会话目录、归属查询和归档，按会话追加、顺序读取和清理 Steer 消息 |
 | `settings` | 按账号读取和保存工具确认设置与记忆开关 |
 | `memory` | Mem0 接入、账号隔离、开关生效、记忆工具、首次召回与上下文注入、后台提取及调度 |
-| `canvas` | Canvas API 和模型工具共用的读取、保存、修订号校验与 Surface 更新 |
+| `surfaces` | 界面工具、内嵌快照与 Canvas 的读写、Canvas 修订号校验 |
 | `harness` | Agent 装配、执行任务与窗口互斥、运行控制及工具审批。中间件在推理边界追加消息并更新消费位点 |
 | `clients`、`tools` | 前者提供生成的 1.0 客户端与通信适配，后者注册业务工具并映射参数和结果 |
 | `ui` | AG-UI 事件适配、A2UI、提问卡片和会话历史展示转换 |
 | `models`、`skills`、`observability` | 分别负责模型初始化与注册、技能和虚拟文件系统、日志与追踪 |
 
-FastAPI 在 `lifespan` 中统一装配和释放共享资源，服务通过构造参数或依赖注入取得所需实例。HTTP 接口和模型工具调用同一领域的 Service。会话、账号设置和 Canvas 各自管理所属表的读写，通过公开方法协作。表定义集中在 `database/schema.py`，常规查询和更新直接使用 SQLAlchemy Core。根据复用和替换需要再拆分独立的数据访问层或接口。
+FastAPI 在 `lifespan` 中统一装配和释放共享资源，服务通过构造参数或依赖注入取得所需实例。HTTP 接口和模型工具调用同一领域的 Service。会话、账号设置和 Surface 各自管理所属表的读写，通过公开方法协作。表定义集中在 `database/schema.py`，常规查询和更新直接使用 SQLAlchemy Core。根据复用和替换需要再拆分独立的数据访问层或接口。
 
 模块间传递有明确类型的领域对象，在 HTTP、工具协议和持久化边界按契约序列化。具体约定见[类型与契约检查](development.md#33-类型与契约检查)。
 
@@ -90,10 +89,10 @@ flowchart LR
     Model -->|工具名与参数| Auth["授权中间件"]
     Auth <-->|按需确认| User
     Auth -->|执行| Tools["1.0 业务工具"]
-    Model --> CanvasTools["Canvas 工具"]
-    CanvasTools <--> Canvas["Canvas Service"]
-    User <-->|Canvas API| Canvas
-    CanvasTools -->|结构化结果| Input
+    Model --> SurfaceTools["内嵌界面与 Canvas 工具"]
+    SurfaceTools <--> Surfaces["Surface Service"]
+    User <-->|Canvas API| Surfaces
+    SurfaceTools -->|结构化结果| Input
     Tools <-->|参数与响应| SDK["OpenAPI 生成的 SDK"]
     SDK <-->|HTTP| Business["1.0 业务服务"]
     Tools -->|结构化结果| Input
@@ -132,7 +131,7 @@ flowchart LR
 
 例如，用户只关心谁能先到时，模型可以将申请人的昵称和留言中承诺的到达时间按早晚排成列表。用户想进一步比较履约经验时，模型可以在下一条回复中加入完成数和评价依据。
 
-A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。`show_ui` 将完整快照保存在工具消息的 `artifact` 中，将带有实际 `surfaceId` 的 Markdown 链接返回给模型。模型在最终回复中按展示顺序插入[界面引用](../api-guide.md#51-内嵌界面)。Canvas 工具直接调用 [Canvas Service](#45-canvas-的存储与交替编辑)。修改后将实际生效的内容和修订号交给模型。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
+A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。`show_ui` 通过 Surface 服务保存完整快照，工具消息将带有实际 `surfaceId` 的 Markdown 链接返回给模型。模型在最终回复中按展示顺序插入[界面引用](../api-guide.md#51-内嵌界面)。Canvas 工具调用同一[界面服务](#45-surface-存储与-canvas-交替编辑)。修改后将实际生效的内容和修订号交给模型。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
 
 **同步提问**通过 LangGraph `interrupt()` 等待，用户答复按中断标识恢复该调用。**异步提问**立即返回问题标识，模型可继续或结束。用户答复提问卡时只关联原问题，异步答复作为用户消息投递。业务对象可随另发的普通消息附上。多张卡片可以分开、乱序作答。普通文字按对话上下文理解，只有明确关联的答复才更新对应卡片。
 
@@ -180,12 +179,12 @@ A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。
 
 | 内容 | 保存与使用方式 |
 | --- | --- |
-| 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存 Steer 消费位点、摘要、摘要覆盖位置和中断。内嵌界面快照随消息保存。应用管理会话目录、待处理输入和账号设置 |
+| 会话与运行 | LangGraph PostgreSQL Checkpointer 通过 `DeltaChannel` 增量保存消息通道中的图文内容、附加上下文、工具调用与结果。检查点还保存 Steer 消费位点、摘要、摘要覆盖位置和中断。应用管理会话目录、待处理输入和账号设置 |
 | 模型输入 | 相同能力配置下，系统提示、工具定义与 Skills 索引保持稳定。在摘要后按会话顺序保留近期消息，首次召回的记忆作为会话内容参与压缩 |
 | 长对话 | 主模型优先[复用 Agent 提示生成滚动摘要](context-engineering.md#22-摘要生成与历史恢复)。框架按覆盖位置接续近期原文，完整历史可供回看。摘要生成最终失败时通过 `RUN_ERROR` 结束本轮 |
 | 长期记忆 | Memory Service 从登录身份取得 `user_id`，按账号开关控制记忆读写，按编号操作时校验条目归属。自动提取、召回与[对话中的记忆工具](context-engineering.md#34-模型记忆工具)共用同一账号的 Mem0 OSS 记忆 |
 | 后台提取 | 记忆模块为已开启记忆的账号按会话累计轮数、记录空闲时间。达到任一阈值后从 LangGraph 读取最近几轮对话，交给 Mem0 提取。提取模型默认复用主模型 |
-| Canvas | Canvas Service 独立保存每份协作内容。消息中的所见数据和工具回执用于理解当时的交互 |
+| 界面 | Surface 服务保存内嵌快照和可编辑的 Canvas。消息中的所见数据和工具回执用于理解当时的交互 |
 | 任务草稿 | 1.0 管理个人草稿箱。传统页面直连 1.0，助手通过业务工具保存或发布 |
 
 **可选能力。** Harness 在共享执行图上装配记忆模块提供的中间件、工具和运行钩子。记忆中间件根据运行上下文中的账号配置提供记忆工具。开启时，新会话首次推理通过固定语义查询召回个人背景并写入会话。公共上下文中间件将每条输入的附加信息与正文一起提供给模型。会话管理、运行控制、流式响应和滚动摘要可以独立运行。
@@ -279,7 +278,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
 - **Canvas** 开启 `sendDataModel`。客户端在发送新消息或点击继续前先通过 Canvas API 完成保存。用户消息、组件动作、Steer 和 Continue 通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
-- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。助手正文和表单答复所需的跨页快照通过 `referencedSurfaces` 随页返回。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
+- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执和各张问题卡的答复关系。Surface 服务按会话批量读取当前页正文和表单答复引用的内嵌快照以及全部 Canvas，分别通过 `referencedSurfaces` 和 `canvases` 返回。同步提问和待确认调用从检查点中的中断恢复。
 
 #### 授权与写入
 
@@ -303,17 +302,19 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 单进程按 `thread_id` 登记执行任务、运行上下文及发起窗口标识。登记和移除同时管理执行互斥。开始或恢复时核对会话归属和当前状态，只有成功登记的请求可以执行。运行中先校验账号和登录会话，再通过 [`X-Window-Id`](../api-guide.md#1-登录与会话) 区分同一登录会话的不同窗口。任务移除时释放窗口独占权，进入等待后按检查点中的中断处理答复或停止。
 
-### 4.5 Canvas 的存储与交替编辑
+### 4.5 Surface 存储与 Canvas 交替编辑
 
-Canvas 是 Agent Service 管理的业务实体。一个会话可以拥有多个 Canvas，每个 Canvas 对应一个独立的 A2UI Surface。Canvas API 和模型工具共用 Canvas Service。服务按登录账号核对会话归属，在会话内用唯一的 `surfaceId` 定位记录，统一处理读取、修改和并发冲突。
+会话详情、Canvas API 和四个界面工具共用 Surface 服务。接口按登录账号核对会话归属。PostgreSQL 的 `agent_surfaces` 以 `(thread_id, surface_id)` 为主键，`operations` 保存可重放的 A2UI 快照（JSONB），`presentation` 决定生命周期。
 
-**持久化。** Canvas Service 统一读写 PostgreSQL 中独立的 Canvas 表。每条记录保存会话归属、`surfaceId`、可重放的 Surface 快照（JSONB）、修订号和打开状态。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
+**内嵌界面（`inline`）。** 快照创建后固定，修订号和打开状态为空。指定标识已占用时，服务分配新标识。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
+
+**编辑区（`canvas`）。** 新建时修订号为 1，默认打开。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 
 **交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端和服务端共用会话状态判断编辑权限。仅空闲时允许用户修改内容和打开状态。执行中和等待答复期间，所有窗口均以只读方式展示本会话的 Canvas。本轮结束或停止后恢复用户编辑权限。
 
 **乐观锁。** 每个 Canvas 有独立的修订号。服务按会话、`surfaceId` 和所见修订号执行条件更新。成功时修订号加一，只有显式打开或关闭才改变打开状态。版本不匹配时向调用方返回冲突错误，调用方可以读取最新内容并决定下一步。
 
-**运行与恢复。** 模型修改提交后，工具返回实际结果，AG-UI 推送已生效的 A2UI 更新。待处理输入保留用户消息及其上下文，LangGraph 检查点恢复推理进度和工具调用。Canvas 的内容和打开状态始终从 Canvas Service 读取。
+**运行与恢复。** 模型修改提交后，工具返回实际结果，AG-UI 推送已生效的 A2UI 更新。待处理输入保留用户消息及其上下文，LangGraph 检查点恢复推理进度和工具调用。Canvas 的内容和打开状态始终从 Surface 服务读取。
 
 例如，用户把地点改为北门，随后说“报酬再加五块”。地点先保存到 Canvas，模型收到带北门和原报酬的上下文，调用 `update_canvas` 只改报酬。用户要求存入已有任务草稿时，模型再按 1.0 接口提交完整内容、草稿编号和草稿版本。
 

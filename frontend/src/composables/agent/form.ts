@@ -5,7 +5,7 @@ function record(value: unknown): AgentSchema<'JsonObject'> {
 }
 
 // 只从原始快照读取字段和选项的文案。回显的值始终来自本次提交。
-export function formResult(payload: unknown, surface?: AgentSchema<'SurfaceItem'>) {
+export function formResult(payload: unknown, surface?: AgentSchema<'SurfaceSnapshot'>) {
   const { sourceComponentId, context, name } = record(payload)
   if (!sourceComponentId) return { data: payload }
   const components = surface?.operations.flatMap(op => 'updateComponents' in op ? op.updateComponents.components.map(record) : []) ?? []

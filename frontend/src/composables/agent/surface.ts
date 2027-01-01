@@ -16,7 +16,7 @@ export const campusCatalog = basicCatalog.derive({
 })
 
 export const inlineSurfaces: InjectionKey<{
-  get: (id: string) => AgentSchema<'SurfaceItem'> | undefined
+  get: (id: string) => AgentSchema<'SurfaceSnapshot'> | undefined
   submitted: (id: string) => boolean
   readonly disabled: boolean
   submit: (action: AgentSchema<'UserAction'>) => void

@@ -10,7 +10,7 @@ export type Timeline = {
   startedAt?: string
   stopped: Map<string, number>
   streaming: Set<string>
-  surfaces: Map<string, AgentSchema<'SurfaceItem'>>
+  surfaces: Map<string, AgentSchema<'SurfaceSnapshot'>>
   state: AgentSchema<'ExecutionState'>
   initiator: boolean
   notice: string
@@ -70,7 +70,7 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
         try { await canvases.update(frame) } catch { log.notice = '编辑区更新失败，请刷新会话' }
       } else {
         const { surfaceId, a2ui_operations: operations } = frame
-        log.surfaces.set(surfaceId, { kind: 'surface', itemId: 'surface:' + surfaceId, surfaceId, operations })
+        log.surfaces.set(surfaceId, { surfaceId, operations })
       }
     },
     onRunFinishedEvent(result) {

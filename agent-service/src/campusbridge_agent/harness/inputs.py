@@ -284,8 +284,6 @@ def prepare_input(
     run = context.run
     for previous in snapshot_messages(snapshot):
         metadata = MessageMetadata.of(previous)
-        if metadata.surface_id:
-            run.surface_ids.add(metadata.surface_id)
         if (card := metadata.question) and card.mode == QuestionMode.ASYNC:
             run.questions[card.question_id] = card
         if metadata.question_id:

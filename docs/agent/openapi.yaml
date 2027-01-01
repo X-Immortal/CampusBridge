@@ -1284,12 +1284,6 @@ components:
         surfaceId:
           type: string
           title: Surfaceid
-        revision:
-          type: integer
-          title: Revision
-        open:
-          type: boolean
-          title: Open
         operations:
           items:
             anyOf:
@@ -1299,12 +1293,18 @@ components:
             - $ref: '#/components/schemas/DeleteSurfaceMessage'
           type: array
           title: Operations
+        revision:
+          type: integer
+          title: Revision
+        open:
+          type: boolean
+          title: Open
       type: object
       required:
       - surfaceId
+      - operations
       - revision
       - open
-      - operations
       title: Canvas
     CanvasChange:
       properties:
@@ -2290,25 +2290,8 @@ components:
       - runId
       - messages
       title: StreamInput
-    SurfaceItem:
+    SurfaceSnapshot:
       properties:
-        itemId:
-          type: string
-          title: Itemid
-        turnStartedAt:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Turnstartedat
-        createdAt:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Createdat
-        kind:
-          type: string
-          const: surface
-          title: Kind
         surfaceId:
           type: string
           title: Surfaceid
@@ -2323,11 +2306,9 @@ components:
           title: Operations
       type: object
       required:
-      - itemId
-      - kind
       - surfaceId
       - operations
-      title: SurfaceItem
+      title: SurfaceSnapshot
     SystemMessage:
       properties:
         subagentRunId:
@@ -2435,7 +2416,6 @@ components:
             - $ref: '#/components/schemas/FormReply'
             - $ref: '#/components/schemas/DecisionItem'
             - $ref: '#/components/schemas/QuestionItem'
-            - $ref: '#/components/schemas/SurfaceItem'
             - $ref: '#/components/schemas/ToolCallItem'
             - $ref: '#/components/schemas/ToolResultItem'
             discriminator:
@@ -2445,14 +2425,13 @@ components:
                 form_reply: '#/components/schemas/FormReply'
                 message: '#/components/schemas/MessageItem'
                 question: '#/components/schemas/QuestionItem'
-                surface: '#/components/schemas/SurfaceItem'
                 tool_call: '#/components/schemas/ToolCallItem'
                 tool_result: '#/components/schemas/ToolResultItem'
           type: array
           title: Timeline
         referencedSurfaces:
           items:
-            $ref: '#/components/schemas/SurfaceItem'
+            $ref: '#/components/schemas/SurfaceSnapshot'
           type: array
           title: Referencedsurfaces
         canvases:

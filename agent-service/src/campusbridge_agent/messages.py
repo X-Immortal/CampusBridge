@@ -136,7 +136,6 @@ class MessageMetadata(MessageContext):
     user_reply: bool | None = None
     approval: ApprovalDetail | None = None
     decision: ApprovalDecision | None = None
-    surface_id: str | None = None
 
     def timestamped(self) -> JsonObject:
         self.created_at = datetime.now(UTC).isoformat()

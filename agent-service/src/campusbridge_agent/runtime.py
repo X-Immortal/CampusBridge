@@ -36,7 +36,6 @@ class RunState:
     final_answer_id: str | None = None
     stop_reason: StopReason | None = None
     in_model: bool = False
-    surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
 
     def finish(self) -> None:

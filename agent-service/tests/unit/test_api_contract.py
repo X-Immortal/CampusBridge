@@ -39,11 +39,13 @@ def test_openapi_describes_agent_responses_and_stream():
             assert model["properties"]["data"].keys() & {"$ref", "type"}
     assert definitions["StreamInput"]["properties"]["messages"]["maxItems"] == 1
     assert definitions["ForwardedProps"]["additionalProperties"] is False
-    timeline = definitions["ThreadDetail"]["properties"]["timeline"]["items"]
+    detail = definitions["ThreadDetail"]["properties"]
+    assert detail["referencedSurfaces"]["items"]["$ref"] == "#/components/schemas/SurfaceSnapshot"
+    assert set(definitions["SurfaceSnapshot"]["properties"]) == {"surfaceId", "operations"}
+    timeline = detail["timeline"]["items"]
     assert set(timeline["discriminator"]["mapping"]) == {
         "message",
         "form_reply",
-        "surface",
         "decision",
         "question",
         "tool_call",

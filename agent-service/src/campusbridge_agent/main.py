@@ -22,7 +22,6 @@ from campusbridge_agent.api.responses import (
 from campusbridge_agent.api.runs import router as runs_router
 from campusbridge_agent.api.settings import router as settings_router
 from campusbridge_agent.api.threads import router as threads_router
-from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.database import open_database
@@ -35,6 +34,7 @@ from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.schemas import ApiModel
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import knowledge_backend
+from campusbridge_agent.surfaces.service import SurfaceService
 from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.registry import ToolRegistry
 
@@ -108,11 +108,11 @@ def create_app(
             )
             resources.push_async_callback(memories.close)
             tools = ToolRegistry.build(business)
-            canvases = CanvasService(database.engine)
+            surfaces = SurfaceService(database.engine)
             threads = Threads(database.engine)
             graph = build_agent(
                 threads=threads,
-                canvases=canvases,
+                surfaces=surfaces,
                 checkpointer=database.checkpointer,
                 models=registry,
                 business_tools=tools,
@@ -127,11 +127,11 @@ def create_app(
                 models=registry,
                 database=database,
                 threads=threads,
-                canvases=canvases,
+                surfaces=surfaces,
                 accounts=accounts,
                 business=business,
                 memories=memories,
-                runs=ThreadRuns(graph, threads, canvases, tracing, tasks, on_finish),
+                runs=ThreadRuns(graph, threads, tracing, tasks, on_finish),
                 graph=graph,
             )
             yield

@@ -4,10 +4,10 @@ import type { AgentSchema } from '@/api/agent'
 import { createSurface, type Surface } from '@/composables/agent/surface'
 import AgentSurface from './AgentSurface.vue'
 
-const props = defineProps<{ item: Pick<AgentSchema<'SurfaceItem'>, 'operations' | 'surfaceId'>; disabled: boolean; submitted: boolean }>()
+const props = defineProps<{ item: AgentSchema<'SurfaceSnapshot'> & { revision?: number }; disabled: boolean; submitted: boolean }>()
 const emit = defineEmits<{ submit: [action: AgentSchema<'UserAction'>] }>()
 const surface = shallowRef<Surface>()
-watch([() => JSON.stringify(props.item.operations), () => props.submitted], (_, __, cleanup) => {
+watch([() => props.item.surfaceId, () => props.item.revision, () => props.submitted], (_, __, cleanup) => {
   try {
     const instance = createSurface(props.item.surfaceId, props.item.operations, action => {
       if (!props.disabled && !props.submitted) emit('submit', action)

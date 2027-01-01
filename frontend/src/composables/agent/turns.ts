@@ -78,7 +78,6 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
   }
 
   for (const item of log.items) {
-    if (item.kind === 'surface') continue
     const start = item.turnStartedAt
     if (!start || (start !== log.startedAt && !durations.has(start) && !log.stopped.has(start))) {
       rows.push(item)

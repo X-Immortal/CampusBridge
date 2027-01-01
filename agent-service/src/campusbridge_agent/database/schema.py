@@ -3,6 +3,7 @@ from enum import StrEnum
 from sqlalchemy import (
     BigInteger,
     Boolean,
+    CheckConstraint,
     Column,
     DateTime,
     Enum,
@@ -68,8 +69,8 @@ pending_inputs = Table(
 )
 Index("ix_agent_pending_inputs_thread_id", pending_inputs.c.thread_id, pending_inputs.c.id)
 
-canvases = Table(
-    "agent_canvases",
+surfaces = Table(
+    "agent_surfaces",
     metadata,
     Column(
         "thread_id",
@@ -78,7 +79,13 @@ canvases = Table(
         primary_key=True,
     ),
     Column("surface_id", String(80), primary_key=True),
+    Column("presentation", String(6), nullable=False),
     Column("operations", JSONB, nullable=False),
-    Column("revision", BigInteger, nullable=False, server_default="1"),
-    Column("open", Boolean, nullable=False, server_default="true"),
+    Column("revision", BigInteger),
+    Column("open", Boolean),
+    CheckConstraint(
+        "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
+        "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",
+        name="ck_surface_presentation",
+    ),
 )

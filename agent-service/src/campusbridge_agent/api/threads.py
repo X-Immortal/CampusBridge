@@ -55,15 +55,14 @@ async def get_thread(
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
 ) -> ApiResponse[ThreadDetail]:
     snapshot, queued, state, initiator = await services.runs.history(context, window_id)
-    canvases = await services.canvases.list_for_thread(thread.thread_id)
     return reply(
         request,
-        thread_detail(
+        await thread_detail(
             snapshot,
             thread,
             before,
             limit,
-            canvases,
+            services.surfaces,
             queued,
             state,
             initiator,

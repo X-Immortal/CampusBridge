@@ -22,7 +22,6 @@ from langgraph.types import StateSnapshot
 # LangSmith leaves optional trace parents untyped. This scope only disables tracing.
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
 
-from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.inputs import SteerInput, StreamInput, prepare_input, user_input
@@ -70,14 +69,12 @@ class ThreadRuns:
         self,
         graph: AgentGraph,
         threads: Threads,
-        canvases: CanvasService,
         tracing: Tracing,
         tasks: asyncio.TaskGroup,
         on_finish: Callable[[PreparedRun], Awaitable[None]] | None = None,
     ) -> None:
         self.graph = graph
         self.threads = threads
-        self.canvases = canvases
         self.tracing = tracing
         self.tasks = tasks
         self.on_finish = on_finish
@@ -147,7 +144,6 @@ class ThreadRuns:
         self.require_inactive(thread_id)
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
         replies = await self.threads.queued_replies(thread_id, input_offset(snapshot))
-        context.run.surface_ids = await self.canvases.surface_ids(thread_id)
         run, message = prepare_input(body, context, snapshot, replies)
         # Admission holds the same lock as Steer. Commit before exposing RUN_STARTED.
         if message is not None:

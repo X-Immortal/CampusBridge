@@ -20,9 +20,9 @@
 
 时间线的 `turnStartedAt` 标明本轮输入的接收时间。Steer、同步答复和审批沿用起点，点击继续开启新一轮。执行中或等待时，会话详情的 `turnStartedAt` 提供当前起点。助手最终回答的 `durationMs` 表示从接收输入到确认业务完成的毫秒数，包含等待时间。
 
-`message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户和助手的[业务对象引用](#21-业务对象引用)保留在原文中。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
+`message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户和助手的[业务对象引用](#21-业务对象引用)保留在原文中。`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
-助手正文或表单答复引用的[内嵌界面](#51-内嵌界面)位于更早的页面时，会话详情用 `referencedSurfaces` 补齐所需的 `surface` 快照。补充快照不占 `timeline` 的分页条数，也不改变游标。当前页已有全部快照时省略该字段。
+会话详情的 `referencedSurfaces` 按 `surfaceId` 去重返回当前页助手正文和表单答复引用的[内嵌界面](#51-内嵌界面)。每份快照包含 `surfaceId` 和 `operations`。快照不占 `timeline` 的分页条数，空列表时省略该字段。会话的全部 Canvas 由 `canvases` 单独返回。
 
 时间线为每次工具调用保留 `tool_call`，沿用流式事件中的 `toolCallId` 关联授权决定和执行回执。用户拒绝的调用以 `decision` 结束。业务与文件工具沿用各自的参数和回执格式。其他工具的历史调用参数为 `{}`，成功时实时和历史回执的 `content` 为字符串 `"{}"`，客户端用操作名和状态展示进度。提问答复、内嵌界面和 Canvas 由各自的消息或快照提供。
 

@@ -7,7 +7,6 @@ from fastapi import Depends, Path, Request
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from campusbridge_agent.auth import authenticate
-from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.config import Settings
 from campusbridge_agent.database import Database
@@ -17,6 +16,7 @@ from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.settings import AccountSettings
+from campusbridge_agent.surfaces.service import SurfaceService
 from campusbridge_agent.threads import Threads, ThreadView
 
 
@@ -27,7 +27,7 @@ class AppServices:
     database: Database
     accounts: AccountSettings
     threads: Threads
-    canvases: CanvasService
+    surfaces: SurfaceService
     business: BusinessApi
     memories: MemoryService
     graph: AgentGraph

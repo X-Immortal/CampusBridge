@@ -48,8 +48,8 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 
 | 数据 | 管理方式 |
 | --- | --- |
-| 会话目录、待处理输入、账号设置、Canvas | 由[初始化脚本](../../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[会话输入](architecture.md#会话输入的保存与消费)逐条存于 `agent_pending_inputs`，通过 SQLAlchemy Core 读写 |
-| 消息、Steer 消费位点、工具调用与结果、内嵌界面、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
+| 会话目录、待处理输入、账号设置、内嵌界面和 Canvas | 由[初始化脚本](../../../agent-service/migrations/versions/0001_agent_schema.py)统一建表。会话索引存于 `agent_threads`，[会话输入](architecture.md#会话输入的保存与消费)逐条存于 `agent_pending_inputs`，两种界面共用 `agent_surfaces`，通过 SQLAlchemy Core 读写 |
+| 消息、Steer 消费位点、工具调用与结果、摘要进度与中断 | LangGraph PostgreSQL Checkpointer 在启动时初始化和升级 |
 | 跨会话记忆 | Mem0 OSS 使用 PostgreSQL 的 `agent_memories` 集合及关联索引。SDK 的近期消息与变更历史使用内存 SQLite，会话原文由 Checkpointer 持久化。详见[上下文工程设计](context-engineering.md) |
 
 开发阶段直接在这份初始化脚本中修改表结构，用空库执行 `alembic upgrade head`，启用 `vector` 扩展并创建应用表。数据库账号权限不足时，由管理员预先启用扩展。

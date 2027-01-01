@@ -518,6 +518,66 @@ async def test_multiple_canvases_and_independent_revisions(agent):
     assert by_id["draft"]["revision"] == 1 and data(by_id["draft"]) == INITIAL
 
 
+async def test_inline_snapshot_survives_stop_before_reference_and_restart(settings):
+    model, entered, release = paused_model(before_call=1)
+    model.enqueue(tool_call("show_ui", EDITOR, "form"))
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "展示表单"))
+        await entered.wait()
+        try:
+            response = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+            assert response.json()["data"]["cancelled"]
+        finally:
+            release.set()
+        _, events = await running
+        (frame,) = frames(events)
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"] and "referencedSurfaces" not in detail
+
+    model = ScriptedModel()
+    model.enqueue(AIMessage(content="[填写](cb://surface/draft)"))
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        _, events = await run(client, thread, forwardedProps={"continue": True})
+        assert finished(events) and not frames(events)
+        result = receipt(model, "form")
+        assert result.artifact is None and "cb://surface/draft" in result.text
+        detail = await thread_detail(client, thread)
+        assert detail["referencedSurfaces"] == [
+            {"surfaceId": "draft", "operations": frame["a2ui_operations"]}
+        ]
+
+
+async def test_surface_ids_are_shared_by_presentations_and_scoped_to_thread(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    await open_editor(client, model, thread)
+    model.enqueue(tool_call("show_ui", EDITOR, "form"))
+    _, events = await run(client, thread, "再给一张独立表单")
+    (inline,) = frames(events)
+    key = inline["surfaceId"]
+    assert key != "draft" and inline["presentation"] == "inline"
+    assert f"cb://surface/{key}" in receipt(model, "form").text
+    assert (await read_canvas(client, thread))["revision"] == 1
+    url = canvas_url(thread, key)
+    assert (await client.get(url, headers=auth_headers())).status_code == 404
+    response = await client.patch(url, headers=auth_headers(), json={"revision": 1, "open": False})
+    assert response.status_code == 404
+    model.enqueue(tool_call("open_canvas", {**EDITOR, "surface_id": key}, "collision"))
+    _, events = await run(client, thread, "使用同名画布")
+    assert not frames(events) and receipt(model, "collision").status == "error"
+    other = await create_thread(client)
+    model.enqueue(AIMessage(content=f"[填写](cb://surface/{key})"))
+    await run(client, other, "展示表单")
+    assert "referencedSurfaces" not in await thread_detail(client, other)
+    model.enqueue(tool_call("open_canvas", {**EDITOR, "surface_id": key}, "separate"))
+    _, events = await run(client, other, "新建画布")
+    assert frames(events)[0]["surfaceId"] == key
+
+
 async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
     client, model, stub = agent
     thread = await create_thread(client)
@@ -543,7 +603,14 @@ async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
         for i in views
     )
     detail = await thread_detail(client, thread)
-    assert len([i for i in detail["timeline"] if i["kind"] == "surface"]) == 14
+    assert "referencedSurfaces" not in detail
+    links = [f"[查看](cb://surface/{v['surfaceId']})" for v in views]
+    model.enqueue(AIMessage(content="\n\n".join(links)))
+    await run(client, thread, "展示之前的结果")
+    detail = await thread_detail(client, thread)
+    assert {s["surfaceId"]: s["operations"] for s in detail["referencedSurfaces"]} == {
+        v["surfaceId"]: v["a2ui_operations"] for v in views
+    }
     assert detail["canvases"] == []
     invalid = {"a2uiClientDataModel": {"surfaces": {"card": {"x": 1}}}}
     assert (await run(client, thread, "修改", forwardedProps=invalid))[0].status_code == 400
@@ -584,7 +651,9 @@ async def test_streamed_show_ui_arguments_emit_only_the_validated_snapshot(
                 )
                 await asyncio.sleep(0.01)
 
-    app = app_with_model(settings, Streaming(), BusinessStub())
+    model = Streaming()
+    model.enqueue(AIMessage(content=""), AIMessage(content="[推荐](cb://surface/recommend)"))
+    app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
         _, events = await run(client, thread, "推荐两件")
@@ -594,5 +663,5 @@ async def test_streamed_show_ui_arguments_emit_only_the_validated_snapshot(
         (final,) = frames(events)
         assert "building" not in final and "第一项" in str(final) and "第二项" in str(final)
         detail = await thread_detail(client, thread)
-        (kept,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
+        (kept,) = detail["referencedSurfaces"]
         assert kept["operations"] == final["a2ui_operations"]

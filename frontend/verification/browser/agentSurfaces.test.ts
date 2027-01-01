@@ -6,8 +6,8 @@ import { catalog, detail, message, respond, setup, stream, threadId, url } from 
 import { browserTest, button, image } from './fixture'
 
 browserTest('界面随独立段落出现，后续分片保留输入，跨页恢复按正文顺序展示', async page => {
-  function field(surfaceId: string): AgentSchema<'SurfaceItem'> {
-    return { kind: 'surface', itemId: 'surface:' + surfaceId, surfaceId, operations: [
+  function field(surfaceId: string): AgentSchema<'SurfaceSnapshot'> {
+    return { surfaceId, operations: [
       { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
       { version: 'v0.9.1', updateComponents: { surfaceId, components: [
         { id: 'root', component: 'TextField', label: '地点', value: { path: '/place' } }
@@ -80,12 +80,11 @@ browserTest('界面随独立段落出现，后续分片保留输入，跨页恢�
 
 browserTest('代码、句中链接和用户消息不挂载内嵌界面', async page => {
   const link = '[地点](cb://surface/place)'
-  const operations: AgentSchema<'SurfaceItem'>['operations'] = [
+  const operations: AgentSchema<'SurfaceSnapshot'>['operations'] = [
     { version: 'v0.9.1', createSurface: { surfaceId: 'place', catalogId: catalog.catalogId, sendDataModel: false } },
     { version: 'v0.9.1', updateComponents: { surfaceId: 'place', components: [{ component: 'Text', id: 'root', text: '北门' }] } }
   ]
-  await setup(page, detail({ timeline: [
-    { kind: 'surface', itemId: 'surface:place', surfaceId: 'place', operations },
+  await setup(page, detail({ referencedSurfaces: [{ surfaceId: 'place', operations }], timeline: [
     { kind: 'message', itemId: 'message:user', role: 'user', content: link },
     { kind: 'message', itemId: 'message:assistant', role: 'assistant', content: '这里是' + link + '。\n\n`' + link + '`' }
   ] }))
@@ -121,11 +120,11 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   ]
   assert.deepEqual(new Set(components.map(c => c.component)), new Set(Object.keys(catalog.components)))
   const value = { location: '北门', flag: false, time: ['am'], day: '2027-01-02', amount: 15, items: [{ name: '包裹一' }, { name: '包裹二' }] }
-  const state = detail({ timeline: [{ kind: 'surface', itemId: 'surface:fields', surfaceId, operations: [
+  const state = detail({ referencedSurfaces: [{ surfaceId, operations: [
     { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
     { version: 'v0.9.1', updateComponents: { surfaceId, components } },
     { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
-  ] }, { kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写地点](cb://surface/fields)' }] })
+  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写地点](cb://surface/fields)' }] })
   await setup(page, state)
   await page.route('https://example.invalid/map.png', route => route.fulfill({ contentType: 'image/png', body: image }))
   let payload: AgentSchema<'UserAction'> | undefined

@@ -8,9 +8,9 @@ from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState
 from langchain_core.utils.function_calling import convert_to_openai_tool
 
-from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.inputs import UserAction
 from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.surfaces.tools import surface_tools
 from campusbridge_agent.ui import catalog
 from campusbridge_agent.ui.operations import (
     Operations,
@@ -19,7 +19,6 @@ from campusbridge_agent.ui.operations import (
     patch_operation,
     surface_operations,
 )
-from campusbridge_agent.ui.tools import show_ui
 
 
 def render(components, data=None):
@@ -35,7 +34,7 @@ def test_client_and_model_tools_share_the_sdk_catalog():
     assert allowed <= set(BasicCatalog().components)
     schemas = {
         tool.name: convert_to_openai_tool(tool)["function"]["parameters"]
-        for tool in [show_ui, *canvas_tools(Mock())]
+        for tool in surface_tools(Mock())
     }
     assert set(schemas["get_canvas"]["properties"]) == {"surface_id"}
     assert set(schemas["update_canvas"]["required"]) == {"surface_id", "revision"}

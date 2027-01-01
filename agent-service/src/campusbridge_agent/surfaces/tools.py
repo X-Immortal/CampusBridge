@@ -5,10 +5,10 @@ from langchain.tools import tool
 from langchain_core.tools import BaseTool, ToolException
 from pydantic import JsonValue, StringConstraints
 
-from campusbridge_agent.canvas.service import Canvas, CanvasService
 from campusbridge_agent.errors import AgentError
 from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import Identifier, JsonObject, PositiveId
+from campusbridge_agent.surfaces.service import Canvas, SurfaceService
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import component_update, emit_surface, patch_operation
 
@@ -42,7 +42,28 @@ async def _result(
     }
 
 
-def canvas_tools(service: CanvasService) -> list[BaseTool]:
+def surface_tools(service: SurfaceService) -> list[BaseTool]:
+    @tool
+    async def show_ui(
+        surface_id: Identifier,
+        components: AgentComponents,
+        data_model: JsonObject,
+        runtime: AgentToolRuntime,
+    ) -> str:
+        """生成列表、比较或表单。组件平铺，根为 root。将工具返回的界面链接单独成段放在回复中。"""
+        assert runtime.context.thread_id
+        try:
+            snapshot = await service.create_inline(
+                runtime.context.thread_id, surface_id, components, data_model
+            )
+        except ValueError as exc:
+            raise ToolException(str(exc)) from exc
+        await emit_surface(snapshot.surface_id, snapshot.snapshot(), presentation="inline")
+        return (
+            "已生成界面。在本轮回复中单独成段写入 "
+            f"[查看结果](cb://surface/{snapshot.surface_id})，可替换链接文字。"
+        )
+
     @tool
     async def open_canvas(
         surface_id: Identifier,
@@ -51,26 +72,17 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
         data_model: JsonObject | None = None,
     ) -> JsonObject:
         """创建或重新打开 Canvas。新建时提供独立的 surface_id、组件列表和初始数据，重开时只传 surface_id。"""
-        context = runtime.context
-        assert context.thread_id
-        if components:
-            if surface_id in context.run.surface_ids:
-                raise ToolException("界面编号已使用。重新打开已有 Canvas 时只传 surface_id。")
-            context.run.surface_ids.add(surface_id)
-        try:
-            return await _result(
-                service.open(context.thread_id, surface_id, components, data_model), publish=True
-            )
-        except ToolException:
-            if components:
-                context.run.surface_ids.discard(surface_id)
-            raise
+        assert runtime.context.thread_id
+        return await _result(
+            service.open_canvas(runtime.context.thread_id, surface_id, components, data_model),
+            publish=True,
+        )
 
     @tool
     async def get_canvas(surface_id: Identifier, runtime: AgentToolRuntime) -> JsonObject:
         """查询指定 Canvas 最新的组件、绑定数据、修订号和打开状态。"""
         assert runtime.context.thread_id
-        return await _result(service.get(runtime.context.thread_id, surface_id))
+        return await _result(service.get_canvas(runtime.context.thread_id, surface_id))
 
     @tool
     async def update_canvas(
@@ -95,12 +107,14 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
         if not changes:
             raise ToolException("请指定修改的字段或组件。")
         return await _result(
-            service.update(runtime.context.thread_id, surface_id, revision, operations=changes),
+            service.update_canvas(
+                runtime.context.thread_id, surface_id, revision, operations=changes
+            ),
             publish=True,
             changes=changes,
         )
 
-    tools = [open_canvas, get_canvas, update_canvas]
+    tools = [show_ui, open_canvas, get_canvas, update_canvas]
     for item in tools:
         item.handle_tool_error = True
     return tools

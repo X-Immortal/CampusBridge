@@ -24,8 +24,6 @@ from langchain_core.messages import AnyMessage, BaseMessage, HumanMessage
 from langchain_core.outputs import ChatResult
 from langgraph.checkpoint.base import BaseCheckpointSaver
 
-from campusbridge_agent.canvas.service import CanvasService
-from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.approval import BusinessTools
 from campusbridge_agent.harness.control import ConversationState, RunControl
 from campusbridge_agent.messages import MessageContext, MessageMetadata
@@ -34,10 +32,11 @@ from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
+from campusbridge_agent.surfaces.service import SurfaceService
+from campusbridge_agent.surfaces.tools import surface_tools
 from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.registry import ToolRegistry, strict_inputs
 from campusbridge_agent.ui.questions import ask_user
-from campusbridge_agent.ui.tools import show_ui
 
 SYSTEM_PROMPT = """你是 CampusBridge 校园互助助手，帮助用户表达需求、查找信息、比较方案，并在委托范围内办理业务。
 按需要使用文字、领域资料、工具和界面。根据用户的最新要求判断下一步，说明办理结果和影响。
@@ -127,7 +126,7 @@ class UnavailableChatModel(BaseChatModel):
 def build_agent(
     *,
     checkpointer: BaseCheckpointSaver[Any],
-    canvases: CanvasService,
+    surfaces: SurfaceService,
     threads: Threads,
     models: ModelRegistry,
     business_tools: ToolRegistry,
@@ -137,7 +136,7 @@ def build_agent(
 ) -> AgentGraph:
     tools = [
         *business_tools.tools.values(),
-        *(strict_inputs(t) for t in (show_ui, *canvas_tools(canvases), ask_user)),
+        *(strict_inputs(t) for t in (*surface_tools(surfaces), ask_user)),
     ]
     model = models.main_agent or UnavailableChatModel()
     stack: list[AgentMiddleware[Any, Any, Any]] = [

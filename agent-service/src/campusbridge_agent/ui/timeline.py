@@ -1,7 +1,6 @@
 import re
 from collections.abc import Iterator, Sequence
 from enum import StrEnum
-from itertools import chain
 from typing import Annotated, Literal, cast
 
 from ag_ui.core import ImagePart, TextPart
@@ -10,7 +9,6 @@ from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMe
 from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
 
-from campusbridge_agent.canvas.service import Canvas
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
@@ -25,9 +23,9 @@ from campusbridge_agent.messages import (
     turn_start,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject, ToolStatus
+from campusbridge_agent.surfaces.service import Canvas, SurfaceService, SurfaceSnapshot
 from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
-from campusbridge_agent.ui.operations import Operation, Operations
 from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
 from campusbridge_agent.ui.replies import ReplyText
 
@@ -68,12 +66,6 @@ class FormReply(ConversationItem):
     payload: JsonValue
 
 
-class SurfaceItem(TimelineItem):
-    kind: Literal["surface"]
-    surface_id: str
-    operations: list[Operation]
-
-
 class ToolCallItem(TimelineItem):
     kind: Literal["tool_call"]
     tool_call_id: str
@@ -96,13 +88,7 @@ class DecisionItem(TimelineItem):
 
 
 type HistoryItem = (
-    MessageItem
-    | FormReply
-    | DecisionItem
-    | QuestionItem
-    | SurfaceItem
-    | ToolCallItem
-    | ToolResultItem
+    MessageItem | FormReply | DecisionItem | QuestionItem | ToolCallItem | ToolResultItem
 )
 
 
@@ -112,8 +98,8 @@ class ThreadDetail(ThreadView):
     is_initiator: bool
     can_continue: bool
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
-    referenced_surfaces: list[SurfaceItem] = Field(
-        default_factory=list[SurfaceItem], exclude_if=lambda items: not items
+    referenced_surfaces: list[SurfaceSnapshot] = Field(
+        default_factory=list[SurfaceSnapshot], exclude_if=lambda items: not items
     )
     canvases: list[Canvas]
     has_more: bool
@@ -207,15 +193,6 @@ def history_backwards(
                     status=ToolStatus(message.status),
                     content=tool_receipt(message),
                 )
-            if (key := metadata.surface_id) and message.artifact:
-                yield SurfaceItem(
-                    item_id=f"surface:{key}",
-                    kind="surface",
-                    turn_started_at=started_at,
-                    created_at=created_at,
-                    surface_id=key,
-                    operations=Operations.validate_python(message.artifact),
-                )
 
         if isinstance(message, AIMessage):
             for call in reversed(message.tool_calls):
@@ -262,41 +239,30 @@ def history_backwards(
             yield item
 
 
-def referenced_surfaces(page: list[HistoryItem], older: Iterator[HistoryItem]) -> list[SurfaceItem]:
-    """Resolve off-page snapshots without moving the pagination cursor."""
-    missing: set[str] = set()
+def referenced_ids(page: list[HistoryItem]) -> set[str]:
+    references: set[str] = set()
     for item in page:
         if (
             isinstance(item, MessageItem)
             and item.role == "assistant"
             and isinstance(item.content, str)
         ):
-            missing.update(re.findall(r"\]\(cb://surface/([A-Za-z0-9_-]{1,80})\)", item.content))
+            references.update(re.findall(r"\]\(cb://surface/([A-Za-z0-9_-]{1,80})\)", item.content))
         elif (
             isinstance(item, FormReply) and not item.question_id and isinstance(item.payload, dict)
         ):
             key = item.payload.get("surfaceId")
             if isinstance(key, str):
-                missing.add(key)
-    missing.difference_update(item.surface_id for item in page if isinstance(item, SurfaceItem))
-    found: list[SurfaceItem] = []
-    if not missing:
-        return found
-    for item in older:
-        if isinstance(item, SurfaceItem) and item.surface_id in missing:
-            found.append(item)
-            missing.remove(item.surface_id)
-            if not missing:
-                break
-    return found
+                references.add(key)
+    return references
 
 
-def thread_detail(
+async def thread_detail(
     snapshot: StateSnapshot,
     thread: ThreadView,
     before: str | None,
     limit: int,
-    canvases: list[Canvas],
+    surfaces: SurfaceService,
     queued: list[PendingInput],
     execution_state: ExecutionState,
     is_initiator: bool,
@@ -317,7 +283,6 @@ def thread_detail(
     if execution_state != ExecutionState.IDLE:
         started_at = next((start for m in reversed(messages) if (start := turn_start(m))), None)
     page: list[HistoryItem] = []
-    extra: list[SurfaceItem] = []
     more = False
     history = history_backwards(messages, cards)
     for item in history:
@@ -327,10 +292,10 @@ def thread_detail(
             continue
         if len(page) == limit:
             more = True
-            extra = referenced_surfaces(page, chain((item,), history))
             break
         page.append(item)
     page.reverse()
+    canvases, inline = await surfaces.for_page(thread.thread_id, referenced_ids(page))
     return ThreadDetail(
         **thread.model_dump(),
         execution_state=execution_state,
@@ -341,7 +306,7 @@ def thread_detail(
         pending_interrupts=pending,
         canvases=canvases,
         timeline=page,
-        referenced_surfaces=extra,
+        referenced_surfaces=inline,
         has_more=more,
         next_before=page[0].item_id if more else None,
     )

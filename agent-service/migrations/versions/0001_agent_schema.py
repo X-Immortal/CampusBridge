@@ -1,4 +1,4 @@
-"""Enable pgvector and create account settings, threads, pending inputs and canvases."""
+"""Enable pgvector and create account settings, threads, pending inputs and surfaces."""
 
 import sqlalchemy as sa
 from alembic import op
@@ -52,7 +52,7 @@ def upgrade() -> None:
         "ix_agent_pending_inputs_thread_id", "agent_pending_inputs", ["thread_id", "id"]
     )
     op.create_table(
-        "agent_canvases",
+        "agent_surfaces",
         sa.Column(
             "thread_id",
             sa.String(64),
@@ -60,14 +60,20 @@ def upgrade() -> None:
             primary_key=True,
         ),
         sa.Column("surface_id", sa.String(80), primary_key=True),
+        sa.Column("presentation", sa.String(6), nullable=False),
         sa.Column("operations", JSONB, nullable=False),
-        sa.Column("revision", sa.BigInteger, nullable=False, server_default="1"),
-        sa.Column("open", sa.Boolean, nullable=False, server_default="true"),
+        sa.Column("revision", sa.BigInteger),
+        sa.Column("open", sa.Boolean),
+        sa.CheckConstraint(
+            "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
+            "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",
+            name="ck_surface_presentation",
+        ),
     )
 
 
 def downgrade() -> None:
-    op.drop_table("agent_canvases")
+    op.drop_table("agent_surfaces")
     op.drop_table("agent_pending_inputs")
     op.drop_table("agent_threads")
     op.drop_table("agent_account_settings")

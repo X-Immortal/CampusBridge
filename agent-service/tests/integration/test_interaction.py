@@ -219,16 +219,16 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
             return response.json()["data"]
 
         detail = await page()
-        assert "referencedSurfaces" not in detail
+        (inline,) = detail["referencedSurfaces"]
+        assert inline["surfaceId"] == "tasks"
         whole = detail["timeline"]
-        single = await page(limit=1, before=whole[5]["itemId"])
-        assert single["timeline"] == [whole[4]] and whole[4]["content"] == content
-        assert single["referencedSurfaces"] == [whole[2]]
-        assert single["nextBefore"] == whole[4]["itemId"]
+        single = await page(limit=1, before=whole[4]["itemId"])
+        assert single["timeline"] == [whole[3]] and whole[3]["content"] == content
+        assert single["referencedSurfaces"] == [inline]
+        assert single["nextBefore"] == whole[3]["itemId"]
         assert [i.get("role", i["kind"]) for i in whole] == [
             "user",
             "tool_call",
-            "surface",
             "tool_result",
             "assistant",
             "user",
@@ -237,9 +237,9 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
             "assistant",
         ]
         assert whole[1]["name"] == "show_ui" and whole[1]["arguments"] == {}
-        assert whole[3]["status"] == "success" and whole[3]["content"] == "{}"
-        assert whole[6]["name"] == "update_canvas" and whole[7]["status"] == "error"
-        ops = whole[2]["operations"]
+        assert whole[2]["status"] == "success" and whole[2]["content"] == "{}"
+        assert whole[5]["name"] == "update_canvas" and whole[6]["status"] == "error"
+        ops = inline["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
             "items": [{"taskId": 69, "title": "old"}],
@@ -247,6 +247,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         }
         assert "new" not in str(ops)
         latest = await page(limit=3)
+        assert "referencedSurfaces" not in latest
         assert latest["nextBefore"] == latest["timeline"][0]["itemId"]
         middle = await page(limit=3, before=latest["nextBefore"])
         first = await page(limit=3, before=middle["nextBefore"])
@@ -344,7 +345,6 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         assert [item.get("role", item["kind"]) for item in detail["timeline"]] == [
             "user",
             "tool_call",
-            "surface",
             "tool_result",
             "assistant",
             "user",
@@ -352,9 +352,9 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         ]
         assert detail["timeline"][-2]["payload"] == action
         latest = await client.get(f"{PREFIX}/threads/{thread}?limit=2", headers=auth_headers())
-        assert latest.json()["data"]["referencedSurfaces"] == [detail["timeline"][2]]
+        assert latest.json()["data"]["referencedSurfaces"] == detail["referencedSurfaces"]
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
-        assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
+        assert detail["referencedSurfaces"][0]["surfaceId"] == "tasks"
 
         listed = (await client.get(f"{PREFIX}/threads", headers=auth_headers())).json()["data"][
             "items"
@@ -567,6 +567,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
             },
         )
     )
+    model.enqueue(AIMessage(content="[候选人](cb://surface/compare)"))
     _, events = await run(client, thread, "查看候选人")
     ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
     assert ops[-1]["updateDataModel"]["value"] == {"people": people}
@@ -594,7 +595,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
         for m in model.calls[-1]
     )
     detail = await thread_detail(client, thread)
-    (snapshot,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
+    (snapshot,) = detail["referencedSurfaces"]
     assert snapshot["operations"] == ops
 
 

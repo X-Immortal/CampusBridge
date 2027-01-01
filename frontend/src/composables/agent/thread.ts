@@ -50,8 +50,8 @@ export function createConversation(id: string, directory: {
   let generation = 0
 
   function loadSurfaces(detail: AgentSchema<'ThreadDetail'>) {
-    for (const item of [...detail.timeline, ...(detail.referencedSurfaces ?? [])]) {
-      if (item.kind === 'surface' && !log.surfaces.has(item.surfaceId)) log.surfaces.set(item.surfaceId, item)
+    for (const item of detail.referencedSurfaces ?? []) {
+      if (!log.surfaces.has(item.surfaceId)) log.surfaces.set(item.surfaceId, item)
     }
   }
 

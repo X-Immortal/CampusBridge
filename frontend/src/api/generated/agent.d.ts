@@ -441,12 +441,12 @@ export interface components {
         Canvas: {
             /** Surfaceid */
             surfaceId: string;
+            /** Operations */
+            operations: (components["schemas"]["CreateSurfaceMessage"] | components["schemas"]["UpdateComponentsMessage"] | components["schemas"]["UpdateDataModelMessage"] | components["schemas"]["DeleteSurfaceMessage"])[];
             /** Revision */
             revision: number;
             /** Open */
             open: boolean;
-            /** Operations */
-            operations: (components["schemas"]["CreateSurfaceMessage"] | components["schemas"]["UpdateComponentsMessage"] | components["schemas"]["UpdateDataModelMessage"] | components["schemas"]["DeleteSurfaceMessage"])[];
         };
         /** CanvasChange */
         CanvasChange: {
@@ -970,19 +970,8 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** SurfaceItem */
-        SurfaceItem: {
-            /** Itemid */
-            itemId: string;
-            /** Turnstartedat */
-            turnStartedAt?: string | null;
-            /** Createdat */
-            createdAt?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            kind: "surface";
+        /** SurfaceSnapshot */
+        SurfaceSnapshot: {
             /** Surfaceid */
             surfaceId: string;
             /** Operations */
@@ -1059,9 +1048,9 @@ export interface components {
             /** Cancontinue */
             canContinue: boolean;
             /** Timeline */
-            timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["SurfaceItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
+            timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
             /** Referencedsurfaces */
-            referencedSurfaces?: components["schemas"]["SurfaceItem"][];
+            referencedSurfaces?: components["schemas"]["SurfaceSnapshot"][];
             /** Canvases */
             canvases: components["schemas"]["Canvas"][];
             /** Hasmore */
