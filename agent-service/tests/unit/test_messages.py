@@ -6,6 +6,7 @@ from langgraph.types import Interrupt
 
 from campusbridge_agent.memory.extraction import dialogue
 from campusbridge_agent.messages import MessageContext, MessageMetadata, interrupt_value
+from campusbridge_agent.threads import initial_title
 from campusbridge_agent.ui.timeline import FormReply, MessageItem, conversation_item
 
 TIMESTAMP = "2026-12-12T09:20:00+00:00"
@@ -72,3 +73,17 @@ def test_saved_question_interrupt_and_cancelled_reply_keep_their_wire_fields():
     assert meta.reply(cancelled) is None
     assert meta.wire() == cancelled.response_metadata
     assert dialogue([cancelled], None) == []
+
+
+@pytest.mark.parametrize(
+    ("text", "title"),
+    [
+        ("[](cb://post/28)", "帖子"),
+        ("比较[甲](cb://task/2?version=3)和[](cb://proof/4/2)", "比较甲和交付凭证"),
+        (r"[林\[一\]](cb://user/5)", "林[一]"),
+        ("[无效](cb://task/0)", "[无效](cb://task/0)"),
+        ("[回复](cb://reply/1)", "[回复](cb://reply/1)"),
+    ],
+)
+def test_initial_title_uses_reference_labels(text: str, title: str):
+    assert initial_title(HumanMessage(text)) == title

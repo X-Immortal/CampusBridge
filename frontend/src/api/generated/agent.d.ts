@@ -1041,8 +1041,6 @@ export interface components {
             /** Title */
             title: string | null;
             status: components["schemas"]["ThreadStatus"];
-            /** Lastmessagepreview */
-            lastMessagePreview: string | null;
             /**
              * Createdat
              * Format: date-time
@@ -1083,8 +1081,6 @@ export interface components {
             /** Title */
             title: string | null;
             status: components["schemas"]["ThreadStatus"];
-            /** Lastmessagepreview */
-            lastMessagePreview: string | null;
             /**
              * Createdat
              * Format: date-time

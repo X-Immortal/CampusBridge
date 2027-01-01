@@ -18,7 +18,6 @@ class ThreadView(ApiModel):
     thread_id: str
     title: str | None
     status: ThreadStatus
-    last_message_preview: str | None
     created_at: datetime
     updated_at: datetime
 
@@ -26,15 +25,35 @@ class ThreadView(ApiModel):
 _thread_index = select(*(threads.c[name] for name in ThreadView.model_fields))
 
 
+_REFERENCE_NAMES = {
+    "task": "任务",
+    "draft": "任务草稿",
+    "post": "帖子",
+    "user": "同学",
+    "notification": "通知",
+    "reply": "帖子回复",
+    "application": "接单申请",
+    "proof": "交付凭证",
+    "negotiation": "解除申请",
+}
+_REFERENCE = re.compile(
+    r"\[((?:\\.|[^][\\\n])*)\]\(cb://(?:"
+    r"(task|draft)/[1-9][0-9]*(?:\?version=[1-9][0-9]*)?"
+    r"|(post|user|notification)/[1-9][0-9]*"
+    r"|(reply|application|proof|negotiation)/[1-9][0-9]*/[1-9][0-9]*)\)"
+)
+
+
+def _reference_title(match: re.Match[str]) -> str:
+    label = re.sub(r"\\([\\\[\]])", r"\1", match[1]).strip()
+    return label or _REFERENCE_NAMES[match[2] or match[3] or match[4]]
+
+
 def initial_title(message: HumanMessage) -> str | None:
     meta = MessageMetadata.of(message)
     if meta.control or meta.user_action is not None or meta.question_id:
         return None
-    text = re.sub(
-        r"\[((?:\\.|[^][\\\n])+)\]\(cb://[^\s)]+\)",
-        lambda m: re.sub(r"\\([\\\[\]])", r"\1", m[1]),
-        message.text,
-    )
+    text = _REFERENCE.sub(_reference_title, message.text)
     return " ".join(text.split())[:120] or "图片消息"
 
 

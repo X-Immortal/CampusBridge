@@ -23,7 +23,6 @@ def upgrade() -> None:
         sa.Column("user_id", sa.BigInteger, nullable=False),
         sa.Column("title", sa.String(120)),
         sa.Column("status", sa.String(10), nullable=False, server_default="ACTIVE"),
-        sa.Column("last_message_preview", sa.String(160)),
         sa.Column(
             "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
         ),

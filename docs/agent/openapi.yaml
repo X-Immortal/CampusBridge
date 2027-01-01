@@ -2407,11 +2407,6 @@ components:
           title: Title
         status:
           $ref: '#/components/schemas/ThreadStatus'
-        lastMessagePreview:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Lastmessagepreview
         createdAt:
           type: string
           format: date-time
@@ -2478,7 +2473,6 @@ components:
       - threadId
       - title
       - status
-      - lastMessagePreview
       - createdAt
       - updatedAt
       - executionState
@@ -2508,11 +2502,6 @@ components:
           title: Title
         status:
           $ref: '#/components/schemas/ThreadStatus'
-        lastMessagePreview:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Lastmessagepreview
         createdAt:
           type: string
           format: date-time
@@ -2526,7 +2515,6 @@ components:
       - threadId
       - title
       - status
-      - lastMessagePreview
       - createdAt
       - updatedAt
       title: ThreadView
