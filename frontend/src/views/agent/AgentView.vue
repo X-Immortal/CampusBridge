@@ -30,7 +30,7 @@ const history = ref(false)
 const settings = ref(false)
 const id = computed(() => String(route.params.threadId || ''))
 const thread = computed(() => id.value ? store.conversation(id.value) : undefined)
-const draft = computed(() => drafts.draft(id.value))
+const draft = computed(() => drafts.draft(id.value || drafts.active))
 const panel = computed(() => thread.value?.canvases.panel)
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
 
@@ -44,9 +44,11 @@ function send() {
   }
   const saved = { ...input }
   function restore() {
-    input.text = saved.text
-    input.pictures = saved.pictures
-    input.references.unshift(...saved.references)
+    // The user may already be composing the next message when the request is rejected.
+    input.text = [saved.text, input.text].filter(Boolean).join('\n')
+    input.pictures.unshift(...saved.pictures)
+    const newer = input.references.filter(ref => !saved.references.some(item => JSON.stringify(item) === JSON.stringify(ref)))
+    input.references = [...saved.references, ...newer]
   }
   void run(async () => {
     input.text = ''
@@ -138,7 +140,7 @@ onMounted(() => {
       <StatusBanner v-if="thread?.log.notice" tone="info" :text="thread.log.notice">
         <el-button link type="primary" @click="thread.log.notice = ''">知道了</el-button>
       </StatusBanner>
-      <AgentComposer :key="id" :thread="thread" :creating="creating" @send="send" />
+      <AgentComposer :key="draft.key" :draft="draft" :thread="thread" :creating="creating" @send="send" />
     </div>
     <template v-if="thread && panel && thread.canvases.editors.size">
       <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">

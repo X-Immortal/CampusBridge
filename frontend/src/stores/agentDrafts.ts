@@ -4,7 +4,7 @@ import type { Reference } from '@/api/agent'
 import type { Picture } from '@/composables/agent/thread'
 import { useSessionStore } from './session'
 
-export type Draft = { text: string; pictures: Picture[]; references: Reference[] }
+export type Draft = { key: symbol; text: string; pictures: Picture[]; references: Reference[] }
 
 export const useAgentDrafts = defineStore('agentDrafts', () => {
   const session = useSessionStore()
@@ -16,7 +16,7 @@ export const useAgentDrafts = defineStore('agentDrafts', () => {
   }, { flush: 'sync' })
 
   function draft(id: string) {
-    if (!drafts.has(id)) drafts.set(id, { text: '', pictures: [], references: [] })
+    if (!drafts.has(id)) drafts.set(id, { key: Symbol(), text: '', pictures: [], references: [] })
     return drafts.get(id)!
   }
 

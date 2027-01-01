@@ -10,7 +10,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
 const visible = defineModel<boolean>({ required: true })
-const props = defineProps<{ references: Reference[]; disabled: boolean }>()
+const props = defineProps<{ references: Reference[] }>()
 defineEmits<{ select: [item: Reference] }>()
 const page = ref(1)
 const keyword = ref('')
@@ -39,7 +39,7 @@ function included(item: Schema<'ContentItemView'>) {
     <el-input v-model="keyword" aria-label="搜索任务或帖子" placeholder="搜索任务或帖子" clearable :prefix-icon="Search" maxlength="100" />
     <div class="results">
       <LoadState :loading="loading" :error="error" :empty="!data?.items.length" empty-text="没有找到相关任务或帖子" @retry="reload">
-        <button v-for="item of data?.items" :key="item.itemType + item.sourceId" type="button" :disabled="disabled || included(item)"
+        <button v-for="item of data?.items" :key="item.itemType + item.sourceId" type="button" :disabled="included(item)"
           @click="$emit('select', item.itemType === 'TASK' ? { type: 'task', taskId: item.sourceId } : { type: 'post', postId: item.sourceId })">
           <span>{{ item.itemType === 'TASK' ? '任务' : '帖子' }} #{{ item.sourceId }}</span>
           <strong>{{ item.title }}</strong>

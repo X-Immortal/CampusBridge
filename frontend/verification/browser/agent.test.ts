@@ -82,7 +82,12 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   const other = await page.context().newPage()
   await other.goto(url)
   await other.getByText('其他窗口正在执行').waitFor()
-  assert.ok(await message(other).isDisabled())
+  assert.ok(await message(other).isEditable())
+  await message(other).fill('先留在本地')
+  assert.ok(await button(other, '发送').isDisabled())
+  await message(other).press('Enter')
+  assert.equal(await message(other).inputValue(), '先留在本地')
+  await message(other).fill('')
   assert.equal(await button(other, '停止').count(), 0)
   const first = owner
   const question = { questionId: 'q1', mode: 'sync' as const, createdAt: '', questions: [
@@ -101,6 +106,9 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   await button(page, '发送').click()
   await button(page, '停止全部等待').waitFor()
   assert.equal(await message(page).inputValue(), '还需要纸袋')
+  await message(page).fill('等确认后再发')
+  await message(page).press('Enter')
+  assert.equal(await message(page).inputValue(), '等确认后再发')
   await other.route(stream, route => {
     requests.push(route.request().postDataJSON())
     owner = header(route)
@@ -234,14 +242,21 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
   })
   await page.goto('/workspace/agent')
   await message(page).fill('帮我查通知')
-  await button(page, '发送').click()
+  await message(page).press('Enter')
   await page.locator('article.user').getByText('帮我查通知').waitFor()
   assert.equal(await message(page).inputValue(), '')
+  assert.ok(await message(page).isEditable())
+  await page.keyboard.insertText('顺便查一下待办')
+  assert.ok(await button(page, '发送').isDisabled())
+  await page.keyboard.press('Enter')
+  assert.equal(await message(page).inputValue(), '顺便查一下待办')
   release()
   await page.locator('article.assistant').getByText('查到一条新通知。').waitFor()
   await page.getByRole('heading', { name: '帮我查通知' }).waitFor()
   await page.getByText('已查询通知').waitFor()
   await page.getByText('查询通知失败').waitFor()
+  assert.equal(await message(page).inputValue(), '顺便查一下待办')
+  assert.ok(await message(page).evaluate(el => el === document.activeElement))
   assert.equal(await page.locator('article.user').count(), 1)
   assert.equal(await button(page, '继续').count(), 0)
   assert.equal(reads, 0)
@@ -509,7 +524,8 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     const initial = await elapsed.innerText()
     await page.getByText(initial, { exact: true }).waitFor({ state: 'hidden' })
     await other.getByText('其他窗口正在执行').waitFor()
-    assert.equal(await message(other).isDisabled(), true)
+    assert.ok(await message(other).isEditable())
+    assert.ok(await button(other, '发送').isDisabled())
     for (const window of [page, other]) assert.ok(await window.locator('.canvas a2ui-surface').evaluate(el => el.hasAttribute('inert')))
     await button(page, '停止').click()
     await page.getByText('已停止', { exact: true }).waitFor()
@@ -692,4 +708,57 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     await toggle.click()
     assert.equal(await page.getByText('未读通知 3 条').count(), 0)
   }
+})
+
+browserTest('输入框按可用宽度展开，长文在框内滚动，删短后恢复单行', async page => {
+  await setup(page, detail())
+  await page.goto(url)
+  const input = message(page)
+  const entry = page.locator('.composer .entry')
+  await input.fill('下午能送到吗？')
+  const height = (await entry.boundingBox())!.height
+  await input.press('Shift+Enter')
+  await page.locator('.entry.expanded').waitFor()
+  assert.ok((await entry.boundingBox())!.height > height)
+  await input.fill('帮我查一下仙林校区的任务，尽量选下午三点之前能送到的。')
+  await page.locator('.entry:not(.expanded)').waitFor()
+  await page.setViewportSize({ width: 375, height: 812 })
+  await page.locator('.entry.expanded').waitFor()
+  await input.fill('校园互助'.repeat(150))
+  await page.waitForFunction(() => {
+    const el = document.querySelector('.composer textarea')!
+    return el.scrollHeight > el.clientHeight && el.clientHeight > 100
+  })
+  const layout = await input.evaluate(el => {
+    el.scrollTop = el.scrollHeight
+    return { height: el.clientHeight, top: el.scrollTop, line: parseFloat(getComputedStyle(el).lineHeight) }
+  })
+  assert.ok(layout.top > 0 && layout.height <= layout.line * 6 + 1)
+  assert.ok((await button(page, '发送').boundingBox())!.y > (await input.boundingBox())!.y + layout.height)
+  await input.fill('好的')
+  await page.locator('.entry:not(.expanded)').waitFor()
+  assert.equal((await entry.boundingBox())!.height, height)
+})
+
+browserTest('等待接收时可以续写，拒收后保留原消息和新草稿', async page => {
+  await setup(page, detail())
+  let reject!: () => void
+  const gate = new Promise<void>(resolve => { reject = resolve })
+  let sends = 0
+  await page.route(stream, async route => {
+    sends++
+    await gate
+    await route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '消息未被接收' } })
+  })
+  await page.goto(url)
+  await message(page).fill('原来的要求')
+  await Promise.all([page.waitForRequest('**/runs/stream'), button(page, '发送').click()])
+  await page.keyboard.insertText('后来补充的要求')
+  assert.ok(await button(page, '发送').isDisabled())
+  await page.keyboard.press('Enter')
+  assert.equal(await message(page).inputValue(), '后来补充的要求')
+  reject()
+  await page.getByText('消息未被接收').waitFor()
+  assert.equal(await message(page).inputValue(), '原来的要求\n后来补充的要求')
+  assert.equal(sends, 1)
 })
