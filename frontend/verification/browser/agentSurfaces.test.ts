@@ -101,7 +101,7 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
     { id: 'from', component: 'TextField', label: '取件地点', value: { path: '/from' } },
     { id: 'to', component: 'TextField', label: '送达地点', value: { path: '/to' } }
   ]
-  const state = detail({ canvases: [{ surfaceId, revision: 1, open: true, operations: [
+  const state = detail({ canvases: [{ surfaceId, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true, operations: [
     { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
     { version: 'v0.9.1', updateComponents: { surfaceId, components } },
     { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '' } } }

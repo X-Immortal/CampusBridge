@@ -46,7 +46,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 从 `ACTIVITY_SNAPSHOT` 读取 `a2ui-surface` 界面事件。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Canvas 直接应用界面事件，从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 
-Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。收到增量时核对 `baseRevision`，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
+Canvas 在空闲时防抖保存，发送或继续前先完成待保存的修改。按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取所有打开的 Canvas，随消息、组件动作、Steer 和继续提交完整数据与修订号。助手打开画布时展开面板并选中目标，同版本复用现有组件。收到增量时核对 `baseRevision`，同步标题、摘要和内容，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
 
 ## 4. 集成验证
 

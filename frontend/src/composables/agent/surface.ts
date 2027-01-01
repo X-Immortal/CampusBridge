@@ -26,7 +26,7 @@ export type SurfaceFrame = Pick<Canvas, 'surfaceId'> & {
   a2ui_operations: Canvas['operations']
 } & (
   | { presentation: 'inline' }
-  | { presentation: 'canvas'; revision: number; open: boolean; baseRevision?: number }
+  | ({ presentation: 'canvas'; baseRevision?: number } & Pick<Canvas, 'title' | 'summary' | 'revision' | 'open'>)
 )
 
 export function createSurface(id: string, operations: Canvas['operations'], submit: (action: AgentSchema<'UserAction'>) => void) {

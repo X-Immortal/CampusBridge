@@ -241,6 +241,8 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         thread = await create_thread(client)
         canvas = {
             "surface_id": "notes",
+            "title": "备忘",
+            "summary": "记录待办事项。",
             "components": [{"id": "root", "component": "Text", "text": "备忘"}],
         }
         calls = [

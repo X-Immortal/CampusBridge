@@ -78,6 +78,7 @@ const tools: Record<string, { title: string; icon: Component }> = {
   delete_memory: { title: '删除记忆', icon: Trash2 },
   show_ui: { title: '生成界面', icon: PanelRight },
   ask_user: { title: '整理问题', icon: MessageCircle },
+  list_canvases: { title: '查询画布列表', icon: PanelRight },
   open_canvas: { title: '打开编辑区', icon: PanelRight },
   get_canvas: { title: '查看编辑区', icon: PanelRight },
   update_canvas: { title: '更新编辑区', icon: FilePenLine }

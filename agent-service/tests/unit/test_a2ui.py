@@ -36,6 +36,7 @@ def test_client_and_model_tools_share_the_sdk_catalog():
         tool.name: convert_to_openai_tool(tool)["function"]["parameters"]
         for tool in surface_tools(Mock())
     }
+    assert not schemas["list_canvases"]["properties"]
     assert set(schemas["get_canvas"]["properties"]) == {"surface_id"}
     assert set(schemas["update_canvas"]["required"]) == {"surface_id", "revision"}
     for name in ("show_ui", "open_canvas", "update_canvas"):

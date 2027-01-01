@@ -8,7 +8,7 @@ from pydantic import JsonValue, StringConstraints
 from campusbridge_agent.errors import AgentError
 from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import Identifier, JsonObject, PositiveId
-from campusbridge_agent.surfaces.service import Canvas, SurfaceService
+from campusbridge_agent.surfaces.service import Canvas, CanvasSummary, CanvasTitle, SurfaceService
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import component_update, emit_surface, patch_operation
 
@@ -24,18 +24,22 @@ async def _result(
         raise ToolException(f"{exc.code}：{exc.message}") from exc
     except ValueError as exc:
         raise ToolException(str(exc)) from exc
-    operations = changes or canvas.snapshot()
+    operations = canvas.snapshot() if changes is None else changes
     if publish:
         await emit_surface(
             canvas.surface_id,
             operations,
             presentation="canvas",
+            title=canvas.title,
+            summary=canvas.summary,
             open=canvas.open,
             revision=canvas.revision,
-            baseRevision=canvas.revision - 1 if changes else None,
+            baseRevision=canvas.revision - 1 if changes is not None else None,
         )
     return {
         "surfaceId": canvas.surface_id,
+        "title": canvas.title,
+        "summary": canvas.summary,
         "revision": canvas.revision,
         "open": canvas.open,
         "operations": [*operations],
@@ -65,16 +69,32 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
         )
 
     @tool
+    async def list_canvases(runtime: AgentToolRuntime) -> JsonObject:
+        """列出本次会话中所有画布的编号、标题、摘要、修订号和打开状态，包含已关闭的画布。"""
+        assert runtime.context.thread_id
+        items = await service.list_canvases(runtime.context.thread_id)
+        return {"canvases": [item.model_dump(mode="json", by_alias=True) for item in items]}
+
+    @tool
     async def open_canvas(
         surface_id: Identifier,
         runtime: AgentToolRuntime,
         components: AgentComponents | None = None,
         data_model: JsonObject | None = None,
+        title: CanvasTitle | None = None,
+        summary: CanvasSummary | None = None,
     ) -> JsonObject:
-        """创建或重新打开 Canvas。新建时提供独立的 surface_id、组件列表和初始数据，重开时只传 surface_id。"""
+        """新建画布须提供 surface_id、title、概括用途和主要内容的 summary、components，可给初始 data_model。打开或切换已有画布只传 surface_id。"""
         assert runtime.context.thread_id
         return await _result(
-            service.open_canvas(runtime.context.thread_id, surface_id, components, data_model),
+            service.open_canvas(
+                runtime.context.thread_id,
+                surface_id,
+                components,
+                data_model,
+                title=title,
+                summary=summary,
+            ),
             publish=True,
         )
 
@@ -92,9 +112,11 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
         data_path: Pointer | None = None,
         value: JsonValue = None,
         components: AgentComponents | None = None,
+        title: CanvasTitle | None = None,
+        summary: CanvasSummary | None = None,
     ) -> JsonObject:
         """按所见 revision 局部修改 Canvas。components 指定变动的组件。
-        data_path 按 JSON Pointer 定位字段，提供 value 写入，省略 value 删除。可同时修改组件与数据。
+        data_path 按 JSON Pointer 定位字段，提供 value 写入，省略 value 删除。可单独或同时修改标题 title 和摘要 summary。
         """
         assert runtime.context.thread_id
         changes: list[JsonObject] = []
@@ -104,17 +126,22 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
             changes.append(
                 patch_operation(surface_id, "" if data_path == "/" else data_path, value)
             )
-        if not changes:
-            raise ToolException("请指定修改的字段或组件。")
+        if not changes and title is None and summary is None:
+            raise ToolException("请指定要修改的字段、组件、标题或摘要。")
         return await _result(
             service.update_canvas(
-                runtime.context.thread_id, surface_id, revision, operations=changes
+                runtime.context.thread_id,
+                surface_id,
+                revision,
+                operations=changes,
+                title=title,
+                summary=summary,
             ),
             publish=True,
             changes=changes,
         )
 
-    tools = [show_ui, open_canvas, get_canvas, update_canvas]
+    tools = [show_ui, list_canvases, open_canvas, get_canvas, update_canvas]
     for item in tools:
         item.handle_tool_error = True
     return tools

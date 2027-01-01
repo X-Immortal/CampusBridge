@@ -124,9 +124,10 @@ flowchart LR
 | 工具 | 用途 | 内容归属与更新范围 |
 | --- | --- | --- |
 | `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 返回可插入正文的界面引用，用户可在原回复中操作该版本 |
-| `open_canvas` | 创建或重新打开 Canvas | 新建时提供组件和初始数据，重开时按 `surfaceId` 恢复已有内容 |
-| `get_canvas` | 查询指定 Canvas | 返回最新的界面、数据、修订号和打开状态 |
-| `update_canvas` | 修改指定 Canvas 的组件或数据 | 指定 `surfaceId` 和所见修订号，使用 `updateComponents` 调整结构，使用 `updateDataModel` 按路径局部修改数据 |
+| `list_canvases` | 查找当前会话的全部画布 | 按 `surfaceId` 返回编号、标题、摘要、修订号和打开状态，包含已关闭的画布 |
+| `open_canvas` | 新建、重新打开或切换画布 | 新建时提供 `surface_id`、`title`、`summary`、`components`，可带 `data_model`。打开已有画布只传 `surface_id` |
+| `get_canvas` | 查询指定 Canvas | 返回最新的标题、摘要、界面、数据、修订号和打开状态 |
+| `update_canvas` | 修改画布 | 指定 `surface_id` 和所见 `revision`，可更新标题、摘要、组件或绑定数据 |
 | `ask_user` | 用统一卡片提出一个或多个问题，支持单选、多选和自由填写 | 卡片随消息保存。每张卡片有独立问题标识，等待用户答复或跳过 |
 
 例如，用户只关心谁能先到时，模型可以将申请人的昵称和留言中承诺的到达时间按早晚排成列表。用户想进一步比较履约经验时，模型可以在下一条回复中加入完成数和评价依据。
@@ -304,11 +305,11 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 ### 4.5 Surface 存储与 Canvas 交替编辑
 
-会话详情、Canvas API 和四个界面工具共用 Surface 服务。接口按登录账号核对会话归属。PostgreSQL 的 `agent_surfaces` 以 `(thread_id, surface_id)` 为主键，`operations` 保存可重放的 A2UI 快照（JSONB），`presentation` 决定生命周期。
+会话详情、Canvas API 和界面工具共用 Surface 服务。接口按登录账号核对会话归属。PostgreSQL 的 `agent_surfaces` 以 `(thread_id, surface_id)` 为主键，`operations` 保存可重放的 A2UI 快照（JSONB），`presentation` 决定生命周期。
 
-**内嵌界面（`inline`）。** 快照创建后固定，修订号和打开状态为空。指定标识已占用时，服务分配新标识。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
+**内嵌界面（`inline`）。** 快照创建后固定，标题、摘要、修订号和打开状态为空。指定标识已占用时，服务分配新标识。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
 
-**编辑区（`canvas`）。** 新建时修订号为 1，默认打开。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
+**编辑区（`canvas`）。** 新建时修订号为 1，默认打开。`title` 和 `summary` 必填，摘要描述画布用途和主要内容。列表查询只读取概要列。重新展示已打开的画布保留原修订号。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 
 **交替编辑。** 用户通过 Canvas API 保存完整绑定数据，模型通过 `update_canvas` 局部修改组件或数据。客户端和服务端共用会话状态判断编辑权限。仅空闲时允许用户修改内容和打开状态。执行中和等待答复期间，所有窗口均以只读方式展示本会话的 Canvas。本轮结束或停止后恢复用户编辑权限。
 

@@ -438,12 +438,16 @@ export interface components {
         Canvas: {
             /** Surfaceid */
             surfaceId: string;
-            /** Operations */
-            operations: (components["schemas"]["CreateSurfaceMessage"] | components["schemas"]["UpdateComponentsMessage"] | components["schemas"]["UpdateDataModelMessage"] | components["schemas"]["DeleteSurfaceMessage"])[];
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
             /** Revision */
             revision: number;
             /** Open */
             open: boolean;
+            /** Operations */
+            operations: (components["schemas"]["CreateSurfaceMessage"] | components["schemas"]["UpdateComponentsMessage"] | components["schemas"]["UpdateDataModelMessage"] | components["schemas"]["DeleteSurfaceMessage"])[];
         };
         /** CanvasChange */
         CanvasChange: {

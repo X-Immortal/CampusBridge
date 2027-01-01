@@ -232,11 +232,11 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 5.2 Canvas 查询与保存
 
-一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。
+一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。画布标题 `title` 和摘要 `summary` 均为非空文本，分别最多 80 和 240 个字符。
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、可重放的 `operations`、修订号 `revision` 和打开状态 `open` |
+| `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、`title`、`summary`、可重放的 `operations`、修订号 `revision` 和打开状态 `open` |
 | `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，提交完整绑定数据 `data`、打开状态 `open` 或两者。成功后返回新快照 |
 
 用户输入先更新本地绑定，客户端防抖后自动保存。`data` 整体替换原有绑定数据，保留组件结构。例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
@@ -277,7 +277,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 会话处于 `idle` 时可以保存、关闭或重新打开 Canvas。`running` 和 `waiting` 时，本会话的所有 Canvas 对用户只读，提交修改分别返回 `409 RUN_ALREADY_ACTIVE` 和 `409 INTERRUPT_PENDING`。执行中，发起窗口可以查看实时更新、追加要求或停止执行。收到中断后保持只读，直到本轮结束或用户停止本轮。
 
-模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`revision` 和 `open`。创建或重开时发送包含 `createSurface` 的完整快照。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。
+模型通过工具修改 Canvas，服务端在事务提交后通过 AG-UI 的 `a2ui-surface` 事件推送更新。事件包含 `surfaceId`、`title`、`summary`、`revision` 和 `open`。创建、重开或切换时发送包含 `createSurface` 的完整快照。收到与本地同版本的打开事件时，直接选中该画布并展开面板。局部修改时发送 A2UI 增量操作，`baseRevision` 表示应用这些操作前的服务端版本。只修改标题或摘要时，`a2ui_operations` 为空数组。
 
 客户端持有的版本与 `baseRevision` 一致时应用增量，并更新到 `revision`。断线或版本不匹配时通过 Canvas API 读取最新快照。提交旧修订号时，服务端返回 `409 BUSINESS_CONFLICT`。调用方保留本次输入，获取最新内容后决定如何继续。
 

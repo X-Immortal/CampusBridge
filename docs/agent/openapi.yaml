@@ -1274,6 +1274,22 @@ components:
         surfaceId:
           type: string
           title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
+        revision:
+          type: integer
+          title: Revision
+        open:
+          type: boolean
+          title: Open
         operations:
           items:
             anyOf:
@@ -1283,18 +1299,14 @@ components:
             - $ref: '#/components/schemas/DeleteSurfaceMessage'
           type: array
           title: Operations
-        revision:
-          type: integer
-          title: Revision
-        open:
-          type: boolean
-          title: Open
       type: object
       required:
       - surfaceId
-      - operations
+      - title
+      - summary
       - revision
       - open
+      - operations
       title: Canvas
     CanvasChange:
       properties:

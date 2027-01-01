@@ -25,7 +25,7 @@ from campusbridge_agent.harness.state import graph_config
 INITIAL = {"location": "东门", "rewardAmount": 10}
 CLIENT = {"location": "北门", "rewardAmount": 10}
 UPDATED = {"location": "北门", "rewardAmount": 15}
-EDITOR = {
+FORM = {
     "surface_id": "draft",
     "components": [
         {"id": "root", "component": "Column", "children": ["editor", "label"]},
@@ -46,6 +46,9 @@ EDITOR = {
     ],
     "data_model": {"fields": INITIAL},
 }
+
+
+EDITOR = {**FORM, "title": "代取任务", "summary": "填写取件地点与报酬。"}
 
 
 def sync(values, revision=1, **kwargs):
@@ -93,6 +96,7 @@ async def open_editor(client, model, thread):
     assert finished(events), events
     (frame,) = frames(events)
     assert frame["presentation"] == "canvas" and frame["revision"] == 1
+    assert frame["title"] == EDITOR["title"] and frame["summary"] == EDITOR["summary"]
     create, components, initial = frame["a2ui_operations"]
     assert create["version"] == "v0.9.1"
     assert create["createSurface"]["sendDataModel"] is True
@@ -297,6 +301,57 @@ async def test_canvas_is_scoped_to_an_owned_active_thread(agent):
     assert data(await read_canvas(client, other)) == CLIENT
 
 
+async def test_canvas_requires_title_and_summary_only_on_creation(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call("open_canvas", {**FORM, "title": "草稿"}, "no_summary"),
+        tool_call("open_canvas", {**FORM, "summary": "填写地点"}, "no_title"),
+        tool_call("open_canvas", {**EDITOR, "title": "   "}, "blank"),
+        tool_call("open_canvas", EDITOR, "created"),
+        tool_call("open_canvas", {"surface_id": "draft"}, "select"),
+    )
+    _, events = await run(client, thread, "新建草稿再选中它")
+    for call in ("no_summary", "no_title", "blank"):
+        assert receipt(model, call).status == "error"
+    created, selected = frames(events)
+    assert created == selected and selected["revision"] == 1
+
+
+async def test_canvas_directory_and_description_updates(agent):
+    client, model, _ = agent
+    other = await create_thread(client)
+    await open_editor(client, model, other)
+    thread = await create_thread(client)
+    model.enqueue(
+        tool_call("show_ui", {**FORM, "surface_id": "inline"}, "inline"),
+        tool_call("list_canvases", {}, "empty"),
+    )
+    await run(client, thread, "查看画布")
+    assert json.loads(receipt(model, "empty").text) == {"canvases": []}
+    await open_editor(client, model, thread)
+    saved = await change_canvas(client, thread, 1, open=False)
+    info = {"title": "送件安排", "summary": "确认送件地点和报酬。"}
+    model.enqueue(
+        tool_call("update_canvas", {"surface_id": "draft", "revision": 2, **info}, "rename"),
+        tool_call(
+            "update_canvas", {"surface_id": "draft", "revision": 2, "title": "过期"}, "stale"
+        ),
+        tool_call("list_canvases", {}, "directory"),
+        tool_call("get_canvas", {"surface_id": "draft"}, "read"),
+    )
+    _, events = await run(client, thread, "调整标题和摘要，再查看画布列表")
+    (patch,) = frames(events)
+    assert patch["baseRevision"] == 2 and patch["a2ui_operations"] == []
+    assert patch["title"] == info["title"] and patch["summary"] == info["summary"]
+    assert "BUSINESS_CONFLICT" in receipt(model, "stale").text
+    item = {**info, "surfaceId": "draft", "revision": 3, "open": False}
+    assert json.loads(receipt(model, "directory").text) == {"canvases": [item]}
+    expected = {**item, "operations": saved["operations"]}
+    assert json.loads(receipt(model, "read").text) == expected
+    assert (await thread_detail(client, thread))["canvases"] == [expected]
+
+
 async def test_reopen_keeps_fields_and_publishes_component_updates(agent):
     client, model, _ = agent
     thread = await create_thread(client)
@@ -491,6 +546,8 @@ async def test_multiple_canvases_and_independent_revisions(agent):
     await open_editor(client, model, thread)
     second = {
         "surface_id": "comparison",
+        "title": "对比表",
+        "summary": "比较候选方案。",
         "components": [{"id": "root", "component": "Text", "text": {"path": "/name"}}],
         "data_model": {"name": "甲"},
     }
@@ -520,7 +577,7 @@ async def test_multiple_canvases_and_independent_revisions(agent):
 
 async def test_inline_snapshot_survives_stop_before_reference_and_restart(settings):
     model, entered, release = paused_model(before_call=1)
-    model.enqueue(tool_call("show_ui", EDITOR, "form"))
+    model.enqueue(tool_call("show_ui", FORM, "form"))
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -555,7 +612,7 @@ async def test_surface_ids_are_shared_by_presentations_and_scoped_to_thread(agen
     client, model, _ = agent
     thread = await create_thread(client)
     await open_editor(client, model, thread)
-    model.enqueue(tool_call("show_ui", EDITOR, "form"))
+    model.enqueue(tool_call("show_ui", FORM, "form"))
     _, events = await run(client, thread, "再给一张独立表单")
     (inline,) = frames(events)
     key = inline["surfaceId"]

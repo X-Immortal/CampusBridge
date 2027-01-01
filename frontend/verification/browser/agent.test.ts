@@ -10,9 +10,8 @@ import type { AgentSchema, Canvas, TimelineItem } from '@/api/agent'
 
 const header = (route: Route) => route.request().headers()['x-window-id']
 
-function canvas(location: string, revision: number, open = true): Canvas {
-  const surfaceId = 'draft'
-  return { surfaceId, revision, open, operations: [
+function canvas(location: string, revision: number, open = true, surfaceId = 'draft'): Canvas {
+  return { surfaceId, title: '代取任务', summary: '填写地点和报酬。', revision, open, operations: [
     { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
     { version: 'v0.9.1', updateComponents: { surfaceId, components: [
       { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
@@ -43,7 +42,7 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
       { type: 'TOOL_CALL_ARGS', toolCallId, delta: '{"surface_id":"draft","revision":1,"data_path":"/fields/location","value":"北门"}' },
       { type: 'TOOL_CALL_END', toolCallId },
       { type: 'ACTIVITY_SNAPSHOT', messageId: 'draft', activityType: 'a2ui-surface', content: {
-        surfaceId: 'draft', presentation: 'canvas', revision: 2, open: true, baseRevision: 1, a2ui_operations: editor.operations.slice(-1)
+        surfaceId: 'draft', presentation: 'canvas', title: editor.title, summary: editor.summary, revision: 2, open: true, baseRevision: 1, a2ui_operations: editor.operations.slice(-1)
       } },
       { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId, messageId: 'patch', content: '{}', metadata: { status: 'success' } },
       { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
@@ -69,6 +68,51 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
     await timer.click()
     await receipt.waitFor({ state: 'hidden' })
   }
+})
+
+browserTest('画布按标题和摘要切换，助手可展开同版本画布，单独改名时保留内容', async page => {
+  const draft = canvas('东门', 1)
+  const second = { ...canvas('西门', 2, true, 'second'), title: '送件安排', summary: '填写送达地点。' }
+  const closed = { ...canvas('南门', 3, false, 'old'), title: '苏州校区图书馆代取资料并送至学生宿舍楼的旧草稿', summary: '已归档的取件地点。' }
+  await setup(page, detail({ canvases: [draft, second, closed] }))
+  const snapshot = ({ operations, ...info }: Canvas, baseRevision?: number) => ({
+    type: 'ACTIVITY_SNAPSHOT', messageId: info.surfaceId, activityType: 'a2ui-surface',
+    content: { ...info, presentation: 'canvas', baseRevision, a2ui_operations: baseRevision ? [] : operations }
+  })
+  const events = [
+    snapshot(second), snapshot(draft), snapshot({ ...draft, revision: 2, title: '搬书任务', summary: '搬运图书。' }, 1),
+    snapshot({ ...closed, revision: 4, open: true })
+  ]
+  await page.route(stream, route => respond(route, [events.shift()!]))
+  await page.goto(url)
+  const panel = page.locator('.canvas')
+  const input = panel.locator('input[type=text]')
+  await button(panel, draft.title).click()
+  const menu = page.getByRole('menu')
+  await menu.getByText(second.summary).waitFor()
+  await menu.getByText('已关闭').waitFor()
+  await menu.getByText(closed.title).click()
+  assert.equal(await input.inputValue(), '南门')
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.locator('.el-drawer .canvas').waitFor()
+  const reopen = button(panel, '重新打开')
+  assert.ok(await reopen.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.locator('.side-editor').waitFor()
+  await button(page, '收起编辑区').click()
+  for (const [request, title, value] of [
+    ['打开送件安排', second.title, '西门'], ['切回代取任务', draft.title, '东门'],
+    ['改成搬书任务', '搬书任务', '东门'], ['重开旧草稿', closed.title, '南门']
+  ]) {
+    await message(page).fill(request)
+    await button(page, '发送').click()
+    await button(panel, title).waitFor()
+    await button(panel, '画布操作').waitFor()
+    assert.equal(await input.inputValue(), value)
+  }
+  await button(panel, closed.title).click()
+  await menu.getByText('搬运图书。').waitFor()
+  assert.equal(await menu.getByText('已关闭').count(), 0)
 })
 
 browserTest('拖动编辑区左边缘调整并记住宽度，双击恢复默认宽度', async page => {
@@ -134,7 +178,8 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   assert.equal(saves[1].revision, 2)
   assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { draft: 3 })
   assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { draft: { fields: { location: '北门', rewardAmount: 10 } } })
-  await button(page, '关闭编辑').click()
+  await button(page, '画布操作').click()
+  await page.getByRole('menuitem', { name: '关闭画布' }).click()
   await button(page, '编辑区').waitFor()
   await message(page).fill('再试一次')
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
@@ -885,10 +930,11 @@ browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可�
   assert.ok((await edit.locator('svg').boundingBox())!.width >= 16)
   assert.equal(await message(page).textContent(), '等一下发出')
   await edit.click()
-  await button(page, '关闭编辑').click()
+  await button(page, '画布操作').click()
+  await page.getByRole('menuitem', { name: '关闭画布' }).click()
   await edit.click()
   await button(page, '重新打开').click()
-  await button(page, '关闭编辑').waitFor()
+  await button(page, '画布操作').waitFor()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.locator('.side-editor').waitFor()
   assert.equal(await location.inputValue(), '北门')

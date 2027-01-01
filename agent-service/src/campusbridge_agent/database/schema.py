@@ -81,8 +81,16 @@ surfaces = Table(
     Column("surface_id", String(80), primary_key=True),
     Column("presentation", String(6), nullable=False),
     Column("operations", JSONB, nullable=False),
+    Column("title", String(80)),
+    Column("summary", String(240)),
     Column("revision", BigInteger),
     Column("open", Boolean),
+    CheckConstraint(
+        "(presentation = 'inline' AND title IS NULL AND summary IS NULL) OR "
+        "(presentation = 'canvas' AND title IS NOT NULL AND btrim(title) <> '' "
+        "AND summary IS NOT NULL AND btrim(summary) <> '')",
+        name="ck_surface_description",
+    ),
     CheckConstraint(
         "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
         "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",

@@ -4,10 +4,8 @@ import { announceChange } from '@/composables/tabChanges'
 import { ApiError } from '@/api/http'
 import { createSurface, type Surface, type SurfaceFrame } from './surface'
 
-type Editor = {
+type Editor = Pick<Canvas, 'title' | 'summary' | 'revision' | 'open'> & {
   id: string
-  revision: number
-  open: boolean
   surface?: Surface
   dirty: boolean
   saving?: Promise<void>
@@ -27,16 +25,19 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   function load(snapshot: Canvas, reveal = false) {
-    const { surfaceId: id, revision, open, operations } = snapshot
+    const { surfaceId: id, title, summary, revision, open, operations } = snapshot
     const previous = editors.get(id)
     if (disposed || (previous && previous.revision > revision)) return
     if (previous?.dirty || previous?.saving) {
       if (revision > previous.revision && !previous.saving) previous.conflict = snapshot
       return
     }
-    if (previous?.revision === revision && previous.surface) return
+    if (previous?.revision === revision && previous.surface) {
+      if (reveal && open) select(id)
+      return
+    }
     previous?.surface?.dispose()
-    const editor = shallowReactive<Editor>({ id, revision, open, dirty: false, error: '' })
+    const editor = shallowReactive<Editor>({ id, title, summary, revision, open, dirty: false, error: '' })
     editors.set(id, editor)
     try {
       const surface = createSurface(id, operations, submit)
@@ -54,19 +55,21 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   async function update(frame: Extract<SurfaceFrame, { presentation: 'canvas' }>) {
-    const { surfaceId, revision, open, baseRevision, a2ui_operations: operations } = frame
+    const { surfaceId, title, summary, revision, open, baseRevision, a2ui_operations: operations } = frame
     const editor = editors.get(surfaceId)
-    if (editor && revision <= editor.revision) return
     if (operations.some(op => 'createSurface' in op)) {
-      load({ surfaceId, revision, open, operations }, true)
+      load({ surfaceId, title, summary, revision, open, operations }, true)
       return
     }
+    if (editor && revision <= editor.revision) return
     if (editor?.surface && !editor.dirty && editor.revision === baseRevision) {
       try {
-        editor.surface.apply(operations)
+        if (operations.length) editor.surface.apply(operations)
         // Server changes also notify data subscribers. They are already persisted.
         clearTimeout(editor.timer)
         editor.dirty = false
+        editor.title = title
+        editor.summary = summary
         editor.revision = revision
         editor.open = open
         return

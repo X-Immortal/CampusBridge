@@ -62,8 +62,16 @@ def upgrade() -> None:
         sa.Column("surface_id", sa.String(80), primary_key=True),
         sa.Column("presentation", sa.String(6), nullable=False),
         sa.Column("operations", JSONB, nullable=False),
+        sa.Column("title", sa.String(80)),
+        sa.Column("summary", sa.String(240)),
         sa.Column("revision", sa.BigInteger),
         sa.Column("open", sa.Boolean),
+        sa.CheckConstraint(
+            "(presentation = 'inline' AND title IS NULL AND summary IS NULL) OR "
+            "(presentation = 'canvas' AND title IS NOT NULL AND btrim(title) <> '' "
+            "AND summary IS NOT NULL AND btrim(summary) <> '')",
+            name="ck_surface_description",
+        ),
         sa.CheckConstraint(
             "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
             "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",
