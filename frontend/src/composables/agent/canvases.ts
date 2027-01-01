@@ -16,11 +16,17 @@ type Editor = Pick<Canvas, 'title' | 'summary' | 'revision' | 'open'> & {
 
 export function createCanvases(threadId: string, submit: (action: AgentSchema<'UserAction'>) => void, refresh: () => void) {
   const editors = shallowReactive(new Map<string, Editor>())
-  const panel = reactive({ selected: '', expanded: false })
+  const panel = reactive({ selected: '', expanded: false, directory: false })
   let disposed = false
+
+  function showDirectory() {
+    panel.directory = true
+    panel.expanded = true
+  }
 
   function select(id: string) {
     panel.selected = id
+    panel.directory = false
     panel.expanded = true
   }
 
@@ -51,7 +57,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     } catch {
       editor.error = '编辑区加载失败，请刷新会话'
     }
-    if (open && (reveal || !panel.selected)) select(id)
+    if (open && (reveal || (!panel.selected && !panel.directory))) select(id)
   }
 
   async function update(frame: Extract<SurfaceFrame, { presentation: 'canvas' }>) {
@@ -117,11 +123,9 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
 
   async function toggle(editor: Editor) {
     await flush(editor, !editor.open)
-    if (editor.open) select(editor.id)
-    else if (panel.selected === editor.id) {
-      const next = [...editors.values()].find(item => item.open)
-      if (next) select(next.id)
-      else panel.expanded = false
+    if (panel.selected === editor.id && !editor.open) {
+      panel.selected = [...editors.values()].find(item => item.open)?.id ?? ''
+      if (!panel.selected) panel.directory = true
     }
   }
 
@@ -158,7 +162,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   return {
-    editors, panel, select, load, update, toggle, resolve, flush, context, dispose,
+    editors, panel, select, showDirectory, load, update, toggle, resolve, flush, context, dispose,
     flushAll: () => Promise.all([...editors.values()].filter(e => e.dirty || e.saving).map(e => flush(e)))
   }
 }

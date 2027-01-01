@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, shallowRef, watch } from 'vue'
+import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowUpRight, ChevronDown, History, PanelRightOpen, SquarePen } from '@lucide/vue'
+import { ArrowUpRight, ChevronDown, History, List, PanelRightOpen, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { takeDraft, useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
@@ -15,6 +15,7 @@ import AgentUserMessage from '@/components/agent/AgentUserMessage.vue'
 import RunActivity from '@/components/agent/RunActivity.vue'
 import AgentTimeline from '@/components/agent/AgentTimeline.vue'
 import AgentComposer from '@/components/agent/AgentComposer.vue'
+import CanvasDirectory from '@/components/agent/CanvasDirectory.vue'
 import CanvasPanel from '@/components/agent/CanvasPanel.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
@@ -34,6 +35,7 @@ const id = computed(() => String(route.params.threadId || ''))
 const thread = computed(() => id.value ? store.conversation(id.value) : undefined)
 const draft = computed(() => drafts.draft(id.value || drafts.active))
 const panel = computed(() => thread.value?.canvases.panel)
+const directory = useTemplateRef('directory')
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
 
 function send() {
@@ -107,9 +109,20 @@ onMounted(() => {
             <span v-else>{{ thread?.view.title || '新对话' }}</span>
           </h1>
           <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
-          <el-button v-if="thread?.canvases.editors.size && panel && !panel.expanded" link type="primary" @click="panel.expanded = true">
-            <PanelRightOpen :size="17" />编辑区
-          </el-button>
+          <template v-if="thread?.canvases.editors.size && panel">
+            <el-popover v-if="panel.expanded && panel.selected && !panel.directory && !overlay" :key="id" ref="directory"
+              trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px' }">
+              <template #reference>
+                <button type="button" class="panel-action" aria-label="画布列表" title="画布列表"><List :size="18" /></button>
+              </template>
+              <CanvasDirectory class="floating" :canvases="thread.canvases" @select="directory?.hide()" @keydown.esc="directory?.hide()" />
+            </el-popover>
+            <template v-else-if="!panel.expanded">
+              <button v-if="panel.selected && !panel.directory" type="button" class="panel-action" aria-label="画布列表" title="画布列表"
+                @click="thread.canvases.showDirectory()"><List :size="18" /></button>
+              <button type="button" class="panel-action" aria-label="编辑区" title="展开编辑区" @click="panel.expanded = true"><PanelRightOpen :size="18" /></button>
+            </template>
+          </template>
         </header>
         <StatusBanner v-if="thread?.view.error" tone="danger" :text="thread.view.error">
           <el-button link type="primary" :loading="thread.view.loading" @click="thread.refresh()">重新加载</el-button>
@@ -142,7 +155,7 @@ onMounted(() => {
         <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">
           <CanvasPanel :key="id" :thread="thread" />
         </el-drawer>
-        <CanvasPanel v-else-if="panel.expanded" :key="id" class="side-editor" :thread="thread" />
+        <CanvasPanel v-else-if="panel.expanded" resizable :key="id" class="side-editor" :thread="thread" />
       </template>
     </ResizableColumns>
     <AgentSettings v-if="settings" v-model="settings" />
@@ -157,13 +170,18 @@ onMounted(() => {
 .side-editor { width: var(--pane-width, 320px); }
 .conversation { position: relative; display: flex; flex-direction: column; }
 header { display: flex; flex: none; align-items: center; min-height: 48px; padding: 0 16px; gap: 12px; }
-header a, header .el-button { flex: none; }
+header a, .panel-action { flex: none; }
 header a { display: flex; color: var(--color-text-secondary); }
-header :deep(.el-button svg) { margin-right: 4px; }
+header .panel-action { padding: 7px; color: var(--color-text-secondary); }
+.panel-action + .panel-action { margin-left: -8px; }
+.floating { max-height: min(64dvh, 540px); }
+.agent-main:has(> .maximized) { grid-template-columns: 1fr; }
+.agent-main:has(> .maximized) > .conversation, .agent-main:has(> .maximized) > :deep(.pane-divider) { display: none; }
+.side-editor.maximized { width: 100%; }
 h1 { display: flex; margin: 0 auto 0 0; min-width: 0; font-size: var(--font-size-base); font-weight: 500; }
 h1 :deep(.el-dropdown) { min-width: 0; color: inherit; font: inherit; }
 h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
-.title, .history-toggle {
+.title, .history-toggle, .panel-action {
   display: flex;
   align-items: center;
   gap: 6px;
@@ -174,7 +192,7 @@ h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
   border-radius: var(--radius-control);
 }
 .title svg { flex: none; color: var(--color-text-muted); }
-.title:hover, .title[aria-expanded="true"], .history-toggle:hover { background: var(--color-surface-hover); }
+.title:hover, .title[aria-expanded="true"], .history-toggle:hover, .panel-action:hover, .panel-action[aria-expanded="true"] { background: var(--color-surface-hover); }
 .history-toggle { position: absolute; top: 5px; left: 8px; padding: 10px; color: var(--color-text-secondary); }
 .history-toggle + header { padding-left: 48px; }
 .opening { display: flex; gap: 32px; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
