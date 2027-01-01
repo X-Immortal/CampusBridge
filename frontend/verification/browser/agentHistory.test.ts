@@ -397,6 +397,7 @@ browserTest('助手流式回复和历史回看都排版行内与独立公式，�
   const answer = page.locator('article.assistant')
   for (const reload of [false, true]) {
     if (reload) await page.reload()
+    await answer.locator('code').waitFor()
     await answer.locator('.katex-html').nth(3).waitFor()
     assert.deepEqual(await answer.locator('.katex annotation').allTextContents(), [inline, 'x^2', block, long])
     assert.equal(await answer.locator('.katex-display').count(), 2)
