@@ -7,7 +7,7 @@ import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { formResult } from '@/composables/agent/form'
 import { toolTitle } from '@/composables/agent/receipt'
-import AgentReferences from './AgentReferences.vue'
+import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
@@ -110,23 +110,13 @@ onBeforeUnmount(() => observer.disconnect())
       <div ref="content" class="transcript">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
         <template v-for="item of log.items" :key="item.itemId">
-          <article v-if="item.kind === 'message' || item.kind === 'form_reply'" :class="item.role">
-            <AgentReferences v-if="item.references?.length" :items="item.references" />
-            <template v-if="item.kind === 'form_reply'">
-              <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
-              <AgentFields v-bind="reply(item)" />
-            </template>
-            <MarkdownRender v-else-if="item.role === 'assistant' && typeof item.content === 'string'"
-              mode="chat" html-policy="escape" :content="item.content" :final="!log.streaming.has(item.itemId)" />
-            <span v-else-if="typeof item.content === 'string'" class="text">{{ item.content }}</span>
-            <template v-else>
-              <template v-for="(part, i) of item.content" :key="i">
-                <span v-if="part.type === 'text'" class="text">{{ part.text }}</span>
-                <el-image v-else-if="part.source.type === 'data'" fit="cover" alt="对话图片" preview-teleported
-                  :src="'data:' + part.source.mimeType + ';base64,' + part.source.value"
-                  :preview-src-list="['data:' + part.source.mimeType + ';base64,' + part.source.value]" />
-              </template>
-            </template>
+          <AgentUserMessage v-if="item.kind === 'form_reply'" :references="item.references">
+            <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
+            <AgentFields v-bind="reply(item)" />
+          </AgentUserMessage>
+          <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :content="item.content" :references="item.references" />
+          <article v-else-if="item.kind === 'message' && typeof item.content === 'string'" class="assistant">
+            <MarkdownRender mode="chat" html-policy="escape" :content="item.content" :final="!log.streaming.has(item.itemId)" />
           </article>
           <InlineSurface v-else-if="item.kind === 'surface'" :item="item" :disabled="!canSend" :building="log.building.has(item.itemId)"
             :submitted="submitted.has(item.surfaceId)" @submit="send({ type: 'action', action: $event })" />
@@ -155,10 +145,7 @@ onBeforeUnmount(() => observer.disconnect())
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow-wrap: anywhere; }
-.user { align-self: flex-end; max-width: 88%; padding: 10px 16px; border-radius: var(--radius-bubble-out); background: var(--color-brand-soft); }
-.user strong { font-size: var(--font-size-sm); }
-.text { display: block; white-space: pre-wrap; }
-.el-image { width: 120px; height: 100px; margin: 4px; border-radius: var(--radius-control); }
+strong { font-size: var(--font-size-sm); }
 .assistant { line-height: 1.75; overflow-x: auto; }
 .assistant :deep(.paragraph-node) { margin-block: 0.5em; }
 .assistant :deep(a) { color: var(--color-brand); text-decoration: underline; }

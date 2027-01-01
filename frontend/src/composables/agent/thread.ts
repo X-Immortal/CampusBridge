@@ -12,13 +12,17 @@ import { timelineEvents, type Pending, type Timeline } from './timeline'
 export type Picture = { type: 'image'; source: { type: 'data'; mimeType: string; value: string } }
 export type Message = { content: string | (Picture | { type: 'text'; text: string })[]; references: Reference[] }
 type Command =
-  | { type: 'message'; message: Message; accepted: () => void }
+  | { type: 'message'; message: Message; restore: () => void }
   | { type: 'action'; action: Action }
   | { type: 'continue' }
   | { type: 'resume'; interrupt: Pending; payload: AgentSchema<'Answer'> }
 
-function localReply(command: Command, id: string): TimelineItem | undefined {
-  if (command.type === 'message') return { ...command.message, kind: 'message', role: 'user', itemId: 'message:' + id }
+function rejected(error: unknown) {
+  return error instanceof ApiError && (error.code === 'SERVICE_UNAVAILABLE' ||
+    (error.status !== undefined && error.status >= 400 && error.status < 500 && error.status !== 408))
+}
+
+function localReply(command: Exclude<Command, { type: 'message' }>, id: string): TimelineItem | undefined {
   if (command.type === 'continue') return
   if (command.type === 'resume' && command.interrupt.approval) {
     const approval = command.interrupt.approval
@@ -49,28 +53,22 @@ export function createConversation(id: string, directory: {
   })
   const view = reactive({
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
-    busy: false, stopping: false, connected: false, canContinue: false, error: '', top: 0, follow: true
+    busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true
   })
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
 
-  async function refresh(checkControl = false) {
-    if (!current() || (view.connected && !checkControl)) return
+  async function refresh() {
+    if (!current() || view.connected) return
     const request = ++generation
     view.loading = true
     try {
       const detail = await threadDetail(id)
       if (!current() || request !== generation) return
-      if (view.connected) {
-        // 追加冲突时先核对执行权。仍由本窗口执行时保留尚未写入历史的输出。
-        if (detail.executionState === 'running' && detail.isInitiator) return
-        stream?.abort()
-        stream = undefined
-        view.connected = false
-        log.streaming.clear()
-      }
+      log.streaming.clear()
       log.building.clear()
-      const first = detail.hasMore ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
+      const first = detail.hasMore && !view.error && !view.steerUnconfirmed
+        ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
       if (first > 0) log.items.splice(first, log.items.length - first, ...detail.timeline)
       else {
         log.items = detail.timeline
@@ -85,6 +83,7 @@ export function createConversation(id: string, directory: {
       directory.loaded(detail)
       view.loaded = true
       view.error = ''
+      view.steerUnconfirmed = false
     } catch (error) {
       if (current() && request === generation) view.error = errorMessage(error)
     } finally {
@@ -109,6 +108,7 @@ export function createConversation(id: string, directory: {
   }
 
   function accepted(command: Command, messageId: string) {
+    if (command.type === 'message') return
     const item = localReply(command, messageId)
     if (item && !log.items.some(row => row.itemId === item.itemId)) log.items.push(item)
     if (item?.kind === 'form_reply' && item.questionId) {
@@ -118,7 +118,6 @@ export function createConversation(id: string, directory: {
         question.replyId = item.itemId
       }
     }
-    if (command.type === 'message') command.accepted()
     if (command.type === 'resume') log.pending = log.pending.filter(p => p.interruptId !== command.interrupt.interruptId)
   }
 
@@ -144,10 +143,17 @@ export function createConversation(id: string, directory: {
     stream = connection
     view.connected = true
     let started = false
-    let terminal = false
-    let renew = false
     const token = session.accessToken
     const events = timelineEvents(log, canvases)
+
+    // 收到终止事件就可发起下一轮，旧连接可能稍后才关闭。
+    function endStream() {
+      stream = undefined
+      view.connected = false
+      log.streaming.clear()
+      if (!started) view.busy = false
+    }
+
     try {
       await streamRun(id, input, {
         ...events,
@@ -164,54 +170,65 @@ export function createConversation(id: string, directory: {
           view.busy = false
         },
         onRunFinishedEvent(result) {
-          terminal = true
+          endStream()
+          view.canContinue = false
+          if (current()) announce()
           return events.onRunFinishedEvent?.(result)
         },
-        onRunErrorEvent({ event }) {
-          terminal = true
+        async onRunErrorEvent({ event }) {
+          if (event.code === 'abort' || !current()) return
+          endStream()
           log.state = 'idle'
           log.initiator = false
           log.pending = []
-          renew = event.code === 'AUTHENTICATION_REQUIRED'
           log.notice = event.code === 'RUN_CANCELLED' ? '已停止' : event.message
+          announce()
+          if (event.code === 'AUTHENTICATION_REQUIRED') {
+            await session.renewSession(version, token).catch(() => {})
+          }
+          await refresh()
         }
       }, connection.signal)
     } catch (error) {
-      if (error instanceof ApiError) log.notice = error.message
-    } finally {
-      if (current() && stream === connection) {
-        stream = undefined
-        view.connected = false
-        log.streaming.clear()
-        if (!started) view.busy = false
-        if (!terminal && !log.notice) log.notice = '连接已中断，请核对会话记录后再操作'
-        if (started) announce()
-        if (renew) await session.renewSession(version, token).catch(() => {})
-        await refresh()
+      if (stream === connection && !started && rejected(error)) {
+        endStream()
+        throw error
       }
+    }
+    if (stream === connection && current()) {
+      endStream()
+      view.error = '连接已中断'
     }
   }
 
   async function send(command: Command) {
-    if (!current() || view.busy || view.stopping || !view.loaded || view.error) return
     const running = log.state === 'running'
-    if (view.connected && !running) return
-    if (running && !log.initiator) return
-    if (command.type === 'continue' && !view.canContinue) return
-    if ((command.type === 'resume') !== (log.state === 'waiting')) return
+    if (!current() || view.busy || view.stopping || !view.loaded || view.error ||
+      (view.connected && !running) || (running && !log.initiator) ||
+      (command.type === 'continue' && !view.canContinue) ||
+      (command.type === 'resume') !== (log.state === 'waiting')) {
+      if (command.type === 'message') command.restore()
+      return
+    }
     view.busy = true
     view.loading = false
     generation++
     log.notice = ''
     const messageId = 'input_' + crypto.getRandomValues(new Uint32Array(3)).join('_')
+    const itemId = 'message:' + messageId
+    if (command.type === 'message') {
+      log.items.push({ ...command.message, kind: 'message', role: 'user', itemId })
+    }
+    let steering = false
     try {
       if (log.state === 'idle') await canvases.flushAll()
       if (!current()) return
       const input = buildInput(command, messageId)
       if (running && !input.resume) {
-        const result = await steer(id, input)
+        steering = true
+        await steer(id, input)
         if (current()) {
-          accepted(command, result.messageId)
+          accepted(command, messageId)
           announce()
         }
         view.busy = false
@@ -221,26 +238,34 @@ export function createConversation(id: string, directory: {
     } catch (error) {
       view.busy = false
       if (!current()) return
+      if (steering && !rejected(error)) {
+        view.steerUnconfirmed = true
+        return
+      }
+      if (command.type === 'message') {
+        log.items = log.items.filter(item => item.itemId !== itemId)
+        command.restore()
+      }
       log.notice = errorMessage(error)
-      if (error instanceof ApiError && error.status === 409) await refresh(true)
+      if (!view.error && error instanceof ApiError && error.status === 409) await refresh()
     }
   }
 
   async function stop() {
-    if (!current() || view.stopping || view.busy || log.state === 'idle' || (log.state === 'running' && !log.initiator)) return
+    if (!current() || view.error || view.stopping || view.busy || log.state === 'idle' || (log.state === 'running' && !log.initiator)) return
+    const connected = view.connected
     view.stopping = true
     try {
       const result = await stopRun(id)
       if (!current()) return
-      if (result.cancelled) {
+      if (result.cancelled && !connected) {
         log.notice = '已停止'
         announce()
       }
-      await refresh()
     } catch (error) {
       log.notice = errorMessage(error)
-      await refresh()
     } finally {
+      if (!connected) await refresh()
       view.stopping = false
     }
   }

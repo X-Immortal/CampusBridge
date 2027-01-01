@@ -154,9 +154,9 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 | AG-UI 事件 | 客户端处理 |
 | --- | --- |
-| `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本轮事件。新消息、界面操作和继续请求携带的输入已保存。客户端可清空已发送的内容，断线后按会话详情核对 |
+| `RUN_STARTED` | 按 `threadId` 和 `runId` 关联本轮事件。新消息、界面操作和继续请求携带的输入已保存。客户端保留已展示的输入，断线后按会话详情核对 |
 | `TEXT_MESSAGE_START`、`TEXT_MESSAGE_CONTENT`、`TEXT_MESSAGE_END` | 按 `messageId` 拼接 `delta` 并渲染面向用户的回复。上下文摘要仅供服务端推理使用 |
-| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT` 提供本次调用的回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
+| `TOOL_CALL_START`、`TOOL_CALL_ARGS`、`TOOL_CALL_END`、`TOOL_CALL_RESULT` | 按 `toolCallId` 关联每次调用与结果。`TOOL_CALL_END` 表示参数已生成完毕，`TOOL_CALL_RESULT.metadata.status` 提供 `success` 或 `error`，与历史中 `tool_result.status` 一致。`content` 提供调用回执，见[业务图片读取回执](#24-业务图片读取回执)和[文件工具回执](#25-文件工具回执) |
 | `ACTIVITY_SNAPSHOT` | `activityType` 为 `a2ui-surface` 时处理界面，为 `question` 时显示异步提问卡 |
 | `RUN_FINISHED` | 省略 `outcome` 或 `outcome.type` 为 `success` 表示正常结束。类型为 `interrupt` 时，从 `outcome.interrupts` 读取各项的 `id`、`reason` 和 `metadata`，展示同步提问或工具确认 |
 | `RUN_ERROR` | 按 `code` 和 `message` 显示结果。`RUN_CANCELLED` 表示已停止，`AUTHENTICATION_REQUIRED` 需要刷新登录态，`AGENT_RUN_FAILED` 可在核对历史后重试 |
@@ -165,7 +165,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，本次执行已结束，待处理的同步提问和审批已取消。刷新登录态后重新读取会话详情，同步实际工具结果及 Canvas。用户可发送新消息或点击继续。
 
-服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`canContinue`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
+客户端发送图文消息时立即回显，收到明确拒收响应时撤销回显。答复和审批决定在服务端接受后展示。收到正常结束事件即可按新状态操作，`canContinue` 为 `false`。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`canContinue`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 

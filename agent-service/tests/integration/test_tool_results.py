@@ -51,6 +51,15 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
         receipts = [r for r in history if r["kind"] == "tool_result"]
         assert [r["toolCallId"] for r in receipts] == ["first", "another", "same"]
         live = [e for e in events if e["type"] == "TOOL_CALL_RESULT"]
+        assert (
+            [e["metadata"]["status"] for e in live]
+            == [r["status"] for r in receipts]
+            == [
+                "error",
+                "success",
+                "success",
+            ]
+        )
         assert [(e["toolCallId"], e["content"]) for e in live] == [
             (r["toolCallId"], r["content"]) for r in receipts
         ]
@@ -82,6 +91,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     result = json.loads(message.text)
     assert message.status == "error"
     (receipt,) = [e for e in done if e["type"] == "TOOL_CALL_RESULT"]
+    assert receipt["metadata"]["status"] == "error"
     assert receipt["toolCallId"] == "cancel" and json.loads(receipt["content"]) == result
     if isinstance(failure, httpx2.ConnectTimeout):
         assert result["code"] == "SERVICE_UNAVAILABLE" and "outcome" not in result

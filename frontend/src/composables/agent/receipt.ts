@@ -79,7 +79,7 @@ export function receipt(result: AgentSchema<'ToolResultItem'>, call?: AgentSchem
   try { value = JSON.parse(result.content) } catch { value = result.content }
   const data: Data = value && typeof value === 'object' && !Array.isArray(value) ? value as Data : {}
   const name = call?.name ?? ''
-  const failed = result.status === 'error' || (!!data.code && data.code !== 'SUCCESS')
+  const failed = result.status === 'error'
   const unknown = data.outcome === 'unknown'
   const image = !failed && !unknown ? imagePath(name, data) : undefined
   const plain = typeof value === 'string'

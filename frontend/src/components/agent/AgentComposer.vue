@@ -93,10 +93,11 @@ function enter(event: Event | KeyboardEvent) {
         <button type="button" aria-label="添加图片" title="添加图片" :disabled="disabled" @click="fileInput?.click()"><ImagePlus :size="20" /></button>
         <button type="button" aria-label="添加引用" title="添加引用" :disabled="disabled" @click="picking = true"><Link2 :size="20" /></button>
         <span v-if="thread?.view.stopping" role="status">正在停止…</span>
+        <span v-else-if="thread?.view.error" role="status">等待重新加载</span>
         <span v-else-if="waiting" role="status">等待答复或确认</span>
         <span v-else-if="running" role="status">{{ viewer ? '其他窗口正在执行' : '助手正在处理…' }}</span>
         <small v-if="draft.text.length > 7500">{{ draft.text.length }} / 8000</small>
-        <button v-if="thread && showStop" class="send" type="button" :disabled="busy" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
+        <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !!thread.view.error" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
           <Square :size="14" fill="currentColor" />
         </button>
         <button v-else-if="thread && showContinue" class="send" type="button" :disabled="disabled" aria-label="继续" title="继续"

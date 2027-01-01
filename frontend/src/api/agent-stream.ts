@@ -41,7 +41,8 @@ export async function streamRun(threadId: string, input: RunInput, subscriber: A
       }
       if (!response.ok) {
         const data: AgentSchema<'ErrorResponse'> | undefined = await response.json().catch(() => undefined)
-        failure = new ApiError(data?.errors?.map(field => field.message).join('；') || data?.message || '无法启动助手，请稍后重试', response.status)
+        failure = new ApiError(data?.errors?.map(field => field.message).join('；') || data?.message || '无法启动助手，请稍后重试',
+          response.status, data?.code === 'SERVICE_UNAVAILABLE' ? data.code : undefined)
         throw failure
       }
       return response

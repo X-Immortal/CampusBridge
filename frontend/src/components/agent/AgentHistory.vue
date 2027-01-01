@@ -83,5 +83,6 @@ nav { flex: 1; overflow: auto; }
 @media (hover: hover) {
   .row:not(:hover, :focus-within) button:not([aria-expanded="true"]) { opacity: 0; }
 }
+.is-danger { color: var(--color-danger-text); }
 .settings { border-top: 1px solid var(--color-divider); color: var(--color-text-secondary); }
 </style>

@@ -204,7 +204,7 @@ A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验
 `ag-ui-langgraph` 将执行生命周期、文字流、工具调用与结果、错误、用量和中断转换为 AG-UI 事件。`CampusUiAgent` 接入运行上下文并适配展示内容。SSE 仅向发起窗口传输本次事件。框架内部状态和完整消息快照留在服务端。历史、Canvas 和账号设置分别通过对应的 API 读取。
 
 - **提问与审批。** 使用 `_interrupts_to_agui()` 将每个 LangGraph 中断映射为带标识、原因和展示数据的 AG-UI 中断。同步提问和审批随 `RUN_FINISHED.outcome.interrupts` 交付，按中断 ID 分别恢复。异步提问使用 `ACTIVITY_SNAPSHOT`。两种提问共用卡片结构。
-- **工具回执。** 直接使用 SDK 的工具事件。中间件返回的 `ToolMessage` 若需要对外展示且 SDK 没有对应事件，可在当前工具节点的 `on_chain_end` 读取输出并转换一次。图片与文件工具仅向客户端传递简短回执。历史查询独立读取检查点。
+- **工具回执。** 在 SDK 的 `TOOL_CALL_RESULT.metadata.status` 中传递 LangChain `ToolMessage.status`，与历史回执使用同一执行结果。中间件返回的 `ToolMessage` 若需要对外展示且 SDK 没有对应事件，可在当前工具节点的 `on_chain_end` 读取输出并转换一次。图片与文件工具仅向客户端传递简短回执。历史查询独立读取检查点。
 - **界面构建。** 工具名与首段参数同一片段到达时，保留首段参数供流式预览使用。A2UI 更新与异步提问通过活动事件交付。
 
 #### 内部模型调用与用量统计

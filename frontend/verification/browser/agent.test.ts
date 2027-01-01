@@ -112,10 +112,14 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
     return respond(route, [{ type: 'RUN_FINISHED', threadId, runId: requests[0].runId,
       outcome: { type: 'interrupt', interrupts: [{ id: 'publish', reason: 'tool_approval', metadata: approval }] } }], false)
   })
+  await button(other, '重新加载').click()
   await other.getByPlaceholder('填写答复').fill('北门')
   await button(other, '提交答复').click()
   await other.getByPlaceholder('填写答复').waitFor({ state: 'hidden' })
   await button(other, '同意').click()
+  await other.getByText('连接已中断').waitFor()
+  await button(other, '重新加载').click()
+  await other.getByText('连接已中断').waitFor({ state: 'hidden' })
   await button(other, '停止').waitFor()
   assert.notEqual(owner, first)
   assert.deepEqual(requests.map(r => r.resume), [
@@ -171,7 +175,11 @@ browserTest('流建立前共用登录续期，断流只核对历史，图文及�
   await page.locator('.composer input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
   await message(page).fill('送到这里')
   await button(page, '发送').click()
-  await page.getByText(/连接已中断/).waitFor()
+  await page.getByText('连接已中断').waitFor()
+  assert.equal(await message(page).inputValue(), '')
+  await button(page, '重新加载').click()
+  await page.getByText('连接已中断').waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('article.user').count(), 1)
   assert.deepEqual(sent, ['Bearer ' + token, 'Bearer ' + token + '2'])
   assert.deepEqual(history[0].kind === 'message' && history[0].content, [
     { type: 'text', text: '送到这里' }, { type: 'image', source: { type: 'data', mimeType: 'image/png', value: image.toString('base64') } }
@@ -187,10 +195,115 @@ browserTest('流建立前共用登录续期，断流只核对历史，图文及�
   assert.equal(await message(page).inputValue(), '')
   state.executionState = 'idle'
   state.canContinue = true
-  await page.reload()
+  await button(page, '重新加载').click()
   await button(page, '继续').waitFor()
   assert.equal(await page.locator('article').count(), 2)
   assert.equal(runs, 2)
+})
+
+browserTest('首条消息立即显示，正常结束只用流式回复和工具状态更新对话', async page => {
+  const state = detail({ title: null })
+  let release!: () => void
+  const created = new Promise<void>(resolve => { release = resolve })
+  let reads = 0
+  await setup(page, state)
+  await page.route(thread + '?*', route => {
+    reads++
+    return result(route, state)
+  })
+  await page.route(api + '/threads', async route => {
+    await created
+    await result(route, state)
+  })
+  await page.route(stream, route => {
+    state.title = '帮我查通知'
+    const calls = ['success', 'error'].flatMap((status, index) => {
+      const toolCallId = 'notify' + index
+      return [
+        { type: 'TOOL_CALL_START', toolCallId, toolCallName: 'list_notifications' },
+        { type: 'TOOL_CALL_ARGS', toolCallId, delta: '{}' },
+        { type: 'TOOL_CALL_END', toolCallId },
+        { type: 'TOOL_CALL_RESULT', toolCallId, messageId: 'result' + index, role: 'tool', content: '{}', metadata: { status } }
+      ]
+    })
+    return respond(route, [...calls,
+      { type: 'TEXT_MESSAGE_START', messageId: 'reply', role: 'assistant' },
+      { type: 'TEXT_MESSAGE_CONTENT', messageId: 'reply', delta: '查到一条新通知。' },
+      { type: 'TEXT_MESSAGE_END', messageId: 'reply' }
+    ])
+  })
+  await page.goto('/workspace/agent')
+  await message(page).fill('帮我查通知')
+  await button(page, '发送').click()
+  await page.locator('article.user').getByText('帮我查通知').waitFor()
+  assert.equal(await message(page).inputValue(), '')
+  release()
+  await page.locator('article.assistant').getByText('查到一条新通知。').waitFor()
+  await page.getByRole('heading', { name: '帮我查通知' }).waitFor()
+  await page.getByText('查询通知 · 已完成').waitFor()
+  await page.getByText('查询通知 · 办理失败').waitFor()
+  assert.equal(await page.locator('article.user').count(), 1)
+  assert.equal(await button(page, '继续').count(), 0)
+  assert.equal(reads, 0)
+})
+
+browserTest('收到开始事件前断线，保留回显，手动加载后以已保存的消息为准', async page => {
+  const state = detail()
+  await setup(page, state)
+  let reads = 0
+  let submissions = 0
+  await page.route(thread + '?*', route => {
+    reads++
+    return result(route, state)
+  })
+  await page.route(stream, route => {
+    submissions++
+    state.timeline = [{ kind: 'message', role: 'user', content: '帮我查通知', itemId: 'message:server' }]
+    state.executionState = 'running'
+    state.isInitiator = true
+    return route.abort('connectionreset')
+  })
+  await page.goto(url)
+  await message(page).fill('帮我查通知')
+  await button(page, '发送').click()
+  await page.getByText('连接已中断').waitFor()
+  assert.equal(await message(page).inputValue(), '')
+  assert.equal(await page.locator('article.user').count(), 1)
+  await page.evaluate(() => {
+    window.dispatchEvent(new Event('focus'))
+    document.dispatchEvent(new Event('visibilitychange'))
+  })
+  assert.equal(reads, 1)
+  await button(page, '重新加载').click()
+  await page.getByText('连接已中断').waitFor({ state: 'hidden' })
+  await button(page, '停止').waitFor()
+  assert.equal(await page.locator('article.user').count(), 1)
+  await page.clock.install()
+  await page.clock.fastForward(6000)
+  state.executionState = 'idle'
+  state.timeline.push({ kind: 'message', role: 'assistant', itemId: 'message:reply', content: '已查询。' })
+  await button(page, '重新加载').click()
+  await page.locator('article.assistant').getByText('已查询。').waitFor()
+  assert.equal(reads, 3)
+  assert.equal(submissions, 1)
+  assert.equal(await page.locator('article.user').count(), 1)
+  assert.equal(await message(page).inputValue(), '')
+})
+
+browserTest('服务端明确拒收后移除回显并恢复图文和原引用', async page => {
+  const state = detail()
+  await setup(page, state)
+  await page.route(stream, route => route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '图片不符合要求' } }))
+  await page.goto(url + '?draft=5&version=3')
+  await button(page, '移除草稿 #5').waitFor()
+  await page.locator('.composer input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
+  await message(page).fill('  看看这张图  ')
+  await button(page, '发送').click()
+  await page.getByText('图片不符合要求').waitFor()
+  assert.equal(await page.locator('article.user').count(), 0)
+  assert.equal(await message(page).inputValue(), '  看看这张图  ')
+  await button(page, '移除图片 1').waitFor()
+  await button(page, '移除草稿 #5').waitFor()
 })
 
 browserTest('从任务详情引用所见版本，追加帖子并移除多余引用，窄屏返回保留输入和顺序', async page => {
@@ -386,10 +499,22 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
     state.executionState = 'idle'
     state.timeline.push({ kind: 'message', role: 'assistant', itemId: 'message:a2', content: '已确认取件地点。' })
-    output!.end(frame({ type: 'RUN_FINISHED', threadId, runId }))
+    await page.route(thread + '/steer', route => route.abort('connectionreset'))
+    await message(page).fill('改到下午')
+    await button(page, '发送').click()
+    await page.getByText(/未能确认补充要求/).waitFor()
+    assert.equal(await message(page).inputValue(), '')
+    assert.equal(await page.locator('article.user').getByText('改到下午').count(), 1)
+    output!.write(frame({ type: 'RUN_FINISHED', threadId, runId }))
     await button(page, '发送').waitFor()
     assert.ok(await button(page, '发送').isDisabled())
     assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
+    await page.route(stream, route => respond(route))
+    await message(page).fill('下一轮')
+    await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
+    output!.end()
+    await page.locator('article.user').getByText('下一轮').waitFor()
+    assert.equal(await page.getByText('连接已中断').count(), 0)
     await page.reload()
     await page.locator('article.assistant').getByText('已确认取件地点。').waitFor()
     await page.locator('article.assistant').getByText(text).waitFor()

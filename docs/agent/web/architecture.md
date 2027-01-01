@@ -20,21 +20,23 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 普通请求沿用 [Axios 请求处理](../../../frontend/src/api/http.ts)和[登录会话管理](../../../frontend/src/stores/session.ts)。业务接口使用 `/api/v1`，助手 REST 和事件流使用 `/api/agent/v1`。本地开发时，在 [Vite 配置](../../../frontend/vite.config.ts)的通用 `/api` 代理前添加 `/api/agent/` 规则，指向[助手服务](../service/development.md)（默认 `http://127.0.0.1:8000`）。部署时由同源网关分流。
 
-每次请求从当前会话取得内存中的 Bearer 令牌。REST 和事件流共用续期机制。运行中收到 `AUTHENTICATION_REQUIRED` 时，本轮已结束，续期后重新读取会话详情。流中断后先核对历史和执行状态，避免重复提交已受理的输入。
+每次请求从当前会话取得内存中的 Bearer 令牌。REST 和事件流共用续期机制。运行中收到 `AUTHENTICATION_REQUIRED` 时，本轮已结束，续期后重新读取会话详情。流中断后保留已有回显，用户点击“重新加载”时用会话详情替换本地时间线。
 
-每个标签页创建独立的随机 UUID，路由切换时沿用。按[窗口标识约定](../api-guide.md#1-登录与会话)发送 `X-Window-Id`。重新载入后以详情中的 `executionState` 和 `isInitiator` 判断可用操作。会话仍在执行且没有事件流时，在查看期间定期刷新详情。
+每个标签页创建独立的随机 UUID，路由切换时沿用。按[窗口标识约定](../api-guide.md#1-登录与会话)发送 `X-Window-Id`。重新载入后以详情中的 `executionState` 和 `isInitiator` 判断可用操作。会话仍在执行且没有事件流时，提供手动重新加载入口。
 
 | 用户操作 | 客户端处理 |
 | --- | --- |
 | 新消息 | 只发送本次用户图文消息，按显示顺序附上 `forwardedProps.references`。SDK 保存的历史留在客户端 |
 | 表单提交或异步答复 | 按[提问与审批](../api-guide.md#4-提问与审批)和[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
-| 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。按服务端返回的消息编号与历史合并 |
+| 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。沿用本地回显，送达情况未知时提示用户核对 |
 | 停止或继续 | 停止调用会话 Stop 接口。返回 `cancelled: false` 时保持原流，按终止事件或会话详情更新按钮。会话详情的 `canContinue` 决定空闲时能否继续。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
 | 同步答复或工具审批 | 使用新 `runId`，按 `interruptId` 逐项提交 `resume`，省略 `forwardedProps` |
 
 ## 3. 消息渲染与编辑同步
 
-按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。业务图片通过 1.0 的受保护接口读取。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
+用户消息先以临时编号展示。服务端独立分配消息编号，重新加载时采用历史记录中的编号。收到 `RUN_FINISHED` 后直接使用事件流中的内容和结束状态，正常完成时清除继续入口，等待答复时展示 `outcome.interrupts`。停止或执行失败后读取详情确认 `canContinue` 和已保存的结果。
+
+按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
 收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。界面事件按 `presentation` 选择内嵌容器或 Canvas，将 `a2ui_operations` 交给 SDK。内嵌历史使用时间线中的 `operations`，Canvas 从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 

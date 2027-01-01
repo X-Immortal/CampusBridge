@@ -156,7 +156,10 @@ class CampusUiAgent(LangGraphAgent):
             return
         receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
         # The SDK accepts both LangChain ToolMessage and an untyped legacy variant.
-        yield from super()._tool_result_events(receipt, event)  # pyright: ignore[reportUnknownMemberType]
+        for item in super()._tool_result_events(receipt, event):  # pyright: ignore[reportUnknownMemberType]
+            if isinstance(item, ToolCallResultEvent):
+                item.metadata = {**(item.metadata or {}), "status": tool_msg.status}
+            yield item
 
     async def get_state_and_messages_snapshots(
         self, config: RunnableConfig
