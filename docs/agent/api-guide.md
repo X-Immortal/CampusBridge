@@ -232,7 +232,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 5.2 Canvas 查询与保存
 
-一个会话可有多个 Canvas。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。画布标题 `title` 和摘要 `summary` 均为非空文本，分别最多 80 和 240 个字符。
+一个会话可保存多个 Canvas。当前画布的 `open` 为 `true`，其余为 `false`。没有当前画布时，所有画布的 `open` 均为 `false`。每个 Canvas 使用 `presentation: canvas`，在所属会话内按 `surfaceId` 定位。画布标题 `title` 和摘要 `summary` 均为非空文本，分别最多 80 和 240 个字符。
 
 | 方法与路径 | 用法 |
 | --- | --- |
@@ -248,13 +248,13 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 }
 ```
 
-关闭和重新打开分别提交 `open: false` 和 `open: true`，可单独操作。收起面板只改变本机显示。保存 Canvas 仅更新 2.0 的记录，写入个人草稿箱和发布任务分别调用对应的 1.0 业务工具。
+切换前先保存当前画布的修改，再向目标画布提交 `open: true`。服务端在一次事务中切换当前画布。提交 `open: false` 仅在目标仍为当前画布时将其关闭。单独切换或关闭保留原修订号。收起面板只改变本机显示。保存 Canvas 仅更新 2.0 的记录，写入个人草稿箱和发布任务分别调用对应的 1.0 业务工具。
 
 ### 5.3 随输入携带编辑上下文
 
 Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#client-to-server-updates)。发起新一轮或点击继续前，客户端立即提交尚未保存的修改，保存成功后再发送本次输入。保存失败时保留本地编辑和待发送的输入，提示用户重试。
 
-发送消息、Steer、提交组件动作或点击继续时，在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供所有已打开 Canvas 的完整绑定数据。`forwardedProps.canvasRevisions` 是应用附带的所见修订号映射。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
+发送消息、Steer、提交组件动作或点击继续时，在 `forwardedProps.a2uiClientDataModel.surfaces` 中按 `surfaceId` 提供当前画布的完整绑定数据。`forwardedProps.canvasRevisions` 与 `surfaces` 使用相同的键，最多包含一份画布。没有当前画布时省略这两个字段。两者仅供模型理解本次输入，传递上下文本身不产生新修订。
 
 例如，地点保存成功后修订号为 2，用户接着要求调整报酬。
 

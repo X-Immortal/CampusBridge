@@ -110,15 +110,15 @@ onMounted(() => {
           </h1>
           <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
           <template v-if="thread?.canvases.editors.size && panel">
-            <el-popover v-if="panel.expanded && panel.selected && !panel.directory && !overlay" :key="id" ref="directory"
+            <el-popover v-if="panel.expanded && panel.activeId && !panel.directory && !overlay" :key="id" ref="directory"
               trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px' }">
               <template #reference>
                 <button type="button" class="panel-action" aria-label="画布列表" title="画布列表"><List :size="18" /></button>
               </template>
-              <CanvasDirectory class="floating" :canvases="thread.canvases" @select="directory?.hide()" @keydown.esc="directory?.hide()" />
+              <CanvasDirectory class="floating" :thread="thread" @select="directory?.hide()" @keydown.esc="directory?.hide()" />
             </el-popover>
             <template v-else-if="!panel.expanded">
-              <button v-if="panel.selected && !panel.directory" type="button" class="panel-action" aria-label="画布列表" title="画布列表"
+              <button v-if="panel.activeId && !panel.directory" type="button" class="panel-action" aria-label="画布列表" title="画布列表"
                 @click="thread.canvases.showDirectory()"><List :size="18" /></button>
               <button type="button" class="panel-action" aria-label="编辑区" title="展开编辑区" @click="panel.expanded = true"><PanelRightOpen :size="18" /></button>
             </template>
@@ -155,7 +155,7 @@ onMounted(() => {
         <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">
           <CanvasPanel :key="id" :thread="thread" />
         </el-drawer>
-        <CanvasPanel v-else-if="panel.expanded" resizable :key="id" class="side-editor" :thread="thread" />
+        <CanvasPanel v-else-if="panel.expanded" :key="id" class="side-editor" :thread="thread" />
       </template>
     </ResizableColumns>
     <AgentSettings v-if="settings" v-model="settings" />
@@ -175,9 +175,6 @@ header a { display: flex; color: var(--color-text-secondary); }
 header .panel-action { padding: 7px; color: var(--color-text-secondary); }
 .panel-action + .panel-action { margin-left: -8px; }
 .floating { max-height: min(64dvh, 540px); }
-.agent-main:has(> .maximized) { grid-template-columns: 1fr; }
-.agent-main:has(> .maximized) > .conversation, .agent-main:has(> .maximized) > :deep(.pane-divider) { display: none; }
-.side-editor.maximized { width: 100%; }
 h1 { display: flex; margin: 0 auto 0 0; min-width: 0; font-size: var(--font-size-base); font-weight: 500; }
 h1 :deep(.el-dropdown) { min-width: 0; color: inherit; font: inherit; }
 h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }

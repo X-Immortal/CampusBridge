@@ -1765,6 +1765,7 @@ components:
               exclusiveMaximum: 9.223372036854776e+18
               exclusiveMinimum: 0.0
           type: object
+          maxProperties: 1
           title: Canvasrevisions
         continue:
           type: boolean

@@ -22,6 +22,7 @@ def upgrade() -> None:
         sa.Column("thread_id", sa.String(64), primary_key=True),
         sa.Column("user_id", sa.BigInteger, nullable=False),
         sa.Column("title", sa.String(120)),
+        sa.Column("active_surface_id", sa.String(80)),
         sa.Column("status", sa.String(10), nullable=False, server_default="ACTIVE"),
         sa.Column(
             "created_at", sa.DateTime(timezone=True), nullable=False, server_default=sa.func.now()
@@ -65,7 +66,6 @@ def upgrade() -> None:
         sa.Column("title", sa.String(80)),
         sa.Column("summary", sa.String(240)),
         sa.Column("revision", sa.BigInteger),
-        sa.Column("open", sa.Boolean),
         sa.CheckConstraint(
             "(presentation = 'inline' AND title IS NULL AND summary IS NULL) OR "
             "(presentation = 'canvas' AND title IS NOT NULL AND btrim(title) <> '' "
@@ -73,14 +73,23 @@ def upgrade() -> None:
             name="ck_surface_description",
         ),
         sa.CheckConstraint(
-            "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
-            "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",
+            "(presentation = 'inline' AND revision IS NULL) OR "
+            "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0)",
             name="ck_surface_presentation",
         ),
     )
 
+    op.create_foreign_key(
+        "fk_thread_active_surface",
+        "agent_threads",
+        "agent_surfaces",
+        ["thread_id", "active_surface_id"],
+        ["thread_id", "surface_id"],
+    )
+
 
 def downgrade() -> None:
+    op.drop_constraint("fk_thread_active_surface", "agent_threads", type_="foreignkey")
     op.drop_table("agent_surfaces")
     op.drop_table("agent_pending_inputs")
     op.drop_table("agent_threads")

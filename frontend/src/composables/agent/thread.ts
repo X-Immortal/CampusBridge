@@ -34,7 +34,7 @@ export function createConversation(id: string, directory: {
   })
 
   function available() {
-    return view.loaded && !view.error && !view.busy && !view.stopping && (!view.connected || log.state === 'running')
+    return view.loaded && !view.error && !view.busy && !canvases.switching && !view.stopping && (!view.connected || log.state === 'running')
   }
 
   const controls = {
@@ -83,7 +83,7 @@ export function createConversation(id: string, directory: {
       log.pending = detail.pendingInterrupts
       log.initiator = detail.isInitiator
       view.canContinue = detail.canContinue
-      detail.canvases.forEach(snapshot => canvases.load(snapshot))
+      canvases.restore(detail.canvases)
       view.title = detail.title ?? ''
       directory.loaded(detail)
       view.loaded = true

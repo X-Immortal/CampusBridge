@@ -1,10 +1,11 @@
 import { reactive, shallowReactive } from 'vue'
 import { getCanvas, saveCanvas, type AgentSchema, type Canvas } from '@/api/agent'
 import { announceChange } from '@/composables/tabChanges'
+import { useAction } from '@/composables/useRequest'
 import { ApiError } from '@/api/http'
 import { createSurface, type Surface, type SurfaceFrame } from './surface'
 
-type Editor = Pick<Canvas, 'title' | 'summary' | 'revision' | 'open'> & {
+type Editor = Pick<Canvas, 'title' | 'summary' | 'revision'> & {
   id: string
   surface?: Surface
   dirty: boolean
@@ -16,7 +17,8 @@ type Editor = Pick<Canvas, 'title' | 'summary' | 'revision' | 'open'> & {
 
 export function createCanvases(threadId: string, submit: (action: AgentSchema<'UserAction'>) => void, refresh: () => void) {
   const editors = shallowReactive(new Map<string, Editor>())
-  const panel = reactive({ selected: '', expanded: false, directory: false })
+  const panel = reactive({ activeId: '', expanded: false, directory: false })
+  const { run, busy: switching } = useAction()
   let disposed = false
 
   function showDirectory() {
@@ -24,26 +26,30 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     panel.expanded = true
   }
 
-  function select(id: string) {
-    panel.selected = id
+  function showEditor(id: string) {
+    panel.activeId = id
     panel.directory = false
     panel.expanded = true
   }
 
-  function load(snapshot: Canvas, reveal = false) {
-    const { surfaceId: id, title, summary, revision, open, operations } = snapshot
+  function restore(snapshots: Canvas[]) {
+    const initial = !editors.size
+    for (const snapshot of snapshots) load(snapshot)
+    panel.activeId = snapshots.find(item => item.open)?.surfaceId ?? ''
+    if (initial && panel.activeId) showEditor(panel.activeId)
+  }
+
+  function load(snapshot: Canvas) {
+    const { surfaceId: id, title, summary, revision, operations } = snapshot
     const previous = editors.get(id)
     if (disposed || (previous && previous.revision > revision)) return
     if (previous?.dirty || previous?.saving) {
       if (revision > previous.revision && !previous.saving) previous.conflict = snapshot
       return
     }
-    if (previous?.revision === revision && previous.surface) {
-      if (reveal && open) select(id)
-      return
-    }
+    if (previous?.revision === revision && previous.surface) return
     previous?.surface?.dispose()
-    const editor = shallowReactive<Editor>({ id, title, summary, revision, open, dirty: false, error: '' })
+    const editor = shallowReactive<Editor>({ id, title, summary, revision, dirty: false, error: '' })
     editors.set(id, editor)
     try {
       const surface = createSurface(id, operations, submit)
@@ -57,14 +63,14 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     } catch {
       editor.error = '编辑区加载失败，请刷新会话'
     }
-    if (open && (reveal || (!panel.selected && !panel.directory))) select(id)
   }
 
   async function update(frame: Extract<SurfaceFrame, { presentation: 'canvas' }>) {
     const { surfaceId, title, summary, revision, open, baseRevision, a2ui_operations: operations } = frame
     const editor = editors.get(surfaceId)
     if (operations.some(op => 'createSurface' in op)) {
-      load({ surfaceId, title, summary, revision, open, operations }, true)
+      load({ surfaceId, title, summary, revision, open, operations })
+      if (open) showEditor(surfaceId)
       return
     }
     if (editor && revision <= editor.revision) return
@@ -77,7 +83,6 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
         editor.title = title
         editor.summary = summary
         editor.revision = revision
-        editor.open = open
         return
       } catch {
         editor.dirty = false
@@ -87,17 +92,16 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     load(await getCanvas(threadId, surfaceId))
   }
 
-  async function persist(editor: Editor, open?: boolean) {
-    const data = editor.dirty ? editor.surface?.data() : undefined
+  async function persist(editor: Editor) {
+    const data = editor.surface?.data()
     editor.dirty = false
     editor.error = ''
     try {
-      const saved = await saveCanvas(threadId, editor.id, { revision: editor.revision, data, open })
+      const saved = await saveCanvas(threadId, editor.id, { revision: editor.revision, data })
       editor.revision = saved.revision
-      editor.open = saved.open
       if (!disposed) announceChange({ kind: 'agent', threadId })
     } catch (error) {
-      editor.dirty ||= !!data
+      editor.dirty = true
       editor.error = '保存失败，请重试'
       if (error instanceof ApiError && error.status === 409 && !disposed) {
         refresh()
@@ -108,25 +112,53 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     }
   }
 
-  async function flush(editor: Editor, open?: boolean): Promise<void> {
+  async function flush(editor: Editor): Promise<void> {
     clearTimeout(editor.timer)
     if (editor.saving) {
       await editor.saving
-      return flush(editor, open)
+      return flush(editor)
     }
+    if (!editor.dirty) return
     if (disposed || !editor.surface || editor.conflict) throw new Error('请先核对编辑区内容')
-    if (!editor.dirty && open === undefined) return
-    editor.saving = persist(editor, open).finally(() => { editor.saving = undefined })
+    editor.saving = persist(editor).finally(() => { editor.saving = undefined })
     await editor.saving
     if (editor.dirty) await flush(editor)
   }
 
-  async function toggle(editor: Editor) {
-    await flush(editor, !editor.open)
-    if (panel.selected === editor.id && !editor.open) {
-      panel.selected = [...editors.values()].find(item => item.open)?.id ?? ''
-      if (!panel.selected) panel.directory = true
+  async function switchCanvas(id: string | null) {
+    if (id === panel.activeId) {
+      showEditor(id)
+      return
     }
+    const current = editors.get(panel.activeId)
+    const target = id === null ? current : editors.get(id)
+    if (!target) return
+    await run(async () => {
+      if (current) {
+        try {
+          await flush(current)
+        } catch (error) {
+          panel.directory = false
+          throw error
+        }
+      }
+      if (disposed) return
+      try {
+        const revision = target.conflict?.revision ?? target.revision
+        const saved = await saveCanvas(threadId, target.id, { revision, open: id !== null })
+        if (disposed) return
+        load(saved)
+        if (saved.open) showEditor(saved.surfaceId)
+        else {
+          panel.activeId = ''
+          panel.directory = true
+        }
+        announceChange({ kind: 'agent', threadId })
+      } catch (error) {
+        if (error instanceof ApiError && error.status === 409) refresh()
+        throw error
+      }
+    })
   }
 
   function resolve(editor: Editor, keepLocal: boolean) {
@@ -135,20 +167,17 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     const local = keepLocal ? editor.surface?.data() : undefined
     editor.dirty = false
     editor.conflict = undefined
-    load(latest, true)
+    load(latest)
     if (local) editors.get(editor.id)?.surface?.model.dataModel.set('', local)
   }
 
   function context() {
-    const open = [...editors.values()].filter(item => item.open)
-    if (!open.length) return {}
-    const surfaces = Object.fromEntries(open.map(item => {
-      if (!item.surface || item.conflict || item.dirty || item.saving) throw new Error('请先保存编辑区')
-      return [item.id, item.surface.data()]
-    }))
+    const item = editors.get(panel.activeId)
+    if (!item) return {}
+    if (!item.surface || item.conflict || item.dirty || item.saving) throw new Error('请先保存编辑区')
     return {
-      a2uiClientDataModel: { version: 'v0.9.1' as const, surfaces },
-      canvasRevisions: Object.fromEntries(open.map(item => [item.id, item.revision]))
+      a2uiClientDataModel: { version: 'v0.9.1' as const, surfaces: { [item.id]: item.surface.data() } },
+      canvasRevisions: { [item.id]: item.revision }
     }
   }
 
@@ -162,7 +191,8 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   return {
-    editors, panel, select, showDirectory, load, update, toggle, resolve, flush, context, dispose,
+    editors, panel, showDirectory, restore, update, switchCanvas, resolve, flush, context, dispose,
+    get switching() { return switching.value },
     flushAll: () => Promise.all([...editors.values()].filter(e => e.dirty || e.saving).map(e => flush(e)))
   }
 }

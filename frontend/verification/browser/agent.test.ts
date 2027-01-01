@@ -70,50 +70,27 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
   }
 })
 
-browserTest('画布按标题和摘要切换，助手可展开同版本画布，单独改名时保留内容', async page => {
+browserTest('助手切换同版本画布，单独改名时保留内容，下一轮只发送当前画布', async page => {
   const draft = canvas('东门', 1)
   const second = { ...canvas('西门', 2, true, 'second'), title: '送件安排', summary: '填写送达地点。' }
   const closed = { ...canvas('南门', 3, false, 'old'), title: '苏州校区图书馆代取资料并送至学生宿舍楼的旧草稿', summary: '已归档的取件地点。' }
-  await setup(page, detail({ canvases: [draft, second, closed] }))
+  await setup(page, detail({ canvases: [draft, { ...second, open: false }, closed] }))
   const snapshot = ({ operations, ...info }: Canvas, baseRevision?: number) => ({
     type: 'ACTIVITY_SNAPSHOT', messageId: info.surfaceId, activityType: 'a2ui-surface',
     content: { ...info, presentation: 'canvas', baseRevision, a2ui_operations: baseRevision ? [] : operations }
   })
   const events = [
     snapshot(second), snapshot(draft), snapshot({ ...draft, revision: 2, title: '搬书任务', summary: '搬运图书。' }, 1),
-    snapshot({ ...closed, revision: 4, open: true })
+    snapshot({ ...closed, open: true })
   ]
-  await page.route(stream, route => respond(route, [events.shift()!]))
+  const contexts: unknown[] = []
+  await page.route(stream, route => {
+    contexts.push(route.request().postDataJSON().forwardedProps.canvasRevisions)
+    return respond(route, [events.shift()!])
+  })
   await page.goto(url)
   const panel = page.locator('.canvas')
   const input = panel.locator('input[type=text]')
-  await button(panel, second.title).click()
-  assert.equal(await input.inputValue(), '西门')
-  await button(panel, '放大编辑区').click()
-  assert.equal(await page.locator('.conversation').isVisible(), false)
-  await button(panel, '从列表选择画布').click()
-  assert.ok(await page.locator('.conversation').isVisible())
-  await button(panel, '返回画布').click()
-  await button(panel, '还原编辑区').click()
-  await button(page, '画布列表').click()
-  const menu = page.getByRole('navigation', { name: '会话画布' })
-  await menu.getByText(second.summary).waitFor()
-  await menu.getByText('已关闭').waitFor()
-  await menu.getByText(closed.title).click()
-  assert.equal(await input.inputValue(), '南门')
-  await page.setViewportSize({ width: 320, height: 740 })
-  await page.locator('.el-drawer .canvas').waitFor()
-  await page.waitForFunction(() => {
-    const tab = document.querySelector('.el-drawer .tab.active')
-    if (!tab) return false
-    const bounds = tab.getBoundingClientRect()
-    const strip = tab.parentElement!.getBoundingClientRect()
-    return bounds.left >= strip.left - 1 && bounds.right <= strip.right + 1
-  }, null, { timeout: 3000 })
-  const reopen = button(panel, '重新打开')
-  assert.ok(await reopen.evaluate(el => el.scrollWidth <= el.clientWidth))
-  await page.setViewportSize({ width: 1280, height: 800 })
-  await page.locator('.side-editor').waitFor()
   await button(page, '收起编辑区').click()
   for (const [request, title, value] of [
     ['打开送件安排', second.title, '西门'], ['切回代取任务', draft.title, '东门'],
@@ -121,41 +98,77 @@ browserTest('画布按标题和摘要切换，助手可展开同版本画布，�
   ]) {
     await message(page).fill(request)
     await button(page, '发送').click()
-    await panel.getByRole('button', { name: title, exact: true, pressed: true }).waitFor()
-    await button(panel, '关闭画布 ' + title).waitFor()
+    await panel.getByText(title, { exact: true }).waitFor()
     assert.equal(await input.inputValue(), value)
   }
-  await button(panel, '从列表选择画布').click()
-  await menu.getByText('搬运图书。').waitFor()
-  assert.equal(await menu.getByText('已关闭').count(), 0)
-  await button(panel, '返回画布').click()
+  assert.deepEqual(contexts, [{ draft: 1 }, { second: 2 }, { draft: 1 }, { draft: 2 }])
+  await page.setViewportSize({ width: 320, height: 740 })
+  await page.locator('.el-drawer .canvas').waitFor()
+  assert.ok(await panel.locator('header').evaluate(el => el.scrollWidth <= el.clientWidth))
+  await button(panel, '返回画布列表').click()
+  await panel.getByText('搬运图书。').waitFor()
+  const current = panel.locator('[aria-current=true]')
+  assert.ok((await current.textContent())?.includes(closed.title))
+  await current.click()
   assert.equal(await input.inputValue(), '南门')
 })
 
-browserTest('在侧栏浏览全部画布，关闭后台标签保留当前画布和输入', async page => {
+browserTest('从浮动列表切换前保存编辑，另一窗口同步当前画布，返回列表不关闭画布', async page => {
   const draft = canvas('东门', 1)
-  const second = { ...canvas('西门', 2, true, 'second'), title: '送件安排' }
+  const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排', summary: '填写送达地点。' }
   const state = detail({ canvases: [draft, second] })
+  const changes: AgentSchema<'CanvasChange'>[] = []
   await setup(page, state)
-  await page.route(thread + '/canvases/draft', route => {
+  await page.context().route(thread + '/canvases/*', route => {
     const change = route.request().postDataJSON()
-    state.canvases[0] = canvas(change.data?.fields.location ?? '北门', change.revision + 1, change.open)
-    return result(route, state.canvases[0])
+    changes.push(change)
+    const target = state.canvases.find(item => route.request().url().endsWith('/' + item.surfaceId))!
+    if (change.data) Object.assign(target, canvas(change.data.fields.location, change.revision + 1))
+    if (change.open) for (const item of state.canvases) item.open = item === target
+    return result(route, target)
+  })
+  const other = await page.context().newPage()
+  await Promise.all([page.goto(url), other.goto(url)])
+  const input = page.locator('.canvas input[type=text]')
+  await other.locator('.canvas').getByText(draft.title).waitFor()
+  await input.fill('北门')
+  await button(page, '画布列表').click()
+  await page.getByText(second.summary).click()
+  await page.locator('.canvas').getByText(second.title).waitFor()
+  assert.equal(await input.inputValue(), '西门')
+  await other.locator('.canvas').getByText(second.title).waitFor()
+  await button(page, '返回画布列表').click()
+  await button(page, '收起编辑区').click()
+  await button(page, '编辑区').click()
+  await page.locator('.canvas').getByText(draft.title).click()
+  await page.locator('.canvas header').getByText(draft.title).waitFor()
+  assert.equal(await input.inputValue(), '北门')
+  assert.deepEqual(changes, [
+    { revision: 1, data: { fields: { location: '北门', rewardAmount: 10 } } },
+    { revision: 2, open: true }, { revision: 2, open: true }
+  ])
+  await other.locator('.canvas').getByText(draft.title).waitFor()
+  assert.equal(await other.locator('.canvas input[type=text]').inputValue(), '北门')
+})
+
+browserTest('画布保存失败时中止切换，保留输入供用户重试', async page => {
+  const draft = canvas('东门', 1)
+  const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排' }
+  await setup(page, detail({ canvases: [draft, second] }))
+  const changes: AgentSchema<'CanvasChange'>[] = []
+  await page.route(thread + '/canvases/*', route => {
+    changes.push(route.request().postDataJSON())
+    return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '写入失败' } })
   })
   await page.goto(url)
-  const input = page.locator('.canvas input[type=text]')
+  const panel = page.locator('.canvas')
+  const input = panel.locator('input[type=text]')
   await input.fill('北门')
-  await button(page, '收起编辑区').click()
-  await button(page, '画布列表').click()
-  await page.locator('.canvas').getByText(second.title).click()
-  await button(page, '关闭画布 ' + draft.title).click()
-  await button(page, '关闭画布 ' + draft.title).waitFor({ state: 'hidden' })
-  assert.equal(await input.inputValue(), '西门')
-  assert.equal(state.canvases[0].open, false)
-  await button(page, '从列表选择画布').click()
-  await page.locator('.canvas').getByText(draft.title).click()
+  await button(panel, '返回画布列表').click()
+  await panel.getByText(second.title).click()
+  await panel.getByText('保存失败，请重试').waitFor()
   assert.equal(await input.inputValue(), '北门')
-  assert.ok(await page.locator('.canvas a2ui-surface').evaluate(el => el.hasAttribute('inert')))
+  assert.ok(changes.length > 0 && changes.every(change => change.data && change.open === undefined))
 })
 
 browserTest('拖动编辑区左边缘调整并记住宽度，双击恢复默认宽度', async page => {
@@ -195,7 +208,7 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
       state.canvases = [canvas('南门', 2)]
       return route.fulfill({ status: 409, json: { code: 'BUSINESS_CONFLICT', message: '编辑内容已更新' } })
     }
-    state.canvases = [canvas(change.data?.fields.location ?? '北门', change.revision + 1, change.open)]
+    state.canvases = [canvas(change.data?.fields.location ?? '北门', change.revision + (change.data ? 1 : 0), change.open)]
     return result(route, state.canvases[0])
   })
   await page.route(stream, route => {
@@ -221,8 +234,10 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   assert.equal(saves[1].revision, 2)
   assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { draft: 3 })
   assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { draft: { fields: { location: '北门', rewardAmount: 10 } } })
-  await button(page, '关闭画布 代取任务').click()
-  await page.getByText('已关闭', { exact: true }).waitFor()
+  await button(page, '画布操作').click()
+  await page.getByRole('menuitem', { name: '关闭画布' }).click()
+  await page.locator('.canvas').getByText('会话画布', { exact: true }).waitFor()
+  assert.equal(await page.locator('.canvas [aria-current=true]').count(), 0)
   await message(page).fill('再试一次')
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
   assert.equal(runs[1].forwardedProps?.canvasRevisions, undefined)
@@ -956,7 +971,7 @@ browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可�
   await setup(page, state)
   await page.route(thread + '/canvases/draft', route => {
     const change = route.request().postDataJSON()
-    state.canvases = [canvas(change.data?.fields.location ?? '北门', change.revision + 1, change.open ?? true)]
+    state.canvases = [canvas(change.data?.fields.location ?? '北门', change.revision + (change.data ? 1 : 0), change.open ?? true)]
     return result(route, state.canvases[0])
   })
   await page.goto(url)
@@ -972,11 +987,12 @@ browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可�
   assert.ok((await edit.locator('svg').boundingBox())!.width >= 16)
   assert.equal(await message(page).textContent(), '等一下发出')
   await edit.click()
-  await button(page, '关闭画布 代取任务').click()
-  await page.getByText('已关闭', { exact: true }).waitFor()
+  await button(page, '画布操作').click()
+  await page.getByRole('menuitem', { name: '关闭画布' }).click()
+  await page.locator('.canvas').getByText('会话画布', { exact: true }).waitFor()
+  assert.equal(await page.locator('.canvas [aria-current=true]').count(), 0)
   await page.getByText('填写地点和报酬。').click()
-  await button(page, '重新打开').click()
-  await button(page, '关闭画布 代取任务').waitFor()
+  await button(page, '画布操作').waitFor()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.locator('.side-editor').waitFor()
   assert.equal(await location.inputValue(), '北门')

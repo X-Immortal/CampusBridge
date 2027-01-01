@@ -8,6 +8,7 @@ from sqlalchemy import (
     DateTime,
     Enum,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     MetaData,
     String,
@@ -37,6 +38,13 @@ threads = Table(
     Column("thread_id", String(64), primary_key=True),
     Column("user_id", BigInteger, nullable=False),
     Column("title", String(120)),
+    Column("active_surface_id", String(80)),
+    ForeignKeyConstraint(
+        ["thread_id", "active_surface_id"],
+        ["agent_surfaces.thread_id", "agent_surfaces.surface_id"],
+        name="fk_thread_active_surface",
+        use_alter=True,
+    ),
     Column(
         "status",
         Enum(
@@ -84,7 +92,6 @@ surfaces = Table(
     Column("title", String(80)),
     Column("summary", String(240)),
     Column("revision", BigInteger),
-    Column("open", Boolean),
     CheckConstraint(
         "(presentation = 'inline' AND title IS NULL AND summary IS NULL) OR "
         "(presentation = 'canvas' AND title IS NOT NULL AND btrim(title) <> '' "
@@ -92,8 +99,8 @@ surfaces = Table(
         name="ck_surface_description",
     ),
     CheckConstraint(
-        "(presentation = 'inline' AND revision IS NULL AND open IS NULL) OR "
-        "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0 AND open IS NOT NULL)",
+        "(presentation = 'inline' AND revision IS NULL) OR "
+        "(presentation = 'canvas' AND revision IS NOT NULL AND revision > 0)",
         name="ck_surface_presentation",
     ),
 )
