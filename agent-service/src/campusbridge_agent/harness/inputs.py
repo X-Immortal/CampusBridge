@@ -283,24 +283,23 @@ def prepare_input(
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
     queued_replies: list[str | None],
-) -> PreparedRun:
+) -> tuple[PreparedRun, HumanMessage | None]:
     props = body.forwarded_props
     run = context.run
-    messages = snapshot_messages(snapshot)
-    for message in messages:
-        metadata = MessageMetadata.of(message)
+    for previous in snapshot_messages(snapshot):
+        metadata = MessageMetadata.of(previous)
         if metadata.surface_id:
             run.surface_ids.add(metadata.surface_id)
         if (card := metadata.question) and card.mode == QuestionMode.ASYNC:
             run.questions[card.question_id] = card
         if metadata.question_id:
             run.questions.pop(metadata.question_id, None)
-    run.preceding_inputs = len(queued_replies)
     for question_id in queued_replies:
         if question_id:
             run.questions.pop(question_id, None)
     resume = body.resume
     latest = None
+    message = None
     if snapshot.interrupts and not resume:
         raise ApiError(
             AgentErrorCode.INTERRUPT_PENDING,
@@ -325,20 +324,19 @@ def prepare_input(
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前会话没有可继续的内容")
         metadata = input_metadata(context, props)
         metadata.control = "continue"
-        run.initial = HumanMessage(
+        message = HumanMessage(
             id=f"continue_{uuid4().hex}",
             content="用户点击了继续。结合已有结果和本次输入判断下一步。",
             response_metadata=metadata.wire(),
         )
     else:
         message = user_input(body.user_message, props, context)
-        run.initial = message
         assert message.id
         latest = UserMessage(
             id=message.id, content=body.user_message.content if body.user_message else message.text
         )
 
-    return PreparedRun(
+    prepared = PreparedRun(
         input=RunAgentInput(
             thread_id=body.thread_id,
             run_id=body.run_id,
@@ -349,3 +347,4 @@ def prepare_input(
         context=context,
         starts_turn=latest is not None and not isinstance(body.user_action, QuestionAnswer),
     )
+    return prepared, message

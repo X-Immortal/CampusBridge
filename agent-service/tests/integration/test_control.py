@@ -251,7 +251,54 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
         assert message["references"] == refs
 
 
-async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failure(
+async def test_restart_before_first_inference_preserves_input_and_steer(settings, monkeypatch):
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    entered = asyncio.Event()
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        services = app.state.services
+        read = services.threads.read_after
+
+        async def pause(*args):
+            entered.set()
+            await asyncio.Event().wait()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(services.threads, "read_after", pause)
+            running = asyncio.create_task(run(client, thread, "找任务"))
+            await entered.wait()
+            assert (await steer(client, thread, "只看今晚")).status_code == 200
+            rows = await read(thread, 0)
+            worker = services.runs.active[thread].task
+            worker.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await worker
+            _, events = await running
+        assert events[0]["type"] == "RUN_STARTED" and not model.calls
+        assert [row.message.text for row in rows] == ["找任务", "只看今晚"]
+        assert not rows[0].message.response_metadata.get("steer")
+        assert rows[1].message.response_metadata["steer"]
+
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"]
+        assert [item["content"] for item in detail["timeline"]] == ["找任务", "只看今晚"]
+        _, events = await proceed(client, thread)
+        assert finished(events)
+        ids = [row.message.id for row in rows]
+        assert [m.id for m in model.calls[-1] if m.id in ids] == ids
+        detail = await thread_detail(client, thread)
+        assert not detail["canContinue"]
+        assert [item["content"] for item in detail["timeline"]] == [
+            "找任务",
+            "只看今晚",
+            "处理完成",
+        ]
+
+
+async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failure(
     settings, monkeypatch
 ):
     app = app_with_model(settings, ScriptedModel(), BusinessStub())
@@ -276,11 +323,15 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
         _, events = await proceed(client, thread)
         assert finished(events)
         snapshot = await services.graph.aget_state(graph_config(thread))
-        assert snapshot.values["steer_offset"] == uncommitted.id
+        previous, control = await services.threads.read_after(thread, 0)
+        assert (
+            previous == uncommitted and control.message.response_metadata["control"] == "continue"
+        )
+        assert snapshot.values["steer_offset"] == control.id
         assert [m.id for m in snapshot.values["messages"]].count("area") == 1
-        assert await services.threads.read_after(thread, 0) == [uncommitted]
+        assert not (await thread_detail(client, thread))["canContinue"]
         await services.threads.append(thread, HumanMessage(id="time", content="只看周末"))
-        (later,) = await services.threads.read_after(thread, uncommitted.id)
+        (later,) = await services.threads.read_after(thread, control.id)
         users = [
             i["content"]
             for i in (await thread_detail(client, thread))["timeline"]
@@ -295,7 +346,7 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
         _, events = await run(client, thread, "按报酬排序")
         assert finished(events)
         history = await services.graph.aget_state(graph_config(thread))
-        assert history.values["steer_offset"] == later.id
+        assert history.values["steer_offset"] > later.id
         assert [
             m.text
             for m in history.values["messages"]

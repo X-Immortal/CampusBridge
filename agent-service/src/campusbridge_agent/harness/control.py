@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from deepagents import DeepAgentState
 from langchain.agents.middleware import AgentMiddleware, ModelRequest, ModelResponse, hook_config
-from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolCall, ToolMessage
+from langchain_core.messages import AIMessage, BaseMessage, ToolCall, ToolMessage
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.serde.types import INTERRUPT, RESUME
 from langgraph.constants import END, START
@@ -47,20 +47,18 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         run = context.run
         run.resuming.clear()
         run.approvals.clear()
-        if run.stop_reason and not run.initial:
+        if run.stop_reason:
             return {"jump_to": "end"}
         rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
-        messages = [row.message for row in rows]
-        if run.initial:
-            # Pending inputs from a previous execution precede the new request.
-            messages.insert(run.preceding_inputs, run.initial)
-            run.initial = None
-        update: dict[str, object] = {"messages": messages, "unfinished": True}
-        if rows:
-            update["steer_offset"] = rows[-1].id
         if run.stop_reason:
-            update["jump_to"] = "end"
-        return update if messages or run.stop_reason else None
+            return {"jump_to": "end"}
+        if not rows:
+            return None
+        return {
+            "messages": [row.message for row in rows],
+            "steer_offset": rows[-1].id,
+            "unfinished": True,
+        }
 
     async def awrap_model_call(
         self,
@@ -74,6 +72,10 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         context.run.in_model = True
         try:
             return await handler(request)
+        except Exception:
+            # LangGraph persists the error before the stream reports it.
+            context.run.finish()
+            raise
         finally:
             context.run.in_model = False
 
@@ -128,7 +130,8 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
                 return {"jump_to": "end"}
             if pending:
                 return {"jump_to": "model"}
-            run.complete()
+            run.final_answer_id = message.id
+            run.finish()
         return {"unfinished": False}
 
 
@@ -216,7 +219,6 @@ async def close_incomplete_turn(
     partial: AIMessage | None = None,
     *,
     failure: str | None = None,
-    initial: HumanMessage | None = None,
     snapshot: StateSnapshot | None = None,
 ) -> StateSnapshot:
     """Retain completed work and close interrupted tool calls before a fresh inference."""
@@ -246,8 +248,6 @@ async def close_incomplete_turn(
             extra.append(interrupted_result(call, failure) if failure else cancelled_result(call))
     if partial and all(m.id != partial.id for m in messages):
         extra.append(partial)
-    if initial:
-        extra.append(initial)
     if extra:
         await graph.aupdate_state(config, {"messages": extra, "unfinished": True}, as_node=START)
         await graph.aupdate_state(config, None, as_node=END)

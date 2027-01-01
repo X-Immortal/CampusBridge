@@ -144,7 +144,10 @@ class ThreadRuns:
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
         replies = await self.threads.queued_replies(thread_id, steer_offset(snapshot))
         context.run.surface_ids = await self.canvases.surface_ids(thread_id)
-        run = prepare_input(body, context, snapshot, replies)
+        run, message = prepare_input(body, context, snapshot, replies)
+        # Admission holds the same lock as Steer. Commit before exposing RUN_STARTED.
+        if message is not None:
+            await self.threads.append(thread_id, message)
         run.context.run.input_lock = self.lock(thread_id)
         # A slow reader must not block tool completion, Stop or checkpoint persistence.
         sender, receiver = create_memory_object_stream[BaseEvent](math.inf)
@@ -167,12 +170,11 @@ class ThreadRuns:
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
                 return True
             state = active.context.run
-            if state.completed:
+            if not state.stoppable:
                 return False
-            if not state.stop_reason:
-                state.stop(AgentErrorCode.RUN_CANCELLED)
-                if state.in_model:
-                    active.task.cancel()
+            state.stop(AgentErrorCode.RUN_CANCELLED)
+            if state.in_model:
+                active.task.cancel()
         terminal = await asyncio.shield(active.task)
         if isinstance(terminal, RunErrorEvent) and terminal.code == str(
             AgentErrorCode.AGENT_RUN_FAILED
@@ -228,7 +230,10 @@ class ThreadRuns:
                 async for event in agent.events(run.input):
                     if isinstance(event, (RunFinishedEvent, RunErrorEvent)):
                         terminal = event
-                        state.accepting = False
+                        if isinstance(event, RunErrorEvent):
+                            state.finish()
+                        else:
+                            state.accepting = False
                         continue
                     if isinstance(event, TextMessageContentEvent):
                         if event.message_id != message_id:
@@ -244,16 +249,17 @@ class ThreadRuns:
             logger.warning(
                 "Agent run failed trace_id=%s error_type=%s", context.trace_id, type(exc).__name__
             )
-        state.accepting = False
         if terminal is None:
+            state.finish()
             terminal = RunErrorEvent(
                 code=AgentErrorCode.AGENT_RUN_FAILED, message="会话执行失败，请重试"
             )
         snapshot = None
-        if state.completed and isinstance(terminal, RunErrorEvent):
-            # The SDK can fail reading the final checkpoint after the graph committed it.
+        if state.final_answer_id and isinstance(terminal, RunErrorEvent):
+            # A failed write can leave a previous turn's completed checkpoint in place.
             snapshot = await self.graph.aget_state(graph_config(thread_id))
-            if snapshot_messages(snapshot) and not unfinished(snapshot):
+            messages = snapshot_messages(snapshot)
+            if messages and messages[-1].id == state.final_answer_id and not unfinished(snapshot):
                 terminal = RunFinishedEvent(
                     thread_id=thread_id, run_id=run.input.run_id, usage=terminal.usage
                 )
@@ -274,7 +280,6 @@ class ThreadRuns:
                 failure=terminal.message
                 if isinstance(terminal, RunErrorEvent) and not state.stop_reason
                 else None,
-                initial=state.initial,
                 snapshot=snapshot,
             )
         return terminal, snapshot

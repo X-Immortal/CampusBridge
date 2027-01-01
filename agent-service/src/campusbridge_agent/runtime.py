@@ -6,7 +6,6 @@ from ag_ui.core import RunAgentInput
 from deepagents import DeepAgentState
 from langchain.agents.middleware.types import AgentState, InputAgentState, OutputAgentState
 from langchain.tools import ToolRuntime
-from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt
 from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
@@ -29,23 +28,22 @@ type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTIC
 class RunState:
     resuming: dict[str, Interrupt] = field(default_factory=dict[str, Interrupt])
     approvals: dict[str, "ApprovalDecision"] = field(default_factory=dict[str, "ApprovalDecision"])
-    initial: HumanMessage | None = None
-    preceding_inputs: int = 0
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
-    completed: bool = False
+    stoppable: bool = True
+    final_answer_id: str | None = None
     stop_reason: StopReason | None = None
     in_model: bool = False
     surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
 
-    def complete(self) -> None:
+    def finish(self) -> None:
         self.accepting = False
-        self.completed = True
+        self.stoppable = False
 
     def stop(self, reason: StopReason) -> None:
         self.stop_reason = reason
-        self.accepting = False
+        self.finish()
 
 
 @dataclass(frozen=True, slots=True)

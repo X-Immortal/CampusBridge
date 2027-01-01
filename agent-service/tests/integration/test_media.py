@@ -69,12 +69,13 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         _, events = await task
         assert events[-1]["type"] == "RUN_FINISHED"
         assert PNG not in str(events)
-        assert loaded == [resp.json()["data"]["messageId"]]
         turns = [
             m
             for m in model.calls[-1]
             if isinstance(m, HumanMessage) and isinstance(m.content, list)
         ]
+        assert loaded == [turns[0].id, resp.json()["data"]["messageId"]]
+        assert turns[1].id == loaded[1]
         assert turns[0].content[-1] == BLOCK
         assert turns[1].content[1:] == [text("地点"), BLOCK, text("对比"), BLOCK]
         header = turns[1].content_blocks[0]

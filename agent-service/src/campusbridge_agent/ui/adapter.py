@@ -81,6 +81,8 @@ class CampusUiAgent(LangGraphAgent):
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)
         options["context"] = self.context
+        # Persist consumed inputs before inference and tool calls can use them.
+        options["durability"] = "sync"
         # New messages and Steer share RunControl's input order. Only resume
         # commands re-enter a suspended tool. Continue starts a fresh model step.
         if not isinstance(options["input"], Command):
