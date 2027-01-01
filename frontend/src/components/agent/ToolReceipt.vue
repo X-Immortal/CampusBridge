@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { Check, CircleAlert } from '@lucide/vue'
+import { CircleAlert } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import { receipt } from '@/composables/agent/receipt'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -20,7 +20,6 @@ const preview = ref(false)
     </details>
     <div v-else class="summary">
       <CircleAlert v-if="info.failed" :size="15" />
-      <Check v-else :size="15" />
       <span>{{ info.title }}</span>
       <el-button v-if="info.image" link type="primary" @click="preview = true">查看原图</el-button>
     </div>
@@ -39,7 +38,6 @@ const preview = ref(false)
 
 <style scoped>
 .receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
-.receipt + .receipt { margin-top: -8px; }
 .summary { display: flex; align-items: center; gap: 6px; }
 .summary svg { flex: none; }
 .action-link { min-width: 0; }

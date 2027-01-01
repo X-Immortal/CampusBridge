@@ -124,8 +124,9 @@ onBeforeUnmount(() => observer.disconnect())
             :disabled="item.question.mode === 'sync' ? blocked || !pendingQuestions.has(item.question.questionId) : !canSend"
             @answer="answer(item.question, $event)" />
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
-          <ToolReceipt v-else-if="item.kind === 'tool_result'" :result="item" :call="calls.get(item.toolCallId)" />
-          <small v-else-if="item.kind === 'tool_call' && !completed.has(item.toolCallId)" class="muted">
+          <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="calls.get(item.toolCallId)" />
+          <small v-else-if="item.kind === 'tool_call' && !completed.has(item.toolCallId)" class="tool-step muted"
+            :class="{ running: log.state === 'running' && !view.stopping && !view.error }">
             {{ toolTitle(item.name) }}{{ log.state === 'running' ? '…' : '' }}
           </small>
         </template>
@@ -145,6 +146,16 @@ onBeforeUnmount(() => observer.disconnect())
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow-wrap: anywhere; }
+.tool-step + .tool-step { margin-top: -12px; }
+@media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .tool-step.running {
+    align-self: flex-start;
+    mask-image: linear-gradient(105deg, #000 35%, rgb(0 0 0 / 65%) 50%, #000 65%);
+    mask-size: 250% 100%;
+    animation: shimmer 1.8s ease-in-out infinite;
+  }
+  @keyframes shimmer { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
+}
 strong { font-size: var(--font-size-sm); }
 .assistant { line-height: 1.75; overflow-x: auto; }
 .assistant :deep(.markstream-vue) {
