@@ -91,7 +91,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'> 
               @click="activeQuestion = item.question.questionId">
               <MessageCircleQuestionMark :size="15" />回答问题
             </button>
-            <small v-else-if="item.status === 'cancelled'" class="muted">未作答</small>
+            <small v-else-if="item.status === 'cancelled'" class="muted">已跳过</small>
           </section>
           <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />

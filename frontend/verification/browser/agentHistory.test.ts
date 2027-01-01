@@ -390,7 +390,7 @@ browserTest('跳过同步提问只结束当前卡片，不发送草稿或取消�
   assert.ok(requests.every(r => !r.messages.length && !r.forwardedProps))
   for (const reload of [false, true]) {
     if (reload) await page.reload()
-    await page.getByText('未作答').nth(1).waitFor()
+    await page.getByText('已跳过').nth(1).waitFor()
     assert.equal(await page.getByText('我的答复').count(), 0)
     assert.equal(await button(page, '回答问题').count(), 0)
   }
