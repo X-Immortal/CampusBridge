@@ -1174,3 +1174,37 @@ browserTest('@ 与加号共用添加面板，从分类多选后只替换光标�
   await input.press('Control+z')
   assert.equal(await input.textContent(), '请@来')
 })
+
+browserTest('@ 关键词同时匹配分类和记录，方向键跨过分组标题，分类内多选替换搜索词', async page => {
+  await setup(page, detail())
+  await page.route('**/api/v1/content?*', route => {
+    const itemType = new URL(route.request().url()).searchParams.get('itemTypes')
+    const item = itemType === 'TASK' ? { sourceId: 2, title: '取件任务' } : { sourceId: 8, title: '任务发布指南' }
+    return result(route, { items: [{ ...item, itemType }], total: 1, size: 2, page: 1 })
+  })
+  await page.route('**/api/v1/task-drafts/page?*', route => result(route, {
+    items: [{ id: 9, title: '搬书任务', draftVersion: 2 }], total: 1, page: 1, size: 2
+  }))
+  await page.goto(url)
+  const input = message(page)
+  const menu = page.getByRole('menu', { name: '添加内容' })
+  await input.fill('看看@任务')
+  await menu.getByText('搬书任务').waitFor()
+  assert.deepEqual(await menu.getByRole('group').evaluateAll(groups => groups.map(group => group.ariaLabel)),
+    ['分类', '任务', '帖子', '任务草稿'])
+  const entries = menu.getByRole('group', { name: '分类' }).getByRole('menuitem')
+  assert.equal(await entries.count(), 2)
+  assert.equal(await menu.getByRole('group', { name: '任务', exact: true }).getByRole('menuitem').innerText(), '取件任务')
+  for (let i = 0; i < 3; i++) await input.press('ArrowDown')
+  await input.press('Enter')
+  assert.equal(await input.textContent(), '看看任务发布指南')
+  await page.keyboard.insertText('和@任务')
+  await menu.getByText('搬书任务').waitFor()
+  await entries.first().click()
+  const dialog = page.getByRole('dialog', { name: '添加任务' })
+  await dialog.getByText('取件任务').click()
+  await button(dialog, '添加到聊天').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await input.textContent(), '看看任务发布指南和取件任务')
+  assert.deepEqual(await input.getByRole('link').allTextContents(), ['任务发布指南', '取件任务'])
+})
