@@ -4,6 +4,7 @@ import { ElMessageBox } from 'element-plus'
 import type { AgentSchema } from '@/api/agent'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
+import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import { useAction } from '@/composables/useRequest'
 
 const emit = defineEmits<{ select: []; settings: [] }>()
@@ -38,8 +39,8 @@ async function remove(id: string) {
     <router-link class="new" :to="{ name: 'agent', params: { threadId: '' } }" @click="emit('select')">
       <SquarePen :size="17" />新建对话
     </router-link>
-    <h2>历史会话</h2>
     <nav aria-label="历史会话">
+      <h2>历史会话</h2>
       <div v-for="item in store.threads" :key="item.threadId" class="row" :class="{ selected: drafts.active === item.threadId }">
         <router-link :to="{ name: 'agent', params: { threadId: item.threadId } }" @click="emit('select')">
           <span>{{ item.title || '新对话' }}</span>
@@ -57,10 +58,11 @@ async function remove(id: string) {
           </template>
         </el-dropdown>
       </div>
-      <p v-if="store.error">{{ store.error }} <el-button link type="primary" @click="store.directory()">重试</el-button></p>
+      <InfiniteFeedFooter v-if="store.hasMore && store.threads.length" :count="store.threads.length" :has-more="store.hasMore"
+        :loading="false" :loading-more="store.loading" :error="store.error" item-label="段对话" @load-more="store.directory(true)" />
+      <p v-else-if="store.error">{{ store.error }} <el-button link type="primary" @click="store.directory()">重试</el-button></p>
       <p v-else-if="store.loading">加载中…</p>
       <p v-else-if="!store.threads.length">发送第一条消息后，对话会显示在这里。</p>
-      <el-button v-else-if="store.hasMore" link type="primary" @click="store.directory(true)">更多对话</el-button>
     </nav>
     <button class="settings" type="button" @click="emit('settings')"><Settings :size="17" />助手设置</button>
   </div>
@@ -69,12 +71,14 @@ async function remove(id: string) {
 <style scoped>
 .history { height: 100%; display: flex; flex-direction: column; padding: 18px 12px 10px; background: var(--color-surface-subtle); }
 button, a { display: flex; align-items: center; gap: 8px; padding: 9px; color: inherit; background: transparent; border: 0; border-radius: var(--radius-control); }
-.new { justify-content: center; font-weight: 600; background: var(--color-surface); color: var(--color-brand); border: 1px solid var(--color-brand-border); }
-.new:hover { background: var(--color-brand-soft); }
+.new { margin-bottom: 8px; font-size: var(--font-size-sm); }
+@media (hover: hover) {
+  .new:hover { background: var(--color-surface-hover); }
+}
 h2, p { padding: 0 10px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
-h2 { margin: 24px 0 8px; font-weight: 500; }
-nav { flex: 1; overflow: auto; }
-.row { display: flex; align-items: center; margin-bottom: 3px; border-radius: var(--radius-control); }
+h2 { margin: 16px 0 8px; font-weight: 500; }
+nav { flex: 1; overflow: auto; overscroll-behavior: contain; }
+.row { display: flex; align-items: center; margin-bottom: 2px; border-radius: var(--radius-control); }
 .row a { flex: 1; min-width: 0; font-size: var(--font-size-sm); }
 .row span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .row:hover, .settings:hover { background: var(--color-surface-hover); }

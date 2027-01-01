@@ -271,6 +271,42 @@ browserTest('草稿与发布回执按返回编号打开业务记录，详情采�
   assert.equal(await page.getByText('未填写', { exact: true }).count(), 0)
 })
 
+browserTest('新建对话入口只在悬停时高亮，历史列表独立滚动加载下一页', async page => {
+  const state = detail({ timeline: [{ kind: 'message', role: 'user', itemId: 'first', content: '之前的问题' }] })
+  const pages: number[] = []
+  await setup(page, state)
+  await page.route(api + '/threads?*', route => {
+    const page = Number(new URL(route.request().url()).searchParams.get('page'))
+    pages.push(page)
+    const items = Array.from({ length: 20 }, (_, i) => ({
+      ...state, threadId: 'thread-' + page + '-' + i, title: '对话 ' + ((page - 1) * 20 + i + 1)
+    }))
+    return result(route, { items, page, hasMore: page === 1 })
+  })
+  await page.goto(url)
+  await page.getByText('之前的问题').waitFor()
+  const create = page.getByRole('link', { name: '新建对话' })
+  const background = () => create.evaluate(el => getComputedStyle(el).backgroundColor)
+  const normal = await background()
+  await create.hover()
+  assert.notEqual(await background(), normal)
+  await create.click()
+  await page.getByRole('heading', { name: '今天想办点什么？' }).hover()
+  assert.equal(await background(), normal)
+  assert.equal(await page.locator('.history .selected').count(), 0)
+  const position = await create.boundingBox()
+  const form = await page.locator('.composer form').boundingBox()
+  assert.equal(await page.locator('.empty button').count(), 3)
+  const history = page.getByRole('navigation', { name: '历史会话' })
+  await history.getByText('对话 20').waitFor()
+  assert.deepEqual(pages, [1])
+  await history.evaluate(el => { el.scrollTop = el.scrollHeight })
+  await history.getByText('对话 21').waitFor()
+  assert.deepEqual(pages, [1, 2])
+  assert.deepEqual(await page.locator('.composer form').boundingBox(), form)
+  assert.deepEqual(await create.boundingBox(), position)
+})
+
 browserTest('重命名同步更新列表和标题，确认删除当前对话后返回新对话', async page => {
   let archived = false
   let readsAfterArchive = 0
