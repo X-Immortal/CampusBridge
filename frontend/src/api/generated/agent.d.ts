@@ -1060,6 +1060,8 @@ export interface components {
             canContinue: boolean;
             /** Timeline */
             timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["SurfaceItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
+            /** Referencedsurfaces */
+            referencedSurfaces?: components["schemas"]["SurfaceItem"][];
             /** Canvases */
             canvases: components["schemas"]["Canvas"][];
             /** Hasmore */

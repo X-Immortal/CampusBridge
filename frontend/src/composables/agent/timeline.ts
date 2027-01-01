@@ -10,7 +10,7 @@ export type Timeline = {
   startedAt?: string
   stopped: Map<string, number>
   streaming: Set<string>
-  building: Set<string>
+  surfaces: Map<string, AgentSchema<'SurfaceItem'>>
   state: AgentSchema<'ExecutionState'>
   initiator: boolean
   notice: string
@@ -69,17 +69,11 @@ export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscrib
       if (frame.presentation === 'canvas') {
         try { await canvases.update(frame) } catch { log.notice = '编辑区更新失败，请刷新会话' }
       } else {
-        const itemId = 'surface:' + frame.surfaceId
-        if (frame.building) log.building.add(itemId)
-        else log.building.delete(itemId)
-        put({ kind: 'surface', itemId, surfaceId: frame.surfaceId, operations: frame.a2ui_operations })
+        const { surfaceId, a2ui_operations: operations } = frame
+        log.surfaces.set(surfaceId, { kind: 'surface', itemId: 'surface:' + surfaceId, surfaceId, operations })
       }
     },
     onRunFinishedEvent(result) {
-      if (log.building.size) {
-        log.items = log.items.filter(item => !log.building.has(item.itemId))
-        log.building.clear()
-      }
       const { finalAnswerId, durationMs } = result.event.metadata ?? {}
       if (result.outcome === 'success' && typeof finalAnswerId === 'string' && typeof durationMs === 'number') {
         const final = log.items.find(item => item.itemId === 'message:' + finalAnswerId)

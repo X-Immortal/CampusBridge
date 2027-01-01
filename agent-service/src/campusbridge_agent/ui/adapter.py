@@ -11,7 +11,6 @@ from ag_ui.core import (
     RunAgentInput,
     RunErrorEvent,
     ToolCallArgsEvent,
-    ToolCallEndEvent,
     ToolCallResultEvent,
     ToolCallStartEvent,
 )
@@ -33,7 +32,6 @@ from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.ui.interrupts import stream_interrupt
-from campusbridge_agent.ui.preview import InlinePreview
 from campusbridge_agent.ui.receipts import tool_receipt
 
 # The adapter's exception trace can contain provider request details.
@@ -168,19 +166,7 @@ class CampusUiAgent(LangGraphAgent):
         yield  # Keep the SDK's async generator contract without emitting snapshots.
 
     async def events(self, input: RunAgentInput) -> AsyncIterator[BaseEvent]:
-        previews: dict[str, InlinePreview] = {}
         async for event in self.run(input):
-            if isinstance(event, ToolCallStartEvent) and event.tool_call_name == "show_ui":
-                previews[event.tool_call_id] = InlinePreview()
-            elif isinstance(event, ToolCallArgsEvent) and (
-                preview := previews.get(event.tool_call_id)
-            ):
-                yield event
-                if frame := preview.feed(event.delta, self.context.run.surface_ids):
-                    yield frame
-                continue
-            elif isinstance(event, ToolCallEndEvent):
-                previews.pop(event.tool_call_id, None)
             if event.type in (
                 EventType.STATE_SNAPSHOT,
                 EventType.STATE_DELTA,

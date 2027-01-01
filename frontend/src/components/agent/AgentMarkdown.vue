@@ -6,8 +6,10 @@ import 'katex/dist/katex.min.css'
 
 // 进入助手页时开始加载，加载期间或失败时仍可直接阅读正文。
 const MarkdownRender = shallowRef<typeof import('markstream-vue').default>()
-void Promise.all([import('markstream-vue'), import('./AgentMarkdownLink.vue')]).then(([markdown, link]) => {
-  markdown.setCustomComponents('agent', { link: link.default })
+void Promise.all([
+  import('markstream-vue'), import('./AgentMarkdownLink.vue'), import('./AgentMarkdownParagraph.vue')
+]).then(([markdown, link, paragraph]) => {
+  markdown.setCustomComponents('agent', { link: link.default, paragraph: paragraph.default })
   MarkdownRender.value = markdown.default
 }).catch(() => {})
 
@@ -36,11 +38,15 @@ const plain = computed(() => props.content.replace(/\[([^\]\n]+)\]\(cb:[^)\s]*(?
 </script>
 
 <template>
-  <MarkdownRender v-if="MarkdownRender" mode="chat" custom-id="agent" html-policy="escape" :content="content" :final="final"
+  <MarkdownRender v-if="MarkdownRender" mode="chat" :class="{ live }" custom-id="agent" html-policy="escape" :content="content" :final="final"
     :smooth-streaming="smooth" :smooth-streaming-options="pacing" :fade="smooth" />
   <span v-else class="plain">{{ plain }}</span>
 </template>
 
 <style scoped>
 .plain { white-space: pre-wrap; }
+@media (prefers-reduced-motion: no-preference) {
+  .live :deep(.agent-surface) { animation: reveal 160ms ease-out; }
+  @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }
+}
 </style>

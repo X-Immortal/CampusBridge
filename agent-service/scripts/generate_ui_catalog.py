@@ -10,7 +10,8 @@ from campusbridge_agent.ui import catalog
 
 PROJECT = Path(__file__).resolve().parents[1]
 
-TOOL_GUIDE = """用 show_ui 在一条消息中展示内容，用 open_canvas 创建或重新打开一份可跨轮次编辑的 Canvas。
+TOOL_GUIDE = """用 show_ui 生成内嵌界面。把返回的 Markdown 链接放在本轮最终回复中需要显示界面的位置，前后留空行。每个界面引用一次，可用描述性文字替换链接文字。
+用 open_canvas 创建或重新打开一份可跨轮次编辑的 Canvas。
 根据用户关心的内容组织 data_model，选择布局、文字和输入控件。用 {"path":"/字段名"} 绑定数据。
 组件在 components 中平铺，根组件编号为 root，父组件用编号引用子组件。List 的 children 可用 {"componentId":"row","path":"/items"} 逐项套用行布局。
 行内用 {"path":"name"} 读取本行的 name，用 {"path":"/title"} 读取整个界面的 title。

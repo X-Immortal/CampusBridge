@@ -16,7 +16,7 @@ async def show_ui(
     data_model: JsonObject,
     runtime: AgentToolRuntime,
 ) -> ToolMessage:
-    """在本条回复中展示列表、比较、表单等。使用以 root 为根的扁平组件列表，内容随消息保留。"""
+    """生成列表、比较或表单。组件平铺，根为 root。将工具返回的界面链接单独成段放在回复中。"""
     assert runtime.tool_call_id and runtime.execution_info
     used = runtime.context.run.surface_ids
     if surface_id in used:
@@ -28,9 +28,9 @@ async def show_ui(
     except ValueError as exc:
         raise ToolException(str(exc)) from exc
     used.add(surface_id)
-    await emit_surface(surface_id, operations, presentation="inline", building=False)
+    await emit_surface(surface_id, operations, presentation="inline")
     return ToolMessage(
-        f"已显示界面 {surface_id}",
+        f"已生成界面。在本轮回复中单独成段写入 [查看结果](cb://surface/{surface_id})，可替换链接文字。",
         tool_call_id=runtime.tool_call_id,
         artifact=operations,
         response_metadata=MessageMetadata(surface_id=surface_id).timestamped(),

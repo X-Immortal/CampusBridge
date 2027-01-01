@@ -19,7 +19,6 @@ export function indexTimeline(log: Timeline) {
   const calls = new Map<string, AgentSchema<'ToolCallItem'>>()
   const completedCalls = new Set<string>()
   const questions = new Map<string, AgentSchema<'QuestionCard'>>()
-  const surfaces = new Map<string, AgentSchema<'SurfaceItem'>>()
   const submitted = new Set<string>()
   const pendingQuestions = new Map(log.pending.flatMap(item =>
     item.question ? [[item.question.questionId, item] as const] : []
@@ -38,7 +37,6 @@ export function indexTimeline(log: Timeline) {
       case 'tool_result':
       case 'decision': completedCalls.add(item.toolCallId); break
       case 'question': questions.set(item.question.questionId, item.question); break
-      case 'surface': surfaces.set(item.surfaceId, item); break
       case 'form_reply': {
         const id = surfaceId(item.payload)
         if (id) submitted.add(id)
@@ -52,7 +50,7 @@ export function indexTimeline(log: Timeline) {
       return { data: payload, labels: card && Object.fromEntries(card.questions.map(q => [q.id, q.prompt])) }
     }
     const id = surfaceId(payload)
-    return formResult(payload, id ? surfaces.get(id) : undefined)
+    return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
   return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, reply }
@@ -80,6 +78,7 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
   }
 
   for (const item of log.items) {
+    if (item.kind === 'surface') continue
     const start = item.turnStartedAt
     if (!start || (start !== log.startedAt && !durations.has(start) && !log.stopped.has(start))) {
       rows.push(item)

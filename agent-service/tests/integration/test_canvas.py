@@ -550,7 +550,7 @@ async def test_each_inline_view_is_immutable_and_remains_in_history(agent):
     assert not stub.calls
 
 
-async def test_partial_show_ui_emits_progress_before_final_component_and_keeps_one_snapshot(
+async def test_streamed_show_ui_arguments_emit_only_the_validated_snapshot(
     settings,
 ):
     from langchain_core.messages import AIMessageChunk
@@ -591,19 +591,8 @@ async def test_partial_show_ui_emits_progress_before_final_component_and_keeps_o
         assert finished(events), events
         args = json.loads("".join(e["delta"] for e in events if e["type"] == "TOOL_CALL_ARGS"))
         assert args["surface_id"] == "recommend"
-        previews = [
-            event
-            for event in events
-            if event.get("activityType") == "a2ui-surface" and event["content"].get("building")
-        ]
-        assert previews and "第一项" in str(previews) and "第二项" not in str(previews), events
-        assert events.index(previews[-1]) < next(
-            i
-            for i, e in enumerate(events)
-            if e["type"] == "TOOL_CALL_ARGS" and "第二项" in e["delta"]
-        )
-        final = frames(events)[-1]
-        assert not final["building"] and "第二项" in str(final)
+        (final,) = frames(events)
+        assert "building" not in final and "第一项" in str(final) and "第二项" in str(final)
         detail = await thread_detail(client, thread)
         (kept,) = [item for item in detail["timeline"] if item["kind"] == "surface"]
         assert kept["operations"] == final["a2ui_operations"]

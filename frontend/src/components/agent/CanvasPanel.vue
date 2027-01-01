@@ -34,7 +34,7 @@ function retry() {
       <StatusBanner v-if="editor.conflict" tone="warning" text="其他窗口已经修改了这份内容，请核对后选择保留的版本。">
         <details>
           <summary>查看最新版本</summary>
-          <InlineSurface :item="editor.conflict" disabled :building="false" :submitted="false" />
+          <InlineSurface :item="editor.conflict" disabled :submitted="false" />
         </details>
         <div>
           <el-button size="small" :disabled="locked" @click="resolve(editor, false)">使用最新版本</el-button>

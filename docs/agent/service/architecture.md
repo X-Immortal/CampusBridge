@@ -124,7 +124,7 @@ flowchart LR
 
 | 工具 | 用途 | 内容归属与更新范围 |
 | --- | --- | --- |
-| `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 随消息流式构建，完成时保留该版本。用户可以继续局部交互，助手的新回复使用新消息 |
+| `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 返回可插入正文的界面引用，用户可在原回复中操作该版本 |
 | `open_canvas` | 创建或重新打开 Canvas | 新建时提供组件和初始数据，重开时按 `surfaceId` 恢复已有内容 |
 | `get_canvas` | 查询指定 Canvas | 返回最新的界面、数据、修订号和打开状态 |
 | `update_canvas` | 修改指定 Canvas 的组件或数据 | 指定 `surfaceId` 和所见修订号，使用 `updateComponents` 调整结构，使用 `updateDataModel` 按路径局部修改数据 |
@@ -132,7 +132,7 @@ flowchart LR
 
 例如，用户只关心谁能先到时，模型可以将申请人的昵称和留言中承诺的到达时间按早晚排成列表。用户想进一步比较履约经验时，模型可以在下一条回复中加入完成数和评价依据。
 
-A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验组件树并应用数据更新。内嵌界面的最终快照随回复保存。Canvas 工具直接调用 [Canvas Service](#45-canvas-的存储与交替编辑)。修改后将实际生效的内容和修订号交给模型。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
+A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。`show_ui` 将完整快照保存在工具消息的 `artifact` 中，将带有实际 `surfaceId` 的 Markdown 链接返回给模型。模型在最终回复中按展示顺序插入[界面引用](../api-guide.md#51-内嵌界面)。Canvas 工具直接调用 [Canvas Service](#45-canvas-的存储与交替编辑)。修改后将实际生效的内容和修订号交给模型。提问参数有误或界面更新失败时，工具返回错误原因，模型可据此调整调用或改用文字。
 
 **同步提问**通过 LangGraph `interrupt()` 等待，用户答复按中断标识恢复该调用。**异步提问**立即返回问题标识，模型可继续或结束。用户答复提问卡时只关联原问题，异步答复作为用户消息投递。业务对象可随另发的普通消息附上。多张卡片可以分开、乱序作答。普通文字按对话上下文理解，只有明确关联的答复才更新对应卡片。
 
@@ -202,7 +202,7 @@ A2UI SDK 的 `RendererState` 逐批接收预览组件，在完整提交时校验
 
 - **提问与审批。** 使用 `_interrupts_to_agui()` 将每个 LangGraph 中断映射为带标识、原因和展示数据的 AG-UI 中断。同步提问和审批随 `RUN_FINISHED.outcome.interrupts` 交付，按中断 ID 分别恢复。异步提问使用 `ACTIVITY_SNAPSHOT`。两种提问共用卡片结构。
 - **工具回执。** 在 SDK 的 `TOOL_CALL_RESULT.metadata.status` 中传递 LangChain `ToolMessage.status`，与历史回执使用同一执行结果。中间件返回的 `ToolMessage` 若需要对外展示且 SDK 没有对应事件，可在当前工具节点的 `on_chain_end` 读取输出并转换一次。图片与文件工具仅向客户端传递简短回执。历史查询独立读取检查点。
-- **界面构建。** 工具名与首段参数同一片段到达时，保留首段参数供流式预览使用。A2UI 更新与异步提问通过活动事件交付。
+- **界面交付。** 内嵌界面通过一次 `ACTIVITY_SNAPSHOT` 交付完整快照。Canvas 的创建、重开和局部更新沿用各自的 A2UI 操作。
 
 #### 内部模型调用与用量统计
 
@@ -278,7 +278,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
 - **Canvas** 开启 `sendDataModel`。客户端在发送新消息或点击继续前先通过 Canvas API 完成保存。用户消息、组件动作、Steer 和 Continue 通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
-- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
+- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。助手正文和表单答复所需的跨页快照通过 `referencedSurfaces` 随页返回。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
 
 #### 授权与写入
 

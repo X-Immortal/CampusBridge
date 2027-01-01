@@ -5,7 +5,7 @@ from datetime import datetime
 
 import pytest
 from core_data import candidate
-from langchain_core.messages import ToolMessage
+from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
     BusinessStub,
@@ -188,7 +188,13 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
                 },
             )
         )
+        content = "符合条件的任务如下。\n\n[附近任务](cb://surface/tasks)\n\n可以按距离筛选。"
+        model.enqueue(AIMessage(content=content))
         _, initial = await run(client, thread, "搜索")
+        assert any(
+            isinstance(msg, ToolMessage) and "(cb://surface/tasks)" in msg.text
+            for msg in model.calls[-1]
+        )
         model.enqueue(
             tool_call(
                 "update_canvas",
@@ -212,7 +218,13 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
             assert response.status_code == 200
             return response.json()["data"]
 
-        whole = (await page())["timeline"]
+        detail = await page()
+        assert "referencedSurfaces" not in detail
+        whole = detail["timeline"]
+        single = await page(limit=1, before=whole[5]["itemId"])
+        assert single["timeline"] == [whole[4]] and whole[4]["content"] == content
+        assert single["referencedSurfaces"] == [whole[2]]
+        assert single["nextBefore"] == whole[4]["itemId"]
         assert [i.get("role", i["kind"]) for i in whole] == [
             "user",
             "tool_call",
@@ -339,6 +351,8 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
             "assistant",
         ]
         assert detail["timeline"][-2]["payload"] == action
+        latest = await client.get(f"{PREFIX}/threads/{thread}?limit=2", headers=auth_headers())
+        assert latest.json()["data"]["referencedSurfaces"] == [detail["timeline"][2]]
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
         assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
 

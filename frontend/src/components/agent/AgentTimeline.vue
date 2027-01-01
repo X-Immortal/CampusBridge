@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, ref } from 'vue'
+import { computed, nextTick, provide, ref } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
@@ -14,7 +14,7 @@ import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
-import InlineSurface from './InlineSurface.vue'
+import { inlineSurfaces } from '@/composables/agent/surface'
 import ToolReceipt from './ToolReceipt.vue'
 
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -25,12 +25,19 @@ const running = computed(() => log.state === 'running' && !view.error && !view.s
 const activity = computed(() => {
   if (!running.value) return
   if (log.streaming.size) return '正在回复'
-  if (log.items.at(-1)?.kind === 'tool_call' || log.building.size) return '正在处理'
+  if (log.items.at(-1)?.kind === 'tool_call') return '正在处理'
   return '正在思考'
 })
 const index = computed(() => indexTimeline(log))
 const expanded = ref(new Set<string>())
 const rows = computed(() => turnRows(log, index.value, expanded.value))
+
+provide(inlineSurfaces, {
+  get: id => log.surfaces.get(id),
+  submitted: id => index.value.submitted.has(id),
+  get disabled() { return !controls.canSend },
+  submit: action => { void send({ type: 'action', action }) }
+})
 
 async function toggle(start: string) {
   if (!expanded.value.delete(start)) expanded.value.add(start)
@@ -65,8 +72,6 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
             <AgentMarkdown :content="item.content" :streaming="log.streaming.has(item.itemId)"
               :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />
           </article>
-          <InlineSurface v-else-if="item.kind === 'surface'" :item="item" :disabled="!controls.canSend" :building="log.building.has(item.itemId)"
-            :submitted="index.submitted.has(item.surfaceId)" @submit="send({ type: 'action', action: $event })" />
           <QuestionCard v-else-if="item.kind === 'question'" :card="item.question" :status="item.status"
             :disabled="item.question.mode === 'sync' ? !controls.canResume || !index.pendingQuestions.has(item.question.questionId) : !controls.canSend"
             @answer="answer(item.question, $event)" />

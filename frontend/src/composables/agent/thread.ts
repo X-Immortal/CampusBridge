@@ -26,7 +26,7 @@ export function createConversation(id: string, directory: {
   const announce = () => announceChange({ kind: 'agent', threadId: id })
   const log = reactive<Timeline>({
     items: [], pending: [], state: 'idle', initiator: false, notice: '',
-    streaming: new Set(), building: new Set(), stopped: new Map()
+    streaming: new Set(), surfaces: new Map(), stopped: new Map()
   })
   const view = reactive({
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
@@ -49,6 +49,12 @@ export function createConversation(id: string, directory: {
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
 
+  function loadSurfaces(detail: AgentSchema<'ThreadDetail'>) {
+    for (const item of [...detail.timeline, ...(detail.referencedSurfaces ?? [])]) {
+      if (item.kind === 'surface' && !log.surfaces.has(item.surfaceId)) log.surfaces.set(item.surfaceId, item)
+    }
+  }
+
   async function refresh() {
     if (!current() || view.connected) return
     const request = ++generation
@@ -57,14 +63,15 @@ export function createConversation(id: string, directory: {
       const detail = await threadDetail(id)
       if (!current() || request !== generation) return
       log.streaming.clear()
-      log.building.clear()
       const first = detail.hasMore && !view.error && !view.steerUnconfirmed
         ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
       if (first > 0) log.items.splice(first, log.items.length - first, ...detail.timeline)
       else {
+        log.surfaces.clear()
         log.items = detail.timeline
         view.next = detail.nextBefore
       }
+      loadSurfaces(detail)
       view.anchorId = ''
       log.startedAt = detail.turnStartedAt ?? undefined
       if (log.startedAt) log.stopped.delete(log.startedAt)
@@ -92,6 +99,7 @@ export function createConversation(id: string, directory: {
     try {
       const detail = await threadDetail(id, before)
       if (!current() || before !== view.next) return
+      loadSurfaces(detail)
       log.items.unshift(...detail.timeline)
       view.next = detail.nextBefore
     } catch (error) {

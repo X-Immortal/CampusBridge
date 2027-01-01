@@ -22,6 +22,8 @@
 
 `message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户和助手的[业务对象引用](#21-业务对象引用)保留在原文中。`surface` 保存内嵌界面的 `operations`，`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
+助手正文或表单答复引用的[内嵌界面](#51-内嵌界面)位于更早的页面时，会话详情用 `referencedSurfaces` 补齐所需的 `surface` 快照。补充快照不占 `timeline` 的分页条数，也不改变游标。当前页已有全部快照时省略该字段。
+
 时间线为每次工具调用保留 `tool_call`，沿用流式事件中的 `toolCallId` 关联授权决定和执行回执。用户拒绝的调用以 `decision` 结束。业务与文件工具沿用各自的参数和回执格式。其他工具的历史调用参数为 `{}`，成功时实时和历史回执的 `content` 为字符串 `"{}"`，客户端用操作名和状态展示进度。提问答复、内嵌界面和 Canvas 由各自的消息或快照提供。
 
 会话详情用 `executionState` 表示当前执行状态。`canContinue` 表示当前能否点击继续。只有会话空闲且有未完成的工作时才为 `true`，包括停止、异常中断和仍有已接收的输入待处理的情况。`canvases` 提供各个 Canvas 的最新快照和打开状态。`timeline` 先按会话历史顺序展示消息，再按接收顺序展示待处理的用户输入。输入进入会话历史后沿用原消息编号，在时间线中只展示一次。
@@ -216,7 +218,19 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 5.1 内嵌界面
 
-内嵌界面使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
+内嵌界面使用 `presentation: inline`，`sendDataModel` 关闭。`show_ui` 生成完整快照后通过 `ACTIVITY_SNAPSHOT` 交付。客户端按 `surfaceId` 保存快照，展示位置由助手正文中的独立 Markdown 段落指定。
+
+```markdown
+我找到了两项符合条件的任务。
+
+[附近任务](cb://surface/tasks)
+
+第二项离你更近。
+```
+
+链接目标为 `cb://surface/{surfaceId}`，使用工具返回的实际标识。每个界面在本轮最终回复中引用一次，多个界面按正文顺序排列。流式解析到完整的独立引用时显示对应界面，历史正文沿用相同规则。缺少快照时显示链接文字。未引用的快照不单独展示。
+
+用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
 例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
 

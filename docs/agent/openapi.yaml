@@ -2450,6 +2450,11 @@ components:
                 tool_result: '#/components/schemas/ToolResultItem'
           type: array
           title: Timeline
+        referencedSurfaces:
+          items:
+            $ref: '#/components/schemas/SurfaceItem'
+          type: array
+          title: Referencedsurfaces
         canvases:
           items:
             $ref: '#/components/schemas/Canvas'

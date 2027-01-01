@@ -1,7 +1,7 @@
 import { renderMarkdown } from '@a2ui/markdown-it'
 import { basicCatalog } from '@a2ui/lit/v0_9'
 import { MessageProcessor, setMarkdownRenderer, type ActionPayload, type A2uiMessage } from '@a2ui/web_core/v0_9'
-import { markRaw, toRaw } from 'vue'
+import { markRaw, toRaw, type InjectionKey } from 'vue'
 import type { Canvas, AgentSchema } from '@/api/agent'
 
 setMarkdownRenderer(renderMarkdown)
@@ -15,10 +15,17 @@ export const campusCatalog = basicCatalog.derive({
   functions: []
 })
 
+export const inlineSurfaces: InjectionKey<{
+  get: (id: string) => AgentSchema<'SurfaceItem'> | undefined
+  submitted: (id: string) => boolean
+  readonly disabled: boolean
+  submit: (action: AgentSchema<'UserAction'>) => void
+}> = Symbol('inlineSurfaces')
+
 export type SurfaceFrame = Pick<Canvas, 'surfaceId'> & {
   a2ui_operations: Canvas['operations']
 } & (
-  | { presentation: 'inline'; building?: boolean }
+  | { presentation: 'inline' }
   | { presentation: 'canvas'; revision: number; open: boolean; baseRevision?: number }
 )
 

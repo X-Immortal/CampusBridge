@@ -1,5 +1,7 @@
+import re
 from collections.abc import Iterator, Sequence
 from enum import StrEnum
+from itertools import chain
 from typing import Annotated, Literal, cast
 
 from ag_ui.core import ImagePart, TextPart
@@ -104,6 +106,9 @@ class ThreadDetail(ThreadView):
     is_initiator: bool
     can_continue: bool
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
+    referenced_surfaces: list[SurfaceItem] = Field(
+        default_factory=list[SurfaceItem], exclude_if=lambda items: not items
+    )
     canvases: list[Canvas]
     has_more: bool
     next_before: str | None
@@ -241,6 +246,35 @@ def history_backwards(
             yield item
 
 
+def referenced_surfaces(page: list[HistoryItem], older: Iterator[HistoryItem]) -> list[SurfaceItem]:
+    """Resolve off-page snapshots without moving the pagination cursor."""
+    missing: set[str] = set()
+    for item in page:
+        if (
+            isinstance(item, MessageItem)
+            and item.role == "assistant"
+            and isinstance(item.content, str)
+        ):
+            missing.update(re.findall(r"\]\(cb://surface/([A-Za-z0-9_-]{1,80})\)", item.content))
+        elif (
+            isinstance(item, FormReply) and not item.question_id and isinstance(item.payload, dict)
+        ):
+            key = item.payload.get("surfaceId")
+            if isinstance(key, str):
+                missing.add(key)
+    missing.difference_update(item.surface_id for item in page if isinstance(item, SurfaceItem))
+    found: list[SurfaceItem] = []
+    if not missing:
+        return found
+    for item in older:
+        if isinstance(item, SurfaceItem) and item.surface_id in missing:
+            found.append(item)
+            missing.remove(item.surface_id)
+            if not missing:
+                break
+    return found
+
+
 def thread_detail(
     snapshot: StateSnapshot,
     thread: ThreadView,
@@ -267,14 +301,17 @@ def thread_detail(
     if execution_state != ExecutionState.IDLE:
         started_at = next((start for m in reversed(messages) if (start := turn_start(m))), None)
     page: list[HistoryItem] = []
+    extra: list[SurfaceItem] = []
     more = False
-    for item in history_backwards(messages, cards):
+    history = history_backwards(messages, cards)
+    for item in history:
         if before is not None:
             if item.item_id == before:
                 before = None
             continue
         if len(page) == limit:
             more = True
+            extra = referenced_surfaces(page, chain((item,), history))
             break
         page.append(item)
     page.reverse()
@@ -288,6 +325,7 @@ def thread_detail(
         pending_interrupts=pending,
         canvases=canvases,
         timeline=page,
+        referenced_surfaces=extra,
         has_more=more,
         next_before=page[0].item_id if more else None,
     )

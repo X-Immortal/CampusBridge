@@ -1,7 +1,9 @@
+import { readFileSync } from 'node:fs'
 import type { Page, Route } from 'playwright'
 import type { AgentSchema } from '@/api/agent'
 import { result } from './fixture'
 
+export const catalog = JSON.parse(readFileSync('../agent-service/src/campusbridge_agent/ui/campus_catalog.json', 'utf8'))
 export const threadId = 'conversation'
 export const url = '/workspace/agent/' + threadId
 export const api = '**/api/agent/v1'
