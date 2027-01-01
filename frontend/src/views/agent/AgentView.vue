@@ -175,10 +175,26 @@ h1 span { white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
 .history-toggle + header { padding-left: 48px; }
 .opening { display: flex; gap: 32px; flex: 1; flex-direction: column; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow: auto; }
 .empty { display: grid; flex: 1; min-height: 0; overflow: auto; align-content: safe center; justify-items: center; padding: 24px 12px; }
-h2 { margin: 12px 0 20px; font-size: var(--font-size-xl); font-weight: 600; }
-.empty button { display: flex; width: min(100%, 332px); align-items: center; justify-content: space-between; padding: 10px 12px; gap: 10px; text-align: left; color: var(--color-text-secondary); background: none; border: 0; border-radius: var(--radius-control); font-size: var(--font-size-sm); }
+.empty:has(h2) { padding-top: clamp(24px, 8dvh, 72px); }
+/* 补偿末尾全角问号的右侧留白。 */
+h2 { margin: 12px 0 20px; padding-left: .45em; font-size: var(--font-size-xl); font-weight: 600; }
+.empty button {
+  position: relative;
+  width: min(100%, 332px);
+  padding: 10px 30px;
+  text-align: center;
+  text-wrap: balance;
+  color: var(--color-text-secondary);
+  background: none;
+  border: 0;
+  border-radius: var(--radius-control);
+  font-size: var(--font-size-sm);
+}
 .empty button:hover { color: var(--color-brand); background: var(--color-brand-soft); }
-.empty button svg { flex: none; color: var(--color-brand); }
+.empty button svg { position: absolute; right: 10px; top: calc(50% - 8px); color: var(--color-brand); }
+@media (hover: hover) {
+  .empty button:not(:hover, :focus-visible) svg { opacity: 0; }
+}
 .status-banner { width: min(100% - 32px, 760px); margin: 8px auto; }
 @media (max-width: 780px) {
   header { padding-right: 14px; }
