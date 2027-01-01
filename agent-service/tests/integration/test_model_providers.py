@@ -193,11 +193,11 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
     assert first["stream"] and second["stream"]
     assert first["tools"] == second["tools"]
     messages = second["messages"]
-    for request in (first, second):
-        user = next(m for m in request["messages"] if m["role"] == "user")
-        assert "currentTime" in str(user["content"]) and "帮我看两条草稿" in str(user["content"])
-    assert "currentTime" not in str(messages[-1]["content"])
-    assert "verified" in str(first["messages"])
+    assert first["messages"] == messages[: len(first["messages"])]
+    user = next(m for m in messages if m["role"] == "user")
+    assert "帮我看两条草稿" in str(user["content"])
+    assert "createdAt" in str(user["content"]) and "+08:00" in str(user["content"])
+    assert "verified" in str(user["content"])
     if provider == "anthropic":
         assert first["system"] == second["system"]
         assert first["system"][-1]["cache_control"]["type"] == "ephemeral"

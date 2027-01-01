@@ -71,8 +71,8 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             release.set()
         _, events = await running
         assert finished(events), events
-        assert [m.content for m in model.calls[0][:-1]] == [
-            m.content for m in model.calls[-1][: len(model.calls[0]) - 1]
+        assert [m.content for m in model.calls[0]] == [
+            m.content for m in model.calls[-1][: len(model.calls[0])]
         ]
         assert (
             sum(e["type"] == "RUN_STARTED" for e in events)
@@ -143,7 +143,7 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
         assert len(stub.calls) == 1
         inputs = model.calls[-1]
         assert any(isinstance(m, ToolMessage) and "69" in m.text for m in inputs)
-        assert "鼓楼" in inputs[-1].text and "currentTime" in inputs[-1].text
+        assert "鼓楼" in inputs[-1].text and "createdAt" in inputs[-1].text
         detail = await thread_detail(client, thread)
         assert (
             next(i["status"] for i in detail["timeline"] if i["kind"] == "question") == "answered"

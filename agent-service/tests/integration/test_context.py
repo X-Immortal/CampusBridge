@@ -1,5 +1,4 @@
 import json
-import re
 from base64 import b64decode
 
 import httpx2
@@ -22,7 +21,7 @@ from scripted import (
 from support import PNG, auth_headers
 
 
-async def test_current_time_only_in_latest_input_header(agent):
+async def test_input_headers_stay_stable_across_tools_and_turns(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("list_my_task_drafts", {}, "drafts"))
@@ -34,11 +33,12 @@ async def test_current_time_only_in_latest_input_header(agent):
     await run(client, thread, forwardedProps={"continue": True})
     await run(client, thread, "下一步")
     assert len(model.calls) == 5
+    for before, after in zip(model.calls, model.calls[1:], strict=False):
+        assert [(m.type, m.content) for m in before] == [
+            (m.type, m.content) for m in after[: len(before)]
+        ]
     for call in model.calls:
-        users = [m for m in call if isinstance(m, HumanMessage)]
-        header = json.loads(users[-1].text.split("\n", 1)[0])
-        assert re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+08:00", header["currentTime"])
-        assert all("currentTime" not in m.text for m in users[:-1])
+        assert "currentTime" not in str(call)
         assert "Bearer " not in str(call)
     assert model.calls[0][-1].text.endswith("帮我看看")
     assert isinstance(model.calls[1][-1], ToolMessage)
@@ -48,7 +48,7 @@ async def test_current_time_only_in_latest_input_header(agent):
         if m.response_metadata.get("verified") is not None
     ]
     assert [h["verified"] for h in headers] == [False, True, True, True]
-    assert all(h["createdAt"] for h in headers)
+    assert all(h["createdAt"].endswith("+08:00") for h in headers)
     assert (
         len(
             [
@@ -93,7 +93,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     for call in turns:
         assert all("history-0 " not in m.text for m in call)
         assert any("东校区取件草稿" in m.text for m in call)
-        assert any("currentTime" in m.text and m.text.endswith("帮我看看") for m in call)
+        assert any("createdAt" in m.text and m.text.endswith("帮我看看") for m in call)
 
     saved = (await services.graph.aget_state(config)).values["messages"]
     assert [m.content for m in saved[: len(early)]] == [m.content for m in early]

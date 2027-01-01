@@ -1,6 +1,7 @@
 import asyncio
 import json
 from contextlib import suppress
+from datetime import datetime
 
 import pytest
 from core_data import candidate
@@ -618,7 +619,8 @@ async def test_business_references_stay_in_order_on_their_own_message(agent):
         if m.type == "human" and m.response_metadata.get("createdAt")
     ] == [refs, None]
     timeline = (await thread_detail(client, thread))["timeline"]
-    assert json.loads(source)["createdAt"] == timeline[0]["createdAt"]
+    sent = datetime.fromisoformat(json.loads(source)["createdAt"])
+    assert sent == datetime.fromisoformat(timeline[0]["createdAt"])
     assert timeline[0]["references"] == refs
     assert timeline[0]["content"] == "先不用查询，看看这条引用"
     assert all("references" not in item for item in timeline[1:])
