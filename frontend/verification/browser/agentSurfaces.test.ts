@@ -94,6 +94,36 @@ browserTest('代码、句中链接和用户消息不挂载内嵌界面', async p
   assert.equal(await page.locator('.assistant a').count(), 0)
 })
 
+browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排并保留输入', async page => {
+  const surfaceId = 'delivery'
+  const components = [
+    { id: 'root', component: 'Row', children: ['from', 'to'] },
+    { id: 'from', component: 'TextField', label: '取件地点', value: { path: '/from' } },
+    { id: 'to', component: 'TextField', label: '送达地点', value: { path: '/to' } }
+  ]
+  const state = detail({ canvases: [{ surfaceId, revision: 1, open: true, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '' } } }
+  ] }] })
+  await setup(page, state)
+  await page.goto(url)
+  const handle = page.getByRole('separator', { name: '调整编辑区宽度' })
+  const surface = page.locator('.canvas a2ui-surface')
+  const fields = surface.locator('input')
+  const positions = () => fields.evaluateAll(inputs => inputs.map(el => el.getBoundingClientRect().top))
+  await handle.press('Home')
+  await fields.last().waitFor()
+  const [first, second] = await positions()
+  assert.ok(first < second)
+  assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await fields.last().fill('南门')
+  await handle.press('End')
+  const [left, right] = await positions()
+  assert.equal(left, right)
+  assert.equal(await fields.last().inputValue(), '南门')
+})
+
 browserTest('共享目录所有控件都能渲染，提交后显示选择文案并保留原始快照', async page => {
   const surfaceId = 'fields'
   const context = Object.fromEntries(['location', 'flag', 'time', 'day', 'amount'].map(key => [key, { path: '/' + key }]))
