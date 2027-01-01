@@ -3,8 +3,7 @@ import { useRouter } from 'vue-router'
 import { MessageCircleQuestionMark } from '@lucide/vue'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import { useSessionStore } from '@/stores/session'
-import { namedReference } from '@/composables/agent/references'
-import type { Reference } from '@/api/agent'
+import { namedReference, type Reference } from '@/composables/agent/references'
 
 const props = defineProps<{ reference: Reference; label?: string | null; preserveEditor?: boolean }>()
 const session = useSessionStore()

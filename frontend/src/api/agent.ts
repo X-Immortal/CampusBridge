@@ -2,7 +2,6 @@ import type { components } from './generated/agent'
 import { request } from './http'
 
 export type AgentSchema<K extends keyof components['schemas']> = components['schemas'][K]
-export type Reference = AgentSchema<'BusinessReference'>
 export type TimelineItem = AgentSchema<'ThreadDetail'>['timeline'][number]
 export type Canvas = AgentSchema<'Canvas'>
 export type Action = AgentSchema<'UserAction'> | AgentSchema<'QuestionAnswer'>

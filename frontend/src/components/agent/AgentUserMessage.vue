@@ -1,22 +1,24 @@
 <script setup lang="ts">
 import type { AgentSchema } from '@/api/agent'
-import AgentReferences from './AgentReferences.vue'
+import { referenceParts } from '@/composables/agent/references'
+import AgentReference from './AgentReference.vue'
 
-defineProps<{ content?: AgentSchema<'MessageItem'>['content']; references?: AgentSchema<'BusinessReference'>[] }>()
+defineProps<{ content?: AgentSchema<'MessageItem'>['content'] }>()
 </script>
 
 <template>
   <article class="user">
-    <AgentReferences v-if="references?.length" :items="references" />
     <slot>
-      <span v-if="typeof content === 'string'" class="text">{{ content }}</span>
-      <template v-else>
-        <template v-for="(part, i) of content" :key="i">
-          <span v-if="part.type === 'text'" class="text">{{ part.text }}</span>
-          <el-image v-else-if="part.source.type === 'data'" fit="cover" alt="对话图片" preview-teleported
+      <template v-for="(part, i) of (typeof content === 'string' ? [{ type: 'text' as const, text: content }] : content)" :key="i">
+        <span v-if="part.type === 'text'" class="text">
+          <template v-for="(piece, index) in referenceParts(part.text)" :key="index">
+            <template v-if="typeof piece === 'string'">{{ piece }}</template>
+            <AgentReference v-else :item="piece" />
+          </template>
+        </span>
+        <el-image v-else-if="part.source.type === 'data'" fit="cover" alt="对话图片" preview-teleported
             :src="'data:' + part.source.mimeType + ';base64,' + part.source.value"
             :preview-src-list="['data:' + part.source.mimeType + ';base64,' + part.source.value]" />
-        </template>
       </template>
     </slot>
   </article>

@@ -7,7 +7,6 @@ import { useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAction } from '@/composables/useRequest'
-import { referenceKey } from '@/composables/agent/references'
 import type { Message } from '@/composables/agent/thread'
 import AgentHistory from '@/components/agent/AgentHistory.vue'
 import AgentSettings from '@/components/agent/AgentSettings.vue'
@@ -41,21 +40,17 @@ function send() {
   const text = input.text.trim()
   if (!text && !input.pictures.length) return
   const message: Message = {
-    content: input.pictures.length ? [...(text ? [{ type: 'text' as const, text }] : []), ...input.pictures.map(toRaw)] : text,
-    references: input.references.map(toRaw)
+    content: input.pictures.length ? [...(text ? [{ type: 'text' as const, text }] : []), ...input.pictures.map(toRaw)] : text
   }
   const saved = { ...input }
   function restore() {
     // The user may already be composing the next message when the request is rejected.
     input.text = [saved.text, input.text].filter(Boolean).join('\n')
     input.pictures.unshift(...saved.pictures)
-    const newer = input.references.filter(ref => !saved.references.some(item => referenceKey(item) === referenceKey(ref)))
-    input.references = [...saved.references, ...newer]
   }
   void run(async () => {
     input.text = ''
     input.pictures = []
-    input.references = []
     let target = thread.value
     if (!target) {
       opening.value = message
@@ -135,7 +130,7 @@ onMounted(() => {
       <div v-else class="empty">
         <img :src="boat" width="168" alt="" />
         <h2>今天想办点什么？</h2>
-        <button v-for="text of suggestions" :key="text" type="button" :disabled="creating || thread?.view.busy" @click="draft.text = text">
+        <button v-for="text of suggestions" :key="text" type="button" :disabled="creating || thread?.view.busy" @click="draft.text += text">
           {{ text }}<ArrowUpRight :size="16" />
         </button>
       </div>

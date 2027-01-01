@@ -1,6 +1,17 @@
 import { Bell, ClipboardCheck, ClipboardList, FilePenLine, FileX2, Hand, MessageSquare, Newspaper, UserRound } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
-import type { Reference } from '@/api/agent'
+
+export type Reference = { label?: string } & (
+  | { type: 'task'; taskId: number; termsVersion?: number }
+  | { type: 'draft'; draftId: number; draftVersion?: number }
+  | { type: 'post'; postId: number }
+  | { type: 'user'; userId: number }
+  | { type: 'notification'; notificationId: number }
+  | { type: 'reply'; postId: number; replyId: number }
+  | { type: 'application'; taskId: number; applicationId: number }
+  | { type: 'proof'; taskId: number; proofId: number }
+  | { type: 'negotiation'; taskId: number; negotiationId: number }
+)
 
 export const referenceKinds = {
   task: { icon: ClipboardList, name: '任务', hint: '搜索校园任务' },
@@ -15,11 +26,18 @@ export const referenceKinds = {
 }
 
 export function parseReferenceLink(href: string): Reference | undefined {
-  const match = /^cb:\/\/([a-z]+)\/([1-9]\d*)(?:\/([1-9]\d*))?$/.exec(href)
+  const match = /^cb:\/\/([a-z]+)\/([1-9]\d*)(?:\/([1-9]\d*))?(?:\?version=([1-9]\d*))?$/.exec(href)
   if (!match) return
-  const [, type, parent, child] = match
+  const [, type, parent, child, versionText] = match
   const id = Number(parent)
   if (!Number.isSafeInteger(id)) return
+  if (versionText) {
+    const version = Number(versionText)
+    if (child || !Number.isSafeInteger(version)) return
+    if (type === 'task') return { type, taskId: id, termsVersion: version }
+    if (type === 'draft') return { type, draftId: id, draftVersion: version }
+    return
+  }
   if (child) {
     const childId = Number(child)
     if (!Number.isSafeInteger(childId)) return
@@ -42,16 +60,35 @@ export function parseReferenceLink(href: string): Reference | undefined {
 
 export function referenceKey(item: Reference) {
   switch (item.type) {
-    case 'task': return 'task:' + item.taskId + ':' + (item.termsVersion ?? '')
-    case 'draft': return 'draft:' + item.draftId + ':' + (item.draftVersion ?? '')
-    case 'application': return 'application:' + item.applicationId
-    case 'proof': return 'proof:' + item.proofId
-    case 'negotiation': return 'negotiation:' + item.negotiationId
-    case 'post': return 'post:' + item.postId
-    case 'reply': return 'reply:' + item.replyId
-    case 'user': return 'user:' + item.userId
-    case 'notification': return 'notification:' + item.notificationId
+    case 'task': return 'task/' + item.taskId + (item.termsVersion ? '?version=' + item.termsVersion : '')
+    case 'draft': return 'draft/' + item.draftId + (item.draftVersion ? '?version=' + item.draftVersion : '')
+    case 'application': return 'application/' + item.taskId + '/' + item.applicationId
+    case 'proof': return 'proof/' + item.taskId + '/' + item.proofId
+    case 'negotiation': return 'negotiation/' + item.taskId + '/' + item.negotiationId
+    case 'post': return 'post/' + item.postId
+    case 'reply': return 'reply/' + item.postId + '/' + item.replyId
+    case 'user': return 'user/' + item.userId
+    case 'notification': return 'notification/' + item.notificationId
   }
+}
+
+export function referenceMarkdown(item: Reference) {
+  const label = referenceLabel(item).replace(/[\\[\]]/g, '\\$&')
+  return '[' + label + '](cb://' + referenceKey(item) + ')'
+}
+
+export function referenceParts(text: string): (string | Reference)[] {
+  const parts: (string | Reference)[] = []
+  let start = 0
+  for (const match of text.matchAll(/\[((?:\\.|[^[\]\\\n])*)\]\((cb:\/\/[^\s)]+)\)/g)) {
+    const item = parseReferenceLink(match[2])
+    if (!item) continue
+    if (match.index > start) parts.push(text.slice(start, match.index))
+    parts.push(namedReference(item, match[1].replace(/\\([\\[\]])/g, '$1')))
+    start = match.index + match[0].length
+  }
+  if (start < text.length) parts.push(text.slice(start))
+  return parts
 }
 
 export function namedReference(item: Reference, title?: string | null): Reference {

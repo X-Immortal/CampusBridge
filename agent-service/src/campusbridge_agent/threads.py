@@ -1,3 +1,4 @@
+import re
 from datetime import datetime
 from typing import NamedTuple
 from uuid import uuid4
@@ -29,7 +30,12 @@ def initial_title(message: HumanMessage) -> str | None:
     meta = MessageMetadata.of(message)
     if meta.control or meta.user_action is not None or meta.question_id:
         return None
-    return " ".join(message.text.split())[:120] or "图片消息"
+    text = re.sub(
+        r"\[((?:\\.|[^][\\\n])+)\]\(cb://[^\s)]+\)",
+        lambda m: re.sub(r"\\([\\\[\]])", r"\1", m[1]),
+        message.text,
+    )
+    return " ".join(text.split())[:120] or "图片消息"
 
 
 class PendingInput(NamedTuple):

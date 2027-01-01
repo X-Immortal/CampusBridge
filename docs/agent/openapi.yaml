@@ -1149,36 +1149,6 @@ components:
       - data
       - meta
       title: ApiResponse[ThreadView]
-    ApplicationReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: application
-          title: Type
-        taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Taskid
-        applicationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Applicationid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - taskId
-      - applicationId
-      title: ApplicationReference
     ApprovalDecision:
       type: string
       enum:
@@ -1309,29 +1279,6 @@ components:
       - source
       title: AudioPart
       description: An audio part.
-    BusinessReference:
-      oneOf:
-      - $ref: '#/components/schemas/TaskReference'
-      - $ref: '#/components/schemas/DraftReference'
-      - $ref: '#/components/schemas/ApplicationReference'
-      - $ref: '#/components/schemas/ProofReference'
-      - $ref: '#/components/schemas/NegotiationReference'
-      - $ref: '#/components/schemas/PostReference'
-      - $ref: '#/components/schemas/ReplyReference'
-      - $ref: '#/components/schemas/UserReference'
-      - $ref: '#/components/schemas/NotificationReference'
-      discriminator:
-        propertyName: type
-        mapping:
-          application: '#/components/schemas/ApplicationReference'
-          draft: '#/components/schemas/DraftReference'
-          negotiation: '#/components/schemas/NegotiationReference'
-          notification: '#/components/schemas/NotificationReference'
-          post: '#/components/schemas/PostReference'
-          proof: '#/components/schemas/ProofReference'
-          reply: '#/components/schemas/ReplyReference'
-          task: '#/components/schemas/TaskReference'
-          user: '#/components/schemas/UserReference'
     Canvas:
       properties:
         surfaceId:
@@ -1629,37 +1576,6 @@ components:
       - source
       title: DocumentPart
       description: A document part.
-    DraftReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: draft
-          title: Type
-        draftId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Draftid
-        draftVersion:
-          anyOf:
-          - type: integer
-            exclusiveMaximum: 9.223372036854776e+18
-            exclusiveMinimum: 0.0
-          - type: 'null'
-          title: Draftversion
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - draftId
-      title: DraftReference
     ErrorResponse:
       properties:
         code:
@@ -1808,11 +1724,6 @@ components:
           - type: string
           - type: 'null'
           title: Createdat
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         questionId:
           anyOf:
           - type: string
@@ -1843,11 +1754,6 @@ components:
           - $ref: '#/components/schemas/QuestionAnswer'
           - type: 'null'
           title: Useraction
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         a2uiClientDataModel:
           anyOf:
           - $ref: '#/components/schemas/A2uiClientDataModel'
@@ -1967,11 +1873,6 @@ components:
           - type: string
           - type: 'null'
           title: Createdat
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         questionId:
           anyOf:
           - type: string
@@ -2009,60 +1910,6 @@ components:
       - role
       - content
       title: MessageItem
-    NegotiationReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: negotiation
-          title: Type
-        taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Taskid
-        negotiationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Negotiationid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - taskId
-      - negotiationId
-      title: NegotiationReference
-    NotificationReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: notification
-          title: Type
-        notificationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Notificationid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - notificationId
-      title: NotificationReference
     PageResult_ThreadView_:
       properties:
         items:
@@ -2110,60 +1957,6 @@ components:
       - reason
       - message
       title: PendingInterrupt
-    PostReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: post
-          title: Type
-        postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Postid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - postId
-      title: PostReference
-    ProofReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: proof
-          title: Type
-        taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Taskid
-        proofId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Proofid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - taskId
-      - proofId
-      title: ProofReference
     Question:
       properties:
         id:
@@ -2341,36 +2134,6 @@ components:
       required:
       - title
       title: RenameThread
-    ReplyReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: reply
-          title: Type
-        postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Postid
-        replyId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Replyid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - postId
-      - replyId
-      title: ReplyReference
     ResponseMeta:
       properties:
         requestId:
@@ -2606,37 +2369,6 @@ components:
       - content
       title: SystemMessage
       description: Instructions from the system.
-    TaskReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: task
-          title: Type
-        taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Taskid
-        termsVersion:
-          anyOf:
-          - type: integer
-            exclusiveMaximum: 9.223372036854776e+18
-            exclusiveMinimum: 0.0
-          - type: 'null'
-          title: Termsversion
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - taskId
-      title: TaskReference
     TextPart:
       properties:
         type:
@@ -3199,30 +2931,6 @@ components:
       - content
       title: UserMessage
       description: A message from the person using the application.
-    UserReference:
-      properties:
-        label:
-          anyOf:
-          - type: string
-            maxLength: 80
-            minLength: 1
-          - type: 'null'
-          title: Label
-        type:
-          type: string
-          const: user
-          title: Type
-        userId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
-          title: Userid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - userId
-      title: UserReference
     VideoPart:
       properties:
         type:

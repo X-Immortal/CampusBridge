@@ -75,7 +75,7 @@ function reply(item: AgentSchema<'FormReply'>) {
 function openBusinessPage(event: MouseEvent) {
   if (event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return
   const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.assistant a[href]') : null
-  if (!link || link.origin !== location.origin || link.closest('.references')) return
+  if (!link || link.origin !== location.origin || link.closest('.reference')) return
   const { name, params, query, hash } = router.resolve(link.pathname + link.search + link.hash)
   if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
   event.preventDefault()
@@ -144,12 +144,12 @@ onBeforeUnmount(() => observer.disconnect())
         <template v-for="item of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
             :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
-          <AgentUserMessage v-else-if="item.kind === 'form_reply'" :references="item.references">
+          <AgentUserMessage v-else-if="item.kind === 'form_reply'">
             <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
             <AgentFields v-bind="reply(item)" />
           </AgentUserMessage>
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :data-anchor="item.itemId === view.anchorId || undefined"
-            :content="item.content" :references="item.references" />
+            :content="item.content" />
           <article v-else-if="item.kind === 'message' && typeof item.content === 'string'" class="assistant">
             <AgentMarkdown :content="item.content" :streaming="log.streaming.has(item.itemId)"
               :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />

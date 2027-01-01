@@ -81,7 +81,9 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     assert "东校区取件草稿" not in str(events)
     assert "history-0 " not in str(events)
     summary_input = next(m.text for call in model.calls for m in call if "history-0 " in m.text)
-    assert "2026-04-27T10:00:00+08:00" in summary_input and "draftVersion" in summary_input
+    assert (
+        "2026-04-27T10:00:00+08:00" in summary_input and "cb://draft/42?version=3" in summary_input
+    )
     summary_call, *turns = model.calls
     assert summary_call[0].text == turns[0][0].text
     assert any(m.text.endswith("帮我看看") for m in summary_call)
@@ -105,7 +107,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
         )
     ).json()["data"]["timeline"]
     original = next(item for item in cold if "history-0 " in item.get("content", ""))
-    assert original["references"] == early[0].response_metadata["references"]
+    assert original["content"] == early[0].text
     model.calls.clear()
     _, following = await run(client, thread, "再查一次")
     assert finished(following)

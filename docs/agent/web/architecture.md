@@ -12,6 +12,7 @@
 | [`@ag-ui/client`](https://docs.ag-ui.com/sdk/js/client/http-agent) | `HttpAgent` 发起 POST 流请求、解析 SSE、拼接消息并通知订阅者 | 应用构造本次新增输入，管理执行控制与历史恢复 |
 | [`@a2ui/web_core`](https://a2ui.org/concepts/sdks/) | 处理 A2UI v0.9.1 操作，维护 Surface、组件树与绑定数据 | 按共享目录标识注册支持的基础控件 |
 | [`@a2ui/lit`](https://www.npmjs.com/package/@a2ui/lit) | 以 Web Components 渲染 Surface | Vue 管理容器与生命周期，将 Surface 模型通过 DOM property 传入 |
+| [Tiptap](https://tiptap.dev/docs/editor/getting-started/install/vue3) | 编辑消息正文 | 用行内节点表示业务引用，使用 Suggestion 在光标处搜索 |
 | [`markstream-vue`](https://www.npmjs.com/package/markstream-vue) | 渲染助手流式 Markdown 和历史正文 | 使用聊天模式，消息完成后切换到最终渲染状态 |
 
 Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。Vue Router 负责业务导航。Pinia 按账号、会话管理执行状态、时间线与订阅，组件卸载时保留仍在执行的会话。退出或切换账号时解除旧订阅并清理私有状态。
@@ -26,7 +27,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 | 用户操作 | 客户端处理 |
 | --- | --- |
-| 新消息 | 只发送本次用户图文消息，按显示顺序附上 `forwardedProps.references`。SDK 保存的历史留在客户端 |
+| 新消息 | 只发送本次用户图文消息，在文字中按原位置写入[业务引用](../api-guide.md#21-业务对象引用)。SDK 保存的历史留在客户端 |
 | 表单提交或异步答复 | 按[提问与审批](../api-guide.md#4-提问与审批)和[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
 | 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。沿用本地回显，送达情况未知时提示用户核对 |
 | 停止或继续 | 停止调用会话 Stop 接口。返回 `cancelled: false` 时保持原流，按终止事件或会话详情更新按钮。会话详情的 `canContinue` 决定空闲时能否继续。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
@@ -38,7 +39,9 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 会话按 `turnStartedAt` 归组。当前会话在本地按秒更新计时。收到正常结束事件时，以 `metadata.finalAnswerId` 定位最终回答并记录 `metadata.durationMs`。实时和历史消息按同一规则折叠，保留各项在时间线中的原始位置。
 
-进入助手页面时加载 Markdown 渲染器。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#助手正文中的业务引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
+草稿按会话保存带行内引用的文字和图片。编辑器在文字与引用节点之间保留选区，加号菜单和 @ 搜索共用引用插入逻辑。用户气泡仅解释业务引用，其他文字按原样展示。
+
+进入助手页面时加载 Markdown 渲染器。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#21-业务对象引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
 收到 `ACTIVITY_SNAPSHOT` 时先区分异步问题与 `a2ui-surface`。界面事件按 `presentation` 选择内嵌容器或 Canvas，将 `a2ui_operations` 交给 SDK。内嵌历史使用时间线中的 `operations`，Canvas 从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
 

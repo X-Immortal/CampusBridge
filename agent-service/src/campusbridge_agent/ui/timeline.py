@@ -17,7 +17,7 @@ from campusbridge_agent.harness.state import (
     snapshot_messages,
 )
 from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value, turn_start
-from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
+from campusbridge_agent.schemas import ApiModel, JsonObject, ToolStatus
 from campusbridge_agent.threads import PendingInput, ThreadView
 from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
 from campusbridge_agent.ui.operations import Operation, Operations
@@ -44,9 +44,6 @@ class QuestionItem(TimelineItem):
 
 
 class ConversationItem(TimelineItem):
-    references: list[BusinessReference] = Field(
-        default_factory=list[BusinessReference], exclude_if=lambda refs: not refs
-    )
     question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -139,7 +136,6 @@ def conversation_item(
                 role="user",
                 # Answer dictionaries hold JSON strings and string lists. Dict values are invariant.
                 payload=cast(JsonObject, reply),
-                references=metadata.references,
                 question_id=metadata.question_id,
             )
         text = reply
@@ -164,7 +160,6 @@ def conversation_item(
         content=text,
         duration_ms=metadata.duration_ms,
         question_id=metadata.question_id,
-        references=metadata.references,
     )
 
 

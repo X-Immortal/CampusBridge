@@ -11,7 +11,7 @@ from pydantic import Field, StrictBool, StringConstraints, TypeAdapter, model_va
 from typing_extensions import TypedDict
 
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
-from campusbridge_agent.schemas import ApiInput, ApiModel, BusinessReference, Identifier, JsonObject
+from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject
 
 type Answer = str | dict[str, str | list[str]]
 
@@ -87,9 +87,6 @@ class MessageContext(ApiModel):
 
     created_at: str | None = None
     verified: bool | None = None
-    references: list[BusinessReference] = Field(
-        default_factory=list[BusinessReference], exclude_if=lambda refs: not refs
-    )
     canvases: dict[str, CanvasContext] | None = None
 
     @classmethod

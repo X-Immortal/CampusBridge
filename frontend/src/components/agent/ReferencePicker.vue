@@ -1,16 +1,15 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, Check, ChevronRight, LayoutGrid, List, Search } from '@lucide/vue'
-import type { Reference } from '@/api/agent'
-import { namedReference, referenceKey, referenceKinds } from '@/composables/agent/references'
+import { namedReference, referenceKey, referenceKinds, type Reference } from '@/composables/agent/references'
 import { referenceOptions, type ReferenceOption, type ReferenceScope } from '@/composables/agent/referenceOptions'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
-const props = defineProps<{ kind: Reference['type']; references: Reference[] }>()
-const emit = defineEmits<{ select: [item: Reference]; close: [] }>()
+const props = defineProps<{ kind: Reference['type'] }>()
+const emit = defineEmits<{ select: [items: Reference[]]; close: [] }>()
 const visible = ref(true)
 const grid = ref(false)
 const name = computed(() => referenceKinds[props.kind].name)
@@ -27,23 +26,18 @@ const next = computed(() => {
 })
 const placeholder = computed(() => props.kind === 'user' ? '输入同学昵称' : '搜索' + (next.value || name.value))
 const selected = ref(new Map<string, Reference>())
-const attached = computed(() => new Set(props.references.map(referenceKey)))
 const { items, loading, error, reload, empty, hasMore, loadMore, loadingMore, loadMoreError } = useInfiniteFeed<ReferenceOption>({
   getKey: item => referenceKey(item.target),
   fetchPage: (page, size) => referenceOptions(props.kind, parent.value?.target, scope.value, {
     keyword: search.value || undefined, page, size
   })
 })
-const rows = computed(() => items.value.map(item => {
-  const key = referenceKey(item.target)
-  return { item, key, included: !next.value && attached.value.has(key) }
-}))
 function toggle(item: ReferenceOption, key: string) {
   if (next.value) path.value.push(item)
   else if (!selected.value.delete(key)) selected.value.set(key, namedReference(item.target, item.title))
 }
 function confirm() {
-  for (const item of selected.value.values()) emit('select', item)
+  emit('select', [...selected.value.values()])
   visible.value = false
 }
 watch(keyword, (_, __, cleanup) => {
@@ -78,9 +72,9 @@ watch([parent, scope, search], reload, { immediate: true })
     <div class="results" :key="parent ? referenceKey(parent.target) : scope">
       <LoadState :loading="loading" :error="error" :empty="empty" :empty-text="'暂无相关' + (next || name)" @retry="reload">
         <div :class="{ grid }">
-          <div v-for="{ item, key, included } in rows" :key="key" class="row"
-            :class="{ selected: selected.has(key), included }">
-            <button type="button" class="option" :disabled="included" :aria-pressed="next ? undefined : included || selected.has(key)" @click="toggle(item, key)">
+          <div v-for="item in items" :key="referenceKey(item.target)" class="row"
+            :class="{ selected: selected.has(referenceKey(item.target)) }">
+            <button type="button" class="option" :aria-pressed="next ? undefined : selected.has(referenceKey(item.target))" @click="toggle(item, referenceKey(item.target))">
               <UserAvatar v-if="item.target.type === 'user' || item.avatar" :src="item.avatar" :name="item.title" aria-hidden="true" />
               <span v-else class="icon"><component :is="referenceKinds[item.target.type].icon" :size="18" /></span>
               <span class="summary">
@@ -88,7 +82,7 @@ watch([parent, scope, search], reload, { immediate: true })
                 <span v-if="item.detail">{{ item.detail }}</span>
               </span>
               <ChevronRight v-if="next" :size="17" />
-              <Check v-else-if="included || selected.has(key)" class="check" :size="20" :stroke-width="3" />
+              <Check v-else-if="selected.has(referenceKey(item.target))" class="check" :size="20" :stroke-width="3" />
             </button>
             <el-button v-if="item.children" link type="primary" @click="path.push(item)">查看 {{ item.children }} 条回复</el-button>
           </div>
@@ -135,7 +129,6 @@ strong { font-weight: 500; font-size: var(--font-size-base); color: var(--color-
 .summary span { margin-top: 2px; font-size: var(--font-size-sm); }
 .row:hover, .layout:hover { background: var(--color-surface-hover); }
 .row.selected { background: var(--color-brand-soft); }
-.row.included { opacity: .6; }
 .check { padding: 3px; border-radius: 50%; color: var(--color-text-on-primary); background: var(--color-brand); }
 .selection { padding-block: 12px 16px; gap: 4px; }
 .selection .el-button { margin: 0; }

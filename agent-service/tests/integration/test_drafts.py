@@ -47,13 +47,7 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
     _, events = await run(
         client,
         thread,
-        "比较两份，给甲加五块，地点再改成北门",
-        forwardedProps={
-            "references": [
-                {"type": "draft", "draftId": 7, "draftVersion": 1},
-                {"type": "draft", "draftId": 8, "draftVersion": 1},
-            ]
-        },
+        "比较[甲](cb://draft/7?version=1)和[乙](cb://draft/8?version=1)，给甲加五块，地点再改成北门",
     )
     assert finished(events), events
     assert [(m, path) for m, path, *_ in stub.calls] == [
@@ -175,14 +169,15 @@ async def test_question_reply_can_refer_to_another_draft(agent):
     _, asked = await run(
         client,
         thread,
-        "改一下校区",
-        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
+        "改一下校区[甲](cb://draft/7?version=1)",
     )
     _, events = await run(client, thread, resume=answer(asked, "改的是 8 号草稿，鼓楼"))
     assert finished(events), events
     assert [c[:2] for c in stub.calls] == [("PUT", "/task-drafts/8")]
     assert stub.drafts[8]["campus"] == "鼓楼"
-    assert any("改一下校区" in m.text and '"draftId": 7' in m.text for m in model.calls[-1])
+    assert any(
+        "改一下校区" in m.text and "cb://draft/7?version=1" in m.text for m in model.calls[-1]
+    )
 
 
 @pytest.mark.parametrize(
@@ -195,8 +190,7 @@ async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
     _, events = await run(
         client,
         thread,
-        "更新草稿",
-        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
+        "更新草稿[甲](cb://draft/7?version=1)",
     )
     assert finished(events), events
     assert not stub.calls

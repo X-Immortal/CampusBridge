@@ -146,12 +146,12 @@ async def test_notification_reference_uses_the_callers_account(services):
     page = await core.get("/notifications", params={"types": "POST_REPLY", "size": 1})
     (notice,) = page.json()["data"]["items"]
     args = {"notificationId": notice["id"]}
-    props = {"references": [{"type": "notification", **args}]}
+    text = f"查看[这条通知](cb://notification/{notice['id']})"
 
     async def read_notification(account):
         thread = await create_thread(client, account)
         model.enqueue(tool_call("get_notification", args))
-        _, events = await run(client, thread, "查看这条通知", headers=account, forwardedProps=props)
+        _, events = await run(client, thread, text, headers=account)
         return result(events)
 
     visible = await read_notification(headers)
@@ -170,9 +170,8 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
     _, events = await run(
         client,
         thread,
-        "这条评论在哪一楼？",
+        "[这条评论](cb://reply/1/302)在哪一楼？",
         headers=headers,
-        forwardedProps={"references": [{"type": "reply", **args}]},
     )
     location = result(events)
     assert location["rootId"] == 301
@@ -200,9 +199,8 @@ async def test_follow_lists_match_the_requested_page(services, relation):
     _, events = await run(
         client,
         await create_thread(client, headers),
-        "查看第二页",
+        f"查看[同学](cb://user/{user_id})的第二页",
         headers=headers,
-        forwardedProps={"references": [{"type": "user", "userId": user_id}]},
     )
     actual = result(events)
     assert actual["page"] == 2 and actual["total"] == expected["total"]

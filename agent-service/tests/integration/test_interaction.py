@@ -279,7 +279,13 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
-        extra = {"filters": {"campus_name": "仙林", "types": ["取件", None]}}
+        extra = {
+            "filters": {
+                "campus_name": "仙林",
+                "types": ["取件", None],
+                "source": "[帖子](cb://post/125)",
+            }
+        }
         event = {
             "name": "select_task",
             "context": {"task_id": {"path": "/items/0/taskId"}, "filters": {"path": "/filters"}},
@@ -310,12 +316,11 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         assert finished(first)
 
         action = button_action(first)
-        refs = [{"type": "post", "postId": 125}]
         assert action["context"] == {"task_id": 69, **extra}
         response, events = await run(
             client,
             thread,
-            forwardedProps={"userAction": action, "references": refs},
+            forwardedProps={"userAction": action},
         )
         assert response.status_code == 200, response.text
         assert finished(events), events
@@ -334,7 +339,6 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
             "assistant",
         ]
         assert detail["timeline"][-2]["payload"] == action
-        assert detail["timeline"][-2]["references"] == refs
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
         assert any(item.get("surfaceId") == "tasks" for item in detail["timeline"])
 
@@ -580,56 +584,19 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
     assert snapshot["operations"] == ops
 
 
-async def test_invalid_business_references_are_rejected_before_execution(agent):
+async def test_inline_references_stay_on_their_own_message(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    task = {"type": "task", "taskId": 69}
-    for refs in (
-        {"taskId": 69},
-        [{"taskId": 69}],
-        [{"type": "unknown", "taskId": 69}],
-        [task, {"type": "application", "applicationId": 21}],
-        [{"type": "proof", "proofId": 3}],
-        [{"type": "reply", "replyId": 7}],
-        [{"type": "draft", "draftVersion": 4}],
-        [{"type": "task", "termsVersion": 5}],
-        [{**task, "termsVersion": 0}],
-        [{**task, "draftId": 4}],
-    ):
-        response, _ = await run(client, thread, "查看", forwardedProps={"references": refs})
-        assert response.status_code == 400, refs
-        assert response.json()["code"] == "VALIDATION_FAILED"
-    assert not model.calls and not stub.calls
-    assert not (await thread_detail(client, thread))["timeline"]
-
-
-async def test_business_references_stay_in_order_on_their_own_message(agent):
-    client, model, stub = agent
-    thread = await create_thread(client)
-    refs = [
-        {"type": "task", "taskId": 72, "termsVersion": 1},
-        {"type": "task", "taskId": 69, "termsVersion": 3},
-        {"type": "post", "postId": 125},
-        {"type": "draft", "draftId": 18},
-        {"type": "application", "taskId": 69, "applicationId": 21},
-        {"type": "application", "taskId": 69, "applicationId": 8},
-    ]
-    _, events = await run(
-        client, thread, "先不用查询，看看这条引用", forwardedProps={"references": refs}
-    )
+    text = r"[快递\[甲\]](cb://task/72?version=1)和[搬书](cb://task/69?version=3)"
+    _, events = await run(client, thread, text)
     assert finished(events)
     assert not stub.calls
     source, plain = model.calls[-1][-1].text.split("\n", 1)
-    assert json.loads(source)["references"] == refs and plain == "先不用查询，看看这条引用"
-    await run(client, thread, "现在说另一件事", forwardedProps={"references": []})
-    assert [
-        json.loads(m.text.split("\n", 1)[0]).get("references")
-        for m in model.calls[-1]
-        if m.type == "human" and m.response_metadata.get("createdAt")
-    ] == [refs, None]
-    timeline = (await thread_detail(client, thread))["timeline"]
+    assert plain == text
+    await run(client, thread, "现在说另一件事")
+    assert model.calls[-1][-1].text.endswith("\n现在说另一件事")
+    detail = await thread_detail(client, thread)
+    assert detail["title"] == "快递[甲]和搬书"
+    assert detail["timeline"][0]["content"] == text
     sent = datetime.fromisoformat(json.loads(source)["createdAt"])
-    assert sent == datetime.fromisoformat(timeline[0]["createdAt"])
-    assert timeline[0]["references"] == refs
-    assert timeline[0]["content"] == "先不用查询，看看这条引用"
-    assert all("references" not in item for item in timeline[1:])
+    assert sent == datetime.fromisoformat(detail["timeline"][0]["createdAt"])

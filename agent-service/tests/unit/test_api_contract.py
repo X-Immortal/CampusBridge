@@ -68,29 +68,6 @@ def test_thread_controls_identify_the_window_and_expose_only_thread_level_state(
     assert "runId" not in definitions["PendingInterrupt"]["properties"]
 
 
-def test_input_and_history_share_discriminated_business_references():
-    schemas = create_app().openapi()["components"]["schemas"]
-    for model in ("ForwardedProps", "MessageItem", "FormReply"):
-        refs = schemas[model]["properties"]["references"]
-        assert refs["type"] == "array"
-        assert refs["items"]["$ref"] == "#/components/schemas/BusinessReference"
-    union = schemas["BusinessReference"]
-    assert union["discriminator"]["propertyName"] == "type"
-    variants = union["discriminator"]["mapping"]
-    assert set(variants) == {
-        "task",
-        "draft",
-        "application",
-        "proof",
-        "negotiation",
-        "post",
-        "reply",
-        "user",
-        "notification",
-    }
-    assert {item["$ref"] for item in union["oneOf"]} == set(variants.values())
-
-
 def test_only_account_clear_is_exposed_for_memories_and_history_supports_image_parts():
     document = create_app().openapi()
     paths = {

@@ -23,7 +23,6 @@ def test_saved_input_retains_context_and_keeps_provider_fields_out_of_model_head
     context = {
         "createdAt": TIMESTAMP,
         "verified": False,
-        "references": [{"type": "draft", "draftId": 42}],
         "canvases": {"draft": {"revision": 2, "data": {"campus": None}}},
     }
     stored = {**context, "steer": True, "questionId": "q_site", "answer": "仙林"}

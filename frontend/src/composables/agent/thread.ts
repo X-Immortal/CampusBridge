@@ -1,6 +1,6 @@
 import { markRaw, reactive } from 'vue'
 import type { UserMessage } from '@ag-ui/core'
-import { steer, stopRun, threadDetail, type Action, type AgentSchema, type Reference, type TimelineItem } from '@/api/agent'
+import { steer, stopRun, threadDetail, type Action, type AgentSchema, type TimelineItem } from '@/api/agent'
 import { streamRun, type RunInput } from '@/api/agent-stream'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
@@ -10,7 +10,7 @@ import { createCanvases } from './canvases'
 import { timelineEvents, type Pending, type Timeline } from './timeline'
 
 export type Picture = { type: 'image'; source: { type: 'data'; mimeType: string; value: string } }
-export type Message = { content: string | (Picture | { type: 'text'; text: string })[]; references: Reference[] }
+export type Message = { content: string | (Picture | { type: 'text'; text: string })[] }
 type Command =
   | { type: 'message'; message: Message; restore: () => void }
   | { type: 'action'; action: Action }
@@ -142,7 +142,6 @@ export function createConversation(id: string, directory: {
       messages,
       forwardedProps: {
         ...canvases.context(), continue: command.type === 'continue',
-        references: command.type === 'message' ? command.message.references : undefined,
         userAction: command.type === 'action' ? command.action : undefined
       }
     }

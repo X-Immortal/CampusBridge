@@ -291,13 +291,12 @@ async def fill_history(services: AppServices, thread: str) -> list[BaseMessage]:
         message
         for i in range(35)
         for message in (
-            HumanMessage(content=f"history-{i} " + "a" * 3400),
+            HumanMessage(content=f"history-{i} [草稿](cb://draft/42?version=3) " + "a" * 3400),
             AIMessage(content=f"reply-{i}"),
         )
     ]
     early[0].response_metadata.update(
         createdAt="2026-04-27T10:00:00+08:00",
-        references=[{"type": "draft", "draftId": 42, "draftVersion": 3}],
     )
     await services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
     return early

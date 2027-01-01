@@ -1,26 +1,47 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef, watch } from 'vue'
-import type { InputInstance } from 'element-plus'
-import { ArrowUp, ImagePlus, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
-import { referenceKinds } from '@/composables/agent/references'
-import type { Reference } from '@/api/agent'
+import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
+import { ClickOutside as vClickOutside } from 'element-plus'
+import type { Range } from '@tiptap/core'
+import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
+import type { Reference } from '@/composables/agent/references'
 import type { Conversation, Picture } from '@/composables/agent/thread'
-import { useAgentDrafts, type Draft } from '@/stores/agentDrafts'
+import type { Draft } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import ReferencePicker from './ReferencePicker.vue'
-import AgentReferences from './AgentReferences.vue'
+import AgentAddMenu from './AgentAddMenu.vue'
+import AgentEditor from './AgentEditor.vue'
 
 const props = defineProps<{ thread?: Conversation; draft: Draft; creating: boolean }>()
-const drafts = useAgentDrafts()
 const draft = toRef(props, 'draft')
-const textarea = ref<InputInstance>()
+const editor = ref<InstanceType<typeof AgentEditor>>()
 const emit = defineEmits<{ send: [] }>()
 const fileInput = ref<HTMLInputElement>()
-const composer = ref<HTMLElement>()
-const picking = ref<Reference['type']>()
-// The menu is anchored to the entire composer, including attachments and multiline text.
-const menuStyle = { top: 'auto', left: '0', right: '0', bottom: 'calc(100% + 5px)', borderRadius: 'var(--radius-modal)', overflow: 'hidden' }
+const menu = ref<InstanceType<typeof AgentAddMenu>>()
+const adding = ref(false)
+const picking = ref<{ kind: Reference['type']; range?: Range }>()
+const menuOpen = computed(() => adding.value || !!editor.value?.suggestion)
+
+function closeMenu() {
+  adding.value = false
+  editor.value?.dismiss()
+}
+
+function pick(kind: Reference['type']) {
+  picking.value = { kind, range: editor.value?.suggestion?.range }
+  closeMenu()
+}
+
+function menuKey(event: KeyboardEvent) {
+  if (!menu.value || event.isComposing || event.keyCode === 229 || event.shiftKey) return
+  if (event.key === 'Escape' || event.key === 'Tab') closeMenu()
+  else if (!menu.value.navigate(event.key)) return
+  if (event.key !== 'Tab') {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
@@ -33,16 +54,13 @@ const hasMessage = computed(() => !!draft.value.text.trim() || !!draft.value.pic
 const ready = computed(() => !blocked.value && hasMessage.value && draft.value.text.length <= 8000)
 const showStop = computed(() => props.thread?.view.stopping || waiting.value || (running.value && !viewer.value && !hasMessage.value))
 const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止')
-const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value && !draft.value.references.length)
+const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value)
 const wrapped = ref(false)
-const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || !!draft.value.references.length)
-watch(expanded, () => textarea.value?.resizeTextarea(), { flush: 'post' })
+const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || draft.value.text.includes('](cb://'))
 const measure = ref<HTMLElement>()
 // Measure against the compact row even when the editor spans the full width.
 const observer = new ResizeObserver(([entry]) => {
-  const wasExpanded = expanded.value
   wrapped.value = entry.contentRect.height > Math.ceil(parseFloat(getComputedStyle(entry.target).lineHeight))
-  if (expanded.value === wasExpanded) textarea.value?.resizeTextarea()
 })
 onMounted(() => observer.observe(measure.value!))
 onBeforeUnmount(() => observer.disconnect())
@@ -68,7 +86,7 @@ async function attach(files: File[]) {
   reading.value = true
   try {
     target.pictures.push(...await Promise.all(files.map(read)))
-    textarea.value?.focus()
+    editor.value?.focus()
   } catch { notify('error', '图片读取失败，请重新选择') }
   finally { reading.value = false }
 }
@@ -83,60 +101,43 @@ function paste(event: ClipboardEvent) {
   const images = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'))
   if (images.length) {
     event.preventDefault()
+    event.stopPropagation()
     void attach(images)
   }
 }
 
 function submit() {
   if (!ready.value) return
-  textarea.value?.focus()
+  closeMenu()
+  editor.value?.focus()
   emit('send')
-}
-
-function enter(event: Event | KeyboardEvent) {
-  if (!(event instanceof KeyboardEvent)) return
-  if (event.isComposing || event.keyCode === 229 || event.shiftKey || event.key !== 'Enter') return
-  event.preventDefault()
-  if (!event.repeat) submit()
 }
 </script>
 
 <template>
-  <div ref="composer" class="composer">
+  <div v-click-outside="closeMenu" class="composer">
+    <AgentAddMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
+      @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event], editor.suggestion?.range); editor?.focus()" />
     <div v-if="thread?.view.stopping || thread?.view.error || waiting || viewer" class="status muted" role="status">
       <span v-if="thread?.view.stopping">正在停止…</span>
       <span v-else-if="thread?.view.error">等待重新加载</span>
       <span v-else-if="waiting">等待答复或确认</span>
       <span v-else>其他窗口正在执行</span>
     </div>
-    <form @submit.prevent="submit" @click.self="textarea?.focus()">
-      <div v-if="sources.length" class="pictures" @click.self="textarea?.focus()">
+    <form @submit.prevent="submit" @click.self="editor?.focus()">
+      <div v-if="sources.length" class="pictures" @click.self="editor?.focus()">
         <div v-for="(src, index) of sources" :key="index">
           <el-image :src="src" :preview-src-list="sources" :initial-index="index" preview-teleported fit="cover" alt="待发送图片" />
-          <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1); textarea?.focus()"><X :size="14" /></button>
+          <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1); editor?.focus()"><X :size="14" /></button>
         </div>
       </div>
-      <AgentReferences v-if="draft.references.length" :items="draft.references" removable @remove="draft.references.splice($event, 1); textarea?.focus()" />
-      <div class="entry" :class="{ expanded }" @click.self="textarea?.focus()">
+      <div class="entry" @paste.capture="paste" :class="{ expanded }" @click.self="editor?.focus()">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
-        <el-dropdown class="tools" trigger="click" placement="top-start" :show-arrow="false" :persistent="false"
-          :append-to="composer" :popper-style="menuStyle" popper-class="add-menu" max-height="min(44dvh, 380px)">
-          <button type="button" aria-label="添加内容" title="添加内容"><Plus :size="22" /></button>
-          <template #dropdown>
-            <el-dropdown-menu class="add-options">
-              <el-dropdown-item :disabled="reading" @click="fileInput?.click()">
-                <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
-              </el-dropdown-item>
-              <el-dropdown-item v-for="(action, kind) in referenceKinds" :key="kind" @click="picking = kind">
-                <component :is="action.icon" :class="kind" :size="19" />添加{{ action.name }}<span>{{ action.hint }}</span>
-              </el-dropdown-item>
-            </el-dropdown-menu>
-          </template>
-        </el-dropdown>
+        <button type="button" class="tools" aria-label="添加内容" title="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
+          @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text" />
-        <el-input ref="textarea" v-model="draft.text" type="textarea" resize="none" :autosize="{ minRows: expanded ? 2 : 1, maxRows: 6 }"
-          aria-label="给校园助手发消息" :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'"
-          maxlength="8000" @keydown="enter" @paste="paste" />
+        <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
+          :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !!thread.view.error" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
           <Square :size="14" fill="currentColor" />
@@ -151,8 +152,8 @@ function enter(event: Event | KeyboardEvent) {
         </button>
       </div>
     </form>
-    <ReferencePicker v-if="picking" :kind="picking" :references="draft.references"
-      @select="drafts.attach" @close="picking = undefined; textarea?.focus()" />
+    <ReferencePicker v-if="picking" :kind="picking.kind"
+      @select="editor?.insert($event, picking.range)" @close="picking = undefined; editor?.focus()" />
   </div>
 </template>
 
@@ -162,29 +163,13 @@ function enter(event: Event | KeyboardEvent) {
 form { cursor: text; border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 1px var(--color-brand-glow), var(--shadow-sm); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
-.tools { grid-area: 2 / 1; color: var(--color-text); }
-.tools button { border-radius: var(--radius-pill); }
-.tools button[aria-expanded="true"] { background: var(--color-surface-muted); }
-.add-options { padding: 7px; }
-.add-options :deep(.el-dropdown-menu__item) {
-  gap: 11px;
-  padding: 0 10px;
-  min-height: 42px;
-  border-radius: var(--radius-card);
-  font-size: var(--font-size-base);
-  color: var(--color-text);
-}
-.add-options :deep(svg) { flex: none; color: var(--color-text-secondary); }
-.add-options :deep(.image-icon) { color: var(--color-info); }
-.add-options :deep(.task), .add-options :deep(.proof) { color: var(--color-success); }
-.add-options :deep(.post), .add-options :deep(.reply) { color: var(--color-brand); }
-.add-options :deep(.notification) { color: var(--color-gold); }
-.add-options span { font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; }
+.entry .tools { grid-area: 2 / 1; border-radius: var(--radius-pill); }
+.tools[aria-expanded="true"] { background: var(--color-surface-muted); }
 .entry small { grid-area: 2 / 2; justify-self: end; }
 .entry .send { grid-area: 2 / 3; }
-.entry :deep(.el-textarea) { grid-area: 2 / 2; }
-.expanded :deep(.el-textarea) { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 20px); margin: 10px 10px 18px; }
-.measure, .entry :deep(.el-textarea__inner) {
+.entry .editor { grid-area: 2 / 2; }
+.expanded .editor { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 20px); margin: 10px 10px 18px; }
+.measure, .entry :deep(.tiptap) {
   font: inherit;
   font-size: 1rem;
   line-height: 1.5;
@@ -192,7 +177,8 @@ form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.entry :deep(.el-textarea__inner) { box-shadow: none; background: transparent; max-height: min(6lh, 30dvh); overflow-y: auto; }
+.entry :deep(.tiptap) { outline: none; max-height: min(6lh, 30dvh); overflow-y: auto; }
+.expanded :deep(.tiptap) { min-height: 2lh; }
 .measure { grid-area: 2 / 2; position: absolute; inset: 0 0 auto; visibility: hidden; max-height: 2lh; overflow: hidden; }
 .measure::before { content: attr(data-text) '\200b'; }
 button { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; padding: 6px; color: inherit; border-radius: var(--radius-control); }
@@ -200,7 +186,6 @@ button:hover:not(:disabled) { color: var(--color-brand); background: var(--color
 button:disabled { opacity: .55; }
 .send { background: var(--color-brand); color: var(--color-text-on-primary); width: 34px; height: 34px; border-radius: var(--radius-pill); padding: 0; }
 .send:hover:not(:disabled) { background: var(--color-brand-hover); color: var(--color-text-on-primary); }
-.composer :deep(.references) { margin: 8px 10px 0; max-height: 16dvh; overflow: auto; }
 .pictures { display: flex; gap: 10px; padding: 4px 4px 14px; overflow-x: auto; }
 .pictures > div { flex: none; position: relative; }
 .pictures .el-image {
@@ -217,7 +202,7 @@ button:disabled { opacity: .55; }
 .pictures button { position: absolute; top: 5px; right: 5px; background: var(--color-surface); border-radius: var(--radius-pill); padding: 4px; box-shadow: var(--shadow-sm); }
 @media (max-height: 630px), (max-width: 780px) {
   .pictures { padding-bottom: 6px; }
-  .expanded :deep(.el-textarea) { margin-block: 8px 10px; }
+  .expanded .editor { margin-block: 8px 10px; }
 }
 @media (max-width: 780px) {
   .entry { column-gap: 6px; }

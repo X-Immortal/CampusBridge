@@ -1,6 +1,6 @@
 from datetime import datetime
 from enum import StrEnum
-from typing import Annotated, Literal
+from typing import Annotated
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -70,71 +70,4 @@ def _parse_deadline(value: object) -> datetime:
 Deadline = Annotated[AwareDatetime, BeforeValidator(_parse_deadline)]
 
 
-class ReferenceInput(ApiInput):
-    label: str | None = Field(default=None, min_length=1, max_length=80)
-
-
-class TaskReference(ReferenceInput):
-    type: Literal["task"]
-    task_id: PositiveId
-    terms_version: PositiveId | None = None
-
-
-class DraftReference(ReferenceInput):
-    type: Literal["draft"]
-    draft_id: PositiveId
-    draft_version: PositiveId | None = None
-
-
-class ApplicationReference(ReferenceInput):
-    type: Literal["application"]
-    task_id: PositiveId
-    application_id: PositiveId
-
-
-class ProofReference(ReferenceInput):
-    type: Literal["proof"]
-    task_id: PositiveId
-    proof_id: PositiveId
-
-
-class NegotiationReference(ReferenceInput):
-    type: Literal["negotiation"]
-    task_id: PositiveId
-    negotiation_id: PositiveId
-
-
-class PostReference(ReferenceInput):
-    type: Literal["post"]
-    post_id: PositiveId
-
-
-class ReplyReference(ReferenceInput):
-    type: Literal["reply"]
-    post_id: PositiveId
-    reply_id: PositiveId
-
-
-class UserReference(ReferenceInput):
-    type: Literal["user"]
-    user_id: PositiveId
-
-
-class NotificationReference(ReferenceInput):
-    type: Literal["notification"]
-    notification_id: PositiveId
-
-
-type BusinessReference = Annotated[
-    TaskReference
-    | DraftReference
-    | ApplicationReference
-    | ProofReference
-    | NegotiationReference
-    | PostReference
-    | ReplyReference
-    | UserReference
-    | NotificationReference,
-    Field(discriminator="type"),
-]
 type JsonObject = dict[str, JsonValue]

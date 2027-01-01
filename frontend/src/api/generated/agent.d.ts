@@ -358,20 +358,6 @@ export interface components {
             data: components["schemas"]["ThreadView"];
             meta: components["schemas"]["ResponseMeta"];
         };
-        /** ApplicationReference */
-        ApplicationReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "application";
-            /** Taskid */
-            taskId: number;
-            /** Applicationid */
-            applicationId: number;
-        };
         /**
          * ApprovalDecision
          * @enum {string}
@@ -451,7 +437,6 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        BusinessReference: components["schemas"]["TaskReference"] | components["schemas"]["DraftReference"] | components["schemas"]["ApplicationReference"] | components["schemas"]["ProofReference"] | components["schemas"]["NegotiationReference"] | components["schemas"]["PostReference"] | components["schemas"]["ReplyReference"] | components["schemas"]["UserReference"] | components["schemas"]["NotificationReference"];
         /** Canvas */
         Canvas: {
             /** Surfaceid */
@@ -627,20 +612,6 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** DraftReference */
-        DraftReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "draft";
-            /** Draftid */
-            draftId: number;
-            /** Draftversion */
-            draftVersion?: number | null;
-        };
         /** ErrorResponse */
         ErrorResponse: {
             /** Code */
@@ -699,8 +670,6 @@ export interface components {
             turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
-            /** References */
-            references?: components["schemas"]["BusinessReference"][];
             /** Questionid */
             questionId?: string | null;
             /**
@@ -719,8 +688,6 @@ export interface components {
         ForwardedProps: {
             /** Useraction */
             userAction?: components["schemas"]["UserAction"] | components["schemas"]["QuestionAnswer"] | null;
-            /** References */
-            references?: components["schemas"]["BusinessReference"][];
             a2uiClientDataModel?: components["schemas"]["A2uiClientDataModel"] | null;
             /** Canvasrevisions */
             canvasRevisions?: {
@@ -795,8 +762,6 @@ export interface components {
             turnStartedAt?: string | null;
             /** Createdat */
             createdAt?: string | null;
-            /** References */
-            references?: components["schemas"]["BusinessReference"][];
             /** Questionid */
             questionId?: string | null;
             /** Durationms */
@@ -813,32 +778,6 @@ export interface components {
             role: "user" | "assistant";
             /** Content */
             content: string | (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"])[];
-        };
-        /** NegotiationReference */
-        NegotiationReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "negotiation";
-            /** Taskid */
-            taskId: number;
-            /** Negotiationid */
-            negotiationId: number;
-        };
-        /** NotificationReference */
-        NotificationReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "notification";
-            /** Notificationid */
-            notificationId: number;
         };
         /** PageResult[ThreadView] */
         PageResult_ThreadView_: {
@@ -860,32 +799,6 @@ export interface components {
             message: string;
             question?: components["schemas"]["QuestionCard"] | null;
             approval?: components["schemas"]["ApprovalDetail"] | null;
-        };
-        /** PostReference */
-        PostReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "post";
-            /** Postid */
-            postId: number;
-        };
-        /** ProofReference */
-        ProofReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "proof";
-            /** Taskid */
-            taskId: number;
-            /** Proofid */
-            proofId: number;
         };
         /** Question */
         Question: {
@@ -985,20 +898,6 @@ export interface components {
         RenameThread: {
             /** Title */
             title: string;
-        };
-        /** ReplyReference */
-        ReplyReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "reply";
-            /** Postid */
-            postId: number;
-            /** Replyid */
-            replyId: number;
         };
         /** ResponseMeta */
         ResponseMeta: {
@@ -1115,20 +1014,6 @@ export interface components {
             content: string;
         } & {
             [key: string]: unknown;
-        };
-        /** TaskReference */
-        TaskReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "task";
-            /** Taskid */
-            taskId: number;
-            /** Termsversion */
-            termsVersion?: number | null;
         };
         /**
          * TextPart
@@ -1456,18 +1341,6 @@ export interface components {
             content: string | (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"] | components["schemas"]["AudioPart"] | components["schemas"]["VideoPart"] | components["schemas"]["DocumentPart"])[];
         } & {
             [key: string]: unknown;
-        };
-        /** UserReference */
-        UserReference: {
-            /** Label */
-            label?: string | null;
-            /**
-             * @description discriminator enum property added by openapi-typescript
-             * @enum {string}
-             */
-            type: "user";
-            /** Userid */
-            userId: number;
         };
         /**
          * VideoPart

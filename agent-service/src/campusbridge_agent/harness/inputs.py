@@ -46,7 +46,6 @@ from campusbridge_agent.runtime import AgentRuntimeContext, PreparedRun, RunStat
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
-    BusinessReference,
     Identifier,
     JsonObject,
     PositiveId,
@@ -76,7 +75,6 @@ class UserAction(A2uiClientAction):
 
 class ForwardedProps(ApiInput):
     user_action: UserAction | QuestionAnswer | None = None
-    references: list[BusinessReference] = Field(default_factory=list[BusinessReference])
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
@@ -85,8 +83,6 @@ class ForwardedProps(ApiInput):
 
     @model_validator(mode="after")
     def check_context(self) -> Self:
-        if self.references and isinstance(self.user_action, QuestionAnswer):
-            raise ValueError("提问答复只关联原问题，请另发消息附加业务对象")
         surfaces = self.a2ui_client_data_model.surfaces if self.a2ui_client_data_model else {}
         if surfaces.keys() != self.canvas_revisions.keys():
             raise ValueError("请为每份 Canvas 数据提供所见修订号")
@@ -194,7 +190,6 @@ def read_answer(card: QuestionCard, value: object) -> Answer:
 def input_metadata(context: AgentRuntimeContext, props: ForwardedProps | None) -> MessageMetadata:
     metadata = MessageMetadata(created_at=datetime.now(UTC).isoformat(), verified=context.verified)
     if props:
-        metadata.references = props.references
         if props.a2ui_client_data_model:
             metadata.canvases = {
                 key: CanvasContext(revision=props.canvas_revisions[key], data=data)

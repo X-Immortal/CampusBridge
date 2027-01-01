@@ -1,5 +1,5 @@
 import { listMyTasks, searchUsers } from '@/api/account'
-import type { Reference } from '@/api/agent'
+import type { Reference } from '@/composables/agent/references'
 import { listReplies, listReplyChildren } from '@/api/community'
 import { listContent } from '@/api/discovery'
 import { listNotifications } from '@/api/notification'

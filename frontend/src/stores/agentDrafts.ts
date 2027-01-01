@@ -1,11 +1,10 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
-import type { Reference } from '@/api/agent'
 import type { Picture } from '@/composables/agent/thread'
-import { referenceKey } from '@/composables/agent/references'
+import { referenceMarkdown, type Reference } from '@/composables/agent/references'
 import { useSessionStore } from './session'
 
-export type Draft = { key: symbol; text: string; pictures: Picture[]; references: Reference[] }
+export type Draft = { key: symbol; text: string; pictures: Picture[] }
 
 export const useAgentDrafts = defineStore('agentDrafts', () => {
   const session = useSessionStore()
@@ -17,14 +16,13 @@ export const useAgentDrafts = defineStore('agentDrafts', () => {
   }, { flush: 'sync' })
 
   function draft(id: string) {
-    if (!drafts.has(id)) drafts.set(id, { key: Symbol(), text: '', pictures: [], references: [] })
+    if (!drafts.has(id)) drafts.set(id, { key: Symbol(), text: '', pictures: [] })
     return drafts.get(id)!
   }
 
   const target = computed(() => ({ name: 'agent', params: { threadId: active.value } }))
   function attach(reference: Reference) {
-    const list = draft(active.value).references
-    if (!list.some(item => referenceKey(item) === referenceKey(reference))) list.push(reference)
+    draft(active.value).text += referenceMarkdown(reference)
   }
 
   function assignNew(id: string) {

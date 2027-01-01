@@ -96,7 +96,7 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
   await page.waitForURL('**/tasks/1')
   await page.goBack()
   await link.waitFor()
-  assert.equal(await message(page).inputValue(), '两项任务哪个更近？')
+  assert.equal(await message(page).textContent(), '两项任务哪个更近？')
   await page.waitForFunction(y => {
     const link = document.querySelector('.assistant a')
     return link && Math.abs(link.getBoundingClientRect().top - y) < 2
@@ -312,6 +312,6 @@ browserTest('重命名同步更新列表和标题，确认删除当前对话后�
   await page.getByText('对话已删除').waitFor()
   assert.ok(archived)
   assert.equal(readsAfterArchive, 0)
-  assert.equal(await message(page).inputValue(), '')
+  assert.equal(await message(page).textContent(), '')
   assert.equal(await page.getByText('帮我比较任务').count(), 0)
 })

@@ -105,9 +105,7 @@ flowchart LR
 
 [图文消息](../api-guide.md#23-图文消息)使用 AG-UI 内容块。Agent Service 将用户发送的文字和图片按顺序放入 LangChain `HumanMessage`。图片读取工具把图片放入与调用配对的 `ToolMessage`。两种消息共用[多模态上下文与增量持久化](context-engineering.md#11-多模态消息与增量持久化)。用户消息中的图片按原顺序返回客户端。图片工具的完整结果供模型使用，客户端收到[读取回执与图片引用](../api-guide.md#24-业务图片读取回执)。
 
-[业务对象引用](../api-guide.md#21-业务对象引用)是用户消息的有序附件。客户端将[从业务页带入或在助手页选中的对象](../harmonyos/product-design.md#在消息中引用业务对象)放入 `forwardedProps.references`。Agent Service 按对象类型分别定义 Pydantic 输入模型，用 `type` 作为 `BusinessReference` 联合类型的判别字段。请求与历史消息共用 `list[BusinessReference]`，OpenAPI 在数组元素上通过 `oneOf` 和 `discriminator` 描述各类型。
-
-Agent Service 将引用保存在所属消息的元数据中。中间件按原顺序将引用与消息正文一起提供给模型，历史接口从同一条消息读取引用。模型决定是否查询详情，调用工具时显式指定目标和必要参数。
+[业务对象引用](../api-guide.md#21-业务对象引用)直接保存在消息正文或图文消息的文字块中。模型按原文获取名称、定位信息和所见版本，历史接口返回同一份正文。
 
 | 来源 | 表达的内容 |
 | --- | --- |
