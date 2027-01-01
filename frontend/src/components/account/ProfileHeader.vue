@@ -75,7 +75,7 @@ onMounted(refreshBlock)
     </div>
 
     <div class="profile-actions">
-      <AskAgent :reference="{ type: 'user', userId }" />
+      <AskAgent :label="profile.nickname" :reference="{ type: 'user', userId }" />
       <router-link v-if="isSelf" class="quiet-control" :to="{ name: 'account' }">
         <Pencil :size="14" aria-hidden="true" /> 编辑资料
       </router-link>

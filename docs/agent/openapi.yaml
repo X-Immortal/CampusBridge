@@ -1151,6 +1151,13 @@ components:
       title: ApiResponse[ThreadView]
     ApplicationReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: application
@@ -1624,6 +1631,13 @@ components:
       description: A document part.
     DraftReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: draft
@@ -1997,6 +2011,13 @@ components:
       title: MessageItem
     NegotiationReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: negotiation
@@ -2020,6 +2041,13 @@ components:
       title: NegotiationReference
     NotificationReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: notification
@@ -2084,6 +2112,13 @@ components:
       title: PendingInterrupt
     PostReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: post
@@ -2101,6 +2136,13 @@ components:
       title: PostReference
     ProofReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: proof
@@ -2301,6 +2343,13 @@ components:
       title: RenameThread
     ReplyReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: reply
@@ -2559,6 +2608,13 @@ components:
       description: Instructions from the system.
     TaskReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: task
@@ -3145,6 +3201,13 @@ components:
       description: A message from the person using the application.
     UserReference:
       properties:
+        label:
+          anyOf:
+          - type: string
+            maxLength: 80
+            minLength: 1
+          - type: 'null'
+          title: Label
         type:
           type: string
           const: user

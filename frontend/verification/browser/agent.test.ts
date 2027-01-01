@@ -347,7 +347,7 @@ browserTest('服务端明确拒收后移除回显并恢复图文和原引用', a
   await setup(page, state)
   await page.route(stream, route => route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '图片不符合要求' } }))
   await page.goto(url + '?draft=5&version=3')
-  await button(page, '移除草稿 #5').waitFor()
+  await button(page, '移除任务草稿').waitFor()
   await button(page, '添加内容').click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('menuitem', { name: '添加图片' }).click()
@@ -358,7 +358,7 @@ browserTest('服务端明确拒收后移除回显并恢复图文和原引用', a
   assert.equal(await page.locator('article.user').count(), 0)
   assert.equal(await message(page).inputValue(), '  看看这张图  ')
   await button(page, '移除图片 1').waitFor()
-  await button(page, '移除草稿 #5').waitFor()
+  await button(page, '移除任务草稿').waitFor()
 })
 
 browserTest('从任务详情引用所见版本，追加帖子并移除多余引用，窄屏返回保留输入和顺序', async page => {
@@ -382,13 +382,13 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   await button(page, '添加内容').click()
   await page.getByRole('menuitem', { name: /^添加任务 / }).click()
   await page.getByText('另一份任务').click()
-  await button(page, '完成').click()
+  await button(page, '添加到聊天').click()
   await button(page, '添加内容').click()
   await page.getByRole('menuitem', { name: /^添加帖子 / }).click()
   await page.getByText('求助帖').click()
-  await button(page, '完成').click()
-  await button(page, '移除任务 #2').click()
-  const link = page.getByRole('link', { name: /任务 #1/ })
+  await button(page, '添加到聊天').click()
+  await button(page, '移除另一份任务').click()
+  const link = page.getByRole('link', { name: /帮忙取件/ })
   assert.equal(await link.getAttribute('target'), '_blank')
   await page.setViewportSize({ width: 375, height: 812 })
   await link.click()
@@ -397,7 +397,7 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   await message(page).waitFor()
   assert.equal(await message(page).inputValue(), '这两条有关联吗？')
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
-  assert.deepEqual(sent?.forwardedProps?.references, [{ type: 'task', taskId: 1, termsVersion: 3 }, { type: 'post', postId: 8 }])
+  assert.deepEqual(sent?.forwardedProps?.references, [{ type: 'task', taskId: 1, termsVersion: 3, label: '帮忙取件' }, { type: 'post', postId: 8, label: '求助帖' }])
   assert.equal(sent?.messages.length, 1)
 })
 
@@ -443,7 +443,7 @@ browserTest('加号面板与输入框等宽，按类型选择后按顺序发给�
     await page.getByRole('menuitem', { name: new RegExp('^添加' + name + ' ') }).click()
     const dialog = page.getByRole('dialog', { name: '添加' + name })
     for (const choice of choices) await dialog.getByText(choice, { exact: true }).click()
-    await button(dialog, '完成').click()
+    await button(dialog, '添加到聊天').click()
     await dialog.waitFor({ state: 'hidden' })
   }
   await pick('任务', '我的任务', '帮忙搬书')
@@ -455,15 +455,79 @@ browserTest('加号面板与输入框等宽，按类型选择后按顺序发给�
   await pick('接单申请', '我发出的', '拼车')
   await pick('交付凭证', '帮忙搬书', '已送到宿舍')
   await pick('解除申请', '帮忙搬书', '时间冲突')
-  await button(page, '移除接单申请 #11').click()
+  await button(page, '移除小王').click()
   const [request] = await Promise.all([page.waitForRequest(stream), button(page, '发送').click()])
-  assert.deepEqual(request.postDataJSON().forwardedProps.references, [
+  const refs: AgentSchema<'BusinessReference'>[] = request.postDataJSON().forwardedProps.references
+  assert.deepEqual(refs.map(item => item.label), [
+    '帮忙搬书', '小林', '取件提醒', '代取快递草稿', '图书馆', '四楼还有座位', '小赵', '拼车', '已送到宿舍', '时间冲突'
+  ])
+  assert.deepEqual(refs.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'label'))), [
     { type: 'task', taskId: 3, termsVersion: 4 }, { type: 'user', userId: 4 }, { type: 'notification', notificationId: 7 },
     { type: 'draft', draftId: 9, draftVersion: 5 }, { type: 'reply', postId: 8, replyId: 21 },
     { type: 'reply', postId: 8, replyId: 22 }, { type: 'application', taskId: 3, applicationId: 12 },
     { type: 'application', taskId: 6, applicationId: 20 }, { type: 'proof', taskId: 3, proofId: 13 },
     { type: 'negotiation', taskId: 3, negotiationId: 14 }
   ])
+})
+
+browserTest('重新打开聊天时显示保存的名称，缺少名称的记录仅显示类型，链接仍指向原记录', async page => {
+  await setup(page, detail({ timeline: [{
+    kind: 'message', role: 'user', itemId: 'message:old', content: '看看这两条记录',
+    references: [{ type: 'task', taskId: 101, termsVersion: 3, label: '代取包裹' }, { type: 'post', postId: 28 }]
+  }] }))
+  await page.goto(url)
+  const row = page.locator('article.user .references')
+  assert.equal(await row.getByRole('link', { name: '代取包裹' }).getAttribute('href'), '/tasks/101')
+  assert.equal(await row.getByRole('link', { name: '帖子' }).getAttribute('href'), '/posts/28')
+  assert.doesNotMatch(await row.innerText(), /#|编号|第.*版|101|28/)
+})
+
+browserTest('同名同学可分别勾选，选择跨搜索和视图保留，取消不影响聊天', async page => {
+  const state = detail()
+  await setup(page, state)
+  const people = Array.from({ length: 14 }, (_, i) => ({
+    userId: i + 1, nickname: i === 0 || i === 13 ? '小林' : '同学' + i, college: i === 0 ? '商学院' : '数学系'
+  }))
+  await page.route('**/api/v1/users/search?*', route => {
+    const q = new URL(route.request().url()).searchParams
+    const size = Number(q.get('size'))
+    const current = Number(q.get('page'))
+    const matches = people.filter(p => p.nickname.includes(q.get('keyword') ?? ''))
+    return result(route, { items: matches.slice((current - 1) * size, current * size), total: matches.length, size, page: current })
+  })
+  await page.goto(url)
+  const dialog = page.getByRole('dialog', { name: '添加同学' })
+  async function open() {
+    await button(page, '添加内容').click()
+    await page.getByRole('menuitem', { name: '添加同学' }).click()
+    await dialog.getByText('商学院').waitFor()
+    assert.doesNotMatch(await dialog.innerText(), /用户 #|^添加$|添加到聊天|已选择/m)
+  }
+  await open()
+  await dialog.getByText('商学院').click()
+  await button(dialog, '取消').click()
+  await dialog.waitFor({ state: 'hidden' })
+  assert.equal(await page.locator('.composer .reference').count(), 0)
+  await open()
+  await dialog.getByText('商学院').click()
+  await dialog.locator('.results').evaluate(el => { el.scrollTop = el.scrollHeight })
+  const other = dialog.getByRole('button', { name: /小林.*数学系/ })
+  await other.click()
+  await dialog.getByText('已选择 2 个').waitFor()
+  await button(dialog, '网格视图').click()
+  await dialog.getByRole('textbox').fill('小林')
+  await dialog.getByText('同学1', { exact: true }).waitFor({ state: 'hidden' })
+  await other.click()
+  await dialog.getByText('已选择 1 个').waitFor()
+  await other.click()
+  await button(dialog, '列表视图').click()
+  assert.equal(await dialog.getByRole('button', { pressed: true }).count(), 2)
+  assert.equal(await page.locator('.composer .reference').count(), 0)
+  await button(dialog, '添加到聊天').click()
+  await dialog.waitFor({ state: 'hidden' })
+  const links = page.locator('.composer .references a')
+  assert.deepEqual(await links.allTextContents(), ['小林', '小林'])
+  assert.notEqual(await links.first().getAttribute('href'), await links.last().getAttribute('href'))
 })
 
 browserTest('编辑草稿时问助手只引用已保存版本，原标签页保留未提交内容', async page => {
@@ -473,7 +537,7 @@ browserTest('编辑草稿时问助手只引用已保存版本，原标签页保�
   const title = page.getByLabel('任务标题')
   await title.fill('刚改过的标题')
   const [assistant] = await Promise.all([page.context().waitForEvent('page'), button(page, '问助手').click()])
-  await assistant.getByRole('link', { name: /草稿 #5 第 6 版/ }).waitFor()
+  await assistant.getByRole('link', { name: /任务草稿/ }).waitFor()
   assert.equal(await message(assistant).inputValue(), '')
   assert.ok(!assistant.url().includes('刚改过的标题'))
   assert.equal(await title.inputValue(), '刚改过的标题')

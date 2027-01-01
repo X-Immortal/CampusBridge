@@ -7,6 +7,7 @@ import { useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { useAction } from '@/composables/useRequest'
+import { referenceKey } from '@/composables/agent/references'
 import type { Message } from '@/composables/agent/thread'
 import AgentHistory from '@/components/agent/AgentHistory.vue'
 import AgentSettings from '@/components/agent/AgentSettings.vue'
@@ -47,7 +48,7 @@ function send() {
     // The user may already be composing the next message when the request is rejected.
     input.text = [saved.text, input.text].filter(Boolean).join('\n')
     input.pictures.unshift(...saved.pictures)
-    const newer = input.references.filter(ref => !saved.references.some(item => JSON.stringify(item) === JSON.stringify(ref)))
+    const newer = input.references.filter(ref => !saved.references.some(item => referenceKey(item) === referenceKey(ref)))
     input.references = [...saved.references, ...newer]
   }
   void run(async () => {

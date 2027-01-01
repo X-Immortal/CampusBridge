@@ -174,7 +174,7 @@ watch(candidates, () => emit('loaded'))
               >
                 {{ formatRelativeTime(task.createdAt) }}发布
               </time>
-              <AskAgent :reference="{ type: 'task', taskId: id, termsVersion: task.termsVersion }" />
+              <AskAgent :label="task.title" :reference="{ type: 'task', taskId: id, termsVersion: task.termsVersion }" />
             </div>
           </div>
           <div class="reward">

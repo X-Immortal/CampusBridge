@@ -16,7 +16,7 @@ const expiry = {
 <template>
   <div class="summary">
     <strong v-if="!history">{{ initiator }}申请取消任务<template v-if="item.status && item.status !== 'PENDING'"> · {{ results[item.status] }}</template></strong>
-    <AskAgent v-if="taskId" :reference="{ type: 'negotiation', taskId, negotiationId: item.id }" />
+    <AskAgent v-if="taskId" :label="item.reason" :reference="{ type: 'negotiation', taskId, negotiationId: item.id }" />
     <span class="preserve-lines">{{ item.reason }}</span>
     <span v-if="item.rejectionReason" class="preserve-lines">拒绝理由 · {{ item.rejectionReason }}</span>
     <span v-if="item.expiryReason">{{ expiry[item.expiryReason] }}</span>

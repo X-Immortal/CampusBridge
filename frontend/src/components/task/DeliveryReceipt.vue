@@ -16,7 +16,7 @@ const comparing = ref(false)
   <section v-if="latest" class="receipt">
     <header>
       <h2>{{ submissions.length > 1 ? '补交说明' : '完成说明' }}</h2>
-      <AskAgent :reference="{ type: 'proof', taskId: latest.taskId, proofId: latest.id }" />
+      <AskAgent :label="latest.description" :reference="{ type: 'proof', taskId: latest.taskId, proofId: latest.id }" />
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>
     </header>
     <TaskExcerpt v-if="latest.description" :text="latest.description" label="完成说明" :lines="5" />

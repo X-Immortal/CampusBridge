@@ -3,9 +3,10 @@ import { useRouter } from 'vue-router'
 import { MessageCircleQuestionMark } from '@lucide/vue'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import { useSessionStore } from '@/stores/session'
+import { namedReference } from '@/composables/agent/references'
 import type { Reference } from '@/api/agent'
 
-const props = defineProps<{ reference: Reference; preserveEditor?: boolean }>()
+const props = defineProps<{ reference: Reference; label?: string | null; preserveEditor?: boolean }>()
 const session = useSessionStore()
 const drafts = useAgentDrafts()
 const router = useRouter()
@@ -17,7 +18,7 @@ function ask() {
     window.open(router.resolve({ ...drafts.target, query }).href, '_blank', 'noopener')
     return
   }
-  drafts.attach(reference)
+  drafts.attach(namedReference(reference, props.label))
   void router.push(drafts.target)
 }
 </script>

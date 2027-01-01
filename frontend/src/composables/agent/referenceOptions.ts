@@ -11,6 +11,7 @@ export type ReferenceOption = {
   title: string
   detail?: string | null
   children?: number
+  avatar?: string | null
 }
 
 export type ReferenceScope = 'campus' | 'mine' | 'received' | 'sent'
@@ -35,14 +36,14 @@ export async function referenceOptions(
       const candidates = await listApplications(taskId)
       return records(candidates.map(item => ({
         target: { type: 'application', taskId, applicationId: item.applicationId },
-        title: item.nickname || '同学 #' + item.applicantId, detail: item.message
+        title: item.nickname || '申请人', detail: item.message, avatar: item.avatarUrl
       })))
     }
     const task = await getTaskDetail(taskId)
     if (kind === 'proof') {
       return records((task.submissions ?? []).map(({ proof }) => ({
         target: { type: 'proof', taskId, proofId: proof.id },
-        title: proof.description || '交付凭证 #' + proof.id, detail: formatDateTime(proof.submittedAt)
+        title: proof.description || '交付凭证', detail: formatDateTime(proof.submittedAt)
       })))
     }
     return records((task.negotiations ?? []).map(item => ({
@@ -80,7 +81,8 @@ export async function referenceOptions(
     }
     case 'user':
       return options(await searchUsers(params), item => ({
-        target: { type: 'user', userId: item.userId }, title: item.nickname, detail: item.college || item.campus
+        target: { type: 'user', userId: item.userId }, title: item.nickname, avatar: item.avatarUrl,
+        detail: [item.college, item.campus].filter(Boolean).join(' · ')
       }))
     case 'draft':
       return options(await pageTaskDrafts(params), item => ({
@@ -95,7 +97,7 @@ export async function referenceOptions(
     case 'application':
       return options(await pageMyApplications(params), ({ application, task }) => ({
         target: { type: 'application', taskId: application.taskId, applicationId: application.id },
-        title: task?.title || '任务 #' + application.taskId, detail: application.message
+        title: task?.title || '我的接单申请', detail: application.message
       }))
   }
 }

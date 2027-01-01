@@ -2,6 +2,7 @@ import { defineStore } from 'pinia'
 import { computed, reactive, ref, watch } from 'vue'
 import type { Reference } from '@/api/agent'
 import type { Picture } from '@/composables/agent/thread'
+import { referenceKey } from '@/composables/agent/references'
 import { useSessionStore } from './session'
 
 export type Draft = { key: symbol; text: string; pictures: Picture[]; references: Reference[] }
@@ -23,7 +24,7 @@ export const useAgentDrafts = defineStore('agentDrafts', () => {
   const target = computed(() => ({ name: 'agent', params: { threadId: active.value } }))
   function attach(reference: Reference) {
     const list = draft(active.value).references
-    if (!list.some(item => JSON.stringify(item) === JSON.stringify(reference))) list.push(reference)
+    if (!list.some(item => referenceKey(item) === referenceKey(reference))) list.push(reference)
   }
 
   function assignNew(id: string) {

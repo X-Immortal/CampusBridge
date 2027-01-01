@@ -39,7 +39,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
     model, entered, release = paused_model()
     app = app_with_model(settings, model, BusinessStub())
     parts = [text("地点"), PHOTO, text("对比"), PHOTO]
-    refs = [{"type": "task", "taskId": 69}]
+    refs = [{"type": "task", "taskId": 69, "label": "代取包裹"}]
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
         queue = app.state.services.threads
@@ -79,7 +79,8 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         assert turns[0].content[-1] == BLOCK
         assert turns[1].content[1:] == [text("地点"), BLOCK, text("对比"), BLOCK]
         header = turns[1].content_blocks[0]
-        assert header["type"] == "text" and json.loads(header["text"])["references"] == refs
+        assert header["type"] == "text"
+        assert json.loads(header["text"])["references"] == [{"type": "task", "taskId": 69}]
     cold = app_with_model(settings, ScriptedModel(), BusinessStub())
     async with cold.router.lifespan_context(cold), http_client(cold) as client:
         detail = await thread_detail(client, thread)

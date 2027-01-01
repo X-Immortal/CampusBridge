@@ -360,6 +360,8 @@ export interface components {
         };
         /** ApplicationReference */
         ApplicationReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -627,6 +629,8 @@ export interface components {
         };
         /** DraftReference */
         DraftReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -812,6 +816,8 @@ export interface components {
         };
         /** NegotiationReference */
         NegotiationReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -824,6 +830,8 @@ export interface components {
         };
         /** NotificationReference */
         NotificationReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -855,6 +863,8 @@ export interface components {
         };
         /** PostReference */
         PostReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -865,6 +875,8 @@ export interface components {
         };
         /** ProofReference */
         ProofReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -976,6 +988,8 @@ export interface components {
         };
         /** ReplyReference */
         ReplyReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1104,6 +1118,8 @@ export interface components {
         };
         /** TaskReference */
         TaskReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}
@@ -1443,6 +1459,8 @@ export interface components {
         };
         /** UserReference */
         UserReference: {
+            /** Label */
+            label?: string | null;
             /**
              * @description discriminator enum property added by openapi-typescript
              * @enum {string}

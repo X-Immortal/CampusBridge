@@ -146,7 +146,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             </BrowseLink>
             <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
           </template>
-          <AskAgent :reference="{ type: 'task', taskId: task.id, termsVersion: task.termsVersion }" />
+          <AskAgent :label="task.title" :reference="{ type: 'task', taskId: task.id, termsVersion: task.termsVersion }" />
           <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />
         </div>
       </div>

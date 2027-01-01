@@ -136,7 +136,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
       :fallback="draft ? undefined : draftId ? { name: 'task-drafts' } : { name: 'home', query: { view: 'tasks' } }"
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
-      <AskAgent v-if="editing?.id" :reference="{ type: 'draft', draftId: editing.id, draftVersion: editing.draftVersion }"
+      <AskAgent v-if="editing?.id" :label="editing.title" :reference="{ type: 'draft', draftId: editing.id, draftVersion: editing.draftVersion }"
         :preserve-editor="isDirty" />
       <TaskOptions v-if="editing" label="更多草稿操作">
         <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="drafts.removeDraft">删除草稿</el-dropdown-item>

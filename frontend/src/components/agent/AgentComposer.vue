@@ -1,10 +1,8 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import type { InputInstance } from 'element-plus'
-import {
-  ArrowUp, Bell, ClipboardCheck, ClipboardList, FilePenLine, FileX2, Hand, ImagePlus,
-  LoaderCircle, MessageSquare, Newspaper, Play, Plus, Square, UserRound, X
-} from '@lucide/vue'
+import { ArrowUp, ImagePlus, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
+import { referenceKinds } from '@/composables/agent/references'
 import type { Reference } from '@/api/agent'
 import type { Conversation, Picture } from '@/composables/agent/thread'
 import { useAgentDrafts, type Draft } from '@/stores/agentDrafts'
@@ -20,18 +18,7 @@ const textarea = ref<InputInstance>()
 const emit = defineEmits<{ send: [] }>()
 const fileInput = ref<HTMLInputElement>()
 const composer = ref<HTMLElement>()
-const actions = [
-  { type: 'task', icon: ClipboardList, name: '任务', hint: '搜索校园任务' },
-  { type: 'post', icon: Newspaper, name: '帖子', hint: '搜索社区帖子' },
-  { type: 'user', icon: UserRound, name: '同学', hint: '按昵称查找同学' },
-  { type: 'notification', icon: Bell, name: '通知', hint: '从我的通知中选择' },
-  { type: 'draft', icon: FilePenLine, name: '任务草稿', hint: '选择已保存的草稿' },
-  { type: 'reply', icon: MessageSquare, name: '帖子回复', hint: '先选帖子，再选回复' },
-  { type: 'application', icon: Hand, name: '接单申请', hint: '选择收到或发出的申请' },
-  { type: 'proof', icon: ClipboardCheck, name: '交付凭证', hint: '从任务提交记录中选择' },
-  { type: 'negotiation', icon: FileX2, name: '解除申请', hint: '选择任务的解除申请' }
-] as const satisfies readonly { type: Reference['type']; icon: typeof Bell; name: string; hint: string }[]
-const picking = shallowRef<typeof actions[number]>()
+const picking = ref<Reference['type']>()
 // The menu is anchored to the entire composer, including attachments and multiline text.
 const menuStyle = { top: 'auto', left: '0', right: '0', bottom: 'calc(100% + 5px)', borderRadius: 'var(--radius-modal)', overflow: 'hidden' }
 const reading = ref(false)
@@ -47,11 +34,12 @@ const ready = computed(() => !blocked.value && hasMessage.value && draft.value.t
 const showStop = computed(() => props.thread?.view.stopping || waiting.value || (running.value && !viewer.value && !hasMessage.value))
 const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止')
 const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value && !draft.value.references.length)
-const expanded = ref(false)
+const wrapped = ref(false)
+const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || !!draft.value.references.length)
 const measure = ref<HTMLElement>()
 // Measure against the compact row even when the editor spans the full width.
 const observer = new ResizeObserver(([entry]) => {
-  expanded.value = entry.contentRect.height > Math.ceil(parseFloat(getComputedStyle(entry.target).lineHeight))
+  wrapped.value = entry.contentRect.height > Math.ceil(parseFloat(getComputedStyle(entry.target).lineHeight))
   void nextTick(() => textarea.value?.resizeTextarea())
 })
 onMounted(() => observer.observe(measure.value!))
@@ -118,13 +106,13 @@ function enter(event: Event | KeyboardEvent) {
       <span v-else>其他窗口正在执行</span>
     </div>
     <form @submit.prevent="submit">
-      <AgentReferences v-if="draft.references.length" :items="draft.references" removable @remove="draft.references.splice($event, 1)" />
       <div v-if="sources.length" class="pictures">
         <div v-for="(src, index) of sources" :key="index">
           <el-image :src="src" :preview-src-list="sources" :initial-index="index" preview-teleported fit="cover" alt="待发送图片" />
           <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1)"><X :size="14" /></button>
         </div>
       </div>
+      <AgentReferences v-if="draft.references.length" :items="draft.references" removable @remove="draft.references.splice($event, 1)" />
       <div class="entry" :class="{ expanded }">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
         <el-dropdown class="tools" trigger="click" placement="top-start" :show-arrow="false" :persistent="false"
@@ -135,15 +123,15 @@ function enter(event: Event | KeyboardEvent) {
               <el-dropdown-item :disabled="reading" @click="fileInput?.click()">
                 <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
               </el-dropdown-item>
-              <el-dropdown-item v-for="action in actions" :key="action.type" @click="picking = action">
-                <component :is="action.icon" :class="action.type" :size="19" />添加{{ action.name }}<span>{{ action.hint }}</span>
+              <el-dropdown-item v-for="(action, kind) in referenceKinds" :key="kind" @click="picking = kind">
+                <component :is="action.icon" :class="kind" :size="19" />添加{{ action.name }}<span>{{ action.hint }}</span>
               </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text" />
         <el-input ref="textarea" v-model="draft.text" type="textarea" resize="none" :autosize="{ minRows: 1, maxRows: 6 }"
-          aria-label="给校园助手发消息" :placeholder="running && !viewer ? '补充要求…' : '输入你的问题…'"
+          aria-label="给校园助手发消息" :placeholder="draft.references.length || sources.length ? '' : running && !viewer ? '补充要求…' : '输入你的问题…'"
           maxlength="8000" @keydown="enter" @paste="paste" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !!thread.view.error" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
@@ -159,8 +147,8 @@ function enter(event: Event | KeyboardEvent) {
         </button>
       </div>
     </form>
-    <ReferencePicker v-if="picking" :kind="picking.type" :name="picking.name" :references="draft.references"
-      @select="drafts.attach" @close="picking = undefined" />
+    <ReferencePicker v-if="picking" :kind="picking" :references="draft.references"
+      @select="drafts.attach" @close="picking = undefined; textarea?.focus()" />
   </div>
 </template>
 
@@ -170,7 +158,7 @@ function enter(event: Event | KeyboardEvent) {
 .pictures { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
 form { border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 3px var(--color-brand-glow); }
-form:has(.expanded, .pictures, .references) { border-radius: var(--radius-modal); }
+form:has(.expanded) { border-radius: var(--radius-modal); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
 .tools { grid-area: 2 / 1; color: var(--color-text); }
 .tools button { border-radius: var(--radius-pill); }
@@ -210,9 +198,13 @@ button:hover:not(:disabled) { color: var(--color-brand); background: var(--color
 button:disabled { opacity: .55; }
 .send { background: var(--color-brand); color: var(--color-text-on-primary); width: 34px; height: 34px; border-radius: var(--radius-pill); padding: 0; }
 .send:hover:not(:disabled) { background: var(--color-brand-hover); color: var(--color-text-on-primary); }
+.composer :deep(.references) { margin: 6px 8px 0; max-height: 16dvh; overflow: auto; }
 .pictures { overflow: auto; padding: 6px; }
 .pictures div { flex: none; position: relative; }
-.pictures .el-image { width: 56px; height: 56px; border-radius: var(--radius-control); }
+.pictures .el-image { width: min(112px, 16dvh); aspect-ratio: 1; border-radius: var(--radius-card); display: block; }
+@media (hover: hover) {
+  .pictures div:not(:hover, :focus-within) button { opacity: 0; }
+}
 .pictures button { position: absolute; top: -5px; right: -5px; background: var(--color-surface); padding: 3px; box-shadow: var(--shadow-sm); }
 @media (max-width: 780px) {
   .entry { column-gap: 6px; }
