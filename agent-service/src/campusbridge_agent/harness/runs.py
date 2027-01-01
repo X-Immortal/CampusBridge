@@ -3,8 +3,8 @@
 import asyncio
 import logging
 import math
-from collections.abc import Awaitable, Callable
-from contextlib import nullcontext, suppress
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from uuid import UUID
 from weakref import WeakValueDictionary
@@ -17,7 +17,6 @@ from langgraph.types import StateSnapshot
 
 # LangSmith leaves optional trace parents untyped. This scope only disables tracing.
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
-from sqlalchemy.exc import SQLAlchemyError
 
 from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.errors import AgentErrorCode, ApiError
@@ -49,6 +48,17 @@ class ActiveRun:
 
     def initiated_by(self, context: AgentRuntimeContext, window_id: UUID | None) -> bool:
         return self.window_id == window_id and self.context.session_id == context.session_id
+
+
+@contextmanager
+def maintenance(operation: str, trace_id: str) -> Generator[None]:
+    """Keep independent maintenance failures out of the terminal event."""
+    try:
+        yield
+    except Exception as exc:
+        logger.warning(
+            "%s failed trace_id=%s error_type=%s", operation, trace_id, type(exc).__name__
+        )
 
 
 class ThreadRuns:
@@ -157,6 +167,8 @@ class ThreadRuns:
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
                 return True
             state = active.context.run
+            if state.completed:
+                return False
             if not state.stop_reason:
                 state.stop(AgentErrorCode.RUN_CANCELLED)
                 if state.in_model:
@@ -202,7 +214,7 @@ class ThreadRuns:
 
     async def _produce(
         self, run: PreparedRun, sender: MemoryObjectSendStream[BaseEvent]
-    ) -> tuple[Terminal, StateSnapshot]:
+    ) -> tuple[Terminal, StateSnapshot | None]:
         context = run.context
         thread_id = run.input.thread_id
         state = context.run
@@ -237,7 +249,14 @@ class ThreadRuns:
             terminal = RunErrorEvent(
                 code=AgentErrorCode.AGENT_RUN_FAILED, message="会话执行失败，请重试"
             )
-        snapshot = agent.final_state
+        snapshot = None
+        if state.completed and isinstance(terminal, RunErrorEvent):
+            # The SDK can fail reading the final checkpoint after the graph committed it.
+            snapshot = await self.graph.aget_state(graph_config(thread_id))
+            if snapshot_messages(snapshot) and not unfinished(snapshot):
+                terminal = RunFinishedEvent(
+                    thread_id=thread_id, run_id=run.input.run_id, usage=terminal.usage
+                )
         if state.stop_reason or isinstance(terminal, RunErrorEvent):
             partial = (
                 AIMessage(
@@ -258,30 +277,27 @@ class ThreadRuns:
                 initial=state.initial,
                 snapshot=snapshot,
             )
-        return terminal, snapshot or await self.graph.aget_state(graph_config(thread_id))
+        return terminal, snapshot
 
-    async def _finish(self, run: PreparedRun, snapshot: StateSnapshot) -> None:
+    async def _finish(self, run: PreparedRun, snapshot: StateSnapshot | None) -> None:
         context = run.context
         thread_id = run.input.thread_id
         try:
+            if snapshot is None:
+                snapshot = await self.graph.aget_state(graph_config(thread_id))
             await self.threads.touch(context, snapshot_messages(snapshot))
-        except SQLAlchemyError as exc:
+        except Exception as exc:
             logger.warning(
                 "Thread index update failed trace_id=%s error_type=%s",
                 context.trace_id,
                 type(exc).__name__,
             )
         if self.on_finish:
-            await self.on_finish(run)
+            with maintenance("Memory scheduling", context.trace_id):
+                await self.on_finish(run)
         async with context.run.input_lock:
-            if offset := steer_offset(snapshot):
-                try:
+            if snapshot and (offset := steer_offset(snapshot)):
+                with maintenance("Pending input cleanup", context.trace_id):
                     await self.threads.delete_through(thread_id, offset)
-                except SQLAlchemyError as exc:
-                    logger.warning(
-                        "Pending input cleanup failed trace_id=%s error_type=%s",
-                        context.trace_id,
-                        type(exc).__name__,
-                    )
-            if context.run.stop_reason and (snapshot.interrupts or not unfinished(snapshot)):
+            if context.run.stop_reason and (snapshot is None or snapshot.interrupts):
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)

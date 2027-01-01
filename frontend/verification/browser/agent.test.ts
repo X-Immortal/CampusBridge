@@ -304,7 +304,7 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   assert.ok(await surface.evaluate(el => (el as HTMLElement).inert))
 })
 
-browserTest('两个空闲窗口同步执行权，流中显示最新中文分片，停止后保留输出并可继续', async page => {
+browserTest('两个窗口同步执行权，停止后保留输出并可继续，收尾时停止仍正常结束', async page => {
   const state = detail({ canvases: [canvas('东门', 1)] })
   await setup(page, state)
   const text = '先确认一下取件地点。'
@@ -315,13 +315,19 @@ browserTest('两个空闲窗口同步执行权，流中显示最新中文分片�
   const server = createServer(async (request, response) => {
     let input = ''
     for await (const chunk of request) input += chunk
-    runId = JSON.parse(input).runId
+    const requestBody = JSON.parse(input)
+    runId = requestBody.runId
     output = response
     state.executionState = 'running'
     response.writeHead(200, { 'Content-Type': 'text/event-stream', 'Access-Control-Allow-Origin': '*' })
     response.write(frame({ type: 'RUN_STARTED', runId, threadId }))
-    response.write(frame({ type: 'TEXT_MESSAGE_START', messageId: 'a1', role: 'assistant' }))
-    for (const delta of ['先确认一下', '取件地点。']) response.write(frame({ type: 'TEXT_MESSAGE_CONTENT', messageId: 'a1', delta }))
+    const resumed = requestBody.forwardedProps.continue
+    const messageId = resumed ? 'a2' : 'a1'
+    response.write(frame({ type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' }))
+    for (const delta of resumed ? ['已确认取件地点。'] : ['先确认一下', '取件地点。']) {
+      response.write(frame({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta }))
+    }
+    if (resumed) response.write(frame({ type: 'TEXT_MESSAGE_END', messageId }))
   })
   server.listen(0, '127.0.0.1')
   try {
@@ -370,12 +376,22 @@ browserTest('两个空闲窗口同步执行权，流中显示最新中文分片�
       assert.notEqual(input.runId, runId)
       assert.deepEqual(input.messages, [])
       state.canContinue = false
-      return respond(route)
+      return route.fallback()
     })
-    await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '继续').click()])
+    await page.route(thread + '/stop', route => result(route, { cancelled: false }))
+    await button(page, '继续').click()
+    await page.locator('article.assistant').getByText('已确认取件地点。').waitFor()
+    await Promise.all([page.waitForResponse('**/stop'), button(page, '停止').click()])
+    await button(page, '停止').waitFor()
+    assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
+    state.executionState = 'idle'
+    state.timeline.push({ kind: 'message', role: 'assistant', itemId: 'message:a2', content: '已确认取件地点。' })
+    output!.end(frame({ type: 'RUN_FINISHED', threadId, runId }))
     await button(page, '发送').waitFor()
     assert.ok(await button(page, '发送').isDisabled())
+    assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
     await page.reload()
+    await page.locator('article.assistant').getByText('已确认取件地点。').waitFor()
     await page.locator('article.assistant').getByText(text).waitFor()
     assert.equal(await button(page, '继续').count(), 0)
   } finally {

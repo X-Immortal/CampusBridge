@@ -33,10 +33,15 @@ class RunState:
     preceding_inputs: int = 0
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
+    completed: bool = False
     stop_reason: StopReason | None = None
     in_model: bool = False
     surface_ids: set[str] = field(default_factory=set[str])
     questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
+
+    def complete(self) -> None:
+        self.accepting = False
+        self.completed = True
 
     def stop(self, reason: StopReason) -> None:
         self.stop_reason = reason

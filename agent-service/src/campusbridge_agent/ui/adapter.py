@@ -25,7 +25,7 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
 from langchain_core.runnables.schema import StreamEvent
 from langgraph.constants import TAG_NOSTREAM
-from langgraph.types import Command, Interrupt, StateSnapshot
+from langgraph.types import Command, Interrupt
 
 from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
@@ -68,7 +68,6 @@ class CampusUiAgent(LangGraphAgent):
             emit_subagent_events=False,
         )
         self.context = context
-        self.final_state: StateSnapshot | None = None
 
     def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
         return [stream_interrupt(raw) for raw in lg_interrupts]
@@ -160,9 +159,7 @@ class CampusUiAgent(LangGraphAgent):
     async def get_state_and_messages_snapshots(
         self, config: RunnableConfig
     ) -> AsyncGenerator[ProcessedEvents, None]:
-        # History is paginated by the thread API. Avoid translating the entire
-        # checkpoint into a second copy of the conversation for each SSE stream.
-        self.final_state = await self.graph.aget_state(config)  # pyright: ignore[reportUnknownMemberType]
+        # History is paginated by the thread API. No snapshot is needed to end the stream.
         return
         yield  # Keep the SDK's async generator contract without emitting snapshots.
 

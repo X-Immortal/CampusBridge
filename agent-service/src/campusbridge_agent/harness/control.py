@@ -19,7 +19,6 @@ from campusbridge_agent.harness.state import (
     ApprovalDecision,
     graph_config,
     snapshot_messages,
-    unfinished,
 )
 from campusbridge_agent.messages import MessageMetadata, interrupt_value
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
@@ -123,9 +122,13 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         async with run.input_lock:
             if run.stop_reason:
                 return {"jump_to": "end"}
-            if await self.threads.has_after(context.thread_id, state.get("steer_offset", 0)):
+            pending = await self.threads.has_after(context.thread_id, state.get("steer_offset", 0))
+            # Stop can signal a running task while the queue query is in flight.
+            if run.stop_reason:
+                return {"jump_to": "end"}
+            if pending:
                 return {"jump_to": "model"}
-            run.accepting = False
+            run.complete()
         return {"unfinished": False}
 
 
@@ -245,8 +248,7 @@ async def close_incomplete_turn(
         extra.append(partial)
     if initial:
         extra.append(initial)
-    # A Stop can arrive after the final model checkpoint, during handoff.
-    if extra or (failure is None and not unfinished(snapshot)):
+    if extra:
         await graph.aupdate_state(config, {"messages": extra, "unfinished": True}, as_node=START)
         await graph.aupdate_state(config, None, as_node=END)
         snapshot = await graph.aget_state(config)

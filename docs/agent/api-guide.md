@@ -79,7 +79,7 @@
 | 操作 | 请求和响应 |
 | --- | --- |
 | 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
-| 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。请求到达时会话已空闲则返回 `data.cancelled: false` |
+| 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。请求到达时本轮业务已完成（包括仍在内部收尾）或会话已空闲则返回 `data.cancelled: false` |
 | 继续 | 服务端重新检查继续条件。空闲会话没有未完成的工作时返回 `409 BUSINESS_CONFLICT`。以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`，`messages` 为空数组，省略 `forwardedProps`。同步问题和工具确认的答复分别见下文 |
 
@@ -89,7 +89,9 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 若 Steer 返回 `409`，保留未接收的输入并刷新详情。会话空闲时可改用普通消息发送，等待答复时先处理待答项，其他窗口执行期间仅查看进度。
 
-**停止。** 服务端取消模型生成，保留已有输出。尚未开始的工作取消，已开始的工具全部完成后保留实际结果。等待停止期间客户端可以显示“正在停止”。原流仍连接时以 `RUN_ERROR` 的 `RUN_CANCELLED` 表示停止完成。等待答复或流已断开时，停止完成后刷新会话详情。
+**停止。** 助手给出最终回答且没有待执行的工具和待消费的补充输入时，停止和追加同时截止。此后发起窗口调用 Stop 得到 `cancelled: false`，原流保持正常结束，客户端等待终止事件或刷新会话详情。
+
+截止前停止时，服务端取消模型生成，保留已有输出。尚未开始的工作取消，已开始的工具全部完成后保留实际结果。等待停止期间客户端可以显示“正在停止”。原流仍连接时以 `RUN_ERROR` 的 `RUN_CANCELLED` 表示停止完成。等待答复或流已断开时，停止完成后刷新会话详情。
 
 ### 2.3 图文消息
 
@@ -160,7 +162,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，本次执行已结束，待处理的同步提问和审批已取消。刷新登录态后重新读取会话详情，同步实际工具结果及 Canvas。用户可发送新消息或点击继续。
 
-服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
+服务端接受用户提交的消息、答复或审批决定后，客户端用已提交的内容更新本地展示。收到终止事件即可按新状态操作。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`canContinue`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
