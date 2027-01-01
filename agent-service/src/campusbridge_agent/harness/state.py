@@ -11,13 +11,22 @@ def graph_config(thread_id: str) -> RunnableConfig:
     return {"configurable": {"thread_id": thread_id}}
 
 
-# StateSnapshot.values is untyped. Read the two channels exposed by ConversationState here.
+# StateSnapshot.values is untyped. Read ConversationState channels here.
 def snapshot_messages(snapshot: StateSnapshot) -> list[BaseMessage]:
     return snapshot.values.get("messages", [])
 
 
 def steer_offset(snapshot: StateSnapshot) -> int:
     return snapshot.values.get("steer_offset", 0)
+
+
+def unfinished(snapshot: StateSnapshot) -> bool:
+    return snapshot.values.get("unfinished", False)
+
+
+def can_continue(snapshot: StateSnapshot, *, has_queued_input: bool) -> bool:
+    """Check an idle thread for work left by the previous run."""
+    return unfinished(snapshot) or has_queued_input
 
 
 class ExecutionState(StrEnum):

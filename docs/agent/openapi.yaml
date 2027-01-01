@@ -2531,6 +2531,9 @@ components:
         isInitiator:
           type: boolean
           title: Isinitiator
+        canContinue:
+          type: boolean
+          title: Cancontinue
         timeline:
           items:
             oneOf:
@@ -2581,6 +2584,7 @@ components:
       - updatedAt
       - executionState
       - isInitiator
+      - canContinue
       - timeline
       - canvases
       - hasMore

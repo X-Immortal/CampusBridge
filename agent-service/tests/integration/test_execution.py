@@ -149,6 +149,7 @@ async def test_stop_during_handoff_releases_thread(
         assert not any(e["type"] == "RUN_FINISHED" for e in events)
         detail = await thread_detail(client, thread)
         assert detail["executionState"] == "idle" and not detail["pendingInterrupts"]
+        assert detail["canContinue"]
         _, events = await run(client, thread, forwardedProps={"continue": True})
         assert finished(events)
 

@@ -162,8 +162,12 @@ async def test_turn_batches_include_six_recent_turns_and_question_context(
     extractor.enqueue(facts(preference), facts())
     main.enqueue(tool_call("get_my_points", {}, "points"), question_call())
     _, pending = await run(client, thread, "看看积分", headers=headers)
+    main.enqueue(question_call("when"))
     await run(client, thread, headers=headers, resume=answer(pending, "我平常在仙林"))
-    await run(client, thread, headers=headers, forwardedProps={"continue": True})
+    stopped = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=headers)
+    assert stopped.json()["data"]["cancelled"]
+    _, events = await run(client, thread, headers=headers, forwardedProps={"continue": True})
+    assert events[-1]["type"] == "RUN_FINISHED"
     for msg in ("第三食堂", "晚上六点", "这次取件口令是南风"):
         await run(client, thread, msg, headers=headers)
     sdk.add.assert_not_awaited()
@@ -490,7 +494,7 @@ async def test_checkpoint_reuses_account_recall_across_tool_calls_and_cold_start
         history = (await client.get(f"{PREFIX}/threads/{thread}", headers=headers)).json()["data"]
         assert saved["memory_id"] not in str(history["timeline"])
         await run(client, thread, "第二轮", headers=headers)
-        await run(client, thread, forwardedProps={"continue": True}, headers=headers)
+        await run(client, thread, "还有哪些任务", headers=headers)
         sdk.search.assert_awaited_once_with(
             BACKGROUND_QUERY, filters={"user_id": str(uid)}, top_k=10
         )

@@ -186,10 +186,15 @@ async def test_action_and_continue_carry_context_without_writing_canvas(agent):
         "sourceComponentId": "editor",
         "context": {"location": INITIAL["location"]},
     }
+    model.enqueue(question_call())
     _, events = await run(client, thread, forwardedProps=sync(INITIAL, 1, userAction=action))
     assert not frames(events)
     assert message_canvas(model, "界面操作数据") == {"revision": 1, "data": {"fields": INITIAL}}
+    assert not (await thread_detail(client, thread))["canContinue"]
+    stopped = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+    assert stopped.json()["data"]["cancelled"]
     _, events = await run(client, thread, forwardedProps=sync(CLIENT, 2, **{"continue": True}))
+    assert finished(events)
     assert not frames(events)
     assert control_canvas(model) == {"revision": 2, "data": {"fields": CLIENT}}
     state = await thread_detail(client, thread)

@@ -146,20 +146,18 @@ async def test_async_answer_steers_after_query_finishes_and_marks_the_card(setti
         )
 
 
-async def test_continue_button_reasons_again_without_a_fake_message(agent):
+async def test_continue_requires_unfinished_work(agent):
     client, model, _ = agent
     thread = await create_thread(client)
-    assert (await proceed(client, thread))[0].status_code == 400
-    await run(client, thread, "帮我看看")
-    model.enqueue(AIMessage(content="续上一段"))
-    _, events = await proceed(client, thread)
-    assert finished(events), events
-    assert "点击了继续" in str(model.calls[-1])
-    assert [item["content"] for item in (await thread_detail(client, thread))["timeline"]] == [
-        "帮我看看",
-        "处理完成",
-        "续上一段",
-    ]
+    for text in (None, "帮我看看"):
+        if text:
+            await run(client, thread, text)
+        assert not (await thread_detail(client, thread))["canContinue"]
+        response, _ = await proceed(client, thread)
+        assert response.status_code == 409 and response.json()["code"] == "BUSINESS_CONFLICT"
+    assert len(model.calls) == 1
+    assert (await stop(client, thread)).json()["data"] == {"cancelled": False}
+    assert not (await thread_detail(client, thread))["canContinue"]
 
 
 async def test_expiry_keeps_accepted_steer_and_finishes_the_inflight_write(settings):
@@ -274,6 +272,7 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
     async with app.router.lifespan_context(app), http_client(app) as client:
         services = app.state.services
         monkeypatch.setattr(services.threads, "delete_through", fail_cleanup)
+        assert (await thread_detail(client, thread))["canContinue"]
         _, events = await proceed(client, thread)
         assert finished(events)
         snapshot = await services.graph.aget_state(graph_config(thread))
@@ -305,6 +304,30 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
         assert await services.threads.read_after(thread, 0) == []
 
 
+async def test_restart_during_inference_preserves_unfinished_request(settings):
+    model, entered, _ = paused_model(before_call=1)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        await run(client, thread, "最近有什么活动")
+        running = asyncio.create_task(run(client, thread, "只看周末"))
+        await entered.wait()
+        worker = app.state.services.runs.active[thread].task
+        worker.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await worker
+        await running
+
+    fresh = ScriptedModel()
+    app = app_with_model(settings, fresh, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        assert (await thread_detail(client, thread))["canContinue"]
+        _, events = await proceed(client, thread)
+        assert finished(events)
+        assert sum(m.text.endswith("只看周末") for m in fresh.calls[-1]) == 1
+        assert not (await thread_detail(client, thread))["canContinue"]
+
+
 async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):
     model, entered, release = paused_model(partial="已找到三条")
     model.enqueue(AIMessage(content="其中一条合适"))
@@ -314,7 +337,9 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         running = asyncio.create_task(run(client, thread, "看一下", runId="current"))
         await entered.wait()
         await asyncio.sleep(0.08)
+        assert not (await thread_detail(client, thread))["canContinue"]
         assert (await stop(client, thread)).status_code == 200
+        assert (await thread_detail(client, thread))["canContinue"]
         _, events = await running
         assert events[-1]["code"] == "RUN_CANCELLED"
         assert (
@@ -328,6 +353,15 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         _, done = await proceed(client, thread)
         assert finished(done), done
         assert sum(m.text == "已找到三条" for m in model.calls[-1]) == 1
+        assert "点击了继续" in str(model.calls[-1])
+        detail = await thread_detail(client, thread)
+        assert not detail["canContinue"]
+        assert [i["content"] for i in detail["timeline"]] == [
+            "看一下",
+            "已找到三条",
+            "其中一条合适",
+        ]
+        assert (await proceed(client, thread))[0].status_code == 409
 
 
 async def disconnect_stream(app, thread, disconnected, *, after_text=False, delivered=None):
@@ -379,7 +413,7 @@ async def test_client_disconnect_keeps_text_already_sent(settings):
             "看一下",
             "已找到三条，位置都在仙林",
         ]
-        _, events = await proceed(client, thread)
+        _, events = await run(client, thread, "还有吗")
         assert finished(events), events
         assert sum(m.text == "已找到三条，位置都在仙林" for m in model.calls[-1]) == 1
 
@@ -417,7 +451,7 @@ async def test_client_disconnect_does_not_cancel_submitted_draft_write(settings)
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
         assert json.loads(saved["content"])["id"] == 100
-        _, events = await proceed(client, thread)
+        _, events = await run(client, thread, "还有吗")
         assert finished(events), events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
 
@@ -688,6 +722,7 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
     app = app_with_model(settings, model, fresh)
     async with app.router.lifespan_context(app), http_client(app) as client:
         detail = await thread_detail(client, thread)
+        assert detail["canContinue"] == (scenario in {"continue", "new"})
         if scenario in {"waiting", "approved"}:
             (pending,) = detail["pendingInterrupts"]
             assert pending["reason"] == ("ask_user" if scenario == "approved" else "tool_approval")

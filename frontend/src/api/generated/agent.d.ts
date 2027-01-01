@@ -1137,6 +1137,8 @@ export interface components {
             executionState: components["schemas"]["ExecutionState"];
             /** Isinitiator */
             isInitiator: boolean;
+            /** Cancontinue */
+            canContinue: boolean;
             /** Timeline */
             timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["SurfaceItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
             /** Canvases */

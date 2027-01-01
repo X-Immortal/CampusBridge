@@ -19,11 +19,11 @@
 
 工具历史沿用流式事件中的 `toolCallId`，关联调用、对应的授权决定和执行后的回执。被拒绝的调用保留 `decision`。会话详情返回可展示的操作内容及结果，断线后也可查看成功、明确失败或结果不明的回执。
 
-会话详情用 `executionState` 表示当前执行状态。`canvases` 提供各个 Canvas 的最新快照和打开状态。`timeline` 先按会话历史顺序展示消息，再按接收顺序展示待处理的追加输入。追加输入进入会话历史后沿用原消息编号，在时间线中只展示一次。
+会话详情用 `executionState` 表示当前执行状态。`canContinue` 表示当前能否点击继续。只有会话空闲且有未完成的工作时才为 `true`，包括停止、异常中断和仍有已接收的追加输入待处理的情况。`canvases` 提供各个 Canvas 的最新快照和打开状态。`timeline` 先按会话历史顺序展示消息，再按接收顺序展示待处理的追加输入。追加输入进入会话历史后沿用原消息编号，在时间线中只展示一次。
 
 | `executionState` | 当前窗口可用操作 |
 | --- | --- |
-| `idle` | 编辑 Canvas、发送新消息、提交表单、回答异步提问或点击继续 |
+| `idle` | 编辑 Canvas、发送新消息、提交表单、回答异步提问。`canContinue` 为 `true` 时可点击继续 |
 | `running` | `isInitiator` 为 `true` 时可追加或停止。其他窗口可查看历史，在执行结束或进入等待后刷新详情 |
 | `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待 |
 
@@ -80,7 +80,7 @@
 | --- | --- |
 | 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
 | 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。请求到达时会话已空闲则返回 `data.cancelled: false` |
-| 继续 | 以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
+| 继续 | 服务端重新检查继续条件。空闲会话没有未完成的工作时返回 `409 BUSINESS_CONFLICT`。以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`，`messages` 为空数组，省略 `forwardedProps`。同步问题和工具确认的答复分别见下文 |
 
 Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复或停止。接受答复并恢复执行后，提交窗口成为发起窗口。

@@ -14,6 +14,7 @@ from scripted import (
     fill_history,
     finished,
     http_client,
+    question_call,
     run,
     thread_detail,
     tool_call,
@@ -26,7 +27,10 @@ async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(
     thread = await create_thread(client)
     model.enqueue(tool_call("list_my_task_drafts", {}, "drafts"))
     await run(client, thread, "帮我看看", headers=auth_headers(verified=False))
+    model.enqueue(question_call())
     await run(client, thread, "继续看看", headers=auth_headers(verified=True))
+    stopped = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+    assert stopped.json()["data"]["cancelled"]
     await run(client, thread, forwardedProps={"continue": True})
     await run(client, thread, "下一步")
     assert len(model.calls) == 5

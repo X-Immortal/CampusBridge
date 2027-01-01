@@ -12,7 +12,7 @@ export const message = (page: Page) => page.getByLabel('给校园助手发消息
 export function detail(options: Partial<AgentSchema<'ThreadDetail'>> = {}): AgentSchema<'ThreadDetail'> {
   return {
     threadId, title: '校园互助', status: 'ACTIVE', lastMessagePreview: null, createdAt: '', updatedAt: '',
-    executionState: 'idle', isInitiator: false, pendingInterrupts: [], timeline: [], canvases: [], hasMore: false,
+    executionState: 'idle', isInitiator: false, canContinue: false, pendingInterrupts: [], timeline: [], canvases: [], hasMore: false,
     nextBefore: null, ...options
   }
 }

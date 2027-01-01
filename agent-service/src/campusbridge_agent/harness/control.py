@@ -15,7 +15,12 @@ from langgraph.types import Command, Interrupt, StateSnapshot
 
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.approval import approval_detail
-from campusbridge_agent.harness.state import ApprovalDecision, graph_config, snapshot_messages
+from campusbridge_agent.harness.state import (
+    ApprovalDecision,
+    graph_config,
+    snapshot_messages,
+    unfinished,
+)
 from campusbridge_agent.messages import MessageMetadata, interrupt_value
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
@@ -26,6 +31,7 @@ from campusbridge_agent.tools.registry import WRITE_TOOLS
 
 class ConversationState(DeepAgentState):
     steer_offset: NotRequired[int]
+    unfinished: NotRequired[bool]
 
 
 class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
@@ -50,7 +56,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
             # Pending inputs from a previous execution precede the new request.
             messages.insert(run.preceding_inputs, run.initial)
             run.initial = None
-        update: dict[str, object] = {"messages": messages}
+        update: dict[str, object] = {"messages": messages, "unfinished": True}
         if rows:
             update["steer_offset"] = rows[-1].id
         if run.stop_reason:
@@ -120,7 +126,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
             if await self.threads.has_after(context.thread_id, state.get("steer_offset", 0)):
                 return {"jump_to": "model"}
             run.accepting = False
-        return None
+        return {"unfinished": False}
 
 
 def cancelled_result(call: ToolCall, pending: Interrupt | None = None) -> ToolMessage:
@@ -239,8 +245,9 @@ async def close_incomplete_turn(
         extra.append(partial)
     if initial:
         extra.append(initial)
-    if extra:
-        await graph.aupdate_state(config, {"messages": extra}, as_node=START)
+    # A Stop can arrive after the final model checkpoint, during handoff.
+    if extra or (failure is None and not unfinished(snapshot)):
+        await graph.aupdate_state(config, {"messages": extra, "unfinished": True}, as_node=START)
         await graph.aupdate_state(config, None, as_node=END)
         snapshot = await graph.aget_state(config)
     return snapshot

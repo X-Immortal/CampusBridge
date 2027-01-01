@@ -13,6 +13,7 @@ from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
     ExecutionState,
+    can_continue,
     snapshot_messages,
 )
 from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value
@@ -102,6 +103,7 @@ type HistoryItem = (
 class ThreadDetail(ThreadView):
     execution_state: ExecutionState
     is_initiator: bool
+    can_continue: bool
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
     canvases: list[Canvas]
     has_more: bool
@@ -269,6 +271,8 @@ def thread_detail(
         **thread.model_dump(),
         execution_state=execution_state,
         is_initiator=is_initiator,
+        can_continue=execution_state == ExecutionState.IDLE
+        and can_continue(snapshot, has_queued_input=bool(queued)),
         pending_interrupts=pending,
         canvases=canvases,
         timeline=page,

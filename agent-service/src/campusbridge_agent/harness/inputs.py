@@ -29,7 +29,7 @@ from pydantic import (
 )
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ApprovalReply, snapshot_messages
+from campusbridge_agent.harness.state import ApprovalReply, can_continue, snapshot_messages
 from campusbridge_agent.messages import (
     ANSWER,
     Answer,
@@ -321,8 +321,8 @@ def prepare_input(
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif props and props.continuing:
-        if not messages:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
+        if not can_continue(snapshot, has_queued_input=bool(queued_replies)):
+            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前会话没有可继续的内容")
         metadata = input_metadata(context, props)
         metadata.control = "continue"
         run.initial = HumanMessage(

@@ -313,6 +313,7 @@ async def test_model_failure_preserves_streamed_text_and_waits_for_continue(
     assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == partial
     detail = await thread_detail(client, thread)
     assert "internal-provider-key" not in str(detail)
+    assert detail["canContinue"]
     replies = [item["content"] for item in detail["timeline"] if item.get("role") == "assistant"]
     assert replies == ([partial] if partial else [])
     _, resumed = await run(client, thread, forwardedProps={"continue": True})

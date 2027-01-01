@@ -28,6 +28,7 @@ from campusbridge_agent.harness.state import (
     graph_config,
     snapshot_messages,
     steer_offset,
+    unfinished,
 )
 from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.observability.tracing import Tracing
@@ -282,5 +283,5 @@ class ThreadRuns:
                         context.trace_id,
                         type(exc).__name__,
                     )
-            if context.run.stop_reason and snapshot.interrupts:
+            if context.run.stop_reason and (snapshot.interrupts or not unfinished(snapshot)):
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
