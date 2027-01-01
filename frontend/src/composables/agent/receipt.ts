@@ -4,6 +4,7 @@ import {
   Image, MessageCircle, PanelRight, Search, Send, Star, Trash2, UserRound, Users, Wrench
 } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { referenceRoute } from './references'
 import type { AgentSchema } from '@/api/agent'
 
 const actions = {
@@ -117,28 +118,28 @@ function relatedRecord(name: string, data: Data): { label: string; to: RouteLoca
   if (!isId(id)) return
   switch (name) {
     case 'get_post_detail':
-      if (typeof title === 'string' && title) return { label: title, to: { name: 'post-detail', params: { postId: id } } }
+      if (typeof title === 'string' && title) return { label: title, to: referenceRoute({ type: 'post', postId: id }) }
       return
     case 'get_task_detail':
-      if (typeof title === 'string' && title) return { label: title, to: { name: 'task-detail', params: { taskId: id } } }
+      if (typeof title === 'string' && title) return { label: title, to: referenceRoute({ type: 'task', taskId: id }) }
       return
     case 'create_task_draft':
     case 'update_task_draft':
-      return { label: '查看草稿', to: { name: 'task-draft-edit', params: { draftId: id } } }
+      return { label: '查看草稿', to: referenceRoute({ type: 'draft', draftId: id }) }
     case 'publish_task':
     case 'publish_task_draft':
     case 'edit_task':
-      return { label: '查看任务', to: { name: 'task-detail', params: { taskId: id } } }
+      return { label: '查看任务', to: referenceRoute({ type: 'task', taskId: id }) }
     case 'publish_community_post':
-      return { label: '查看帖子', to: { name: 'post-detail', params: { postId: id } } }
+      return { label: '查看帖子', to: referenceRoute({ type: 'post', postId: id }) }
     case 'reply_to_post':
-      if (isId(postId)) return { label: '查看回复', to: { name: 'post-detail', params: { postId }, query: { reply: id } } }
+      if (isId(postId)) return { label: '查看回复', to: referenceRoute({ type: 'reply', postId, replyId: id }) }
   }
 }
 
 function recordRoute(name: string, data: Data): RouteLocationRaw {
-  if (isId(data.taskId)) return { name: 'task-detail', params: { taskId: data.taskId } }
-  if (isId(data.postId)) return { name: 'post-detail', params: { postId: data.postId } }
+  if (isId(data.taskId)) return referenceRoute({ type: 'task', taskId: data.taskId })
+  if (isId(data.postId)) return referenceRoute({ type: 'post', postId: data.postId })
   if (name === 'add_dispute_evidence' && isId(data.id)) return { name: 'dispute-detail', params: { disputeId: data.id } }
   if (name.includes('draft')) return { name: 'task-drafts' }
   if (name.includes('post')) return { name: 'my-posts' }

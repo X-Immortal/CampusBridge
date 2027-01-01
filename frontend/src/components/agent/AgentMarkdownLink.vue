@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import { useRouter } from 'vue-router'
+import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { LinkNode, type LinkNodeProps } from 'markstream-vue'
 import { namedReference, parseReferenceLink } from '@/composables/agent/references'
 import AgentReference from './AgentReference.vue'
@@ -10,11 +12,22 @@ const reference = computed(() => {
   const item = parseReferenceLink(props.node.href)
   return item && namedReference(item, props.node.text)
 })
+const router = useRouter()
+const businessPage = computed(() => {
+  const { href } = props.node
+  if (!URL.canParse(href, location.href)) return
+  const url = new URL(href, location.href)
+  if (url.origin !== location.origin) return
+  const { name, params, query, hash } = router.resolve(url.pathname + url.search + url.hash)
+  if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
+  return { name, params, query, hash }
+})
 </script>
 
 <template>
   <span v-if="node.loading">{{ node.text }}</span>
   <AgentReference v-else-if="reference" :item="reference" />
   <span v-else-if="/^cb:/i.test(node.href)">{{ node.text }}</span>
+  <BrowseLink v-else-if="businessPage" :to="businessPage">{{ node.text }}</BrowseLink>
   <LinkNode v-else :node="node" :index-key="indexKey" v-bind="$attrs" />
 </template>

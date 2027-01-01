@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { useRouter } from 'vue-router'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { useBrowsing } from '@/stores/browsing'
 import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
@@ -22,8 +20,6 @@ import ToolReceipt from './ToolReceipt.vue'
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, send } = props.thread
-const router = useRouter()
-const browsing = useBrowsing()
 const scroller = ref<HTMLElement>()
 const content = ref<HTMLElement>()
 const space = ref<HTMLElement>()
@@ -70,17 +66,6 @@ function reply(item: AgentSchema<'FormReply'>) {
   }
   const id = payload && typeof payload === 'object' && 'surfaceId' in payload && payload.surfaceId
   return formResult(payload, typeof id === 'string' ? surfaces.value.get(id) : undefined)
-}
-
-function openBusinessPage(event: MouseEvent) {
-  if (event.button || event.ctrlKey || event.shiftKey || event.altKey || event.metaKey) return
-  const link = event.target instanceof Element ? event.target.closest<HTMLAnchorElement>('.assistant a[href]') : null
-  if (!link || link.origin !== location.origin || link.closest('.reference')) return
-  const { name, params, query, hash } = router.resolve(link.pathname + link.search + link.hash)
-  if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
-  event.preventDefault()
-  const target = { name, params, query, hash }
-  if (!browsing.openTab(target)) void router.push(target)
 }
 
 // 新发消息停在顶部，回复增长时逐步占用下方留白。
@@ -138,7 +123,7 @@ onBeforeUnmount(() => observer.disconnect())
 <template>
   <div class="timeline">
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel="restoring = false" @touchstart="restoring = false"
-      @keydown="restoring = false" @click.capture="openBusinessPage">
+      @keydown="restoring = false">
       <div ref="content" class="transcript">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
         <template v-for="item of rows" :key="item.itemId">
