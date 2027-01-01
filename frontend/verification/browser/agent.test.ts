@@ -312,6 +312,32 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
   assert.equal(reads, 0)
 })
 
+browserTest('已发送图片在气泡上方，悬停可复制文字和引用名称', async page => {
+  const picture = { type: 'image', source: { type: 'data', mimeType: 'image/png', value: image.toString('base64') } } as const
+  const text = '看看[代取包裹](cb://task/101?version=3)'
+  await setup(page, detail({ timeline: [
+    { kind: 'message', role: 'user', itemId: 'pic', content: [picture] },
+    { kind: 'message', role: 'user', itemId: 'mixed', content: [{ type: 'text', text }, picture, picture] }
+  ] }))
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.goto(url)
+  const rows = page.locator('article.user')
+  await rows.last().waitFor()
+  assert.equal(await rows.first().locator('.bubble').count(), 0)
+  const row = rows.last()
+  const photos = row.getByAltText('对话图片')
+  const bubble = (await row.locator('.bubble').boundingBox())!
+  const photo = (await photos.last().boundingBox())!
+  assert.equal(await photos.count(), 2)
+  assert.ok(photo.y + photo.height < bubble.y)
+  assert.ok(Math.abs(photo.x + photo.width - bubble.x - bubble.width) < 1)
+  assert.equal(photo.width, photo.height)
+  await row.hover()
+  await button(row, '复制文字').click()
+  await page.getByText('已复制', { exact: true }).waitFor()
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), '看看代取包裹')
+})
+
 browserTest('新消息靠上显示，短回复保留位置，上翻后长回复不抢滚动', async page => {
   const timeline: TimelineItem[] = Array.from({ length: 18 }, (_, i) => ({
     kind: 'message', role: 'user', itemId: 'message:' + i, content: '之前的问题 ' + i
@@ -352,6 +378,15 @@ browserTest('新消息靠上显示，短回复保留位置，上翻后长回复�
       release()
       await page.getByText('今晚可以去。').waitFor()
       await position()
+      await page.locator('.transcript.moving').waitFor({ state: 'detached' })
+      await scroll.evaluate(el => { el.scrollTop -= el.clientHeight })
+      await button(page, '回到最新').click()
+      await page.waitForFunction(() => {
+        const viewport = document.querySelector('.timeline .scroll')!
+        const message = viewport.querySelector('article.assistant')!
+        const gap = viewport.getBoundingClientRect().bottom - message.getBoundingClientRect().bottom
+        return gap > 44 && gap < 100
+      })
     } else {
       await scroll.evaluate(el => { el.scrollTop -= 180 })
       await button(page, '回到最新').waitFor()

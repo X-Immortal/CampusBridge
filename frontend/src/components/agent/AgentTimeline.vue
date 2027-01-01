@@ -20,7 +20,7 @@ import ToolReceipt from './ToolReceipt.vue'
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, controls, send } = props.thread
-const { scroll, latest, earlier, cancelRestore } = useTimelineScroll(props.thread)
+const { scroll, latest, earlier, interrupt, moving } = useTimelineScroll(props.thread, reducedMotion)
 const running = computed(() => log.state === 'running' && !view.error && !view.stopping)
 const activity = computed(() => {
   if (!running.value) return
@@ -55,9 +55,8 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
 
 <template>
   <div class="timeline">
-    <div class="scroll" ref="scroller" @scroll="scroll" @wheel="cancelRestore" @touchstart="cancelRestore"
-      @keydown="cancelRestore">
-      <div ref="content" class="transcript">
+    <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
+      <div ref="content" class="transcript" :class="{ moving }">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
         <template v-for="item of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
@@ -69,7 +68,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :data-anchor="item.itemId === view.anchorId || undefined"
             :content="item.content" />
           <article v-else-if="item.kind === 'message' && typeof item.content === 'string'" class="assistant">
-            <AgentMarkdown :content="item.content" :streaming="log.streaming.has(item.itemId)"
+            <AgentMarkdown :content="item.content" :copyable="item.durationMs != null || (!item.turnStartedAt && !log.streaming.has(item.itemId))" :streaming="log.streaming.has(item.itemId)"
               :immediate="reducedMotion || view.stopping || view.canContinue || !!view.error || item !== log.items.at(-1)" />
           </article>
           <QuestionCard v-else-if="item.kind === 'question'" :card="item.question" :status="item.status"
@@ -93,7 +92,7 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
       </div>
       <div ref="space" class="reply-space" aria-hidden="true" />
     </div>
-    <button v-if="!view.follow" class="latest quiet-control" type="button" @click="latest"><ArrowDown :size="15" />回到最新</button>
+    <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" title="回到最新" @click="latest"><ArrowDown :size="18" /></button>
   </div>
 </template>
 
@@ -102,7 +101,9 @@ function answer(card: AgentSchema<'QuestionCard'>, value: AgentSchema<'Answer'>)
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0 clamp(44px, 9vh, 88px); overflow-wrap: anywhere; }
 .reply-space { transition-property: none; }
-.user + .timer, .user + .activity { margin-top: 16px; }
+.user + .timer, .user + .activity { margin-top: 2px; }
+.moving .user[data-anchor] + :is(.timer, .activity) { opacity: 0; }
+.timer, .activity { transition: opacity 180ms ease-out; }
 small.tool-step { display: flex; align-items: center; gap: 6px; }
 .tool-step + .tool-step { margin-top: -12px; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
@@ -124,6 +125,6 @@ strong { font-size: var(--font-size-sm); }
 .assistant :deep(.paragraph-node) { margin-block: 0.5em; }
 .assistant :deep(a) { color: var(--color-brand); text-decoration: underline; }
 .assistant :deep(pre) { overflow: auto; }
-.latest { position: absolute; bottom: 8px; left: 50%; transform: translateX(-50%); background: var(--color-surface); box-shadow: var(--shadow-sm); }
+.latest { position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); width: 32px; height: 32px; padding: 0; border-radius: 50%; background: var(--color-surface); box-shadow: var(--shadow-sm); }
 @media (max-width: 780px) { .transcript { width: calc(100% - 28px); } }
 </style>

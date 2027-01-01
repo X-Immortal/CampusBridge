@@ -27,8 +27,9 @@ const pacing: SmoothMarkdownStreamOptions = {
 
 <script setup lang="ts">
 import { computed } from 'vue'
+import AgentCopyButton from './AgentCopyButton.vue'
 
-const props = defineProps<{ content: string; streaming: boolean; immediate: boolean }>()
+const props = defineProps<{ content: string; streaming: boolean; immediate: boolean; copyable: boolean }>()
 // 历史正文直接显示。实时回复收到结束事件后，让渲染器平滑显示余下的文字。
 const live = props.streaming
 const smooth = computed(() => live && !props.immediate)
@@ -41,6 +42,7 @@ const plain = computed(() => props.content.replace(/\[([^\]\n]+)\]\(cb:[^)\s]*(?
   <MarkdownRender v-if="MarkdownRender" mode="chat" :class="{ live }" custom-id="agent" html-policy="escape" :content="content" :final="final"
     :smooth-streaming="smooth" :smooth-streaming-options="pacing" :fade="smooth" />
   <span v-else class="plain">{{ plain }}</span>
+  <AgentCopyButton v-if="copyable && plain" :text="plain" />
 </template>
 
 <style scoped>
