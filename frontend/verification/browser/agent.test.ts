@@ -78,7 +78,7 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
     return result(route, { ...state, isInitiator: state.executionState === 'running' && header(route) === owner })
   })
   await page.goto(url)
-  await button(page, '追加').waitFor()
+  await button(page, '停止').waitFor()
   const other = await page.context().newPage()
   await other.goto(url)
   await other.getByText('其他窗口正在执行').waitFor()
@@ -98,7 +98,7 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
     return route.fulfill({ status: 409, json: { code: 'INTERRUPT_PENDING', message: '等待答复' } })
   })
   await message(page).fill('还需要纸袋')
-  await button(page, '追加').click()
+  await button(page, '发送').click()
   await button(page, '停止全部等待').waitFor()
   assert.equal(await message(page).inputValue(), '还需要纸袋')
   await other.route(stream, route => {
@@ -116,7 +116,7 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   await button(other, '提交答复').click()
   await other.getByPlaceholder('填写答复').waitFor({ state: 'hidden' })
   await button(other, '同意').click()
-  await button(other, '追加').waitFor()
+  await button(other, '停止').waitFor()
   assert.notEqual(owner, first)
   assert.deepEqual(requests.map(r => r.resume), [
     [{ interruptId: 'ask', status: 'resolved', payload: { place: '北门' } }],
@@ -125,10 +125,28 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   assert.ok(requests.every(r => !r.messages.length && !('forwardedProps' in r)))
   await other.route(thread + '/stop', route => {
     state.executionState = 'idle'
+    state.canContinue = true
     return result(route, { cancelled: true })
   })
   await button(other, '停止').click()
   await other.getByText('已停止', { exact: true }).waitFor()
+  await button(other, '继续').waitFor()
+})
+
+browserTest('停止请求到达时会话已空闲，按最新详情恢复主按钮', async page => {
+  const state = detail({ executionState: 'running', isInitiator: true })
+  await setup(page, state)
+  await page.route(thread + '/stop', route => {
+    state.executionState = 'idle'
+    state.isInitiator = false
+    return result(route, { cancelled: false })
+  })
+  await page.goto(url)
+  await button(page, '停止').click()
+  await button(page, '发送').waitFor()
+  assert.ok(await button(page, '发送').isDisabled())
+  assert.equal(await button(page, '继续').count(), 0)
+  assert.equal(await page.getByText('已停止', { exact: true }).count(), 0)
 })
 
 browserTest('流建立前共用登录续期，断流只核对历史，图文及追加输入不重复', async page => {
@@ -163,9 +181,12 @@ browserTest('流建立前共用登录续期，断流只核对历史，图文及�
     return result(route, { messageId: 'added' })
   })
   await message(page).fill('下课后')
-  await button(page, '追加').click()
+  await button(page, '发送').click()
   await page.locator('article').getByText('下课后').waitFor()
+  await button(page, '停止').waitFor()
+  assert.equal(await message(page).inputValue(), '')
   state.executionState = 'idle'
+  state.canContinue = true
   await page.reload()
   await button(page, '继续').waitFor()
   assert.equal(await page.locator('article').count(), 2)
@@ -314,6 +335,7 @@ browserTest('两个空闲窗口同步执行权，流中显示最新中文分片�
     await page.context().route(thread + '?*', route => result(route, { ...state, isInitiator: state.executionState === 'running' && header(route) === owner }))
     await page.route(thread + '/stop', route => {
       state.executionState = 'idle'
+      state.canContinue = true
       state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:a1', content: text }]
       output.end(frame({ type: 'RUN_ERROR', code: 'RUN_CANCELLED', message: '本轮已停止' }))
       return result(route, { cancelled: true })
@@ -330,17 +352,32 @@ browserTest('两个空闲窗口同步执行权，流中显示最新中文分片�
     for (const window of [page, other]) assert.ok(await window.locator('.canvas a2ui-surface').evaluate(el => el.hasAttribute('inert')))
     await button(page, '停止').click()
     await page.getByText('已停止', { exact: true }).waitFor()
-    await button(other, '继续').waitFor()
+    await button(page, '继续').waitFor()
+    await other.getByText('其他窗口正在执行').waitFor({ state: 'hidden' })
+    assert.equal(await button(other, '继续').count(), 0)
+    assert.ok(await button(other, '发送').isEnabled())
     assert.equal(await message(other).inputValue(), '请保留这份输入')
     assert.equal(await message(other).isEnabled(), true)
+    await message(other).fill('')
+    await button(other, '继续').waitFor()
+    await message(page).fill('另一个问题')
+    assert.ok(await button(page, '发送').isEnabled())
+    await message(page).fill('')
+    await button(page, '继续').waitFor()
     await page.route(stream, route => {
       const input = route.request().postDataJSON()
       assert.equal(input.forwardedProps.continue, true)
       assert.notEqual(input.runId, runId)
       assert.deepEqual(input.messages, [])
+      state.canContinue = false
       return respond(route)
     })
     await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '继续').click()])
+    await button(page, '发送').waitFor()
+    assert.ok(await button(page, '发送').isDisabled())
+    await page.reload()
+    await page.locator('article.assistant').getByText(text).waitFor()
+    assert.equal(await button(page, '继续').count(), 0)
   } finally {
     server.closeAllConnections()
     server.close()
@@ -360,12 +397,14 @@ browserTest('执行中登录过期时先续期再核对历史，已受理的输�
   await page.route(stream, route => {
     runs++
     state.timeline = [{ kind: 'message', role: 'user', itemId: 'message:saved', content: '帮我看看' }]
+    state.canContinue = true
     return respond(route, [{ type: 'RUN_ERROR', message: '登录需要续期', code: 'AUTHENTICATION_REQUIRED' }], false)
   })
   await page.goto(url)
   await message(page).fill('帮我看看')
   await Promise.all([page.waitForResponse('**/threads/conversation?*'), button(page, '发送').click()])
   await page.getByText('登录需要续期').waitFor()
+  await button(page, '继续').waitFor()
   assert.equal(tokens.at(-1), 'Bearer ' + token + '2')
   assert.equal(await page.locator('article.user').count(), 1)
   assert.equal(runs, 1)

@@ -29,7 +29,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 | 新消息 | 只发送本次用户图文消息，按显示顺序附上 `forwardedProps.references`。SDK 保存的历史留在客户端 |
 | 表单提交或异步答复 | 按[提问与审批](../api-guide.md#4-提问与审批)和[内嵌界面](../api-guide.md#51-内嵌界面)约定构造 `forwardedProps.userAction` |
 | 执行中追加 | 发起窗口调用 Steer，沿原流接收事件。按服务端返回的消息编号与历史合并 |
-| 停止或继续 | 停止调用会话 Stop 接口。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
+| 停止或继续 | 停止调用会话 Stop 接口。会话详情的 `canContinue` 决定空闲时能否继续。继续使用新 `runId` 和 `forwardedProps.continue` 发起流请求 |
 | 同步答复或工具审批 | 使用新 `runId`，按 `interruptId` 逐项提交 `resume`，省略 `forwardedProps` |
 
 ## 3. 消息渲染与编辑同步

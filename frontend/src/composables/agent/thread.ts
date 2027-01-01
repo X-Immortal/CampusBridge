@@ -46,7 +46,7 @@ export function createConversation(id: string, onChanged: () => void) {
   })
   const view = reactive({
     id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
-    busy: false, stopping: false, connected: false, error: '', top: 0, follow: true
+    busy: false, stopping: false, connected: false, canContinue: false, error: '', top: 0, follow: true
   })
   const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
   let generation = 0
@@ -76,6 +76,7 @@ export function createConversation(id: string, onChanged: () => void) {
       log.state = detail.executionState
       log.pending = detail.pendingInterrupts
       log.initiator = detail.isInitiator
+      view.canContinue = detail.canContinue
       detail.canvases.forEach(snapshot => canvases.load(snapshot))
       view.title = detail.title || detail.lastMessagePreview || '新对话'
       view.loaded = true
@@ -150,6 +151,7 @@ export function createConversation(id: string, onChanged: () => void) {
           started = true
           log.state = 'running'
           log.initiator = true
+          view.canContinue = false
           accepted(command, messageId)
           if (current()) announce()
           view.busy = false
@@ -188,7 +190,8 @@ export function createConversation(id: string, onChanged: () => void) {
     if (!current() || view.busy || view.stopping || !view.loaded || view.error) return
     const running = log.state === 'running'
     if (view.connected && !running) return
-    if (running && (!log.initiator || command.type === 'continue')) return
+    if (running && !log.initiator) return
+    if (command.type === 'continue' && !view.canContinue) return
     if ((command.type === 'resume') !== (log.state === 'waiting')) return
     view.busy = true
     view.loading = false
