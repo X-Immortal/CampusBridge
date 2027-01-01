@@ -12,6 +12,8 @@ const reference = computed(() => {
   const item = parseReferenceLink(props.node.href)
   return item && namedReference(item, props.node.text)
 })
+// Markstream 关闭浮层后仍会把网址写到原生 title。
+const vNoTitle = (el: HTMLAnchorElement) => el.removeAttribute('title')
 const router = useRouter()
 const businessPage = computed(() => {
   const { href } = props.node
@@ -19,9 +21,8 @@ const businessPage = computed(() => {
   const url = new URL(href, location.href)
   if (url.origin !== location.origin) return
   const { name, params, query, hash } = router.resolve(url.pathname + url.search + url.hash)
-  const kinds = { 'task-detail': '任务', 'post-detail': '帖子', 'user-profile': '同学' }
   if (name !== 'task-detail' && name !== 'post-detail' && name !== 'user-profile') return
-  return { to: { name, params, query, hash }, tip: kinds[name] + ' · ' + props.node.text }
+  return { name, params, query, hash }
 })
 </script>
 
@@ -29,23 +30,6 @@ const businessPage = computed(() => {
   <span v-if="node.loading">{{ node.text }}</span>
   <AgentReference v-else-if="reference" :item="reference" />
   <span v-else-if="/^cb:/i.test(node.href)">{{ node.text }}</span>
-  <BrowseLink v-else-if="businessPage" :to="businessPage.to" :data-tip="businessPage.tip" data-tip-class="agent-link-tip">{{ node.text }}</BrowseLink>
-  <LinkNode v-else :node="node" :index-key="indexKey" v-bind="$attrs" />
+  <BrowseLink v-else-if="businessPage" :to="businessPage">{{ node.text }}</BrowseLink>
+  <LinkNode v-else v-no-title :node="node" :index-key="indexKey" v-bind="$attrs" />
 </template>
-
-<style>
-.markstream-vue .tooltip-element,
-.el-popper.el-tooltip.agent-link-tip {
-  max-width: min(28rem, 85vw);
-  padding: 5px 12px;
-  border: 1px solid var(--color-border);
-  border-radius: 1.1rem;
-  background: var(--color-surface-elevated);
-  color: var(--color-text);
-  box-shadow: var(--shadow-sm);
-  font: 600 var(--font-size-sm)/1.4 var(--font-sans);
-  overflow-wrap: anywhere;
-}
-.markstream-vue .tooltip-element .tooltip-arrow,
-.agent-link-tip .el-popper__arrow { display: none; }
-</style>

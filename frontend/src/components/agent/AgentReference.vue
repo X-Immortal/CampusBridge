@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { ref } from 'vue'
 import { getNotification } from '@/api/notification'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
@@ -7,14 +7,8 @@ import { X } from '@lucide/vue'
 import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/agent/references'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 
-const props = defineProps<{ item: Reference; removable?: boolean }>()
+defineProps<{ item: Reference; removable?: boolean }>()
 defineEmits<{ remove: [] }>()
-const tip = computed(() => {
-  const { item, removable } = props
-  if (removable) return
-  const kind = referenceKinds[item.type].name
-  return item.label && item.label !== kind ? kind + ' · ' + item.label : kind
-})
 const visible = ref(false)
 const { data, load, error, loading } = useRequest<Awaited<ReturnType<typeof getNotification>>>()
 function previewNotification(id: number) {
@@ -24,8 +18,7 @@ function previewNotification(id: number) {
 </script>
 
 <template>
-  <span class="reference" :title="removable ? referenceLabel(item) : undefined"
-    :data-tip="tip" data-tip-class="agent-link-tip">
+  <span class="reference" :title="removable ? referenceLabel(item) : undefined">
     <component :is="referenceKinds[item.type].icon" :size="16" :aria-label="referenceKinds[item.type].name" />
     <button v-if="item.type === 'notification'" class="name" type="button" @click="previewNotification(item.notificationId)">
       {{ referenceLabel(item) }}

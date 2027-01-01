@@ -59,7 +59,6 @@ onScopeDispose(() => {
   <el-tooltip
     v-if="reference" virtual-triggering :virtual-ref="reference" :visible="!!content"
     :content="content" effect="light" placement="top" :enterable="false"
-    :popper-class="anchor?.getAttribute('data-tip-class') ?? ''"
     :popper-style="{ maxWidth: 'min(320px, 85vw)', overflowWrap: 'anywhere' }"
   />
 </template>

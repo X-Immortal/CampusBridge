@@ -42,10 +42,10 @@ browserTest('助手正文按对象类型展示业务引用，流式消息和历�
   }
   const website = answer.locator('a[href="https://example.org/"]')
   const postLink = answer.getByRole('link', { name: '猫咪帖子' })
-  for (const [link, tip] of [[website, 'https://example.org/'], [postLink, '帖子 · 猫咪帖子']] as const) {
+  for (const link of [website, postLink]) {
     assert.equal(await link.evaluate(el => getComputedStyle(el).textDecorationLine), 'none')
     await link.hover()
-    await page.getByRole('tooltip', { name: tip, exact: true }).waitFor()
+    assert.equal(await link.evaluate(el => !!el.closest('[title], [data-tip]')), false)
     assert.equal(await link.evaluate(el => getComputedStyle(el).textDecorationStyle), 'dashed')
   }
   await answer.getByRole('button', { name: '取件提醒' }).click()
