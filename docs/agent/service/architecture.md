@@ -253,7 +253,7 @@ Agent Service 以会话为单位管理执行。接口前缀为 `/api/agent/v1`�
 
 PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。自增主键 `id` 决定消费顺序，`(thread_id, id)` 索引用于顺序读取和范围清理。输入入队和更新会话活跃时间在同一事务内完成。首次收到用户图文消息时，仅在标题为空时写入默认标题。会话列表和归属校验只读取会话索引所需的字段。
 
-**消费位点。** LangGraph State 的 `steer_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 管理队列。
+**消费位点。** LangGraph State 的 `input_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 管理队列。
 
 | `threads` 操作 | 数据范围 |
 | --- | --- |
@@ -268,7 +268,7 @@ PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_i
 
 **恢复。** 同步提问、工具审批和 Stop 都保留未消费的消息。恢复执行、点击继续或发送新消息时，从检查点记录的位点接续，已接收的原始消息和补充内容按顺序排在新发言之前。
 
-**清理。** 正常结束、停止或进入等待后，按该会话已持久化的 `steer_offset` 调用 `delete_through` 回收空间。清理失败时保留队列行，后续执行收尾时再次清理。
+**清理。** 正常结束、停止或进入等待后，按该会话已持久化的 `input_offset` 调用 `delete_through` 回收空间。清理失败时保留队列行，后续执行收尾时再次清理。
 
 进程在检查点保存前退出时，恢复后仍能读到原位点之后的消息。检查点保存后，即使队列行尚未清理，恢复时也只读取新位点之后的输入。
 
@@ -278,7 +278,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
 - **Canvas** 开启 `sendDataModel`。客户端在发送新消息或点击继续前先通过 Canvas API 完成保存。用户消息、组件动作、Steer 和 Continue 通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
-- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `steer_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
+- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执、内嵌快照和各张问题卡的答复关系。同步提问和待确认调用从检查点中的中断恢复。会话详情中的 `canvases` 由 Canvas Service 提供。
 
 #### 授权与写入
 

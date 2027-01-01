@@ -30,7 +30,7 @@ from campusbridge_agent.tools.registry import WRITE_TOOLS
 
 
 class ConversationState(DeepAgentState):
-    steer_offset: NotRequired[int]
+    input_offset: NotRequired[int]
     unfinished: NotRequired[bool]
 
 
@@ -50,14 +50,14 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         run.approvals.clear()
         if run.stop_reason:
             return {"jump_to": "end"}
-        rows = await self.threads.read_after(context.thread_id, state.get("steer_offset", 0))
+        rows = await self.threads.read_after(context.thread_id, state.get("input_offset", 0))
         if run.stop_reason:
             return {"jump_to": "end"}
         if not rows:
             return None
         return {
             "messages": [row.message for row in rows],
-            "steer_offset": rows[-1].id,
+            "input_offset": rows[-1].id,
             "unfinished": True,
         }
 
@@ -125,7 +125,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         async with run.input_lock:
             if run.stop_reason:
                 return {"jump_to": "end"}
-            pending = await self.threads.has_after(context.thread_id, state.get("steer_offset", 0))
+            pending = await self.threads.has_after(context.thread_id, state.get("input_offset", 0))
             # Stop can signal a running task while the queue query is in flight.
             if run.stop_reason:
                 return {"jump_to": "end"}

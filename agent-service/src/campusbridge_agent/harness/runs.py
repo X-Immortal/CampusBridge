@@ -31,8 +31,8 @@ from campusbridge_agent.harness.inputs import SteerInput, StreamInput, prepare_i
 from campusbridge_agent.harness.state import (
     ExecutionState,
     graph_config,
+    input_offset,
     snapshot_messages,
-    steer_offset,
     unfinished,
 )
 from campusbridge_agent.messages import MessageMetadata
@@ -97,7 +97,7 @@ class ThreadRuns:
         thread_id = context.thread_id
         assert thread_id
         snapshot = await self.graph.aget_state(graph_config(thread_id))
-        queued = await self.threads.read_after(thread_id, steer_offset(snapshot))
+        queued = await self.threads.read_after(thread_id, input_offset(snapshot))
         active = self.active.get(thread_id)
         if active:
             return snapshot, queued, ExecutionState.RUNNING, active.initiated_by(context, window_id)
@@ -148,7 +148,7 @@ class ThreadRuns:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
-        replies = await self.threads.queued_replies(thread_id, steer_offset(snapshot))
+        replies = await self.threads.queued_replies(thread_id, input_offset(snapshot))
         context.run.surface_ids = await self.canvases.surface_ids(thread_id)
         run, message = prepare_input(body, context, snapshot, replies)
         # Admission holds the same lock as Steer. Commit before exposing RUN_STARTED.
@@ -322,7 +322,7 @@ class ThreadRuns:
             with maintenance("Memory scheduling", context.trace_id):
                 await self.on_finish(run)
         async with context.run.input_lock:
-            if snapshot and (offset := steer_offset(snapshot)):
+            if snapshot and (offset := input_offset(snapshot)):
                 with maintenance("Pending input cleanup", context.trace_id):
                     await self.threads.delete_through(thread_id, offset)
             if context.run.stop_reason and (snapshot is None or snapshot.interrupts):

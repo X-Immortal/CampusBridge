@@ -16,8 +16,8 @@ def snapshot_messages(snapshot: StateSnapshot) -> list[BaseMessage]:
     return snapshot.values.get("messages", [])
 
 
-def steer_offset(snapshot: StateSnapshot) -> int:
-    return snapshot.values.get("steer_offset", 0)
+def input_offset(snapshot: StateSnapshot) -> int:
+    return snapshot.values.get("input_offset", 0)
 
 
 def unfinished(snapshot: StateSnapshot) -> bool:

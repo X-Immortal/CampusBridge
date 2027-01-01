@@ -328,7 +328,7 @@ async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failu
         assert (
             previous == uncommitted and control.message.response_metadata["control"] == "continue"
         )
-        assert snapshot.values["steer_offset"] == control.id
+        assert snapshot.values["input_offset"] == control.id
         assert [m.id for m in snapshot.values["messages"]].count("area") == 1
         assert not (await thread_detail(client, thread))["canContinue"]
         await services.threads.append(thread, HumanMessage(id="time", content="只看周末"))
@@ -347,7 +347,7 @@ async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failu
         _, events = await run(client, thread, "按报酬排序")
         assert finished(events)
         history = await services.graph.aget_state(graph_config(thread))
-        assert history.values["steer_offset"] > later.id
+        assert history.values["input_offset"] > later.id
         assert [
             m.text
             for m in history.values["messages"]
