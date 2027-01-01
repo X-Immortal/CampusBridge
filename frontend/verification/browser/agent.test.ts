@@ -71,6 +71,30 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
   }
 })
 
+browserTest('拖动编辑区左边缘调整并记住宽度，双击恢复默认宽度', async page => {
+  await setup(page, detail({ canvases: [canvas('东门', 1)] }))
+  await page.goto(url)
+  const handle = page.getByRole('separator', { name: '调整编辑区宽度' })
+  const editor = page.locator('.side-editor')
+  const width = () => editor.evaluate(el => el.clientWidth)
+  await handle.hover()
+  const initial = await width()
+  const box = (await handle.boundingBox())!
+  await page.mouse.down()
+  await page.mouse.move(box.x + box.width / 2 - 80, box.y + box.height / 2)
+  await page.mouse.up()
+  assert.equal(await width(), initial + 80)
+  await page.reload()
+  await handle.waitFor()
+  assert.equal(await width(), initial + 80)
+  await handle.dblclick()
+  assert.equal(await width(), initial)
+  await handle.press('End')
+  assert.ok(await page.locator('.conversation').evaluate(el => el.clientWidth >= 400))
+  await button(page, '收起编辑区').click()
+  await handle.waitFor({ state: 'hidden' })
+})
+
 browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和输入，关闭后不再随消息发送', async page => {
   const state = detail({ canvases: [canvas('东门', 1)] })
   await setup(page, state)

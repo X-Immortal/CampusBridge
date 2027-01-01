@@ -47,7 +47,6 @@ function retry() {
       <AgentSurface v-if="editor.surface" :surface="editor.surface" :readonly="locked || !editor.open || busy || !!editor.conflict" />
     </div>
     <footer>
-      <span aria-live="polite">{{ !editor.open ? '已关闭' : editor.saving ? '正在保存…' : editor.dirty ? '尚未保存' : locked ? '只读' : '已保存到对话' }}</span>
       <el-button link type="primary" :disabled="locked || busy || !!editor.conflict" @click="run(() => toggle(editor!))">
         {{ editor.open ? '关闭编辑' : '重新打开' }}
       </el-button>
@@ -61,7 +60,7 @@ header, footer { display: flex; align-items: center; gap: 14px; padding: 12px 16
 header { min-height: 56px; border-bottom: 1px solid var(--color-divider); }
 header strong { flex: none; margin-right: auto; }
 .body { flex: 1; overflow: auto; padding: 18px; }
-footer { justify-content: space-between; border-top: 1px solid var(--color-divider); font-size: var(--font-size-sm); color: var(--color-text-muted); }
+footer { justify-content: flex-end; border-top: 1px solid var(--color-divider); }
 details { width: 100%; }
 .status-banner { margin-bottom: 16px; }
 </style>
