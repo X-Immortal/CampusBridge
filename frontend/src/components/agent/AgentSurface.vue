@@ -56,9 +56,10 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   --a2ui-list-gap: 6px;
   --a2ui-list-padding: 1.5em;
   --a2ui-card-margin: 0;
-  --a2ui-card-padding: 14px 16px;
+  --a2ui-card-padding: 16px;
+  --a2ui-card-background: transparent;
   --a2ui-card-border-radius: var(--radius-card);
-  --a2ui-card-border: 1px solid var(--color-border-soft);
+  --a2ui-card-border: var(--card-border);
   --a2ui-card-box-shadow: none;
   --a2ui-tabs-border: 1px solid var(--color-border);
   --a2ui-tabs-content-padding: 12px 0 0;
