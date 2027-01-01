@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue'
-import { CircleAlert } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import { receipt } from '@/composables/agent/receipt'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
@@ -15,11 +14,14 @@ const preview = ref(false)
 <template>
   <div class="receipt" :class="{ failed: info.failed }">
     <details v-if="info.fields">
-      <summary>{{ info.title }}</summary>
+      <summary>
+        <component :is="info.icon" :size="15" aria-hidden="true" />
+        {{ info.title }}
+      </summary>
       <AgentFields :data="info.fields" />
     </details>
     <div v-else class="summary">
-      <CircleAlert v-if="info.failed" :size="15" />
+      <component :is="info.icon" :size="15" aria-hidden="true" />
       <span>{{ info.title }}</span>
       <el-button v-if="info.image" link type="primary" @click="preview = true">查看原图</el-button>
     </div>
@@ -39,7 +41,8 @@ const preview = ref(false)
 <style scoped>
 .receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .summary { display: flex; align-items: center; gap: 6px; }
-.summary svg { flex: none; }
+summary::before { order: 1; }
+summary svg, .summary svg { flex: none; }
 .action-link { min-width: 0; }
 details[open] { width: 100%; }
 .failed { color: var(--color-warning-text); }

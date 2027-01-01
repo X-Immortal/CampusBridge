@@ -7,7 +7,7 @@ import { ArrowDown } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { Conversation } from '@/composables/agent/thread'
 import { formResult } from '@/composables/agent/form'
-import { toolTitle } from '@/composables/agent/receipt'
+import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
@@ -127,7 +127,8 @@ onBeforeUnmount(() => observer.disconnect())
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="calls.get(item.toolCallId)" />
           <small v-else-if="item.kind === 'tool_call' && !completed.has(item.toolCallId)" class="tool-step muted"
             :class="{ running: log.state === 'running' && !view.stopping && !view.error }">
-            {{ toolTitle(item.name) }}{{ log.state === 'running' ? '…' : '' }}
+            <component :is="toolDisplay(item.name).icon" :size="15" aria-hidden="true" />
+            {{ toolDisplay(item.name).title }}{{ log.state === 'running' ? '…' : '' }}
           </small>
         </template>
         <template v-for="pending in log.pending" :key="pending.interruptId">
@@ -146,6 +147,7 @@ onBeforeUnmount(() => observer.disconnect())
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0; overflow-wrap: anywhere; }
+small.tool-step { display: flex; align-items: center; gap: 6px; }
 .tool-step + .tool-step { margin-top: -12px; }
 @media (prefers-reduced-motion: no-preference) and (forced-colors: none) {
   .tool-step.running {
