@@ -178,6 +178,7 @@ browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项�
   await message(page).fill('还需要纸袋')
   await button(page, '发送').click()
   await button(page, '停止全部等待').waitFor()
+  assert.equal(await page.getByText('等待确认', { exact: true }).count(), 0)
   assert.equal(await message(page).textContent(), '还需要纸袋')
   await message(page).fill('等确认后再发')
   await message(page).press('Enter')

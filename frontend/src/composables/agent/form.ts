@@ -4,6 +4,16 @@ function record(value: unknown): AgentSchema<'JsonObject'> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as AgentSchema<'JsonObject'> : {}
 }
 
+export function questionAnswers(payload: unknown, card: AgentSchema<'QuestionCard'> | undefined, adjacent: boolean) {
+  const answers = record(payload)
+  const fields = card?.questions ?? Object.keys(answers).map(id => ({ id, prompt: '' }))
+  const showPrompt = !adjacent || fields.length > 1
+  return fields.filter(q => Object.hasOwn(answers, q.id)).map(({ id, prompt }) => {
+    const value = answers[id]
+    return { id, prompt: showPrompt ? prompt : '', text: Array.isArray(value) ? value.join('、') : value }
+  })
+}
+
 // 只从原始快照读取字段和选项的文案。回显的值始终来自本次提交。
 export function formResult(payload: unknown, surface?: AgentSchema<'SurfaceSnapshot'>) {
   const { sourceComponentId, context, name } = record(payload)

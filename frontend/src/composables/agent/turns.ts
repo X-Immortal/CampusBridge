@@ -1,5 +1,5 @@
 import type { AgentSchema, TimelineItem } from '@/api/agent'
-import { formResult } from './form'
+import { formResult, questionAnswers } from './form'
 import { isBusinessAction } from './receipt'
 import type { Pending, Timeline } from './timeline'
 
@@ -52,16 +52,17 @@ export function indexTimeline(log: Timeline) {
     if (pending.question) pendingQuestions.set(pending.question.questionId, { ...pending, question: pending.question })
   }
 
-  function reply({ questionId, payload }: AgentSchema<'FormReply'>) {
-    if (questionId) {
-      const card = questions.get(questionId)
-      return { data: payload, labels: card && Object.fromEntries(card.questions.map(q => [q.id, q.prompt])) }
-    }
+  function answers({ questionId, payload }: AgentSchema<'FormReply'>, previous?: TimelineItem | TurnTimer) {
+    const adjacent = previous?.kind === 'question' && previous.question.questionId === questionId
+    return questionAnswers(payload, questionId ? questions.get(questionId) : undefined, adjacent)
+  }
+
+  function reply({ payload }: AgentSchema<'FormReply'>) {
     const id = surfaceId(payload)
     return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
-  return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, reply }
+  return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, answers, reply }
 }
 
 function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {

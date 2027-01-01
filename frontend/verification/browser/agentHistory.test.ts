@@ -220,6 +220,7 @@ browserTest('同轮独立卡片按各自的中断提交，单选点选即发，�
   assert.equal(await card.getByRole('textbox').inputValue(), '教学楼')
   await button(card, '操场').click()
   await page.locator('article').getByText('操场').waitFor()
+  assert.equal(await page.locator('.user .bubble').last().innerText(), '首选地点？\n操场')
   assert.deepEqual(calls.map(input => input.resume), [
     [{ interruptId: 'second', status: 'resolved', payload: { place: ['图书馆', '食堂'] } }],
     [{ interruptId: 'first', status: 'resolved', payload: { place: '操场' } }]
@@ -316,6 +317,9 @@ browserTest('同步提问逐题作答，收起保留选择，跳过的题不提�
     [{ interruptId: 'ask', status: 'resolved', payload: { type: '取资料', time: '明天下午' } }]
   ])
   assert.equal(await button(page, '回答问题').count(), 0)
+  const bubble = page.locator('.user .bubble')
+  assert.equal(await bubble.innerText(), '需要什么帮助？\n取资料\n希望何时完成？\n明天下午')
+  assert.ok(await bubble.evaluate(el => el.scrollWidth <= el.clientWidth))
 })
 
 browserTest('多题末题单选可改选或跳过，确认发送后才提交已答内容', async page => {
@@ -363,6 +367,8 @@ browserTest('独立单题卡点选单选项直接发送', async page => {
   await page.goto(url)
   const request = page.waitForRequest(stream)
   await button(page.locator('.question'), '鼓楼').click()
+  await page.locator('.user .bubble').getByText('鼓楼', { exact: true }).waitFor()
+  assert.equal(await page.locator('.user .bubble').innerText(), '鼓楼')
   assert.deepEqual((await request).postDataJSON().resume, [
     { interruptId: 'ask', status: 'resolved', payload: { place: '鼓楼' } }
   ])
@@ -420,7 +426,7 @@ browserTest('跳过同步提问只结束当前卡片，不发送草稿或取消�
   for (const reload of [false, true]) {
     if (reload) await page.reload()
     await page.getByText('已跳过').nth(1).waitFor()
-    assert.equal(await page.getByText('我的答复').count(), 0)
+    assert.equal(await page.locator('.user .bubble').count(), 0)
     assert.equal(await button(page, '回答问题').count(), 0)
   }
 })

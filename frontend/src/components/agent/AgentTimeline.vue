@@ -57,12 +57,20 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
       <div ref="content" class="transcript" :class="{ moving }">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
-        <template v-for="item of rows" :key="item.itemId">
+        <template v-for="(item, i) of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
             :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
           <AgentUserMessage v-else-if="item.kind === 'form_reply'">
-            <strong>{{ item.questionId ? '我的答复' : '已提交' }}</strong>
-            <AgentFields v-bind="index.reply(item)" />
+            <template v-if="item.questionId">
+              <div v-for="answer in index.answers(item, rows[i - 1])" :key="answer.id" class="answer">
+                <small v-if="answer.prompt" class="muted">{{ answer.prompt }}</small>
+                <span>{{ answer.text }}</span>
+              </div>
+            </template>
+            <template v-else>
+              <strong>已提交</strong>
+              <AgentFields v-bind="index.reply(item)" />
+            </template>
           </AgentUserMessage>
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :data-anchor="item.itemId === view.anchorId || undefined"
             :content="item.content" />
@@ -106,6 +114,9 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0 clamp(44px, 9vh, 88px); overflow-wrap: anywhere; }
+.answer { white-space: pre-wrap; }
+.answer small { display: block; margin-bottom: 2px; }
+.answer + .answer { margin-top: 12px; }
 .prompts { display: grid; justify-items: start; gap: 10px; }
 .prompts p { margin: 0; line-height: 1.75; }
 .prompts button { border-radius: var(--radius-pill); }

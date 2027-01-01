@@ -121,10 +121,9 @@ function submit() {
   <div v-click-outside="closeMenu" class="composer">
     <AgentAddMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
-    <div v-if="thread?.view.stopping || thread?.view.error || awaitingApproval || viewer" class="status muted" role="status">
+    <div v-if="thread?.view.stopping || thread?.view.error || viewer" class="status muted" role="status">
       <span v-if="thread?.view.stopping">正在停止…</span>
       <span v-else-if="thread?.view.error">等待重新加载</span>
-      <span v-else-if="awaitingApproval">等待确认</span>
       <span v-else>其他窗口正在执行</span>
     </div>
     <form @submit.prevent="submit" @click.self="editor?.focus()">
