@@ -348,7 +348,7 @@ browserTest('服务端明确拒收后移除回显并恢复图文和原引用', a
   await page.route(stream, route => route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '图片不符合要求' } }))
   await page.goto(url + '?draft=5&version=3')
   await button(page, '移除草稿 #5').waitFor()
-  await button(page, '添加图片或引用').click()
+  await button(page, '添加内容').click()
   const chooser = page.waitForEvent('filechooser')
   await page.getByRole('menuitem', { name: '添加图片' }).click()
   await (await chooser).setFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
@@ -365,9 +365,11 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   const state = detail()
   await setup(page, state)
   await page.route('**/api/v1/tasks/1', route => result(route, taskDetail({ termsVersion: 3 })))
-  await page.route('**/api/v1/content?*', route => result(route, { items: [
-    { itemType: 'TASK', sourceId: 2, title: '另一份任务' }, { itemType: 'POST', sourceId: 8, title: '求助帖' }
-  ], total: 2, size: 8, page: 1 }))
+  await page.route('**/api/v1/content?*', route => {
+    const itemType = new URL(route.request().url()).searchParams.get('itemTypes')
+    const item = itemType === 'TASK' ? { sourceId: 2, title: '另一份任务' } : { sourceId: 8, title: '求助帖' }
+    return result(route, { items: [{ ...item, itemType }], total: 1, size: 8, page: 1 })
+  })
   await page.route(api + '/threads', route => result(route, state))
   let sent: AgentSchema<'StreamInput'> | undefined
   await page.route(stream, route => {
@@ -377,9 +379,12 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   await page.goto('/tasks/1')
   await button(page, '问助手').click()
   await message(page).fill('这两条有关联吗？')
-  await button(page, '添加图片或引用').click()
-  await page.getByRole('menuitem', { name: '添加引用' }).click()
+  await button(page, '添加内容').click()
+  await page.getByRole('menuitem', { name: /^添加任务 / }).click()
   await page.getByText('另一份任务').click()
+  await button(page, '完成').click()
+  await button(page, '添加内容').click()
+  await page.getByRole('menuitem', { name: /^添加帖子 / }).click()
   await page.getByText('求助帖').click()
   await button(page, '完成').click()
   await button(page, '移除任务 #2').click()
@@ -394,6 +399,71 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
   assert.deepEqual(sent?.forwardedProps?.references, [{ type: 'task', taskId: 1, termsVersion: 3 }, { type: 'post', postId: 8 }])
   assert.equal(sent?.messages.length, 1)
+})
+
+browserTest('加号面板与输入框等宽，按类型选择后按顺序发给助手', async page => {
+  await setup(page, detail())
+  async function list(path: string, ...items: object[]) {
+    await page.route('**/api/v1/' + path + '?*', route => result(route, { items, total: items.length, page: 1, size: 8 }))
+  }
+  await list('users/search', { userId: 4, nickname: '小林' })
+  await list('notifications', { id: 7, title: '取件提醒' })
+  await list('task-drafts/page', { id: 9, title: '代取快递草稿', draftVersion: 5 })
+  await list('content', { itemType: 'POST', sourceId: 8, title: '自习室推荐' })
+  await list('posts/8/replies', { id: 21, content: '图书馆', childCount: 1 })
+  await list('posts/8/replies/21/children', { id: 22, content: '四楼还有座位' })
+  await list('users/me/tasks', { id: 3, title: '帮忙搬书', termsVersion: 4, candidateCount: 2 })
+  await list('task-applications/mine/page', { task: { title: '拼车' }, application: { taskId: 6, id: 20 } })
+  await page.route('**/api/v1/tasks/3/applications', route => result(route, [
+    { applicationId: 11, nickname: '小王' }, { applicationId: 12, nickname: '小赵' }
+  ]))
+  await page.route('**/api/v1/tasks/3', route => result(route, {
+    submissions: [{ proof: { id: 13, description: '已送到宿舍' } }],
+    negotiations: [{ id: 14, reason: '时间冲突' }]
+  }))
+  await page.route(stream, route => respond(route))
+  await page.goto(url)
+  const add = button(page, '添加内容')
+  for (const width of [1400, 375]) {
+    await page.setViewportSize({ width, height: 810 })
+    await message(page).fill(width === 375 ? '第一行\n第二行' : '帮我看看')
+    await add.click()
+    const menu = page.locator('.composer').getByRole('menu')
+    await menu.getByRole('menuitem', { name: '添加图片' }).hover()
+    const form = (await page.locator('.composer form').boundingBox())!
+    await page.waitForFunction(({ x, width, y }) => {
+      const box = document.querySelector('.composer .add-menu')?.getBoundingClientRect()
+      return box && Math.abs(box.x - x) < 1 && Math.abs(box.width - width) < 1 && box.bottom <= y && y - box.bottom < 10
+    }, form)
+    await page.keyboard.press('Escape')
+    await menu.waitFor({ state: 'hidden' })
+  }
+  async function pick(name: string, ...choices: string[]) {
+    await add.click()
+    await page.getByRole('menuitem', { name: new RegExp('^添加' + name + ' ') }).click()
+    const dialog = page.getByRole('dialog', { name: '添加' + name })
+    for (const choice of choices) await dialog.getByText(choice, { exact: true }).click()
+    await button(dialog, '完成').click()
+    await dialog.waitFor({ state: 'hidden' })
+  }
+  await pick('任务', '我的任务', '帮忙搬书')
+  await pick('同学', '小林')
+  await pick('通知', '取件提醒')
+  await pick('任务草稿', '代取快递草稿')
+  await pick('帖子回复', '自习室推荐', '图书馆', '查看 1 条回复', '四楼还有座位')
+  await pick('接单申请', '帮忙搬书', '小王', '小赵')
+  await pick('接单申请', '我发出的', '拼车')
+  await pick('交付凭证', '帮忙搬书', '已送到宿舍')
+  await pick('解除申请', '帮忙搬书', '时间冲突')
+  await button(page, '移除接单申请 #11').click()
+  const [request] = await Promise.all([page.waitForRequest(stream), button(page, '发送').click()])
+  assert.deepEqual(request.postDataJSON().forwardedProps.references, [
+    { type: 'task', taskId: 3, termsVersion: 4 }, { type: 'user', userId: 4 }, { type: 'notification', notificationId: 7 },
+    { type: 'draft', draftId: 9, draftVersion: 5 }, { type: 'reply', postId: 8, replyId: 21 },
+    { type: 'reply', postId: 8, replyId: 22 }, { type: 'application', taskId: 3, applicationId: 12 },
+    { type: 'application', taskId: 6, applicationId: 20 }, { type: 'proof', taskId: 3, proofId: 13 },
+    { type: 'negotiation', taskId: 3, negotiationId: 14 }
+  ])
 })
 
 browserTest('编辑草稿时问助手只引用已保存版本，原标签页保留未提交内容', async page => {

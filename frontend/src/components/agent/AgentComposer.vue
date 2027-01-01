@@ -1,7 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, toRef } from 'vue'
 import type { InputInstance } from 'element-plus'
-import { ArrowUp, Plus, ImagePlus, Link2, LoaderCircle, Square, X, Play } from '@lucide/vue'
+import {
+  ArrowUp, Bell, ClipboardCheck, ClipboardList, FilePenLine, FileX2, Hand, ImagePlus,
+  LoaderCircle, MessageSquare, Newspaper, Play, Plus, Square, UserRound, X
+} from '@lucide/vue'
+import type { Reference } from '@/api/agent'
 import type { Conversation, Picture } from '@/composables/agent/thread'
 import { useAgentDrafts, type Draft } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
@@ -15,7 +19,21 @@ const draft = toRef(props, 'draft')
 const textarea = ref<InputInstance>()
 const emit = defineEmits<{ send: [] }>()
 const fileInput = ref<HTMLInputElement>()
-const picking = ref(false)
+const composer = ref<HTMLElement>()
+const actions = [
+  { type: 'task', icon: ClipboardList, name: '任务', hint: '搜索校园任务' },
+  { type: 'post', icon: Newspaper, name: '帖子', hint: '搜索社区帖子' },
+  { type: 'user', icon: UserRound, name: '同学', hint: '按昵称查找同学' },
+  { type: 'notification', icon: Bell, name: '通知', hint: '从我的通知中选择' },
+  { type: 'draft', icon: FilePenLine, name: '任务草稿', hint: '选择已保存的草稿' },
+  { type: 'reply', icon: MessageSquare, name: '帖子回复', hint: '先选帖子，再选回复' },
+  { type: 'application', icon: Hand, name: '接单申请', hint: '选择收到或发出的申请' },
+  { type: 'proof', icon: ClipboardCheck, name: '交付凭证', hint: '从任务提交记录中选择' },
+  { type: 'negotiation', icon: FileX2, name: '解除申请', hint: '选择任务的解除申请' }
+] as const satisfies readonly { type: Reference['type']; icon: typeof Bell; name: string; hint: string }[]
+const picking = shallowRef<typeof actions[number]>()
+// The menu is anchored to the entire composer, including attachments and multiline text.
+const menuStyle = { top: 'auto', left: '0', right: '0', bottom: 'calc(100% + 5px)', borderRadius: 'var(--radius-modal)', overflow: 'hidden' }
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
@@ -92,7 +110,7 @@ function enter(event: Event | KeyboardEvent) {
 </script>
 
 <template>
-  <div class="composer">
+  <div ref="composer" class="composer">
     <div v-if="thread?.view.stopping || thread?.view.error || waiting || viewer" class="status muted" role="status">
       <span v-if="thread?.view.stopping">正在停止…</span>
       <span v-else-if="thread?.view.error">等待重新加载</span>
@@ -109,12 +127,17 @@ function enter(event: Event | KeyboardEvent) {
       </div>
       <div class="entry" :class="{ expanded }">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
-        <el-dropdown class="tools" trigger="click" placement="top-start">
-          <button type="button" aria-label="添加图片或引用" title="添加图片或引用"><Plus :size="22" /></button>
+        <el-dropdown class="tools" trigger="click" placement="top-start" :show-arrow="false" :persistent="false"
+          :append-to="composer" :popper-style="menuStyle" popper-class="add-menu" max-height="min(44dvh, 380px)">
+          <button type="button" aria-label="添加内容" title="添加内容"><Plus :size="22" /></button>
           <template #dropdown>
-            <el-dropdown-menu>
-              <el-dropdown-item :icon="ImagePlus" :disabled="reading" @click="fileInput?.click()">添加图片</el-dropdown-item>
-              <el-dropdown-item :icon="Link2" @click="picking = true">添加引用</el-dropdown-item>
+            <el-dropdown-menu class="add-options">
+              <el-dropdown-item :disabled="reading" @click="fileInput?.click()">
+                <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
+              </el-dropdown-item>
+              <el-dropdown-item v-for="action in actions" :key="action.type" @click="picking = action">
+                <component :is="action.icon" :class="action.type" :size="19" />添加{{ action.name }}<span>{{ action.hint }}</span>
+              </el-dropdown-item>
             </el-dropdown-menu>
           </template>
         </el-dropdown>
@@ -136,23 +159,41 @@ function enter(event: Event | KeyboardEvent) {
         </button>
       </div>
     </form>
-    <ReferencePicker v-if="picking" v-model="picking" :references="draft.references" @select="drafts.attach" />
+    <ReferencePicker v-if="picking" :kind="picking.type" :name="picking.name" :references="draft.references"
+      @select="drafts.attach" @close="picking = undefined" />
   </div>
 </template>
 
 <style scoped>
-.composer { width: min(100% - 40px, 760px); margin: 0 auto 22px; }
+.composer { position: relative; width: min(100% - 40px, 760px); margin: 0 auto 22px; }
 .status { margin: 0 4px 6px; }
 .pictures { display: flex; align-items: center; gap: 6px; color: var(--color-text-muted); }
-form { border-radius: var(--radius-modal); padding: 10px 12px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
+form { border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 3px var(--color-brand-glow); }
+form:has(.expanded, .pictures, .references) { border-radius: var(--radius-modal); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
 .tools { grid-area: 2 / 1; color: var(--color-text); }
 .tools button { border-radius: var(--radius-pill); }
+.tools button[aria-expanded="true"] { background: var(--color-surface-muted); }
+.add-options { padding: 7px; }
+.add-options :deep(.el-dropdown-menu__item) {
+  gap: 11px;
+  padding: 0 10px;
+  min-height: 42px;
+  border-radius: var(--radius-card);
+  font-size: var(--font-size-base);
+  color: var(--color-text);
+}
+.add-options :deep(svg) { flex: none; color: var(--color-text-secondary); }
+.add-options :deep(.image-icon) { color: var(--color-info); }
+.add-options :deep(.task), .add-options :deep(.proof) { color: var(--color-success); }
+.add-options :deep(.post), .add-options :deep(.reply) { color: var(--color-brand); }
+.add-options :deep(.notification) { color: var(--color-gold); }
+.add-options span { font-size: var(--font-size-sm); color: var(--color-text-muted); overflow: hidden; text-overflow: ellipsis; }
 .entry small { grid-area: 2 / 2; justify-self: end; }
 .entry .send { grid-area: 2 / 3; }
 .entry :deep(.el-textarea) { grid-area: 2 / 2; }
-.expanded :deep(.el-textarea) { grid-area: 1 / 1 / 2 / -1; margin: 3px 0 8px; }
+.expanded :deep(.el-textarea) { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 16px); margin: 6px 8px 8px; }
 .measure, .entry :deep(.el-textarea__inner) {
   font: inherit;
   font-size: var(--font-size-base);
