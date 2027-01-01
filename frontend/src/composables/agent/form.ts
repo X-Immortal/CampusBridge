@@ -4,13 +4,12 @@ function record(value: unknown): AgentSchema<'JsonObject'> {
   return value && typeof value === 'object' && !Array.isArray(value) ? value as AgentSchema<'JsonObject'> : {}
 }
 
-export function questionAnswers(payload: unknown, card: AgentSchema<'QuestionCard'> | undefined, adjacent: boolean) {
+export function questionAnswers(payload: unknown, card?: AgentSchema<'QuestionCard'>) {
   const answers = record(payload)
   const fields = card?.questions ?? Object.keys(answers).map(id => ({ id, prompt: '' }))
-  const showPrompt = !adjacent || fields.length > 1
   return fields.filter(q => Object.hasOwn(answers, q.id)).map(({ id, prompt }) => {
     const value = answers[id]
-    return { id, prompt: showPrompt ? prompt : '', text: Array.isArray(value) ? value.join('、') : value }
+    return { id, prompt, text: Array.isArray(value) ? value.join('、') : value }
   })
 }
 

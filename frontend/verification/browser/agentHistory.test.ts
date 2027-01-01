@@ -354,7 +354,7 @@ browserTest('多题末题单选可改选或跳过，确认发送后才提交已�
   ])
 })
 
-browserTest('独立单题卡点选单选项直接发送', async page => {
+browserTest('独立单题卡点选单选项直接发送，气泡在答案上方引用原题', async page => {
   const question: AgentSchema<'QuestionCard'> = { questionId: 'site', createdAt: '', questions: [
     { id: 'place', prompt: '在哪个校区？', multiple: false, allowFreeText: false, options: ['鼓楼', '仙林'] }
   ] }
@@ -368,7 +368,7 @@ browserTest('独立单题卡点选单选项直接发送', async page => {
   const request = page.waitForRequest(stream)
   await button(page.locator('.question'), '鼓楼').click()
   await page.locator('.user .bubble').getByText('鼓楼', { exact: true }).waitFor()
-  assert.equal(await page.locator('.user .bubble').innerText(), '鼓楼')
+  assert.equal(await page.locator('.user .bubble').innerText(), '在哪个校区？\n鼓楼')
   assert.deepEqual((await request).postDataJSON().resume, [
     { interruptId: 'ask', status: 'resolved', payload: { place: '鼓楼' } }
   ])

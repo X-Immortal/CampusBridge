@@ -4,6 +4,7 @@ import { useMediaQuery } from '@/composables/useMediaQuery'
 import { ArrowDown, MessageCircleQuestionMark } from '@lucide/vue'
 import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
+import { questionAnswers } from '@/composables/agent/form'
 import { indexTimeline, turnRows } from '@/composables/agent/turns'
 import RunActivity from './RunActivity.vue'
 import TurnTimer from './TurnTimer.vue'
@@ -57,12 +58,12 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
       <div ref="content" class="transcript" :class="{ moving }">
         <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
-        <template v-for="(item, i) of rows" :key="item.itemId">
+        <template v-for="item of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
             :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
           <AgentUserMessage v-else-if="item.kind === 'form_reply'">
             <template v-if="item.questionId">
-              <div v-for="answer in index.answers(item, rows[i - 1])" :key="answer.id" class="answer">
+              <div v-for="answer in questionAnswers(item.payload, index.questions.get(item.questionId))" :key="answer.id" class="answer">
                 <small v-if="answer.prompt" class="muted">{{ answer.prompt }}</small>
                 <span>{{ answer.text }}</span>
               </div>
