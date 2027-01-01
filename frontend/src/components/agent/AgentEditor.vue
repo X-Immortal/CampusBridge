@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch } from 'vue'
 import { Node, type JSONContent, type Range } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -10,14 +10,14 @@ import { closeHistory } from '@tiptap/pm/history'
 import { EditorState, Selection } from '@tiptap/pm/state'
 import { exitSuggestion, Suggestion, type SuggestionProps } from '@tiptap/suggestion'
 import { EditorContent, useEditor, VueNodeViewRenderer } from '@tiptap/vue-3'
-import { referenceOptions, type ReferenceOption } from '@/composables/agent/referenceOptions'
+import { searchReferences, type ReferenceGroup } from '@/composables/agent/referenceOptions'
 import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/agent/references'
 import ReferenceNode from './ReferenceNode.vue'
 
 const props = defineProps<{ placeholder: string }>()
 const emit = defineEmits<{ submit: [] }>()
 const text = defineModel<string>({ required: true })
-const suggestion = shallowRef<Pick<SuggestionProps<ReferenceOption>, 'query' | 'items' | 'range' | 'loading'>>()
+const suggestion = shallowRef<Pick<SuggestionProps<ReferenceGroup>, 'query' | 'items' | 'range' | 'loading'>>()
 
 function dismiss() {
   if (suggestion.value && editor.value) exitSuggestion(editor.value.view)
@@ -42,21 +42,21 @@ function draftContent(value: string) {
   return { type: 'doc', content: [{ type: 'paragraph', content: inlineContent(value) }] }
 }
 
-function insert(items: Reference[], range?: Range) {
+let pickerRange: Range | undefined
+function beginPick() {
+  pickerRange = suggestion.value?.range
+  dismiss()
+}
+
+function insert(items: Reference[]) {
+  const range = pickerRange ?? suggestion.value?.range
+  pickerRange = undefined
   const instance = editor.value
   if (!instance) return
   const { view } = instance
   view.dispatch(closeHistory(view.state.tr))
   instance.commands.insertContentAt(range ?? view.state.selection, items.map(referenceNode))
   view.dispatch(closeHistory(view.state.tr))
-}
-
-async function search(query: string) {
-  const types = ['task', 'post', 'user', 'draft', 'notification'] as const
-  const results = await Promise.allSettled(types.map(kind =>
-    referenceOptions(kind, undefined, 'campus', { page: 1, size: 2, keyword: query || undefined })
-  ))
-  return results.flatMap(result => result.status === 'fulfilled' ? result.value.items : [])
 }
 
 const reference = Node.create({
@@ -70,13 +70,13 @@ const reference = Node.create({
   renderText: ({ node }) => referenceMarkdown(node.attrs.item),
   addNodeView: () => VueNodeViewRenderer(ReferenceNode),
   addProseMirrorPlugins() {
-    return [Suggestion<ReferenceOption>({
+    return [Suggestion<ReferenceGroup>({
       editor: this.editor,
       allowedPrefixes: null,
       allow: ({ state, range }) => !/[\w.]/.test(state.doc.textBetween(Math.max(0, range.from - 1), range.from)),
       minQueryLength: 1,
       debounce: 200,
-      items: ({ query }) => search(query),
+      items: ({ query }) => searchReferences(query),
       render: () => ({
         onStart: value => { suggestion.value = value },
         onUpdate: value => { suggestion.value = value },
@@ -116,6 +116,8 @@ watch(() => props.placeholder, value => editor.value?.view.dom.setAttribute('pla
 watch(text, value => {
   const instance = editor.value
   if (!instance || value === instance.getText({ blockSeparator: '\n' })) return
+  pickerRange = undefined
+  dismiss()
   // A replacement draft starts its own undo history.
   const doc = instance.schema.nodeFromJSON(draftContent(value))
   instance.view.updateState(EditorState.create({ doc, plugins: instance.state.plugins, selection: Selection.atEnd(doc) }))
@@ -124,7 +126,13 @@ watch(text, value => {
 defineExpose({
   focus: () => editor.value?.view.focus(),
   insert,
-  suggestion,
+  beginPick,
+  endPick: () => { pickerRange = undefined },
+  suggestion: computed(() => {
+    if (!suggestion.value) return
+    const { query, items, loading } = suggestion.value
+    return { query, items, loading }
+  }),
   dismiss
 })
 </script>

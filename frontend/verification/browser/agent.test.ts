@@ -1208,3 +1208,51 @@ browserTest('@ 关键词同时匹配分类和记录，方向键跨过分组标�
   assert.equal(await input.textContent(), '看看任务发布指南和取件任务')
   assert.deepEqual(await input.getByRole('link').allTextContents(), ['任务发布指南', '取件任务'])
 })
+
+browserTest('拒收恢复草稿后，选择同学不会覆盖恢复的原文', async page => {
+  await setup(page, detail())
+  await page.route('**/api/v1/users/search?*', route => result(route, {
+    items: [{ userId: 4, nickname: '小林' }], total: 1, page: 1, size: 2
+  }))
+  let reject!: () => void
+  const gate = new Promise<void>(resolve => { reject = resolve })
+  await page.route(stream, async route => {
+    await gate
+    await route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '消息未被接收' } })
+  }, { times: 1 })
+  await page.goto(url)
+  const input = message(page)
+  await input.fill('原来的要求')
+  await Promise.all([page.waitForRequest(stream), button(page, '发送').click()])
+  await page.keyboard.insertText('后来@')
+  await page.getByRole('menuitem', { name: /添加同学/ }).click()
+  const dialog = page.getByRole('dialog', { name: '添加同学' })
+  await dialog.getByText('小林').click()
+  reject()
+  await page.getByText('消息未被接收').waitFor()
+  await button(dialog, '添加到聊天').click()
+  await dialog.waitFor({ state: 'hidden' })
+  await page.route(stream, route => respond(route))
+  const [sent] = await Promise.all([page.waitForRequest(stream), input.press('Enter')])
+  assert.equal(sent.postDataJSON().messages[0].content, '原来的要求\n后来@[小林](cb://user/4)')
+})
+
+browserTest('@ 搜索区分请求失败和没有结果，部分失败时仍能选择其余结果', async page => {
+  await setup(page, detail())
+  await page.goto(url)
+  const input = message(page)
+  const menu = page.getByRole('menu', { name: '添加内容' })
+  await input.fill('@小林')
+  await menu.getByText('没有匹配的内容').waitFor()
+  await page.route(/\/api\/v1\/(content|users\/search|notifications|task-drafts\/page)\?/, route =>
+    route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '搜索服务不可用' } }))
+  await input.fill('@小赵')
+  await menu.getByText('搜索失败，请稍后再试').waitFor()
+  await page.route('**/api/v1/users/search?*', route => result(route, {
+    items: [{ userId: 4, nickname: '小林' }], total: 1, page: 1, size: 2
+  }))
+  await input.fill('@小')
+  await menu.getByText('部分内容搜索失败').waitFor()
+  await menu.getByText('小林').click()
+  assert.equal(await input.textContent(), '小林')
+})

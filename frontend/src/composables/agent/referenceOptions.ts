@@ -101,3 +101,17 @@ export async function referenceOptions(
       }))
   }
 }
+
+export type ReferenceGroup = { kind: Reference['type']; items: ReferenceOption[]; failed: boolean }
+
+export async function searchReferences(query: string): Promise<ReferenceGroup[]> {
+  const kinds = ['task', 'post', 'user', 'notification', 'draft'] as const
+  const results = await Promise.allSettled(kinds.map(kind =>
+    referenceOptions(kind, undefined, 'campus', { page: 1, size: 2, keyword: query })
+  ))
+  return results.map((result, i) => ({
+    kind: kinds[i],
+    items: result.status === 'fulfilled' ? result.value.items : [],
+    failed: result.status === 'rejected'
+  }))
+}

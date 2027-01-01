@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { ClickOutside as vClickOutside } from 'element-plus'
-import type { Range } from '@tiptap/core'
 import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
 import type { Reference } from '@/composables/agent/references'
 import type { Conversation, Picture } from '@/composables/agent/thread'
@@ -19,7 +18,7 @@ const emit = defineEmits<{ send: [] }>()
 const fileInput = ref<HTMLInputElement>()
 const menu = ref<InstanceType<typeof AgentAddMenu>>()
 const adding = ref(false)
-const picking = ref<{ kind: Reference['type']; range?: Range }>()
+const picking = ref<Reference['type']>()
 const menuOpen = computed(() => adding.value || !!editor.value?.suggestion)
 
 function closeMenu() {
@@ -28,8 +27,9 @@ function closeMenu() {
 }
 
 function pick(kind: Reference['type']) {
-  picking.value = { kind, range: editor.value?.suggestion?.range }
-  closeMenu()
+  picking.value = kind
+  adding.value = false
+  editor.value?.beginPick()
 }
 
 function menuKey(event: KeyboardEvent) {
@@ -117,7 +117,7 @@ function submit() {
 <template>
   <div v-click-outside="closeMenu" class="composer">
     <AgentAddMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
-      @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event], editor.suggestion?.range); editor?.focus()" />
+      @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
     <div v-if="thread?.view.stopping || thread?.view.error || waiting || viewer" class="status muted" role="status">
       <span v-if="thread?.view.stopping">正在停止…</span>
       <span v-else-if="thread?.view.error">等待重新加载</span>
@@ -152,8 +152,8 @@ function submit() {
         </button>
       </div>
     </form>
-    <ReferencePicker v-if="picking" :kind="picking.kind"
-      @select="editor?.insert($event, picking.range)" @close="picking = undefined; editor?.focus()" />
+    <ReferencePicker v-if="picking" :kind="picking"
+      @select="editor?.insert($event)" @close="picking = undefined; editor?.endPick(); editor?.focus()" />
   </div>
 </template>
 
