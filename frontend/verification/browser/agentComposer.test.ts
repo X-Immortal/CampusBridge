@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { browserTest, button, image } from './fixture'
+import { browserTest, button, image, imageTransfer, pasteImage } from './fixture'
 import { detail, message, respond, setup, stream, url } from './agentFixture'
 
 browserTest('已发送图片在气泡上方，悬停可复制文字和引用名称', async page => {
@@ -109,11 +109,7 @@ browserTest('粘贴图片和文字换行共用展开布局，清空附件后恢�
   assert.ok(expanded.height >= compact.height * 2 - 1)
   await input.fill('')
   await composer.locator('.entry:not(.expanded)').waitFor()
-  await input.evaluate((el, bytes) => {
-    const data = new DataTransfer()
-    data.items.add(new File([new Uint8Array(bytes)], '截图.png', { type: 'image/png' }))
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, [...image])
+  await pasteImage(input)
   await composer.getByAltText('待发送图片').waitFor()
   assert.deepEqual(await field(), expanded)
   assert.equal(await input.getAttribute('placeholder'), '输入你的问题…')
@@ -133,12 +129,7 @@ browserTest('会话区拖入图片后在正文上方排序和剪贴，发送时�
   await page.goto(url)
   const input = message(page)
   await input.fill('这两张图有什么区别？')
-  const dataTransfer = await page.evaluateHandle(bytes => {
-    const data = new DataTransfer()
-    data.items.add(new File([new Uint8Array(bytes)], 'a.png', { type: 'image/png' }))
-    data.items.add(new File([new Uint8Array(bytes), 'b'], 'b.png', { type: 'image/png' }))
-    return data
-  }, [...image])
+  const dataTransfer = await imageTransfer(page, image, await input.screenshot())
   const area = page.locator('.conversation')
   await area.dispatchEvent('dragenter', { dataTransfer })
   const prompt = page.getByText('松开添加图片')

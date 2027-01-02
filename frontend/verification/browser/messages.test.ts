@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
-import { browserTest, button, formData, image, result } from './fixture'
+import { browserTest, button, formData, image, imageTransfer, pasteImage, result } from './fixture'
 
 async function messageData(form: FormData) {
   const data = form.get('data')
@@ -188,11 +188,7 @@ browserTest('图文私信单次提交，发送失败后保留正文和全部图�
 browserTest('私信粘贴图片后可继续输入，退格只删除光标前的图片', async page => {
   const editor = await openThread(page)
   await editor.fill('现场')
-  await editor.evaluate((el, bytes) => {
-    const data = new DataTransfer()
-    data.items.add(new File([new Uint8Array(bytes)], '现场.png', { type: 'image/png' }))
-    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  }, [...image])
+  await pasteImage(editor)
   const preview = editor.getByAltText('待发送图片')
   await preview.waitFor()
   await page.keyboard.insertText('照片')
@@ -208,11 +204,7 @@ browserTest('私信会话区接收外部图片，离开或放下后收起提示�
   await editor.fill('现场照片')
   await editor.press('ArrowLeft')
   await editor.press('ArrowLeft')
-  const dataTransfer = await page.evaluateHandle(bytes => {
-    const data = new DataTransfer()
-    data.items.add(new File([new Uint8Array(bytes)], '现场.png', { type: 'image/png' }))
-    return data
-  }, [...image])
+  const dataTransfer = await imageTransfer(page, image)
   const history = page.locator('.chat-history')
   const prompt = page.getByText('松开添加图片')
   await history.dispatchEvent('dragenter', { dataTransfer })

@@ -10,6 +10,22 @@ let browser: Browser
 export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
 export const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
 export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
+
+export function imageTransfer(page: Page, ...images: Buffer[]) {
+  return page.evaluateHandle(files => {
+    const data = new DataTransfer()
+    files.forEach((bytes, i) => data.items.add(new File([new Uint8Array(bytes)], i + '.png', { type: 'image/png' })))
+    return data
+  }, images.map(file => [...file]))
+}
+
+export async function pasteImage(input: Locator) {
+  const clipboard = await imageTransfer(input.page(), image)
+  await input.evaluate((el, clipboardData) => {
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  }, clipboard)
+}
+
 export const post = {
   id: 1, authorId: 2, authorName: me.nickname, authorAvatarUrl: null, title: '同学们在哪里自习', content: '有没有推荐的地方？',
   status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0,
