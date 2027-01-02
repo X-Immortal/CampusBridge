@@ -127,8 +127,7 @@ export function collaborationTiming(task: Task, viewer?: number, now = Date.now(
     return { deadline: task.deliveryDeadline && formatDeadlineMoment(task.deliveryDeadline) + suffix }
   }
   if (task.status === 'PENDING_CONFIRMATION') {
-    const at = task.submissions?.[0]?.proof?.submittedAt
-    return { time: at && formatDeadlineMoment(at) + ' 提交' }
+    return { deadline: task.autoConfirmAt && formatDeadlineMoment(task.autoConfirmAt) + ' 自动验收' }
   }
   return {}
 }

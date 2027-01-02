@@ -245,6 +245,8 @@ watch(candidates, () => emit('loaded'))
 .dates { justify-content: start; color: var(--color-text-secondary); }
 .urgent { color: var(--color-warning-text); }
 .requester { border-top: 1px solid var(--color-divider); padding: 24px 0 0; }
+.task-detail :deep(.ask-agent:not(:hover)) { color: var(--color-text-muted); }
+.embedded .reward :deep(.reward-text strong) { font-size: 1.375rem; }
 .embedded .task-title { font-size: 1.375rem; }
 .embedded .reading { gap: 18px; }
 

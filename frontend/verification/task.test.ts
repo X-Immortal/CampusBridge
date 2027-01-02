@@ -176,7 +176,7 @@ describe('任务进展与时限', () => {
     const pending = { ...published, nextAction: 'CONFIRM' as const, dueAt: checking.autoConfirmAt }
     assert.equal(taskProgress(pending), '待我验收')
     assert.match(taskSchedule(pending).deadline ?? '', /16:00 自动验收/)
-    assert.equal(taskProgress({ ...published, nextAction: 'SELECT_PROVIDER', candidateCount: 2 }), '2 人待选')
+    assert.equal(taskProgress({ ...published, nextAction: 'SELECT_PROVIDER', candidateCount: 2 }), '待我选人')
     assert.equal(recordItem({ ...working, candidateCount: 2, status: 'OPEN' }, 'REQUESTER').nextAction, undefined)
   })
 
@@ -223,14 +223,15 @@ describe('任务进展与时限', () => {
     assert.equal(collaborationStage({ ...working, status: 'CANCELLED', cancellationReason: 'DELIVERY_TIMEOUT' }, 3, cutoff), '超时取消')
   })
 
-  it('验收以服务端自动验收时点为界，争议期间停止交付与结算', () => {
+  it('验收以服务端自动验收时点为界，争议期间停止交付与结算', context => {
+    context.mock.method(Date, 'now', () => now)
     const cutoff = Date.parse('2026-12-20T16:00:00+08:00')
     assert.ok(taskActions(checking, cutoff - 1).confirm)
     assert.ok(!taskActions(checking, cutoff).confirm)
     assert.ok(!taskActions({ ...checking, myRole: 'PROVIDER' }, now).confirm)
     assert.ok(taskActions({ ...checking, myRole: 'PROVIDER' }, now).dispute)
     assert.equal(collaborationStage(checking, 2, now), '待我验收')
-    assert.match(collaborationTiming(checking, 2, now).time ?? '', /16:00 提交/)
+    assert.match(collaborationTiming(checking, 2, now).deadline ?? '', /12\/20 16:00 自动验收/)
     const disputed = { ...checking, status: 'DISPUTED' as const }
     assert.equal(collaborationStage(disputed, 2, now), '平台处理中')
     assert.ok(!Object.values(taskActions(disputed, now)).some(Boolean))

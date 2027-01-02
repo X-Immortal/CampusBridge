@@ -2,7 +2,7 @@
 import AskAgent from '@/components/agent/AskAgent.vue'
 import { computed, ref } from 'vue'
 import type { Schema } from '@/api/types'
-import { campusTimestamp } from '@/composables/presentation'
+import { campusTimestamp, formatDateTime, formatDeadlineMoment } from '@/composables/presentation'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import TaskExcerpt from './TaskExcerpt.vue'
 import CompletionSubmissions from './CompletionSubmissions.vue'
@@ -18,6 +18,9 @@ const comparing = ref(false)
       <h2>{{ submissions.length > 1 ? '补交说明' : '完成说明' }}</h2>
       <AskAgent :label="latest.description" :reference="{ type: 'proof', taskId: latest.taskId, proofId: latest.id }" />
       <span v-if="latest.deliveryDeadline && campusTimestamp(latest.submittedAt) > campusTimestamp(latest.deliveryDeadline)" class="late">逾期提交</span>
+      <time v-if="latest.submittedAt" class="tabular" :datetime="latest.submittedAt" :data-tip="formatDateTime(latest.submittedAt)">
+        {{ formatDeadlineMoment(latest.submittedAt) }} 提交
+      </time>
     </header>
     <TaskExcerpt v-if="latest.description" :text="latest.description" label="完成说明" :lines="5" />
     <div v-if="submissions[0]?.attachments?.length" class="photos">
@@ -41,6 +44,7 @@ const comparing = ref(false)
 <style scoped>
 .receipt { display: grid; gap: 12px; }
 header { display: flex; gap: 6px 12px; align-items: center; flex-wrap: wrap; }
+time { margin-left: auto; color: var(--color-text-muted); font-size: .8125rem; }
 h2 { margin: 0; font-size: var(--font-size-base); }
 .correction { border-left: 3px solid var(--color-border); padding-left: 12px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .late { color: var(--color-warning-text); font-size: var(--font-size-sm); }

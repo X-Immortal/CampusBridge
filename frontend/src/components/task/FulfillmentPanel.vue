@@ -6,7 +6,7 @@ import ActionWarning from '@/components/shared/ActionWarning.vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { computed, nextTick, ref, toRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ClipboardList, FileText, History, CircleDot } from '@lucide/vue'
+import { ClipboardList, FileText, History } from '@lucide/vue'
 import { listReviews } from '@/api/task'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineMoment, noticeTime, campusTimestamp } from '@/composables/presentation'
@@ -152,18 +152,20 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </div>
       <div class="progress">
         <strong>
-          <CircleDot :size="14" />{{ stage }}
+          {{ stage }}
           <HelpTip v-if="dispute?.status === 'OPEN'" label="平台处理期间" :text="disputePause(task)" />
         </strong>
-        <span v-if="timing.deadline || timing.time" class="tabular"
-          :data-tip="timing.time ? formatDateTime(latest?.submittedAt) : undefined">{{ timing.deadline || timing.time }}</span>
+        <span v-if="timing.deadline" class="tabular">
+          <span :data-tip="checking ? formatDateTime(task.autoConfirmAt) : undefined">{{ timing.deadline }}</span>
+          <HelpTip v-if="checking" label="自动验收" text="提交 24 小时后提醒发布人。48 小时内未处理，系统会自动验收。" />
+        </span>
         <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :data-tip="formatDateTime(task.completedAt)">
           {{ noticeTime(task.completedAt) }}{{ dispute?.ruling ? ' 平台已处理' : '' }}
         </time>
       </div>
     </header>
     <div class="content">
-      <NegotiationSummary :task-id="task.id" v-if="previous" data-notice-target :item="previous" :initiator="author(previous.initiatorId)" class="inset" />
+      <NegotiationSummary :task-id="task.id" v-if="previous" data-notice-target :item="previous" :initiator="author(previous.initiatorId)" />
       <section v-if="elapsed" class="decision">
         <p>{{ working ? '交付逾期已满 24 小时，等待系统取消。' : '已到自动验收时间，等待系统处理。' }}</p>
         <el-button v-if="!composing" @click="afterUpdate">刷新进度</el-button>
@@ -172,7 +174,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         已逾期。<template v-if="pending">{{ formatDeadlineMoment(task.cancellationAt) }} 前未提交，任务将自动取消。</template>
         <template v-else>{{ isRequester ? '你仍可以延长交付时间。' : '自动取消前仍可提交。' }}</template>
       </ActionWarning>
-      <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
+      <section v-if="permissions.negotiate" v-show="pending" class="negotiation">
         <template v-if="pending">
           <NegotiationSummary :task-id="task.id" :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
           <p v-if="!overdue">交付截止 {{ formatDeadlineMoment(task.deliveryDeadline) }}</p>
@@ -187,14 +189,14 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <TaskExcerpt v-if="latest.rejectReason" :text="latest.rejectReason" label="退回原因" />
       </section>
       <TaskAgreement v-if="showAgreement" :task="task" working />
-      <DeliveryForm v-if="composing && working && task.id" class="inset" :expired="elapsed"
+      <DeliveryForm v-if="composing && working && task.id" :expired="elapsed"
         :pending="!!pending" :task-id="task.id" :requires-proof="task.requiresProof"
         :revision="!!latest?.rejectedAt" @cancel="composing = false" @updated="afterUpdate" />
 
       <div v-if="(working || checking) && !composing" v-show="checking || permissions?.submit" class="review">
         <section v-if="checking" class="comparison" :data-notice-target="latest?.id === Number(route.query.proof) || undefined">
           <DeliveryReceipt v-if="task.submissions?.length" :submissions="task.submissions" />
-          <div v-if="task.completionStandard || latest?.deliveryDeadline" class="criteria inset">
+          <div v-if="task.completionStandard || latest?.deliveryDeadline" class="criteria">
             <h2 v-if="task.completionStandard">验收要求</h2>
             <TaskExcerpt v-if="task.completionStandard" :text="task.completionStandard" label="验收要求" />
             <span v-if="latest?.deliveryDeadline" class="muted">约定 {{ formatDeadlineMoment(latest.deliveryDeadline) }} 前交付</span>
@@ -202,11 +204,6 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         </section>
         <ActionWarning v-if="checking && isRequester && !remainingReturns">已用完两次退回机会。</ActionWarning>
         <div class="decision">
-          <div v-if="checking">
-            {{ task.autoConfirmAt ? formatDateTime(task.autoConfirmAt) + ' 自动验收' : '自动验收规则' }}<HelpTip
-              label="自动验收" text="提交 24 小时后提醒发布人。48 小时内未处理，系统会自动验收。"
-            />
-          </div>
           <div class="actions" :class="{ 'is-returning': controls?.returning }">
             <FulfillmentActions ref="controls" :task="task" :now="now" :proof="latest" :remaining-returns="remainingReturns"
               :negotiating="!!pending" @compose="composing = true" @updated="afterUpdate" />
@@ -253,7 +250,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           <el-dropdown-item v-if="controls?.actions.dispute" :disabled="controls.busy" @click="controls.openDispute()">申请平台介入</el-dropdown-item>
         </TaskOptions>
       </footer>
-      <section v-if="expanded === 'terms' && !showAgreement" class="inset agreement" aria-label="原任务约定">
+      <section v-if="expanded === 'terms' && !showAgreement" class="agreement" aria-label="原任务约定">
         <p class="muted">{{ task.category && taskCategories[task.category] }} · {{ formatDateTime(task.createdAt) }} 发布</p>
         <p class="preserve-lines">{{ task.description }}</p>
         <p v-if="location">{{ location }}</p>
@@ -262,10 +259,10 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         <p v-if="task.requiresProof" class="muted">交付时建议附图</p>
         <p v-if="!checking && task.deliveryDeadline" class="muted">约定 {{ formatDateTime(task.deliveryDeadline) }} 前交付</p>
       </section>
-      <section v-else-if="expanded === 'submissions' && !checking && task.submissions?.length" class="inset">
+      <section v-else-if="expanded === 'submissions' && !checking && task.submissions?.length">
         <CompletionSubmissions :submissions="task.submissions" />
       </section>
-      <section v-else-if="expanded === 'history' && task.history?.length" class="inset">
+      <section v-else-if="expanded === 'history' && task.history?.length">
         <FulfillmentHistory :task-id="task.id" :negotiations="task.negotiations" :history="task.history" show-authors :user-names="userNames" />
       </section>
     </div>
@@ -283,17 +280,18 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
 h1 { font-size: 1.375rem; margin: 0; line-height: 1.4; }
 .meta, .progress { margin-top: 5px; color: var(--color-text-secondary); font-size: var(--font-size-sm); }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
-.meta :deep(.el-button), .meta a:hover { color: var(--color-brand); font-size: inherit; }
+.meta :deep(.el-button) { color: var(--color-text-muted); font-size: inherit; }
+.meta :deep(.el-button:hover), .meta a:hover { color: var(--color-brand); }
 .meta :deep(.reward-text), .meta :deep(.reward-text strong) { font-size: inherit; font-weight: inherit; color: inherit; }
 .meta :deep(.reward-text:not(:first-child)) { border-left: 1px solid var(--color-border); padding-left: 12px; }
 .progress { display: grid; justify-items: end; gap: 6px; }
-.progress strong { display: flex; align-items: center; gap: 6px; color: var(--color-brand); }
+.progress strong { font-size: .9375rem; display: flex; align-items: center; gap: 6px; color: var(--color-brand); }
 .content, .revision, .outcome, .criteria, .review, .negotiation {
   display: grid; grid-template-columns: minmax(0,1fr); align-content: start; gap: 8px;
 }
 .content, .review { gap: 20px; }
-.inset { background: var(--color-surface-subtle); padding: 16px 18px; border-radius: 9px; }
-.negotiation.inset { gap: 16px; }
+.criteria { border-top: 1px solid var(--color-divider); padding-top: 18px; }
+.negotiation { gap: 16px; }
 h2, p { margin: 0; }
 h2 { font-size: var(--font-size-base); }
 p { line-height: 1.75; }
@@ -321,7 +319,7 @@ footer { border-top: 1px solid var(--color-divider); padding-top: 14px; }
   h1 { font-size: 1.125rem; }
   .progress { display: flex; justify-content: space-between; width: 100%; flex-wrap: wrap; }
   .content { font-size: .875rem; gap: 14px; }
-  .inset { padding: 12px; }
+  .criteria { padding-top: 14px; }
   footer { gap: 2px; }
 }
 @container (max-width: 360px) {

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { ArrowRight, CheckCircle2, Clock3, MapPin } from '@lucide/vue'
+import { ArrowRight, Clock3, MapPin } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatDeadlineMoment } from '@/composables/presentation'
 import TaskExcerpt from './TaskExcerpt.vue'
@@ -43,12 +43,9 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
     <TaskExcerpt v-if="working && task.description" :text="task.description" label="任务说明" />
     <div v-else class="task-prose preserve-lines">{{ task.description }}</div>
 
-    <section v-if="task.completionStandard || task.requiresProof" class="acceptance-box">
-      <div class="acceptance-box__head">
-        <h2>
-          <CheckCircle2 :size="16" aria-hidden="true" />
-          验收要求
-        </h2>
+    <section v-if="task.completionStandard || task.requiresProof" class="criteria">
+      <div class="criteria__head">
+        <h2>验收要求</h2>
         <span v-if="task.requiresProof" class="proof-tag">建议附图</span>
       </div>
       <TaskExcerpt v-if="working && task.completionStandard" :text="task.completionStandard" label="验收要求" />
@@ -115,36 +112,21 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   color: var(--color-text);
 }
 
-/* 验收要求独立浅底块 */
-.acceptance-box {
+.criteria {
   display: grid;
   gap: 10px;
-  padding: 16px 20px;
-  border-radius: var(--radius-card);
-  background: var(--color-surface-subtle);
+  padding-top: 18px;
+  border-top: 1px solid var(--color-divider);
 }
 
-.acceptance-box__head {
+.criteria__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
 }
 
-.acceptance-box__head h2 {
-  margin: 0;
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  font-size: var(--font-size-base);
-  font-weight: 700;
-  color: var(--color-text);
-}
-
-.acceptance-box__head svg {
-  color: var(--color-brand);
-  flex: none;
-}
+.criteria__head h2 { margin: 0; font-size: var(--font-size-base); }
 
 .proof-tag {
   padding: 2px 8px;
@@ -155,7 +137,7 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
   font-weight: 600;
 }
 
-.acceptance-box p {
+.criteria p {
   margin: 0;
   font-size: var(--font-size-base);
   line-height: 1.75;
@@ -165,6 +147,6 @@ const hasLocation = computed(() => Boolean(originText.value || props.task.delive
 .working > * + * { margin-top: 18px; }
 @container (max-width: 560px) {
   .agreement > * + * { margin-top: 16px; }
-  .acceptance-box { padding: 14px; }
+  .criteria { padding-top: 14px; }
 }
 </style>
