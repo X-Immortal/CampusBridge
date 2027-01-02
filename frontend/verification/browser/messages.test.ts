@@ -9,6 +9,13 @@ async function messageData(form: FormData) {
   return JSON.parse(await data.text())
 }
 
+const photoPath = `/api/v1/conversations/${uuid(3)}/messages/${uuid(2)}/images/`
+
+function photo(index: number) {
+  const fileId = uuid(index)
+  return { type: 'image', fileId, imageUrl: photoPath + fileId }
+}
+
 async function waitForPhotos(page: Page, count: number) {
   await page.waitForFunction(expected => {
     const photos = document.querySelectorAll<HTMLImageElement>('img[alt^="私信图片"]')
@@ -149,11 +156,11 @@ browserTest('图文私信单次提交，发送失败后保留正文和全部图�
   const requests: FormData[] = []
   const before = { type: 'text', text: '已送达' }
   const after = { type: 'text', text: '请查收' }
-  await page.route('**/api/v1/test-image/*', route => route.fulfill({ contentType: 'image/png', body: image }))
+  await page.route('**' + photoPath + '*', route => route.fulfill({ contentType: 'image/png', body: image }))
   await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     requests.push(await formData(route.request()))
     if (requests.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
-    const photos = [11, 12].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/test-image/' + fileId }))
+    const photos = [11, 12].map(photo)
     return result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content: [before, ...photos, after] })
   })
   const editor = await openThread(page)
@@ -254,8 +261,8 @@ browserTest('私信拖动、剪切粘贴图片后按新顺序发送原文件', a
 
 browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不带气泡底色', async page => {
   await page.setViewportSize({ width: 390, height: 844 })
-  const photos = Array.from({ length: 9 }, (_, i) => ({ type: 'image', fileId: i + 1, imageUrl: '/api/v1/photo/' + i }))
-  await page.route('**/api/v1/photo/*', route => route.fulfill({ contentType: 'image/png', body: image }))
+  const photos = Array.from({ length: 9 }, (_, i) => photo(i + 1))
+  await page.route('**' + photoPath + '*', route => route.fulfill({ contentType: 'image/png', body: image }))
   await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     const form = await formData(route.request())
     assert.equal(form.getAll('files').length, 9)
@@ -287,22 +294,24 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
 })
 
 browserTest('前一张私信图片延迟加载时，预览停留在选中的图片且能按原顺序切换', async page => {
-  const content = [1, 2, 3].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/photo/' + fileId }))
+  const content = [1, 2, 3].map(photo)
   await page.route(`**/api/v1/conversations/${uuid(3)}/messages?*`, route => result(route, {
-    items: [{ id: uuid(2), senderId: uuid(4), conversationId: uuid(3), content }], hasMore: false
+    items: [{ id: uuid(2), sequence: 1, senderId: uuid(4), conversationId: uuid(3), content }], hasMore: false
   }))
   let release!: () => void
   const first = new Promise<void>(resolve => { release = resolve })
-  await page.route('**/api/v1/photo/*', async route => {
-    if (route.request().url().endsWith(`/${uuid(1)}`)) await first
+  await page.route('**' + photoPath + '*', async route => {
+    if (route.request().url().endsWith(content[0].imageUrl)) await first
     await route.fulfill({ contentType: 'image/png', body: image })
   })
   await openThread(page)
   const group = page.locator('.msg-bubble')
   const second = group.getByAltText('私信图片 2')
   const third = group.getByAltText('私信图片 3')
+  const loaded = group.locator('img[src^="blob:"]')
+  await second.and(loaded).waitFor()
+  assert.equal(await group.getByAltText('私信图片 1').and(loaded).count(), 0)
   const src = await second.getAttribute('src')
-  assert.ok(src?.startsWith('blob:'))
   await second.click()
   const viewer = page.locator('.el-image-viewer__wrapper')
   await viewer.locator('img:visible').waitFor()
