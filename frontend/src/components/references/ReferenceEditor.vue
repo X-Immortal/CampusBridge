@@ -5,14 +5,14 @@ import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
 import Text from '@tiptap/extension-text'
 import HardBreak from '@tiptap/extension-hard-break'
-import { UndoRedo } from '@tiptap/extensions'
+import { Dropcursor, UndoRedo } from '@tiptap/extensions'
 import { closeHistory } from '@tiptap/pm/history'
 import { EditorState, Selection } from '@tiptap/pm/state'
 import { exitSuggestion, Suggestion, type SuggestionProps } from '@tiptap/suggestion'
 import { EditorContent, useEditor, VueNodeViewRenderer } from '@tiptap/vue-3'
 import { searchReferences, type ReferenceGroup } from '@/composables/referenceOptions'
 import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/references'
-import DraftImageNode from '@/components/references/DraftImageNode.vue'
+import { draftImage } from './draftImage'
 import ReferenceNode from '@/components/references/ReferenceNode.vue'
 
 const props = defineProps<{
@@ -80,10 +80,13 @@ function insert(items: Reference[]) {
 }
 
 function insertImages(files: File[], drop?: DragEvent) {
-  if (!structured) return
-  const position = drop && editor.value?.view.posAtCoords({ left: drop.clientX, top: drop.clientY })
-  insertAt(files, position?.pos)
-  editor.value?.view.focus()
+  const view = editor.value?.view
+  if (!structured || !view) return
+  const position = drop && view.dom.contains(drop.target as HTMLElement)
+    ? view.posAtCoords({ left: drop.clientX, top: drop.clientY })?.pos
+    : undefined
+  insertAt(files, position)
+  view.focus()
 }
 
 function insertAt(items: Reference[] | File[], range?: Range | number) {
@@ -94,18 +97,6 @@ function insertAt(items: Reference[] | File[], range?: Range | number) {
   instance.commands.insertContentAt(range ?? view.state.selection, inlineContent(items))
   view.dispatch(closeHistory(view.state.tr))
 }
-
-const draftImage = Node.create({
-  name: 'draftImage',
-  group: 'inline',
-  inline: true,
-  atom: true,
-  selectable: false,
-  addAttributes: () => ({ item: { default: null }, id: { default: null } }),
-  renderHTML: () => ['span', '[图片]'],
-  renderText: () => '[图片]',
-  addNodeView: () => VueNodeViewRenderer(DraftImageNode)
-})
 
 const reference = Node.create({
   name: 'reference',
@@ -136,7 +127,10 @@ const reference = Node.create({
 
 let lastUpdate: typeof model.value | undefined
 const editor = useEditor({
-  extensions: [Document, Paragraph, Text, HardBreak, UndoRedo, reference, ...(structured ? [draftImage] : [])],
+  extensions: [
+    Document, Paragraph, Text, HardBreak, UndoRedo, reference,
+    ...(structured ? [draftImage, Dropcursor.configure({ width: 2, color: 'var(--color-brand)' })] : [])
+  ],
   content: draftContent(model.value),
   onCreate: ({ editor }) => editor.commands.setTextSelection(editor.state.doc.content.size - 1),
   editorProps: {

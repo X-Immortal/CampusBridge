@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ClickOutside as vClickOutside } from 'element-plus'
+import { maxDraftImages } from '@/components/references/draftImage'
 import ReferenceEditor from '@/components/references/ReferenceEditor.vue'
 import ReferenceMenu from '@/components/references/ReferenceMenu.vue'
 import ReferencePicker from '@/components/references/ReferencePicker.vue'
@@ -58,7 +59,6 @@ const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blo
 
 function selectImages(files?: FileList | null, drop?: DragEvent) {
   if (!files?.length || busy.value) return
-  if (imageCount.value + files.length > 9) return notify('warning', '每条私信最多发送 9 张图片')
   const selected = Array.from(files)
   const error = selected.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
@@ -68,13 +68,6 @@ function selectImages(files?: FileList | null, drop?: DragEvent) {
 function pickImage() {
   selectImages(picker.value?.files)
   if (picker.value) picker.value.value = ''
-}
-
-function drop(event: DragEvent) {
-  if (!event.dataTransfer?.files.length) return
-  event.preventDefault()
-  event.stopPropagation()
-  selectImages(event.dataTransfer.files, event)
 }
 
 function paste(event: ClipboardEvent) {
@@ -111,6 +104,7 @@ async function send() {
   if (!window.matchMedia('(pointer: coarse)').matches) editor.value?.focus()
 }
 
+defineExpose({ selectImages, busy })
 </script>
 
 <template>
@@ -121,7 +115,7 @@ async function send() {
     <ReferencePicker v-if="picking" :kind="picking"
       @select="editor?.insert($event)" @close="closePicker" />
     <form class="composer" :class="{ expanded }" @submit.prevent="send"
-      @dragover.prevent @drop.capture="drop" @paste.capture="paste">
+      @paste.capture="paste">
       <div v-if="props.source" class="draft-source">
         <ActionWarning v-if="sourceTitle === null">{{ props.source.type === 'post' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
         <BusinessReference v-if="source" :item="namedReference(source, sourceTitle)" :removable="!busy"
@@ -130,7 +124,7 @@ async function send() {
       </div>
       <input ref="picker" type="file" multiple :accept="imageAccept" hidden @change="pickImage" />
       <div class="tools">
-        <button type="button" :disabled="busy || imageCount >= 9" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
+        <button type="button" :disabled="busy || imageCount >= maxDraftImages" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
           @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
         <button type="button" aria-label="添加引用" data-tip="添加引用，也可输入 @" aria-haspopup="menu"
           :aria-expanded="menuOpen" @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true">

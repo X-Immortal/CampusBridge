@@ -8,7 +8,7 @@ const previews = useFilePreviews(() => [props.node.attrs.item])
 </script>
 
 <template>
-  <NodeViewWrapper as="span" contenteditable="false" class="draft-image">
+  <NodeViewWrapper as="span" contenteditable="false" data-drag-handle class="draft-image">
     <img :src="previews[0]" alt="待发送图片" draggable="false" />
     <button type="button" aria-label="移除图片" @mousedown.prevent @click="deleteNode(); editor.view.focus()">
       <X :size="13" />
@@ -22,8 +22,12 @@ const previews = useFilePreviews(() => [props.node.attrs.item])
   position: relative;
   vertical-align: middle;
   margin: 3px;
+  cursor: grab;
+  border-radius: 7px;
 }
-img { height: 56px; min-width: 36px; max-width: 100px; object-fit: cover; border-radius: 7px; }
+.draft-image:active { cursor: grabbing; }
+.draft-image.ProseMirror-selectednode { outline: 2px solid var(--color-brand); outline-offset: 1px; }
+img { height: 56px; min-width: 36px; max-width: 100px; object-fit: cover; border-radius: inherit; }
 button {
   position: absolute;
   top: 3px;
