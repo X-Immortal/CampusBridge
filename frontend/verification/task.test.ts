@@ -4,7 +4,7 @@ import { describe, it } from 'node:test'
 import type { Schema } from '@/api/types'
 import { draftFields, toCreateTaskRequest, toDraftRequest } from '@/composables/task/taskForm'
 import {
-  canEditTask, collaborationPeer, collaborationStage, collaborationTiming, deadlineInFuture, deliveryTimeError, disputePause,
+  canEditTask, collaborationPeer, collaborationStage, collaborationDeadline, deadlineInFuture, deliveryTimeError, disputePause,
   pendingRelease, releaseEffect, resubmissionDeadline, settlementNote, taskActions, taskRemark
 } from '@/composables/task/taskState'
 import {
@@ -207,7 +207,7 @@ describe('任务进展与时限', () => {
     const later = Date.parse('2026-12-18T22:00:00+08:00')
     assert.equal(pendingRelease(request, later), undefined)
     assert.equal(collaborationStage(request, 3, later), '待我补交')
-    assert.match(collaborationTiming(request, 3, later).deadline ?? '', /15:00 自动取消/)
+    assert.match(collaborationDeadline(request, 3, later) ?? '', /15:00 自动取消/)
     assert.match(releaseEffect({ rewardType: 'ONLINE', rewardAmount: null, myRole: 'PROVIDER' }), /任务将取消.*退回/)
     assert.equal(releaseEffect(working), '任务将取消，双方不能互评。')
   })
@@ -231,11 +231,11 @@ describe('任务进展与时限', () => {
     assert.ok(!taskActions({ ...checking, myRole: 'PROVIDER' }, now).confirm)
     assert.ok(taskActions({ ...checking, myRole: 'PROVIDER' }, now).dispute)
     assert.equal(collaborationStage(checking, 2, now), '待我验收')
-    assert.match(collaborationTiming(checking, 2, now).deadline ?? '', /12\/20 16:00 自动验收/)
+    assert.match(collaborationDeadline(checking, 2, now) ?? '', /12\/20 16:00 自动验收/)
     const disputed = { ...checking, status: 'DISPUTED' as const }
     assert.equal(collaborationStage(disputed, 2, now), '平台处理中')
     assert.ok(!Object.values(taskActions(disputed, now)).some(Boolean))
-    assert.deepEqual(collaborationTiming(disputed), {})
+    assert.equal(collaborationDeadline(disputed), undefined)
   })
 
   it('平台介入只提示当前阶段和报酬方式实际涉及的暂停事项', () => {

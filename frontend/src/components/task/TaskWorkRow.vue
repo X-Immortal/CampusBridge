@@ -18,9 +18,10 @@ const props = defineProps<{
 const item = computed(() => props.record.item)
 const application = computed(() => props.record.application)
 const schedule = computed(() => taskSchedule(item.value))
+const cancelledWithTask = computed(() => application.value?.status === 'CANCELLED' && item.value.taskStatus === 'CANCELLED')
 const progress = computed(() => {
   const status = application.value?.status
-  if (status === 'CANCELLED' && item.value.taskStatus === 'CANCELLED') return '任务已取消'
+  if (cancelledWithTask.value) return '任务已取消'
   return status ? applicationStatuses[status] : taskProgress(item.value)
 })
 const tone = computed(() => {
@@ -50,7 +51,7 @@ const tone = computed(() => {
         <span v-if="item.peerName || recent">{{ taskPeer(item) }}</span>
         <span v-if="item.candidateCount && item.taskStatus === 'OPEN'">{{ item.candidateCount }} 人申请</span>
         <TaskReward :type="item.rewardType" :amount="item.rewardAmount" :description="item.rewardDescription" />
-        <span v-if="application && item.taskStatus && progress !== '任务已取消'">{{ taskProgress(item) }}</span>
+        <span v-if="application && item.taskStatus && !cancelledWithTask">{{ taskProgress(item) }}</span>
         <template v-if="recent">
           <span v-if="record.category">{{ taskCategories[record.category] }}</span>
           <span v-if="record.campus">{{ record.campus }}</span>

@@ -14,7 +14,7 @@ import { cancellationReasons, taskCategories } from '@/constants/task'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useSessionStore } from '@/stores/session'
 import { useRequest } from '@/composables/useRequest'
-import { collaborationStage, collaborationTiming, pendingRelease, taskActions, collaborationPeer, releaseEffect, settlementNote, disputePause } from '@/composables/task/taskState'
+import { collaborationStage, collaborationDeadline, pendingRelease, taskActions, collaborationPeer, releaseEffect, settlementNote, disputePause } from '@/composables/task/taskState'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 import TaskReviewForm from './TaskReviewForm.vue'
 import CollaborationDispute from '@/components/task/CollaborationDispute.vue'
@@ -57,7 +57,7 @@ const ended = computed(() => props.task.status === 'COMPLETED' || props.task.sta
 const elapsed = computed(() => (working.value || checking.value) && !permissions.value.dispute)
 const overdue = computed(() => working.value && campusTimestamp(props.task.deliveryDeadline) < now.value)
 const stage = computed(() => collaborationStage(props.task, session.identity?.id, now.value))
-const timing = computed(() => collaborationTiming(props.task, session.identity?.id, now.value))
+const deadline = computed(() => collaborationDeadline(props.task, session.identity?.id, now.value))
 const pending = computed(() => pendingRelease(props.task, now.value))
 const location = computed(() => {
   const start = [props.task.campus, props.task.location].filter(Boolean).join(' · ')
@@ -155,8 +155,8 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
           {{ stage }}
           <HelpTip v-if="dispute?.status === 'OPEN'" label="平台处理期间" :text="disputePause(task)" />
         </strong>
-        <span v-if="timing.deadline" class="tabular">
-          <span :data-tip="checking ? formatDateTime(task.autoConfirmAt) : undefined">{{ timing.deadline }}</span>
+        <span v-if="deadline" class="tabular">
+          <span :data-tip="checking ? formatDateTime(task.autoConfirmAt) : undefined">{{ deadline }}</span>
           <HelpTip v-if="checking" label="自动验收" text="提交 24 小时后提醒发布人。48 小时内未处理，系统会自动验收。" />
         </span>
         <time v-else-if="mayReview && task.completedAt" :datetime="task.completedAt" :data-tip="formatDateTime(task.completedAt)">
