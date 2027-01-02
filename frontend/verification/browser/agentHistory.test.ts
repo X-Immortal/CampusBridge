@@ -173,6 +173,8 @@ browserTest('审批按业务引用定位已有任务，编辑时保留拟提交�
   }))
   await page.goto(url)
   const card = page.getByRole('region', { name: '操作确认' })
+  await button(page, '停止全部等待').waitFor()
+  assert.equal(await message(page).getAttribute('placeholder'), '直接发消息将拒绝待确认操作…')
   const link = card.getByRole('link', { name: target.label })
   assert.equal(await link.getAttribute('href'), '/tasks/144')
   assert.equal(await link.getAttribute('target'), '_blank')
@@ -299,6 +301,51 @@ browserTest('同轮独立卡片按各自的中断提交，单选点选即发，�
     [{ interruptId: 'second', status: 'resolved', payload: { place: ['图书馆', '食堂'] } }],
     [{ interruptId: 'first', status: 'resolved', payload: { place: '操场' } }]
   ])
+})
+
+browserTest('审批时直接发消息，受理后在原话前逐项显示拒绝并跳过待答问题', async page => {
+  const question = { questionId: 'site', createdAt: '', questions: [
+    { id: 'site', prompt: '在哪个校区？', multiple: false, allowFreeText: true }
+  ] }
+  const approval = { actionName: 'cancel_task', actionTitle: '取消任务', toolCallId: 'cancel',
+    summary: { taskId: 144 }, riskSummary: '结束招募。' }
+  const second = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'publish',
+    summary: { title: '带饭' }, riskSummary: '冻结积分。' }
+  await setup(page, detail({
+    executionState: 'waiting',
+    timeline: [{ kind: 'question', itemId: 'question:site', status: 'pending', question }],
+    pendingInterrupts: [
+      { interruptId: 'one', reason: 'tool_approval', message: '', approval },
+      { interruptId: 'two', reason: 'tool_approval', message: '', approval: second },
+      { interruptId: 'ask', reason: 'ask_user', message: '', question }
+    ]
+  }))
+  const calls: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    calls.push(route.request().postDataJSON())
+    if (calls.length === 1) return route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '未受理' } })
+    return respond(route)
+  })
+  await page.goto(url)
+  await button(page, '查看待确认操作（2）').click()
+  const card = page.getByRole('region', { name: '操作确认' })
+  await button(card, '下一项').click()
+  const text = '先别动，查一下余额'
+  await message(page).fill(text)
+  await button(page.locator('.composer'), '发送').click()
+  await page.getByText('未受理', { exact: true }).waitFor()
+  assert.equal(await message(page).textContent(), text)
+  await card.getByText('冻结积分。').waitFor()
+  assert.equal(await page.locator('.decision').count(), 0)
+  await message(page).press('Enter')
+  await page.getByText('已跳过').waitFor()
+  assert.equal(await card.count(), 0)
+  assert.deepEqual((await page.locator('.decision summary').allInnerTexts()).map(s => s.replace(/\s/g, '')),
+    ['已拒绝取消任务', '已拒绝发布任务'])
+  assert.equal(await page.locator('.decision ~ article').getByText(text).count(), 1)
+  assert.equal(calls.length, 2)
+  assert.equal(calls[1].messages[0].content, text)
+  assert.ok(!calls[1].resume)
 })
 
 browserTest('等待提问时可直接发消息，拒收保留卡片和草稿，受理后只显示一次原话', async page => {

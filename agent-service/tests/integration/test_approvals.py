@@ -264,10 +264,13 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
     )
     assert response.status_code == 200
     try:
-        blocked, _ = await run(client, thread, "已经关闭确认了")
-        assert blocked.status_code == 409
-        await run(client, thread, resume=approval(events, "reject"))
-        assert not stub.publish_requests
+        (pending,) = (await thread_detail(client, thread))["pendingInterrupts"]
+        assert pending["interruptId"] == events[-1]["outcome"]["interrupts"][0]["id"]
+        _, done = await run(client, thread, "同意")
+        assert finished(done) and not stub.publish_requests
+        rows = (await thread_detail(client, thread))["timeline"]
+        (decision,) = [item for item in rows if item["kind"] == "decision"]
+        assert decision["decision"] == "reject" and decision["toolCallId"] == "waiting"
         model.enqueue(
             tool_call(
                 "publish_task_draft",

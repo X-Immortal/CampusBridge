@@ -416,7 +416,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         assert not app.state.services.runs.active
 
 
-async def test_approval_blocks_messages_and_pending_interrupts_block_form_actions(settings):
+async def test_pending_interrupts_block_form_actions_but_accept_messages(settings):
     stub = BusinessStub()
     model = ScriptedModel()
     stub.task["requesterId"] = 202
@@ -435,10 +435,6 @@ async def test_approval_blocks_messages_and_pending_interrupts_block_form_action
             "sourceComponentId": "root",
             "context": {"taskId": 69},
         }
-        blocked_text, _ = await run(client, thread, "算了，先查查余额")
-        assert blocked_text.status_code == 409
-        assert blocked_text.json()["code"] == "INTERRUPT_PENDING"
-
         blocked_action, _ = await run(client, thread, forwardedProps={"userAction": action})
         assert blocked_action.status_code == 409
         assert blocked_action.json()["code"] == "INTERRUPT_PENDING"
@@ -447,18 +443,18 @@ async def test_approval_blocks_messages_and_pending_interrupts_block_form_action
         assert detail["title"] == "帮我接 69 号任务"
         assert detail["pendingInterrupts"][0]["interruptId"] == interrupt["id"]
 
-        _, approved = await run(
-            client,
-            thread,
-            resume=[
-                {
-                    "interruptId": interrupt["id"],
-                    "status": "resolved",
-                    "payload": {"type": "reject"},
-                }
-            ],
+        text = "算了，先查查余额"
+        _, done = await run(client, thread, text)
+        assert finished(done), done
+        assert [call[:2] for call in stub.calls] == [("GET", "/tasks/69")]
+        assert model.calls[-1][-1].text.endswith(text)
+        (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
+        assert (
+            result.tool_call_id == "call_accept" and json.loads(result.text)["code"] == "REJECTED"
         )
-        assert finished(approved), approved
+        assert (await run(client, thread, resume=answer(first, {"type": "approve"})))[
+            0
+        ].status_code == 409
 
         model.enqueue(question_call("sync-question"))
         _, asked = await run(client, thread, "帮我发个跑腿")

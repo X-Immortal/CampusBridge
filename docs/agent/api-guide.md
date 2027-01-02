@@ -33,7 +33,7 @@
 | --- | --- |
 | `idle` | 编辑 Canvas、发送新消息、提交表单。`canContinue` 为 `true` 时可点击继续 |
 | `running` | `isInitiator` 为 `true` 时可追加或停止。其他窗口可查看历史，在执行结束或进入等待后刷新详情 |
-| `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，或停止全部等待。仅等待提问时也可直接发送消息 |
+| `waiting` | 从 `pendingInterrupts` 读取待答问题和待确认调用，按 `interruptId` 分别处理，直接发送消息或停止全部等待 |
 
 **服务重启。** 重新读取会话详情，按当前状态提交答复、发送新消息或继续。执行恢复后，从时间线查看上次调用的回执。写入缺少结果时，回执含 `outcome: "unknown"`。已确认的操作保留决定，仍待答的中断沿用原标识。
 
@@ -78,10 +78,10 @@
 | 运行中追加 | `POST /threads/{threadId}/steer`。正文传 `messages` 中的一条用户消息，或 `forwardedProps.userAction`。按[编辑上下文约定](#53-随输入携带编辑上下文)附上已打开的 Canvas。保存成功返回 `data.messageId`，后续事件沿原流发送 |
 | 停止 | `POST /threads/{threadId}/stop`，无请求体。结束当前执行或全部等待后返回 `data.cancelled: true`。会话空闲时，或本轮已成功或失败、仅剩内部收尾时，返回 `data.cancelled: false` |
 | 继续 | 服务端重新检查继续条件。空闲会话没有未完成的工作时返回 `409 BUSINESS_CONFLICT`。以新 `runId` 调用流接口，传 `"forwardedProps": {"continue": true}`。助手结合原会话和本次所附的编辑上下文重新推理，时间线保留已有内容 |
-| 等待提问时直接发消息 | 所有待答项均为 `ask_user` 时，通过流接口提交一条普通图文消息。服务端将待答问题标为 `cancelled`，按追加输入处理该消息并沿用本轮计时。有待审批操作时发送消息或在等待期间提交表单，返回 `409 INTERRUPT_PENDING` |
+| 等待时直接发消息 | 通过流接口提交一条普通图文消息。受理后，服务端将所有待答问题标为 `cancelled`，对每个待确认调用记录 `reject`，按追加输入处理新消息并沿用本轮计时。等待期间提交表单或点击继续返回 `409 INTERRUPT_PENDING` |
 | 恢复中断 | 以新 `runId` 调用流接口，传 `resume`，`messages` 为空数组，省略 `forwardedProps`。同步问题和工具确认的答复分别见下文 |
 
-Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复或停止。接受答复并恢复执行后，提交窗口成为发起窗口。
+Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求及其事件。等待答复时，同一账号的任一窗口可提交答复、直接发消息或停止。恢复执行后，提交窗口成为发起窗口。
 
 **追加输入。** Steer 成功返回的 `data.messageId` 表示服务端已保存该消息。已开始的工具先完成，助手在下一次推理时按接收顺序使用补充内容。等待答复、停止或服务重启后，客户端可从会话详情查看已接收的消息，恢复或继续时无需重发。
 

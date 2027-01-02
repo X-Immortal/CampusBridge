@@ -39,11 +39,8 @@ export function createConversation(id: string, directory: {
 
   const controls = {
     get viewer() { return log.state === 'running' && !log.initiator },
-    get waitingForQuestions() {
-      return log.state === 'waiting' && log.pending.length > 0 && log.pending.every(item => item.question)
-    },
-    get canSubmitForm() { return available() && log.state !== 'waiting' && !this.viewer },
-    get canSend() { return this.canSubmitForm || (available() && this.waitingForQuestions) },
+    get canSend() { return available() && !this.viewer },
+    get canSubmitForm() { return this.canSend && log.state !== 'waiting' },
     get canResume() { return available() && log.state === 'waiting' },
     get canStop() { return available() && log.state !== 'idle' && !this.viewer },
     get canEdit() { return available() && log.state === 'idle' },

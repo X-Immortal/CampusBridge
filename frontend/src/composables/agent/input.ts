@@ -30,17 +30,16 @@ export function buildInput(command: Command, messageId: string, canvases: Canvas
   }
 }
 
+function localDecision(approval: AgentSchema<'ApprovalDetail'>, decision: AgentSchema<'ApprovalDecision'>, id: string): TimelineItem {
+  return { kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id, decision }
+}
+
 function localReply(command: Exclude<Command, { type: 'message' }>, id: string): TimelineItem | undefined {
   if (command.type === 'continue') return
   if (command.type === 'resume') {
     const { payload, interrupt: { approval } } = command
     if (payload === null) return
-    if (approval) {
-      return {
-        kind: 'decision', approval, toolCallId: approval.toolCallId, itemId: 'decision:' + id,
-        decision: payload.type === 'approve' ? 'approve' : 'reject'
-      }
-    }
+    if (approval) return localDecision(approval, payload.type === 'approve' ? 'approve' : 'reject', id)
     return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, questionId: command.interrupt.question?.questionId, payload }
   }
   return { kind: 'form_reply', role: 'user', itemId: 'form_reply:' + id, payload: command.action }
@@ -56,12 +55,20 @@ function finishQuestion(log: Timeline, questionId: string, replyId?: string) {
 
 export function acceptInput(log: Timeline, command: Command, messageId: string) {
   if (command.type === 'message') {
-    const input = log.items.find(row => row.itemId === 'message:' + messageId)
+    const index = log.items.findIndex(row => row.itemId === 'message:' + messageId)
+    const input = log.items[index]
     if (input && !input.turnStartedAt) input.turnStartedAt = log.startedAt
-    for (const pending of log.pending) {
-      if (pending.question) finishQuestion(log, pending.question.questionId)
+    const decisions: TimelineItem[] = []
+    for (const { question, approval, interruptId } of log.pending) {
+      if (question) finishQuestion(log, question.questionId)
+      if (approval) {
+        const item = localDecision(approval, 'reject', interruptId)
+        item.turnStartedAt = log.startedAt
+        decisions.push(item)
+      }
     }
-    log.pending = log.pending.filter(pending => !pending.question)
+    if (decisions.length) log.items.splice(index, 0, ...decisions)
+    log.pending = []
     return
   }
   const item = localReply(command, messageId)

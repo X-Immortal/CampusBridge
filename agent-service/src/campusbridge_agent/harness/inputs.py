@@ -30,6 +30,7 @@ from pydantic import (
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.state import (
+    ApprovalDecision,
     ApprovalReply,
     ApprovalResume,
     can_continue,
@@ -247,16 +248,22 @@ def prepare_questions(
     return replies
 
 
-def prepare_approval(entry: ResumeEntry, run: RunState, request: ApprovalRequest) -> ResumeEntry:
+def read_decision(entry: ResumeEntry) -> ApprovalDecision:
     try:
         decision = ApprovalReply.model_validate(entry.payload).type
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
     if entry.status != "resolved":
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批答复的状态须为 resolved")
+    return decision
+
+
+def resume_approval(
+    run: RunState, interrupt_id: str, request: ApprovalRequest, decision: ApprovalDecision
+) -> ResumeEntry:
     approval = ApprovalResume(type=decision, target=request.get("target"))
     run.approvals[request["tool_call_id"]] = approval
-    return ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=approval.wire())
+    return ResumeEntry(interrupt_id=interrupt_id, status="resolved", payload=approval.wire())
 
 
 def prepare_input(
@@ -273,28 +280,32 @@ def prepare_input(
     message = None
     if snapshot.interrupts or resume:
         pending = {item.id: interrupt_value(item) for item in snapshot.interrupts}
-        if not resume:
-            if not body.user_message or any(
-                item["type"] != "ask_user" for item in pending.values()
-            ):
-                raise ApiError(
-                    AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
-                )
-            # Complete the question calls before the next model step consumes the queued message.
-            message = user_input(body.user_message, props, context, steer=True)
-            resume = [ResumeEntry(interrupt_id=key, status="cancelled") for key in pending]
-        raw = pending.get(resume[0].interrupt_id)
-        if not raw:
-            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
-        # LangGraph can re-enter sibling calls on a partial resume. Their original
-        # interrupts still require a decision even if the account setting changed.
+        # LangGraph can re-enter siblings on a partial resume, even if settings changed.
         run.resuming = {pending[item.id]["tool_call_id"]: item for item in snapshot.interrupts}
-        if raw["type"] == "ask_user":
-            resume = prepare_questions(pending, resume)
-        elif len(resume) == 1:
-            resume = [prepare_approval(resume[0], run, raw)]
+        if body.user_message:
+            message = user_input(body.user_message, props, context, steer=True)
+            # Resolve every pending call before the next model step reads the new message.
+            resume = [
+                ResumeEntry(interrupt_id=key, status="resolved", payload=None)
+                if request["type"] == "ask_user"
+                else resume_approval(run, key, request, ApprovalDecision.REJECT)
+                for key, request in pending.items()
+            ]
+        elif resume:
+            entry = resume[0]
+            raw = pending.get(entry.interrupt_id)
+            if not raw:
+                raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
+            if raw["type"] == "ask_user":
+                resume = prepare_questions(pending, resume)
+            elif len(resume) == 1:
+                resume = [resume_approval(run, entry.interrupt_id, raw, read_decision(entry))]
+            else:
+                raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
         else:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
+            raise ApiError(
+                AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
+            )
     elif props and props.continuing:
         if not can_continue(snapshot, has_queued_input=has_queued_input):
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前会话没有可继续的内容")

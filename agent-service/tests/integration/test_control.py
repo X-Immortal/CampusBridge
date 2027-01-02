@@ -664,6 +664,53 @@ async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(sett
         assert result.tool_call_id == "cancel" and "已取消" in result.text
 
 
+async def test_message_rejects_only_pending_approvals_and_skips_questions(agent):
+    client, model, stub = agent
+    calls = [
+        tool_call("publish_task", task_fields(), "publish"),
+        tool_call("cancel_task", {"taskId": 69}, "cancel"),
+        question_call("where"),
+        tool_call("delete_task_draft", {"draftId": 100, "draftVersion": 1}, "delete"),
+    ]
+    stub.save(100, task_fields())
+    model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+    thread = await create_thread(client)
+    _, first = await run(client, thread, "帮我处理这些任务")
+    _, partial = await run(client, thread, resume=answer(first, {"type": "approve"}))
+    assert len(partial[-1]["outcome"]["interrupts"]) == 3
+    before = await thread_detail(client, thread)
+    assert len(stub.publish_requests) == 1
+    stub.calls.clear()
+    assert (await run(client, thread, "  "))[0].status_code == 400
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == before["pendingInterrupts"]
+
+    text = "其他的先不动，看看我的余额"
+    _, events = await run(client, thread, text, headers=auth_headers(sid="new-login"))
+    assert finished(events), events
+    assert not stub.calls and 100 in stub.drafts
+    messages = model.calls[-1]
+    results = {m.tool_call_id: json.loads(m.text) for m in messages if isinstance(m, ToolMessage)}
+    assert results["where"] == {"skipped": True}
+    assert results["cancel"]["code"] == results["delete"]["code"] == "REJECTED"
+    assert messages[-1].text.endswith(text)
+    assert sum(m.text.endswith(text) for m in messages) == 1
+
+    detail = await thread_detail(client, thread)
+    assert not detail["pendingInterrupts"]
+    rows = detail["timeline"]
+    decisions = {row["toolCallId"]: row for row in rows if row["kind"] == "decision"}
+    assert {key: row["decision"] for key, row in decisions.items()} == {
+        "publish": "approve",
+        "cancel": "reject",
+        "delete": "reject",
+    }
+    assert decisions["cancel"]["approval"]["target"]["taskId"] == 69
+    assert decisions["delete"]["approval"]["target"]["draftId"] == 100
+    (message,) = [row for row in rows if row.get("content") == text]
+    assert message["turnStartedAt"] == before["turnStartedAt"]
+    assert all(rows.index(row) < rows.index(message) for row in decisions.values())
+
+
 async def test_stop_after_partial_approval_keeps_completed_write(agent):
     client, model, stub = agent
     model.enqueue(
@@ -677,7 +724,7 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
     )
     thread = await create_thread(client)
     _, start = await run(client, thread, "发布任务", runId="current")
-    blocked, _ = await run(client, thread, "换个校区")
+    blocked, _ = await proceed(client, thread)
     assert blocked.status_code == 409 and blocked.json()["code"] == "INTERRUPT_PENDING"
     assert len((await thread_detail(client, thread))["pendingInterrupts"]) == 2
     assert not stub.publish_requests
