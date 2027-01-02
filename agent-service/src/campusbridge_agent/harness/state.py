@@ -3,7 +3,9 @@ from enum import StrEnum
 from langchain_core.messages import BaseMessage
 from langchain_core.runnables import RunnableConfig
 from langgraph.types import StateSnapshot
+from pydantic import Field
 
+from campusbridge_agent.harness.targets import ApprovalTarget
 from campusbridge_agent.schemas import ApiInput, ApiModel, JsonObject
 
 
@@ -44,6 +46,15 @@ class ApprovalReply(ApiInput):
     type: ApprovalDecision
 
 
+class ApprovalResume(ApprovalReply):
+    """Keep the server's target snapshot beside the validated decision in LangGraph."""
+
+    target: ApprovalTarget | None = None
+
+    def wire(self) -> JsonObject:
+        return self.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+
 class InterruptReason(StrEnum):
     ASK_USER = "ask_user"
     TOOL_APPROVAL = "tool_approval"
@@ -55,3 +66,4 @@ class ApprovalDetail(ApiModel):
     action_title: str
     summary: JsonObject
     risk_summary: str
+    target: ApprovalTarget | None = Field(default=None, exclude_if=lambda value: value is None)

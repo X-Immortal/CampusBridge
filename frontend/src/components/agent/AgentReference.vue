@@ -7,7 +7,7 @@ import { X } from '@lucide/vue'
 import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/agent/references'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 
-defineProps<{ item: Reference; removable?: boolean }>()
+defineProps<{ item: Reference; removable?: boolean; wrap?: boolean }>()
 defineEmits<{ remove: [] }>()
 const visible = ref(false)
 const { data, load, error, loading } = useRequest<Awaited<ReturnType<typeof getNotification>>>()
@@ -18,7 +18,7 @@ function previewNotification(id: number) {
 </script>
 
 <template>
-  <span class="reference" :title="removable ? referenceLabel(item) : undefined">
+  <span class="reference" :class="{ wrap }" :title="removable ? referenceLabel(item) : undefined">
     <component :is="referenceKinds[item.type].icon" :size="16" :aria-label="referenceKinds[item.type].name" />
     <button v-if="item.type === 'notification'" class="name" type="button" @click="previewNotification(item.notificationId)">
       {{ referenceLabel(item) }}
@@ -49,6 +49,9 @@ function previewNotification(id: number) {
   color: var(--color-brand);
 }
 .reference > svg { flex: none; }
+.reference.wrap { display: inline; vertical-align: baseline; }
+.wrap > svg { vertical-align: -0.15em; margin-right: 3px; }
+.wrap .name { display: inline; white-space: normal; }
 button { padding: 0; background: transparent; border: 0; }
 .name { display: block; min-width: 0; max-width: 18em; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; color: inherit; font: inherit; font-weight: 500; text-decoration: none; }
 .name:is(:hover, :focus-visible) { text-decoration: underline dashed 1px; text-underline-offset: 0.18em; }

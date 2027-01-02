@@ -36,12 +36,14 @@ def strict_inputs(tool: BaseTool) -> BaseTool:
 
 @dataclass(frozen=True)
 class ToolRegistry:
+    business: BusinessApi
     tools: dict[str, BaseTool]
     validators: dict[str, Validator]
 
     @classmethod
     def build(cls, business: BusinessApi) -> "ToolRegistry":
         return cls(
+            business=business,
             tools={name: business_tool(name, op, business) for name, op in OPERATIONS.items()},
             validators={
                 name: Draft202012Validator(dict(op.schema), format_checker=FORMATS)

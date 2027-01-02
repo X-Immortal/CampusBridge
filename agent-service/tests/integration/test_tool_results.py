@@ -100,7 +100,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
         assert result["errors"] == []
     else:
         assert result["outcome"] == "unknown"
-    assert len(stub.calls) == 1
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69"), ("POST", path)]
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
 
 
@@ -258,7 +258,7 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         assert events[-1]["type"] == "RUN_ERROR"
         assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
         assert len(model.calls) == 1
-        assert [call[:2] for call in stub.calls] == [("POST", "/tasks")]
+        assert [call[:2] for call in stub.calls] == [("GET", "/tasks/69"), ("POST", "/tasks")]
 
         detail = await thread_detail(client, thread)
         assert detail["executionState"] == "idle" and not detail["pendingInterrupts"]
@@ -276,7 +276,7 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         _, done = await run(client, thread, forwardedProps={"continue": True}, headers=refreshed)
         assert finished(done)
         assert_paired_tool_messages(model.calls[-1])
-        assert len(stub.calls) == 1
+        assert len(stub.calls) == 2
 
 
 async def test_empty_reviews_return_a_structured_result(agent):

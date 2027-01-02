@@ -372,6 +372,20 @@ export interface components {
             data: components["schemas"]["ThreadDetail"] | components["schemas"]["TimelinePage"];
             meta: components["schemas"]["ResponseMeta"];
         };
+        /** ApplicationTarget */
+        ApplicationTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "application";
+            /** Taskid */
+            taskId: number;
+            /** Applicationid */
+            applicationId: number;
+            /** Label */
+            label: string;
+        };
         /**
          * ApprovalDecision
          * @enum {string}
@@ -388,7 +402,9 @@ export interface components {
             summary: components["schemas"]["JsonObject"];
             /** Risksummary */
             riskSummary: string;
+            target?: components["schemas"]["ApprovalTarget"] | null;
         };
+        ApprovalTarget: components["schemas"]["TaskTarget"] | components["schemas"]["DraftTarget"] | components["schemas"]["PostTarget"] | components["schemas"]["ReplyTarget"] | components["schemas"]["ApplicationTarget"] | components["schemas"]["ProofTarget"] | components["schemas"]["NegotiationTarget"];
         /**
          * AssistantMessage
          * @description A message from the agent. Content is optional because a turn may consist
@@ -654,6 +670,18 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
+        /** DraftTarget */
+        DraftTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "draft";
+            /** Draftid */
+            draftId: number;
+            /** Label */
+            label: string;
+        };
         /** ErrorResponse */
         ErrorResponse: {
             /** Code */
@@ -820,6 +848,20 @@ export interface components {
             /** Content */
             content: string | (components["schemas"]["TextPart"] | components["schemas"]["ImagePart"])[];
         };
+        /** NegotiationTarget */
+        NegotiationTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "negotiation";
+            /** Taskid */
+            taskId: number;
+            /** Negotiationid */
+            negotiationId: number;
+            /** Label */
+            label: string;
+        };
         /** PageResult[ThreadView] */
         PageResult_ThreadView_: {
             /** Items */
@@ -840,6 +882,32 @@ export interface components {
             message: string;
             question?: components["schemas"]["QuestionCard"] | null;
             approval?: components["schemas"]["ApprovalDetail"] | null;
+        };
+        /** PostTarget */
+        PostTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "post";
+            /** Postid */
+            postId: number;
+            /** Label */
+            label: string;
+        };
+        /** ProofTarget */
+        ProofTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "proof";
+            /** Taskid */
+            taskId: number;
+            /** Proofid */
+            proofId: number;
+            /** Label */
+            label: string;
         };
         /** Question */
         Question: {
@@ -922,6 +990,20 @@ export interface components {
         RenameThread: {
             /** Title */
             title: string;
+        };
+        /** ReplyTarget */
+        ReplyTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "reply";
+            /** Postid */
+            postId: number;
+            /** Replyid */
+            replyId: number;
+            /** Label */
+            label: string;
         };
         /** ResponseMeta */
         ResponseMeta: {
@@ -1027,6 +1109,18 @@ export interface components {
             content: string;
         } & {
             [key: string]: unknown;
+        };
+        /** TaskTarget */
+        TaskTarget: {
+            /**
+             * @description discriminator enum property added by openapi-typescript
+             * @enum {string}
+             */
+            type: "task";
+            /** Taskid */
+            taskId: number;
+            /** Label */
+            label: string;
         };
         /**
          * TextPart

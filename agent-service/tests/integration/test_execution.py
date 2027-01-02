@@ -488,7 +488,10 @@ async def test_another_session_can_stop_remaining_interrupts_after_partial_reply
         headers={**auth_headers(sid="new-login"), "X-Window-Id": str(uuid4())},
     )
     assert response.json()["data"] == {"cancelled": True}
-    assert len(model.calls) == 1 and not stub.calls
+    assert len(model.calls) == 1
+    assert [call[:2] for call in stub.calls] == (
+        [("GET", "/tasks/69")] if kind == "approval" else []
+    )
     _, continued = await run(client, thread, forwardedProps={"continue": True})
     assert finished(continued)
     assert not (await thread_detail(client, thread))["pendingInterrupts"]

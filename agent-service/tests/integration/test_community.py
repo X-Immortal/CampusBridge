@@ -110,7 +110,15 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
             "/posts/73",
             "/posts/73/replies",
             "/posts/73/replies/11/children",
+            "/posts/73",
         ]
+        target = events[-1]["outcome"]["interrupts"][0]["metadata"]["target"]
+        assert target == {
+            "type": "reply",
+            "postId": 73,
+            "replyId": 12,
+            "label": f"{post['title']} · 回复 #12",
+        }
         _, final = await run(client, thread, resume=approval(events))
         assert finished(final)
         assert any(

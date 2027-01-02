@@ -29,10 +29,16 @@ from pydantic import (
 )
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ApprovalReply, can_continue, snapshot_messages
+from campusbridge_agent.harness.state import (
+    ApprovalReply,
+    ApprovalResume,
+    can_continue,
+    snapshot_messages,
+)
 from campusbridge_agent.messages import (
     ANSWER,
     Answer,
+    ApprovalRequest,
     CanvasContext,
     InterruptValue,
     MessageMetadata,
@@ -241,17 +247,16 @@ def prepare_questions(
     return replies
 
 
-def prepare_approval(entry: ResumeEntry, run: RunState, call_id: str) -> ResumeEntry:
+def prepare_approval(entry: ResumeEntry, run: RunState, request: ApprovalRequest) -> ResumeEntry:
     try:
         decision = ApprovalReply.model_validate(entry.payload).type
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
     if entry.status != "resolved":
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批答复的状态须为 resolved")
-    run.approvals[call_id] = decision
-    return ResumeEntry(
-        interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}
-    )
+    approval = ApprovalResume(type=decision, target=request.get("target"))
+    run.approvals[request["tool_call_id"]] = approval
+    return ResumeEntry(interrupt_id=entry.interrupt_id, status="resolved", payload=approval.wire())
 
 
 def prepare_input(
@@ -287,7 +292,7 @@ def prepare_input(
         if raw["type"] == "ask_user":
             resume = prepare_questions(pending, resume)
         elif len(resume) == 1:
-            resume = [prepare_approval(resume[0], run, raw["tool_call_id"])]
+            resume = [prepare_approval(resume[0], run, raw)]
         else:
             raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
     elif props and props.continuing:

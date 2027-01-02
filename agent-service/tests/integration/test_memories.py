@@ -742,7 +742,7 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
         if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "balance"
     )
     assert points["balance"] == 0
-    assert [call[:2] for call in stub.calls] == [("GET", "/points")]
+    assert [call[:2] for call in stub.calls] == [("GET", "/points"), ("GET", "/task-drafts/99")]
     _, events = await run(client, thread, resume=approval(start), headers=headers)
     assert finished(events)
     assert any(

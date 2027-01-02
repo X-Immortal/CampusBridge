@@ -18,6 +18,7 @@ from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE, AgentErrorCode
 from campusbridge_agent.harness.approval import approval_detail
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
+    ApprovalResume,
     graph_config,
     snapshot_messages,
 )
@@ -92,7 +93,8 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
         assert call["id"]
         if context.run.stop_reason:
             return cancelled_result(call, context.run.resuming.get(call["id"]))
-        if context.run.approvals.get(call["id"]) == ApprovalDecision.APPROVE:
+        approval = context.run.approvals.get(call["id"])
+        if approval and approval.type == ApprovalDecision.APPROVE:
             # An ID-keyed LangGraph resume is in memory until the tool returns.
             # Retire the prompt before dispatch so a crash cannot offer it again.
             info = runtime.execution_info
@@ -105,7 +107,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
                         "checkpoint_id": info.checkpoint_id,
                     }
                 },
-                [(INTERRUPT, ()), (RESUME, [{"type": ApprovalDecision.APPROVE.value}])],
+                [(INTERRUPT, ()), (RESUME, [approval.wire()])],
                 info.task_id,
             )
         return await handler(request)
@@ -198,11 +200,15 @@ async def record_incomplete_tools(
     assert isinstance(saver, BaseCheckpointSaver)
     checkpoint = await saver.aget_tuple(snapshot.config)
     assert checkpoint
-    approved = {
-        task_id
-        for task_id, channel, value in checkpoint.pending_writes or ()
-        if channel == RESUME and value == [{"type": ApprovalDecision.APPROVE.value}]
-    }
+    approved: dict[str, ApprovalResume] = {}
+    for task_id, channel, value in checkpoint.pending_writes or ():
+        if channel != RESUME:
+            continue
+        match value:
+            case [{"type": "approve"} as marker]:
+                approved[task_id] = ApprovalResume.model_validate(marker)
+            case _:
+                continue
     origin = next(m for m in reversed(snapshot_messages(snapshot)) if isinstance(m, AIMessage))
     for task in missing:
         # create_agent dispatches one Send per tool call. Its path contains the
@@ -216,7 +222,9 @@ async def record_incomplete_tools(
             else interrupted_result(call, failure or "上次执行意外中断")
         )
         if task.id in approved:
-            panel = approval_detail(result.tool_call_id, call["name"], call["args"])
+            panel = approval_detail(
+                result.tool_call_id, call["name"], call["args"], approved[task.id].target
+            )
             result.response_metadata.update(
                 MessageMetadata(approval=panel, decision=ApprovalDecision.APPROVE).wire()
             )

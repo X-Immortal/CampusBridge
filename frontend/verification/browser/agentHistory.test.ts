@@ -159,13 +159,42 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
   }
 })
 
+browserTest('审批按业务引用定位已有任务，编辑时保留拟提交的标题，旧记录保留编号', async page => {
+  const target = { type: 'task' as const, taskId: 144, label: '带包猫粮回三组团' }
+  const cancel = { toolCallId: 'cancel', actionName: 'cancel_task', actionTitle: '取消任务',
+    summary: { taskId: 144 }, target, riskSummary: '结束招募。' }
+  const edit = { toolCallId: 'edit', actionName: 'edit_task', actionTitle: '编辑招募中的任务',
+    summary: { taskId: 144, title: '带两包猫粮回三组团' }, target, riskSummary: '修改后重新检查内容。' }
+  await setup(page, detail({
+    executionState: 'waiting',
+    pendingInterrupts: [cancel, edit, { ...cancel, toolCallId: 'old', target: undefined }].map(approval => ({
+      interruptId: approval.toolCallId, reason: 'tool_approval', message: '', approval
+    }))
+  }))
+  await page.goto(url)
+  const card = page.getByRole('region', { name: '操作确认' })
+  const link = card.getByRole('link', { name: target.label })
+  assert.equal(await link.getAttribute('href'), '/tasks/144')
+  assert.equal(await link.getAttribute('target'), '_blank')
+  assert.equal(await card.locator('.preview').count(), 0)
+  await button(card, '下一项').click()
+  await link.waitFor()
+  await card.getByText(edit.summary.title, { exact: true }).waitFor()
+  assert.equal(await card.getByText('任务编号').count(), 0)
+  await button(card, '下一项').click()
+  await card.getByText('任务编号').waitFor()
+  await card.getByText('144').waitFor()
+  assert.equal(await link.count(), 0)
+})
+
 browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，决定可展开复查', async page => {
   await page.setViewportSize({ width: 375, height: 700 })
   const publish = { toolCallId: 'publish', actionName: 'publish_task', actionTitle: '发布任务',
     summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
   const content = '校园开放日的活动安排。'.repeat(20)
   const reply = { toolCallId: 'reply', actionName: 'reply_to_post', actionTitle: '回复社区帖子',
-    summary: { content, postId: 42 }, riskSummary: '回复将公开展示。' }
+    summary: { content, postId: 42, parentReplyId: 12 }, riskSummary: '回复将公开展示。',
+    target: { type: 'reply' as const, postId: 42, replyId: 12, label: '校园开放日 · 回复 #12' } }
   await setup(page, detail({
     executionState: 'waiting',
     pendingInterrupts: [publish, reply].map(approval => ({
@@ -185,6 +214,8 @@ browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，�
   await card.getByText('将冻结 10 积分').waitFor()
   await button(card, '下一项').click()
   await card.getByText('回复将公开展示。').waitFor()
+  assert.equal(await card.getByRole('link').getAttribute('href'), '/posts/42?reply=12')
+  assert.equal(await card.getByText('回复对象').count(), 0)
   await button(card, '展开全部').click()
   await card.getByText(content, { exact: true }).waitFor()
   assert.equal(await card.evaluate(el => el.scrollWidth > el.clientWidth), false)
@@ -198,6 +229,7 @@ browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，�
   const decision = page.locator('.decision')
   assert.equal(await decision.getByText(content).isVisible(), false)
   await decision.getByText('已拒绝').click()
+  assert.equal(await decision.getByRole('link', { name: reply.target.label }).getAttribute('href'), '/posts/42?reply=12')
   await decision.getByText(content, { exact: true }).waitFor()
 })
 

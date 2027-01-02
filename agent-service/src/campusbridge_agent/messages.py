@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 from datetime import UTC, datetime
-from typing import Annotated, Any, Literal, Self
+from typing import Annotated, Any, Literal, NotRequired, Self
 
 from langchain.agents.middleware.human_in_the_loop import ToolApprovalRequest
 from langchain_core.messages import BaseMessage, HumanMessage, ToolMessage
@@ -11,6 +11,7 @@ from pydantic import Field, StrictBool, StringConstraints, TypeAdapter, model_va
 from typing_extensions import TypedDict
 
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
+from campusbridge_agent.harness.targets import ApprovalTarget
 from campusbridge_agent.schemas import ApiInput, ApiModel, Identifier, JsonObject
 
 type Answer = str | dict[str, str | list[str]]
@@ -146,7 +147,11 @@ class AskUserRequest(TypedDict):
     response_metadata: QuestionMetadata
 
 
-type InterruptValue = AskUserRequest | ToolApprovalRequest
+class ApprovalRequest(ToolApprovalRequest):
+    target: NotRequired[ApprovalTarget]
+
+
+type InterruptValue = AskUserRequest | ApprovalRequest
 INTERRUPT_VALUE = TypeAdapter(Annotated[InterruptValue, Field(discriminator="type")])
 
 

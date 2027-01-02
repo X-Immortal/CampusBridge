@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     # LangGraph publishes graph.state under a namespace package without a local py.typed.
     from langgraph.graph.state import CompiledStateGraph  # pyright: ignore[reportMissingTypeStubs]
 
-    from campusbridge_agent.harness.state import ApprovalDecision
+    from campusbridge_agent.harness.state import ApprovalResume
 
 
 type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTICATION_REQUIRED]
@@ -26,7 +26,7 @@ type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTIC
 @dataclass(slots=True)
 class RunState:
     resuming: dict[str, Interrupt] = field(default_factory=dict[str, Interrupt])
-    approvals: dict[str, "ApprovalDecision"] = field(default_factory=dict[str, "ApprovalDecision"])
+    approvals: dict[str, "ApprovalResume"] = field(default_factory=dict[str, "ApprovalResume"])
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
     stoppable: bool = True

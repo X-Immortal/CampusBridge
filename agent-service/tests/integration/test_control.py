@@ -659,7 +659,7 @@ async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(sett
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, events = await proceed(client, thread)
-        assert finished(events) and not stub.calls
+        assert finished(events) and [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
         (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
         assert result.tool_call_id == "cancel" and "已取消" in result.text
 
@@ -722,6 +722,10 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
     if scenario == "waiting":
         calls.insert(0, publish)
     elif scenario == "approved":
+        stub.save(100, task_fields())
+        publish = tool_call(
+            "publish_task_draft", {"draftId": 100, "draftVersion": 1, **task_fields()}, "publish"
+        )
         calls = [publish, read, question_call("where")]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     app = app_with_model(settings, model, stub)
@@ -790,6 +794,11 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
         assert lost.status == "error" and json.loads(lost.text)["outcome"] == "unknown"
         if scenario == "approved":
             assert lost.response_metadata["decision"] == "approve"
+            assert lost.response_metadata["approval"]["target"] == {
+                "type": "draft",
+                "draftId": 100,
+                "label": "代取快递",
+            }
         detail = await thread_detail(client, thread)
         assert detail["executionState"] == "idle"
         assert [m.get("content") for m in detail["timeline"]].count("在北门") == 1

@@ -4,6 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Hand } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { PendingApproval } from '@/composables/agent/turns'
 import AgentFields from './AgentFields.vue'
+import AgentReference from './AgentReference.vue'
 
 const props = defineProps<{ requests: PendingApproval[]; disabled: boolean }>()
 defineEmits<{ decide: [interrupt: PendingApproval, decision: AgentSchema<'ApprovalDecision'>] }>()
@@ -13,10 +14,17 @@ const expanded = ref<string>()
 const page = computed(() => Math.max(0, props.requests.findIndex(item => item.interruptId === selected.value)))
 const current = computed(() => props.requests[page.value])
 const approval = computed(() => current.value.approval)
-const title = computed(() => typeof approval.value.summary.title === 'string' ? approval.value.summary.title : '')
-const fields = computed(() => Object.entries(approval.value.summary)
-  .filter(([key]) => key !== 'title' || !title.value)
-  .sort(([a], [b]) => Number(b.endsWith('Id')) - Number(a.endsWith('Id'))))
+const title = computed(() => !approval.value.target && typeof approval.value.summary.title === 'string' ? approval.value.summary.title : '')
+const fields = computed(() => {
+  const { summary, target } = approval.value
+  return Object.entries(summary)
+    .filter(([key]) => {
+      if (!target) return key !== 'title' || !title.value
+      if (key === 'parentReplyId') return target.type !== 'reply'
+      return !key.endsWith('Id') || !Object.hasOwn(target, key)
+    })
+    .sort(([a], [b]) => Number(b.endsWith('Id')) - Number(a.endsWith('Id')))
+})
 const open = computed(() => expanded.value === current.value.interruptId)
 const preview = computed(() => {
   const entries = fields.value.slice(0, 3)
@@ -47,7 +55,7 @@ const preview = computed(() => {
       </nav>
     </header>
     <div class="body">
-      <strong>允许助手{{ approval.actionTitle }}<template v-if="title">「{{ title }}」</template>吗？</strong>
+      <strong>允许助手{{ approval.actionTitle }}<AgentReference v-if="approval.target" :item="approval.target" wrap /><template v-else-if="title">「{{ title }}」</template>吗？</strong>
       <p>{{ approval.riskSummary }}</p>
       <div v-if="fields.length" class="preview">
         <AgentFields :data="open ? Object.fromEntries(fields) : preview.data" />

@@ -12,6 +12,7 @@ import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
+import AgentReference from './AgentReference.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
 import { inlineSurfaces } from '@/composables/agent/surface'
@@ -94,6 +95,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
               <span>{{ item.decision === 'approve' ? '已同意' : '已拒绝' }}</span>
               {{ item.approval.actionTitle }}
             </summary>
+            <AgentReference v-if="item.approval.target" :item="item.approval.target" wrap />
             <AgentFields v-if="Object.keys(item.approval.summary).length" :data="item.approval.summary" />
             <small class="muted">{{ item.approval.riskSummary }}</small>
           </details>

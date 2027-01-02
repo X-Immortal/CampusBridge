@@ -271,6 +271,8 @@ async def pending_publish(services):
         )
     )
     _, events = await run(client, thread, "发布这个草稿", headers=headers)
+    panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert panel["target"] == {"type": "draft", "draftId": draft["id"], "label": fields["title"]}
     return thread, draft, fields, approval(events)
 
 

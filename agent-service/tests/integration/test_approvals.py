@@ -1,7 +1,7 @@
 import json
 
 import pytest
-from core_data import application, error_response, negotiation
+from core_data import application, candidate, error_response, negotiation
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
     PREFIX,
@@ -41,12 +41,15 @@ async def test_publish_after_restart_uses_displayed_content_with_fresh_credentia
         assert panel["summary"]["draftId"] == 100 and panel["summary"]["draftVersion"] == 1
         assert panel["summary"]["routeHint"] == fields["routeHint"]
         assert "冻结 15 积分" in panel["riskSummary"]
-        assert not stub.calls
+        assert panel["target"] == {"type": "draft", "draftId": 100, "label": fields["title"]}
+        assert [c[:2] for c in stub.calls] == [("GET", "/task-drafts/100")]
+        stub.calls.clear()
 
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         history = await thread_detail(client, thread)
         history_panel = history["pendingInterrupts"][0]["approval"]
+        assert history_panel["target"] == panel["target"]
         assert history_panel["summary"] == panel["summary"]
         assert history_panel["toolCallId"] == panel["toolCallId"] == "post"
         consent = approval(start)
@@ -79,13 +82,18 @@ async def test_rejection_is_a_decision_and_new_call_can_change_target(agent):
     thread = await create_thread(client)
     first = {"taskId": 69, "applicationId": 7, "termsVersion": 3}
     second = {**first, "applicationId": 8}
+    stub.routes["GET", "/tasks/69/applications"] = [
+        candidate(7, 202, "小桥", "明天到"),
+        candidate(8, 203, "小舟", "马上出发"),
+    ]
     stub.routes["POST", "/tasks/69/applications/8/accept"] = application(
         8, 203, "马上出发", accepted=True
     )
     model.enqueue(tool_call("select_task_applicant", first, "first"))
     _, asked = await run(client, thread, "选[甲](cb://application/69/7)")
     _, declined = await run(client, thread, resume=approval(asked, "reject"))
-    assert not stub.calls
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69/applications")]
+    stub.calls.clear()
     assert not any(e["type"] == "TOOL_CALL_RESULT" for e in declined)
     assert any(isinstance(m, ToolMessage) and "REJECTED" in m.text for m in model.calls[-1])
     model.enqueue(tool_call("select_task_applicant", second, "second"))
@@ -93,7 +101,14 @@ async def test_rejection_is_a_decision_and_new_call_can_change_target(agent):
     pending = new[-1]["outcome"]["interrupts"][0]["metadata"]
     assert pending["summary"] == {"taskId": 69, "applicationId": 8, "termsVersion": 3}
     assert (await run(client, thread, resume=approval(asked)))[0].status_code == 409
-    assert not stub.calls
+    assert pending["target"] == {
+        "type": "application",
+        "taskId": 69,
+        "applicationId": 8,
+        "label": "小舟 · 申请 #8",
+    }
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69/applications")]
+    stub.calls.clear()
     _, final = await run(client, thread, resume=approval(new))
     assert finished(final)
     assert [c[:3] for c in stub.calls] == [
@@ -106,13 +121,17 @@ async def test_rejection_is_a_decision_and_new_call_can_change_target(agent):
     ]
 
 
-async def test_edit_task_forwards_full_content_without_loading_task(agent):
+async def test_edit_task_distinguishes_current_target_from_proposed_title(agent):
     client, model, stub = agent
-    fields = {**task_fields(), "location": "北门", "routeHint": "交接处蓝色箱子"}
+    fields = {**task_fields(), "title": "新标题", "location": "北门", "routeHint": "交接处蓝色箱子"}
     thread = await create_thread(client)
     model.enqueue(tool_call("edit_task", {"taskId": 69, "termsVersion": 3, **fields}))
     _, events = await run(client, thread, "取件位置改成北门")
-    assert not stub.calls
+    panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert panel["target"] == {"type": "task", "taskId": 69, "label": stub.task["title"]}
+    assert panel["summary"]["title"] == "新标题"
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
+    stub.calls.clear()
     _, done = await run(client, thread, resume=approval(events))
     assert finished(done)
     ((method, path, sent, _),) = stub.calls
@@ -135,9 +154,12 @@ async def test_proof_replacement_is_decided_by_business_api(agent):
         "按刚才的说明验收[凭证](cb://proof/69/42)",
     )
     assert panel[-1]["outcome"]["interrupts"][0]["metadata"]["summary"]["proofId"] == 41
+    target = panel[-1]["outcome"]["interrupts"][0]["metadata"]["target"]
+    assert target["type"] == "proof" and target["proofId"] == 41
     _, events = await run(client, thread, resume=approval(panel))
     assert [c[:3] for c in stub.calls] == [
-        ("POST", "/tasks/69/completion/confirm", {"proofId": 41})
+        ("GET", "/tasks/69", {}),
+        ("POST", "/tasks/69/completion/confirm", {"proofId": 41}),
     ]
     for output in (events, model.calls[-1]):
         assert "TASK_STATE_CONFLICT" in str(output) and "当前任务状态不允许此操作" in str(output)
@@ -152,7 +174,12 @@ async def test_approval_accepts_only_a_single_decision_for_the_pending_call(agen
     schema = item["responseSchema"]
     assert list(schema["properties"]) == schema["required"] == ["type"]
     assert schema["additionalProperties"] is False
-    for payload in [{"type": "approve", "taskId": 70}, {"type": "edit"}, {}]:
+    for payload in [
+        {"type": "approve", "taskId": 70},
+        {"type": "approve", "target": {"type": "task", "taskId": 70, "label": "另一条任务"}},
+        {"type": "edit"},
+        {},
+    ]:
         consent = approval(events)
         consent[0]["payload"] = payload
         response, _ = await run(client, thread, resume=consent)
@@ -160,7 +187,7 @@ async def test_approval_accepts_only_a_single_decision_for_the_pending_call(agen
     cancelled = approval(events)
     cancelled[0]["status"] = "cancelled"
     assert (await run(client, thread, resume=cancelled))[0].status_code == 400
-    assert not stub.calls
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
     await run(client, thread, resume=approval(events, decision="reject"))
 
 
@@ -186,9 +213,10 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
         body["rejectionReason"] = args["rejectionReason"] = "仍需交付"
     model.enqueue(tool_call("handle_task_release", args))
     _, events = await run(client, thread, "处理解除申请")
-    assert not stub.calls
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
     summary = events[-1]["outcome"]["interrupts"][0]["metadata"]
     assert summary["summary"]["negotiationId"] == 7
+    assert summary["target"]["type"] == "negotiation" and summary["target"]["negotiationId"] == 7
     assert ("退回" in summary["riskSummary"]) == (action == "ACCEPT")
     _, done = await run(client, thread, resume=approval(events))
     assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
@@ -315,6 +343,11 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
     assert finished(done), done
     assert set(stub.drafts) == {100}
     assert sum(call[0] == "DELETE" for call in stub.calls) == 1
+    assert sorted(path for method, path, *_ in stub.calls if method == "GET") == [
+        "/task-drafts/100",
+        "/task-drafts/101",
+        "/tasks/69",
+    ]
     detail = await thread_detail(client, thread)
     assert not detail["pendingInterrupts"]
     decisions = {
@@ -327,3 +360,43 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
     assert results == {"second": "success", "third": "success"}
     for stream, calls in ((events, ["third"]), (partial, ["second"]), (done, [])):
         assert [e["toolCallId"] for e in stream if e["type"] == "TOOL_CALL_RESULT"] == calls
+
+
+async def test_cancel_target_uses_business_title_and_survives_rename(agent):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    model.enqueue(tool_call("cancel_task", {"taskId": 69.0}, "cancel"))
+    _, events = await run(client, thread, "取消[别的名字](cb://task/69)")
+    target = {"type": "task", "taskId": 69, "label": stub.task["title"]}
+    assert events[-1]["outcome"]["interrupts"][0]["metadata"]["target"] == target
+    stub.task["title"] = "改名后的任务"
+    assert (await thread_detail(client, thread))["pendingInterrupts"][0]["approval"][
+        "target"
+    ] == target
+    _, done = await run(client, thread, resume=approval(events, "reject"))
+    assert finished(done)
+    history = (await thread_detail(client, thread))["timeline"]
+    (decision,) = [item for item in history if item["kind"] == "decision"]
+    assert decision["approval"]["target"] == target
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
+
+
+@pytest.mark.parametrize("status", [401, 404])
+async def test_target_lookup_respects_authentication_and_missing_records(agent, status):
+    client, model, stub = agent
+    thread = await create_thread(client)
+    code = (
+        ErrorResponseCode.AUTHENTICATION_REQUIRED
+        if status == 401
+        else ErrorResponseCode.TASK_NOT_FOUND
+    )
+    stub.routes["GET", "/tasks/144"] = error_response(status, code, "无法读取任务")
+    model.enqueue(tool_call("cancel_task", {"taskId": 144}, "cancel"))
+    _, events = await run(client, thread, "取消任务")
+    if status == 401:
+        assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
+        assert not (await thread_detail(client, thread))["pendingInterrupts"]
+    else:
+        panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
+        assert panel["target"] == {"type": "task", "taskId": 144, "label": "任务 #144"}
+    assert [c[:2] for c in stub.calls] == [("GET", "/tasks/144")]

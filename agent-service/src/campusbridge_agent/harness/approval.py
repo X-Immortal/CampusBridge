@@ -6,8 +6,9 @@ from typing import Any
 from langchain.agents import AgentState
 from langchain.agents.middleware import HumanInTheLoopMiddleware
 from langchain_core.messages import ToolMessage
+from langgraph.errors import GraphInterrupt
 from langgraph.prebuilt.tool_node import ToolCallRequest
-from langgraph.types import Command
+from langgraph.types import Command, Interrupt
 
 from campusbridge_agent.clients.business_api import BusinessApiError, WriteNotSent
 from campusbridge_agent.clients.generated.models.create_task_request_reward_type import (
@@ -18,7 +19,8 @@ from campusbridge_agent.clients.generated.models.handle_negotiation_request_acti
 )
 from campusbridge_agent.errors import UNCERTAIN_WRITE_NOTICE
 from campusbridge_agent.harness.state import ApprovalDecision, ApprovalDetail
-from campusbridge_agent.messages import MessageMetadata
+from campusbridge_agent.harness.targets import ApprovalTarget, approval_target
+from campusbridge_agent.messages import MessageMetadata, interrupt_value
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, ToolStatus
 from campusbridge_agent.settings import AccountSettings
@@ -29,7 +31,15 @@ from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
 logger = logging.getLogger(__name__)
 
 
-def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDetail:
+def saved_target(pending: Interrupt) -> ApprovalTarget | None:
+    value = interrupt_value(pending)
+    assert value["type"] == "tool_approval"
+    return value.get("target")
+
+
+def approval_detail(
+    call_id: str, name: str, summary: JsonObject, target: ApprovalTarget | None = None
+) -> ApprovalDetail:
     """Describe the same tool call in the pending panel and the timeline."""
     title, effect = CONFIRMATIONS[name]
     if (
@@ -60,6 +70,7 @@ def approval_detail(call_id: str, name: str, summary: JsonObject) -> ApprovalDet
         action_title=title,
         summary=summary,
         risk_summary=effect,
+        target=target,
     )
 
 
@@ -99,22 +110,33 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
         context = request.runtime.context  # pyright: ignore[reportUnknownMemberType]
         assert isinstance(context, AgentRuntimeContext) and call_id is not None
         started = perf_counter()
+        pending = context.run.resuming.get(call_id)
+        target = saved_target(pending) if pending else None
         try:
             self.registry.validate(name, call["args"])
-            if call_id in context.run.resuming or (
+            if pending or (
                 name in self.interrupt_on
                 and (await self.accounts.get(context.user_id)).confirm_important_actions
             ):
+                if not pending:
+                    target = await approval_target(self.registry.business, context, call["args"])
                 result = await super().awrap_tool_call(request, handler)
             else:
                 result = await handler(request)
             assert isinstance(result, ToolMessage)
+        except GraphInterrupt as exc:
+            # Attach the label to the persisted per-call interrupt, outside executable args.
+            if target:
+                (prompt,) = exc.args[0]
+                prompt.value["target"] = target.model_dump(mode="json", by_alias=True)
+            raise
         except BusinessApiError as exc:
             result = business_error(call_id, exc, writing=name in WRITE_TOOLS)
-        decision = context.run.approvals.get(call_id)
+        approval = context.run.approvals.get(call_id)
+        decision = approval.type if approval else None
         metadata = MessageMetadata(decision=decision)
         if decision:
-            metadata.approval = approval_detail(call_id, name, call["args"])
+            metadata.approval = approval_detail(call_id, name, call["args"], target)
             if decision == ApprovalDecision.REJECT:
                 result = result_message(
                     call_id,

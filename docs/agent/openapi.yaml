@@ -1166,6 +1166,32 @@ components:
       - data
       - meta
       title: ApiResponse[Union[ThreadDetail, TimelinePage]]
+    ApplicationTarget:
+      properties:
+        type:
+          type: string
+          const: application
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        applicationId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Applicationid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - taskId
+      - applicationId
+      - label
+      title: ApplicationTarget
     ApprovalDecision:
       type: string
       enum:
@@ -1188,6 +1214,10 @@ components:
         riskSummary:
           type: string
           title: Risksummary
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/ApprovalTarget'
+          - type: 'null'
       type: object
       required:
       - toolCallId
@@ -1196,6 +1226,25 @@ components:
       - summary
       - riskSummary
       title: ApprovalDetail
+    ApprovalTarget:
+      oneOf:
+      - $ref: '#/components/schemas/TaskTarget'
+      - $ref: '#/components/schemas/DraftTarget'
+      - $ref: '#/components/schemas/PostTarget'
+      - $ref: '#/components/schemas/ReplyTarget'
+      - $ref: '#/components/schemas/ApplicationTarget'
+      - $ref: '#/components/schemas/ProofTarget'
+      - $ref: '#/components/schemas/NegotiationTarget'
+      discriminator:
+        propertyName: type
+        mapping:
+          application: '#/components/schemas/ApplicationTarget'
+          draft: '#/components/schemas/DraftTarget'
+          negotiation: '#/components/schemas/NegotiationTarget'
+          post: '#/components/schemas/PostTarget'
+          proof: '#/components/schemas/ProofTarget'
+          reply: '#/components/schemas/ReplyTarget'
+          task: '#/components/schemas/TaskTarget'
     AssistantMessage:
       properties:
         subagentRunId:
@@ -1659,6 +1708,26 @@ components:
       - source
       title: DocumentPart
       description: A document part.
+    DraftTarget:
+      properties:
+        type:
+          type: string
+          const: draft
+          title: Type
+        draftId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Draftid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - draftId
+      - label
+      title: DraftTarget
     ErrorResponse:
       properties:
         code:
@@ -1992,6 +2061,32 @@ components:
       - role
       - content
       title: MessageItem
+    NegotiationTarget:
+      properties:
+        type:
+          type: string
+          const: negotiation
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        negotiationId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Negotiationid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - taskId
+      - negotiationId
+      - label
+      title: NegotiationTarget
     PageResult_ThreadView_:
       properties:
         items:
@@ -2039,6 +2134,52 @@ components:
       - reason
       - message
       title: PendingInterrupt
+    PostTarget:
+      properties:
+        type:
+          type: string
+          const: post
+          title: Type
+        postId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Postid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - postId
+      - label
+      title: PostTarget
+    ProofTarget:
+      properties:
+        type:
+          type: string
+          const: proof
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        proofId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Proofid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - taskId
+      - proofId
+      - label
+      title: ProofTarget
     Question:
       properties:
         id:
@@ -2188,6 +2329,32 @@ components:
       required:
       - title
       title: RenameThread
+    ReplyTarget:
+      properties:
+        type:
+          type: string
+          const: reply
+          title: Type
+        postId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Postid
+        replyId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Replyid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - postId
+      - replyId
+      - label
+      title: ReplyTarget
     ResponseMeta:
       properties:
         requestId:
@@ -2404,6 +2571,26 @@ components:
       - content
       title: SystemMessage
       description: Instructions from the system.
+    TaskTarget:
+      properties:
+        type:
+          type: string
+          const: task
+          title: Type
+        taskId:
+          type: integer
+          exclusiveMaximum: 9.223372036854776e+18
+          exclusiveMinimum: 0.0
+          title: Taskid
+        label:
+          type: string
+          title: Label
+      type: object
+      required:
+      - type
+      - taskId
+      - label
+      title: TaskTarget
     TextPart:
       properties:
         type:
