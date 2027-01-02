@@ -13,6 +13,7 @@ function waitingFor(question: AgentSchema<'QuestionCard'>) {
 
 browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开且保留办理结果', async page => {
   const turnStartedAt = new Date(Date.now() - 8000).toISOString()
+  const published = JSON.stringify({ id: 44, uri: 'cb://task/44' })
   const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'publish', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
   const state = detail({
     executionState: 'waiting', turnStartedAt,
@@ -36,13 +37,13 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     state.turnStartedAt = null
     state.timeline.push(
       { kind: 'decision', itemId: 'decision:p', decision: 'approve', toolCallId: 'publish', approval, turnStartedAt },
-      { kind: 'tool_result', itemId: 'result:p', toolCallId: 'publish', status: 'success', content: '{"id":44}', turnStartedAt },
+      { kind: 'tool_result', itemId: 'result:p', toolCallId: 'publish', status: 'success', content: published, turnStartedAt },
       { kind: 'message', role: 'assistant', itemId: 'message:answer', content: progress, turnStartedAt },
       { kind: 'message', role: 'assistant', itemId: 'message:answer:1', content, durationMs: 12600, turnStartedAt }
     )
     const events = [
       { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
-      { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId: 'publish', messageId: 'p', content: '{"id":44}', metadata: { status: 'success' } },
+      { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId: 'publish', messageId: 'p', content: published, metadata: { status: 'success' } },
       { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
       { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer', delta: progress },
       { type: 'TEXT_MESSAGE_END', messageId: 'answer' },

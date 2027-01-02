@@ -5,16 +5,16 @@ import {
 } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 import { imagePath } from './imageReference'
-import { referenceRoute } from '../references'
+import { parseReferenceLink, referenceRoute } from '../references'
 import type { AgentSchema } from '@/api/agent'
 
 const actions = {
-  create_task_draft: { title: '保存任务草稿', icon: FilePenLine },
-  update_task_draft: { title: '修改任务草稿', icon: FilePenLine },
+  create_task_draft: { title: '保存任务草稿', icon: FilePenLine, recordLabel: '查看草稿' },
+  update_task_draft: { title: '修改任务草稿', icon: FilePenLine, recordLabel: '查看草稿' },
   delete_task_draft: { title: '删除任务草稿', icon: Trash2 },
-  publish_task_draft: { title: '发布草稿', icon: Send },
-  publish_task: { title: '发布任务', icon: Send },
-  edit_task: { title: '编辑任务', icon: FilePenLine },
+  publish_task_draft: { title: '发布草稿', icon: Send, recordLabel: '查看任务' },
+  publish_task: { title: '发布任务', icon: Send, recordLabel: '查看任务' },
+  edit_task: { title: '编辑任务', icon: FilePenLine, recordLabel: '查看任务' },
   cancel_task: { title: '取消任务', icon: Ban },
   accept_task_directly: { title: '直接接单', icon: ClipboardList },
   submit_task_application: { title: '提交接单申请', icon: Send },
@@ -29,11 +29,11 @@ const actions = {
   open_task_dispute: { title: '发起争议', icon: FilePenLine },
   add_dispute_evidence: { title: '补充举证', icon: FilePenLine },
   submit_fulfillment_review: { title: '提交评价', icon: Star },
-  publish_community_post: { title: '发布帖子', icon: Send },
-  reply_to_post: { title: '回复帖子', icon: MessageCircle }
+  publish_community_post: { title: '发布帖子', icon: Send, recordLabel: '查看帖子' },
+  reply_to_post: { title: '回复帖子', icon: MessageCircle, recordLabel: '查看回复' }
 }
 
-const tools: Record<string, { title: string; icon: Component }> = {
+const tools: Record<string, { title: string; icon: Component; recordLabel?: string }> = {
   ...actions,
   ls: { title: '浏览资料', icon: FolderOpen },
   glob: { title: '查找资料', icon: Search },
@@ -103,29 +103,14 @@ function isId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
 
-function relatedRecord(name: string, data: Data): { label: string; to: RouteLocationRaw } | undefined {
-  if (name === 'get_post_detail' && isData(data.post)) data = data.post
-  const { id, postId, title } = data
-  if (!isId(id)) return
-  switch (name) {
-    case 'get_post_detail':
-      if (typeof title === 'string' && title) return { label: title, to: referenceRoute({ type: 'post', postId: id }) }
-      return
-    case 'get_task_detail':
-      if (typeof title === 'string' && title) return { label: title, to: referenceRoute({ type: 'task', taskId: id }) }
-      return
-    case 'create_task_draft':
-    case 'update_task_draft':
-      return { label: '查看草稿', to: referenceRoute({ type: 'draft', draftId: id }) }
-    case 'publish_task':
-    case 'publish_task_draft':
-    case 'edit_task':
-      return { label: '查看任务', to: referenceRoute({ type: 'task', taskId: id }) }
-    case 'publish_community_post':
-      return { label: '查看帖子', to: referenceRoute({ type: 'post', postId: id }) }
-    case 'reply_to_post':
-      if (isId(postId)) return { label: '查看回复', to: referenceRoute({ type: 'reply', postId, replyId: id }) }
-  }
+function relatedRecord(name: string, data: Data) {
+  const record = name === 'get_post_detail' && isData(data.post) ? data.post : data
+  if (typeof record.uri !== 'string') return
+  const reference = parseReferenceLink(record.uri)
+  if (!reference || reference.type === 'notification') return
+  const label = name === 'get_post_detail' || name === 'get_task_detail'
+    ? record.title : tools[name]?.recordLabel
+  if (typeof label === 'string' && label) return { label, to: referenceRoute(reference) }
 }
 
 function recordRoute(name: string, data: Data): RouteLocationRaw {

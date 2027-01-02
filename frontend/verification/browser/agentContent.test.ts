@@ -109,7 +109,7 @@ browserTest('助手流式回复和历史回看都排版行内与独立公式，�
 browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接和一条图片回执', async page => {
   const calls = [
     { name: 'search_community_posts', args: { keyword: '自习' }, data: { items: [post], page: 1, size: 20, total: 181 } },
-    { name: 'get_post_detail', args: { postId: post.id }, data: { post, likedByCurrentUser: false, markedByCurrentUser: true } },
+    { name: 'get_post_detail', args: { postId: post.id }, data: { post: { ...post, uri: 'cb://post/' + post.id }, likedByCurrentUser: false, markedByCurrentUser: true } },
     { name: 'read_post_image', args: { postId: post.id, fileId: 17 }, data: { message: '已查看帖子图片', postId: post.id, fileId: 17, uri: 'cb://post/' + post.id + '/image/17' } },
     { name: 'get_unread_count', args: {}, data: { social: 0, system: 0, task: 0, unreadCount: 0 } }
   ]
@@ -175,9 +175,9 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
   assert.deepEqual(auth, ['Bearer ' + token])
 })
 
-browserTest('草稿与发布回执按返回编号打开业务记录，详情采用业务页面的文案和时间格式', async page => {
-  const draft = { id: 15, title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
-  const task = { id: 144, title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
+browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采用业务页面的文案和时间格式', async page => {
+  const draft = { id: 15, uri: 'cb://draft/15', title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
+  const task = { id: 144, uri: 'cb://task/144', title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
   await setup(page, detail({ timeline: [
     { kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
     { kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
