@@ -4,7 +4,7 @@ import { ArrowLeft, ArrowRight, ChevronDown, Hand } from '@lucide/vue'
 import type { AgentSchema } from '@/api/agent'
 import type { PendingApproval } from '@/composables/agent/turns'
 import AgentFields from './AgentFields.vue'
-import AgentReference from './AgentReference.vue'
+import BusinessReference from '@/components/references/BusinessReference.vue'
 
 const props = defineProps<{ requests: PendingApproval[]; disabled: boolean }>()
 defineEmits<{ decide: [interrupt: PendingApproval, decision: AgentSchema<'ApprovalDecision'>] }>()
@@ -55,7 +55,7 @@ const preview = computed(() => {
       </nav>
     </header>
     <div class="body">
-      <strong>允许助手{{ approval.actionTitle }}<AgentReference v-if="approval.target" :item="approval.target" wrap /><template v-else-if="title">「{{ title }}」</template>吗？</strong>
+      <strong>允许助手{{ approval.actionTitle }}<BusinessReference v-if="approval.target" :item="approval.target" wrap /><template v-else-if="title">「{{ title }}」</template>吗？</strong>
       <p>{{ approval.riskSummary }}</p>
       <div v-if="fields.length" class="preview">
         <AgentFields :data="open ? Object.fromEntries(fields) : preview.data" />

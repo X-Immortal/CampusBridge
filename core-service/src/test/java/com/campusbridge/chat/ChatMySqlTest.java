@@ -1,5 +1,6 @@
 package com.campusbridge.chat;
 
+import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.service.BlockService;
@@ -39,6 +40,18 @@ class ChatMySqlTest extends MySqlTestSupport {
         a = insertUser();
         b = insertUser();
         outsider = insertUser();
+    }
+
+    @Test
+    void inlineReferencesKeepOrderWithoutCopyingTitlesIntoPreviews() {
+        var parts = List.<MessagePart>of(new MessagePart.Text("请看"), new MessagePart.Task(1L),
+                new MessagePart.Post(2L), new MessagePart.User(b), new MessagePart.Reply(2L, 3L));
+        long id = chat.createConversation(a, new CreateConversationRequest(b, parts)).id();
+        assertThat(chat.listMessages(b, id, null, null, 10).items().get(0).content()).isEqualTo(parts);
+        assertThat(chat.getConversation(b, id).lastMessagePreview()).isEqualTo("请看[任务][帖子][同学][回复]");
+        var longMessage = new SendMessageRequest(List.of(new MessagePart.Text("字".repeat(2000)), parts.get(1)));
+        assertThatThrownBy(() -> chat.sendMessage(a, id, longMessage))
+                .isInstanceOf(com.campusbridge.common.error.FieldValidationException.class);
     }
 
     @Test
@@ -190,10 +203,10 @@ class ChatMySqlTest extends MySqlTestSupport {
     }
 
     private long open(long user, long peer) {
-        return chat.createConversation(user, new CreateConversationRequest(peer, null, null)).id();
+        return chat.createConversation(user, new CreateConversationRequest(peer, null)).id();
     }
 
     private void send(long user, long id, String text) {
-        chat.sendMessage(user, id, new SendMessageRequest(text, null));
+        chat.sendMessage(user, id, new SendMessageRequest(List.of(new MessagePart.Text(text))));
     }
 }

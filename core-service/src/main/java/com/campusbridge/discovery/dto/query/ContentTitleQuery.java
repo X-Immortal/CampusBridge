@@ -15,4 +15,10 @@ public class ContentTitleQuery {
 
     @Size(max = 100)
     private Set<@NotNull @Positive Long> postIds = Set.of();
+
+    @Size(max = 100)
+    private Set<@NotNull @Positive Long> userIds = Set.of();
+
+    @Size(max = 100)
+    private Set<@NotNull @Positive Long> replyIds = Set.of();
 }

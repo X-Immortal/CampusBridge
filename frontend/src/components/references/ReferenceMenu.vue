@@ -1,15 +1,15 @@
 <script setup lang="ts">
 import { computed, nextTick, ref, watch } from 'vue'
 import { ImagePlus } from '@lucide/vue'
-import type { ReferenceGroup } from '@/composables/agent/referenceOptions'
-import { namedReference, referenceKinds, type Reference } from '@/composables/agent/references'
-import AgentLoading from './AgentLoading.vue'
+import type { ReferenceGroup } from '@/composables/referenceOptions'
+import { namedReference, referenceKinds, type Reference } from '@/composables/references'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 
-const props = defineProps<{ reading: boolean; suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean } }>()
+const props = defineProps<{ reading?: boolean; kinds?: readonly Reference['type'][]; suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean } }>()
 const emit = defineEmits<{ pick: [kind: Reference['type']]; select: [item: Reference]; image: [] }>()
 const panel = ref<HTMLElement>()
 const active = ref(0)
-const kinds = Object.keys(referenceKinds) as Reference['type'][]
+const kinds = props.kinds ?? Object.keys(referenceKinds) as Reference['type'][]
 const query = computed(() => props.suggestion?.query ?? '')
 const groups = computed(() => {
   const categories = kinds.filter(kind => ('添加' + referenceKinds[kind].name).includes(query.value))
@@ -34,7 +34,7 @@ const groups = computed(() => {
 const image = { choose: () => emit('image') }
 const options = computed(() => {
   const rows = groups.value.flatMap(group => group.options)
-  return props.suggestion || props.reading ? rows : [image, ...rows]
+  return props.suggestion || props.kinds || props.reading ? rows : [image, ...rows]
 })
 const selected = computed(() => options.value[active.value])
 const status = computed(() => {
@@ -69,7 +69,7 @@ defineExpose({ navigate })
 
 <template>
   <div ref="panel" class="add-menu" role="menu" aria-label="添加内容" @mousedown.prevent>
-    <button v-if="!suggestion" type="button" tabindex="-1" role="menuitem" :disabled="reading" :class="{ active: selected === image }"
+    <button v-if="!suggestion && !props.kinds" type="button" tabindex="-1" role="menuitem" :disabled="reading" :class="{ active: selected === image }"
       @mousemove="active = 0" @click="image.choose">
       <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
     </button>
@@ -82,7 +82,7 @@ defineExpose({ navigate })
         <span v-if="option.detail">{{ option.detail }}</span>
       </button>
     </div>
-    <AgentLoading v-if="query && suggestion?.loading" />
+    <LoadingIndicator v-if="query && suggestion?.loading" />
     <span v-else-if="status" role="status">{{ status }}</span>
   </div>
 </template>

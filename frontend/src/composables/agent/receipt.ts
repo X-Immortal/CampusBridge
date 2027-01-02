@@ -4,7 +4,7 @@ import {
   Image, MessageCircle, PanelRight, Search, Send, Star, Trash2, UserRound, Users, Wrench
 } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
-import { referenceRoute } from './references'
+import { referenceRoute } from '../references'
 import type { AgentSchema } from '@/api/agent'
 
 const actions = {

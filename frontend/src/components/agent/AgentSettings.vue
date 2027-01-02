@@ -3,7 +3,7 @@ import { onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { assistantSettings, clearMemories, type AgentSchema } from '@/api/agent'
 import { useAction, useRequest } from '@/composables/useRequest'
-import AgentLoading from './AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 import AgentNotice from './AgentNotice.vue'
 
 type Settings = AgentSchema<'AssistantSettings'>
@@ -46,7 +46,7 @@ async function clear() {
           : '清空后无法恢复，聊天记录会保留。' }}</p>
       </div>
     </template>
-    <div v-else class="placeholder"><AgentLoading layout="preferences" /></div>
+    <div v-else class="placeholder"><LoadingIndicator layout="preferences" /></div>
   </el-dialog>
 </template>
 

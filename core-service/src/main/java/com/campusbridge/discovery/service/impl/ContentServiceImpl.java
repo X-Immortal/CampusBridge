@@ -33,7 +33,8 @@ public class ContentServiceImpl implements ContentService {
 
     @Override
     public List<ContentTitleView> titles(ContentTitleQuery query, long viewer) {
-        if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()) {
+        if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()
+                && query.getUserIds().isEmpty() && query.getReplyIds().isEmpty()) {
             return List.of();
         }
         return contentMapper.selectTitles(query, viewer, CurrentCaller.isAdmin(viewer));

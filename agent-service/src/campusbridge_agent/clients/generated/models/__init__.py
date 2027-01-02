@@ -396,6 +396,16 @@ from .matching_mode import MatchingMode
 from .message_context import MessageContext
 from .message_context_type import MessageContextType
 from .message_page import MessagePage
+from .message_post import MessagePost
+from .message_post_type import MessagePostType
+from .message_reply import MessageReply
+from .message_reply_type import MessageReplyType
+from .message_task import MessageTask
+from .message_task_type import MessageTaskType
+from .message_text import MessageText
+from .message_text_type import MessageTextType
+from .message_user import MessageUser
+from .message_user_type import MessageUserType
 from .message_view import MessageView
 from .message_view_type import MessageViewType
 from .mine_status import MineStatus
@@ -863,6 +873,16 @@ __all__ = (
     "MessageContext",
     "MessageContextType",
     "MessagePage",
+    "MessagePost",
+    "MessagePostType",
+    "MessageReply",
+    "MessageReplyType",
+    "MessageTask",
+    "MessageTaskType",
+    "MessageText",
+    "MessageTextType",
+    "MessageUser",
+    "MessageUserType",
     "MessageView",
     "MessageViewType",
     "MineStatus",

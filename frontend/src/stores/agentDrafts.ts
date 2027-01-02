@@ -1,7 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, reactive, ref, toRaw, watch } from 'vue'
 import type { Message, Picture } from '@/composables/agent/input'
-import { referenceMarkdown, type Reference } from '@/composables/agent/references'
+import { referenceMarkdown, type Reference } from '@/composables/references'
 import { useSessionStore } from './session'
 
 export type Draft = { key: symbol; text: string; pictures: Picture[] }

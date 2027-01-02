@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, shallowRef, watch } from 'vue'
+import { computed, shallowRef, watch, toRaw } from 'vue'
 import { Node, type JSONContent, type Range } from '@tiptap/core'
 import Document from '@tiptap/extension-document'
 import Paragraph from '@tiptap/extension-paragraph'
@@ -10,13 +10,19 @@ import { closeHistory } from '@tiptap/pm/history'
 import { EditorState, Selection } from '@tiptap/pm/state'
 import { exitSuggestion, Suggestion, type SuggestionProps } from '@tiptap/suggestion'
 import { EditorContent, useEditor, VueNodeViewRenderer } from '@tiptap/vue-3'
-import { searchReferences, type ReferenceGroup } from '@/composables/agent/referenceOptions'
-import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/agent/references'
-import ReferenceNode from './ReferenceNode.vue'
+import { searchReferences, type ReferenceGroup } from '@/composables/referenceOptions'
+import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/references'
+import ReferenceNode from '@/components/references/ReferenceNode.vue'
 
-const props = defineProps<{ placeholder: string }>()
+const props = defineProps<{
+  placeholder: string
+  label: string
+  searchKinds?: readonly Reference['type'][]
+  mobileNewline?: boolean
+}>()
 const emit = defineEmits<{ submit: [] }>()
-const text = defineModel<string>({ required: true })
+const model = defineModel<string | (string | Reference)[]>({ required: true })
+const structured = Array.isArray(model.value)
 const suggestion = shallowRef<Pick<SuggestionProps<ReferenceGroup>, 'query' | 'items' | 'range' | 'loading'>>()
 
 function dismiss() {
@@ -27,19 +33,37 @@ function referenceNode(item: Reference): JSONContent {
   return { type: 'reference', attrs: { item } }
 }
 
-function inlineContent(value: string) {
+function inlineContent(value: string | (string | Reference)[]) {
   const nodes: JSONContent[] = []
-  for (const [i, line] of value.split(/\r?\n/).entries()) {
-    if (i) nodes.push({ type: 'hardBreak' })
-    for (const part of referenceParts(line)) {
-      nodes.push(typeof part === 'string' ? { type: 'text', text: part } : referenceNode(part))
+  const parts = typeof value === 'string' ? structured ? [value] : referenceParts(value) : value
+  for (const part of parts) {
+    if (typeof part !== 'string') {
+      nodes.push(referenceNode(part))
+      continue
+    }
+    for (const [i, line] of part.split(/\r?\n/).entries()) {
+      if (i) nodes.push({ type: 'hardBreak' })
+      if (line) nodes.push({ type: 'text', text: line })
     }
   }
   return nodes
 }
 
-function draftContent(value: string) {
+function draftContent(value: typeof model.value) {
   return { type: 'doc', content: [{ type: 'paragraph', content: inlineContent(value) }] }
+}
+
+function readParts(doc: import('@tiptap/pm/model').Node) {
+  const parts: (string | Reference)[] = []
+  doc.descendants(node => {
+    if (node.type.name === 'reference') parts.push(node.attrs.item)
+    else if (node.isText || node.type.name === 'hardBreak') {
+      const text = node.text ?? '\n'
+      if (typeof parts.at(-1) === 'string') parts[parts.length - 1] += text
+      else parts.push(text)
+    }
+  })
+  return parts
 }
 
 let pickerRange: Range | undefined
@@ -67,7 +91,7 @@ const reference = Node.create({
   selectable: false,
   addAttributes: () => ({ item: { default: null } }),
   renderHTML: ({ node }) => ['span', referenceLabel(node.attrs.item)],
-  renderText: ({ node }) => referenceMarkdown(node.attrs.item),
+  renderText: ({ node }) => structured ? referenceLabel(node.attrs.item) : referenceMarkdown(node.attrs.item),
   addNodeView: () => VueNodeViewRenderer(ReferenceNode),
   addProseMirrorPlugins() {
     return [Suggestion<ReferenceGroup>({
@@ -76,7 +100,7 @@ const reference = Node.create({
       allow: ({ state, range }) => !/[\w.]/.test(state.doc.textBetween(Math.max(0, range.from - 1), range.from)),
       minQueryLength: 1,
       debounce: 200,
-      items: ({ query }) => searchReferences(query),
+      items: ({ query }) => searchReferences(query, props.searchKinds),
       render: () => ({
         onStart: value => { suggestion.value = value },
         onUpdate: value => { suggestion.value = value },
@@ -86,18 +110,20 @@ const reference = Node.create({
   }
 })
 
+let lastUpdate: typeof model.value | undefined
 const editor = useEditor({
   extensions: [Document, Paragraph, Text, HardBreak, UndoRedo, reference],
-  content: draftContent(text.value),
+  content: draftContent(model.value),
   onCreate: ({ editor }) => editor.commands.setTextSelection(editor.state.doc.content.size - 1),
   editorProps: {
-    attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': '给校园助手发消息', placeholder: props.placeholder },
+    attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, placeholder: props.placeholder },
     handleDOMEvents: {
       // Leave IME confirmation to the browser, including when the editor has no active composition yet.
       keydown: (_, event) => event.isComposing || event.keyCode === 229
     },
     handleKeyDown(_, event) {
       if (event.key !== 'Enter' || event.shiftKey) return false
+      if (props.mobileNewline && window.matchMedia('(pointer: coarse)').matches && !event.ctrlKey && !event.metaKey) return false
       if (!event.repeat) emit('submit')
       return true
     },
@@ -108,14 +134,16 @@ const editor = useEditor({
     }
   },
   onUpdate({ editor }) {
-    text.value = editor.getText({ blockSeparator: '\n' })
+    lastUpdate = structured ? readParts(editor.state.doc) : editor.getText({ blockSeparator: '\n' })
+    model.value = lastUpdate
   }
 })
 
 watch(() => props.placeholder, value => editor.value?.view.dom.setAttribute('placeholder', value))
-watch(text, value => {
+watch(model, value => {
   const instance = editor.value
-  if (!instance || value === instance.getText({ blockSeparator: '\n' })) return
+  if (!instance || toRaw(value) === lastUpdate) return
+  lastUpdate = undefined
   pickerRange = undefined
   dismiss()
   // A replacement draft starts its own undo history.
@@ -138,7 +166,7 @@ defineExpose({
 </script>
 
 <template>
-  <EditorContent :editor="editor" :class="{ 'is-empty': !text }" />
+  <EditorContent :editor="editor" :class="{ 'is-empty': !model.length }" />
 </template>
 
 <style scoped>

@@ -1,29 +1,22 @@
 <script setup lang="ts">
 import BrowseLink from '@/components/shared/BrowseLink.vue'
-import { computed } from 'vue'
-import { ChevronRight, ClipboardList, FileText, Flag } from '@lucide/vue'
+import BusinessReference from '@/components/references/BusinessReference.vue'
+import { namedReference, referenceKinds } from '@/composables/references'
+import type { ChatReference } from '@/composables/useChatTitles'
+import { Flag } from '@lucide/vue'
 import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 import ChatAvatar from './ChatAvatar.vue'
 
-const props = defineProps<{
+defineProps<{
   message: Schema<'MessageView'>
   own: boolean
   read: boolean
   name?: string | null
   avatar?: string | null
-  contextTitle?: string | null
+  titleFor: (item: ChatReference) => string | null | undefined
 }>()
 defineEmits<{ report: [id: number] }>()
-
-const contextTarget = computed(() => {
-  const { contextType, contextId } = props.message
-  if (!contextType || !contextId) return
-  return contextType === 'POST'
-    ? { name: 'post-detail', params: { postId: contextId } }
-    : { name: 'task-detail', params: { taskId: contextId } }
-})
-const source = computed(() => props.message.contextType === 'POST' ? '帖子' : '任务')
 </script>
 
 <template>
@@ -33,16 +26,14 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
       <ChatAvatar :src="avatar" :name="name" :user-id="message.senderId" :own="own" />
     </BrowseLink>
     <div class="msg-bubble" :class="{ 'msg-bubble--image': message.type === 'IMAGE' }">
-      <template v-if="contextTarget">
-        <span v-if="contextTitle === null" class="msg-context muted">该{{ source }}暂不可见</span>
-        <BrowseLink v-else class="msg-context" :to="contextTarget">
-          <component :is="message.contextType === 'POST' ? FileText : ClipboardList" :size="15" />
-          <span data-tip>{{ contextTitle || '查看' + source }}</span>
-          <ChevronRight :size="15" />
-        </BrowseLink>
-      </template>
+      <p v-if="message.content.length" class="preserve-lines msg-text">
+        <template v-for="(part, index) in message.content" :key="index">
+          <template v-if="part.type === 'text'">{{ part.text }}</template>
+          <span v-else-if="titleFor(part) === null" class="muted">该{{ referenceKinds[part.type].name }}暂不可见</span>
+          <BusinessReference v-else :item="namedReference(part, titleFor(part))" wrap />
+        </template>
+      </p>
       <BusinessImage v-if="message.type === 'IMAGE'" :src="message.imageUrl" alt="私信图片" class="msg-image" fit="contain" />
-      <p v-else class="preserve-lines msg-text">{{ message.content }}</p>
     </div>
     <span v-if="own && read" class="msg-read">已读</span>
     <button v-if="!own && message.id" type="button" class="msg-report" aria-label="举报这条消息"
@@ -71,21 +62,9 @@ const source = computed(() => props.message.contextType === 'POST' ? '帖子' : 
   box-shadow: var(--shadow-xs);
 }
 .msg-row--own .msg-bubble { color: #32213f; background: #e7d8f1; border-radius: 12px 4px 12px 12px; }
-.msg-context {
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  padding-bottom: 6px;
-  margin-bottom: 6px;
-  border-bottom: 1px solid var(--color-brand-glow);
-  font-size: .8125rem;
-}
-a.msg-context { color: #723980; font-weight: 500; }
-a.msg-context:hover span { text-decoration: underline; }
-.msg-context svg { flex: none; }
-.msg-context span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-right: auto; }
-.msg-text { margin: 0; text-wrap: pretty; }
-.msg-bubble--image:not(:has(.msg-context)) { background: none; padding: 0; }
+.msg-text { margin: 0; text-wrap: pretty; overflow-wrap: anywhere; }
+.msg-text + .msg-image { margin-top: 6px; }
+.msg-bubble--image:not(:has(.msg-text)) { background: none; padding: 0; }
 .msg-image { display: block; width: 181px; max-width: 100%; border-radius: 9px; }
 .msg-image :deep(img) { display: block; height: auto; max-height: 220px; }
 .msg-read, .msg-report { align-self: center; color: var(--color-text-muted); }
@@ -107,6 +86,5 @@ a.msg-context:hover span { text-decoration: underline; }
 @media (max-width: 780px) {
   .msg-row { --chat-avatar-size: 32px; gap: 9px; }
   .msg-bubble { max-width: 75%; padding: 10px 12px; }
-  .msg-context { font-size: var(--font-size-xs); }
 }
 </style>

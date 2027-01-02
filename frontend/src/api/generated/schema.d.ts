@@ -1012,7 +1012,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** 批量查询当前用户可见的任务与帖子标题 */
+        /** 批量查询可见的任务、帖子、同学与回复名称 */
         get: operations["contentTitles"];
         put?: never;
         post?: never;
@@ -3379,9 +3379,11 @@ export interface components {
         ContentTitleView: {
             /** Format: int64 */
             id: number;
+            /** Format: int64 */
+            postId: number | null;
             title: string;
             /** @enum {string} */
-            type: "POST" | "TASK";
+            type: "TASK" | "POST" | "USER" | "REPLY";
         };
         ConversationView: {
             /** Format: date-time */
@@ -3406,8 +3408,7 @@ export interface components {
         };
         /** @description 新建或打开私聊的请求 */
         CreateConversationRequest: {
-            context?: components["schemas"]["MessageContext"] | null;
-            initialMessage?: string | null;
+            initialMessage?: components["schemas"]["MessagePart"][] | null;
             /** Format: int64 */
             peerUserId: number;
         };
@@ -3728,18 +3729,46 @@ export interface components {
             /** @enum {string} */
             type: "POST" | "TASK";
         };
-        /** @enum {string} */
-        MessageContextType: "POST" | "TASK";
         MessagePage: {
             hasMore: boolean;
             items: components["schemas"]["MessageView"][];
         };
+        /** @description 私信正文片段，引用只传对象标识 */
+        MessagePart: components["schemas"]["MessageText"] | components["schemas"]["MessageTask"] | components["schemas"]["MessagePost"] | components["schemas"]["MessageUser"] | components["schemas"]["MessageReply"];
+        MessagePost: {
+            /** Format: int64 */
+            postId: number;
+            /** @enum {string} */
+            type: "post";
+        };
+        MessageReply: {
+            /** Format: int64 */
+            postId: number;
+            /** Format: int64 */
+            replyId: number;
+            /** @enum {string} */
+            type: "reply";
+        };
+        MessageTask: {
+            /** Format: int64 */
+            taskId: number;
+            /** @enum {string} */
+            type: "task";
+        };
+        MessageText: {
+            text: string;
+            /** @enum {string} */
+            type: "text";
+        };
+        MessageUser: {
+            /** @enum {string} */
+            type: "user";
+            /** Format: int64 */
+            userId: number;
+        };
         /** @description 已保存的私聊消息 */
         MessageView: {
-            content: string;
-            /** Format: int64 */
-            contextId: number | null;
-            contextType: components["schemas"]["MessageContextType"] | null;
+            content: components["schemas"]["MessagePart"][];
             /** Format: int64 */
             conversationId: number;
             /** Format: date-time */
@@ -4588,10 +4617,9 @@ export interface components {
             routeHint?: string | null;
             title?: string | null;
         };
-        /** @description 文字消息正文与来源 */
+        /** @description 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字 */
         SendMessageRequest: {
-            content: string;
-            context?: components["schemas"]["MessageContext"] | null;
+            content: components["schemas"]["MessagePart"][];
         };
         /**
          * @description 举报处罚等级
@@ -7792,6 +7820,8 @@ export interface operations {
             query?: {
                 taskIds?: number[];
                 postIds?: number[];
+                userIds?: number[];
+                replyIds?: number[];
             };
             header?: never;
             path?: never;

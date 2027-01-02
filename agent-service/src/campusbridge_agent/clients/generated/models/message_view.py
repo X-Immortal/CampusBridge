@@ -2,13 +2,20 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.message_context_type import MessageContextType
 from ..models.message_view_type import MessageViewType
+
+if TYPE_CHECKING:
+    from ..models.message_post import MessagePost
+    from ..models.message_reply import MessageReply
+    from ..models.message_task import MessageTask
+    from ..models.message_text import MessageText
+    from ..models.message_user import MessageUser
+
 
 T = TypeVar("T", bound="MessageView")
 
@@ -18,9 +25,7 @@ class MessageView:
     """已保存的私聊消息
 
     Attributes:
-        content (str):
-        context_id (int | None):
-        context_type (MessageContextType | None):
+        content (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]):
         conversation_id (int):
         created_at (datetime.datetime):
         file_id (int | None):
@@ -30,9 +35,7 @@ class MessageView:
         type_ (MessageViewType):
     """
 
-    content: str
-    context_id: int | None
-    context_type: MessageContextType | None
+    content: list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
     conversation_id: int
     created_at: datetime.datetime
     file_id: int | None
@@ -43,16 +46,25 @@ class MessageView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        content = self.content
+        from ..models.message_post import MessagePost
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
-        context_id: int | None
-        context_id = self.context_id
+        content = []
+        for content_item_data in self.content:
+            content_item: dict[str, Any]
+            if (
+                isinstance(content_item_data, MessageText)
+                or isinstance(content_item_data, MessageTask)
+                or isinstance(content_item_data, MessagePost)
+                or isinstance(content_item_data, MessageUser)
+            ):
+                content_item = content_item_data.to_dict()
+            else:
+                content_item = content_item_data.to_dict()
 
-        context_type: None | str
-        if isinstance(self.context_type, MessageContextType):
-            context_type = self.context_type.value
-        else:
-            context_type = self.context_type
+            content.append(content_item)
 
         conversation_id = self.conversation_id
 
@@ -75,8 +87,6 @@ class MessageView:
         field_dict.update(
             {
                 "content": content,
-                "contextId": context_id,
-                "contextType": context_type,
                 "conversationId": conversation_id,
                 "createdAt": created_at,
                 "fileId": file_id,
@@ -91,30 +101,61 @@ class MessageView:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
+
         d = dict(src_dict)
-        content = d.pop("content")
+        content = []
+        _content = d.pop("content")
+        for content_item_data in _content:
 
-        def _parse_context_id(data: object) -> int | None:
-            if data is None:
-                return data
-            return cast(int | None, data)
+            def _parse_content_item(
+                data: object,
+            ) -> MessagePost | MessageReply | MessageTask | MessageText | MessageUser:
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_0 = MessageText.from_dict(data)
 
-        context_id = _parse_context_id(d.pop("contextId"))
+                    return componentsschemas_message_part_type_0
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_1 = MessageTask.from_dict(data)
 
-        def _parse_context_type(data: object) -> MessageContextType | None:
-            if data is None:
-                return data
-            try:
-                if not isinstance(data, str):
+                    return componentsschemas_message_part_type_1
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_2 = MessagePost.from_dict(data)
+
+                    return componentsschemas_message_part_type_2
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_3 = MessageUser.from_dict(data)
+
+                    return componentsschemas_message_part_type_3
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                if not isinstance(data, dict):
                     raise TypeError()
-                context_type_type_0 = MessageContextType(data)
+                componentsschemas_message_part_type_4 = MessageReply.from_dict(data)
 
-                return context_type_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(MessageContextType | None, data)
+                return componentsschemas_message_part_type_4
 
-        context_type = _parse_context_type(d.pop("contextType"))
+            content_item = _parse_content_item(content_item_data)
+
+            content.append(content_item)
 
         conversation_id = d.pop("conversationId")
 
@@ -142,8 +183,6 @@ class MessageView:
 
         message_view = cls(
             content=content,
-            context_id=context_id,
-            context_type=context_type,
             conversation_id=conversation_id,
             created_at=created_at,
             file_id=file_id,

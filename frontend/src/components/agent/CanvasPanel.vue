@@ -3,7 +3,7 @@ import { computed } from 'vue'
 import { ChevronLeft, PanelRightClose } from '@lucide/vue'
 import type { Conversation } from '@/composables/agent/thread'
 import { useAction } from '@/composables/useRequest'
-import AgentLoading from './AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 import CanvasDirectory from './CanvasDirectory.vue'
 import InlineSurface from './InlineSurface.vue'
 import AgentSurface from './AgentSurface.vue'
@@ -36,7 +36,7 @@ function retry() {
       <strong v-else class="heading">会话画布</strong>
       <button type="button" aria-label="收起编辑区" data-tip="收起编辑区" @click="panel.expanded = false"><PanelRightClose :size="17" /></button>
     </header>
-    <AgentLoading v-if="thread.canvases.switching && !editor?.dirty && !editor?.saving && !editor?.error" class="placeholder" layout="document" />
+    <LoadingIndicator v-if="thread.canvases.switching && !editor?.dirty && !editor?.saving && !editor?.error" class="placeholder" layout="document" />
     <CanvasDirectory v-if="!editor" :thread="thread" />
     <div v-else :key="editor.id" class="body">
       <StatusBanner v-if="editor.conflict" tone="warning" text="其他窗口已经修改了这份内容，请核对后选择保留的版本。">

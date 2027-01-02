@@ -28,7 +28,7 @@ public class ContentController {
     private final ContentService contentService;
 
     @GetMapping("/titles")
-    @Operation(summary = "批量查询当前用户可见的任务与帖子标题")
+    @Operation(summary = "批量查询可见的任务、帖子、同学与回复名称")
     public ApiResponse<List<ContentTitleView>> contentTitles(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute ContentTitleQuery query) {

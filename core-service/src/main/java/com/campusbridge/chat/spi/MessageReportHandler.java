@@ -1,11 +1,11 @@
 package com.campusbridge.chat.spi;
 
+import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.entity.Message;
 import com.campusbridge.chat.enums.MessageType;
 import com.campusbridge.chat.mapper.MessageMapper;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
-import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
 import java.time.LocalDateTime;
@@ -42,14 +42,14 @@ public class MessageReportHandler implements ReportTargetHandler {
         List<MessageEvidence> snapshot = window.stream().map(MessageEvidence::from).toList();
         return new Evidence(target.getSenderId(),
                 Map.of("conversationId", conversationId, "targetMessageId", targetId, "messages", snapshot,
-                        "targetContent", Objects.requireNonNullElse(target.getContent(), "")), fileIds);
+                        "targetContent", target.getPreview()), fileIds);
     }
 
     private record MessageEvidence(long id, long senderId, MessageType type, String content, Long fileId,
-                                   MessageContextType contextType, Long contextId, LocalDateTime createdAt) {
+                                   List<MessagePart> parts, LocalDateTime createdAt) {
         private static MessageEvidence from(Message message) {
-            return new MessageEvidence(message.getId(), message.getSenderId(), message.getType(), message.getContent(),
-                    message.getFileId(), message.getContextType(), message.getContextId(), message.getCreatedAt());
+            return new MessageEvidence(message.getId(), message.getSenderId(), message.getType(), message.getPreview(),
+                    message.getFileId(), message.getContent(), message.getCreatedAt());
         }
     }
 

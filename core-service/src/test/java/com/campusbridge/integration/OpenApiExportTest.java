@@ -390,7 +390,10 @@ class OpenApiExportTest {
         assertEquals("string", schemas.at("/CreateTaskRequest/properties/category/type").asText());
         assertTrue(strings(schemas.at("/CreateTaskRequest/required")).contains("category"));
         assertEquals("null", schemas.at("/SaveTaskDraftRequest/properties/category/oneOf/1/type").asText());
-        assertEquals("null", schemas.at("/SendMessageRequest/properties/context/oneOf/1/type").asText());
+        assertEquals("#/components/schemas/MessagePart",
+                schemas.at("/SendMessageRequest/properties/content/items/$ref").asText());
+        assertEquals(5, schemas.at("/MessagePart/oneOf").size());
+        assertEquals("task", schemas.at("/MessageTask/properties/type/enum/0").asText());
     }
 
     private void assertCommunityAndAccountContract(JsonNode contract) {

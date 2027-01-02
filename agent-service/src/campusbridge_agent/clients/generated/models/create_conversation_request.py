@@ -9,7 +9,11 @@ from attrs import field as _attrs_field
 from ..types import UNSET, Unset
 
 if TYPE_CHECKING:
-    from ..models.message_context import MessageContext
+    from ..models.message_post import MessagePost
+    from ..models.message_reply import MessageReply
+    from ..models.message_task import MessageTask
+    from ..models.message_text import MessageText
+    from ..models.message_user import MessageUser
 
 
 T = TypeVar("T", bound="CreateConversationRequest")
@@ -21,31 +25,48 @@ class CreateConversationRequest:
 
     Attributes:
         peer_user_id (int):
-        context (MessageContext | None | Unset):
-        initial_message (None | str | Unset):
+        initial_message (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser] | None | Unset):
     """
 
     peer_user_id: int
-    context: MessageContext | None | Unset = UNSET
-    initial_message: None | str | Unset = UNSET
+    initial_message: (
+        list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
+        | None
+        | Unset
+    ) = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.message_context import MessageContext
+        from ..models.message_post import MessagePost
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
         peer_user_id = self.peer_user_id
 
-        context: dict[str, Any] | None | Unset
-        if isinstance(self.context, Unset):
-            context = UNSET
-        elif isinstance(self.context, MessageContext):
-            context = self.context.to_dict()
-        else:
-            context = self.context
-
-        initial_message: None | str | Unset
+        initial_message: list[dict[str, Any]] | None | Unset
         if isinstance(self.initial_message, Unset):
             initial_message = UNSET
+        elif isinstance(self.initial_message, list):
+            initial_message = []
+            for initial_message_type_0_item_data in self.initial_message:
+                initial_message_type_0_item: dict[str, Any]
+                if (
+                    isinstance(initial_message_type_0_item_data, MessageText)
+                    or isinstance(initial_message_type_0_item_data, MessageTask)
+                    or isinstance(initial_message_type_0_item_data, MessagePost)
+                    or isinstance(initial_message_type_0_item_data, MessageUser)
+                ):
+                    initial_message_type_0_item = (
+                        initial_message_type_0_item_data.to_dict()
+                    )
+                else:
+                    initial_message_type_0_item = (
+                        initial_message_type_0_item_data.to_dict()
+                    )
+
+                initial_message.append(initial_message_type_0_item)
+
         else:
             initial_message = self.initial_message
 
@@ -56,8 +77,6 @@ class CreateConversationRequest:
                 "peerUserId": peer_user_id,
             }
         )
-        if context is not UNSET:
-            field_dict["context"] = context
         if initial_message is not UNSET:
             field_dict["initialMessage"] = initial_message
 
@@ -65,40 +84,112 @@ class CreateConversationRequest:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.message_context import MessageContext
+        from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
         d = dict(src_dict)
         peer_user_id = d.pop("peerUserId")
 
-        def _parse_context(data: object) -> MessageContext | None | Unset:
+        def _parse_initial_message(
+            data: object,
+        ) -> (
+            list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
+            | None
+            | Unset
+        ):
             if data is None:
                 return data
             if isinstance(data, Unset):
                 return data
             try:
-                if not isinstance(data, dict):
+                if not isinstance(data, list):
                     raise TypeError()
-                context_type_0 = MessageContext.from_dict(data)
+                initial_message_type_0 = []
+                _initial_message_type_0 = data
+                for initial_message_type_0_item_data in _initial_message_type_0:
 
-                return context_type_0
+                    def _parse_initial_message_type_0_item(
+                        data: object,
+                    ) -> (
+                        MessagePost
+                        | MessageReply
+                        | MessageTask
+                        | MessageText
+                        | MessageUser
+                    ):
+                        try:
+                            if not isinstance(data, dict):
+                                raise TypeError()
+                            componentsschemas_message_part_type_0 = (
+                                MessageText.from_dict(data)
+                            )
+
+                            return componentsschemas_message_part_type_0
+                        except (TypeError, ValueError, AttributeError, KeyError):
+                            pass
+                        try:
+                            if not isinstance(data, dict):
+                                raise TypeError()
+                            componentsschemas_message_part_type_1 = (
+                                MessageTask.from_dict(data)
+                            )
+
+                            return componentsschemas_message_part_type_1
+                        except (TypeError, ValueError, AttributeError, KeyError):
+                            pass
+                        try:
+                            if not isinstance(data, dict):
+                                raise TypeError()
+                            componentsschemas_message_part_type_2 = (
+                                MessagePost.from_dict(data)
+                            )
+
+                            return componentsschemas_message_part_type_2
+                        except (TypeError, ValueError, AttributeError, KeyError):
+                            pass
+                        try:
+                            if not isinstance(data, dict):
+                                raise TypeError()
+                            componentsschemas_message_part_type_3 = (
+                                MessageUser.from_dict(data)
+                            )
+
+                            return componentsschemas_message_part_type_3
+                        except (TypeError, ValueError, AttributeError, KeyError):
+                            pass
+                        if not isinstance(data, dict):
+                            raise TypeError()
+                        componentsschemas_message_part_type_4 = MessageReply.from_dict(
+                            data
+                        )
+
+                        return componentsschemas_message_part_type_4
+
+                    initial_message_type_0_item = _parse_initial_message_type_0_item(
+                        initial_message_type_0_item_data
+                    )
+
+                    initial_message_type_0.append(initial_message_type_0_item)
+
+                return initial_message_type_0
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
-            return cast(MessageContext | None | Unset, data)
-
-        context = _parse_context(d.pop("context", UNSET))
-
-        def _parse_initial_message(data: object) -> None | str | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            return cast(None | str | Unset, data)
+            return cast(
+                list[
+                    MessagePost | MessageReply | MessageTask | MessageText | MessageUser
+                ]
+                | None
+                | Unset,
+                data,
+            )
 
         initial_message = _parse_initial_message(d.pop("initialMessage", UNSET))
 
         create_conversation_request = cls(
             peer_user_id=peer_user_id,
-            context=context,
             initial_message=initial_message,
         )
 

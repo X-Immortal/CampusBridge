@@ -4,6 +4,7 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.service.RefreshSessions;
+import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.service.ChatTicketService;
@@ -64,7 +65,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
     void nativeSocketsDeliverOnlyCommittedMessagesReadReceiptsAndEphemeralSignals() throws Exception {
         long a = insertUser();
         long b = insertUser();
-        long id = chats.createConversation(a, new CreateConversationRequest(b, null, null)).id();
+        long id = chats.createConversation(a, new CreateConversationRequest(b, null)).id();
         var alice = new Frames();
         var bob = new Frames();
         var deviceA = sessions.open(a);
@@ -169,7 +170,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
         var socket = connect(user, device.sid(), frames);
         try {
             long conversation = chats.createConversation(user,
-                    new CreateConversationRequest(insertUser(), null, null)).id();
+                    new CreateConversationRequest(insertUser(), null)).id();
             socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
             assertThat(redis.delete(sessionKey)).isTrue();
@@ -189,7 +190,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
     void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
         long sender = insertUser();
         long receiver = insertUser();
-        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null, null)).id();
+        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null)).id();
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         String title = UUID.randomUUID().toString();
@@ -202,12 +203,12 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
             fill(notificationWrites, release);
             var sent = postJson("/api/v1/conversations/" + id + "/messages", access,
                     """
-                    {"content":"排队时发送","context":{"type":"POST","id":%d}}
+                    {"content":[{"type":"post","postId":%d},{"type":"text","text":"排队时发送"}]}
                     """.formatted(post));
             assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
             var sentMessage = json.readTree(sent.body()).path("data");
-            assertThat(sentMessage.path("contextType").asText()).isEqualTo("POST");
-            assertThat(sentMessage.path("contextId").asLong()).isEqualTo(post);
+            assertThat(sentMessage.at("/content/0/type").asText()).isEqualTo("post");
+            assertThat(sentMessage.at("/content/0/postId").asLong()).isEqualTo(post);
             var reply = postJson("/api/v1/posts/" + post + "/replies", access, "{\"content\":\"排队时回复\"}");
             assertThat(reply.statusCode()).as(reply.body()).isEqualTo(201);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
@@ -313,7 +314,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
     }
 
     private long send(long user, long id, String content) {
-        return chats.sendMessage(user, id, new SendMessageRequest(content, null)).id();
+        return chats.sendMessage(user, id, new SendMessageRequest(List.of(new MessagePart.Text(content)))).id();
     }
 
     private static class Frames implements WebSocket.Listener {

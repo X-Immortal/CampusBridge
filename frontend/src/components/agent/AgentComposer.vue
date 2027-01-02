@@ -2,20 +2,19 @@
 import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
 import { ClickOutside as vClickOutside } from 'element-plus'
 import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
-import type { Reference } from '@/composables/agent/references'
+import { useReferenceMenu } from '@/composables/useReferenceMenu'
 import type { Picture } from '@/composables/agent/input'
 import type { Conversation } from '@/composables/agent/thread'
 import type { Draft } from '@/stores/agentDrafts'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
-import ReferencePicker from './ReferencePicker.vue'
-import AgentAddMenu from './AgentAddMenu.vue'
+import ReferencePicker from '@/components/references/ReferencePicker.vue'
+import ReferenceMenu from '@/components/references/ReferenceMenu.vue'
 import AgentApprovalMode from './AgentApprovalMode.vue'
-import AgentEditor from './AgentEditor.vue'
+import ReferenceEditor from '@/components/references/ReferenceEditor.vue'
 
 const props = defineProps<{ thread?: Conversation; draft: Draft; creating: boolean }>()
 const draft = toRef(props, 'draft')
-const editor = ref<InstanceType<typeof AgentEditor>>()
 const emit = defineEmits<{ send: [confirmImportantActions: boolean] }>()
 const initialMode = ref(true)
 const confirmImportantActions = computed(() => props.thread ? props.thread.view.confirmImportantActions : initialMode.value)
@@ -25,31 +24,7 @@ function changeMode(confirm: boolean) {
   else initialMode.value = confirm
 }
 const fileInput = ref<HTMLInputElement>()
-const menu = ref<InstanceType<typeof AgentAddMenu>>()
-const adding = ref(false)
-const picking = ref<Reference['type']>()
-const menuOpen = computed(() => adding.value || !!editor.value?.suggestion)
-
-function closeMenu() {
-  adding.value = false
-  editor.value?.dismiss()
-}
-
-function pick(kind: Reference['type']) {
-  picking.value = kind
-  adding.value = false
-  editor.value?.beginPick()
-}
-
-function menuKey(event: KeyboardEvent) {
-  if (!menu.value || event.isComposing || event.keyCode === 229 || event.shiftKey) return
-  if (event.key === 'Escape' || event.key === 'Tab') closeMenu()
-  else if (!menu.value.navigate(event.key)) return
-  if (event.key !== 'Tab') {
-    event.preventDefault()
-    event.stopPropagation()
-  }
-}
+const { editor, adding, picking, menuOpen, closeMenu, pick, menuKey } = useReferenceMenu()
 
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
@@ -136,7 +111,7 @@ function submit() {
 
 <template>
   <div v-click-outside="closeMenu" class="composer">
-    <AgentAddMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
+    <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
     <form @submit.prevent="submit" @click.self="editor?.focus()">
       <div v-if="sources.length" class="pictures" @click.self="editor?.focus()">
@@ -150,7 +125,7 @@ function submit() {
         <button type="button" class="tools" aria-label="添加内容" data-tip="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
           @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text || placeholder" />
-        <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
+        <ReferenceEditor ref="editor" label="给校园助手发消息" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
           :placeholder="placeholder" />
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <AgentApprovalMode class="mode" :confirm="confirmImportantActions"

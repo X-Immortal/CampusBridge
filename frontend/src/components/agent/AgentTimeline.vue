@@ -6,7 +6,7 @@ import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
 import { questionAnswers } from '@/composables/agent/form'
 import { indexTimeline, turnRows } from '@/composables/agent/turns'
-import AgentLoading from './AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 import AgentNotice from './AgentNotice.vue'
 import RunActivity from './RunActivity.vue'
 import TurnTimer from './TurnTimer.vue'
@@ -14,7 +14,7 @@ import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
-import AgentReference from './AgentReference.vue'
+import BusinessReference from '@/components/references/BusinessReference.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
 import { inlineSurfaces } from '@/composables/agent/surface'
@@ -61,7 +61,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
       <div ref="content" class="transcript" :class="{ moving }">
         <div v-if="view.next" class="earlier">
-          <AgentLoading v-if="view.older" />
+          <LoadingIndicator v-if="view.older" />
           <AgentNotice v-else-if="view.olderError" :text="view.olderError">
             <button type="button" @click="earlier">重试</button>
           </AgentNotice>
@@ -103,7 +103,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
               <span>{{ item.decision === 'approve' ? '已同意' : '已拒绝' }}</span>
               {{ item.approval.actionTitle }}
             </summary>
-            <AgentReference v-if="item.approval.target" :item="item.approval.target" wrap />
+            <BusinessReference v-if="item.approval.target" :item="item.approval.target" wrap />
             <AgentFields v-if="Object.keys(item.approval.summary).length" :data="item.approval.summary" />
             <small class="muted">{{ item.approval.riskSummary }}</small>
           </details>

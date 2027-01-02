@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import type { AgentSchema } from '@/api/agent'
-import { referenceLabel, referenceParts } from '@/composables/agent/references'
+import { referenceLabel, referenceParts } from '@/composables/references'
 import AgentCopyButton from './AgentCopyButton.vue'
-import AgentReference from './AgentReference.vue'
+import BusinessReference from '@/components/references/BusinessReference.vue'
 
 const props = defineProps<{ content?: AgentSchema<'MessageItem'>['content'] }>()
 
@@ -29,7 +29,7 @@ const sources = computed(() => {
         <span class="text">
           <template v-for="(piece, index) in parts" :key="index">
             <template v-if="typeof piece === 'string'">{{ piece }}</template>
-            <AgentReference v-else :item="piece" />
+            <BusinessReference v-else :item="piece" />
           </template>
         </span>
       </slot>

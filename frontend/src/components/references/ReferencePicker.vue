@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue'
 import { ArrowLeft, Check, ChevronRight, LayoutGrid, List, Search } from '@lucide/vue'
-import { namedReference, referenceKey, referenceKinds, type Reference } from '@/composables/agent/references'
-import { referenceOptions, type ReferenceOption, type ReferenceScope } from '@/composables/agent/referenceOptions'
+import { namedReference, referenceKey, referenceKinds, type Reference } from '@/composables/references'
+import { referenceOptions, type ReferenceOption, type ReferenceScope } from '@/composables/referenceOptions'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'

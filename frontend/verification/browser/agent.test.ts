@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createServer, type ServerResponse } from 'node:http'
 import { once } from 'node:events'
-import { referenceParts } from '../../src/composables/agent/references'
+import { referenceParts } from '../../src/composables/references'
 import { taskDetail } from '../fixtures'
 import type { Route } from 'playwright'
 import { api, canvas, canvasState, detail, message, respond, setup, stream, thread, threadId, url } from './agentFixture'

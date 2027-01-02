@@ -1,42 +1,53 @@
 import { reactive, watch, type Ref } from 'vue'
 import { contentTitles } from '@/api/discovery'
 import type { Schema } from '@/api/types'
+import { referenceKey } from './references'
 
 type Context = Schema<'MessageContext'>
-type Message = Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>
+type Message = Pick<Schema<'MessageView'>, 'content'>
+export type ChatReference = Exclude<Schema<'MessagePart'>, { type: 'text' }>
+
+export function sourceReference(context: Context): ChatReference {
+  return context.type === 'TASK' ? { type: 'task', taskId: context.id } : { type: 'post', postId: context.id }
+}
 
 export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<Context | undefined>) {
   const titles = reactive(new Map<string, string | null>())
   const pending = new Set<string>()
-  const key = (type: Context['type'], id: number) => type + ':' + id
 
   watch([messages, draft], async ([items, context]) => {
-    const missing: Context[] = []
-    function include(type?: Message['contextType'], id?: Message['contextId']) {
-      if (!type || !id || titles.has(key(type, id)) || pending.has(key(type, id))) return
-      pending.add(key(type, id))
-      missing.push({ type, id })
+    const missing: ChatReference[] = []
+    function include(item: ChatReference) {
+      const key = referenceKey(item)
+      if (titles.has(key) || pending.has(key)) return
+      pending.add(key)
+      missing.push(item)
     }
-    include(context?.type, context?.id)
-    for (const item of items) include(item.contextType, item.contextId)
+    if (context) include(sourceReference(context))
+    for (const message of items) {
+      for (const part of message.content) if (part.type !== 'text') include(part)
+    }
     for (let i = 0; i < missing.length; i += 100) {
       const batch = missing.slice(i, i + 100)
       try {
         const rows = await contentTitles({
-          taskIds: batch.filter(r => r.type === 'TASK').map(r => r.id),
-          postIds: batch.filter(r => r.type === 'POST').map(r => r.id)
+          taskIds: batch.flatMap(r => r.type === 'task' ? [r.taskId] : []),
+          postIds: batch.flatMap(r => r.type === 'post' ? [r.postId] : []),
+          userIds: batch.flatMap(r => r.type === 'user' ? [r.userId] : []),
+          replyIds: batch.flatMap(r => r.type === 'reply' ? [r.replyId] : [])
         })
-        for (const { type, id } of batch) titles.set(key(type, id), null)
-        for (const { type, id, title } of rows) {
-          if (type && id && title) titles.set(key(type, id), title)
+        for (const ref of batch) titles.set(referenceKey(ref), null)
+        for (const { type, id, title, postId } of rows) {
+          const key = type === 'REPLY' ? 'reply/' + postId + '/' + id : type.toLowerCase() + '/' + id
+          titles.set(key, title)
         }
       } catch {
         // 保留原文链接，下次同步消息时重试。
       } finally {
-        for (const { type, id } of batch) pending.delete(key(type, id))
+        for (const ref of batch) pending.delete(referenceKey(ref))
       }
     }
   }, { immediate: true })
 
-  return (type?: Message['contextType'], id?: Message['contextId']) => type && id ? titles.get(key(type, id)) : undefined
+  return (item: ChatReference) => titles.get(referenceKey(item))
 }

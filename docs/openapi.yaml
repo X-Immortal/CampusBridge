@@ -2480,6 +2480,30 @@ paths:
           maxItems: 100
           minItems: 0
           uniqueItems: true
+      - in: query
+        name: userIds
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 100
+          minItems: 0
+          uniqueItems: true
+      - in: query
+        name: replyIds
+        required: false
+        schema:
+          type: array
+          items:
+            type: integer
+            format: int64
+            exclusiveMinimum: 0
+          maxItems: 100
+          minItems: 0
+          uniqueItems: true
       responses:
         "200":
           content:
@@ -2495,7 +2519,7 @@ paths:
           description: 未认证或访问令牌无效
       security:
       - bearerAuth: []
-      summary: 批量查询当前用户可见的任务与帖子标题
+      summary: 批量查询可见的任务、帖子、同学与回复名称
       tags:
       - 内容发现
   /conversations:
@@ -9348,15 +9372,23 @@ components:
         id:
           type: integer
           format: int64
+        postId:
+          type:
+          - integer
+          - "null"
+          format: int64
         title:
           type: string
         type:
           type: string
           enum:
-          - POST
           - TASK
+          - POST
+          - USER
+          - REPLY
       required:
       - id
+      - postId
       - title
       - type
     ConversationView:
@@ -9420,16 +9452,14 @@ components:
       type: object
       description: 新建或打开私聊的请求
       properties:
-        context:
-          oneOf:
-          - $ref: "#/components/schemas/MessageContext"
-          - type: "null"
         initialMessage:
           type:
-          - string
+          - array
           - "null"
-          maxLength: 2000
-          minLength: 1
+          items:
+            $ref: "#/components/schemas/MessagePart"
+          maxItems: 2000
+          minItems: 1
         peerUserId:
           type: integer
           format: int64
@@ -10308,11 +10338,6 @@ components:
       required:
       - id
       - type
-    MessageContextType:
-      type: string
-      enum:
-      - POST
-      - TASK
     MessagePage:
       type: object
       properties:
@@ -10325,21 +10350,97 @@ components:
       required:
       - hasMore
       - items
+    MessagePart:
+      description: 私信正文片段，引用只传对象标识
+      oneOf:
+      - $ref: "#/components/schemas/MessageText"
+      - $ref: "#/components/schemas/MessageTask"
+      - $ref: "#/components/schemas/MessagePost"
+      - $ref: "#/components/schemas/MessageUser"
+      - $ref: "#/components/schemas/MessageReply"
+    MessagePost:
+      type: object
+      properties:
+        postId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        type:
+          type: string
+          enum:
+          - post
+      required:
+      - postId
+      - type
+    MessageReply:
+      type: object
+      properties:
+        postId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        replyId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        type:
+          type: string
+          enum:
+          - reply
+      required:
+      - postId
+      - replyId
+      - type
+    MessageTask:
+      type: object
+      properties:
+        taskId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+        type:
+          type: string
+          enum:
+          - task
+      required:
+      - taskId
+      - type
+    MessageText:
+      type: object
+      properties:
+        text:
+          type: string
+          maxLength: 2000
+          minLength: 1
+        type:
+          type: string
+          enum:
+          - text
+      required:
+      - text
+      - type
+    MessageUser:
+      type: object
+      properties:
+        type:
+          type: string
+          enum:
+          - user
+        userId:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      required:
+      - type
+      - userId
     MessageView:
       type: object
       description: 已保存的私聊消息
       properties:
         content:
-          type: string
-        contextId:
-          type:
-          - integer
-          - "null"
-          format: int64
-        contextType:
-          oneOf:
-          - $ref: "#/components/schemas/MessageContextType"
-          - type: "null"
+          type: array
+          items:
+            $ref: "#/components/schemas/MessagePart"
         conversationId:
           type: integer
           format: int64
@@ -10368,8 +10469,6 @@ components:
           - IMAGE
       required:
       - content
-      - contextId
-      - contextType
       - conversationId
       - createdAt
       - fileId
@@ -12445,16 +12544,14 @@ components:
           minLength: 0
     SendMessageRequest:
       type: object
-      description: 文字消息正文与来源
+      description: 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
       properties:
         content:
-          type: string
-          maxLength: 2000
-          minLength: 1
-        context:
-          oneOf:
-          - $ref: "#/components/schemas/MessageContext"
-          - type: "null"
+          type: array
+          items:
+            $ref: "#/components/schemas/MessagePart"
+          maxItems: 2000
+          minItems: 1
       required:
       - content
     Severity:

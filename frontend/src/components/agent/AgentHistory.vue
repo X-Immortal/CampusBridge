@@ -3,7 +3,7 @@ import { Ellipsis, LoaderCircle, Settings, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
-import AgentLoading from './AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 import AgentNotice from './AgentNotice.vue'
 import AgentThreadMenu from './AgentThreadMenu.vue'
 
@@ -30,8 +30,8 @@ const drafts = useAgentDrafts()
           </button>
         </AgentThreadMenu>
       </div>
-      <AgentLoading v-if="store.loading && !store.threads.length" layout="titles" />
-      <AgentLoading v-else-if="store.loading && store.hasMore" class="more" />
+      <LoadingIndicator v-if="store.loading && !store.threads.length" layout="titles" />
+      <LoadingIndicator v-else-if="store.loading && store.hasMore" class="more" />
       <InfiniteFeedFooter v-else-if="store.hasMore && store.threads.length" :count="store.threads.length" :has-more="store.hasMore"
         :loading="false" :loading-more="store.loading" :error="store.error" item-label="段对话" @load-more="store.directory(true)" />
       <AgentNotice v-else-if="store.error" :text="store.error">

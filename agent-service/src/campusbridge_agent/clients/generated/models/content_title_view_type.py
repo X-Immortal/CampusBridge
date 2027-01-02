@@ -3,7 +3,9 @@ from enum import StrEnum
 
 class ContentTitleViewType(StrEnum):
     POST = "POST"
+    REPLY = "REPLY"
     TASK = "TASK"
+    USER = "USER"
 
     def __str__(self) -> str:
         return str(self.value)

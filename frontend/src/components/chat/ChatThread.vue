@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useUserBlock } from '@/composables/userRelations'
+import { referenceKinds } from '@/composables/references'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
@@ -10,7 +11,7 @@ import { markConversationRead } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import { chatTimeDivider } from '@/composables/presentation'
-import { useChatTitles } from '@/composables/useChatTitles'
+import { sourceReference, useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
@@ -205,7 +206,7 @@ void reload()
           <template v-for="{ message, own, name, avatar, divider } in rows" :key="message.id">
             <time v-if="divider" class="chat-time" :datetime="message.createdAt">{{ divider }}</time>
             <ChatMessage
-              :message="message" :context-title="titleFor(message.contextType, message.contextId)"
+              :message="message" :title-for="titleFor"
               :own="own" :name="name" :avatar="avatar"
               :read="!!message.id && message.id <= peerReadId" @report="reportMessage"
             />
@@ -213,10 +214,11 @@ void reload()
         </div>
       </div>
       <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger
-        :summary="reportedMessage?.type === 'IMAGE' ? '来自' + (data.peerNickname || '对方') + '的图片' : reportedMessage?.content" />
+        :summary="reportedMessage?.type === 'IMAGE' ? '来自' + (data.peerNickname || '对方') + '的图片' : reportedMessage?.content.map(part =>
+          part.type === 'text' ? part.text : '[' + referenceKinds[part.type].name + ']').join('')" />
       <footer class="thread-composer">
         <MessageComposer
-          :conversation-id="id" :context="context" :context-title="titleFor(context?.type, context?.id)"
+          :conversation-id="id" :context="context" :context-title="context && titleFor(sourceReference(context))"
           :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext"
         />
       </footer>

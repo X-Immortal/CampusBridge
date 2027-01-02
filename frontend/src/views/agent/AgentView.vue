@@ -20,7 +20,7 @@ import CanvasDirectory from '@/components/agent/CanvasDirectory.vue'
 import CanvasPanel from '@/components/agent/CanvasPanel.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import AgentNotice from '@/components/agent/AgentNotice.vue'
-import AgentLoading from '@/components/agent/AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 import boat from '@/assets/illustrations/paper-boat.svg'
 
 const route = useRoute()
@@ -155,7 +155,7 @@ onMounted(() => {
           <RunActivity />
         </div>
         <div v-else-if="thread && !thread.view.loaded" class="opening">
-          <AgentLoading v-if="thread.view.loading" layout="messages" />
+          <LoadingIndicator v-if="thread.view.loading" layout="messages" />
         </div>
         <div v-else class="empty">
           <img :src="boat" width="168" alt="" />
@@ -167,7 +167,7 @@ onMounted(() => {
         <template v-if="thread">
           <AgentNotice v-if="connectionNotice" v-bind="connectionNotice">
             <button v-if="!thread.view.connected" type="button" aria-label="重新加载" :disabled="thread.view.loading" @click="thread.refresh()">
-              <AgentLoading v-if="thread.view.loading" />
+              <LoadingIndicator v-if="thread.view.loading" />
               <template v-else>重新加载</template>
             </button>
           </AgentNotice>

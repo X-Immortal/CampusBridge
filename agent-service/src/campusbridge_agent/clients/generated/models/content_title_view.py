@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar
+from typing import Any, Self, TypeVar, cast
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,17 +16,22 @@ class ContentTitleView:
     """
     Attributes:
         id (int):
+        post_id (int | None):
         title (str):
         type_ (ContentTitleViewType):
     """
 
     id: int
+    post_id: int | None
     title: str
     type_: ContentTitleViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         id = self.id
+
+        post_id: int | None
+        post_id = self.post_id
 
         title = self.title
 
@@ -37,6 +42,7 @@ class ContentTitleView:
         field_dict.update(
             {
                 "id": id,
+                "postId": post_id,
                 "title": title,
                 "type": type_,
             }
@@ -49,12 +55,20 @@ class ContentTitleView:
         d = dict(src_dict)
         id = d.pop("id")
 
+        def _parse_post_id(data: object) -> int | None:
+            if data is None:
+                return data
+            return cast(int | None, data)
+
+        post_id = _parse_post_id(d.pop("postId"))
+
         title = d.pop("title")
 
         type_ = ContentTitleViewType(d.pop("type"))
 
         content_title_view = cls(
             id=id,
+            post_id=post_id,
             title=title,
             type_=type_,
         )

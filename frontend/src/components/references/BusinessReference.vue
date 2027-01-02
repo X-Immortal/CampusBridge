@@ -4,11 +4,11 @@ import { getNotification } from '@/api/notification'
 import { formatDateTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 import { X } from '@lucide/vue'
-import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/agent/references'
+import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/references'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
-import AgentLoading from './AgentLoading.vue'
+import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 
-defineProps<{ item: Reference; removable?: boolean; wrap?: boolean }>()
+defineProps<{ item: Reference; removable?: boolean; removeLabel?: string; wrap?: boolean }>()
 defineEmits<{ remove: [] }>()
 const visible = ref(false)
 const { data, load, error, loading } = useRequest<Awaited<ReturnType<typeof getNotification>>>()
@@ -25,10 +25,10 @@ function previewNotification(id: number) {
       {{ referenceLabel(item) }}
     </button>
     <BrowseLink v-else class="name" :to="referenceRoute(item)">{{ referenceLabel(item) }}</BrowseLink>
-    <button v-if="removable" type="button" class="remove" :aria-label="'移除' + referenceLabel(item)" @click="$emit('remove')"><X :size="14" /></button>
+    <button v-if="removable" type="button" class="remove" :aria-label="removeLabel || '移除' + referenceLabel(item)" @click="$emit('remove')"><X :size="14" /></button>
   </span>
   <el-dialog v-if="visible" v-model="visible" title="通知详情" width="min(92vw, 440px)" append-to-body align-center>
-    <AgentLoading v-if="loading" layout="document" />
+    <LoadingIndicator v-if="loading" layout="document" />
     <p v-else-if="error">{{ error }}</p>
     <template v-else-if="data">
       <strong>{{ data.title }}</strong>

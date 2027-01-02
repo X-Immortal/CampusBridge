@@ -16,6 +16,18 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
+function evidenceText(part: unknown) {
+  if (!record(part)) return ''
+  switch (part.type) {
+    case 'text': return typeof part.text === 'string' ? part.text : ''
+    case 'task': return '[任务 #' + part.taskId + ']'
+    case 'post': return '[帖子 #' + part.postId + ']'
+    case 'user': return '[同学 #' + part.userId + ']'
+    case 'reply': return '[帖子 #' + part.postId + ' 的回复 #' + part.replyId + ']'
+    default: return ''
+  }
+}
+
 const media = new Map<string, string>(Object.entries(messageTypes))
 const messages = computed(() => {
   const items: unknown = props.snapshot.messages
@@ -24,12 +36,10 @@ const messages = computed(() => {
     id: typeof item.id === 'number' ? item.id : undefined,
     senderId: typeof item.senderId === 'number' ? item.senderId : undefined,
     time: typeof item.createdAt === 'string' ? formatDateTime(item.createdAt) : undefined,
-    text: typeof item.content === 'string' ? item.content : undefined,
+    text: Array.isArray(item.parts) ? item.parts.map(evidenceText).join('') : undefined,
     media: typeof item.type === 'string' ? media.get(item.type) : undefined,
     isTarget: item.id === props.snapshot.targetMessageId,
-    fileId: typeof item.fileId === 'number' && props.files?.includes(item.fileId) ? item.fileId : undefined,
-    context: typeof item.contextId === 'number' && (item.contextType === 'TASK' || item.contextType === 'POST')
-      ? `${item.contextType === 'TASK' ? '任务' : '帖子'} #${item.contextId}` : undefined
+    fileId: typeof item.fileId === 'number' && props.files?.includes(item.fileId) ? item.fileId : undefined
   }))
 })
 const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !messages.value.some(item => item.fileId === fileId)))
@@ -48,7 +58,6 @@ const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !mess
           <el-tag v-if="message.media" effect="plain">{{ message.media }}</el-tag>
         </div>
         <p v-if="message.text" class="preserve-lines">{{ message.text }}</p>
-        <span v-if="message.context" class="muted">来源 {{ message.context }}</span>
         <BusinessImage v-if="message.fileId" :src="reportImageUrl(reportId, message.fileId)" alt="消息证据图片" class="business-thumbnail" />
       </el-timeline-item>
     </el-timeline>

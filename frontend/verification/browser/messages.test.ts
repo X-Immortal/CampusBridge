@@ -20,14 +20,51 @@ browserTest('私信换行时展开，删回短句或加宽到能放下一行时�
   await expanded.waitFor()
   await editor.press('Backspace')
   await expanded.waitFor({ state: 'hidden' })
-  assert.equal(await editor.inputValue(), '放一楼就好')
+  assert.equal(await editor.innerText(), '放一楼就好')
 
   const message = '纸箱和文件袋放在一起，方便的话拍张照片发我，谢谢！'
   await editor.fill(message)
   await expanded.waitFor()
   await page.setViewportSize({ width: 1280, height: 820 })
   await expanded.waitFor({ state: 'hidden' })
-  assert.equal(await editor.inputValue(), message)
+  assert.equal(await editor.innerText(), message)
+})
+
+browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权限展示标题', async page => {
+  const writes: unknown[] = []
+  await page.route('**/api/v1/users/search?*', route => result(route, {
+    items: [{ userId: 5, nickname: '小林同学' }], total: 1, page: 1, size: 2
+  }))
+  await page.route('**/api/v1/content?*', route => {
+    const params = new URL(route.request().url()).searchParams
+    const items = params.get('keyword') === '取件' && params.get('itemTypes') === 'TASK'
+      ? [{ itemType: 'TASK', sourceId: 9, title: '图书馆取件' }] : []
+    return result(route, { items, total: items.length, page: 1, size: 2 })
+  })
+  await page.route('**/api/v1/content/titles?*', route => result(route, [{ type: 'USER', id: 5, title: '林同学' }]))
+  await page.route('**/api/v1/conversations/3/messages', route => {
+    const body = route.request().postDataJSON()
+    writes.push(body)
+    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', ...body })
+  })
+  const editor = await openThread(page)
+  await button(page, '添加引用').click()
+  const menu = page.getByRole('menu', { name: '添加内容' })
+  assert.equal(await menu.getByRole('menuitem').count(), 4)
+  await editor.fill('问问@林')
+  await menu.getByText('小林同学').waitFor()
+  await editor.press('Enter')
+  await page.keyboard.insertText('能不能帮忙@取件')
+  await menu.getByText('图书馆取件').click()
+  await page.keyboard.insertText('？')
+  await editor.press('Enter')
+  await page.getByText('该任务暂不可见').waitFor()
+  await page.getByRole('link', { name: '林同学', exact: true }).waitFor()
+  assert.deepEqual(writes, [{ content: [
+    { type: 'text', text: '问问' }, { type: 'user', userId: 5 },
+    { type: 'text', text: '能不能帮忙' }, { type: 'task', taskId: 9 }, { type: 'text', text: '？' }
+  ] }])
+  assert.equal(await editor.textContent(), '')
 })
 
 browserTest('私信图片已发送但文字失败时只重试文字，支持换行和回车发送', async page => {
@@ -35,13 +72,13 @@ browserTest('私信图片已发送但文字失败时只重试文字，支持换�
   const texts: unknown[] = []
   await page.route('**/api/v1/conversations/3/messages/image', async route => {
     photos.push(await formData(route.request()))
-    return result(route, { id: 1, senderId: 2, conversationId: 3, type: 'IMAGE', imageUrl: '/api/v1/test-image' })
+    return result(route, { id: 1, senderId: 2, conversationId: 3, type: 'IMAGE', content: [], imageUrl: '/api/v1/test-image' })
   })
   await page.route('**/api/v1/test-image', route => route.fulfill({ contentType: 'image/png', body: image }))
   await page.route('**/api/v1/conversations/3/messages', route => {
     texts.push(route.request().postDataJSON())
     if (texts.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '文字发送失败' } })
-    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content: '已送达\n请查收' })
+    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content: [{ type: 'text', text: '已送达\n请查收' }] })
   })
   const editor = await openThread(page)
   await page.locator('input[type=file]').setInputFiles({ name: 'chat.png', mimeType: 'image/png', buffer: image })
@@ -50,23 +87,23 @@ browserTest('私信图片已发送但文字失败时只重试文字，支持换�
   await editor.pressSequentially('请查收')
   await editor.press('Enter')
   await page.getByText('文字发送失败').waitFor()
-  assert.equal(await editor.inputValue(), '已送达\n请查收')
+  assert.equal(await editor.innerText(), '已送达\n请查收')
   assert.equal(await button(page, '移除图片').count(), 0)
   await button(page, '发送').click()
   await page.getByText('已送达 请查收', { exact: true }).waitFor()
-  assert.equal(await editor.inputValue(), '')
+  assert.equal(await editor.textContent(), '')
   assert.equal(photos.length, 1)
   const file = photos[0].get('file')
   assert.ok(file instanceof File)
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), image)
-  assert.deepEqual(texts, [{ content: '已送达\n请查收' }, { content: '已送达\n请查收' }])
+  assert.deepEqual(texts, [{ content: [{ type: 'text', text: '已送达\n请查收' }] }, { content: [{ type: 'text', text: '已送达\n请查收' }] }])
 })
 
 browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按编号去重排序', async page => {
   const sockets: WebSocketRoute[] = []
   const tickets: string[] = []
   const cursors: string[] = []
-  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, type: 'TEXT', content: '私信编号' + id })
+  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, type: 'TEXT', content: [{ type: 'text', text: '私信编号' + id }] })
   await page.route('**/api/v1/chat/ws-ticket', route => result(route, { ticket: 'ticket-' + (tickets.length + 1) }))
   await page.routeWebSocket('**/ws/chat?*', socket => {
     tickets.push(new URL(socket.url()).searchParams.get('ticket')!)
@@ -98,7 +135,7 @@ browserTest('断线后使用新票据重连，按游标补拉漏收消息，与�
   send(13)
   await page.getByText('私信编号13').waitFor()
   assert.deepEqual(await page.getByText(/^私信编号/).allTextContents(), ['私信编号10', '私信编号11', '私信编号12', '私信编号13'])
-  assert.equal(await editor.inputValue(), '还没发出')
+  assert.equal(await editor.innerText(), '还没发出')
 })
 
 browserTest('全部私信标为已读后重新获取总数并禁用已读操作', async page => {

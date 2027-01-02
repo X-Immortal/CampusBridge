@@ -35,22 +35,36 @@
 
 
   <select id="selectTitles" resultType="com.campusbridge.discovery.dto.view.ContentTitleView">
-    <if test="!query.taskIds.isEmpty()">
-      SELECT 'TASK' AS type, t.id, t.title FROM tasks t
-      WHERE t.id IN
-      <foreach collection="query.taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-      AND (t.status IN ('OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED') OR t.requester_id = #{viewer} OR #{admin}
-        OR (t.status ='CANCELLED' AND (
-          EXISTS (SELECT 1 FROM task_applications a WHERE a.task_id = t.id AND a.applicant_id = #{viewer})
-          OR t.provider_id = #{viewer})))
-    </if>
-    <if test="!query.taskIds.isEmpty() and !query.postIds.isEmpty()">UNION ALL</if>
-    <if test="!query.postIds.isEmpty()">
-      SELECT 'POST' AS type, p.id, p.title FROM posts p
-      WHERE p.id IN
-      <foreach collection="query.postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
-      AND p.status != 'DELETED' AND (p.status = 'PUBLISHED' OR p.author_id = #{viewer} OR #{admin})
-    </if>
+    <trim prefixOverrides="UNION ALL">
+      <if test="!query.taskIds.isEmpty()">
+        UNION ALL SELECT 'TASK' AS type, t.id, t.title, NULL AS post_id FROM tasks t
+        WHERE t.id IN
+        <foreach collection="query.taskIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND (t.status IN ('OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED') OR t.requester_id = #{viewer} OR #{admin}
+          OR (t.status ='CANCELLED' AND (
+            EXISTS (SELECT 1 FROM task_applications a WHERE a.task_id = t.id AND a.applicant_id = #{viewer})
+            OR t.provider_id = #{viewer})))
+      </if>
+      <if test="!query.postIds.isEmpty()">
+        UNION ALL SELECT 'POST' AS type, p.id, p.title, NULL AS post_id FROM posts p
+        WHERE p.id IN
+        <foreach collection="query.postIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+        AND p.status != 'DELETED' AND (p.status = 'PUBLISHED' OR p.author_id = #{viewer} OR #{admin})
+      </if>
+      <if test="!query.userIds.isEmpty()">
+        UNION ALL SELECT 'USER' AS type, u.id, p.nickname AS title, NULL AS post_id
+        FROM users u JOIN user_profiles p ON p.user_id=u.id
+        WHERE u.enabled=1 AND u.id IN
+        <foreach collection="query.userIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+      </if>
+      <if test="!query.replyIds.isEmpty()">
+        UNION ALL SELECT 'REPLY' AS type, r.id, LEFT(r.content, 80) AS title, r.post_id
+        FROM replies r JOIN posts p ON p.id=r.post_id AND p.status='PUBLISHED'
+        JOIN replies root ON root.id=COALESCE(r.root_reply_id,r.id) AND root.post_id=r.post_id AND root.status='PUBLISHED'
+        WHERE r.status='PUBLISHED' AND r.id IN
+        <foreach collection="query.replyIds" item="id" open="(" separator="," close=")">#{id}</foreach>
+      </if>
+    </trim>
   </select>
 
   <sql id="postFilters">

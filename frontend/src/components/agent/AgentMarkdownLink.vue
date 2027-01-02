@@ -3,8 +3,8 @@ import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { LinkNode, type LinkNodeProps } from 'markstream-vue'
-import { namedReference, parseReferenceLink } from '@/composables/agent/references'
-import AgentReference from './AgentReference.vue'
+import { namedReference, parseReferenceLink } from '@/composables/references'
+import BusinessReference from '@/components/references/BusinessReference.vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<Pick<LinkNodeProps, 'node' | 'indexKey'>>()
@@ -28,7 +28,7 @@ const businessPage = computed(() => {
 
 <template>
   <span v-if="node.loading">{{ node.text }}</span>
-  <AgentReference v-else-if="reference" :item="reference" />
+  <BusinessReference v-else-if="reference" :item="reference" />
   <span v-else-if="/^cb:/i.test(node.href)">{{ node.text }}</span>
   <BrowseLink v-else-if="businessPage" :to="businessPage">{{ node.text }}</BrowseLink>
   <LinkNode v-else v-no-title :node="node" :index-key="indexKey" v-bind="$attrs" />

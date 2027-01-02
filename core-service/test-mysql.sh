@@ -212,10 +212,13 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
        OR m.id<>(SELECT MAX(t.id) FROM messages t WHERE t.conversation_id=c.id))
   AND NOT EXISTS (
     SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id
-    LEFT JOIN posts p ON m.context_type='POST' AND p.id=m.context_id
-    LEFT JOIN tasks t ON m.context_type='TASK' AND t.id=m.context_id
+    LEFT JOIN JSON_TABLE(m.content, '$[*]' COLUMNS (
+      kind VARCHAR(16) PATH '$.type', post_id BIGINT PATH '$.postId', task_id BIGINT PATH '$.taskId'
+    )) part ON TRUE
+    LEFT JOIN posts p ON p.id=part.post_id
+    LEFT JOIN tasks t ON t.id=part.task_id
     WHERE m.sender_id NOT IN (c.user_a_id,c.user_b_id) OR m.created_at<c.created_at
-       OR (m.context_type IS NOT NULL AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
+       OR (part.kind IN ('post','task') AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
   AND NOT EXISTS (
     SELECT 1 FROM conversations c WHERE 2<>(
       SELECT COUNT(*) FROM conversation_participants cp JOIN messages m ON cp.last_read_message_id=m.id

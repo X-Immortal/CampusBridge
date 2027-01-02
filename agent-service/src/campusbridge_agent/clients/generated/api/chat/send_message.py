@@ -89,7 +89,7 @@ def sync_detailed(
 
     Args:
         conversation_id (int):
-        body (SendMessageRequest): 文字消息正文与来源
+        body (SendMessageRequest): 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -121,7 +121,7 @@ def sync(
 
     Args:
         conversation_id (int):
-        body (SendMessageRequest): 文字消息正文与来源
+        body (SendMessageRequest): 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -148,7 +148,7 @@ async def asyncio_detailed(
 
     Args:
         conversation_id (int):
-        body (SendMessageRequest): 文字消息正文与来源
+        body (SendMessageRequest): 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -178,7 +178,7 @@ async def asyncio(
 
     Args:
         conversation_id (int):
-        body (SendMessageRequest): 文字消息正文与来源
+        body (SendMessageRequest): 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

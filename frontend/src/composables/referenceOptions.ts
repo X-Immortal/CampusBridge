@@ -1,5 +1,5 @@
 import { listMyTasks, searchUsers } from '@/api/account'
-import type { Reference } from '@/composables/agent/references'
+import type { Reference } from '@/composables/references'
 import { listReplies, listReplyChildren } from '@/api/community'
 import { listContent } from '@/api/discovery'
 import { listNotifications } from '@/api/notification'
@@ -104,8 +104,9 @@ export async function referenceOptions(
 
 export type ReferenceGroup = { kind: Reference['type']; items: ReferenceOption[]; failed: boolean }
 
-export async function searchReferences(query: string): Promise<ReferenceGroup[]> {
-  const kinds = ['task', 'post', 'user', 'notification', 'draft'] as const
+export async function searchReferences(
+  query: string, kinds: readonly Reference['type'][] = ['task', 'post', 'user', 'notification', 'draft']
+): Promise<ReferenceGroup[]> {
   const results = await Promise.allSettled(kinds.map(kind =>
     referenceOptions(kind, undefined, 'campus', { page: 1, size: 2, keyword: query })
   ))

@@ -54,10 +54,11 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
     @Test
     void messageReportPersistsAnImmutableConversationSnapshot() throws Exception {
         long conversation = conversationBetweenOwnerAndReporter();
-        jdbc.update("INSERT INTO messages(conversation_id,sender_id,content,created_at) VALUES"
-                + " (?,?,'前一条','2026-01-01 08:09:00'), (?,?,?,'2026-01-01 08:10:00'),"
-                + " (?,?,'后一条','2026-01-01 08:11:00')",
-                conversation, reporter, conversation, owner, "原文\n第二行", conversation, reporter);
+        jdbc.update("INSERT INTO messages(conversation_id,sender_id,preview,content,created_at) VALUES"
+                + " (?,?,'前一条',JSON_ARRAY(JSON_OBJECT('type','text','text','前一条')),'2026-01-01 08:09:00'),"
+                + " (?,?,?,JSON_ARRAY(JSON_OBJECT('type','text','text',?)),'2026-01-01 08:10:00'),"
+                + " (?,?,'后一条',JSON_ARRAY(JSON_OBJECT('type','text','text','后一条')),'2026-01-01 08:11:00')",
+                conversation, reporter, conversation, owner, "原文\n第二行", "原文\n第二行", conversation, reporter);
         long message = jdbc.queryForObject(
                 "SELECT id FROM messages WHERE conversation_id=? AND sender_id=?", Long.class, conversation, owner);
 
@@ -70,7 +71,7 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
         long report = json.readTree(response.getContentAsByteArray()).path("data").path("id").asLong();
         assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
 
-        jdbc.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
+        jdbc.update("UPDATE messages SET content=JSON_ARRAY(),preview='已编辑' WHERE id=?", message);
         mvc.perform(get("/reports").header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
@@ -85,6 +86,7 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].content").value("前一条"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文\n第二行"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].parts[0].text").value("原文\n第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
         reports.punish(report, admin, new PunishReportRequest(reports.detail(report).scope(),
@@ -162,8 +164,9 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
                 """, owner);
         long task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, owner);
         long conversation = conversationBetweenOwnerAndReporter();
-        jdbc.update("INSERT INTO messages(conversation_id,sender_id,content) VALUES (?,?,?)",
-                conversation, owner, "第一行\n第二行");
+        jdbc.update("INSERT INTO messages(conversation_id,sender_id,preview,content) VALUES"
+                + " (?,?,?,JSON_ARRAY(JSON_OBJECT('type','text','text',?)))",
+                conversation, owner, "第一行\n第二行", "第一行\n第二行");
         long message = jdbc.queryForObject("SELECT id FROM messages WHERE conversation_id=?", Long.class, conversation);
 
         for (var report : List.of(
@@ -180,7 +183,7 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
         assertThat(reports.mine(owner, null, 1, 20).items()).isEmpty();
 
         jdbc.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
-        jdbc.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);
+        jdbc.update("UPDATE messages SET content=JSON_ARRAY(),preview='消息已修改' WHERE id=?", message);
         jdbc.update("UPDATE user_profiles SET nickname='新昵称' WHERE user_id=?", owner);
 
         assertThat(reports.mine(reporter, null, 1, 20).items())

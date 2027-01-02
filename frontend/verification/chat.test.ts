@@ -108,25 +108,27 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   const scope = effectScope()
   const adapter = http.defaults.adapter
   t.after(() => { scope.stop(); http.defaults.adapter = adapter })
-  const messages = ref<Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>[]>([
-    { contextType: null, contextId: null },
-    { contextType: 'TASK', contextId: 7 }, { contextType: 'TASK', contextId: 7 },
-    { contextType: 'TASK', contextId: 8 }, { contextType: 'POST', contextId: 7 }
+  const messages = ref<Pick<Schema<'MessageView'>, 'content'>[]>([
+    { content: [] },
+    { content: [{ type: 'task', taskId: 7 }, { type: 'task', taskId: 7 }] },
+    { content: [{ type: 'task', taskId: 8 }, { type: 'post', postId: 7 }, { type: 'reply', postId: 7, replyId: 3 }] }
   ])
   const calls: unknown[] = []
   http.defaults.adapter = async config => {
     calls.push(config.params)
-    const data = [{ type: 'POST', id: 7, title: '旧书交流' }, { type: 'TASK', id: 7, title: '取回旧书' }]
+    const data = [{ type: 'POST', id: 7, title: '旧书交流' }, { type: 'TASK', id: 7, title: '取回旧书' },
+      { type: 'REPLY', id: 3, postId: 9, title: '其他帖子的回复' }]
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
   const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'TASK', id: 7 })))!
   await setImmediate()
-  assert.equal(titleFor('TASK', 7), '取回旧书')
-  assert.equal(titleFor('POST', 7), '旧书交流')
-  assert.equal(titleFor('TASK', 8), null)
-  messages.value = [...messages.value, { contextType: 'POST', contextId: 7 }]
+  assert.equal(titleFor({ type: 'task', taskId: 7 }), '取回旧书')
+  assert.equal(titleFor({ type: 'post', postId: 7 }), '旧书交流')
+  assert.equal(titleFor({ type: 'task', taskId: 8 }), null)
+  assert.equal(titleFor({ type: 'reply', postId: 7, replyId: 3 }), null)
+  messages.value = [...messages.value, { content: [{ type: 'post', postId: 7 }] }]
   await setImmediate()
-  assert.deepEqual(calls, [{ taskIds: [7, 8], postIds: [7] }])
+  assert.deepEqual(calls, [{ taskIds: [7, 8], postIds: [7], userIds: [], replyIds: [3] }])
 })
 
 it('私信帧仅接收当前帧声明的会话消息，忽略损坏或缺少编号的消息', () => {

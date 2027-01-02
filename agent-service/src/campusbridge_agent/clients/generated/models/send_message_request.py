@@ -1,15 +1,17 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..types import UNSET, Unset
-
 if TYPE_CHECKING:
-    from ..models.message_context import MessageContext
+    from ..models.message_post import MessagePost
+    from ..models.message_reply import MessageReply
+    from ..models.message_task import MessageTask
+    from ..models.message_text import MessageText
+    from ..models.message_user import MessageUser
 
 
 T = TypeVar("T", bound="SendMessageRequest")
@@ -17,29 +19,35 @@ T = TypeVar("T", bound="SendMessageRequest")
 
 @_attrs_define
 class SendMessageRequest:
-    """文字消息正文与来源
+    """按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
 
     Attributes:
-        content (str):
-        context (MessageContext | None | Unset):
+        content (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]):
     """
 
-    content: str
-    context: MessageContext | None | Unset = UNSET
+    content: list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        from ..models.message_context import MessageContext
+        from ..models.message_post import MessagePost
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
-        content = self.content
+        content = []
+        for content_item_data in self.content:
+            content_item: dict[str, Any]
+            if (
+                isinstance(content_item_data, MessageText)
+                or isinstance(content_item_data, MessageTask)
+                or isinstance(content_item_data, MessagePost)
+                or isinstance(content_item_data, MessageUser)
+            ):
+                content_item = content_item_data.to_dict()
+            else:
+                content_item = content_item_data.to_dict()
 
-        context: dict[str, Any] | None | Unset
-        if isinstance(self.context, Unset):
-            context = UNSET
-        elif isinstance(self.context, MessageContext):
-            context = self.context.to_dict()
-        else:
-            context = self.context
+            content.append(content_item)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -48,38 +56,69 @@ class SendMessageRequest:
                 "content": content,
             }
         )
-        if context is not UNSET:
-            field_dict["context"] = context
 
         return field_dict
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.message_context import MessageContext
+        from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
         d = dict(src_dict)
-        content = d.pop("content")
+        content = []
+        _content = d.pop("content")
+        for content_item_data in _content:
 
-        def _parse_context(data: object) -> MessageContext | None | Unset:
-            if data is None:
-                return data
-            if isinstance(data, Unset):
-                return data
-            try:
+            def _parse_content_item(
+                data: object,
+            ) -> MessagePost | MessageReply | MessageTask | MessageText | MessageUser:
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_0 = MessageText.from_dict(data)
+
+                    return componentsschemas_message_part_type_0
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_1 = MessageTask.from_dict(data)
+
+                    return componentsschemas_message_part_type_1
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_2 = MessagePost.from_dict(data)
+
+                    return componentsschemas_message_part_type_2
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_3 = MessageUser.from_dict(data)
+
+                    return componentsschemas_message_part_type_3
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
                 if not isinstance(data, dict):
                     raise TypeError()
-                context_type_0 = MessageContext.from_dict(data)
+                componentsschemas_message_part_type_4 = MessageReply.from_dict(data)
 
-                return context_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(MessageContext | None | Unset, data)
+                return componentsschemas_message_part_type_4
 
-        context = _parse_context(d.pop("context", UNSET))
+            content_item = _parse_content_item(content_item_data)
+
+            content.append(content_item)
 
         send_message_request = cls(
             content=content,
-            context=context,
         )
 
         send_message_request.additional_properties = d
