@@ -44,6 +44,22 @@ browserTest('私信图片已发送但文字失败时只重试文字，支持换�
   assert.deepEqual(texts, [{ content: '已送达\n请查收' }, { content: '已送达\n请查收' }])
 })
 
+browserTest('大写 UUID 链接打开的私信会话能收到小写 UUID 的实时消息', async page => {
+  const conversationId = uuid(42)
+  const message = { id: uuid(1), sequence: 1, conversationId, senderId: uuid(4), type: 'TEXT', content: '收到实时消息' }
+  await page.route(new RegExp(`/conversations/${conversationId}/read$`, 'i'), route =>
+    result(route, { id: conversationId, peerUserId: uuid(4), peerNickname: '小林' }))
+  await page.routeWebSocket('**/ws/chat?*', socket => {
+    socket.onMessage(value => {
+      if (JSON.parse(String(value)).type === 'PRESENCE') {
+        socket.send(JSON.stringify({ type: 'MESSAGE', conversationId, sequence: 1, actorId: uuid(4), message }))
+      }
+    })
+  })
+  await page.goto(`/workspace/messages/${conversationId.toUpperCase()}`)
+  await page.getByText(message.content, { exact: true }).waitFor()
+})
+
 browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按 ID 去重并按会话序号排序', async page => {
   const sockets: WebSocketRoute[] = []
   const tickets: string[] = []

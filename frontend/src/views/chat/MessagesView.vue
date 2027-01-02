@@ -31,7 +31,7 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 
-const conversationId = computed(() => String(route.params.conversationId ?? ''))
+const conversationId = computed(() => String(route.params.conversationId ?? '').toLowerCase())
 const channel = computed<Channel>(() => route.name === 'message-notifications' ? 'notifications' : 'messages')
 const category = computed(() => {
   const kind = route.query.kind
