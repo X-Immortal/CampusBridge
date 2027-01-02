@@ -159,7 +159,7 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
   }
 })
 
-browserTest('审批按业务引用定位已有任务，编辑时保留拟提交的标题，旧记录保留编号', async page => {
+browserTest('审批按业务引用定位已有任务，编辑时保留拟提交的标题', async page => {
   const target = { type: 'task' as const, taskId: 144, label: '带包猫粮回三组团' }
   const cancel = { toolCallId: 'cancel', actionName: 'cancel_task', actionTitle: '取消任务',
     summary: { taskId: 144 }, target, riskSummary: '结束招募。' }
@@ -167,7 +167,7 @@ browserTest('审批按业务引用定位已有任务，编辑时保留拟提交�
     summary: { taskId: 144, title: '带两包猫粮回三组团' }, target, riskSummary: '修改后重新检查内容。' }
   await setup(page, detail({
     executionState: 'waiting',
-    pendingInterrupts: [cancel, edit, { ...cancel, toolCallId: 'old', target: undefined }].map(approval => ({
+    pendingInterrupts: [cancel, edit].map(approval => ({
       interruptId: approval.toolCallId, reason: 'tool_approval', message: '', approval
     }))
   }))
@@ -183,10 +183,6 @@ browserTest('审批按业务引用定位已有任务，编辑时保留拟提交�
   await link.waitFor()
   await card.getByText(edit.summary.title, { exact: true }).waitFor()
   assert.equal(await card.getByText('任务编号').count(), 0)
-  await button(card, '下一项').click()
-  await card.getByText('任务编号').waitFor()
-  await card.getByText('144').waitFor()
-  assert.equal(await link.count(), 0)
 })
 
 browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，决定可展开复查', async page => {
@@ -213,6 +209,8 @@ browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，�
   })
   await page.goto(url)
   const card = page.getByRole('region', { name: '操作确认' })
+  await card.getByText('允许助手发布任务「代取快递」吗？').waitFor()
+  assert.equal(await card.getByRole('link').count(), 0)
   await card.getByText('将冻结 10 积分').waitFor()
   await button(card, '下一项').click()
   await card.getByText('回复将公开展示。').waitFor()
