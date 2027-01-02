@@ -30,6 +30,20 @@ browserTest('私信换行时展开，删回短句或加宽到能放下一行时�
   assert.equal(await editor.innerText(), message)
 })
 
+browserTest('触屏私信按回车换行，发送时保留段落和空行', async page => {
+  const editor = await openThread(page)
+  const content = [{ type: 'text', text: '已送达\n\n请查收' }]
+  await page.route('**/api/v1/conversations/3/messages', route =>
+    result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content }))
+  const request = page.waitForRequest('**/api/v1/conversations/3/messages')
+  await editor.fill('已送达')
+  await editor.press('Enter')
+  await editor.press('Enter')
+  await page.keyboard.insertText('请查收')
+  await button(page, '发送').click()
+  assert.deepEqual((await request).postDataJSON(), { content })
+}, { hasTouch: true, viewport: { width: 390, height: 844 } })
+
 browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权限展示标题', async page => {
   const writes: unknown[] = []
   await page.route('**/api/v1/users/search?*', route => result(route, {

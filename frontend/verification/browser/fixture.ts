@@ -1,7 +1,7 @@
 import type { Schema } from '@/api/types'
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
-import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
+import { chromium, type Browser, type BrowserContextOptions, type Page, type Route, type Locator, type Request } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
 
 let server: PreviewServer
@@ -34,11 +34,11 @@ export function siteUrl(path = '/') {
   return new URL(path, server.resolvedUrls!.local[0]).href
 }
 
-export function browserTest(name: string, run: (page: Page) => Promise<void>) {
+export function browserTest(name: string, run: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) {
   it(name, async t => {
     server ??= await preview({ preview: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
     browser ??= await chromium.launch()
-    const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
+    const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN', ...options })
     t.after(() => context.close())
     context.setDefaultTimeout(8000)
     const errors: Error[] = []

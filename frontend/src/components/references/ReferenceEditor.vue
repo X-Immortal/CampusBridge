@@ -55,9 +55,9 @@ function draftContent(value: typeof model.value) {
 
 function readParts(doc: import('@tiptap/pm/model').Node) {
   const parts: (string | Reference)[] = []
-  doc.descendants(node => {
+  doc.descendants((node, pos) => {
     if (node.type.name === 'reference') parts.push(node.attrs.item)
-    else if (node.isText || node.type.name === 'hardBreak') {
+    else if (node.isText || node.type.name === 'hardBreak' || (node.isTextblock && pos > 0)) {
       const text = node.text ?? '\n'
       if (typeof parts.at(-1) === 'string') parts[parts.length - 1] += text
       else parts.push(text)
