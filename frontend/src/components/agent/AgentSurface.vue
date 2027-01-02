@@ -172,7 +172,12 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   border-color: var(--color-brand-light-3);
   box-shadow: 0 0 0 3px var(--color-brand-glow);
 }
-.agent-surface :deep(textarea.a2ui-textfield) { resize: vertical; min-height: 5rem; }
+.agent-surface :deep(textarea.a2ui-textfield) {
+  width: 100%;
+  min-height: 5rem;
+  field-sizing: content;
+  resize: none;
+}
 /* 按选择器实际宽度排列选项，窄栏和长选项可独占一行。 */
 .agent-surface :deep(a2ui-basic-column > a2ui-choicepicker:has(> label + .a2ui-chips-group)) {
   flex-flow: row wrap;

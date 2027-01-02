@@ -94,17 +94,20 @@ browserTest('代码、句中链接和用户消息不挂载内嵌界面', async p
   assert.equal(await page.locator('.assistant a').count(), 0)
 })
 
-browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排并保留输入', async page => {
+browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽度调整高度', async page => {
   const surfaceId = 'delivery'
+  const description = '在图书馆取件，送达南门后联系我。'.repeat(10)
   const components = [
-    { id: 'root', component: 'Row', children: ['from', 'to'] },
+    { id: 'root', component: 'Column', children: ['places', 'description'] },
+    { id: 'places', component: 'Row', children: ['from', 'to'] },
+    { id: 'description', component: 'TextField', variant: 'longText', label: '任务说明', value: { path: '/description' } },
     { id: 'from', component: 'TextField', label: '取件地点', value: { path: '/from' } },
     { id: 'to', component: 'TextField', label: '送达地点', value: { path: '/to' } }
   ]
   const state = detail(canvasState({ surfaceId, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true, operations: [
     { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
     { version: 'v0.9.1', updateComponents: { surfaceId, components } },
-    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '' } } }
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '', description } } }
   ] }))
   await setup(page, state)
   await page.goto(url)
@@ -114,6 +117,12 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
   const positions = () => fields.evaluateAll(inputs => inputs.map(el => el.getBoundingClientRect().top))
   await handle.press('Home')
   await fields.last().waitFor()
+  const notes = surface.locator('textarea')
+  const height = () => notes.evaluate(el => {
+    if (el.scrollHeight > el.clientHeight + 1) throw new Error('任务说明未完整显示')
+    return el.clientHeight
+  })
+  const narrow = await height()
   const [first, second] = await positions()
   assert.ok(first < second)
   assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
@@ -122,6 +131,12 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
   const [left, right] = await positions()
   assert.equal(left, right)
   assert.equal(await fields.last().inputValue(), '南门')
+  const wide = await height()
+  assert.ok(wide < narrow)
+  await notes.fill('简短说明')
+  assert.ok(await height() < wide)
+  await notes.fill(description + '\n' + description)
+  assert.ok(await height() > wide)
 })
 
 function formThread(surfaceId: string, components: AgentSchema<'JsonObject'>[], value: AgentSchema<'JsonObject'> = {}) {
