@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs'
 import type { Page, Route } from 'playwright'
-import type { AgentSchema } from '@/api/agent'
+import type { AgentSchema, Canvas } from '@/api/agent'
 import { result } from './fixture'
 
 export const catalog = JSON.parse(readFileSync('../agent-service/src/campusbridge_agent/ui/campus_catalog.json', 'utf8'))
@@ -11,10 +11,27 @@ export const thread = api + '/threads/' + threadId
 export const stream = thread + '/runs/stream'
 export const message = (page: Page) => page.getByLabel('给校园助手发消息')
 
+export function canvas(location: string, revision: number, open = true, surfaceId = 'draft'): Canvas {
+  return { surfaceId, title: '代取任务', summary: '填写地点和报酬。', revision, open, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components: [
+      { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
+    ] } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { fields: { location, rewardAmount: 10 } } } }
+  ] }
+}
+
+export function canvasState(...items: Canvas[]) {
+  return {
+    canvases: items.map(({ surfaceId, title, summary, revision }) => ({ surfaceId, title, summary, revision })),
+    activeCanvas: items.find(item => item.open) ?? null
+  }
+}
+
 export function detail(options: Partial<AgentSchema<'ThreadDetail'>> = {}): AgentSchema<'ThreadDetail'> {
   return {
     threadId, title: '校园互助', status: 'ACTIVE', createdAt: '', updatedAt: '',
-    executionState: 'idle', isInitiator: false, canContinue: false, pendingInterrupts: [], timeline: [], canvases: [], hasMore: false,
+    executionState: 'idle', isInitiator: false, canContinue: false, pendingInterrupts: [], timeline: [], ...canvasState(), hasMore: false,
     nextBefore: null, ...options
   }
 }

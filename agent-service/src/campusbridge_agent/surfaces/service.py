@@ -4,7 +4,7 @@ from typing import Annotated
 from uuid import uuid4
 
 from pydantic import StringConstraints
-from sqlalchemy import or_, select, update
+from sqlalchemy import case, select, update
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
@@ -36,11 +36,14 @@ CanvasSummary = Annotated[
 ]
 
 
-class CanvasInfo(ApiModel):
+class CanvasEntry(ApiModel):
     surface_id: str
     title: CanvasTitle
     summary: CanvasSummary
     revision: int
+
+
+class CanvasInfo(CanvasEntry):
     open: bool
 
 
@@ -68,27 +71,21 @@ class SurfaceService:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
 
-    async def for_page(
-        self, thread_id: str, references: set[str]
-    ) -> tuple[list[Canvas], list[SurfaceSnapshot]]:
+    async def inline_snapshots(self, thread_id: str, references: set[str]) -> list[SurfaceSnapshot]:
+        if not references:
+            return []
         statement = (
-            select(surfaces, _is_open)
-            .select_from(_with_thread)
+            select(surfaces.c.surface_id, surfaces.c.operations)
             .where(
                 surfaces.c.thread_id == thread_id,
-                or_(surfaces.c.presentation == "canvas", surfaces.c.surface_id.in_(references)),
+                surfaces.c.presentation == "inline",
+                surfaces.c.surface_id.in_(references),
             )
             .order_by(surfaces.c.surface_id)
         )
-        canvases: list[Canvas] = []
-        inline: list[SurfaceSnapshot] = []
         async with self.engine.connect() as connection:
-            for row in (await connection.execute(statement)).mappings():
-                if row["presentation"] == "canvas":
-                    canvases.append(Canvas.model_validate(row))
-                else:
-                    inline.append(SurfaceSnapshot.model_validate(row))
-        return canvases, inline
+            rows = (await connection.execute(statement)).mappings()
+            return [SurfaceSnapshot.model_validate(row) for row in rows]
 
     async def _create(
         self,
@@ -137,38 +134,57 @@ class SurfaceService:
                 return snapshot
             surface_id = f"inline_{uuid4().hex}"
 
-    async def list_canvases(self, thread_id: str) -> list[CanvasInfo]:
+    @staticmethod
+    def _directory(thread_id: str):
         columns = surfaces.c
-        statement = (
+        return (
             select(columns.surface_id, columns.title, columns.summary, columns.revision, _is_open)
             .select_from(_with_thread)
             .where(columns.thread_id == thread_id, columns.presentation == "canvas")
             .order_by(columns.surface_id)
         )
+
+    async def canvas_directory(self, thread_id: str) -> tuple[list[CanvasEntry], Canvas | None]:
+        statement = self._directory(thread_id).add_columns(
+            case((_is_open, surfaces.c.operations)).label("operations")
+        )
+        entries: list[CanvasEntry] = []
+        active = None
+        async with self.engine.connect() as connection:
+            for row in (await connection.execute(statement)).mappings():
+                entries.append(CanvasEntry.model_validate(row))
+                if row["open"]:
+                    active = Canvas.model_validate(row)
+        return entries, active
+
+    async def list_canvases(self, thread_id: str) -> list[CanvasInfo]:
+        statement = self._directory(thread_id)
         async with self.engine.connect() as connection:
             rows = (await connection.execute(statement)).mappings()
             return [CanvasInfo.model_validate(row) for row in rows]
 
     async def get_canvas(self, thread_id: str, surface_id: str) -> Canvas:
         async with self.engine.connect() as connection:
-            return await self._read_canvas(connection, thread_id, surface_id)
+            return await self._read_canvas(connection, thread_id, surface_id, Canvas)
 
-    async def _read_canvas(
-        self, connection: AsyncConnection, thread_id: str, surface_id: str
-    ) -> Canvas:
-        statement = (
-            select(surfaces, _is_open)
-            .select_from(_with_thread)
-            .where(
-                surfaces.c.thread_id == thread_id,
-                surfaces.c.presentation == "canvas",
-                surfaces.c.surface_id == surface_id,
-            )
-        )
+    async def _read_canvas[T: CanvasInfo](
+        self, connection: AsyncConnection, thread_id: str, surface_id: str, model: type[T]
+    ) -> T:
+        query = self._directory(thread_id).where(surfaces.c.surface_id == surface_id)
+        statement = query.add_columns(surfaces.c.operations) if model is Canvas else query
         row = (await connection.execute(statement)).mappings().one_or_none()
         if row is None:
             raise AgentError(AgentErrorCode.RESOURCE_NOT_FOUND, "Canvas 不存在")
-        return Canvas.model_validate(row)
+        return model.model_validate(row)
+
+    async def close_canvas(self, thread_id: str, surface_id: str, revision: int) -> CanvasInfo:
+        async with self.engine.begin() as connection:
+            current = await self._read_canvas(connection, thread_id, surface_id, CanvasInfo)
+            if current.revision != revision:
+                raise revision_conflict()
+            await _set_open(connection, thread_id, surface_id, False)
+            current.open = False
+            return current
 
     async def open_canvas(
         self,
@@ -186,7 +202,7 @@ class SurfaceService:
                     AgentErrorCode.VALIDATION_FAILED, "新建 Canvas 需要组件，重开时只传 surface_id"
                 )
             async with self.engine.begin() as connection:
-                current = await self._read_canvas(connection, thread_id, surface_id)
+                current = await self._read_canvas(connection, thread_id, surface_id, Canvas)
                 if not current.open:
                     await _set_open(connection, thread_id, surface_id, True)
                     current.open = True
@@ -225,7 +241,7 @@ class SurfaceService:
         summary: str | None = None,
     ) -> Canvas:
         async with self.engine.begin() as connection:
-            current = await self._read_canvas(connection, thread_id, surface_id)
+            current = await self._read_canvas(connection, thread_id, surface_id, Canvas)
             if revision != current.revision:
                 raise revision_conflict()
             if open is not None:

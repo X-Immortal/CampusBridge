@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
-import { useRoute, useRouter } from 'vue-router'
+import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, ChevronDown, History, List, PanelRightOpen, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { takeDraft, useAgentDrafts } from '@/stores/agentDrafts'
 import { onTabChange } from '@/composables/tabChanges'
 import { useMediaQuery } from '@/composables/useMediaQuery'
+import { useBeforeUnload } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
 import type { Message } from '@/composables/agent/input'
 import AgentThreadMenu from '@/components/agent/AgentThreadMenu.vue'
@@ -60,8 +61,23 @@ function send() {
   })
 }
 
-watch(thread, value => {
+function saveBeforeLeave() {
+  const canvases = thread.value?.canvases
+  if (canvases?.unsaved) return run(canvases.flush)
+}
+
+onBeforeRouteLeave(saveBeforeLeave)
+onBeforeRouteUpdate((to, from) => {
+  if (to.params.threadId !== from.params.threadId) return saveBeforeLeave()
+})
+useBeforeUnload(() => thread.value?.canvases.unsaved ?? false)
+
+watch(thread, (value, _, onCleanup) => {
   if (route.name !== 'agent') return
+  if (value) {
+    value.canvases.attach()
+    onCleanup(value.canvases.dispose)
+  }
   drafts.active = id.value
   history.value = false
   if (value && (!opening.value || !value.view.loaded) && !value.view.busy && !value.view.error) void value.refresh()
@@ -69,7 +85,7 @@ watch(thread, value => {
 
 onTabChange(change => {
   const current = thread.value
-  if (change.kind === 'agent' && change.threadId === id.value && current && !current.view.busy && !current.view.error) {
+  if (change.kind === 'agent' && change.threadId === id.value && current && !current.view.connected && !current.view.busy && !current.view.error) {
     void current.refresh()
   }
 })
@@ -109,8 +125,8 @@ onMounted(() => {
             <span v-else>{{ thread?.view.title || '新对话' }}</span>
           </h1>
           <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
-          <template v-if="thread?.canvases.editors.size && panel">
-            <el-popover v-if="panel.activeId && (!panel.expanded || !overlay)" :key="id" ref="directory"
+          <template v-if="thread?.canvases.directory.size && panel">
+            <el-popover v-if="panel.editor && (!panel.expanded || !overlay)" :key="id" ref="directory"
               trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px', maxWidth: '94vw' }">
               <template #reference>
                 <button type="button" class="panel-action" aria-label="画布列表" title="画布列表"><List :size="18" /></button>
@@ -148,7 +164,7 @@ onMounted(() => {
         </StatusBanner>
         <AgentComposer :key="draft.key" :draft="draft" :thread="thread" :creating="creating" @send="send" />
       </div>
-      <template v-if="thread && panel && thread.canvases.editors.size">
+      <template v-if="thread && panel && thread.canvases.directory.size">
         <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">
           <CanvasPanel :key="id" :thread="thread" />
         </el-drawer>

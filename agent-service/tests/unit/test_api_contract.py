@@ -36,7 +36,19 @@ def test_openapi_describes_agent_responses_and_stream():
                 continue
             model = definitions[content["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]]
             assert set(model["required"]) == {"code", "message", "data", "meta"}
-            assert model["properties"]["data"].keys() & {"$ref", "type"}
+            data = model["properties"]["data"]
+            if path.endswith("/{threadId}") and operation is methods.get("get"):
+                assert {item["$ref"].split("/")[-1] for item in data["anyOf"]} == {
+                    "ThreadDetail",
+                    "TimelinePage",
+                }
+            elif path.endswith("/canvases/{surfaceId}") and operation is methods.get("patch"):
+                assert {item["$ref"].split("/")[-1] for item in data["anyOf"]} == {
+                    "Canvas",
+                    "CanvasInfo",
+                }
+            else:
+                assert data.keys() & {"$ref", "type"}
     assert definitions["StreamInput"]["properties"]["messages"]["maxItems"] == 1
     assert definitions["ForwardedProps"]["additionalProperties"] is False
     detail = definitions["ThreadDetail"]["properties"]

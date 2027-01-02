@@ -6,26 +6,19 @@ from typing import Annotated, Literal, cast
 from ag_ui.core import ImagePart, TextPart
 from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui  # pyright: ignore[reportMissingTypeStubs]
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
 
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
-    ExecutionState,
-    can_continue,
-    snapshot_messages,
 )
 from campusbridge_agent.messages import (
     MessageMetadata,
     QuestionCard,
-    interrupt_value,
     turn_start,
 )
 from campusbridge_agent.schemas import ApiModel, JsonObject, ToolStatus
-from campusbridge_agent.surfaces.service import Canvas, SurfaceService, SurfaceSnapshot
-from campusbridge_agent.threads import PendingInput, ThreadView
-from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
+from campusbridge_agent.surfaces.service import SurfaceService, SurfaceSnapshot
 from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
 from campusbridge_agent.ui.replies import ReplyText
 
@@ -92,19 +85,13 @@ type HistoryItem = (
 )
 
 
-class ThreadDetail(ThreadView):
-    execution_state: ExecutionState
-    turn_started_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
-    is_initiator: bool
-    can_continue: bool
+class TimelinePage(ApiModel):
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
     referenced_surfaces: list[SurfaceSnapshot] = Field(
         default_factory=list[SurfaceSnapshot], exclude_if=lambda items: not items
     )
-    canvases: list[Canvas]
     has_more: bool
     next_before: str | None
-    pending_interrupts: list[PendingInterrupt]
 
 
 def conversation_item(
@@ -257,31 +244,14 @@ def referenced_ids(page: list[HistoryItem]) -> set[str]:
     return references
 
 
-async def thread_detail(
-    snapshot: StateSnapshot,
-    thread: ThreadView,
+async def timeline_page(
+    messages: Sequence[BaseMessage],
+    cards: dict[str, QuestionCard],
+    thread_id: str,
     before: str | None,
     limit: int,
     surfaces: SurfaceService,
-    queued: list[PendingInput],
-    execution_state: ExecutionState,
-    is_initiator: bool,
-) -> ThreadDetail:
-    messages = snapshot_messages(snapshot)
-    if queued:
-        messages = [*messages, *(row.message for row in queued)]
-    pending: list[PendingInterrupt] = []
-    cards: dict[str, QuestionCard] = {}
-    if execution_state == ExecutionState.WAITING:
-        for raw in snapshot.interrupts:
-            value = interrupt_value(raw)
-            info = describe_interrupt(raw.id, value)
-            pending.append(info)
-            if info.question:
-                cards[value["tool_call_id"]] = info.question
-    started_at = None
-    if execution_state != ExecutionState.IDLE:
-        started_at = next((start for m in reversed(messages) if (start := turn_start(m))), None)
+) -> TimelinePage:
     page: list[HistoryItem] = []
     more = False
     history = history_backwards(messages, cards)
@@ -295,18 +265,9 @@ async def thread_detail(
             break
         page.append(item)
     page.reverse()
-    canvases, inline = await surfaces.for_page(thread.thread_id, referenced_ids(page))
-    return ThreadDetail(
-        **thread.model_dump(),
-        execution_state=execution_state,
-        turn_started_at=started_at,
-        is_initiator=is_initiator,
-        can_continue=execution_state == ExecutionState.IDLE
-        and can_continue(snapshot, has_queued_input=bool(queued)),
-        pending_interrupts=pending,
-        canvases=canvases,
+    return TimelinePage(
         timeline=page,
-        referenced_surfaces=inline,
+        referenced_surfaces=await surfaces.inline_snapshots(thread_id, referenced_ids(page)),
         has_more=more,
         next_before=page[0].item_id if more else None,
     )

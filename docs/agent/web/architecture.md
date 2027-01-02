@@ -44,9 +44,13 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 进入助手页面时加载 Markdown 渲染器。Markstream 使用 [KaTeX](https://katex.org/) 排版助手正文中的行内公式和独立公式，代码中的公式保留原文。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#21-业务对象引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
-从 `ACTIVITY_SNAPSHOT` 读取 `a2ui-surface` 界面事件。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Canvas 直接应用界面事件，从会话详情的 `canvases` 恢复。Vue 持有模型引用，绑定值由 Web Core 维护。
+从 `ACTIVITY_SNAPSHOT` 读取 `a2ui-surface` 界面事件。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Vue 持有模型引用，绑定值由 Web Core 维护。
 
-Canvas 在空闲时防抖保存，切换、关闭、发送或继续前先完成待保存的修改。客户端从会话详情恢复当前画布，有当前画布时侧栏显示编辑详情，否则显示列表。侧栏的展开状态由本机维护。按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取当前画布，随消息、组件动作、Steer 和继续提交完整数据与修订号。助手打开画布时展开面板并选中目标，同版本复用现有组件。收到增量时核对 `baseRevision`，同步标题、摘要和内容，不匹配时读取最新快照。保存冲突时保留本地编辑供用户核对。
+会话详情的 `canvases` 填充画布目录，`activeCanvas` 恢复唯一的当前编辑器。切换时用目标画布的完整快照替换原编辑器，关闭或离开会话时释放实例。侧栏收起后保留编辑器，历史翻页只补充消息和内嵌界面。
+
+按[编辑上下文约定](../api-guide.md#53-随输入携带编辑上下文)读取当前画布，随消息、组件动作、Steer 和继续提交完整数据与修订号。助手打开画布时展开面板并选中目标，同版本复用现有组件。收到增量时核对 `baseRevision`，同步标题、摘要和内容，不匹配时读取最新快照。已关闭画布的更新只刷新目录。
+
+画布空闲时防抖保存。发送、继续、切换、关闭和站内导航共用当前编辑器的保存入口，等待正在进行的保存并提交期间新增的修改。Vue Router 守卫在保存失败时阻止导航。仅在有待保存的修改或保存请求尚未完成时注册 `beforeunload`。其他窗口改变当前画布时，若本地仍有待保存内容，先保留当前编辑器，保存成功或解决冲突后重新读取会话状态。
 
 ## 4. 集成验证
 

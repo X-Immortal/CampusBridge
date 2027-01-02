@@ -4,7 +4,7 @@ import type { Conversation } from '@/composables/agent/thread'
 
 const props = defineProps<{ thread: Conversation }>()
 const emit = defineEmits<{ select: [] }>()
-const { editors, panel, switchCanvas } = props.thread.canvases
+const { directory, panel, switchCanvas } = props.thread.canvases
 
 function select(id: string) {
   emit('select')
@@ -14,12 +14,12 @@ function select(id: string) {
 
 <template>
   <nav aria-label="会话画布">
-    <button v-for="item in editors.values()" :key="item.id" type="button"
-      :aria-current="item.id === panel.activeId" :disabled="item.id !== panel.activeId && !thread.controls.canEdit"
-      @click="select(item.id)">
+    <button v-for="item in directory.values()" :key="item.surfaceId" type="button"
+      :aria-current="item.surfaceId === panel.editor?.id" :disabled="item.surfaceId !== panel.editor?.id && !thread.controls.canEdit"
+      @click="select(item.surfaceId)">
       <FileText :size="16" />
       <span>{{ item.title }}</span>
-      <small v-if="item.id === panel.activeId">当前</small>
+      <small v-if="item.surfaceId === panel.editor?.id">当前</small>
       <small class="summary">{{ item.summary }}</small>
     </button>
   </nav>

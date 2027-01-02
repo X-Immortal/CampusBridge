@@ -9,8 +9,9 @@ import AgentSurface from './AgentSurface.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 
 const props = defineProps<{ thread: Conversation }>()
-const { editors, panel, switchCanvas, resolve, flush } = props.thread.canvases
-const editor = computed(() => editors.get(panel.activeId))
+const { directory, panel, switchCanvas, resolve, flush } = props.thread.canvases
+const editor = computed(() => panel.editor)
+const title = computed(() => editor.value && directory.get(editor.value.id)?.title)
 const locked = computed(() => !props.thread.controls.canEdit)
 const { run, busy } = useAction()
 
@@ -18,7 +19,7 @@ function retry() {
   const item = editor.value
   if (!item) return
   if (!item.surface || !item.dirty) void props.thread.refresh()
-  else void run(() => flush(item))
+  else void run(flush)
 }
 </script>
 
@@ -28,7 +29,7 @@ function retry() {
       <template v-if="editor">
         <button type="button" aria-label="返回画布列表" title="关闭当前画布并返回列表"
           :disabled="locked || busy || !!editor.conflict" @click="switchCanvas(null)"><ChevronLeft :size="19" /></button>
-        <strong :title="editor.title">{{ editor.title }}</strong>
+        <strong :title="title">{{ title }}</strong>
       </template>
       <strong v-else class="heading">会话画布</strong>
       <button type="button" aria-label="收起编辑区" title="收起编辑区" @click="panel.expanded = false"><PanelRightClose :size="17" /></button>
@@ -41,8 +42,8 @@ function retry() {
           <InlineSurface :item="editor.conflict" disabled :submitted="false" />
         </details>
         <div>
-          <el-button size="small" :disabled="locked" @click="resolve(editor, false)">使用最新版本</el-button>
-          <el-button size="small" type="primary" :disabled="locked" @click="resolve(editor, true)">保留我的编辑</el-button>
+          <el-button size="small" :disabled="locked" @click="resolve(false)">使用最新版本</el-button>
+          <el-button size="small" type="primary" :disabled="locked" @click="resolve(true)">保留我的编辑</el-button>
         </div>
       </StatusBanner>
       <StatusBanner v-else-if="editor.error" tone="danger" :text="editor.error">

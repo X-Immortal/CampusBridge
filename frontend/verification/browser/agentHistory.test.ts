@@ -76,7 +76,7 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
   await page.context().route('**/api/v1/tasks/1', route => result(route, taskDetail()))
   await page.route(thread + '?before=*', route => {
     assert.equal(new URL(route.request().url()).searchParams.get('before'), 'message:11')
-    return result(route, detail({ timeline: rows(1, 10) }))
+    return result(route, { timeline: rows(1, 10), hasMore: false, nextBefore: null })
   })
   await page.goto(url)
   const answer = page.locator('article.assistant')

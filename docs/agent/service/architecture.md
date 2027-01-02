@@ -279,7 +279,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 - **内嵌界面**默认关闭 `sendDataModel`。控件输入留在本地。用户主动提交时，`userAction` 通过 `surfaceId` 和 `sourceComponentId` 标明来源，并携带所选内容或填写的字段值。
 - **Canvas** 开启 `sendDataModel`。客户端在发送新消息或点击继续前先通过 Canvas API 完成保存。用户消息、组件动作、Steer 和 Continue 通过 `forwardedProps` 传递已打开 Canvas 的所见内容和修订号。Middleware 将它们作为本次输入的结构化上下文提供给模型。模型可根据工具结果了解本轮修改，或通过 `get_canvas` 查询最新内容。
-- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执和各张问题卡的答复关系。Surface 服务按会话批量读取当前页正文和表单答复引用的内嵌快照以及全部 Canvas，分别通过 `referencedSurfaces` 和 `canvases` 返回。同步提问和待确认调用从检查点中的中断恢复。
+- **历史恢复**以 LangGraph Checkpointer 恢复出的 `messages` 顺序为准。每条消息按所属位置展开为展示项，所有工具调用按模型给出的顺序展示，回执按消息顺序展示。提问、界面和记忆工具的成功回执仅用于标记执行状态。待答问题位于原调用处。会话详情从同一检查点读取消息和 `input_offset`，再将该会话位点之后的用户输入按序接到时间线末尾。读取期间保留该次查询所需的队列行。通过 `GET /threads/{threadId}` 的 `before`、`limit` 分页读取正序 `timeline`，以 `hasMore` 和 `nextBefore` 衔接。时间线还原用户图文消息、助手回复、结构化答复、工具调用与回执和各张问题卡的答复关系。时间线按页汇总正文和表单答复的内嵌界面引用，由 Surface 服务批量读取快照，通过 `referencedSurfaces` 返回。同步提问和待确认调用从检查点中的中断恢复。
 
 #### 授权与写入
 
@@ -309,7 +309,7 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 **内嵌界面（`inline`）。** 快照创建后固定，标题、摘要和修订号为空。指定标识已占用时，服务分配新标识。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
 
-**编辑区（`canvas`）。** 新建时修订号为 1，默认打开。`title` 和 `summary` 必填，摘要描述画布用途和主要内容。列表查询只读取概要列。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
+**编辑区（`canvas`）。** 新建时修订号为 1，默认打开。`title` 和 `summary` 必填，摘要描述画布用途和主要内容。`list_canvases` 只读取概要和打开状态。进入会话时，Surface 服务在一次查询中读取全部画布的概要和当前画布的 `operations`，分别组装 `canvases` 和 `activeCanvas`。历史翻页只查询消息引用的内嵌快照。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 
 **当前画布。** `agent_threads.active_surface_id` 指向本会话的一份画布，空值表示没有打开的画布。创建画布和更新该字段在同一事务中完成。打开已有画布时直接切换指向，关闭时仅清除仍指向目标的记录。接口与工具按该字段计算各画布的 `open`。
 

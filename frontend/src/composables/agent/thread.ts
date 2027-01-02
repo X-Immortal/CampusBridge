@@ -1,5 +1,5 @@
 import { markRaw, reactive } from 'vue'
-import { steer, stopRun, threadDetail, type AgentSchema } from '@/api/agent'
+import { steer, stopRun, threadDetail, timelinePage, type AgentSchema } from '@/api/agent'
 import { streamRun, type RunInput } from '@/api/agent-stream'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
@@ -34,7 +34,7 @@ export function createConversation(id: string, directory: {
   })
 
   function available() {
-    return view.loaded && !view.error && !view.busy && !canvases.switching && !view.stopping && (!view.connected || log.state === 'running')
+    return view.loaded && !view.loading && !view.error && !view.busy && !canvases.switching && !view.stopping && (!view.connected || log.state === 'running')
   }
 
   const controls = {
@@ -50,22 +50,28 @@ export function createConversation(id: string, directory: {
     get canContinue() { return available() && log.state === 'idle' && view.canContinue }
   }
 
-  const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, () => { void refresh() })
+  const canvases = createCanvases(id, action => { void send({ type: 'action', action }) }, refresh)
   let generation = 0
 
-  function loadSurfaces(detail: AgentSchema<'ThreadDetail'>) {
+  function loadSurfaces(detail: AgentSchema<'TimelinePage'>) {
     for (const item of detail.referencedSurfaces ?? []) {
       if (!log.surfaces.has(item.surfaceId)) log.surfaces.set(item.surfaceId, item)
     }
   }
 
   async function refresh() {
-    if (!current() || view.connected) return
+    if (!current()) return
+    const streaming = view.connected
     const request = ++generation
     view.loading = true
     try {
       const detail = await threadDetail(id)
       if (!current() || request !== generation) return
+      // Returning to an in-flight conversation only needs to restore its editor.
+      if (streaming) {
+        if (!canvases.directory.size) canvases.restore(detail.canvases, detail.activeCanvas)
+        return
+      }
       log.streaming.clear()
       const first = detail.hasMore && !view.error && !view.steerUnconfirmed
         ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
@@ -83,7 +89,7 @@ export function createConversation(id: string, directory: {
       log.pending = detail.pendingInterrupts
       log.initiator = detail.isInitiator
       view.canContinue = detail.canContinue
-      canvases.restore(detail.canvases)
+      canvases.restore(detail.canvases, detail.activeCanvas)
       view.title = detail.title ?? ''
       directory.loaded(detail)
       view.loaded = true
@@ -101,7 +107,7 @@ export function createConversation(id: string, directory: {
     const before = view.next
     view.older = true
     try {
-      const detail = await threadDetail(id, before)
+      const detail = await timelinePage(id, before)
       if (!current() || before !== view.next) return
       loadSurfaces(detail)
       log.items.unshift(...detail.timeline)
@@ -210,7 +216,7 @@ export function createConversation(id: string, directory: {
     }
     let steering = false
     try {
-      if (log.state === 'idle') await canvases.flushAll()
+      if (log.state === 'idle') await canvases.flush()
       if (!current()) return
       const input = buildInput(command, messageId, canvases)
       if (running && !input.resume) {

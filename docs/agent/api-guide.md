@@ -10,7 +10,8 @@
 | --- | --- |
 | `POST /threads` | 创建会话，可传 `title`。响应的 `data.threadId` 用于后续请求 |
 | `GET /threads?page=1&size=20` | 按最近更新时间倒序返回 `items`、`page`、`size`、`hasMore`。每页最多 100 条 |
-| `GET /threads/{threadId}?limit=30` | 读取最近一页 `timeline` 和最新会话状态。向前翻页时把 `nextBefore` 作为 `before` 传回，每页最多 100 项 |
+| `GET /threads/{threadId}?limit=30` | 读取会话状态、最近一页消息、画布目录和当前画布。每页最多 100 项 |
+| `GET /threads/{threadId}?before={nextBefore}&limit=30` | 向前翻页，仅返回 `timeline`、`hasMore`、`nextBefore` 以及本页的 `referencedSurfaces` |
 | `PATCH /threads/{threadId}` | 提交 `title` 重命名会话，返回更新后的会话目录项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录。执行中的会话返回 409 |
 
@@ -22,11 +23,11 @@
 
 `message` 在 `content` 中返回文字或[图文内容块](#23-图文消息)，`form_reply` 在 `payload` 中返回结构化答复。用户和助手的[业务对象引用](#21-业务对象引用)保留在原文中。`question` 保存问题及答复关系，`decision` 保存用户对具体工具调用的决定。
 
-会话详情的 `referencedSurfaces` 按 `surfaceId` 去重返回当前页助手正文和表单答复引用的[内嵌界面](#51-内嵌界面)。每份快照包含 `surfaceId` 和 `operations`。快照不占 `timeline` 的分页条数，空列表时省略该字段。会话的全部 Canvas 由 `canvases` 单独返回。
+首屏和历史页的 `referencedSurfaces` 按 `surfaceId` 去重返回当前页助手正文和表单答复引用的[内嵌界面](#51-内嵌界面)。每份快照包含 `surfaceId` 和 `operations`。快照不占 `timeline` 的分页条数，空列表时省略该字段。
 
 时间线为每次工具调用保留 `tool_call`，沿用流式事件中的 `toolCallId` 关联授权决定和执行回执。用户拒绝的调用以 `decision` 结束。业务与文件工具沿用各自的参数和回执格式。其他工具的历史调用参数为 `{}`，成功时实时和历史回执的 `content` 为字符串 `"{}"`，客户端用操作名和状态展示进度。提问答复、内嵌界面和 Canvas 由各自的消息或快照提供。
 
-会话详情用 `executionState` 表示当前执行状态。`canContinue` 表示当前能否点击继续。只有会话空闲且有未完成的工作时才为 `true`，包括停止、异常中断和仍有已接收的输入待处理的情况。`canvases` 提供各个 Canvas 的最新快照和打开状态。`timeline` 先按会话历史顺序展示消息，再按接收顺序展示待处理的用户输入。输入进入会话历史后沿用原消息编号，在时间线中只展示一次。
+会话详情用 `executionState` 表示当前执行状态。`canContinue` 表示当前能否点击继续。只有会话空闲且有未完成的工作时才为 `true`，包括停止、异常中断和仍有已接收的输入待处理的情况。`canvases` 仅列出本会话每份画布的 `surfaceId`、`title`、`summary` 和 `revision`。`activeCanvas` 提供[当前画布的完整快照](#52-canvas-查询与保存)，没有打开的画布时为 `null`。`timeline` 先按会话历史顺序展示消息，再按接收顺序展示待处理的用户输入。输入进入会话历史后沿用原消息编号，在时间线中只展示一次。
 
 | `executionState` | 当前窗口可用操作 |
 | --- | --- |
@@ -159,7 +160,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 收到 `RUN_ERROR` 且错误码为 `AUTHENTICATION_REQUIRED` 时，本次执行已结束，待处理的同步提问和审批已取消。刷新登录态后重新读取会话详情，同步实际工具结果及 Canvas。用户可发送新消息或点击继续。
 
-客户端发送图文消息时立即回显，收到明确拒收响应时撤销回显。答复和审批决定在服务端接受后展示。收到正常结束事件即可按新状态操作，`canContinue` 为 `false`。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`canContinue`、`timeline`、`pendingInterrupts` 和 `canvases`。若仍在执行，待状态变化后刷新已保存的内容。
+客户端发送图文消息时立即回显，收到明确拒收响应时撤销回显。答复和审批决定在服务端接受后展示。收到正常结束事件即可按新状态操作，`canContinue` 为 `false`。SSE 断开后服务端继续执行。重新进入会话时，通过详情接口读取 `executionState`、`isInitiator`、`canContinue`、`timeline`、`pendingInterrupts`、`canvases` 和 `activeCanvas`。若仍在执行，待状态变化后刷新已保存的内容。
 
 `RUN_FINISHED` 报告执行状态，业务写入结果以各次工具回执为准。成功时返回实际结果，明确失败时说明原因，结果不明时提示操作可能已经生效，并建议查询当前业务状态。
 
@@ -237,7 +238,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 | 方法与路径 | 用法 |
 | --- | --- |
 | `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、`title`、`summary`、可重放的 `operations`、修订号 `revision` 和打开状态 `open` |
-| `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，提交完整绑定数据 `data`、打开状态 `open` 或两者。成功后返回新快照 |
+| `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，提交完整绑定数据 `data`、打开状态 `open` 或两者。传 `open: true` 时返回目标画布完整快照。其余写入返回画布概要和 `open`，其中 `revision` 为写入后的修订号 |
 
 用户输入先更新本地绑定，客户端防抖后自动保存。`data` 整体替换原有绑定数据，保留组件结构。例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
 

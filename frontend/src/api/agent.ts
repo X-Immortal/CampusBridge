@@ -30,8 +30,12 @@ export function createThread() {
   return request<AgentSchema<'ThreadView'>>({ ...config, url: '/threads', method: 'POST', data: {} })
 }
 
-export function threadDetail(id: string, before?: string) {
-  return request<AgentSchema<'ThreadDetail'>>({ ...config, url: threadPath(id), params: { before, limit: 100 } })
+export function threadDetail(id: string) {
+  return request<AgentSchema<'ThreadDetail'>>({ ...config, url: threadPath(id), params: { limit: 100 } })
+}
+
+export function timelinePage(id: string, before: string) {
+  return request<AgentSchema<'TimelinePage'>>({ ...config, url: threadPath(id), params: { before, limit: 100 } })
 }
 
 export function renameThread(id: string, title: string) {
@@ -55,7 +59,7 @@ export function getCanvas(id: string, surfaceId: string) {
 }
 
 export function saveCanvas(id: string, surfaceId: string, data: AgentSchema<'CanvasChange'>) {
-  return request<Canvas>({ ...config, url: canvasPath(id, surfaceId), method: 'PATCH', data })
+  return request<Canvas | AgentSchema<'CanvasInfo'>>({ ...config, url: canvasPath(id, surfaceId), method: 'PATCH', data })
 }
 
 export function assistantSettings(data?: Partial<AgentSchema<'AssistantSettings'>>) {

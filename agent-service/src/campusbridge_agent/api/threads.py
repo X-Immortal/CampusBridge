@@ -2,14 +2,18 @@ from typing import Annotated
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Request
-from pydantic import StringConstraints
+from pydantic import Field, StringConstraints
 
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
 from campusbridge_agent.errors import AgentErrorCode, ApiError
+from campusbridge_agent.harness.state import ExecutionState, can_continue, snapshot_messages
+from campusbridge_agent.messages import QuestionCard, interrupt_value, turn_start
 from campusbridge_agent.schemas import ApiInput, PageResult
+from campusbridge_agent.surfaces.service import Canvas, CanvasEntry
 from campusbridge_agent.threads import ThreadView
-from campusbridge_agent.ui.timeline import ThreadDetail, thread_detail
+from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
+from campusbridge_agent.ui.timeline import TimelinePage, timeline_page
 
 router = APIRouter(prefix="/threads", tags=["threads"])
 
@@ -23,6 +27,16 @@ class CreateThread(ApiInput):
 
 class RenameThread(ApiInput):
     title: ThreadTitle
+
+
+class ThreadDetail(ThreadView, TimelinePage):
+    execution_state: ExecutionState
+    turn_started_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
+    is_initiator: bool
+    can_continue: bool
+    pending_interrupts: list[PendingInterrupt]
+    canvases: list[CanvasEntry]
+    active_canvas: Canvas | None
 
 
 @router.post("")
@@ -53,19 +67,41 @@ async def get_thread(
     window_id: Annotated[UUID | None, Header(alias="X-Window-Id")] = None,
     before: str | None = None,
     limit: Annotated[int, Query(ge=1, le=100)] = 30,
-) -> ApiResponse[ThreadDetail]:
+) -> ApiResponse[ThreadDetail | TimelinePage]:
     snapshot, queued, state, initiator = await services.runs.history(context, window_id)
+    messages = snapshot_messages(snapshot)
+    if queued:
+        messages = [*messages, *(row.message for row in queued)]
+    pending: list[PendingInterrupt] = []
+    cards: dict[str, QuestionCard] = {}
+    if state == ExecutionState.WAITING:
+        for raw in snapshot.interrupts:
+            value = interrupt_value(raw)
+            info = describe_interrupt(raw.id, value)
+            pending.append(info)
+            if info.question:
+                cards[value["tool_call_id"]] = info.question
+    page = await timeline_page(messages, cards, thread.thread_id, before, limit, services.surfaces)
+    if before is not None:
+        return reply(request, page)
+
+    started_at = None
+    if state != ExecutionState.IDLE:
+        started_at = next((start for m in reversed(messages) if (start := turn_start(m))), None)
+    entries, active = await services.surfaces.canvas_directory(thread.thread_id)
     return reply(
         request,
-        await thread_detail(
-            snapshot,
-            thread,
-            before,
-            limit,
-            services.surfaces,
-            queued,
-            state,
-            initiator,
+        ThreadDetail(
+            **dict(thread),
+            **dict(page),
+            execution_state=state,
+            turn_started_at=started_at,
+            is_initiator=initiator,
+            can_continue=state == ExecutionState.IDLE
+            and can_continue(snapshot, has_queued_input=bool(queued)),
+            pending_interrupts=pending,
+            canvases=entries,
+            active_canvas=active,
         ),
     )
 

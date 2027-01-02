@@ -88,6 +88,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function archive(id: string) {
+    await conversations.get(id)?.canvases.flush()
     await archiveThread(id)
     if (router.currentRoute.value.params.threadId === id) {
       await router.replace({ name: 'agent', params: { threadId: '' } })

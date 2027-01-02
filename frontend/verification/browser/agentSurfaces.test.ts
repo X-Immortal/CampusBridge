@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
 import type { AgentSchema } from '@/api/agent'
-import { catalog, detail, message, respond, setup, stream, threadId, url } from './agentFixture'
+import { canvasState, catalog, detail, message, respond, setup, stream, threadId, url } from './agentFixture'
 import { browserTest, button, image } from './fixture'
 
 browserTest('界面随独立段落出现，后续分片保留输入，跨页恢复按正文顺序展示', async page => {
@@ -101,11 +101,11 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
     { id: 'from', component: 'TextField', label: '取件地点', value: { path: '/from' } },
     { id: 'to', component: 'TextField', label: '送达地点', value: { path: '/to' } }
   ]
-  const state = detail({ canvases: [{ surfaceId, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true, operations: [
+  const state = detail(canvasState({ surfaceId, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true, operations: [
     { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
     { version: 'v0.9.1', updateComponents: { surfaceId, components } },
     { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '' } } }
-  ] }] })
+  ] }))
   await setup(page, state)
   await page.goto(url)
   const handle = page.getByRole('separator', { name: '调整编辑区宽度' })

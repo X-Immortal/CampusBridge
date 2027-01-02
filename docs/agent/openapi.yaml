@@ -166,7 +166,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponse_ThreadDetail_'
+                $ref: '#/components/schemas/ApiResponse_Union_ThreadDetail__TimelinePage__'
         '500':
           description: 服务器内部错误
           content:
@@ -427,7 +427,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponse_Canvas_'
+                $ref: '#/components/schemas/ApiResponse_Union_Canvas__CanvasInfo__'
         '500':
           description: 服务器内部错误
           content:
@@ -1097,27 +1097,6 @@ components:
       - data
       - meta
       title: ApiResponse[StopResult]
-    ApiResponse_ThreadDetail_:
-      properties:
-        code:
-          type: string
-          const: SUCCESS
-          title: Code
-        message:
-          type: string
-          const: ok
-          title: Message
-        data:
-          $ref: '#/components/schemas/ThreadDetail'
-        meta:
-          $ref: '#/components/schemas/ResponseMeta'
-      type: object
-      required:
-      - code
-      - message
-      - data
-      - meta
-      title: ApiResponse[ThreadDetail]
     ApiResponse_ThreadView_:
       properties:
         code:
@@ -1139,6 +1118,54 @@ components:
       - data
       - meta
       title: ApiResponse[ThreadView]
+    ApiResponse_Union_Canvas__CanvasInfo__:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/Canvas'
+          - $ref: '#/components/schemas/CanvasInfo'
+          title: Data
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[Union[Canvas, CanvasInfo]]
+    ApiResponse_Union_ThreadDetail__TimelinePage__:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/ThreadDetail'
+          - $ref: '#/components/schemas/TimelinePage'
+          title: Data
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[Union[ThreadDetail, TimelinePage]]
     ApprovalDecision:
       type: string
       enum:
@@ -1329,6 +1356,60 @@ components:
       required:
       - revision
       title: CanvasChange
+    CanvasEntry:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
+        revision:
+          type: integer
+          title: Revision
+      type: object
+      required:
+      - surfaceId
+      - title
+      - summary
+      - revision
+      title: CanvasEntry
+    CanvasInfo:
+      properties:
+        surfaceId:
+          type: string
+          title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
+        revision:
+          type: integer
+          title: Revision
+        open:
+          type: boolean
+          title: Open
+      type: object
+      required:
+      - surfaceId
+      - title
+      - summary
+      - revision
+      - open
+      title: CanvasInfo
     Context:
       properties:
         description:
@@ -2351,6 +2432,39 @@ components:
       description: A text part.
     ThreadDetail:
       properties:
+        timeline:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageItem'
+            - $ref: '#/components/schemas/FormReply'
+            - $ref: '#/components/schemas/DecisionItem'
+            - $ref: '#/components/schemas/QuestionItem'
+            - $ref: '#/components/schemas/ToolCallItem'
+            - $ref: '#/components/schemas/ToolResultItem'
+            discriminator:
+              propertyName: kind
+              mapping:
+                decision: '#/components/schemas/DecisionItem'
+                form_reply: '#/components/schemas/FormReply'
+                message: '#/components/schemas/MessageItem'
+                question: '#/components/schemas/QuestionItem'
+                tool_call: '#/components/schemas/ToolCallItem'
+                tool_result: '#/components/schemas/ToolResultItem'
+          type: array
+          title: Timeline
+        referencedSurfaces:
+          items:
+            $ref: '#/components/schemas/SurfaceSnapshot'
+          type: array
+          title: Referencedsurfaces
+        hasMore:
+          type: boolean
+          title: Hasmore
+        nextBefore:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextbefore
         threadId:
           type: string
           title: Threadid
@@ -2382,51 +2496,25 @@ components:
         canContinue:
           type: boolean
           title: Cancontinue
-        timeline:
-          items:
-            oneOf:
-            - $ref: '#/components/schemas/MessageItem'
-            - $ref: '#/components/schemas/FormReply'
-            - $ref: '#/components/schemas/DecisionItem'
-            - $ref: '#/components/schemas/QuestionItem'
-            - $ref: '#/components/schemas/ToolCallItem'
-            - $ref: '#/components/schemas/ToolResultItem'
-            discriminator:
-              propertyName: kind
-              mapping:
-                decision: '#/components/schemas/DecisionItem'
-                form_reply: '#/components/schemas/FormReply'
-                message: '#/components/schemas/MessageItem'
-                question: '#/components/schemas/QuestionItem'
-                tool_call: '#/components/schemas/ToolCallItem'
-                tool_result: '#/components/schemas/ToolResultItem'
-          type: array
-          title: Timeline
-        referencedSurfaces:
-          items:
-            $ref: '#/components/schemas/SurfaceSnapshot'
-          type: array
-          title: Referencedsurfaces
-        canvases:
-          items:
-            $ref: '#/components/schemas/Canvas'
-          type: array
-          title: Canvases
-        hasMore:
-          type: boolean
-          title: Hasmore
-        nextBefore:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Nextbefore
         pendingInterrupts:
           items:
             $ref: '#/components/schemas/PendingInterrupt'
           type: array
           title: Pendinginterrupts
+        canvases:
+          items:
+            $ref: '#/components/schemas/CanvasEntry'
+          type: array
+          title: Canvases
+        activeCanvas:
+          anyOf:
+          - $ref: '#/components/schemas/Canvas'
+          - type: 'null'
       type: object
       required:
+      - timeline
+      - hasMore
+      - nextBefore
       - threadId
       - title
       - status
@@ -2435,11 +2523,9 @@ components:
       - executionState
       - isInitiator
       - canContinue
-      - timeline
-      - canvases
-      - hasMore
-      - nextBefore
       - pendingInterrupts
+      - canvases
+      - activeCanvas
       title: ThreadDetail
     ThreadStatus:
       type: string
@@ -2475,6 +2561,47 @@ components:
       - createdAt
       - updatedAt
       title: ThreadView
+    TimelinePage:
+      properties:
+        timeline:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageItem'
+            - $ref: '#/components/schemas/FormReply'
+            - $ref: '#/components/schemas/DecisionItem'
+            - $ref: '#/components/schemas/QuestionItem'
+            - $ref: '#/components/schemas/ToolCallItem'
+            - $ref: '#/components/schemas/ToolResultItem'
+            discriminator:
+              propertyName: kind
+              mapping:
+                decision: '#/components/schemas/DecisionItem'
+                form_reply: '#/components/schemas/FormReply'
+                message: '#/components/schemas/MessageItem'
+                question: '#/components/schemas/QuestionItem'
+                tool_call: '#/components/schemas/ToolCallItem'
+                tool_result: '#/components/schemas/ToolResultItem'
+          type: array
+          title: Timeline
+        referencedSurfaces:
+          items:
+            $ref: '#/components/schemas/SurfaceSnapshot'
+          type: array
+          title: Referencedsurfaces
+        hasMore:
+          type: boolean
+          title: Hasmore
+        nextBefore:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextbefore
+      type: object
+      required:
+      - timeline
+      - hasMore
+      - nextBefore
+      title: TimelinePage
     Tool:
       properties:
         name:

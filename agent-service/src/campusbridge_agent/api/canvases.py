@@ -6,7 +6,7 @@ from pydantic import StrictBool, model_validator
 from campusbridge_agent.api.dependencies import LockedThread, OwnedThread, Services
 from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
 from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject, PositiveId
-from campusbridge_agent.surfaces.service import Canvas
+from campusbridge_agent.surfaces.service import Canvas, CanvasInfo
 from campusbridge_agent.ui.operations import patch_operation
 
 router = APIRouter(prefix="/threads/{threadId}/canvases", tags=["canvases"])
@@ -39,10 +39,17 @@ async def save_canvas(
     thread: LockedThread,
     surface_id: SurfaceId,
     body: CanvasChange,
-) -> ApiResponse[Canvas]:
+) -> ApiResponse[Canvas | CanvasInfo]:
     await services.runs.require_idle(thread.thread_id)
+    if body.open is False and body.data is None:
+        return reply(
+            request,
+            await services.surfaces.close_canvas(thread.thread_id, surface_id, body.revision),
+        )
     operations = [patch_operation(surface_id, "", body.data)] if body.data is not None else None
     canvas = await services.surfaces.update_canvas(
         thread.thread_id, surface_id, body.revision, operations=operations, open=body.open
     )
-    return reply(request, canvas)
+    if body.open:
+        return reply(request, canvas)
+    return reply(request, CanvasInfo.model_validate(dict(canvas)))

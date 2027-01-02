@@ -325,21 +325,6 @@ export interface components {
             data: components["schemas"]["StopResult"];
             meta: components["schemas"]["ResponseMeta"];
         };
-        /** ApiResponse[ThreadDetail] */
-        ApiResponse_ThreadDetail_: {
-            /**
-             * Code
-             * @constant
-             */
-            code: "SUCCESS";
-            /**
-             * Message
-             * @constant
-             */
-            message: "ok";
-            data: components["schemas"]["ThreadDetail"];
-            meta: components["schemas"]["ResponseMeta"];
-        };
         /** ApiResponse[ThreadView] */
         ApiResponse_ThreadView_: {
             /**
@@ -353,6 +338,38 @@ export interface components {
              */
             message: "ok";
             data: components["schemas"]["ThreadView"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[Union[Canvas, CanvasInfo]] */
+        ApiResponse_Union_Canvas__CanvasInfo__: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "SUCCESS";
+            /**
+             * Message
+             * @constant
+             */
+            message: "ok";
+            /** Data */
+            data: components["schemas"]["Canvas"] | components["schemas"]["CanvasInfo"];
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** ApiResponse[Union[ThreadDetail, TimelinePage]] */
+        ApiResponse_Union_ThreadDetail__TimelinePage__: {
+            /**
+             * Code
+             * @constant
+             */
+            code: "SUCCESS";
+            /**
+             * Message
+             * @constant
+             */
+            message: "ok";
+            /** Data */
+            data: components["schemas"]["ThreadDetail"] | components["schemas"]["TimelinePage"];
             meta: components["schemas"]["ResponseMeta"];
         };
         /**
@@ -456,6 +473,30 @@ export interface components {
             data?: components["schemas"]["JsonObject"] | null;
             /** Open */
             open?: boolean | null;
+        };
+        /** CanvasEntry */
+        CanvasEntry: {
+            /** Surfaceid */
+            surfaceId: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Revision */
+            revision: number;
+        };
+        /** CanvasInfo */
+        CanvasInfo: {
+            /** Surfaceid */
+            surfaceId: string;
+            /** Title */
+            title: string;
+            /** Summary */
+            summary: string;
+            /** Revision */
+            revision: number;
+            /** Open */
+            open: boolean;
         };
         /**
          * Context
@@ -1008,6 +1049,14 @@ export interface components {
         };
         /** ThreadDetail */
         ThreadDetail: {
+            /** Timeline */
+            timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
+            /** Referencedsurfaces */
+            referencedSurfaces?: components["schemas"]["SurfaceSnapshot"][];
+            /** Hasmore */
+            hasMore: boolean;
+            /** Nextbefore */
+            nextBefore: string | null;
             /** Threadid */
             threadId: string;
             /** Title */
@@ -1030,18 +1079,11 @@ export interface components {
             isInitiator: boolean;
             /** Cancontinue */
             canContinue: boolean;
-            /** Timeline */
-            timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
-            /** Referencedsurfaces */
-            referencedSurfaces?: components["schemas"]["SurfaceSnapshot"][];
-            /** Canvases */
-            canvases: components["schemas"]["Canvas"][];
-            /** Hasmore */
-            hasMore: boolean;
-            /** Nextbefore */
-            nextBefore: string | null;
             /** Pendinginterrupts */
             pendingInterrupts: components["schemas"]["PendingInterrupt"][];
+            /** Canvases */
+            canvases: components["schemas"]["CanvasEntry"][];
+            activeCanvas: components["schemas"]["Canvas"] | null;
         };
         /**
          * ThreadStatus
@@ -1065,6 +1107,17 @@ export interface components {
              * Format: date-time
              */
             updatedAt: string;
+        };
+        /** TimelinePage */
+        TimelinePage: {
+            /** Timeline */
+            timeline: (components["schemas"]["MessageItem"] | components["schemas"]["FormReply"] | components["schemas"]["DecisionItem"] | components["schemas"]["QuestionItem"] | components["schemas"]["ToolCallItem"] | components["schemas"]["ToolResultItem"])[];
+            /** Referencedsurfaces */
+            referencedSurfaces?: components["schemas"]["SurfaceSnapshot"][];
+            /** Hasmore */
+            hasMore: boolean;
+            /** Nextbefore */
+            nextBefore: string | null;
         };
         /**
          * Tool
@@ -1499,7 +1552,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_ThreadDetail_"];
+                    "application/json": components["schemas"]["ApiResponse_Union_ThreadDetail__TimelinePage__"];
                 };
             };
             /** @description 请求参数错误 */
@@ -1822,7 +1875,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponse_Canvas_"];
+                    "application/json": components["schemas"]["ApiResponse_Union_Canvas__CanvasInfo__"];
                 };
             };
             /** @description 请求参数错误 */
