@@ -12,6 +12,7 @@ import { exitSuggestion, Suggestion, type SuggestionProps } from '@tiptap/sugges
 import { EditorContent, useEditor, VueNodeViewRenderer } from '@tiptap/vue-3'
 import { searchReferences, type ReferenceGroup } from '@/composables/referenceOptions'
 import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/references'
+import DraftImageNode from '@/components/references/DraftImageNode.vue'
 import ReferenceNode from '@/components/references/ReferenceNode.vue'
 
 const props = defineProps<{
@@ -21,7 +22,8 @@ const props = defineProps<{
   mobileNewline?: boolean
 }>()
 const emit = defineEmits<{ submit: [] }>()
-const model = defineModel<string | (string | Reference)[]>({ required: true })
+type DraftPart = string | Reference | File
+const model = defineModel<string | DraftPart[]>({ required: true })
 const structured = Array.isArray(model.value)
 const suggestion = shallowRef<Pick<SuggestionProps<ReferenceGroup>, 'query' | 'items' | 'range' | 'loading'>>()
 
@@ -29,15 +31,15 @@ function dismiss() {
   if (suggestion.value && editor.value) exitSuggestion(editor.value.view)
 }
 
-function referenceNode(item: Reference): JSONContent {
-  return { type: 'reference', attrs: { item } }
-}
-
-function inlineContent(parts: (string | Reference)[]) {
+// File 没有可枚举属性，编辑器比较节点时需要区分不同图片。
+let imageId = 0
+function inlineContent(parts: DraftPart[]) {
   const nodes: JSONContent[] = []
   for (const part of parts) {
     if (typeof part !== 'string') {
-      nodes.push(referenceNode(part))
+      nodes.push(part instanceof File
+        ? { type: 'draftImage', attrs: { item: part, id: ++imageId } }
+        : { type: 'reference', attrs: { item: part } })
       continue
     }
     for (const [i, line] of part.split(/\r?\n/).entries()) {
@@ -54,9 +56,9 @@ function draftContent(value: typeof model.value) {
 }
 
 function readParts(doc: import('@tiptap/pm/model').Node) {
-  const parts: (string | Reference)[] = []
+  const parts: DraftPart[] = []
   doc.descendants((node, pos) => {
-    if (node.type.name === 'reference') parts.push(node.attrs.item)
+    if (node.type.name === 'reference' || node.type.name === 'draftImage') parts.push(node.attrs.item)
     else if (node.isText || node.type.name === 'hardBreak' || (node.isTextblock && pos > 0)) {
       const text = node.text ?? '\n'
       if (typeof parts.at(-1) === 'string') parts[parts.length - 1] += text
@@ -73,15 +75,37 @@ function beginPick() {
 }
 
 function insert(items: Reference[]) {
-  const range = pickerRange ?? suggestion.value?.range
+  insertAt(items, pickerRange ?? suggestion.value?.range)
   pickerRange = undefined
+}
+
+function insertImages(files: File[], drop?: DragEvent) {
+  if (!structured) return
+  const position = drop && editor.value?.view.posAtCoords({ left: drop.clientX, top: drop.clientY })
+  insertAt(files, position?.pos)
+  editor.value?.view.focus()
+}
+
+function insertAt(items: Reference[] | File[], range?: Range | number) {
   const instance = editor.value
   if (!instance) return
   const { view } = instance
   view.dispatch(closeHistory(view.state.tr))
-  instance.commands.insertContentAt(range ?? view.state.selection, items.map(referenceNode))
+  instance.commands.insertContentAt(range ?? view.state.selection, inlineContent(items))
   view.dispatch(closeHistory(view.state.tr))
 }
+
+const draftImage = Node.create({
+  name: 'draftImage',
+  group: 'inline',
+  inline: true,
+  atom: true,
+  selectable: false,
+  addAttributes: () => ({ item: { default: null }, id: { default: null } }),
+  renderHTML: () => ['span', '[图片]'],
+  renderText: () => '[图片]',
+  addNodeView: () => VueNodeViewRenderer(DraftImageNode)
+})
 
 const reference = Node.create({
   name: 'reference',
@@ -112,7 +136,7 @@ const reference = Node.create({
 
 let lastUpdate: typeof model.value | undefined
 const editor = useEditor({
-  extensions: [Document, Paragraph, Text, HardBreak, UndoRedo, reference],
+  extensions: [Document, Paragraph, Text, HardBreak, UndoRedo, reference, ...(structured ? [draftImage] : [])],
   content: draftContent(model.value),
   onCreate: ({ editor }) => editor.commands.setTextSelection(editor.state.doc.content.size - 1),
   editorProps: {
@@ -154,6 +178,7 @@ watch(model, value => {
 defineExpose({
   focus: () => editor.value?.view.focus(),
   insert,
+  insertImages,
   beginPick,
   endPick: () => { pickerRange = undefined },
   suggestion: computed(() => {

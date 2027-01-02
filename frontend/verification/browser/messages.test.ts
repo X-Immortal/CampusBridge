@@ -2,6 +2,13 @@ import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
 import { browserTest, button, formData, image, result } from './fixture'
 
+async function waitForPhotos(page: Page, count: number) {
+  await page.waitForFunction(expected => {
+    const photos = document.querySelectorAll<HTMLImageElement>('img[alt="私信图片"]')
+    return photos.length === expected && Array.from(photos).every(photo => photo.naturalWidth > 0)
+  }, count)
+}
+
 async function openThread(page: Page) {
   await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
   await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
@@ -83,37 +90,63 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
 
 browserTest('图文私信单次提交，发送失败后保留正文和全部图片供重试', async page => {
   const requests: FormData[] = []
-  const text = { type: 'text', text: '已送达\n请查收' }
+  const before = { type: 'text', text: '已送达' }
+  const after = { type: 'text', text: '请查收' }
   await page.route('**/api/v1/test-image/*', route => route.fulfill({ contentType: 'image/png', body: image }))
   await page.route('**/api/v1/conversations/3/messages', async route => {
     requests.push(await formData(route.request()))
     if (requests.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
     const photos = [11, 12].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/test-image/' + fileId }))
-    return result(route, { id: 2, senderId: 2, conversationId: 3, content: [text, ...photos] })
+    return result(route, { id: 2, senderId: 2, conversationId: 3, content: [before, ...photos, after] })
   })
   const editor = await openThread(page)
   const files = ['a.png', 'b.png', 'c.png'].map(name => ({ name, mimeType: 'image/png', buffer: image }))
-  await page.locator('input[type=file]').setInputFiles(files)
+  await editor.fill('已送达请查收')
+  for (let i = 0; i < after.text.length; i++) await editor.press('ArrowLeft')
+  const picker = page.waitForEvent('filechooser')
+  await button(page, '选择图片').click()
+  await (await picker).setFiles(files)
+  const previews = editor.getByAltText('待发送图片')
+  assert.equal(await previews.count(), 3)
+  await editor.press('Control+z')
+  assert.equal(await previews.count(), 0)
+  await editor.press('Control+Shift+z')
+  assert.equal(await previews.count(), 3)
   await button(page, '移除图片').nth(1).click()
-  await editor.fill('已送达')
-  await editor.press('Shift+Enter')
-  await editor.pressSequentially('请查收')
   await editor.press('Enter')
   await page.getByText('图文发送失败').waitFor()
-  assert.equal(await editor.innerText(), text.text)
+  assert.equal(await editor.textContent(), '已送达请查收')
   assert.equal(await button(page, '移除图片').count(), 2)
   await button(page, '发送').click()
-  await page.getByText('已送达 请查收', { exact: true }).waitFor()
+  await page.getByText('请查收', { exact: true }).waitFor()
   assert.equal(await editor.textContent(), '')
   assert.equal(await button(page, '移除图片').count(), 0)
-  assert.equal(await page.getByAltText('私信图片').count(), 2)
+  await waitForPhotos(page, 2)
   assert.equal(requests.length, 2)
   for (const form of requests) {
     const data = form.get('data')
     assert.ok(data instanceof File)
-    assert.deepEqual(JSON.parse(await data.text()), { content: [text, { type: 'image', index: 0 }, { type: 'image', index: 1 }] })
+    assert.deepEqual(JSON.parse(await data.text()), { content: [before, { type: 'image', index: 0 }, { type: 'image', index: 1 }, after] })
     assert.deepEqual(form.getAll('files').map(file => file instanceof File && file.name), ['a.png', 'c.png'])
   }
+})
+
+browserTest('私信粘贴图片后可继续输入，退格只删除光标前的图片', async page => {
+  const editor = await openThread(page)
+  await editor.fill('现场')
+  await editor.evaluate((el, bytes) => {
+    const data = new DataTransfer()
+    data.items.add(new File([new Uint8Array(bytes)], '现场.png', { type: 'image/png' }))
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
+  }, [...image])
+  const preview = editor.getByAltText('待发送图片')
+  await preview.waitFor()
+  await page.keyboard.insertText('照片')
+  await editor.press('ArrowLeft')
+  await editor.press('ArrowLeft')
+  await editor.press('Backspace')
+  assert.equal(await preview.count(), 0)
+  assert.equal(await editor.textContent(), '现场照片')
 })
 
 browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不带气泡底色', async page => {
@@ -135,7 +168,7 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   await picker.setInputFiles(files[8])
   assert.ok(await button(page, '选择图片').isDisabled())
   await button(page, '发送').click()
-  await page.getByAltText('私信图片').last().waitFor()
+  await waitForPhotos(page, 9)
   const group = page.locator('.msg-bubble')
   assert.equal(await group.count(), 1)
   assert.equal(await group.getByAltText('私信图片').count(), 9)

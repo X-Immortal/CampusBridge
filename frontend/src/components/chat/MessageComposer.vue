@@ -11,7 +11,6 @@ import type { ChatSource } from '@/composables/useChatTitles'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
-import { useFilePreviews } from '@/composables/useFilePreviews'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { AtSign, Image as ImageIcon, X } from '@lucide/vue'
@@ -32,11 +31,11 @@ const drafts = useChatDraftsStore()
 const { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey } = useReferenceMenu()
 const searchKinds = ['task', 'post', 'user'] as const
 const kinds = [...searchKinds, 'reply'] as const
-const draft = computed({
-  get: () => drafts.drafts[props.conversationId] ?? [],
-  set: value => { drafts.drafts[props.conversationId] = value }
-})
-const text = computed(() => draft.value.map(part => typeof part === 'string' ? part : '@').join(''))
+const draft = shallowRef<(string | Reference | File)[]>(drafts.drafts[props.conversationId] ?? [])
+const inlineText = computed(() => draft.value.filter((part): part is string | Reference => !(part instanceof File)))
+watch(inlineText, parts => { drafts.drafts[props.conversationId] = parts })
+const imageCount = computed(() => draft.value.length - inlineText.value.length)
+const text = computed(() => inlineText.value.map(part => typeof part === 'string' ? part : '@').join(''))
 const picker = ref<HTMLInputElement>()
 const source = computed(() => props.sourceTitle === null ? undefined : props.source)
 watch(text, value => emit('typing', value))
@@ -53,25 +52,29 @@ function messagePart(item: string | Reference): Schema<'MessageInput'> {
   }
 }
 
-const images = shallowRef<File[]>([])
-const previews = useFilePreviews(images)
 const { busy, run } = useAction()
 const length = computed(() => text.value.length + (source.value ? 1 : 0))
-const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blocked && (images.value.length > 0 || !!text.value.trim()))
+const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blocked && (imageCount.value > 0 || !!text.value.trim()))
 
-function selectImages(files?: FileList | null) {
+function selectImages(files?: FileList | null, drop?: DragEvent) {
   if (!files?.length || busy.value) return
-  if (images.value.length + files.length > 9) return notify('warning', '每条私信最多发送 9 张图片')
+  if (imageCount.value + files.length > 9) return notify('warning', '每条私信最多发送 9 张图片')
   const selected = Array.from(files)
   const error = selected.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
-  images.value = [...images.value, ...selected]
-  editor.value?.focus()
+  editor.value?.insertImages(selected, drop)
 }
 
 function pickImage() {
   selectImages(picker.value?.files)
   if (picker.value) picker.value.value = ''
+}
+
+function drop(event: DragEvent) {
+  if (!event.dataTransfer?.files.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  selectImages(event.dataTransfer.files, event)
 }
 
 function paste(event: ClipboardEvent) {
@@ -84,20 +87,24 @@ function paste(event: ClipboardEvent) {
 const wrapped = useComposerWrap()
 const expanded = computed(() => wrapped.value || draft.value.some(item => typeof item !== 'string'))
 
-useUnsavedChanges(() => images.value.length > 0, () => busy.value, { preserveOnQueryChange: true })
+useUnsavedChanges(() => imageCount.value > 0, () => busy.value, { preserveOnQueryChange: true })
 useBeforeUnload(() => !!text.value.trim())
 
 async function send() {
   if (!canSend.value) return
   closeMenu()
   const current = draft.value
-  const content = text.value.trim() ? current.map(messagePart) : []
-  if (source.value) content.unshift(source.value)
-  const files = images.value
-  files.forEach((_, index) => content.push({ type: 'image', index }))
+  const files: File[] = []
+  const content: Schema<'MessageInput'>[] = []
+  if (source.value) content.push(source.value)
+  for (const part of current) {
+    if (part instanceof File) {
+      content.push({ type: 'image', index: files.length })
+      files.push(part)
+    } else content.push(messagePart(part))
+  }
   await run(async () => {
     emit('sent', await sendMessage(props.conversationId, { content }, files))
-    images.value = []
     if (draft.value === current) draft.value = []
     if (props.source) emit('clearSource')
   })
@@ -114,23 +121,16 @@ async function send() {
     <ReferencePicker v-if="picking" :kind="picking"
       @select="editor?.insert($event)" @close="closePicker" />
     <form class="composer" :class="{ expanded }" @submit.prevent="send"
-      @dragover.prevent @drop.prevent="selectImages($event.dataTransfer?.files)" @paste.capture="paste">
+      @dragover.prevent @drop.capture="drop" @paste.capture="paste">
       <div v-if="props.source" class="draft-source">
         <ActionWarning v-if="sourceTitle === null">{{ props.source.type === 'post' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
         <BusinessReference v-if="source" :item="namedReference(source, sourceTitle)" :removable="!busy"
           remove-label="取消引用" @remove="emit('clearSource')" />
         <button v-else type="button" :disabled="busy" aria-label="取消引用" data-tip="取消引用" @click="emit('clearSource')"><X :size="15" /></button>
       </div>
-      <div v-if="previews.length" class="attachments">
-        <div v-for="(url, index) in previews" :key="url" class="attachment">
-          <img :src="url" alt="待发送图片" />
-          <button type="button" :disabled="busy" aria-label="移除图片" data-tip="移除图片"
-            @click="images = images.filter((_, i) => i !== index)"><X :size="15" /></button>
-        </div>
-      </div>
       <input ref="picker" type="file" multiple :accept="imageAccept" hidden @change="pickImage" />
       <div class="tools">
-        <button type="button" :disabled="busy || images.length >= 9" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
+        <button type="button" :disabled="busy || imageCount >= 9" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
           @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
         <button type="button" aria-label="添加引用" data-tip="添加引用，也可输入 @" aria-haspopup="menu"
           :aria-expanded="menuOpen" @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true">
@@ -197,8 +197,9 @@ small { justify-self: end; }
 }
 .send:not(:disabled):hover { background: var(--color-brand-hover); color: white; }
 .send:disabled { opacity: .78; }
-.draft-source, .attachments { grid-column: 1 / -1; order: -2; }
 .draft-source {
+  grid-column: 1 / -1;
+  order: -2;
   display: flex;
   align-items: center;
   gap: 8px;
@@ -206,19 +207,6 @@ small { justify-self: end; }
   color: var(--color-brand);
 }
 .draft-source button { padding: 4px; }
-.attachments { display: flex; gap: 12px; overflow-x: auto; padding: 7px 9px 4px 0; }
-.attachment { flex: none; position: relative; width: fit-content; }
-.attachment img { display: block; height: 64px; max-width: 110px; object-fit: contain; border-radius: 6px; }
-.attachment button {
-  position: absolute;
-  top: -6px;
-  right: -8px;
-  width: 22px;
-  height: 22px;
-  border-radius: 50%;
-  background: var(--color-surface);
-  box-shadow: var(--shadow-sm);
-}
 @media (max-width: 780px) {
   .composer { padding: 12px 16px max(12px, env(safe-area-inset-bottom)); min-height: 65px; }
   .editor, .measure { border: none; padding: 0; font-size: 16px; }
