@@ -25,12 +25,6 @@ const props = defineProps<{ thread: Conversation }>()
 const { log, view, controls, send } = props.thread
 const { scroll, latest, earlier, interrupt, moving } = useTimelineScroll(props.thread, reducedMotion)
 const running = computed(() => log.state === 'running' && view.connected && !view.error && !view.stopping)
-const activity = computed(() => {
-  if (!running.value) return
-  if (log.streaming.size) return '正在回复'
-  if (log.items.at(-1)?.kind === 'tool_call') return '正在处理'
-  return '正在思考'
-})
 const index = computed(() => indexTimeline(log))
 const expanded = ref(new Set<string>())
 const rows = computed(() => turnRows(log, index.value, expanded.value))
@@ -68,7 +62,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
           <button v-else type="button" @click="earlier">查看更早的消息</button>
         </div>
         <template v-for="item of rows" :key="item.itemId">
-          <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
+          <TurnTimer v-if="item.kind === 'timer'" :timer="item" :running="item.start === log.startedAt && running"
             :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
           <AgentUserMessage v-else-if="item.kind === 'form_reply'">
             <template v-if="item.questionId">
@@ -115,7 +109,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
           </small>
         </template>
         <small v-if="view.cancelled" class="muted" role="status">已停止</small>
-        <RunActivity v-if="!log.startedAt && (view.busy || running)" :label="activity" />
+        <RunActivity v-if="!log.startedAt && (view.busy || running)" />
         <button v-if="activeQuestion && index.approvals.length" class="quiet-control review" type="button"
           @click="activeQuestion = undefined">
           <Hand :size="15" />查看待确认操作（{{ index.approvals.length }}）

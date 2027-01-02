@@ -1,9 +1,5 @@
-<script setup lang="ts">
-defineProps<{ label?: string }>()
-</script>
-
 <template>
-  <span class="activity" role="status">{{ label || '正在思考' }}</span>
+  <span class="activity" role="status">正在思考</span>
 </template>
 
 <style scoped>

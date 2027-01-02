@@ -413,7 +413,7 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     await message(page).fill('代取快递')
     await button(page, '发送').click()
     await page.locator('article.assistant').getByText(text).waitFor()
-    await page.getByText('正在回复', { exact: true }).waitFor()
+    await page.getByText('正在思考', { exact: true }).waitFor()
     await page.locator('.history [aria-label="执行中"]').waitFor()
     const elapsed = page.locator('.timer').first()
     const initial = await elapsed.innerText()

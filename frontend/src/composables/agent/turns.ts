@@ -25,10 +25,8 @@ export function indexTimeline(log: Timeline) {
   const pendingQuestions = new Map<string, Pending & { question: AgentSchema<'QuestionCard'> }>()
   const approvals: PendingApproval[] = []
   const durations = new Map<string, number>()
-  let latestInput: TimelineItem | undefined
 
   for (const item of log.items) {
-    if (log.startedAt && item.turnStartedAt === log.startedAt && isInput(item)) latestInput = item
     switch (item.kind) {
       case 'message':
         if (item.role === 'assistant' && item.turnStartedAt && item.durationMs != null) {
@@ -61,7 +59,7 @@ export function indexTimeline(log: Timeline) {
     return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
-  return { calls, completedCalls, questions, pendingQuestions, approvals, submitted, durations, latestInput, reply }
+  return { calls, completedCalls, questions, pendingQuestions, approvals, submitted, durations, reply }
 }
 
 function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
@@ -70,9 +68,9 @@ function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
   }
 }
 
-// 用户答复、审批和业务回执保留在原位置。
+// 每轮只在首条输入下方计时，后续补充和答复沿用同一行。
 export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>, expanded: Set<string>) {
-  const { calls, durations, latestInput } = index
+  const { calls, durations } = index
   const rows: (TimelineItem | TurnTimer)[] = []
   const timers = new Map<string, TurnTimer>()
   function addTimer(start: string) {
@@ -91,17 +89,16 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
       rows.push(item)
       continue
     }
-    // 追加要求后，运行提示跟到最新输入下方，计时起点不变。
-    const activeInput = start === log.startedAt ? latestInput : undefined
-    if (!timers.has(start) && (activeInput || isInput(item))) {
+    if (!timers.has(start) && isInput(item)) {
       rows.push(item)
-      if (!activeInput || item === activeInput) addTimer(start)
+      addTimer(start)
       continue
     }
     const timer = timers.get(start) ?? addTimer(start)
     if (durations.has(start)) {
       const query = item.kind === 'tool_result' && item.status === 'success' && calls.get(item.toolCallId)
       if ((item.kind === 'message' && item.role === 'assistant' && item.durationMs == null)
+        || item.kind === 'decision'
         || (query && !isBusinessAction(query.name))) {
         timer.collapsible = true
         if (!expanded.has(start)) continue

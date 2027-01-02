@@ -4,7 +4,7 @@ import { ChevronRight } from '@lucide/vue'
 import type { TurnTimer } from '@/composables/agent/turns'
 import RunActivity from './RunActivity.vue'
 
-const props = defineProps<{ timer: TurnTimer; expanded: boolean; activity?: string }>()
+const props = defineProps<{ timer: TurnTimer; expanded: boolean; running: boolean }>()
 defineEmits<{ toggle: [] }>()
 const now = ref(Date.now())
 watch(() => props.timer.duration, (duration, _, cleanup) => {
@@ -20,8 +20,8 @@ const label = computed(() => seconds.value ? '已工作 ' + seconds.value + ' �
   <button v-if="timer.collapsible" type="button" class="timer muted" :aria-expanded="expanded" @click="$emit('toggle')">
     {{ label }}<ChevronRight :size="15" aria-hidden="true" />
   </button>
-  <span v-else-if="activity" class="timer muted">
-    <RunActivity :label="activity" />
+  <span v-else-if="running" class="timer muted">
+    <RunActivity />
     <span v-if="seconds">{{ seconds }} 秒</span>
   </span>
   <span v-else class="timer muted">{{ label }}</span>
