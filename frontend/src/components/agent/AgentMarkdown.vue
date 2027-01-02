@@ -47,6 +47,29 @@ const plain = computed(() => props.content.replace(/!?\[([^\]\n]*)\]\(cb:[^)\s]*
 
 <style scoped>
 .plain { white-space: pre-wrap; }
+.markstream-vue :deep(.table-node-wrapper) {
+  --ms-flow-table-y: 0.65em;
+  --ms-flow-table-cell: 9px 12px;
+  scrollbar-gutter: auto;
+}
+.markstream-vue :deep(table.table-node) {
+  table-layout: auto;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+  font-size: 0.9375rem;
+  line-height: 1.6;
+}
+.markstream-vue :deep(table.table-node :is(th, td)) {
+  min-width: 6em;
+  vertical-align: top;
+  border-right: 0;
+  border-bottom: 1px solid var(--color-divider);
+}
+.markstream-vue :deep(table.table-node :is(th, td):first-child) { padding-left: 0; }
+.markstream-vue :deep(table.table-node thead th) { color: var(--color-text-secondary); font-weight: 600; background: transparent; }
+.markstream-vue :deep(table.table-node tbody tr:nth-child(even)) { background: transparent; }
+.markstream-vue :deep(table.table-node tbody tr:hover) { background: var(--color-surface-hover); }
 @media (prefers-reduced-motion: no-preference) {
   .live :deep(.agent-surface) { animation: reveal 160ms ease-out; }
   @keyframes reveal { from { opacity: 0; } to { opacity: 1; } }

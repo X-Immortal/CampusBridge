@@ -95,6 +95,8 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 }
 
 .agent-surface :deep(.a2ui-text :is(h1, h2, h3, h4, h5)) { font-weight: 600; }
+.agent-surface :deep(.a2ui-text p) { white-space: pre-line; }
+.agent-surface :deep(.a2ui-text p + p) { margin-top: 0.55em; }
 .agent-surface :deep(.a2ui-text-caption em) { font-style: normal; }
 .agent-surface :deep(a2ui-basic-column > a2ui-basic-text + a2ui-basic-text > .a2ui-text-caption) {
   margin-top: calc(6px - var(--a2ui-column-gap));
@@ -104,6 +106,18 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 .agent-surface :deep(.a2ui-list-horizontal) { flex-wrap: wrap; }
 .agent-surface :deep(.a2ui-list li::marker) { color: var(--color-text-muted); }
 .agent-surface :deep(a2ui-icon) { display: inline-flex; align-items: center; }
+
+/* 纵向内容末尾的连续按钮按可用宽度并排。 */
+.agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child)) {
+  flex-flow: row wrap;
+  column-gap: 10px;
+}
+.agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child) > :not(a2ui-basic-button)) {
+  flex-basis: 100%;
+  min-width: 0;
+}
+.agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child) > a2ui-basic-text) { display: block; }
+.agent-surface :deep(a2ui-basic-button) { max-width: 100%; }
 
 /* 窄栏按整项换行，保留模型指定的权重和对齐方式。 */
 .agent-surface :deep(a2ui-basic-row) { align-items: center; flex-wrap: wrap; }

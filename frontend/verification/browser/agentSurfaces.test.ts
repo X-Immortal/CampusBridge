@@ -124,6 +124,40 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
   assert.equal(await fields.last().inputValue(), '南门')
 })
 
+browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡标出所选按钮', async page => {
+  const surfaceId = 'review'
+  const context = { draftId: 17, draftVersion: 1 }
+  const components = [
+    { id: 'root', component: 'Column', children: ['summary', 'publish', 'cancel'] },
+    { id: 'summary', component: 'Text', text: '**决赛摄影**\n仙林校区' },
+    { id: 'publish', component: 'Button', child: 'yes', action: { event: { name: 'publish', context } } },
+    { id: 'yes', component: 'Text', text: '确认提交并发起发布审批' },
+    { id: 'cancel', component: 'Button', child: 'no', action: { event: { name: 'cancel', context } } },
+    { id: 'no', component: 'Text', text: '暂不提交，继续修改' }
+  ]
+  await setup(page, detail({ referencedSurfaces: [{ surfaceId, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components } }
+  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:review', content: '[核对](cb://surface/review)' }] }))
+  await page.route(stream, route => respond(route))
+  await page.goto(url)
+  const surface = page.locator('a2ui-surface')
+  const buttons = surface.locator('button')
+  const positions = () => buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
+  await buttons.last().waitFor()
+  assert.equal(await surface.locator('p').first().innerText(), '决赛摄影\n仙林校区')
+  const [left, right] = await positions()
+  assert.equal(left, right)
+  await page.setViewportSize({ width: 360, height: 800 })
+  const [first, second] = await positions()
+  assert.ok(first < second)
+  assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await buttons.last().click()
+  const reply = page.locator('article.user .bubble')
+  await reply.getByText('暂不提交，继续修改').waitFor()
+  assert.match(await reply.innerText(), /草稿编号\s*17\s*草稿版本\s*1/)
+})
+
 browserTest('共享目录所有控件都能渲染，提交后显示选择文案并保留原始快照', async page => {
   const surfaceId = 'fields'
   const context = Object.fromEntries(['location', 'flag', 'time', 'day', 'amount'].map(key => [key, { path: '/' + key }]))
@@ -180,10 +214,12 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   await surface.locator('input[type=range]').press('ArrowRight')
   await surface.getByText('提交选择').click()
   await page.locator('article.user').getByText('下午').waitFor()
+  await page.locator('article.user').getByText('提交选择').waitFor()
   assert.equal(payload?.sourceComponentId, 'send')
   assert.deepEqual(payload?.context, { location: '西门', flag: true, time: ['pm'], day: '2027-01-05', amount: 16 })
   await page.reload()
   await page.locator('article.user').getByText('西门').waitFor()
+  await page.locator('article.user').getByText('提交选择').waitFor()
   assert.equal(await place.inputValue(), '北门')
   assert.ok(await surface.evaluate(el => (el as HTMLElement).inert))
 })

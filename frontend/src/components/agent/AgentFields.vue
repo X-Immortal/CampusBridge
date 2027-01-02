@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { postStatuses } from '@/constants/community'
 import { taskCategories, matchingModes, rewardTypes, taskStatuses, cancellationReasons, taskRoles, applicationStatuses } from '@/constants/task'
 
-const props = defineProps<{ data: unknown; labels?: Record<string, string> }>()
+const props = defineProps<{ data: unknown; labels?: Record<string, string>; submission?: string }>()
 const keys: Record<string, string> = {
   taskId: '任务编号', draftId: '草稿编号', applicationId: '申请编号', proofId: '凭证编号', postId: '帖子编号',
   userId: '用户编号', negotiationId: '解除申请编号', parentReplyId: '回复对象', replyId: '回复编号', notificationId: '通知编号',
@@ -49,17 +49,22 @@ function display(value: unknown, key?: string) {
 </script>
 
 <template>
-  <dl v-if="entries.length">
-    <template v-for="[key, value] in entries" :key="key">
+  <dl v-if="entries.length" :class="{ submitted: submission }">
+    <div v-for="[key, value] in entries" :key="key">
       <dt>{{ labels && Object.hasOwn(labels, key) ? labels[key] : Object.hasOwn(keys, key) ? keys[key] : key }}</dt>
       <dd>{{ display(value, key) }}</dd>
-    </template>
+    </div>
   </dl>
-  <span v-else>{{ display(data) }}</span>
+  <span v-else-if="data !== undefined">{{ display(data) }}</span>
+  <span v-if="submission">{{ submission }}</span>
 </template>
 
 <style scoped>
 dl { display: grid; grid-template-columns: fit-content(35%) 1fr; gap: 6px 14px; margin: 8px 0; font-size: var(--font-size-sm); overflow-wrap: anywhere; }
+dl > div { display: contents; }
+.submitted { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 2px; color: var(--color-text-muted); }
+.submitted > div { display: flex; align-items: baseline; gap: 6px; min-width: 0; }
+.submitted dt { flex: none; max-width: 8em; }
 dt { color: var(--color-text-muted); }
 dd { white-space: pre-wrap; margin: 0; }
 </style>

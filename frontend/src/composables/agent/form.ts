@@ -15,15 +15,14 @@ export function questionAnswers(payload: unknown, card?: AgentSchema<'QuestionCa
 
 // 只从原始快照读取字段和选项的文案。回显的值始终来自本次提交。
 export function formResult(payload: unknown, surface?: AgentSchema<'SurfaceSnapshot'>) {
-  const { sourceComponentId, context, name } = record(payload)
-  if (!sourceComponentId) return { data: payload }
+  const { sourceComponentId, context } = record(payload)
+  if (!sourceComponentId) return { data: payload, submission: '已提交' }
   const components = surface?.operations.flatMap(op => 'updateComponents' in op ? op.updateComponents.components.map(record) : []) ?? []
   const source = components.find(item => item.id === sourceComponentId)
+  const title = components.find(item => item.id === source?.child)?.text
+  const submission = typeof title === 'string' && title.trim() ? title : '已提交'
   const fields = Object.entries(record(context))
-  if (!fields.length) {
-    const title = components.find(item => item.id === source?.child)?.text
-    return { data: typeof title === 'string' ? title : name }
-  }
+  if (!fields.length) return { submission, data: undefined }
   const bindings = record(record(record(source?.action).event).context)
   const labels: Record<string, string> = {}
   const data = Object.fromEntries(fields.map(([key, value]) => {
@@ -36,5 +35,5 @@ export function formResult(payload: unknown, surface?: AgentSchema<'SurfaceSnaps
     const label = (item: unknown) => options.get(item) ?? item
     return [key, Array.isArray(value) ? value.map(label) : label(value)]
   }))
-  return { data, labels }
+  return { submission, data, labels }
 }

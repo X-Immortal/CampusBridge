@@ -75,10 +75,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
                 <span>{{ answer.text }}</span>
               </div>
             </template>
-            <template v-else>
-              <strong>已提交</strong>
-              <AgentFields v-bind="index.reply(item)" />
-            </template>
+            <AgentFields v-else v-bind="index.reply(item)" />
           </AgentUserMessage>
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :data-anchor="item.itemId === view.anchorId || undefined"
             :content="item.content" />
@@ -160,7 +157,6 @@ small.tool-step { display: flex; align-items: center; gap: 6px; }
   }
   @keyframes shimmer { from { mask-position: 100% 0; } to { mask-position: 0 0; } }
 }
-strong { font-size: var(--font-size-sm); }
 .assistant { line-height: 1.75; overflow-x: auto; }
 .assistant :deep(.markstream-vue) {
   --ms-font-sans: var(--font-sans);
