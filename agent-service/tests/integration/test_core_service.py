@@ -31,13 +31,6 @@ from campusbridge_agent.models.registry import ModelRegistry
 
 HERE = Path(__file__).resolve().parent
 
-# deploy/mysql/reseed_demo_data.sql
-DEMO_CHENYUE = "01950000-0000-7001-8000-000000000002"
-DEMO_POST = "01950000-0000-700a-8000-000000000001"
-DEMO_ROOT_REPLY = "01950000-0000-700d-8000-00000000012d"
-DEMO_CHILD_REPLY = "01950000-0000-700d-8000-00000000012e"
-DEMO_DISPUTED_TASK = "01950000-0000-7010-8000-000000000002"
-
 
 @pytest.fixture(scope="module")
 def core_url():
@@ -170,9 +163,13 @@ async def test_notification_reference_uses_the_callers_account(services):
 
 
 async def test_locate_nested_reply_and_read_its_page_against_core(services):
-    client, model, _, headers = services
+    client, model, core, headers = services
     thread = await create_thread(client, headers)
-    args = {"postId": DEMO_POST, "replyId": DEMO_CHILD_REPLY}
+    page = await core.get("/notifications", params={"types": "POST_REPLY", "size": 100})
+    notice = next(
+        item for item in page.json()["data"]["items"] if item["reply"] and item["reply"]["parentId"]
+    )
+    args = {"postId": notice["relatedId"], "replyId": notice["reply"]["id"]}
     model.enqueue(tool_call("locate_post_reply", args, "locate"))
     _, events = await run(
         client,
@@ -182,10 +179,10 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
         forwardedProps={"references": [{"type": "reply", **args}]},
     )
     location = result(events)
-    assert location["rootId"] == DEMO_ROOT_REPLY
+    assert location["rootId"] == notice["reply"]["rootId"]
     assert location["rootOffset"] >= 0
     page = {
-        "postId": DEMO_POST,
+        "postId": notice["relatedId"],
         "rootReplyId": location["rootId"],
         "page": location["childOffset"] + 1,
         "size": 1,
@@ -519,7 +516,9 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
         _, events = await run(client, thread, "查看相关记录", headers=owner)
         return result(events)
 
-    task = await query("get_task_detail", {"taskId": DEMO_DISPUTED_TASK})
+    tasks = await query("list_my_tasks", {"role": "REQUESTER", "status": "DISPUTED"})
+    (disputed,) = tasks["items"]
+    task = await query("get_task_detail", {"taskId": disputed["id"]})
     dispute_id = task["dispute"]["id"]
     dispute = await query("get_dispute_detail", {"id": dispute_id})
     evidence = {"id": dispute_id, "fileId": dispute["images"][0]["file"]["id"]}
@@ -528,8 +527,9 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
         **evidence,
     }
 
+    peer_id = (await core.get("/users/me/profile")).json()["data"]["userId"]
     chats = await query("list_conversations", {"size": 100})
-    chat = next(row for row in chats["items"] if row["peerUserId"] == DEMO_CHENYUE)
+    chat = next(row for row in chats["items"] if row["peerUserId"] == peer_id)
     messages = await query("list_messages", {"conversationId": chat["id"]})
     latest = messages["items"][-1]
     assert latest["sequence"] == chat["lastSequence"]
