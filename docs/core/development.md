@@ -16,7 +16,7 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 (cd core-service && mvn spring-boot:run)
 ```
 
-后端默认监听 `8080`。前端开发服务器通过 `(cd frontend && npm ci && npm run dev)` 启动。联调以 [OpenAPI](../openapi.yaml) 和 [接口使用说明](api-guide.md) 为准。
+后端默认监听 `8080`。使用 Node.js 24，首次运行前执行 `corepack enable pnpm`。前端开发服务器通过 `(cd frontend && pnpm install --frozen-lockfile && pnpm run dev)` 启动。联调以 [OpenAPI](../openapi.yaml) 和 [接口使用说明](api-guide.md) 为准。
 
 ## 容器演示环境
 
@@ -72,16 +72,16 @@ UUID 版以 `V1__init_schema.sql` 为建库基线。使用自增主键的开发�
 
 ### Web 前端
 
-使用 Node.js 24。在 `frontend/` 下执行 `npm ci`，首次运行浏览器相关测试前执行 `npx playwright install --with-deps --only-shell chromium`。已具备系统依赖时可省略 `--with-deps`。
+在 `frontend/` 下执行 `pnpm install --frozen-lockfile`，首次运行浏览器相关测试前执行 `pnpm exec playwright install --with-deps --only-shell chromium`。已具备系统依赖时可省略 `--with-deps`。
 
 | 验证范围 | 命令 | 覆盖内容 |
 | --- | --- | --- |
-| 静态检查 | `npm run lint && npm run typecheck && npm run check:api` | 代码规范、Vue 和 TypeScript 类型、前端生成类型与 OpenAPI 的一致性 |
-| 单元与模块测试 | `npm test` | 业务规则、请求参数、会话续期和状态同步 |
-| 组件测试 | `npm run test:components` | 通过 Vite 单独挂载 Vue 组件，在 Chromium 中验证属性变化、用户输入和组件事件 |
-| 前端集成测试 | `npm run test:browser` | 先构建生产包，再用 Chromium 验证页面交互、路由与状态管理。HTTP、WebSocket 和通知流使用模拟响应 |
+| 静态检查 | `pnpm run lint && pnpm run typecheck && pnpm run check:api` | 代码规范、Vue 和 TypeScript 类型、前端生成类型与 OpenAPI 的一致性 |
+| 单元与模块测试 | `pnpm test` | 业务规则、请求参数、会话续期和状态同步 |
+| 组件测试 | `pnpm run test:components` | 通过 Vite 单独挂载 Vue 组件，在 Chromium 中验证属性变化、用户输入和组件事件 |
+| 前端集成测试 | `pnpm run test:browser` | 先构建生产包，再用 Chromium 验证页面交互、路由与状态管理。HTTP、WebSocket 和通知流使用模拟响应 |
 
-前端 CI 按表中顺序执行检查。单独运行任务页面用例时，先执行 `npm run build`，再执行 `npx tsx --test verification/browser/tasks.test.ts`。修改应用源码后需重新构建。
+前端 CI 按表中顺序执行检查。单独运行任务页面用例时，先执行 `pnpm run build`，再执行 `pnpm exec tsx --test verification/browser/tasks.test.ts`。修改应用源码后需重新构建。
 
 ### 核心服务
 
@@ -100,7 +100,7 @@ UUID 版以 `V1__init_schema.sql` 为建库基线。使用自增主键的开发�
 
 业务响应 DTO 放在标有 `@NullMarked` 的 `dto.view` 包中。允许空值的字段标注 `@Nullable`，默认仍会出现在 JSON 中。需要在值为 `null` 时省略的字段使用 `@JsonInclude(NON_NULL)`。请求字段的必填性和取值范围优先由 Jakarta Validation 声明。请求和响应中的可空枚举使用 `@Schema(enumAsRef = true)`，使 OpenAPI 用 `oneOf` 分别表达枚举值与 `null`。
 
-OpenAPI 测试核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && npm run gen:api && npm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
+OpenAPI 测试核对运行时 JSON 与 YAML 契约，并与 [docs/openapi.yaml](../openapi.yaml) 逐字节比对。公共契约变更后，在核对命令中追加 `-DupdateOpenApi=true` 重新导出，再运行原命令核对。同步更新 Web 前端类型定义时执行 `(cd frontend && pnpm run gen:api && pnpm run check:api)`。跨服务客户端的同步生成要求见仓库根目录 [AGENTS.md](../../AGENTS.md)。
 
 自行提供测试环境时，仅使用可重建的专用库。内容持久化测试会清空并重建专用库的表结构。
 

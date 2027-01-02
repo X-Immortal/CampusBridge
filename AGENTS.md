@@ -11,7 +11,7 @@
 - `docs/core/development.md`：配置、启动、数据库和验证操作。
 - `docs/core/open-questions.md`：尚未由产品或部署者裁决的规则。
 - `core-service/src/main/resources/db/migration/`：Flyway 数据库迁移脚本（以 `V1__init_schema.sql` 起步，后续结构与数据变更按增量版本追加）。
-- `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件；更新 `docs/openapi.yaml` 后，同步执行 `(cd frontend && npm run gen:api && npm run check:api)` 与 `(cd agent-service && uv sync --locked && uv run --locked python scripts/generate_business_client.py)` 并将生成结果一并提交。
+- `core-service/src/main/java/com/campusbridge/`：业务服务源码。Controller、DTO 与 `docs/openapi.yaml` 定义实际接口。通过 `OpenApiExportTest` 重新导出，勿手工改生成文件；更新 `docs/openapi.yaml` 后，同步执行 `(cd frontend && pnpm run gen:api && pnpm run check:api)` 与 `(cd agent-service && uv sync --locked && uv run --locked python scripts/generate_business_client.py)` 并将生成结果一并提交。
 - `docs/reviews/`：实现差距、问题、修复证据和验证结果；按当前任务读取对应评审，业务待决项引用 `docs/core/open-questions.md`。
 - `docs/coursework/`：2.0 设计、M1～M4 阶段交付、协作记录及答辩材料。仅在任务明确涉及这些内容时读取，不作为 1.0 开发规格。
 - `docs/archive/`：只供追溯的原课程材料，不作为当前实现依据。

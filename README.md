@@ -61,7 +61,7 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 
 ### 1.0 Web 与后端
 
-准备 JDK 17、Maven 3.9+、Node.js 24 LTS 和 MySQL 9.7 LTS。使用 `dev` Compose 启动数据库，或按[运行说明](docs/core/development.md)自行初始化数据库；配置数据库连接、JWT 密钥及所需外部服务。
+准备 JDK 17、Maven 3.9+、Node.js 24 LTS 和 MySQL 9.7 LTS。首次使用 Node.js 24 时执行 `corepack enable pnpm`，pnpm 版本由 `frontend/package.json` 指定。使用 `dev` Compose 启动数据库，或按[运行说明](docs/core/development.md)自行初始化数据库；配置数据库连接、JWT 密钥及所需外部服务。
 
 以下命令均从仓库根目录执行，分别放在两个终端：
 
@@ -70,7 +70,7 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 ```
 
 ```bash
-(cd frontend && npm ci && npm run dev)
+(cd frontend && pnpm install --frozen-lockfile && pnpm run dev)
 ```
 
 前端默认 `http://localhost:5173`，后端默认 `http://localhost:8080`；开发代理将 `/api` 转发到后端。
@@ -88,7 +88,7 @@ M1～M4 阶段交付、协作记录与答辩材料见[课程材料](docs/coursew
 ```bash
 bash core-service/test-mysql.sh
 bash agent-service/test-postgres.sh
-(cd frontend && npm test && npm run lint && npm run build)
+(cd frontend && pnpm test && pnpm run lint && pnpm run build)
 (cd app && npm ci --prefix tools && ohpm install && npm test --prefix tools && hvigorw assembleHap --no-daemon)
 ```
 

@@ -53,7 +53,9 @@ core_service_image:
 frontend_image:
   - 'frontend/src/**'
   - 'frontend/public/**'
-  - 'frontend/package*.json'
+  - 'frontend/package.json'
+  - 'frontend/pnpm-lock.yaml'
+  - 'frontend/pnpm-workspace.yaml'
   - 'frontend/tsconfig*.json'
   - 'frontend/index.html'
   - 'frontend/vite.config.*'

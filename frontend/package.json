@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.1.0",
   "type": "module",
+  "packageManager": "pnpm@12.21.0",
   "scripts": {
     "dev": "vite",
     "lint": "eslint .",
@@ -11,8 +12,8 @@
     "preview": "vite preview",
     "gen:api": "openapi-typescript ../docs/openapi.yaml -o src/api/generated/schema.d.ts",
     "typecheck": "vue-tsc --noEmit",
-    "check:api": "npm run gen:api -- --check && npm run gen:agent -- --check",
-    "test:browser": "npm run build && tsx --test --test-concurrency=3 verification/browser/*.test.ts",
+    "check:api": "pnpm run gen:api --check && pnpm run gen:agent --check",
+    "test:browser": "pnpm run build && tsx --test --test-concurrency=3 verification/browser/*.test.ts",
     "test:components": "tsx --test verification/components/*.test.ts",
     "gen:agent": "openapi-typescript ../docs/agent/openapi.yaml -o src/api/generated/agent.d.ts"
   },
