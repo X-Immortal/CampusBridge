@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { browserTest, button, image } from './fixture'
-import { detail, message, setup, stream, url } from './agentFixture'
+import { detail, message, respond, setup, stream, url } from './agentFixture'
 
 browserTest('已发送图片在气泡上方，悬停可复制文字和引用名称', async page => {
   const picture = { type: 'image', source: { type: 'data', mimeType: 'image/png', value: image.toString('base64') } } as const
@@ -125,6 +125,45 @@ browserTest('粘贴图片和文字换行共用展开布局，清空附件后恢�
   assert.equal(await input.textContent(), 'hi')
   assert.equal(await input.evaluate(el => document.activeElement === el), true)
   assert.deepEqual(await field(), compact)
+})
+
+browserTest('会话区拖入图片后在正文上方排序和剪贴，发送时保留正文与图片顺序', async page => {
+  await setup(page, detail())
+  await page.route(stream, route => respond(route))
+  await page.goto(url)
+  const input = message(page)
+  await input.fill('这两张图有什么区别？')
+  const dataTransfer = await page.evaluateHandle(bytes => {
+    const data = new DataTransfer()
+    data.items.add(new File([new Uint8Array(bytes)], 'a.png', { type: 'image/png' }))
+    data.items.add(new File([new Uint8Array(bytes), 'b'], 'b.png', { type: 'image/png' }))
+    return data
+  }, [...image])
+  const area = page.locator('.conversation')
+  await area.dispatchEvent('dragenter', { dataTransfer })
+  const prompt = page.getByText('松开添加图片')
+  await prompt.waitFor()
+  await area.dispatchEvent('drop', { dataTransfer })
+  await prompt.waitFor({ state: 'hidden' })
+  const photos = page.getByAltText('待发送图片')
+  await photos.nth(1).waitFor()
+  assert.equal(await input.locator('img[alt="待发送图片"]').count(), 0)
+  const sources = () => photos.evaluateAll(items => items.map(el => el.getAttribute('src')))
+  const [a, b] = await sources()
+  const first = button(page, '图片 1')
+  await first.dragTo(button(page, '图片 2'))
+  assert.deepEqual(await sources(), [b, a])
+  await first.click()
+  await page.keyboard.press('Control+x')
+  assert.deepEqual(await sources(), [a])
+  await page.keyboard.press('Control+v')
+  assert.deepEqual(await sources(), [a, b])
+  await first.dragTo(button(page, '图片 2'))
+  const request = page.waitForRequest(stream)
+  await button(page, '发送').click()
+  const { content } = (await request).postDataJSON().messages[0]
+  assert.deepEqual(content[0], { type: 'text', text: '这两张图有什么区别？' })
+  assert.deepEqual(content.slice(1).map((part: { source: { value: string } }) => 'data:image/png;base64,' + part.source.value), [b, a])
 })
 
 browserTest('等待接收时可以续写，拒收后保留原消息和新草稿', async page => {

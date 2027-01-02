@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed, ref, toRef } from 'vue'
 import { ClickOutside as vClickOutside } from 'element-plus'
-import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
+import { ArrowUp, LoaderCircle, Play, Plus, Square } from '@lucide/vue'
+import { createDraftClipboard } from '@/composables/draftClipboard'
 import { useComposerWrap } from '@/composables/useComposerWrap'
 import { useReferenceMenu } from '@/composables/useReferenceMenu'
 import type { Picture } from '@/composables/agent/input'
@@ -11,6 +12,7 @@ import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import ReferencePicker from '@/components/references/ReferencePicker.vue'
 import ReferenceMenu from '@/components/references/ReferenceMenu.vue'
+import AgentPictures from './AgentPictures.vue'
 import AgentApprovalMode from './AgentApprovalMode.vue'
 import ReferenceEditor from '@/components/references/ReferenceEditor.vue'
 
@@ -54,7 +56,7 @@ const showContinue = computed(() => props.thread?.view.canContinue && !hasMessag
 const wrapped = useComposerWrap()
 const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || draft.value.text.includes('](cb://'))
 
-const sources = computed(() => draft.value.pictures.map(({ source }) => 'data:' + source.mimeType + ';base64,' + source.value))
+const clipboard = createDraftClipboard<Picture>()
 
 function read(file: File) {
   return new Promise<Picture>((resolve, reject) => {
@@ -67,14 +69,16 @@ function read(file: File) {
   })
 }
 
-async function attach(files: File[]) {
-  if (!files.length || reading.value) return
+async function attach(input: FileList | null) {
+  if (!input?.length || reading.value) return
+  const files = Array.from(input)
   const error = files.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
   const target = draft.value
   reading.value = true
   try {
-    target.pictures.push(...await Promise.all(files.map(read)))
+    const pictures = await Promise.all(files.map(read))
+    target.pictures.push(...pictures)
     editor.value?.focus()
   } catch { notify('error', '图片读取失败，请重新选择') }
   finally { reading.value = false }
@@ -82,18 +86,31 @@ async function attach(files: File[]) {
 
 function choose(event: Event) {
   const input = event.target as HTMLInputElement
-  void attach(Array.from(input.files ?? []))
+  void attach(input.files)
   input.value = ''
 }
 
-function paste(event: ClipboardEvent) {
-  const images = Array.from(event.clipboardData?.files ?? []).filter(file => file.type.startsWith('image/'))
-  if (images.length) {
-    event.preventDefault()
-    event.stopPropagation()
-    void attach(images)
+function copyPicture(event: ClipboardEvent, index: number) {
+  const pictures = draft.value.pictures
+  if (clipboard.write(event, pictures[index], '[图片]') && event.type === 'cut') {
+    pictures.splice(index, 1)
+    editor.value?.focus()
   }
 }
+
+function paste(event: ClipboardEvent) {
+  const picture = clipboard.read(event)
+  const files = event.clipboardData?.files
+  if (!picture && !files?.length) return
+  event.preventDefault()
+  event.stopPropagation()
+  if (picture) {
+    draft.value.pictures.push(picture)
+    editor.value?.focus()
+  } else if (files) void attach(files)
+}
+
+defineExpose({ attach, reading })
 
 function submit() {
   if (!ready.value) return
@@ -107,14 +124,9 @@ function submit() {
   <div v-click-outside="closeMenu" class="composer">
     <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" allow-image :reading="reading" @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
-    <form @submit.prevent="submit" @click.self="editor?.focus()">
-      <div v-if="sources.length" class="pictures" @click.self="editor?.focus()">
-        <div v-for="(src, index) of sources" :key="index">
-          <el-image :src="src" :preview-src-list="sources" :initial-index="index" preview-teleported fit="cover" alt="待发送图片" />
-          <button type="button" :aria-label="'移除图片 ' + (index + 1)" @click="draft.pictures.splice(index, 1); editor?.focus()"><X :size="14" /></button>
-        </div>
-      </div>
-      <div class="entry" @paste.capture="paste" :class="{ expanded }" @click.self="editor?.focus()">
+    <form @submit.prevent="submit" @click.self="editor?.focus()" @paste.capture="paste">
+      <AgentPictures v-if="draft.pictures.length" v-model="draft.pictures" @copy="copyPicture" @focus-editor="editor?.focus()" />
+      <div class="entry" :class="{ expanded }" @click.self="editor?.focus()">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
         <button type="button" class="tools" aria-label="添加内容" data-tip="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
           @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
@@ -173,22 +185,7 @@ button:hover:not(:disabled) { color: var(--color-brand); background: var(--color
 button:disabled { opacity: .55; }
 .send { background: var(--color-brand); color: var(--color-text-on-primary); width: 34px; height: 34px; border-radius: var(--radius-pill); padding: 0; }
 .send:hover:not(:disabled) { background: var(--color-brand-hover); color: var(--color-text-on-primary); }
-.pictures { display: flex; gap: 10px; padding: 4px 4px 14px; overflow-x: auto; }
-.pictures > div { flex: none; position: relative; }
-.pictures .el-image {
-  display: block;
-  width: min(122px, 16.5dvh, 26vw);
-  aspect-ratio: 1;
-  border-radius: 14px;
-  background: var(--color-surface-subtle);
-  border: var(--card-border);
-}
-@media (hover: hover) {
-  .pictures > div:not(:hover, :focus-within) button { opacity: 0; }
-}
-.pictures button { position: absolute; top: 5px; right: 5px; background: var(--color-surface); border-radius: var(--radius-pill); padding: 4px; box-shadow: var(--shadow-sm); }
 @media (max-height: 630px), (max-width: 780px) {
-  .pictures { padding-bottom: 6px; }
   .expanded .editor { margin-block: 8px 10px; }
 }
 @media (max-width: 780px) {

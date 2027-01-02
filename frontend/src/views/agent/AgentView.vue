@@ -18,6 +18,7 @@ import AgentTimeline from '@/components/agent/AgentTimeline.vue'
 import AgentComposer from '@/components/agent/AgentComposer.vue'
 import CanvasDirectory from '@/components/agent/CanvasDirectory.vue'
 import CanvasPanel from '@/components/agent/CanvasPanel.vue'
+import ImageDropZone from '@/components/shared/ImageDropZone.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
 import AgentNotice from '@/components/agent/AgentNotice.vue'
 import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
@@ -37,6 +38,7 @@ const id = computed(() => String(route.params.threadId || ''))
 const thread = computed(() => id.value ? store.conversation(id.value) : undefined)
 const draft = computed(() => drafts.draft(id.value || drafts.active))
 const panel = computed(() => thread.value?.canvases.panel)
+const composer = useTemplateRef('composer')
 const directory = useTemplateRef('directory')
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
 
@@ -123,7 +125,7 @@ onMounted(() => {
     </el-drawer>
     <ResizableColumns class="agent-main" name="agent-canvas" label="调整编辑区宽度" right
       :min="320" :initial="400" :max="720" :reserve="400" :disabled="overlay || !panel?.expanded">
-      <div class="conversation">
+      <ImageDropZone class="conversation" :disabled="composer?.reading" @files="files => composer?.attach(files)">
         <button v-if="compact" class="history-toggle" type="button" aria-label="历史会话" data-tip="历史会话" @click="history = true">
           <History :size="19" />
         </button>
@@ -173,8 +175,8 @@ onMounted(() => {
           </AgentNotice>
           <AgentNotice v-if="thread.log.notice && thread.log.notice !== thread.view.error" :text="thread.log.notice" dismissible @dismiss="thread.log.notice = ''" />
         </template>
-        <AgentComposer :key="draft.key" :draft="draft" :thread="thread" :creating="creating" @send="send" />
-      </div>
+        <AgentComposer ref="composer" :key="draft.key" :draft="draft" :thread="thread" :creating="creating" @send="send" />
+      </ImageDropZone>
       <template v-if="thread && panel && thread.canvases.directory.size">
         <el-drawer v-if="overlay" v-model="panel.expanded" :with-header="false" title="编辑区" size="min(96vw, 430px)" append-to-body body-class="agent-drawer-body">
           <CanvasPanel :key="id" :thread="thread" />
@@ -192,7 +194,7 @@ onMounted(() => {
 .sidebar { width: var(--pane-width); }
 .agent-main { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: minmax(0, 1fr); }
 .side-editor { width: var(--pane-width, 320px); }
-.conversation { position: relative; display: flex; flex-direction: column; }
+.conversation { display: flex; flex-direction: column; }
 header { display: flex; flex: none; align-items: center; min-height: 48px; padding: 0 16px; gap: 12px; }
 header a, .panel-action { flex: none; }
 header a { display: flex; color: var(--color-text-secondary); }

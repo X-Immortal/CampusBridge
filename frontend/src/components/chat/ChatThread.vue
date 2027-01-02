@@ -6,13 +6,14 @@ import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, CheckCheck, Flag, Images, MoreHorizontal, ShieldBan, UserRound } from '@lucide/vue'
+import { ArrowLeft, CheckCheck, Flag, MoreHorizontal, ShieldBan, UserRound } from '@lucide/vue'
 import { markConversationRead } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import { chatTimeDivider } from '@/composables/presentation'
 import { type ChatSource, useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
+import ImageDropZone from '@/components/shared/ImageDropZone.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
 import { useChatThread } from '@/composables/useChatThread'
@@ -42,25 +43,6 @@ const { blocked, refreshBlock, toggleBlock: changeBlock } = useUserBlock(() => d
 const threadPanel = ref<HTMLElement>()
 const chatLog = ref<HTMLElement>()
 const composer = ref<InstanceType<typeof MessageComposer>>()
-const draggingFiles = ref(false)
-
-function dragOver(event: DragEvent) {
-  if (!event.dataTransfer?.types.includes('Files')) return
-  event.preventDefault()
-  draggingFiles.value = !blocked.value && !composer.value?.busy
-  event.dataTransfer.dropEffect = draggingFiles.value ? 'copy' : 'none'
-}
-
-function dragLeave(event: DragEvent) {
-  if (!(event.currentTarget as HTMLElement).contains(event.relatedTarget as Node | null)) draggingFiles.value = false
-}
-
-function drop(event: DragEvent) {
-  draggingFiles.value = false
-  if (!event.dataTransfer?.files.length) return
-  event.preventDefault()
-  if (!blocked.value) composer.value?.selectImages(event.dataTransfer.files, event)
-}
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 
 const source = computed<ChatSource | undefined>(() => {
@@ -170,13 +152,8 @@ void reload()
     <ArrowLeft :size="18" />返回会话列表
   </router-link>
   <LoadState skeleton="chat" :loading="loading" :error="error" :empty="!data" @retry="reload">
-    <div v-if="data" class="thread-pane" @dragenter="dragOver" @dragover="dragOver"
-      @dragleave="dragLeave" @drop.capture="drop" @dragend="draggingFiles = false">
-      <div v-if="draggingFiles" class="image-drop" role="status">
-        <Images :size="48" :stroke-width="1.6" aria-hidden="true" />
-        <strong>松开添加图片</strong>
-        <span>支持 PNG、JPEG 和 WebP，每张不超过 5 MB</span>
-      </div>
+    <ImageDropZone v-if="data" class="thread-pane" :disabled="blocked || composer?.busy"
+      @files="(files, event) => composer?.selectImages(files, event)">
       <header class="thread-header">
         <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
           <ArrowLeft :size="20" />
@@ -249,29 +226,12 @@ void reload()
           :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-source="clearSource"
         />
       </footer>
-    </div>
+    </ImageDropZone>
   </LoadState>
 </template>
 
 <style scoped>
-.thread-pane { position: relative; height: 100%; display: flex; flex-direction: column; min-height: 0; }
-.image-drop {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  background: color-mix(in srgb, var(--color-surface) 85%, transparent);
-  backdrop-filter: blur(3px);
-  color: var(--color-text-secondary);
-  font-size: var(--font-size-sm);
-}
-.image-drop svg { color: var(--color-brand); margin-bottom: 6px; }
-.image-drop strong { font-size: var(--font-size-xl); color: var(--color-text); }
+.thread-pane { height: 100%; display: flex; flex-direction: column; min-height: 0; }
 .thread-header {
   flex: none;
   display: flex;
