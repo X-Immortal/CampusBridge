@@ -180,12 +180,12 @@ TASK_SCOPED = {
     "NegotiationView": ("get_task_detail", "request_task_release", "handle_task_release"),
 }
 
-IMAGE_URIS = {
-    "read_user_avatar": "user/{userId}/avatar",
-    "read_message_image": "message/{conversationId}/{messageId}/image",
-    "read_post_image": "post/{postId}/image/{fileId}",
-    "read_completion_image": "proof/{taskId}/{proofId}/image/{fileId}",
-    "read_dispute_image": "dispute/{id}/image/{fileId}",
+IMAGE_TOOLS = {
+    "read_user_avatar": ("user/{userId}/avatar", "已查看用户头像"),
+    "read_message_image": ("message/{conversationId}/{messageId}/image", "已查看私聊图片"),
+    "read_post_image": ("post/{postId}/image/{fileId}", "已查看帖子图片"),
+    "read_completion_image": ("proof/{taskId}/{proofId}/image/{fileId}", "已查看交付凭证图片"),
+    "read_dispute_image": ("dispute/{id}/image/{fileId}", "已查看争议举证图片"),
 }
 
 
@@ -204,9 +204,12 @@ AVATAR_FIELDS = {
 }
 
 
-def validate_uri(owner: str, path: str, fields: dict[str, JsonObject], required: list[str]) -> None:
+def validate_uri(owner: str, path: str, schema: ModelSchema) -> None:
     for _, key, _, _ in Formatter().parse(path):
-        if key and (key not in required or fields.get(key, {}).get("type") != "integer"):
+        if key and (
+            key not in schema["required"]
+            or schema["properties"].get(key, {}).get("type") != "integer"
+        ):
             raise ValueError(f"{owner}.{key} 必须是 URI 可用的必填整数")
 
 
@@ -218,19 +221,17 @@ def resource_templates(document: Document, tools: dict[str, "ToolSchema"]) -> di
             local_path = path
             if name in TASK_SCOPED:
                 for tool in TASK_SCOPED[name]:
-                    schema = tools[tool]
-                    validate_uri(tool, "{taskId}", schema["properties"], schema["required"])
+                    validate_uri(tool, "{taskId}", tools[tool])
                 local_path = path.replace("{taskId}", "")
-            validate_uri(name, local_path, model["properties"], model["required"])
+            validate_uri(name, local_path, model)
             templates[name] = "cb://" + path
     for name, (url, user_id) in AVATAR_FIELDS.items():
         model = document["components"]["schemas"][name]
         if url not in model["properties"]:
             raise ValueError(f"{name}.{url} 缺少头像地址字段")
-        validate_uri(name, "{" + user_id + "}", model["properties"], model["required"])
-    for tool, path in IMAGE_URIS.items():
-        schema = tools[tool]
-        validate_uri(tool, path, schema["properties"], schema["required"])
+        validate_uri(name, "{" + user_id + "}", model)
+    for tool, (path, _) in IMAGE_TOOLS.items():
+        validate_uri(tool, path, tools[tool])
     return templates
 
 
@@ -270,7 +271,7 @@ def generate_operations(project: Project, document: Document) -> None:
         task_scoped=TASK_SCOPED,
         results=results,
         resources=templates,
-        images={name: "cb://" + path for name, path in IMAGE_URIS.items()},
+        images=IMAGE_TOOLS,
     )
     path = project.package_dir / "operations.py"
     path.write_text(text, encoding="utf-8")

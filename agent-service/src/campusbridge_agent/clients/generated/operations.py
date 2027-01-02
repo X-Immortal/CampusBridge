@@ -1,5 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
+from typing import NamedTuple
+
 from ..business_api import Operation
 from .api.chat import list_conversations, list_messages, read_message_image
 from .api.community import (
@@ -179,12 +181,23 @@ AVATAR_FIELDS: dict[type, tuple[str, str]] = {
     PublicReviewView: ("reviewerAvatarUrl", "reviewerId"),
     ConversationView: ("peerAvatarUrl", "peerUserId"),
 }
-IMAGE_URIS: dict[str, str] = {
-    "read_user_avatar": "cb://user/{userId}/avatar",
-    "read_message_image": "cb://message/{conversationId}/{messageId}/image",
-    "read_post_image": "cb://post/{postId}/image/{fileId}",
-    "read_completion_image": "cb://proof/{taskId}/{proofId}/image/{fileId}",
-    "read_dispute_image": "cb://dispute/{id}/image/{fileId}",
+
+
+class ImageTool(NamedTuple):
+    uri: str
+    receipt: str
+
+
+IMAGE_TOOLS = {
+    "read_user_avatar": ImageTool("cb://user/{userId}/avatar", "已查看用户头像"),
+    "read_message_image": ImageTool(
+        "cb://message/{conversationId}/{messageId}/image", "已查看私聊图片"
+    ),
+    "read_post_image": ImageTool("cb://post/{postId}/image/{fileId}", "已查看帖子图片"),
+    "read_completion_image": ImageTool(
+        "cb://proof/{taskId}/{proofId}/image/{fileId}", "已查看交付凭证图片"
+    ),
+    "read_dispute_image": ImageTool("cb://dispute/{id}/image/{fileId}", "已查看争议举证图片"),
 }
 
 OPERATIONS: dict[str, Operation[BusinessResult]] = {

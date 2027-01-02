@@ -21,21 +21,13 @@ from campusbridge_agent.clients.generated.models import (
 )
 from campusbridge_agent.clients.generated.operations import (
     AVATAR_FIELDS,
-    IMAGE_URIS,
+    IMAGE_TOOLS,
     RESOURCE_URIS,
     TASK_SCOPED,
 )
 from campusbridge_agent.clients.generated.types import File, Unset
 from campusbridge_agent.runtime import AgentToolRuntime
 from campusbridge_agent.schemas import ToolStatus, business_time, business_timestamp
-
-IMAGE_RECEIPTS = {
-    "read_user_avatar": "已查看用户头像",
-    "read_message_image": "已查看私聊图片",
-    "read_post_image": "已查看帖子图片",
-    "read_completion_image": "已查看交付凭证图片",
-    "read_dispute_image": "已查看争议举证图片",
-}
 
 
 def _fields(value: object) -> dict[str, object]:
@@ -49,7 +41,7 @@ def _fields(value: object) -> dict[str, object]:
 
 
 def _image(file: FileView, tool: str, **parent: int) -> dict[str, object]:
-    return {"id": file.id, "uri": IMAGE_URIS[tool].format(fileId=file.id, **parent)}
+    return {"id": file.id, "uri": IMAGE_TOOLS[tool].uri.format(fileId=file.id, **parent)}
 
 
 def _wire_value(value: object, task_id: JsonValue) -> object:
@@ -85,13 +77,13 @@ def _wire_value(value: object, task_id: JsonValue) -> object:
             for item in value.images
         ]
     elif isinstance(value, MessageView) and value.type_ == MessageViewType.IMAGE:
-        fields["uri"] = IMAGE_URIS["read_message_image"].format(
+        fields["uri"] = IMAGE_TOOLS["read_message_image"].uri.format(
             conversationId=value.conversation_id, messageId=value.id
         )
     if avatar := AVATAR_FIELDS.get(type(value)):
         url, user_id = avatar
         if fields.get(url):
-            fields["avatarUri"] = IMAGE_URIS["read_user_avatar"].format(userId=fields[user_id])
+            fields["avatarUri"] = IMAGE_TOOLS["read_user_avatar"].uri.format(userId=fields[user_id])
     return fields
 
 
@@ -125,8 +117,9 @@ def business_tool[T](name: str, operation: Operation[T], business: BusinessApi) 
         data = await business.call(runtime.context, operation.invoke(business.client, args))
         if isinstance(data, File):
             assert data.mime_type
+            image = IMAGE_TOOLS[name]
             receipt = json.dumps(
-                {"message": IMAGE_RECEIPTS[name], **args, "uri": IMAGE_URIS[name].format_map(args)},
+                {"message": image.receipt, **args, "uri": image.uri.format_map(args)},
                 ensure_ascii=False,
             )
             return ToolMessage(

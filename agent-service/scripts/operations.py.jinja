@@ -1,5 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
+from typing import NamedTuple
+
 from ..business_api import Operation
 from .types import UNSET
 from .models import {{ models|join(', ') }}
@@ -20,7 +22,17 @@ AVATAR_FIELDS: dict[type, tuple[str, str]] = {
     {{ model }}: {{ fields|repr }},
 {% endfor %}
 }
-IMAGE_URIS: dict[str, str] = {{ images|repr }}
+
+class ImageTool(NamedTuple):
+    uri: str
+    receipt: str
+
+
+IMAGE_TOOLS = {
+{% for name, (path, receipt) in images.items() %}
+    {{ name|repr }}: ImageTool({{ ("cb://" + path)|repr }}, {{ receipt|repr }}),
+{% endfor %}
+}
 
 OPERATIONS: dict[str, Operation[BusinessResult]] = {
 {% for name, (endpoint, schema, description) in operations.items() %}
