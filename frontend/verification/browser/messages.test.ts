@@ -283,6 +283,21 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   assert.equal(await group.getByAltText('私信图片').count(), 9)
   assert.equal(await group.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
   assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth))
+})
+
+browserTest('前一张私信图片延迟加载时，预览停留在选中的图片且能按原顺序切换', async page => {
+  const content = [1, 2, 3].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/photo/' + fileId }))
+  await page.route('**/api/v1/conversations/3/messages?*', route => result(route, {
+    items: [{ id: 2, senderId: 4, conversationId: 3, content }], hasMore: false
+  }))
+  let release!: () => void
+  const first = new Promise<void>(resolve => { release = resolve })
+  await page.route('**/api/v1/photo/*', async route => {
+    if (route.request().url().endsWith('/1')) await first
+    await route.fulfill({ contentType: 'image/png', body: image })
+  })
+  await openThread(page)
+  const group = page.locator('.msg-bubble')
   const second = group.getByAltText('私信图片 2')
   const third = group.getByAltText('私信图片 3')
   const src = await second.getAttribute('src')
@@ -291,8 +306,13 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   const viewer = page.locator('.el-image-viewer__wrapper')
   await viewer.locator('img:visible').waitFor()
   assert.equal(await viewer.locator('img:visible').getAttribute('src'), src)
+  release()
+  await waitForPhotos(page, 3)
+  assert.equal(await viewer.locator('img:visible').getAttribute('src'), src)
   await page.keyboard.press('ArrowRight')
   assert.equal(await viewer.locator('img:visible').getAttribute('src'), await third.getAttribute('src'))
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await viewer.locator('img:visible').getAttribute('src'), await group.getByAltText('私信图片 1').getAttribute('src'))
   await page.keyboard.press('Escape')
   await viewer.waitFor({ state: 'hidden' })
 })

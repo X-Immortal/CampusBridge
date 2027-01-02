@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, useTemplateRef } from 'vue'
+import { computed, ref, useTemplateRef, watch } from 'vue'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = withDefaults(defineProps<{
@@ -10,19 +10,25 @@ const props = withDefaults(defineProps<{
 }>(), { lazy: true })
 const thumbnails = useTemplateRef<InstanceType<typeof BusinessImage>[]>('thumbnails')
 const viewer = useTemplateRef('viewer')
-const active = ref<number>()
+const selected = ref<string>()
 
-// 按原顺序使用缩略图已加载的地址，私有图片复用鉴权请求生成的临时地址。
-const sources = computed<string[]>(() => {
+// 原图标识固定，缩略图陆续加载时，预览地址和可切换的位置会变化。
+const available = computed(() => {
   const loaded = new Map(thumbnails.value?.map(image => [image.original, image.source]))
-  return props.images.flatMap(src => loaded.get(src) || [])
+  return props.images.flatMap(src => {
+    const url = loaded.get(src)
+    return url ? [{ src, url }] : []
+  })
 })
+const sources = computed(() => available.value.map(image => image.url))
+const active = computed(() => selected.value ? available.value.findIndex(image => image.src === selected.value) : -1)
+
+watch(active, index => {
+  if (index >= 0) viewer.value?.setActiveItem(index)
+}, { flush: 'post' })
 
 function open(src: string) {
-  const url = thumbnails.value?.find(image => image.original === src)?.source
-  if (!url) return
-  const index = sources.value.indexOf(url)
-  if (index >= 0) active.value = index
+  if (available.value.some(image => image.src === src)) selected.value = src
 }
 
 let start: Touch | undefined
@@ -42,7 +48,7 @@ function endSwipe(event: TouchEvent) {
   const from = start
   start = undefined
   const to = event.changedTouches[0]
-  if (!from || !to || active.value == null || from.identifier !== to.identifier) return
+  if (!from || !to || active.value < 0 || from.identifier !== to.identifier) return
   const dx = to.clientX - from.clientX
   if (Math.abs(dx) > 48 && Math.abs(dx) > Math.abs(to.clientY - from.clientY) * 1.5) {
     viewer.value?.setActiveItem(active.value + (dx < 0 ? 1 : -1))
@@ -57,10 +63,10 @@ function endSwipe(event: TouchEvent) {
     :preview="false" :fit="images.length === 1 ? 'contain' : 'cover'"
     role="button" tabindex="0" @click="open(src)" @keydown.enter.prevent="open(src)" @keydown.space.prevent="open(src)"
   />
-  <Teleport v-if="active != null && sources.length" to="body">
+  <Teleport v-if="active >= 0" to="body">
     <div class="preview" @touchstart.capture="startSwipe" @touchend="endSwipe" @touchcancel="cancelSwipe">
       <el-image-viewer ref="viewer" :url-list="sources" :initial-index="active" hide-on-click-modal
-        :show-progress="sources.length > 1" @switch="active = $event" @close="active = undefined" />
+        :show-progress="sources.length > 1" @switch="selected = available[$event].src" @close="selected = undefined" />
     </div>
   </Teleport>
 </template>
