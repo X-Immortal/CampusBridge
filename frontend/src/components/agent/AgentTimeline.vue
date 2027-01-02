@@ -47,6 +47,14 @@ function toggle(start: string) {
   })
 }
 
+function toggleTool(event: MouseEvent) {
+  if (!(event.target instanceof Element)) return
+  const details = event.target.closest('.tool-step summary')?.parentElement
+  if (!(details instanceof HTMLDetailsElement)) return
+  event.preventDefault()
+  void changeLayout(() => { details.open = !details.open })
+}
+
 const activeQuestion = ref<string>()
 watch(() => index.value.pendingQuestions, (cards, previous) => {
   const active = activeQuestion.value
@@ -58,7 +66,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 <template>
   <div class="timeline">
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
-      <div ref="content" class="transcript" :class="{ moving }">
+      <div ref="content" class="transcript" :class="{ moving }" @click="toggleTool">
         <div v-if="view.next" class="earlier">
           <LoadingIndicator v-if="view.older" />
           <AgentNotice v-else-if="view.olderError" :text="view.olderError">
@@ -141,7 +149,12 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 .prompts { display: grid; justify-items: start; gap: 10px; }
 .prompts p { margin: 0; line-height: 1.75; }
 .prompts button, .review { align-self: flex-start; border-radius: var(--radius-pill); }
-.decision summary::before { order: 1; }
+.tool-step :deep(summary::before) { order: 1; }
+@media (prefers-reduced-motion: no-preference) {
+  .tool-step :deep(summary::before) { transition: transform 180ms ease-out; }
+  :deep(:is(details.tool-step, .tool-step details)[open]::details-content) { animation: reveal 180ms cubic-bezier(.2,.75,.25,1); }
+  @keyframes reveal { 0%, 50% { opacity: 0; } }
+}
 .decision summary:not(:hover) { color: var(--color-text-muted); }
 .reply-space { transition-property: none; }
 .user + .timer, .user + .activity { margin-top: 2px; }

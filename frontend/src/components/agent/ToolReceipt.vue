@@ -37,10 +37,11 @@ const info = computed(() => receipt(props.result, props.call))
 <style scoped>
 .receipt { display: flex; flex-wrap: wrap; align-items: center; gap: 5px 10px; font-size: var(--font-size-sm); color: var(--color-text-muted); }
 .summary { display: flex; align-items: center; gap: 6px; }
-summary::before { order: 1; }
 summary svg, .summary svg { flex: none; }
 .action-link { min-width: 0; }
-details[open] { width: 100%; }
+/* 详情独占下一行，业务链接留在摘要旁。 */
+details { display: contents; }
+details[open]::details-content { order: 1; flex-basis: 100%; }
 .failed { color: var(--color-warning-text); }
 .failed > span { width: 100%; }
 </style>
