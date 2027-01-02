@@ -131,14 +131,21 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
             "read_completion_image",
             {"taskId": 69, "proofId": 52, "fileId": 17},
             "tasks/69/completion/52/images/17",
+            "cb://proof/69/52/image/17",
         ),
-        ("read_post_image", {"postId": 2, "fileId": 9}, "posts/2/images/9"),
-        ("read_user_avatar", {"userId": 42}, "users/42/avatar"),
-        ("read_dispute_image", {"id": 4, "fileId": 91}, "disputes/4/images/91"),
+        ("read_post_image", {"postId": 2, "fileId": 9}, "posts/2/images/9", "cb://post/2/image/9"),
+        ("read_user_avatar", {"userId": 42}, "users/42/avatar", "cb://user/42/avatar"),
+        (
+            "read_dispute_image",
+            {"id": 4, "fileId": 91},
+            "disputes/4/images/91",
+            "cb://dispute/4/image/91",
+        ),
         (
             "read_message_image",
             {"conversationId": 78, "messageId": 7},
             "conversations/78/messages/7/image",
+            "cb://message/78/7/image",
         ),
     ]
     calls = []
@@ -152,7 +159,7 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
 
     model = ScriptedModel()
     model.enqueue(
-        *(tool_call(tool, args, tool) for tool, args, _ in cases),
+        *(tool_call(tool, args, tool) for tool, args, _, _ in cases),
         tool_call("read_user_avatar", {"userId": 99}, "missing"),
     )
     app = create_app(
@@ -164,7 +171,7 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         thread = await create_thread(client, headers)
         _, events = await run(client, thread, "核对这几张照片", headers=headers)
         assert events[-1]["type"] == "RUN_FINISHED"
-        assert calls == ["/api/v1/" + p for _, _, p in cases] + ["/api/v1/users/99/avatar"]
+        assert calls == ["/api/v1/" + p for _, _, p, _ in cases] + ["/api/v1/users/99/avatar"]
         timeline = (await thread_detail(client, thread))["timeline"]
         assert PNG not in str(events) and PNG not in str(timeline)
         results = {e["toolCallId"]: e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"}
@@ -173,17 +180,10 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         }
         messages = {m.tool_call_id: m for m in model.calls[-1] if isinstance(m, ToolMessage)}
         assert messages["missing"].status == "error" and "头像文件不存在" in results["missing"]
-        uris = {
-            "read_completion_image": "cb://proof/69/52/image/17",
-            "read_post_image": "cb://post/2/image/9",
-            "read_user_avatar": "cb://user/42/avatar",
-            "read_dispute_image": "cb://dispute/4/image/91",
-            "read_message_image": "cb://message/78/7/image",
-        }
-        for name, args, _ in cases:
+        for name, args, _, uri in cases:
             assert messages[name].content == [text(results[name]), BLOCK]
             receipt = json.loads(results[name])
             assert receipt.pop("message").startswith("已查看")
-            assert receipt == {**args, "uri": uris[name]}
+            assert receipt == {**args, "uri": uri}
         stored = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         assert sum(PNG in str(m.content) for m in stored.values["messages"]) == len(cases)

@@ -353,6 +353,10 @@ async def run(
     return response, events
 
 
+def tool_results(events: Events) -> list[Any]:
+    return [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+
+
 def finished(events: Events) -> bool:
     last = events[-1]
     return last["type"] == "RUN_FINISHED" and (
