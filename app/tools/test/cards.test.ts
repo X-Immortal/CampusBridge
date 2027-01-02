@@ -60,11 +60,14 @@ test('卡片保留提醒标题、标签及 Markdown 的数据绑定', () => {
 
 test('助手图片仅展示公开帖子和头像，其他图片保留替代说明', () => {
   const image = (url: string) => contentState(catalogItem({ id: 'picture', component: 'Image', url, alt: '配图说明' })!)
-  for (const url of ['/api/v1/posts/4/images/5', '/api/v1/users/3/avatar']) {
+  const postImage = `/api/v1/posts/${uuid(10)}/images/${uuid(11)}`
+  const avatar = `/api/v1/users/${uuid(12)}/avatar`
+  for (const url of [postImage, avatar]) {
     assert.equal(image(url).image, url)
   }
-  for (const url of ['https://example.test/photo', 'file:///image', '/api/v1/posts/4/images/5?query=1',
-    '/api/v1/tasks/2/completion/7/images/3', '/api/v1/disputes/3/images/27', '/api/v1/users/2/avatar/../me']) {
+  for (const url of ['https://example.test/photo', 'file:///image', postImage + '?query=1', avatar + '/../me',
+    '/api/v1/users/3/avatar', `/api/v1/posts/4/images/${uuid(11)}`, `/api/v1/posts/${uuid(10)}/images/5`,
+    `/api/v1/tasks/${uuid(2)}/completion/${uuid(7)}/images/${uuid(3)}`, `/api/v1/disputes/${uuid(3)}/images/${uuid(27)}`]) {
     assert.equal(image(url).image, undefined)
     assert.equal(image(url).body, '配图说明')
   }

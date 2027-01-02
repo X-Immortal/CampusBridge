@@ -65,16 +65,22 @@ export interface ContentState {
   cover: boolean
 }
 
+function isPublicImagePath(path: string): boolean {
+  const avatar = /^\/api\/v1\/users\/([^/]+)\/avatar$/.exec(path)
+  if (avatar) return isUuid(avatar[1])
+  const post = /^\/api\/v1\/posts\/([^/]+)\/images\/([^/]+)$/.exec(path)
+  return post !== null && isUuid(post[1]) && isUuid(post[2])
+}
+
 export function contentState(raw: object): ContentState {
   const data = fields(raw)
   const kind = text(data.kind)
   const path = text(data.url)
   const picture = kind === 'Image'
-  const publicFile = /^\/api\/v1\/(?:posts\/[1-9]\d*\/images\/[1-9]\d*|users\/[1-9]\d*\/avatar)$/.test(path)
   return {
     kind, title: kind === 'AlertBanner' ? text(data.title) : '',
     body: text(picture ? data.alt : data.text), variant: text(data.variant),
-    image: picture && publicFile ? path : undefined, cover: data.fit === 'cover'
+    image: picture && isPublicImagePath(path) ? path : undefined, cover: data.fit === 'cover'
   }
 }
 
