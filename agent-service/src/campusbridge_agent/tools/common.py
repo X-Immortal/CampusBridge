@@ -15,8 +15,8 @@ from campusbridge_agent.clients.generated.models import (
     CompletionSubmissionView,
     DisputeView,
     FileView,
+    MessageImage,
     MessageView,
-    MessageViewType,
     PostDetailView,
 )
 from campusbridge_agent.clients.generated.operations import (
@@ -76,10 +76,20 @@ def _wire_value(value: object, task_id: JsonValue) -> object:
             {**_fields(item), "file": _image(item.file, "read_dispute_image", id=value.dispute.id)}
             for item in value.images
         ]
-    elif isinstance(value, MessageView) and value.type_ == MessageViewType.IMAGE:
-        fields["uri"] = IMAGE_TOOLS["read_message_image"].uri.format(
-            conversationId=value.conversation_id, messageId=value.id
-        )
+    elif isinstance(value, MessageView):
+        template = IMAGE_TOOLS["read_message_image"].uri
+        fields["content"] = [
+            {
+                "type": "image",
+                "fileId": part.file_id,
+                "uri": template.format(
+                    conversationId=value.conversation_id, messageId=value.id, fileId=part.file_id
+                ),
+            }
+            if isinstance(part, MessageImage)
+            else part
+            for part in value.content
+        ]
     if avatar := AVATAR_FIELDS.get(type(value)):
         url, user_id = avatar
         if fields.get(url):

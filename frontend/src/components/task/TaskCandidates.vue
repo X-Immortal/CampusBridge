@@ -58,7 +58,7 @@ async function select(candidate: Schema<'TaskCandidateView'>) {
         :note="formatRelativeTime(candidate.createdAt) + ' 申请'" />
       <p class="preserve-lines" :data-tip="formatDateTime(candidate.createdAt)">{{ candidate.message }}</p>
       <div class="actions">
-        <ChatStartButton :peer-id="candidate.applicantId" :context="{ type: 'TASK', id: taskId }" link />
+        <ChatStartButton :peer-id="candidate.applicantId" :source="{ type: 'task', taskId }" link />
         <AskAgent icon-only :label="candidate.nickname" :reference="{ type: 'application', taskId, applicationId: candidate.applicationId }" />
         <el-button plain type="primary" :disabled="busy || !recruiting || !termsVersion" @click="select(candidate)">选定此人</el-button>
         <TaskOptions label="更多申请人操作" :user-id="candidate.applicantId" :user-name="candidate.nickname" user-label="举报申请人" />

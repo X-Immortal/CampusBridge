@@ -191,7 +191,7 @@ class ImageTool(NamedTuple):
 IMAGE_TOOLS = {
     "read_user_avatar": ImageTool("cb://user/{userId}/avatar", "已查看用户头像"),
     "read_message_image": ImageTool(
-        "cb://message/{conversationId}/{messageId}/image", "已查看私聊图片"
+        "cb://message/{conversationId}/{messageId}/image/{fileId}", "已查看私聊图片"
     ),
     "read_post_image": ImageTool("cb://post/{postId}/image/{fileId}", "已查看帖子图片"),
     "read_completion_image": ImageTool(
@@ -247,7 +247,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         ),
     ),
     "list_messages": Operation(
-        summary="按游标查询会话消息。图片消息的 conversationId 和 id 分别对应 read_message_image 的 conversationId 和 messageId",
+        summary="按游标查询会话消息。使用消息的 conversationId、id 和 content 中图片的 fileId 调用 read_message_image，消息 id 对应 messageId",
         writing=False,
         schema={
             "type": "object",
@@ -276,14 +276,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "properties": {
                 "conversationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
                 "messageId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
             },
-            "required": ["conversationId", "messageId"],
+            "required": ["conversationId", "messageId", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_message_image.asyncio_detailed(
             client=client,
             conversation_id=args["conversationId"],
             message_id=args["messageId"],
+            file_id=args["fileId"],
         ),
     ),
     "read_post_image": Operation(

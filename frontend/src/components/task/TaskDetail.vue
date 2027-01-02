@@ -213,7 +213,7 @@ watch(candidates, () => emit('loaded'))
         <template v-if="!owner">
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">
-            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
+            <ChatStartButton :peer-id="task.requesterId" :source="{ type: 'task', taskId: id }" />
             <TaskOptions v-if="!showNavigation" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
           </TaskByline>
           <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />

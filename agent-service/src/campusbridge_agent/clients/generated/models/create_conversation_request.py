@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from ..models.message_reply import MessageReply
     from ..models.message_task import MessageTask
     from ..models.message_text import MessageText
+    from ..models.message_upload import MessageUpload
     from ..models.message_user import MessageUser
 
 
@@ -25,12 +26,20 @@ class CreateConversationRequest:
 
     Attributes:
         peer_user_id (int):
-        initial_message (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser] | None | Unset):
+        initial_message (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUpload | MessageUser] |
+            None | Unset):
     """
 
     peer_user_id: int
     initial_message: (
-        list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
+        list[
+            MessagePost
+            | MessageReply
+            | MessageTask
+            | MessageText
+            | MessageUpload
+            | MessageUser
+        ]
         | None
         | Unset
     ) = UNSET
@@ -38,6 +47,7 @@ class CreateConversationRequest:
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
         from ..models.message_task import MessageTask
         from ..models.message_text import MessageText
         from ..models.message_user import MessageUser
@@ -56,6 +66,7 @@ class CreateConversationRequest:
                     or isinstance(initial_message_type_0_item_data, MessageTask)
                     or isinstance(initial_message_type_0_item_data, MessagePost)
                     or isinstance(initial_message_type_0_item_data, MessageUser)
+                    or isinstance(initial_message_type_0_item_data, MessageReply)
                 ):
                     initial_message_type_0_item = (
                         initial_message_type_0_item_data.to_dict()
@@ -88,6 +99,7 @@ class CreateConversationRequest:
         from ..models.message_reply import MessageReply
         from ..models.message_task import MessageTask
         from ..models.message_text import MessageText
+        from ..models.message_upload import MessageUpload
         from ..models.message_user import MessageUser
 
         d = dict(src_dict)
@@ -96,7 +108,14 @@ class CreateConversationRequest:
         def _parse_initial_message(
             data: object,
         ) -> (
-            list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
+            list[
+                MessagePost
+                | MessageReply
+                | MessageTask
+                | MessageText
+                | MessageUpload
+                | MessageUser
+            ]
             | None
             | Unset
         ):
@@ -118,55 +137,66 @@ class CreateConversationRequest:
                         | MessageReply
                         | MessageTask
                         | MessageText
+                        | MessageUpload
                         | MessageUser
                     ):
                         try:
                             if not isinstance(data, dict):
                                 raise TypeError()
-                            componentsschemas_message_part_type_0 = (
+                            componentsschemas_message_input_type_0 = (
                                 MessageText.from_dict(data)
                             )
 
-                            return componentsschemas_message_part_type_0
+                            return componentsschemas_message_input_type_0
                         except (TypeError, ValueError, AttributeError, KeyError):
                             pass
                         try:
                             if not isinstance(data, dict):
                                 raise TypeError()
-                            componentsschemas_message_part_type_1 = (
+                            componentsschemas_message_input_type_1 = (
                                 MessageTask.from_dict(data)
                             )
 
-                            return componentsschemas_message_part_type_1
+                            return componentsschemas_message_input_type_1
                         except (TypeError, ValueError, AttributeError, KeyError):
                             pass
                         try:
                             if not isinstance(data, dict):
                                 raise TypeError()
-                            componentsschemas_message_part_type_2 = (
+                            componentsschemas_message_input_type_2 = (
                                 MessagePost.from_dict(data)
                             )
 
-                            return componentsschemas_message_part_type_2
+                            return componentsschemas_message_input_type_2
                         except (TypeError, ValueError, AttributeError, KeyError):
                             pass
                         try:
                             if not isinstance(data, dict):
                                 raise TypeError()
-                            componentsschemas_message_part_type_3 = (
+                            componentsschemas_message_input_type_3 = (
                                 MessageUser.from_dict(data)
                             )
 
-                            return componentsschemas_message_part_type_3
+                            return componentsschemas_message_input_type_3
+                        except (TypeError, ValueError, AttributeError, KeyError):
+                            pass
+                        try:
+                            if not isinstance(data, dict):
+                                raise TypeError()
+                            componentsschemas_message_input_type_4 = (
+                                MessageReply.from_dict(data)
+                            )
+
+                            return componentsschemas_message_input_type_4
                         except (TypeError, ValueError, AttributeError, KeyError):
                             pass
                         if not isinstance(data, dict):
                             raise TypeError()
-                        componentsschemas_message_part_type_4 = MessageReply.from_dict(
-                            data
+                        componentsschemas_message_input_type_5 = (
+                            MessageUpload.from_dict(data)
                         )
 
-                        return componentsschemas_message_part_type_4
+                        return componentsschemas_message_input_type_5
 
                     initial_message_type_0_item = _parse_initial_message_type_0_item(
                         initial_message_type_0_item_data
@@ -179,7 +209,12 @@ class CreateConversationRequest:
                 pass
             return cast(
                 list[
-                    MessagePost | MessageReply | MessageTask | MessageText | MessageUser
+                    MessagePost
+                    | MessageReply
+                    | MessageTask
+                    | MessageText
+                    | MessageUpload
+                    | MessageUser
                 ]
                 | None
                 | Unset,

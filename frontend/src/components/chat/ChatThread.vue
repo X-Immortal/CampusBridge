@@ -11,7 +11,7 @@ import { markConversationRead } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import { chatTimeDivider } from '@/composables/presentation'
-import { sourceReference, useChatTitles } from '@/composables/useChatTitles'
+import { type ChatSource, useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
@@ -43,14 +43,15 @@ const threadPanel = ref<HTMLElement>()
 const chatLog = ref<HTMLElement>()
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 
-const context = computed<Schema<'MessageContext'> | undefined>(() => {
-  const { contextType, contextId } = route.query
-  const parsed = Number(contextId)
-  if ((contextType === 'POST' || contextType === 'TASK') && Number.isSafeInteger(parsed) && parsed > 0) return { type: contextType, id: parsed }
+const source = computed<ChatSource | undefined>(() => {
+  const taskId = Number(route.query.taskId)
+  const postId = Number(route.query.postId)
+  if (Number.isSafeInteger(taskId) && taskId > 0) return { type: 'task', taskId }
+  if (Number.isSafeInteger(postId) && postId > 0) return { type: 'post', postId }
   return undefined
 })
 
-const titleFor = useChatTitles(messages, context)
+const titleFor = useChatTitles(messages, source)
 const rows = computed(() => {
   const now = Date.now()
   return messages.value.map((message, index, list) => {
@@ -71,10 +72,10 @@ async function reportMessage(messageId: number) {
   messageReport.value?.open()
 }
 
-async function clearContext() {
+async function clearSource() {
   const query = { ...route.query }
-  delete query.contextType
-  delete query.contextId
+  delete query.taskId
+  delete query.postId
   await router.replace({ query })
 }
 
@@ -214,12 +215,12 @@ void reload()
         </div>
       </div>
       <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger
-        :summary="reportedMessage?.type === 'IMAGE' ? '来自' + (data.peerNickname || '对方') + '的图片' : reportedMessage?.content.map(part =>
-          part.type === 'text' ? part.text : '[' + referenceKinds[part.type].name + ']').join('')" />
+        :summary="reportedMessage?.content.map(part =>
+          part.type === 'text' ? part.text : part.type === 'image' ? '[图片]' : '[' + referenceKinds[part.type].name + ']').join('')" />
       <footer class="thread-composer">
         <MessageComposer
-          :conversation-id="id" :context="context" :context-title="context && titleFor(sourceReference(context))"
-          :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext"
+          :conversation-id="id" :source="source" :source-title="source && titleFor(source)"
+          :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-source="clearSource"
         />
       </footer>
     </div>

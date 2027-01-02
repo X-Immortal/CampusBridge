@@ -76,19 +76,14 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].evidenceFileIds").doesNotHaveJsonPath());
-        jdbc.update("UPDATE reports SET evidence_snapshot=JSON_REMOVE(evidence_snapshot,'$.targetContent') WHERE id=?",
-                report);
-        assertThat(reports.mine(reporter, ReportState.PENDING, 1, 20).items()).singleElement()
-                .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("原文 第二行"));
         mvc.perform(get("/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.evidenceSnapshot.targetMessageId").value(message))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].content").value("前一条"))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文\n第二行"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].parts[0].text").value("前一条"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].parts[0].text").value("原文\n第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].parts[0].text").value("后一条"));
         reports.punish(report, admin, new PunishReportRequest(reports.detail(report).scope(),
                 Severity.MODERATE, "核实私信违规", false, null));
         assertThat(reports.visibleDecision(report, owner).targetSummary()).isEqualTo("原文 第二行");

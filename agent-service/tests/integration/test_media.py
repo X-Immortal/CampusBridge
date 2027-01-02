@@ -143,9 +143,9 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         ),
         (
             "read_message_image",
-            {"conversationId": 78, "messageId": 7},
-            "conversations/78/messages/7/image",
-            "cb://message/78/7/image",
+            {"conversationId": 78, "messageId": 7, "fileId": 31},
+            "conversations/78/messages/7/images/31",
+            "cb://message/78/7/image/31",
         ),
     ]
     calls = []

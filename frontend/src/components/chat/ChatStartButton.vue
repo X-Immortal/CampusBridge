@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { MessageCircle } from '@lucide/vue'
 import { useStartChat } from '@/composables/useStartChat'
-import type { Schema } from '@/api/types'
+import type { ChatSource } from '@/composables/useChatTitles'
 import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 
 const props = withDefaults(defineProps<{
   peerId?: number
-  context?: Schema<'MessageContext'>
+  source?: ChatSource
   size?: 'small' | 'default' | 'large'
   link?: boolean
 }>(), {
@@ -25,7 +25,7 @@ const startChat = useStartChat(run)
     :size="props.size"
     :link="props.link"
     :loading="busy"
-    @click="startChat(peerId, context)"
+    @click="startChat(peerId, source)"
   >
     <MessageCircle :size="props.size === 'small' ? 13 : 14" style="margin-right: 4px" aria-hidden="true" />
     私信

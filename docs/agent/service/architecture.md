@@ -160,7 +160,7 @@ A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。
 
 **业务图片读取。** 普通查询返回图片引用及定位信息。模型按需选择对应的图片读取工具，显式传入业务接口所需的编号。工具通过生成的 SDK 携带当前账号凭据读取图片，成功时在同一条 `ToolMessage` 中写入简短回执文本块和标准图片块，失败时返回接口错误。访问权限由 1.0 裁决。
 
-任务详情提供争议编号，`get_dispute_detail` 返回举证图片的文件编号。私聊会话和消息分别通过 `list_conversations`、`list_messages` 查询，图片消息的会话编号和消息编号可直接用于读取原图。
+任务详情提供争议编号，`get_dispute_detail` 返回举证图片的文件编号。私聊会话和消息分别通过 `list_conversations`、`list_messages` 查询，读取原图时传入会话编号、消息编号和对应图片片段的文件编号。
 
 检查点保留完整工具消息，供模型继续推理和[生成视觉摘要](context-engineering.md#23-图片预算与视觉摘要)。`CampusUiAgent` 在 AG-UI 序列化前取 `ToolMessage.text` 作为图片工具回执。实时回执和历史查询共用这段文本。用户查看原图时，客户端根据图片 URI 调用 1.0 图片接口。
 
@@ -169,7 +169,7 @@ A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。
 | 交付凭证 | `GET /tasks/{taskId}/completion/{proofId}/images/{fileId}` |
 | 帖子配图 | `GET /posts/{postId}/images/{fileId}` |
 | 争议举证 | `GET /disputes/{id}/images/{fileId}` |
-| 私聊图片 | `GET /conversations/{conversationId}/messages/{messageId}/image` |
+| 私聊图片 | `GET /conversations/{conversationId}/messages/{messageId}/images/{fileId}` |
 | 用户头像 | `GET /users/{userId}/avatar` |
 
 - **访问权限**。1.0 按当前账号和业务关系决定返回哪些字段。模型可按委托使用返回的私密交付提示（`routeHint`），全量提交时将其放在对应的私密字段中。

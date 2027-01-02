@@ -8,25 +8,30 @@ from ... import errors
 from ...client import AuthenticatedClient, Client
 from ...models.api_response_message_view import ApiResponseMessageView
 from ...models.error_response import ErrorResponse
-from ...models.send_image_message_body import SendImageMessageBody
+from ...models.send_message_request import SendMessageRequest
+from ...models.send_message_with_images_files_body import SendMessageWithImagesFilesBody
 from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
     conversation_id: int,
     *,
-    body: SendImageMessageBody | Unset = UNSET,
+    body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> dict[str, Any]:
     headers: dict[str, Any] = {}
 
     _kwargs: dict[str, Any] = {
         "method": "post",
-        "url": "/conversations/{conversation_id}/messages/image".format(
+        "url": "/conversations/{conversation_id}/messages".format(
             conversation_id=quote(str(conversation_id), safe=""),
         ),
     }
 
-    if not isinstance(body, Unset):
+    if isinstance(body, SendMessageRequest):
+        _kwargs["json"] = body.to_dict()
+
+        headers["Content-Type"] = "application/json"
+    if isinstance(body, SendMessageWithImagesFilesBody):
         _kwargs["files"] = body.to_multipart()
 
     _kwargs["headers"] = headers
@@ -87,13 +92,14 @@ def sync_detailed(
     conversation_id: int,
     *,
     client: AuthenticatedClient,
-    body: SendImageMessageBody | Unset = UNSET,
+    body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> Response[ApiResponseMessageView | ErrorResponse]:
-    """发送图片消息
+    """发送文字与引用
 
     Args:
         conversation_id (int):
-        body (SendImageMessageBody | Unset):
+        body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
+        body (SendMessageWithImagesFilesBody):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -119,13 +125,14 @@ def sync(
     conversation_id: int,
     *,
     client: AuthenticatedClient,
-    body: SendImageMessageBody | Unset = UNSET,
+    body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> ApiResponseMessageView | ErrorResponse | None:
-    """发送图片消息
+    """发送文字与引用
 
     Args:
         conversation_id (int):
-        body (SendImageMessageBody | Unset):
+        body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
+        body (SendMessageWithImagesFilesBody):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -146,13 +153,14 @@ async def asyncio_detailed(
     conversation_id: int,
     *,
     client: AuthenticatedClient,
-    body: SendImageMessageBody | Unset = UNSET,
+    body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> Response[ApiResponseMessageView | ErrorResponse]:
-    """发送图片消息
+    """发送文字与引用
 
     Args:
         conversation_id (int):
-        body (SendImageMessageBody | Unset):
+        body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
+        body (SendMessageWithImagesFilesBody):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -176,13 +184,14 @@ async def asyncio(
     conversation_id: int,
     *,
     client: AuthenticatedClient,
-    body: SendImageMessageBody | Unset = UNSET,
+    body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> ApiResponseMessageView | ErrorResponse | None:
-    """发送图片消息
+    """发送文字与引用
 
     Args:
         conversation_id (int):
-        body (SendImageMessageBody | Unset):
+        body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
+        body (SendMessageWithImagesFilesBody):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

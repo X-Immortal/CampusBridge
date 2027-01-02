@@ -3,7 +3,6 @@ import { formatDateTime } from '@/composables/presentation'
 import { computed } from 'vue'
 import { reportImageUrl } from '@/api/admin'
 import type { Schema } from '@/api/types'
-import { messageTypes } from '@/constants/inbox'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = defineProps<{
@@ -16,9 +15,10 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-function evidenceText(part: unknown) {
+function evidencePart(part: unknown) {
   if (!record(part)) return ''
   switch (part.type) {
+    case 'image': return typeof part.fileId === 'number' && props.files?.includes(part.fileId) ? part.fileId : '[图片]'
     case 'text': return typeof part.text === 'string' ? part.text : ''
     case 'task': return '[任务 #' + part.taskId + ']'
     case 'post': return '[帖子 #' + part.postId + ']'
@@ -28,7 +28,6 @@ function evidenceText(part: unknown) {
   }
 }
 
-const media = new Map<string, string>(Object.entries(messageTypes))
 const messages = computed(() => {
   const items: unknown = props.snapshot.messages
   if (!Array.isArray(items)) return []
@@ -36,13 +35,11 @@ const messages = computed(() => {
     id: typeof item.id === 'number' ? item.id : undefined,
     senderId: typeof item.senderId === 'number' ? item.senderId : undefined,
     time: typeof item.createdAt === 'string' ? formatDateTime(item.createdAt) : undefined,
-    text: Array.isArray(item.parts) ? item.parts.map(evidenceText).join('') : undefined,
-    media: typeof item.type === 'string' ? media.get(item.type) : undefined,
-    isTarget: item.id === props.snapshot.targetMessageId,
-    fileId: typeof item.fileId === 'number' && props.files?.includes(item.fileId) ? item.fileId : undefined
+    parts: Array.isArray(item.parts) ? item.parts.map(evidencePart) : [],
+    isTarget: item.id === props.snapshot.targetMessageId
   }))
 })
-const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !messages.value.some(item => item.fileId === fileId)))
+const remainingFiles = computed(() => (props.files ?? []).filter(id => !messages.value.some(item => item.parts.includes(id))))
 </script>
 
 <template>
@@ -55,10 +52,13 @@ const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !mess
         <div class="actions">
           <span>发送人 {{ message.senderId ?? '—' }}</span>
           <el-tag v-if="message.isTarget" type="danger" effect="plain">被举报消息</el-tag>
-          <el-tag v-if="message.media" effect="plain">{{ message.media }}</el-tag>
         </div>
-        <p v-if="message.text" class="preserve-lines">{{ message.text }}</p>
-        <BusinessImage v-if="message.fileId" :src="reportImageUrl(reportId, message.fileId)" alt="消息证据图片" class="business-thumbnail" />
+        <div class="preserve-lines">
+          <template v-for="(part, i) in message.parts" :key="i">
+            <BusinessImage v-if="typeof part === 'number'" :src="reportImageUrl(reportId, part)" alt="消息证据图片" class="business-thumbnail" />
+            <template v-else>{{ part }}</template>
+          </template>
+        </div>
       </el-timeline-item>
     </el-timeline>
     <div v-if="remainingFiles.length" class="actions">

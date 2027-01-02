@@ -144,7 +144,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
             <BrowseLink :to="{ name: 'user-profile', params: { userId: peer.id } }">
               {{ isRequester ? '接单人' : '发布人' }} {{ peer.name }}
             </BrowseLink>
-            <ChatStartButton v-if="task.id" :peer-id="peer.id" :context="{ type: 'TASK', id: task.id }" link />
+            <ChatStartButton v-if="task.id" :peer-id="peer.id" :source="{ type: 'task', taskId: task.id }" link />
           </template>
           <AskAgent :label="task.title" :reference="{ type: 'task', taskId: task.id, termsVersion: task.termsVersion }" />
           <TaskReward :type="task.rewardType" :amount="task.rewardAmount" />

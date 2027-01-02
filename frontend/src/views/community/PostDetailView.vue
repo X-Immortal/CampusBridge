@@ -109,7 +109,6 @@ watch([authorId, () => session.sessionVersion], ([current]) => {
 
 const gallery = ref<HTMLElement>()
 const images = computed(() => data.value?.images?.flatMap(image => image.fileUrl || []) ?? [])
-const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
 
 async function locateComment(replyId?: number) {
   const target = document.getElementById(replyId ? `reply-${replyId}` : 'post-replies')
@@ -210,7 +209,7 @@ async function remove() {
                     >
                       {{ authorProfile?.mutualFollow ? '互相关注' : authorProfile?.followedByCurrentUser ? '已关注' : '关注' }}
                     </el-button>
-                    <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="default" />
+                    <ChatStartButton :peer-id="post.authorId" :source="{ type: 'post', postId: id }" size="default" />
                   </div>
                 </div>
                 <h2 class="post-article__title">{{ post.title }}</h2>

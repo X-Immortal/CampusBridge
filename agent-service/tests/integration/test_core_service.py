@@ -525,10 +525,30 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
 
     chats = await query("list_conversations", {"size": 100})
     chat = next(row for row in chats["items"] if row["peerUserId"] == 2)
+    parts = [
+        {"type": "task", "taskId": 2},
+        {"type": "image", "index": 0},
+        {"type": "text", "text": "第二张是细节"},
+        {"type": "image", "index": 1},
+    ]
+    sent = await core.post(
+        f"/conversations/{chat['id']}/messages",
+        headers=owner,
+        files=[
+            ("data", (None, json.dumps({"content": parts}), "application/json")),
+            ("files", ("full.png", b64decode(PNG), "image/png")),
+            ("files", ("detail.png", b64decode(PNG), "image/png")),
+        ],
+    )
+    assert sent.is_success, sent.text
+    posted = sent.json()["data"]
     messages = await query("list_messages", {"conversationId": chat["id"]})
-    photo = next(msg for msg in messages["items"] if msg["type"] == "IMAGE")
-    ids = {"conversationId": photo["conversationId"], "messageId": photo["id"]}
-    assert photo["uri"] == f"cb://message/{chat['id']}/{photo['id']}/image"
+    message = next(msg for msg in messages["items"] if msg["id"] == posted["id"])
+    task_ref, full, text, photo = message["content"]
+    assert task_ref["taskId"] == 2 and text == parts[2]
+    assert full["fileId"] != photo["fileId"] == posted["content"][3]["fileId"]
+    ids = {"conversationId": chat["id"], "messageId": message["id"], "fileId": photo["fileId"]}
+    assert photo["uri"] == f"cb://message/{chat['id']}/{message['id']}/image/{photo['fileId']}"
     assert await query("read_message_image", ids) == {
         "message": "已查看私聊图片",
         "uri": photo["uri"],

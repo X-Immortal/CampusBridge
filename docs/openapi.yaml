@@ -2732,7 +2732,7 @@ paths:
       tags:
       - 私聊
     post:
-      operationId: sendMessage
+      operationId: sendMessageWithImages
       parameters:
       - in: path
         name: conversationId
@@ -2746,67 +2746,23 @@ paths:
           application/json:
             schema:
               $ref: "#/components/schemas/SendMessageRequest"
-        required: true
-      responses:
-        "201":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ApiResponseMessageView"
-          description: Created
-        "400":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求参数错误
-        "401":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 未认证或访问令牌无效
-        "403":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 无权执行此操作
-        "404":
-          content:
-            application/json:
-              schema:
-                $ref: "#/components/schemas/ErrorResponse"
-          description: 请求的资源不存在
-      security:
-      - bearerAuth: []
-      summary: 发送文字消息
-      tags:
-      - 私聊
-  /conversations/{conversationId}/messages/image:
-    post:
-      operationId: sendImageMessage
-      parameters:
-      - in: path
-        name: conversationId
-        required: true
-        schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      requestBody:
-        content:
           multipart/form-data:
             schema:
               type: object
               properties:
-                context:
-                  $ref: "#/components/schemas/MessageContext"
-                file:
-                  type: string
-                  format: binary
+                data:
+                  $ref: "#/components/schemas/SendMessageRequest"
+                files:
+                  type: array
+                  items:
+                    type: string
+                    format: binary
+                  maxItems: 9
+                  minItems: 1
               required:
-              - file
+              - data
+              - files
+        required: true
       responses:
         "201":
           content:
@@ -2846,10 +2802,10 @@ paths:
           description: 请求内容过大
       security:
       - bearerAuth: []
-      summary: 发送图片消息
+      summary: 发送文字与引用
       tags:
       - 私聊
-  /conversations/{conversationId}/messages/{messageId}/image:
+  /conversations/{conversationId}/messages/{messageId}/images/{fileId}:
     get:
       operationId: readMessageImage
       parameters:
@@ -2862,6 +2818,13 @@ paths:
           exclusiveMinimum: 0
       - in: path
         name: messageId
+        required: true
+        schema:
+          type: integer
+          format: int64
+          exclusiveMinimum: 0
+      - in: path
+        name: fileId
         required: true
         schema:
           type: integer
@@ -9457,7 +9420,7 @@ components:
           - array
           - "null"
           items:
-            $ref: "#/components/schemas/MessagePart"
+            $ref: "#/components/schemas/MessageInput"
           maxItems: 2000
           minItems: 1
         peerUserId:
@@ -10322,22 +10285,32 @@ components:
       enum:
       - DIRECT_ACCEPT
       - APPLICATION
-    MessageContext:
+    MessageImage:
       type: object
-      description: 消息关联的来源对象
       properties:
-        id:
+        fileId:
           type: integer
           format: int64
           exclusiveMinimum: 0
+        imageUrl:
+          type: string
         type:
           type: string
           enum:
-          - POST
-          - TASK
+          - image
       required:
-      - id
+      - fileId
+      - imageUrl
       - type
+    MessageInput:
+      description: 发送片段，图片用本次上传的文件下标
+      oneOf:
+      - $ref: "#/components/schemas/MessageText"
+      - $ref: "#/components/schemas/MessageTask"
+      - $ref: "#/components/schemas/MessagePost"
+      - $ref: "#/components/schemas/MessageUser"
+      - $ref: "#/components/schemas/MessageReply"
+      - $ref: "#/components/schemas/MessageUpload"
     MessagePage:
       type: object
       properties:
@@ -10358,6 +10331,7 @@ components:
       - $ref: "#/components/schemas/MessagePost"
       - $ref: "#/components/schemas/MessageUser"
       - $ref: "#/components/schemas/MessageReply"
+      - $ref: "#/components/schemas/MessageImage"
     MessagePost:
       type: object
       properties:
@@ -10419,6 +10393,21 @@ components:
       required:
       - text
       - type
+    MessageUpload:
+      type: object
+      properties:
+        index:
+          type: integer
+          format: int32
+          maximum: 8
+          minimum: 0
+        type:
+          type: string
+          enum:
+          - image
+      required:
+      - index
+      - type
     MessageUser:
       type: object
       properties:
@@ -10447,35 +10436,18 @@ components:
         createdAt:
           type: string
           format: date-time
-        fileId:
-          type:
-          - integer
-          - "null"
-          format: int64
         id:
           type: integer
           format: int64
-        imageUrl:
-          type:
-          - string
-          - "null"
         senderId:
           type: integer
           format: int64
-        type:
-          type: string
-          enum:
-          - TEXT
-          - IMAGE
       required:
       - content
       - conversationId
       - createdAt
-      - fileId
       - id
-      - imageUrl
       - senderId
-      - type
     ModerationDecisionView:
       type: object
       properties:
@@ -12544,13 +12516,13 @@ components:
           minLength: 0
     SendMessageRequest:
       type: object
-      description: 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
+      description: 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
       properties:
         content:
           type: array
           items:
-            $ref: "#/components/schemas/MessagePart"
-          maxItems: 2000
+            $ref: "#/components/schemas/MessageInput"
+          maxItems: 2009
           minItems: 1
       required:
       - content

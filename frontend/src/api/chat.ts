@@ -1,5 +1,5 @@
 import { jsonPart, multipart, request } from './http'
-import type { JsonBody, Query, Result, Schema } from './types'
+import type { JsonBody, Query, Result } from './types'
 
 export function getBlockedUsers() {
   return request<Result<'getBlockedUsers'>>({ method: 'GET', url: '/blocks' })
@@ -41,12 +41,11 @@ export function listMessages(conversationId: number, params?: Query<'listMessage
   return request<Result<'listMessages'>>({ method: 'GET', url: `/conversations/${conversationId}/messages`, params })
 }
 
-export function sendMessage(conversationId: number, data: JsonBody<'sendMessage'>) {
-  return request<Result<'sendMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages`, data })
-}
-
-export function sendImageMessage(conversationId: number, file: File, context?: Schema<'MessageContext'>) {
-  return request<Result<'sendImageMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages/image`, data: multipart({ file, context: context && jsonPart(context) }) })
+export function sendMessage(conversationId: number, data: JsonBody<'sendMessageWithImages'>, files: readonly File[]) {
+  return request<Result<'sendMessageWithImages'>>({
+    method: 'POST', url: '/conversations/' + conversationId + '/messages',
+    data: files.length ? multipart({ data: jsonPart(data), files }) : data
+  })
 }
 
 export function markConversationRead(conversationId: number) {

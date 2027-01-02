@@ -3,15 +3,11 @@ import { contentTitles } from '@/api/discovery'
 import type { Schema } from '@/api/types'
 import { referenceKey } from './references'
 
-type Context = Schema<'MessageContext'>
+export type ChatSource = Schema<'MessageTask'> | Schema<'MessagePost'>
 type Message = Pick<Schema<'MessageView'>, 'content'>
-export type ChatReference = Exclude<Schema<'MessagePart'>, { type: 'text' }>
+export type ChatReference = Exclude<Schema<'MessagePart'>, { type: 'text' | 'image' }>
 
-export function sourceReference(context: Context): ChatReference {
-  return context.type === 'TASK' ? { type: 'task', taskId: context.id } : { type: 'post', postId: context.id }
-}
-
-export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<Context | undefined>) {
+export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<ChatSource | undefined>) {
   const titles = reactive(new Map<string, string | null>())
   const pending = new Set<string>()
 
@@ -23,9 +19,9 @@ export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<Con
       pending.add(key)
       missing.push(item)
     }
-    if (context) include(sourceReference(context))
+    if (context) include(context)
     for (const message of items) {
-      for (const part of message.content) if (part.type !== 'text') include(part)
+      for (const part of message.content) if (part.type !== 'text' && part.type !== 'image') include(part)
     }
     for (let i = 0; i < missing.length; i += 100) {
       const batch = missing.slice(i, i + 100)

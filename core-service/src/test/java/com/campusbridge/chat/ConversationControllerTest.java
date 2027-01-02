@@ -2,9 +2,8 @@ package com.campusbridge.chat;
 
 import com.campusbridge.chat.controller.ConversationController;
 import com.campusbridge.chat.dto.MessagePart;
-import com.campusbridge.chat.dto.request.MessageContext;
+import com.campusbridge.chat.dto.MessageInput;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
-import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.chat.service.ConversationService;
 import com.campusbridge.support.ControllerTestSupport;
 import java.util.List;
@@ -30,7 +29,9 @@ class ConversationControllerTest extends ControllerTestSupport {
 
     @Test
     void rejectsUnknownReferencesAndMissingIds() throws Exception {
-        for (String part : List.of("null", "{}", "{\"type\":\"draft\",\"draftId\":1}",
+        for (String part : List.of("null", "{}",
+                "{\"type\":\"image\",\"fileId\":3}", "{\"type\":\"image\",\"index\":9}",
+                "{\"type\":\"draft\",\"draftId\":1}",
                 "{\"type\":\"task\",\"taskId\":0}", "{\"type\":\"reply\",\"replyId\":1}")) {
             mvc.perform(post("/conversations/8/messages").contentType(MediaType.APPLICATION_JSON)
                     .content("{\"content\":[" + part + "]}")).andExpect(status().isBadRequest());
@@ -38,20 +39,24 @@ class ConversationControllerTest extends ControllerTestSupport {
     }
 
     @Test
-    void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
+    void jsonAndMultipartUseOneMessageEndpoint() throws Exception {
         String path = "/conversations/8/messages";
-        var context = new MessageContext(MessageContextType.POST, 2L);
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"content":[{"type":"text","text":"约在校门口"},{"type":"post","postId":2}]}
                                 """))
                 .andExpect(status().isCreated());
-        var image = png("file", "fixture.png");
-        var part = new MockMultipartFile("context", "", "application/json", json.writeValueAsBytes(context));
-        mvc.perform(multipart(path + "/image").file(image).file(part)).andExpect(status().isCreated());
-        mvc.perform(multipart(path).file(image)).andExpect(status().isUnsupportedMediaType());
         verify(conversations).sendMessage(7L, 8L, new SendMessageRequest(
-                List.of(new MessagePart.Text("约在校门口"), new MessagePart.Post(2L))));
-        verify(conversations).sendImageMessage(7L, 8L, image, context);
+                List.of(new MessagePart.Text("约在校门口"), new MessagePart.Post(2L))), List.of());
+        var image = png("files", "fixture.png");
+        var request = new SendMessageRequest(List.of(new MessagePart.Task(2L), new MessageInput.Upload(0)));
+        var part = new MockMultipartFile("data", "", "application/json", json.writeValueAsBytes(request));
+        mvc.perform(multipart(path).file(image).file(part)).andExpect(status().isCreated());
+        verify(conversations).sendMessage(7L, 8L, request, List.of(image));
+        var oversized = multipart(path).file(part);
+        for (int i = 0; i < 10; i++) {
+            oversized.file(image);
+        }
+        mvc.perform(oversized).andExpect(status().isBadRequest());
     }
 }

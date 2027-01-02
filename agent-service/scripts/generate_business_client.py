@@ -182,7 +182,7 @@ TASK_SCOPED = {
 
 IMAGE_TOOLS = {
     "read_user_avatar": ("user/{userId}/avatar", "已查看用户头像"),
-    "read_message_image": ("message/{conversationId}/{messageId}/image", "已查看私聊图片"),
+    "read_message_image": ("message/{conversationId}/{messageId}/image/{fileId}", "已查看私聊图片"),
     "read_post_image": ("post/{postId}/image/{fileId}", "已查看帖子图片"),
     "read_completion_image": ("proof/{taskId}/{proofId}/image/{fileId}", "已查看交付凭证图片"),
     "read_dispute_image": ("dispute/{id}/image/{fileId}", "已查看争议举证图片"),

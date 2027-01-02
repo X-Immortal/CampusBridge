@@ -62,7 +62,7 @@ EXPOSED_OPERATIONS = {
 # Additional guidance for the model where the OpenAPI summary is terse.
 TOOL_NOTES = {
     "detail": "id 为任务详情中的争议编号，images 中的 file.id 用于查看举证图片",
-    "listMessages": "图片消息的 conversationId 和 id 分别对应 read_message_image 的 conversationId 和 messageId",
+    "listMessages": "使用消息的 conversationId、id 和 content 中图片的 fileId 调用 read_message_image，消息 id 对应 messageId",
     "acceptDirect": "需要完成校园实名认证",
     "createApplication": "需要完成校园实名认证",
     "editTask": "需要完成校园实名认证。提交修改后的完整任务约定",

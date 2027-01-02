@@ -314,7 +314,8 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
     }
 
     private long send(long user, long id, String content) {
-        return chats.sendMessage(user, id, new SendMessageRequest(List.of(new MessagePart.Text(content)))).id();
+        var request = new SendMessageRequest(List.of(new MessagePart.Text(content)));
+        return chats.sendMessage(user, id, request, List.of()).id();
     }
 
     private static class Frames implements WebSocket.Listener {

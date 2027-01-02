@@ -1101,32 +1101,15 @@ export interface paths {
         /** 按游标查询会话消息 */
         get: operations["listMessages"];
         put?: never;
-        /** 发送文字消息 */
-        post: operations["sendMessage"];
+        /** 发送文字与引用 */
+        post: operations["sendMessageWithImages"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/conversations/{conversationId}/messages/image": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /** 发送图片消息 */
-        post: operations["sendImageMessage"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/conversations/{conversationId}/messages/{messageId}/image": {
+    "/conversations/{conversationId}/messages/{messageId}/images/{fileId}": {
         parameters: {
             query?: never;
             header?: never;
@@ -3408,7 +3391,7 @@ export interface components {
         };
         /** @description 新建或打开私聊的请求 */
         CreateConversationRequest: {
-            initialMessage?: components["schemas"]["MessagePart"][] | null;
+            initialMessage?: components["schemas"]["MessageInput"][] | null;
             /** Format: int64 */
             peerUserId: number;
         };
@@ -3722,19 +3705,21 @@ export interface components {
          * @enum {string}
          */
         MatchingMode: "DIRECT_ACCEPT" | "APPLICATION";
-        /** @description 消息关联的来源对象 */
-        MessageContext: {
+        MessageImage: {
             /** Format: int64 */
-            id: number;
+            fileId: number;
+            imageUrl: string;
             /** @enum {string} */
-            type: "POST" | "TASK";
+            type: "image";
         };
+        /** @description 发送片段，图片用本次上传的文件下标 */
+        MessageInput: components["schemas"]["MessageText"] | components["schemas"]["MessageTask"] | components["schemas"]["MessagePost"] | components["schemas"]["MessageUser"] | components["schemas"]["MessageReply"] | components["schemas"]["MessageUpload"];
         MessagePage: {
             hasMore: boolean;
             items: components["schemas"]["MessageView"][];
         };
         /** @description 私信正文片段，引用只传对象标识 */
-        MessagePart: components["schemas"]["MessageText"] | components["schemas"]["MessageTask"] | components["schemas"]["MessagePost"] | components["schemas"]["MessageUser"] | components["schemas"]["MessageReply"];
+        MessagePart: components["schemas"]["MessageText"] | components["schemas"]["MessageTask"] | components["schemas"]["MessagePost"] | components["schemas"]["MessageUser"] | components["schemas"]["MessageReply"] | components["schemas"]["MessageImage"];
         MessagePost: {
             /** Format: int64 */
             postId: number;
@@ -3760,6 +3745,12 @@ export interface components {
             /** @enum {string} */
             type: "text";
         };
+        MessageUpload: {
+            /** Format: int32 */
+            index: number;
+            /** @enum {string} */
+            type: "image";
+        };
         MessageUser: {
             /** @enum {string} */
             type: "user";
@@ -3774,14 +3765,9 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             /** Format: int64 */
-            fileId: number | null;
-            /** Format: int64 */
             id: number;
-            imageUrl: string | null;
             /** Format: int64 */
             senderId: number;
-            /** @enum {string} */
-            type: "TEXT" | "IMAGE";
         };
         ModerationDecisionView: {
             accountDisabled: boolean;
@@ -4617,9 +4603,9 @@ export interface components {
             routeHint?: string | null;
             title?: string | null;
         };
-        /** @description 按顺序发送文字与引用，合计最多 2000 字，每个引用计一字 */
+        /** @description 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应 */
         SendMessageRequest: {
-            content: components["schemas"]["MessagePart"][];
+            content: components["schemas"]["MessageInput"][];
         };
         /**
          * @description 举报处罚等级
@@ -8067,7 +8053,7 @@ export interface operations {
             };
         };
     };
-    sendMessage: {
+    sendMessageWithImages: {
         parameters: {
             query?: never;
             header?: never;
@@ -8079,71 +8065,9 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["SendMessageRequest"];
-            };
-        };
-        responses: {
-            /** @description Created */
-            201: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApiResponseMessageView"];
-                };
-            };
-            /** @description 请求参数错误 */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 未认证或访问令牌无效 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 无权执行此操作 */
-            403: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 请求的资源不存在 */
-            404: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    sendImageMessage: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                conversationId: number;
-            };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
                 "multipart/form-data": {
-                    context?: components["schemas"]["MessageContext"];
-                    /** Format: binary */
-                    file: string;
+                    data: components["schemas"]["SendMessageRequest"];
+                    files: string[];
                 };
             };
         };
@@ -8211,6 +8135,7 @@ export interface operations {
             path: {
                 conversationId: number;
                 messageId: number;
+                fileId: number;
             };
             cookie?: never;
         };

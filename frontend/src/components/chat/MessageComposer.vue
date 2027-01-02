@@ -7,7 +7,7 @@ import BusinessReference from '@/components/references/BusinessReference.vue'
 import { useComposerWrap } from '@/composables/useComposerWrap'
 import { useReferenceMenu } from '@/composables/useReferenceMenu'
 import { namedReference, type Reference } from '@/composables/references'
-import { sourceReference } from '@/composables/useChatTitles'
+import type { ChatSource } from '@/composables/useChatTitles'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import ActionWarning from '@/components/shared/ActionWarning.vue'
 import { computed, ref, shallowRef, watch } from 'vue'
@@ -15,7 +15,7 @@ import { useFilePreviews } from '@/composables/useFilePreviews'
 import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import { AtSign, Image as ImageIcon, X } from '@lucide/vue'
-import { sendImageMessage, sendMessage } from '@/api/chat'
+import { sendMessage } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import { useBeforeUnload, useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import { useAction } from '@/composables/useRequest'
@@ -23,11 +23,11 @@ import { useChatDraftsStore } from '@/stores/chatDrafts'
 
 const props = defineProps<{
   conversationId: number
-  context?: Schema<'MessageContext'>
-  contextTitle?: string | null
+  source?: ChatSource
+  sourceTitle?: string | null
   blocked: boolean
 }>()
-const emit = defineEmits<{ sent: [message: Schema<'MessageView'>]; typing: [value: string]; clearContext: [] }>()
+const emit = defineEmits<{ sent: [message: Schema<'MessageView'>]; typing: [value: string]; clearSource: [] }>()
 const drafts = useChatDraftsStore()
 const { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey } = useReferenceMenu()
 const searchKinds = ['task', 'post', 'user'] as const
@@ -38,10 +38,10 @@ const draft = computed({
 })
 const text = computed(() => draft.value.map(part => typeof part === 'string' ? part : '@').join(''))
 const picker = ref<HTMLInputElement>()
-const source = computed(() => props.context && props.contextTitle !== null ? sourceReference(props.context) : undefined)
+const source = computed(() => props.sourceTitle === null ? undefined : props.source)
 watch(text, value => emit('typing', value))
 
-function messagePart(item: string | Reference): Schema<'MessagePart'> {
+function messagePart(item: string | Reference): Schema<'MessageInput'> {
   if (typeof item === 'string') return { type: 'text', text: item }
   const { type } = item
   switch (type) {
@@ -53,27 +53,24 @@ function messagePart(item: string | Reference): Schema<'MessagePart'> {
   }
 }
 
-const image = shallowRef<File>()
-const previews = useFilePreviews(() => image.value ? [image.value] : [])
+const images = shallowRef<File[]>([])
+const previews = useFilePreviews(images)
 const { busy, run } = useAction()
-const length = computed(() => text.value.length + (source.value && !image.value ? 1 : 0))
-const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blocked && (!!image.value || !!text.value.trim()))
+const length = computed(() => text.value.length + (source.value ? 1 : 0))
+const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blocked && (images.value.length > 0 || !!text.value.trim()))
 
-function selectImage(files?: FileList | null) {
+function selectImages(files?: FileList | null) {
   if (!files?.length || busy.value) return
-  if (files.length !== 1 || image.value) {
-    notify('warning', '每次可发送一张图片')
-    return
-  }
-  const file = files[0]
-  const error = imageError(file)
+  if (images.value.length + files.length > 9) return notify('warning', '每条私信最多发送 9 张图片')
+  const selected = Array.from(files)
+  const error = selected.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
-  image.value = file
+  images.value = [...images.value, ...selected]
   editor.value?.focus()
 }
 
 function pickImage() {
-  selectImage(picker.value?.files)
+  selectImages(picker.value?.files)
   if (picker.value) picker.value.value = ''
 }
 
@@ -81,34 +78,28 @@ function paste(event: ClipboardEvent) {
   if (!event.clipboardData?.files.length) return
   event.preventDefault()
   event.stopPropagation()
-  selectImage(event.clipboardData.files)
+  selectImages(event.clipboardData.files)
 }
 
 const wrapped = useComposerWrap()
 const expanded = computed(() => wrapped.value || draft.value.some(item => typeof item !== 'string'))
 
-useUnsavedChanges(() => !!image.value, () => busy.value, { preserveOnQueryChange: true })
+useUnsavedChanges(() => images.value.length > 0, () => busy.value, { preserveOnQueryChange: true })
 useBeforeUnload(() => !!text.value.trim())
 
 async function send() {
   if (!canSend.value) return
   closeMenu()
-  const content = text.value.trim() ? draft.value : []
-  const file = image.value
-  const context = props.contextTitle === null ? undefined : props.context
+  const current = draft.value
+  const content = text.value.trim() ? current.map(messagePart) : []
+  if (source.value) content.unshift(source.value)
+  const files = images.value
+  files.forEach((_, index) => content.push({ type: 'image', index }))
   await run(async () => {
-    if (file) {
-      emit('sent', await sendImageMessage(props.conversationId, file, context))
-      image.value = undefined
-      if (props.context) emit('clearContext')
-    }
-    if (content.length) {
-      const parts = content.map(messagePart)
-      if (!file && source.value) parts.unshift(source.value)
-      emit('sent', await sendMessage(props.conversationId, { content: parts }))
-      if (draft.value === content) draft.value = []
-      if (!file && props.context) emit('clearContext')
-    }
+    emit('sent', await sendMessage(props.conversationId, { content }, files))
+    images.value = []
+    if (draft.value === current) draft.value = []
+    if (props.source) emit('clearSource')
   })
   if (!window.matchMedia('(pointer: coarse)').matches) editor.value?.focus()
 }
@@ -123,20 +114,23 @@ async function send() {
     <ReferencePicker v-if="picking" :kind="picking"
       @select="editor?.insert($event)" @close="closePicker" />
     <form class="composer" :class="{ expanded }" @submit.prevent="send"
-      @dragover.prevent @drop.prevent="selectImage($event.dataTransfer?.files)" @paste.capture="paste">
-      <div v-if="context" class="draft-context">
-        <ActionWarning v-if="contextTitle === null">{{ context.type === 'POST' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
-        <BusinessReference v-if="source" :item="namedReference(source, contextTitle)" :removable="!busy"
-          remove-label="取消引用" @remove="emit('clearContext')" />
-        <button v-else type="button" :disabled="busy" aria-label="取消引用" data-tip="取消引用" @click="emit('clearContext')"><X :size="15" /></button>
+      @dragover.prevent @drop.prevent="selectImages($event.dataTransfer?.files)" @paste.capture="paste">
+      <div v-if="props.source" class="draft-source">
+        <ActionWarning v-if="sourceTitle === null">{{ props.source.type === 'post' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
+        <BusinessReference v-if="source" :item="namedReference(source, sourceTitle)" :removable="!busy"
+          remove-label="取消引用" @remove="emit('clearSource')" />
+        <button v-else type="button" :disabled="busy" aria-label="取消引用" data-tip="取消引用" @click="emit('clearSource')"><X :size="15" /></button>
       </div>
-      <div v-if="image" class="attachment">
-        <img :src="previews[0]" alt="待发送图片" />
-        <button type="button" :disabled="busy" aria-label="移除图片" data-tip="移除图片" @click="image = undefined"><X :size="15" /></button>
+      <div v-if="previews.length" class="attachments">
+        <div v-for="(url, index) in previews" :key="url" class="attachment">
+          <img :src="url" alt="待发送图片" />
+          <button type="button" :disabled="busy" aria-label="移除图片" data-tip="移除图片"
+            @click="images = images.filter((_, i) => i !== index)"><X :size="15" /></button>
+        </div>
       </div>
-      <input ref="picker" type="file" :accept="imageAccept" hidden @change="pickImage" />
+      <input ref="picker" type="file" multiple :accept="imageAccept" hidden @change="pickImage" />
       <div class="tools">
-        <button type="button" :disabled="busy || !!image" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
+        <button type="button" :disabled="busy || images.length >= 9" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
           @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
         <button type="button" aria-label="添加引用" data-tip="添加引用，也可输入 @" aria-haspopup="menu"
           :aria-expanded="menuOpen" @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true">
@@ -169,7 +163,7 @@ async function send() {
 button { display: grid; place-items: center; background: none; color: var(--color-text-muted); border: 0; padding: 0; }
 button:not(.send):enabled:is(:hover, :focus-visible) { color: var(--color-brand); background: var(--color-brand-soft); }
 .tools { display: flex; gap: 3px; margin-left: -5px; }
-.tools button, .draft-context button { border-radius: var(--radius-control); }
+.tools button, .draft-source button { border-radius: var(--radius-control); }
 .tools button { width: 32px; height: 34px; }
 .tools button:disabled { opacity: .5; }
 .tools [aria-expanded="true"] { color: var(--color-brand); background: var(--color-brand-soft); }
@@ -203,16 +197,17 @@ small { justify-self: end; }
 }
 .send:not(:disabled):hover { background: var(--color-brand-hover); color: white; }
 .send:disabled { opacity: .78; }
-.draft-context, .attachment { grid-column: 1 / -1; order: -2; }
-.draft-context {
+.draft-source, .attachments { grid-column: 1 / -1; order: -2; }
+.draft-source {
   display: flex;
   align-items: center;
   gap: 8px;
   font-size: .8125rem;
   color: var(--color-brand);
 }
-.draft-context button { padding: 4px; }
-.attachment { position: relative; width: fit-content; }
+.draft-source button { padding: 4px; }
+.attachments { display: flex; gap: 12px; overflow-x: auto; padding: 7px 9px 4px 0; }
+.attachment { flex: none; position: relative; width: fit-content; }
 .attachment img { display: block; height: 64px; max-width: 110px; object-fit: contain; border-radius: 6px; }
 .attachment button {
   position: absolute;

@@ -393,8 +393,8 @@ from .list_verifications_status import ListVerificationsStatus
 from .login_request import LoginRequest
 from .login_view import LoginView
 from .matching_mode import MatchingMode
-from .message_context import MessageContext
-from .message_context_type import MessageContextType
+from .message_image import MessageImage
+from .message_image_type import MessageImageType
 from .message_page import MessagePage
 from .message_post import MessagePost
 from .message_post_type import MessagePostType
@@ -404,10 +404,11 @@ from .message_task import MessageTask
 from .message_task_type import MessageTaskType
 from .message_text import MessageText
 from .message_text_type import MessageTextType
+from .message_upload import MessageUpload
+from .message_upload_type import MessageUploadType
 from .message_user import MessageUser
 from .message_user_type import MessageUserType
 from .message_view import MessageView
-from .message_view_type import MessageViewType
 from .mine_status import MineStatus
 from .moderation_decision_view import ModerationDecisionView
 from .moderation_decision_view_action import ModerationDecisionViewAction
@@ -517,8 +518,8 @@ from .review_view import ReviewView
 from .review_view_reviewee_role import ReviewViewRevieweeRole
 from .reward_type import RewardType
 from .save_task_draft_request import SaveTaskDraftRequest
-from .send_image_message_body import SendImageMessageBody
 from .send_message_request import SendMessageRequest
+from .send_message_with_images_files_body import SendMessageWithImagesFilesBody
 from .severity import Severity
 from .submit_completion_request import SubmitCompletionRequest
 from .submit_completion_with_images_files_body import (
@@ -870,8 +871,8 @@ __all__ = (
     "LoginRequest",
     "LoginView",
     "MatchingMode",
-    "MessageContext",
-    "MessageContextType",
+    "MessageImage",
+    "MessageImageType",
     "MessagePage",
     "MessagePost",
     "MessagePostType",
@@ -881,10 +882,11 @@ __all__ = (
     "MessageTaskType",
     "MessageText",
     "MessageTextType",
+    "MessageUpload",
+    "MessageUploadType",
     "MessageUser",
     "MessageUserType",
     "MessageView",
-    "MessageViewType",
     "MineStatus",
     "ModerationDecisionView",
     "ModerationDecisionViewAction",
@@ -994,8 +996,8 @@ __all__ = (
     "ReviewViewRevieweeRole",
     "RewardType",
     "SaveTaskDraftRequest",
-    "SendImageMessageBody",
     "SendMessageRequest",
+    "SendMessageWithImagesFilesBody",
     "Severity",
     "SubmitCompletionRequest",
     "SubmitCompletionWithImagesFilesBody",

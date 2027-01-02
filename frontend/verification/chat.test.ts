@@ -109,7 +109,7 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   const adapter = http.defaults.adapter
   t.after(() => { scope.stop(); http.defaults.adapter = adapter })
   const messages = ref<Pick<Schema<'MessageView'>, 'content'>[]>([
-    { content: [] },
+    { content: [{ type: 'image', fileId: 9, imageUrl: '/api/v1/conversations/3/messages/1/images/9' }] },
     { content: [{ type: 'task', taskId: 7 }, { type: 'task', taskId: 7 }] },
     { content: [{ type: 'task', taskId: 8 }, { type: 'post', postId: 7 }, { type: 'reply', postId: 7, replyId: 3 }] }
   ])
@@ -120,7 +120,7 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
       { type: 'REPLY', id: 3, postId: 9, title: '其他帖子的回复' }]
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
-  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'TASK', id: 7 })))!
+  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'task', taskId: 7 })))!
   await setImmediate()
   assert.equal(titleFor({ type: 'task', taskId: 7 }), '取回旧书')
   assert.equal(titleFor({ type: 'post', postId: 7 }), '旧书交流')

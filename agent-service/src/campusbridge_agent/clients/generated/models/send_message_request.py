@@ -11,6 +11,7 @@ if TYPE_CHECKING:
     from ..models.message_reply import MessageReply
     from ..models.message_task import MessageTask
     from ..models.message_text import MessageText
+    from ..models.message_upload import MessageUpload
     from ..models.message_user import MessageUser
 
 
@@ -19,17 +20,25 @@ T = TypeVar("T", bound="SendMessageRequest")
 
 @_attrs_define
 class SendMessageRequest:
-    """按顺序发送文字与引用，合计最多 2000 字，每个引用计一字
+    """文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
 
     Attributes:
-        content (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]):
+        content (list[MessagePost | MessageReply | MessageTask | MessageText | MessageUpload | MessageUser]):
     """
 
-    content: list[MessagePost | MessageReply | MessageTask | MessageText | MessageUser]
+    content: list[
+        MessagePost
+        | MessageReply
+        | MessageTask
+        | MessageText
+        | MessageUpload
+        | MessageUser
+    ]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
         from ..models.message_task import MessageTask
         from ..models.message_text import MessageText
         from ..models.message_user import MessageUser
@@ -42,6 +51,7 @@ class SendMessageRequest:
                 or isinstance(content_item_data, MessageTask)
                 or isinstance(content_item_data, MessagePost)
                 or isinstance(content_item_data, MessageUser)
+                or isinstance(content_item_data, MessageReply)
             ):
                 content_item = content_item_data.to_dict()
             else:
@@ -65,6 +75,7 @@ class SendMessageRequest:
         from ..models.message_reply import MessageReply
         from ..models.message_task import MessageTask
         from ..models.message_text import MessageText
+        from ..models.message_upload import MessageUpload
         from ..models.message_user import MessageUser
 
         d = dict(src_dict)
@@ -74,44 +85,61 @@ class SendMessageRequest:
 
             def _parse_content_item(
                 data: object,
-            ) -> MessagePost | MessageReply | MessageTask | MessageText | MessageUser:
+            ) -> (
+                MessagePost
+                | MessageReply
+                | MessageTask
+                | MessageText
+                | MessageUpload
+                | MessageUser
+            ):
                 try:
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_message_part_type_0 = MessageText.from_dict(data)
+                    componentsschemas_message_input_type_0 = MessageText.from_dict(data)
 
-                    return componentsschemas_message_part_type_0
+                    return componentsschemas_message_input_type_0
                 except (TypeError, ValueError, AttributeError, KeyError):
                     pass
                 try:
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_message_part_type_1 = MessageTask.from_dict(data)
+                    componentsschemas_message_input_type_1 = MessageTask.from_dict(data)
 
-                    return componentsschemas_message_part_type_1
+                    return componentsschemas_message_input_type_1
                 except (TypeError, ValueError, AttributeError, KeyError):
                     pass
                 try:
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_message_part_type_2 = MessagePost.from_dict(data)
+                    componentsschemas_message_input_type_2 = MessagePost.from_dict(data)
 
-                    return componentsschemas_message_part_type_2
+                    return componentsschemas_message_input_type_2
                 except (TypeError, ValueError, AttributeError, KeyError):
                     pass
                 try:
                     if not isinstance(data, dict):
                         raise TypeError()
-                    componentsschemas_message_part_type_3 = MessageUser.from_dict(data)
+                    componentsschemas_message_input_type_3 = MessageUser.from_dict(data)
 
-                    return componentsschemas_message_part_type_3
+                    return componentsschemas_message_input_type_3
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_input_type_4 = MessageReply.from_dict(
+                        data
+                    )
+
+                    return componentsschemas_message_input_type_4
                 except (TypeError, ValueError, AttributeError, KeyError):
                     pass
                 if not isinstance(data, dict):
                     raise TypeError()
-                componentsschemas_message_part_type_4 = MessageReply.from_dict(data)
+                componentsschemas_message_input_type_5 = MessageUpload.from_dict(data)
 
-                return componentsschemas_message_part_type_4
+                return componentsschemas_message_input_type_5
 
             content_item = _parse_content_item(content_item_data)
 

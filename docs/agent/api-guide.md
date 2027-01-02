@@ -138,7 +138,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 | 帖子配图 | `images[].uri` | `cb://post/{postId}/image/{fileId}` |
 | 交付凭证 | `attachments[].uri` | `cb://proof/{taskId}/{proofId}/image/{fileId}` |
 | 争议举证 | `images[].file.uri` | `cb://dispute/{id}/image/{fileId}` |
-| 图片私信 | 图片消息的 `uri` | `cb://message/{conversationId}/{messageId}/image` |
+| 私聊图片 | `content` 中图片片段的 `uri` | `cb://message/{conversationId}/{messageId}/image/{fileId}` |
 
 例如，读取交付凭证照片成功后，`content` 解码后的内容如下。
 

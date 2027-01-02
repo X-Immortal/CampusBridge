@@ -1,9 +1,9 @@
 package com.campusbridge.chat.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.chat.dto.MessageInput;
 import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
-import com.campusbridge.chat.dto.request.MessageContext;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.chat.dto.view.MessagePage;
@@ -11,8 +11,6 @@ import com.campusbridge.chat.dto.view.MessageView;
 import com.campusbridge.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.chat.entity.Conversation;
 import com.campusbridge.chat.entity.Message;
-import com.campusbridge.chat.enums.MessageContextType;
-import com.campusbridge.chat.enums.MessageType;
 import com.campusbridge.chat.event.ChatDelivery;
 import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.MessageMapper;
@@ -29,6 +27,7 @@ import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
@@ -79,25 +78,15 @@ public class ConversationServiceImpl implements ConversationService {
             conversations.activate(id);
         }
         if (request.initialMessage() != null) {
-            append(id, userId, peer, MessageType.TEXT, request.initialMessage(), null);
+            append(id, userId, peer, request.initialMessage(), List.of());
         }
         return getConversation(userId, id);
     }
 
     @Override
-    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request) {
+    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request, List<MultipartFile> uploads) {
         long peer = lockConversationForSend(id, sender);
-        return append(id, sender, peer, MessageType.TEXT, request.content(), null);
-    }
-
-    @Override
-    public MessageView sendImageMessage(Long sender, Long id, MultipartFile upload, MessageContext context) {
-        long peer = lockConversationForSend(id, sender);
-        long fileId = files.save(sender, FilePurpose.MESSAGE, upload).getId();
-        List<MessagePart> content = context == null ? List.of() : List.of(
-                context.type() == MessageContextType.POST
-                        ? new MessagePart.Post(context.id()) : new MessagePart.Task(context.id()));
-        return append(id, sender, peer, MessageType.IMAGE, content, fileId);
+        return append(id, sender, peer, request.content(), uploads);
     }
 
     private long lockConversationForSend(long id, long sender) {
@@ -107,22 +96,40 @@ public class ConversationServiceImpl implements ConversationService {
         return peer;
     }
 
-    private MessageView append(long id, long sender, long peer, MessageType type,
-                               List<MessagePart> content, Long fileId) {
-        int length = content.stream().mapToInt(part -> part instanceof MessagePart.Text text
-                ? text.text().length() : 1).sum();
+    private MessageView append(long id, long sender, long peer, List<MessageInput> input, List<MultipartFile> uploads) {
+        int length = 0;
+        var used = new HashSet<Integer>();
+        for (MessageInput part : input) {
+            if (part instanceof MessageInput.Upload image) {
+                int index = image.index();
+                if (index < 0 || index >= uploads.size() || !used.add(index)) {
+                    throw new FieldValidationException("content", "图片下标超出范围或重复");
+                }
+            } else {
+                length += part instanceof MessagePart.Text text ? text.text().length() : 1;
+            }
+        }
+        if (used.size() != uploads.size()) {
+            throw new FieldValidationException("files", "上传图片必须与消息中的图片一一对应");
+        }
         if (length > 2000) {
             throw new FieldValidationException("content", "消息最多 2000 字，每个引用计一字");
         }
-        String preview = type == MessageType.IMAGE ? "[图片]"
-                : content.stream().map(MessagePart::preview).collect(Collectors.joining());
+        List<MessagePart> content = new ArrayList<>();
+        for (MessageInput part : input) {
+            if (part instanceof MessageInput.Upload image) {
+                long fileId = files.save(sender, FilePurpose.MESSAGE, uploads.get(image.index())).getId();
+                content.add(new MessagePart.Image(fileId, null));
+            } else if (part instanceof MessagePart.Inline inline) {
+                content.add(inline);
+            }
+        }
+        String preview = content.stream().map(MessagePart::preview).collect(Collectors.joining());
         if (preview.isBlank()) {
             throw new FieldValidationException("content", "消息不能为空");
         }
         Message message = new Message();
-        message.setType(type);
         message.setContent(content);
-        message.setFileId(fileId);
         message.setConversationId(id);
         message.setSenderId(sender);
         message.setPreview(preview);
@@ -159,12 +166,14 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public FileContent readImage(Long userId, Long id, Long messageId) {
+    public FileContent readImage(Long userId, Long id, Long messageId, Long fileId) {
         Message message = messages.selectOwnedById(messageId, userId);
-        if (message == null || !id.equals(message.getConversationId()) || message.getFileId() == null) {
+        if (message == null || !id.equals(message.getConversationId())
+                || message.getContent().stream().noneMatch(part -> part instanceof MessagePart.Image image
+                        && fileId.equals(image.fileId()))) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
-        return files.read(message.getFileId());
+        return files.read(fileId);
     }
 
     @Override

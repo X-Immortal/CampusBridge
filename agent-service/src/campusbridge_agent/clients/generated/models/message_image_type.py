@@ -1,9 +1,8 @@
 from enum import StrEnum
 
 
-class MessageViewType(StrEnum):
-    IMAGE = "IMAGE"
-    TEXT = "TEXT"
+class MessageImageType(StrEnum):
+    IMAGE = "image"
 
     def __str__(self) -> str:
         return str(self.value)

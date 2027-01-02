@@ -6,26 +6,29 @@ from typing import Any, Self, TypeVar
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.message_context_type import MessageContextType
+from ..models.message_image_type import MessageImageType
 
-T = TypeVar("T", bound="MessageContext")
+T = TypeVar("T", bound="MessageImage")
 
 
 @_attrs_define
-class MessageContext:
-    """消息关联的来源对象
-
+class MessageImage:
+    """
     Attributes:
-        id (int):
-        type_ (MessageContextType):
+        file_id (int):
+        image_url (str):
+        type_ (MessageImageType):
     """
 
-    id: int
-    type_: MessageContextType
+    file_id: int
+    image_url: str
+    type_: MessageImageType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        id = self.id
+        file_id = self.file_id
+
+        image_url = self.image_url
 
         type_ = self.type_.value
 
@@ -33,7 +36,8 @@ class MessageContext:
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "id": id,
+                "fileId": file_id,
+                "imageUrl": image_url,
                 "type": type_,
             }
         )
@@ -43,17 +47,20 @@ class MessageContext:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        id = d.pop("id")
+        file_id = d.pop("fileId")
 
-        type_ = MessageContextType(d.pop("type"))
+        image_url = d.pop("imageUrl")
 
-        message_context = cls(
-            id=id,
+        type_ = MessageImageType(d.pop("type"))
+
+        message_image = cls(
+            file_id=file_id,
+            image_url=image_url,
             type_=type_,
         )
 
-        message_context.additional_properties = d
-        return message_context
+        message_image.additional_properties = d
+        return message_image
 
     @property
     def additional_keys(self) -> list[str]:

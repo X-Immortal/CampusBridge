@@ -1,9 +1,8 @@
 from enum import StrEnum
 
 
-class MessageContextType(StrEnum):
-    POST = "POST"
-    TASK = "TASK"
+class MessageUploadType(StrEnum):
+    IMAGE = "image"
 
     def __str__(self) -> str:
         return str(self.value)

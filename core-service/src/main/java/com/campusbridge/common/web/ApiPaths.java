@@ -28,8 +28,8 @@ public final class ApiPaths {
         return prefix + "/verifications/" + verificationId + "/image";
     }
 
-    public String messageImage(long conversationId, long messageId) {
-        return prefix + "/conversations/" + conversationId + "/messages/" + messageId + "/image";
+    public String messageImage(long conversationId, long messageId, long fileId) {
+        return prefix + "/conversations/" + conversationId + "/messages/" + messageId + "/images/" + fileId;
     }
 
     public String disputeImage(long disputeId, long fileId) {

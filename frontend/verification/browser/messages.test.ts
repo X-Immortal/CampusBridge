@@ -34,7 +34,7 @@ browserTest('触屏私信按回车换行，发送时保留段落和空行', asyn
   const editor = await openThread(page)
   const content = [{ type: 'text', text: '已送达\n\n请查收' }]
   await page.route('**/api/v1/conversations/3/messages', route =>
-    result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content }))
+    result(route, { id: 2, senderId: 2, conversationId: 3, content }))
   const request = page.waitForRequest('**/api/v1/conversations/3/messages')
   await editor.fill('已送达')
   await editor.press('Enter')
@@ -59,7 +59,7 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
   await page.route('**/api/v1/conversations/3/messages', route => {
     const body = route.request().postDataJSON()
     writes.push(body)
-    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', ...body })
+    return result(route, { id: 2, senderId: 2, conversationId: 3, ...body })
   })
   const editor = await openThread(page)
   await button(page, '添加引用').click()
@@ -81,43 +81,73 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
   assert.equal(await editor.textContent(), '')
 })
 
-browserTest('私信图片已发送但文字失败时只重试文字，支持换行和回车发送', async page => {
-  const photos: FormData[] = []
-  const texts: unknown[] = []
-  await page.route('**/api/v1/conversations/3/messages/image', async route => {
-    photos.push(await formData(route.request()))
-    return result(route, { id: 1, senderId: 2, conversationId: 3, type: 'IMAGE', content: [], imageUrl: '/api/v1/test-image' })
-  })
-  await page.route('**/api/v1/test-image', route => route.fulfill({ contentType: 'image/png', body: image }))
-  await page.route('**/api/v1/conversations/3/messages', route => {
-    texts.push(route.request().postDataJSON())
-    if (texts.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '文字发送失败' } })
-    return result(route, { id: 2, senderId: 2, conversationId: 3, type: 'TEXT', content: [{ type: 'text', text: '已送达\n请查收' }] })
+browserTest('图文私信单次提交，发送失败后保留正文和全部图片供重试', async page => {
+  const requests: FormData[] = []
+  const text = { type: 'text', text: '已送达\n请查收' }
+  await page.route('**/api/v1/test-image/*', route => route.fulfill({ contentType: 'image/png', body: image }))
+  await page.route('**/api/v1/conversations/3/messages', async route => {
+    requests.push(await formData(route.request()))
+    if (requests.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
+    const photos = [11, 12].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/test-image/' + fileId }))
+    return result(route, { id: 2, senderId: 2, conversationId: 3, content: [text, ...photos] })
   })
   const editor = await openThread(page)
-  await page.locator('input[type=file]').setInputFiles({ name: 'chat.png', mimeType: 'image/png', buffer: image })
+  const files = ['a.png', 'b.png', 'c.png'].map(name => ({ name, mimeType: 'image/png', buffer: image }))
+  await page.locator('input[type=file]').setInputFiles(files)
+  await button(page, '移除图片').nth(1).click()
   await editor.fill('已送达')
   await editor.press('Shift+Enter')
   await editor.pressSequentially('请查收')
   await editor.press('Enter')
-  await page.getByText('文字发送失败').waitFor()
-  assert.equal(await editor.innerText(), '已送达\n请查收')
-  assert.equal(await button(page, '移除图片').count(), 0)
+  await page.getByText('图文发送失败').waitFor()
+  assert.equal(await editor.innerText(), text.text)
+  assert.equal(await button(page, '移除图片').count(), 2)
   await button(page, '发送').click()
   await page.getByText('已送达 请查收', { exact: true }).waitFor()
   assert.equal(await editor.textContent(), '')
-  assert.equal(photos.length, 1)
-  const file = photos[0].get('file')
-  assert.ok(file instanceof File)
-  assert.deepEqual(Buffer.from(await file.arrayBuffer()), image)
-  assert.deepEqual(texts, [{ content: [{ type: 'text', text: '已送达\n请查收' }] }, { content: [{ type: 'text', text: '已送达\n请查收' }] }])
+  assert.equal(await button(page, '移除图片').count(), 0)
+  assert.equal(await page.getByAltText('私信图片').count(), 2)
+  assert.equal(requests.length, 2)
+  for (const form of requests) {
+    const data = form.get('data')
+    assert.ok(data instanceof File)
+    assert.deepEqual(JSON.parse(await data.text()), { content: [text, { type: 'image', index: 0 }, { type: 'image', index: 1 }] })
+    assert.deepEqual(form.getAll('files').map(file => file instanceof File && file.name), ['a.png', 'c.png'])
+  }
+})
+
+browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不带气泡底色', async page => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const photos = Array.from({ length: 9 }, (_, i) => ({ type: 'image', fileId: i + 1, imageUrl: '/api/v1/photo/' + i }))
+  await page.route('**/api/v1/photo/*', route => route.fulfill({ contentType: 'image/png', body: image }))
+  await page.route('**/api/v1/conversations/3/messages', async route => {
+    const form = await formData(route.request())
+    assert.equal(form.getAll('files').length, 9)
+    return result(route, { id: 2, senderId: 2, conversationId: 3, content: photos })
+  })
+  await openThread(page)
+  const picker = page.locator('input[type=file]')
+  const files = photos.map(({ fileId }) => ({ name: fileId + '.png', mimeType: 'image/png', buffer: image }))
+  await picker.setInputFiles(files.slice(0, 8))
+  await picker.setInputFiles(files.slice(0, 2))
+  await page.getByText('每条私信最多发送 9 张图片').waitFor()
+  assert.equal(await button(page, '移除图片').count(), 8)
+  await picker.setInputFiles(files[8])
+  assert.ok(await button(page, '选择图片').isDisabled())
+  await button(page, '发送').click()
+  await page.getByAltText('私信图片').last().waitFor()
+  const group = page.locator('.msg-bubble')
+  assert.equal(await group.count(), 1)
+  assert.equal(await group.getByAltText('私信图片').count(), 9)
+  assert.equal(await group.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
+  assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth))
 })
 
 browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按编号去重排序', async page => {
   const sockets: WebSocketRoute[] = []
   const tickets: string[] = []
   const cursors: string[] = []
-  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, type: 'TEXT', content: [{ type: 'text', text: '私信编号' + id }] })
+  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, content: [{ type: 'text', text: '私信编号' + id }] })
   await page.route('**/api/v1/chat/ws-ticket', route => result(route, { ticket: 'ticket-' + (tickets.length + 1) }))
   await page.routeWebSocket('**/ws/chat?*', socket => {
     tickets.push(new URL(socket.url()).searchParams.get('ticket')!)

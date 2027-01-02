@@ -14,13 +14,15 @@ from ...types import File, Response
 def _get_kwargs(
     conversation_id: int,
     message_id: int,
+    file_id: int,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
         "method": "get",
-        "url": "/conversations/{conversation_id}/messages/{message_id}/image".format(
+        "url": "/conversations/{conversation_id}/messages/{message_id}/images/{file_id}".format(
             conversation_id=quote(str(conversation_id), safe=""),
             message_id=quote(str(message_id), safe=""),
+            file_id=quote(str(file_id), safe=""),
         ),
     }
 
@@ -70,6 +72,7 @@ def _build_response(
 def sync_detailed(
     conversation_id: int,
     message_id: int,
+    file_id: int,
     *,
     client: AuthenticatedClient,
 ) -> Response[ErrorResponse | File]:
@@ -78,6 +81,7 @@ def sync_detailed(
     Args:
         conversation_id (int):
         message_id (int):
+        file_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -90,6 +94,7 @@ def sync_detailed(
     kwargs = _get_kwargs(
         conversation_id=conversation_id,
         message_id=message_id,
+        file_id=file_id,
     )
 
     response = client.get_httpx_client().request(
@@ -102,6 +107,7 @@ def sync_detailed(
 def sync(
     conversation_id: int,
     message_id: int,
+    file_id: int,
     *,
     client: AuthenticatedClient,
 ) -> ErrorResponse | File | None:
@@ -110,6 +116,7 @@ def sync(
     Args:
         conversation_id (int):
         message_id (int):
+        file_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -122,6 +129,7 @@ def sync(
     return sync_detailed(
         conversation_id=conversation_id,
         message_id=message_id,
+        file_id=file_id,
         client=client,
     ).parsed
 
@@ -129,6 +137,7 @@ def sync(
 async def asyncio_detailed(
     conversation_id: int,
     message_id: int,
+    file_id: int,
     *,
     client: AuthenticatedClient,
 ) -> Response[ErrorResponse | File]:
@@ -137,6 +146,7 @@ async def asyncio_detailed(
     Args:
         conversation_id (int):
         message_id (int):
+        file_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -149,6 +159,7 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         conversation_id=conversation_id,
         message_id=message_id,
+        file_id=file_id,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -159,6 +170,7 @@ async def asyncio_detailed(
 async def asyncio(
     conversation_id: int,
     message_id: int,
+    file_id: int,
     *,
     client: AuthenticatedClient,
 ) -> ErrorResponse | File | None:
@@ -167,6 +179,7 @@ async def asyncio(
     Args:
         conversation_id (int):
         message_id (int):
+        file_id (int):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -180,6 +193,7 @@ async def asyncio(
         await asyncio_detailed(
             conversation_id=conversation_id,
             message_id=message_id,
+            file_id=file_id,
             client=client,
         )
     ).parsed

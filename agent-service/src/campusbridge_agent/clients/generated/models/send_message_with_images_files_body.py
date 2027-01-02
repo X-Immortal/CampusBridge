@@ -9,62 +9,59 @@ from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
 from .. import types
-from ..types import UNSET, File, Unset
+from ..types import File
 
 if TYPE_CHECKING:
-    from ..models.message_context import MessageContext
+    from ..models.send_message_request import SendMessageRequest
 
 
-T = TypeVar("T", bound="SendImageMessageBody")
+T = TypeVar("T", bound="SendMessageWithImagesFilesBody")
 
 
 @_attrs_define
-class SendImageMessageBody:
+class SendMessageWithImagesFilesBody:
     """
     Attributes:
-        file (File):
-        context (MessageContext | Unset): 消息关联的来源对象
+        data (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
+        files (list[File]):
     """
 
-    file: File
-    context: MessageContext | Unset = UNSET
+    data: SendMessageRequest
+    files: list[File]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        file = self.file.to_tuple()
+        data = self.data.to_dict()
 
-        context: dict[str, Any] | Unset = UNSET
-        if not isinstance(self.context, Unset):
-            context = self.context.to_dict()
+        files = []
+        for files_item_data in self.files:
+            files_item = files_item_data.to_tuple()
+
+            files.append(files_item)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "file": file,
+                "data": data,
+                "files": files,
             }
         )
-        if context is not UNSET:
-            field_dict["context"] = context
 
         return field_dict
 
     def to_multipart(self) -> types.RequestFiles:
         files: types.RequestFiles = []
 
-        files.append(("file", self.file.to_tuple()))
-
-        if not isinstance(self.context, Unset):
-            files.append(
-                (
-                    "context",
-                    (
-                        None,
-                        json.dumps(self.context.to_dict()).encode(),
-                        "application/json",
-                    ),
-                )
+        files.append(
+            (
+                "data",
+                (None, json.dumps(self.data.to_dict()).encode(), "application/json"),
             )
+        )
+
+        for files_item_element in self.files:
+            files.append(("files", files_item_element.to_tuple()))
 
         for prop_name, prop in self.additional_properties.items():
             files.append((prop_name, (None, str(prop).encode(), "text/plain")))
@@ -73,25 +70,25 @@ class SendImageMessageBody:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
-        from ..models.message_context import MessageContext
+        from ..models.send_message_request import SendMessageRequest
 
         d = dict(src_dict)
-        file = File(payload=BytesIO(d.pop("file")))
+        data = SendMessageRequest.from_dict(d.pop("data"))
 
-        _context = d.pop("context", UNSET)
-        context: MessageContext | Unset
-        if isinstance(_context, Unset):
-            context = UNSET
-        else:
-            context = MessageContext.from_dict(_context)
+        files = []
+        _files = d.pop("files")
+        for files_item_data in _files:
+            files_item = File(payload=BytesIO(files_item_data))
 
-        send_image_message_body = cls(
-            file=file,
-            context=context,
+            files.append(files_item)
+
+        send_message_with_images_files_body = cls(
+            data=data,
+            files=files,
         )
 
-        send_image_message_body.additional_properties = d
-        return send_image_message_body
+        send_message_with_images_files_body.additional_properties = d
+        return send_message_with_images_files_body
 
     @property
     def additional_keys(self) -> list[str]:

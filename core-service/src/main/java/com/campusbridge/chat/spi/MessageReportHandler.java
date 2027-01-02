@@ -2,7 +2,6 @@ package com.campusbridge.chat.spi;
 
 import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.entity.Message;
-import com.campusbridge.chat.enums.MessageType;
 import com.campusbridge.chat.mapper.MessageMapper;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -13,7 +12,6 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -38,18 +36,19 @@ public class MessageReportHandler implements ReportTargetHandler {
         Collections.reverse(window);
         window.add(target);
         window.addAll(messages.after(conversationId, targetId, 4));
-        var fileIds = window.stream().map(Message::getFileId).filter(Objects::nonNull).distinct().toList();
+        var fileIds = window.stream().flatMap(message -> message.getContent().stream())
+                .filter(MessagePart.Image.class::isInstance).map(MessagePart.Image.class::cast)
+                .map(MessagePart.Image::fileId).distinct().toList();
         List<MessageEvidence> snapshot = window.stream().map(MessageEvidence::from).toList();
         return new Evidence(target.getSenderId(),
                 Map.of("conversationId", conversationId, "targetMessageId", targetId, "messages", snapshot,
                         "targetContent", target.getPreview()), fileIds);
     }
 
-    private record MessageEvidence(long id, long senderId, MessageType type, String content, Long fileId,
-                                   List<MessagePart> parts, LocalDateTime createdAt) {
+    private record MessageEvidence(long id, long senderId, List<MessagePart> parts, LocalDateTime createdAt) {
         private static MessageEvidence from(Message message) {
-            return new MessageEvidence(message.getId(), message.getSenderId(), message.getType(), message.getPreview(),
-                    message.getFileId(), message.getContent(), message.getCreatedAt());
+            return new MessageEvidence(message.getId(), message.getSenderId(),
+                    message.getContent(), message.getCreatedAt());
         }
     }
 
