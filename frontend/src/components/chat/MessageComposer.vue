@@ -38,6 +38,7 @@ watch(inlineText, parts => { drafts.drafts[props.conversationId] = parts })
 const uploading = ref(0)
 const imageLimit = computed(() => maxDraftImages - uploading.value)
 const imageCount = computed(() => draft.value.length - inlineText.value.length)
+const imagesFull = computed(() => imageCount.value >= imageLimit.value)
 const text = computed(() => inlineText.value.map(part => typeof part === 'string' ? part : '@').join(''))
 const picker = ref<HTMLInputElement>()
 const source = computed(() => props.sourceTitle === null ? undefined : props.source)
@@ -111,7 +112,7 @@ async function send() {
   if (!sent) draft.value = draft.value.length ? [...current, '\n', ...draft.value] : current
 }
 
-defineExpose({ selectImages })
+defineExpose({ selectImages, imagesFull })
 </script>
 
 <template>
@@ -131,7 +132,7 @@ defineExpose({ selectImages })
       </div>
       <input ref="picker" type="file" multiple :accept="imageAccept" hidden @change="pickImage" />
       <div class="tools">
-        <button type="button" :disabled="imageCount >= imageLimit" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
+        <button type="button" :disabled="imagesFull" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
           @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
         <button type="button" aria-label="添加引用" data-tip="添加引用，也可输入 @" aria-haspopup="menu"
           :aria-expanded="menuOpen" @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true">

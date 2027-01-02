@@ -152,7 +152,7 @@ void reload()
     <ArrowLeft :size="18" />返回会话列表
   </router-link>
   <LoadState skeleton="chat" :loading="loading" :error="error" :empty="!data" @retry="reload">
-    <ImageDropZone v-if="data" class="thread-pane" :disabled="blocked"
+    <ImageDropZone v-if="data" class="thread-pane" :disabled="blocked || composer?.imagesFull"
       @files="(files, event) => composer?.selectImages(files, event)">
       <header class="thread-header">
         <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
