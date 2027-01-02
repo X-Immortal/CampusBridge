@@ -110,18 +110,15 @@ onMounted(() => {
           </h1>
           <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
           <template v-if="thread?.canvases.editors.size && panel">
-            <el-popover v-if="panel.expanded && panel.activeId && !panel.directory && !overlay" :key="id" ref="directory"
-              trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px' }">
+            <el-popover v-if="panel.activeId && (!panel.expanded || !overlay)" :key="id" ref="directory"
+              trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px', maxWidth: '94vw' }">
               <template #reference>
                 <button type="button" class="panel-action" aria-label="画布列表" title="画布列表"><List :size="18" /></button>
               </template>
               <CanvasDirectory class="floating" :thread="thread" @select="directory?.hide()" @keydown.esc="directory?.hide()" />
             </el-popover>
-            <template v-else-if="!panel.expanded">
-              <button v-if="panel.activeId && !panel.directory" type="button" class="panel-action" aria-label="画布列表" title="画布列表"
-                @click="thread.canvases.showDirectory()"><List :size="18" /></button>
-              <button type="button" class="panel-action" aria-label="编辑区" title="展开编辑区" @click="panel.expanded = true"><PanelRightOpen :size="18" /></button>
-            </template>
+            <button v-if="!panel.expanded" type="button" class="panel-action" aria-label="编辑区" title="展开编辑区"
+              @click="panel.expanded = true"><PanelRightOpen :size="18" /></button>
           </template>
         </header>
         <StatusBanner v-if="thread?.view.error" tone="danger" :text="thread.view.error">

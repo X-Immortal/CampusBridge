@@ -17,18 +17,12 @@ type Editor = Pick<Canvas, 'title' | 'summary' | 'revision'> & {
 
 export function createCanvases(threadId: string, submit: (action: AgentSchema<'UserAction'>) => void, refresh: () => void) {
   const editors = shallowReactive(new Map<string, Editor>())
-  const panel = reactive({ activeId: '', expanded: false, directory: false })
+  const panel = reactive({ activeId: '', expanded: false })
   const { run, busy: switching } = useAction()
   let disposed = false
 
-  function showDirectory() {
-    panel.directory = true
-    panel.expanded = true
-  }
-
   function showEditor(id: string) {
     panel.activeId = id
-    panel.directory = false
     panel.expanded = true
   }
 
@@ -134,14 +128,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     const target = id === null ? current : editors.get(id)
     if (!target) return
     await run(async () => {
-      if (current) {
-        try {
-          await flush(current)
-        } catch (error) {
-          panel.directory = false
-          throw error
-        }
-      }
+      if (current) await flush(current)
       if (disposed) return
       try {
         const revision = target.conflict?.revision ?? target.revision
@@ -149,10 +136,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
         if (disposed) return
         load(saved)
         if (saved.open) showEditor(saved.surfaceId)
-        else {
-          panel.activeId = ''
-          panel.directory = true
-        }
+        else panel.activeId = ''
         announceChange({ kind: 'agent', threadId })
       } catch (error) {
         if (error instanceof ApiError && error.status === 409) refresh()
@@ -191,7 +175,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   return {
-    editors, panel, showDirectory, restore, update, switchCanvas, resolve, flush, context, dispose,
+    editors, panel, restore, update, switchCanvas, resolve, flush, context, dispose,
     get switching() { return switching.value },
     flushAll: () => Promise.all([...editors.values()].filter(e => e.dirty || e.saving).map(e => flush(e)))
   }

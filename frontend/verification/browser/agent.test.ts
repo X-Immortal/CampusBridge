@@ -105,15 +105,18 @@ browserTest('助手切换同版本画布，单独改名时保留内容，下一�
   await page.setViewportSize({ width: 320, height: 740 })
   await page.locator('.el-drawer .canvas').waitFor()
   assert.ok(await panel.locator('header').evaluate(el => el.scrollWidth <= el.clientWidth))
-  await button(panel, '返回画布列表').click()
-  await panel.getByText('搬运图书。').waitFor()
-  const current = panel.locator('[aria-current=true]')
+  await button(panel, '收起编辑区').click()
+  await button(page, '画布列表').click()
+  const list = page.locator('.floating')
+  await list.getByText('搬运图书。').waitFor()
+  const current = list.locator('[aria-current=true]')
   assert.ok((await current.textContent())?.includes(closed.title))
   await current.click()
+  await input.waitFor()
   assert.equal(await input.inputValue(), '南门')
 })
 
-browserTest('从浮动列表切换前保存编辑，另一窗口同步当前画布，返回列表不关闭画布', async page => {
+browserTest('从浮动列表切换前保存编辑，另一窗口同步画布切换和返回列表', async page => {
   const draft = canvas('东门', 1)
   const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排', summary: '填写送达地点。' }
   const state = detail({ canvases: [draft, second] })
@@ -124,13 +127,13 @@ browserTest('从浮动列表切换前保存编辑，另一窗口同步当前画�
     changes.push(change)
     const target = state.canvases.find(item => route.request().url().endsWith('/' + item.surfaceId))!
     if (change.data) Object.assign(target, canvas(change.data.fields.location, change.revision + 1))
-    if (change.open) for (const item of state.canvases) item.open = item === target
+    if (change.open !== undefined) for (const item of state.canvases) item.open = change.open && item === target
     return result(route, target)
   })
   const other = await page.context().newPage()
   await Promise.all([page.goto(url), other.goto(url)])
   const input = page.locator('.canvas input[type=text]')
-  await other.locator('.canvas').getByText(draft.title).waitFor()
+  await other.locator('.canvas header').getByText(draft.title).waitFor()
   await input.fill('北门')
   await button(page, '画布列表').click()
   await page.getByText(second.summary).click()
@@ -138,6 +141,7 @@ browserTest('从浮动列表切换前保存编辑，另一窗口同步当前画�
   assert.equal(await input.inputValue(), '西门')
   await other.locator('.canvas').getByText(second.title).waitFor()
   await button(page, '返回画布列表').click()
+  await other.locator('.canvas header').getByText('会话画布').waitFor()
   await button(page, '收起编辑区').click()
   await button(page, '编辑区').click()
   await page.locator('.canvas').getByText(draft.title).click()
@@ -145,13 +149,13 @@ browserTest('从浮动列表切换前保存编辑，另一窗口同步当前画�
   assert.equal(await input.inputValue(), '北门')
   assert.deepEqual(changes, [
     { revision: 1, data: { fields: { location: '北门', rewardAmount: 10 } } },
-    { revision: 2, open: true }, { revision: 2, open: true }
+    { revision: 2, open: true }, { revision: 2, open: false }, { revision: 2, open: true }
   ])
-  await other.locator('.canvas').getByText(draft.title).waitFor()
+  await other.locator('.canvas header').getByText(draft.title).waitFor()
   assert.equal(await other.locator('.canvas input[type=text]').inputValue(), '北门')
 })
 
-browserTest('画布保存失败时中止切换，保留输入供用户重试', async page => {
+browserTest('画布保存失败时中止返回和切换，保留输入供用户重试', async page => {
   const draft = canvas('东门', 1)
   const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排' }
   await setup(page, detail({ canvases: [draft, second] }))
@@ -165,7 +169,9 @@ browserTest('画布保存失败时中止切换，保留输入供用户重试', a
   const input = panel.locator('input[type=text]')
   await input.fill('北门')
   await button(panel, '返回画布列表').click()
-  await panel.getByText(second.title).click()
+  await panel.getByText('保存失败，请重试').waitFor()
+  await button(page, '画布列表').click()
+  await page.locator('.floating').getByText(second.title).click()
   await panel.getByText('保存失败，请重试').waitFor()
   assert.equal(await input.inputValue(), '北门')
   assert.ok(changes.length > 0 && changes.every(change => change.data && change.open === undefined))
@@ -195,7 +201,7 @@ browserTest('拖动编辑区左边缘调整并记住宽度，双击恢复默认�
   await handle.waitFor({ state: 'hidden' })
 })
 
-browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和输入，关闭后不再随消息发送', async page => {
+browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和输入，返回列表后不再随消息发送', async page => {
   const state = detail({ canvases: [canvas('东门', 1)] })
   await setup(page, state)
   const saves: AgentSchema<'CanvasChange'>[] = []
@@ -234,13 +240,13 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   assert.equal(saves[1].revision, 2)
   assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { draft: 3 })
   assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { draft: { fields: { location: '北门', rewardAmount: 10 } } })
-  await button(page, '画布操作').click()
-  await page.getByRole('menuitem', { name: '关闭画布' }).click()
+  await button(page, '返回画布列表').click()
   await page.locator('.canvas').getByText('会话画布', { exact: true }).waitFor()
   assert.equal(await page.locator('.canvas [aria-current=true]').count(), 0)
   await message(page).fill('再试一次')
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
   assert.equal(runs[1].forwardedProps?.canvasRevisions, undefined)
+  assert.equal(runs[1].forwardedProps?.a2uiClientDataModel, undefined)
 })
 
 browserTest('窗口按发起权追加，冲突保留输入，另一窗口逐项答复、审批并取得控制权', async page => {
@@ -987,12 +993,11 @@ browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可�
   assert.ok((await edit.locator('svg').boundingBox())!.width >= 16)
   assert.equal(await message(page).textContent(), '等一下发出')
   await edit.click()
-  await button(page, '画布操作').click()
-  await page.getByRole('menuitem', { name: '关闭画布' }).click()
+  await button(page, '返回画布列表').click()
   await page.locator('.canvas').getByText('会话画布', { exact: true }).waitFor()
   assert.equal(await page.locator('.canvas [aria-current=true]').count(), 0)
   await page.getByText('填写地点和报酬。').click()
-  await button(page, '画布操作').waitFor()
+  await button(page, '返回画布列表').waitFor()
   await page.setViewportSize({ width: 1280, height: 800 })
   await page.locator('.side-editor').waitFor()
   assert.equal(await location.inputValue(), '北门')
