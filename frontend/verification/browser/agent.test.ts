@@ -817,9 +817,18 @@ browserTest('输入框按可用宽度展开，长文在框内滚动，删短后�
   const entry = page.locator('.composer .entry')
   await input.fill('下午能送到吗？')
   const height = (await entry.boundingBox())!.height
+  const mode = button(page, '操作确认方式，逐项确认')
+  const compact = (await mode.boundingBox())!
+  const edit = (await input.boundingBox())!
+  assert.ok(edit.x + edit.width <= compact.x)
+  assert.ok(compact.x + compact.width <= (await button(page, '发送').boundingBox())!.x)
   await input.press('Shift+Enter')
   await page.locator('.entry.expanded').waitFor()
+  await page.keyboard.insertText('送到南门。')
+  assert.equal(await input.evaluate(el => getComputedStyle(el, '::before').content), 'none')
   assert.ok((await entry.boundingBox())!.height > height)
+  assert.equal((await mode.boundingBox())!.x, compact.x)
+  assert.equal((await mode.boundingBox())!.y, (await button(page, '发送').boundingBox())!.y)
   await input.fill('帮我查一下仙林校区的任务，尽量选下午三点之前能送到的。')
   await page.locator('.entry:not(.expanded)').waitFor()
   await page.setViewportSize({ width: 375, height: 812 })

@@ -138,12 +138,12 @@ defineExpose({
 </script>
 
 <template>
-  <EditorContent :editor="editor" />
+  <EditorContent :editor="editor" :class="{ 'is-empty': !text }" />
 </template>
 
 <style scoped>
 :deep(.tiptap p) { margin: 0; }
-:deep(.tiptap:has(> p:only-child > br:only-child))::before {
+.is-empty :deep(.tiptap)::before {
   content: attr(placeholder);
   float: left;
   height: 0;
