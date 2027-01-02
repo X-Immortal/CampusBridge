@@ -13,6 +13,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.ApplicationEventPublisher;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,7 +27,7 @@ class UserFollowServiceTest {
 
     @Test
     void rejectsFollowingOneselfBeforeLookingUpTheAccount() {
-        assertRejected(ErrorCode.INVALID_REQUEST, () -> service.follow(11L, 11L));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> service.follow(uid(11), uid(11)));
 
         verifyNoInteractions(users, follows, events);
     }
@@ -35,9 +36,9 @@ class UserFollowServiceTest {
     @NullSource
     @ValueSource(ints = 0)
     void rejectsMissingAndDisabledTargets(Integer enabled) {
-        when(users.enabledForShare(17L)).thenReturn(enabled);
+        when(users.enabledForShare(uid(17))).thenReturn(enabled);
 
-        assertRejected(ErrorCode.USER_NOT_FOUND, () -> service.follow(11L, 17L));
+        assertRejected(ErrorCode.USER_NOT_FOUND, () -> service.follow(uid(11), uid(17)));
 
         verifyNoInteractions(follows, events);
     }

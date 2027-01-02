@@ -37,6 +37,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -56,13 +57,13 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<TaskView> listTasks(TaskQuery query, Long viewer) {
+    public PagedResult<TaskView> listTasks(TaskQuery query, UUID viewer) {
         return page(tasks.selectRecruiting(new Page<>(query.getPage(), query.getSize()), query, LocalDateTime.now()));
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query) {
+    public PagedResult<TaskView> listMyTasks(UUID userId, MyTaskQuery query) {
         return page(tasks.selectWorkspace(new Page<>(query.getPage(), query.getSize()), userId, query));
     }
 
@@ -74,31 +75,31 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaskCategory> preferredCategories(long userId, int limit) {
+    public List<TaskCategory> preferredCategories(UUID userId, int limit) {
         return applications.selectPreferredCategories(userId, limit);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<RewardType> preferredRewards(long userId, int limit) {
+    public List<RewardType> preferredRewards(UUID userId, int limit) {
         return applications.selectPreferredRewardTypes(userId, limit);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Campus> preferredCampuses(long userId, int limit) {
+    public List<Campus> preferredCampuses(UUID userId, int limit) {
         return tasks.selectPreferredCampuses(userId, limit);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public long pendingCount(long userId) {
+    public long pendingCount(UUID userId) {
         return tasks.countPending(userId, LocalDateTime.now());
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<TaskOverviewItem> pending(long userId, PageQuery query) {
+    public PagedResult<TaskOverviewItem> pending(UUID userId, PageQuery query) {
         LocalDateTime now = LocalDateTime.now();
         long total = tasks.countPending(userId, now);
         long offset = (query.getPage() - 1L) * query.getSize();
@@ -113,7 +114,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView getTaskDetail(Long id, Long user) {
+    public TaskView getTaskDetail(UUID id, UUID user) {
         var view = tasks.selectVisibleDetail(id, user, CurrentCaller.isAdmin(user));
         if (view == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -123,7 +124,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @VerifiedAccount
-    public TaskView createTask(Long user, CreateTaskRequest form) {
+    public TaskView createTask(UUID user, CreateTaskRequest form) {
         Task task = new Task();
         task.setRequesterId(user);
         apply(task, form);
@@ -131,7 +132,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView cancelTask(Long operatorId, Long taskId) {
+    public TaskView cancelTask(UUID operatorId, UUID taskId) {
         Task task = workflow.lock(taskId);
         TaskWorkflow.owner(operatorId, task.getRequesterId());
         TaskStatus previous = task.getStatus();
@@ -146,7 +147,7 @@ public class TaskServiceImpl implements TaskService {
 
     @Override
     @VerifiedAccount
-    public TaskView edit(long user, long id, EditTaskRequest form) {
+    public TaskView edit(UUID user, UUID id, EditTaskRequest form) {
         var task = workflow.lock(id);
         TaskWorkflow.owner(user, task.getRequesterId());
         TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getTermsVersion() == form.termsVersion());
@@ -163,7 +164,7 @@ public class TaskServiceImpl implements TaskService {
     }
 
     @Override
-    public TaskView extend(long user, long id, LocalDateTime deadline) {
+    public TaskView extend(UUID user, UUID id, LocalDateTime deadline) {
         var task = workflow.lock(id);
         TaskWorkflow.owner(user, task.getRequesterId());
         TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS);

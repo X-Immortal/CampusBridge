@@ -4,9 +4,9 @@
 
   <resultMap id="application" type="com.campusbridge.task.dto.view.TaskApplicationView">
     <constructor>
-      <idArg column="id" javaType="java.lang.Long"/>
-      <arg column="task_id" javaType="java.lang.Long"/>
-      <arg column="applicant_id" javaType="java.lang.Long"/>
+      <idArg column="id" javaType="java.util.UUID"/>
+      <arg column="task_id" javaType="java.util.UUID"/>
+      <arg column="applicant_id" javaType="java.util.UUID"/>
       <arg column="message" javaType="java.lang.String"/>
       <arg column="terms_version" javaType="_int"/>
       <arg column="status" javaType="com.campusbridge.task.enums.ApplicationStatus"/>

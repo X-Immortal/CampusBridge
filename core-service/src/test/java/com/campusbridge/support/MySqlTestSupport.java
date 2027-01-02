@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 
+import static com.campusbridge.support.TestIds.newId;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Requires.MySql
@@ -31,45 +32,50 @@ public abstract class MySqlTestSupport {
     @Autowired
     final void useTestDatabase(JdbcTemplate database) {
         assertThat(database.queryForObject("SELECT DATABASE()", String.class)).endsWith("_test");
-        jdbc = database;
+        jdbc = new UuidJdbcTemplate(database.getDataSource());
     }
 
     protected String newEmail() {
         return UUID.randomUUID() + "@example.test";
     }
 
-    protected long insertUser() {
+    protected UUID insertUser() {
         return insertUser(UserRole.USER);
     }
 
-    protected long insertUser(UserRole role) {
-        String email = newEmail();
-        jdbc.update("INSERT INTO users(email,password_hash,role) VALUES(?,'unused',?)", email, role.name());
-        return jdbc.queryForObject("SELECT id FROM users WHERE email=?", Long.class, email);
-    }
-
-    protected long insertUserWithProfile(String nickname) {
-        return insertUserWithProfile(nickname, UserRole.USER);
-    }
-
-    protected long insertUserWithProfile(String nickname, UserRole role) {
-        long id = insertUser(role);
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,?)", id, nickname);
+    protected UUID insertUser(UserRole role) {
+        UUID id = newId();
+        jdbc.update("INSERT INTO users(id,email,password_hash,role) VALUES(?,?,'unused',?)",
+                id, newEmail(), role.name());
         return id;
     }
 
-    protected long insertImage(long uploader, FilePurpose purpose) {
-        String path = UUID.randomUUID() + ".png";
-        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
-                + " VALUES(?,?,?,'test.png','image/png',1)", uploader, purpose.name(), path);
-        return jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", Long.class, path);
+    protected UUID insertUserWithProfile(String nickname) {
+        return insertUserWithProfile(nickname, UserRole.USER);
     }
 
-    protected void insertVerification(long userId) {
-        long evidence = insertImage(userId, FilePurpose.VERIFICATION);
-        jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                + "student_number_hash,school,evidence_file_id,status)"
-                + " VALUES(?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')",
-                userId, "fixture-" + userId, evidence);
+    protected UUID insertUserWithProfile(String nickname, UserRole role) {
+        UUID id = insertUser(role);
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES(?,?,?)", newId(), id, nickname);
+        return id;
+    }
+
+    protected UUID insertImage(UUID uploader, FilePurpose purpose) {
+        UUID id = newId();
+        String path = id + ".png";
+        jdbc.update("""
+                INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)
+                VALUES(?,?,?,?,'test.png','image/png',1)
+                """, id, uploader, purpose.name(), path);
+        return id;
+    }
+
+    protected void insertVerification(UUID userId) {
+        UUID evidence = insertImage(userId, FilePurpose.VERIFICATION);
+        jdbc.update("""
+                INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_cipher,
+                        student_number_hash,school,evidence_file_id,status)
+                VALUES(?,?,'fixture','fixture',SHA2(?,256),'测试学校',?,'VERIFIED')
+                """, newId(), userId, "fixture-" + userId, evidence);
     }
 }

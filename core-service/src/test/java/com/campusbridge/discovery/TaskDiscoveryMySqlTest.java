@@ -3,9 +3,11 @@ package com.campusbridge.discovery;
 import com.campusbridge.discovery.service.RecommendationService;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
+import static com.campusbridge.support.TestIds.newId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
@@ -19,17 +21,19 @@ class TaskDiscoveryMySqlTest extends TaskBrowseMySqlSupport {
     @Test
     void contentTitlesOnlyIncludeReadableReferencesForEachViewer() throws Exception {
         String path = "/content/titles";
-        long cancelled = task("cancelled", "CANCELLED", 5);
-        long pending = task("pending", "PENDING_REVIEW", 5);
-        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'申请')",
-                cancelled, provider);
-        jdbc.update("INSERT INTO posts(author_id,title,content,status,comments_closed) VALUES (?,?,?,'PUBLISHED',TRUE)",
-                owner, prefix + "CLOSED", "正文");
+        UUID cancelled = task("cancelled", "CANCELLED", 5);
+        UUID pending = task("pending", "PENDING_REVIEW", 5);
+        jdbc.update("INSERT INTO task_applications(id,task_id,applicant_id,message) VALUES (?,?,?,'申请')",
+                newId(), cancelled, provider);
+        jdbc.update("""
+                INSERT INTO posts(id,author_id,title,content,status,comments_closed)
+                VALUES (?,?,?,?,'PUBLISHED',TRUE)
+                """, newId(), owner, prefix + "CLOSED", "正文");
         for (String state : new String[]{"HIDDEN", "DELETED"}) {
-            jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES (?,?,?,?)",
-                    owner, prefix + state, "正文", state);
+            jdbc.update("INSERT INTO posts(id,author_id,title,content,status) VALUES (?,?,?,?,?)",
+                newId(), owner, prefix + state, "正文", state);
         }
-        String[] postIds = jdbc.queryForList("SELECT id FROM posts WHERE author_id=?", Long.class, owner)
+        String[] postIds = jdbc.queryForList("SELECT id FROM posts WHERE author_id=?", UUID.class, owner)
                 .stream().map(String::valueOf).toArray(String[]::new);
         String[] taskIds = {String.valueOf(cancelled), String.valueOf(pending)};
         mvc.perform(get(path).header("Authorization", bearer(owner)))
@@ -53,8 +57,8 @@ class TaskDiscoveryMySqlTest extends TaskBrowseMySqlSupport {
     @Test
     void discoveryComposesThePublicProfileAndPublishedTasks() throws Exception {
         createWorkspace();
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname,interest_tags) VALUES(?, '路人', JSON_ARRAY('看书'))",
-                owner);
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname,interest_tags) VALUES(?,?, '路人', JSON_ARRAY('看书'))",
+                newId(), owner);
         task("unpublished", "PENDING_REVIEW", 12);
         jdbc.update("UPDATE tasks SET status='PENDING_CONFIRMATION',delivery_location='图书馆' "
                 + "WHERE requester_id=? AND status='IN_PROGRESS'", owner);

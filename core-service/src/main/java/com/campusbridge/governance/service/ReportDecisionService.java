@@ -13,28 +13,29 @@ import com.campusbridge.governance.dto.view.ReportView;
 import com.campusbridge.governance.entity.ContentReport;
 import com.campusbridge.governance.entity.ModerationDecision;
 import com.campusbridge.governance.enums.ReportState;
+import java.util.UUID;
 
 public interface ReportDecisionService {
-    MyReport submit(long userId, CreateReport body);
+    MyReport submit(UUID userId, CreateReport body);
 
-    ModerationDecision dismiss(long reportId, long admin, DismissReportRequest request);
+    ModerationDecision dismiss(UUID reportId, UUID admin, DismissReportRequest request);
 
-    ModerationDecision punish(long reportId, long admin, PunishReportRequest request);
+    ModerationDecision punish(UUID reportId, UUID admin, PunishReportRequest request);
 
-    ContentReport get(long id);
+    ContentReport get(UUID id);
 
-    ReportView detail(long id);
+    ReportView detail(UUID id);
 
-    FileContent image(long id, long fileId);
+    FileContent image(UUID id, UUID fileId);
 
-    PagedResult<MyReport> mine(long userId, ReportState status, int page, int size);
+    PagedResult<MyReport> mine(UUID userId, ReportState status, int page, int size);
 
-    PagedResult<ContentReport> list(Long reporter, ReportState status, ReportTarget type, Long targetId,
+    PagedResult<ContentReport> list(UUID reporter, ReportState status, ReportTarget type, UUID targetId,
                                     int page, int size);
 
     PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size);
 
-    ReportDecisionView visibleDecision(long reportId, long viewer);
+    ReportDecisionView visibleDecision(UUID reportId, UUID viewer);
 
-    ModerationDecision decision(long id);
+    ModerationDecision decision(UUID id);
 }

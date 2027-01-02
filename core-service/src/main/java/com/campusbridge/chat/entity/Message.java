@@ -7,21 +7,23 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.chat.enums.MessageType;
+import java.util.UUID;
 import lombok.Data;
 import java.time.LocalDateTime;
 
 @Data
 @TableName("messages")
 public class Message {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long conversationId;
-    private Long senderId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID conversationId;
+    private long messageSequence;
+    private UUID senderId;
     private MessageType type;
     private String content;
-    private Long fileId;
+    private UUID fileId;
     private MessageContextType contextType;
-    private Long contextId;
+    private UUID contextId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
 }

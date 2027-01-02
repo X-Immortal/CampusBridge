@@ -14,6 +14,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -28,16 +29,16 @@ public class MessageReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public Evidence snapshot(long targetId, long reporterId) {
+    public Evidence snapshot(UUID targetId, UUID reporterId) {
         Message target = messages.selectOwnedById(targetId, reporterId);
         if (target == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
-        long conversationId = target.getConversationId();
-        List<Message> window = new ArrayList<>(messages.before(conversationId, targetId, 4));
+        UUID conversationId = target.getConversationId();
+        List<Message> window = new ArrayList<>(messages.before(conversationId, target.getMessageSequence(), 4));
         Collections.reverse(window);
         window.add(target);
-        window.addAll(messages.after(conversationId, targetId, 4));
+        window.addAll(messages.after(conversationId, target.getMessageSequence(), 4));
         var fileIds = window.stream().map(Message::getFileId).filter(Objects::nonNull).distinct().toList();
         List<MessageEvidence> snapshot = window.stream().map(MessageEvidence::from).toList();
         return new Evidence(target.getSenderId(),
@@ -45,8 +46,8 @@ public class MessageReportHandler implements ReportTargetHandler {
                         "targetContent", Objects.requireNonNullElse(target.getContent(), "")), fileIds);
     }
 
-    private record MessageEvidence(long id, long senderId, MessageType type, String content, Long fileId,
-                                   MessageContextType contextType, Long contextId, LocalDateTime createdAt) {
+    private record MessageEvidence(UUID id, UUID senderId, MessageType type, String content, UUID fileId,
+                                   MessageContextType contextType, UUID contextId, LocalDateTime createdAt) {
         private static MessageEvidence from(Message message) {
             return new MessageEvidence(message.getId(), message.getSenderId(), message.getType(), message.getContent(),
                     message.getFileId(), message.getContextType(), message.getContextId(), message.getCreatedAt());
@@ -54,7 +55,7 @@ public class MessageReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public void punish(long targetId, long adminId, String reason) {
+    public void punish(UUID targetId, UUID adminId, String reason) {
         // 举报裁决保留原消息，治理模块负责账号处分。
     }
 }

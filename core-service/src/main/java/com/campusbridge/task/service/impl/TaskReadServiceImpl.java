@@ -31,6 +31,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -52,7 +53,7 @@ public class TaskReadServiceImpl implements TaskReadService {
     private final ApiPaths apiPaths;
 
     @Override
-    public TaskParticipants participants(long taskId, long viewer) {
+    public TaskParticipants participants(UUID taskId, UUID viewer) {
         var task = tasks.selectById(taskId);
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -63,7 +64,7 @@ public class TaskReadServiceImpl implements TaskReadService {
         return new TaskParticipants(taskId, task.getRequesterId(), task.getProviderId(), task.getStatus());
     }
 
-    private boolean handles(long taskId, Long viewer) {
+    private boolean handles(UUID taskId, UUID viewer) {
         if (!CurrentCaller.isAdmin(viewer)) {
             return false;
         }
@@ -72,18 +73,18 @@ public class TaskReadServiceImpl implements TaskReadService {
     }
 
     @Override
-    public Map<Long, CompletionCounts> completions(Set<Long> userIds) {
+    public Map<UUID, CompletionCounts> completions(Set<UUID> userIds) {
         return userIds.isEmpty() ? Map.of() : tasks.completions(userIds);
     }
 
     @Override
-    public BreachCounts breaches(long userId) {
+    public BreachCounts breaches(UUID userId) {
         return tasks.breaches(userId);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public TaskRecordView readRecord(long taskId, long viewer) {
+    public TaskRecordView readRecord(UUID taskId, UUID viewer) {
         var record = visibleRecord(taskId, viewer);
         if (record == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -93,7 +94,7 @@ public class TaskReadServiceImpl implements TaskReadService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public TaskRecordView visibleRecord(long taskId, Long viewer) {
+    public TaskRecordView visibleRecord(UUID taskId, UUID viewer) {
         if (viewer == null) {
             return null;
         }
@@ -114,7 +115,7 @@ public class TaskReadServiceImpl implements TaskReadService {
                 task.getRewardType() == RewardType.ONLINE ? escrow.status(taskId) : null);
     }
 
-    private List<CompletionSubmissionView> attachments(long taskId, List<CompletionProof> submissions) {
+    private List<CompletionSubmissionView> attachments(UUID taskId, List<CompletionProof> submissions) {
         if (submissions.isEmpty()) {
             return List.of();
         }

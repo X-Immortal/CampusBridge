@@ -15,6 +15,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -37,9 +38,9 @@ class TaskDiscoveryControllerTest implements TestCaller {
 
     @Test
     void authenticatedListPassesTheCurrentUserToDiscovery() throws Exception {
-        asVerified(7L);
+        asVerified(uid(7));
         mvc.perform(get("/tasks")).andExpect(status().isOk());
-        verify(tasks).listTasks(any(TaskQuery.class), eq(7L));
+        verify(tasks).listTasks(any(TaskQuery.class), eq(uid(7)));
     }
 
     @Test

@@ -13,14 +13,15 @@ import org.springframework.stereotype.Component;
 public class JwtUserAuthenticationConverter implements Converter<Jwt, AbstractAuthenticationToken> {
     @Override
     public AbstractAuthenticationToken convert(Jwt jwt) {
-        if (jwt.getExpiresAt() == null || !(jwt.getClaims().get("verified") instanceof Boolean verified)
+        if (jwt.getSubject() == null || jwt.getExpiresAt() == null
+                || !(jwt.getClaims().get("verified") instanceof Boolean verified)
                 || !(jwt.getClaims().get("sid") instanceof String sid)
                 || !(jwt.getClaims().get("role") instanceof String role)) {
             throw new InvalidBearerTokenException("Missing access token identity");
         }
         try {
-            long id = Long.parseLong(jwt.getSubject());
-            if (id <= 0 || !UUID.fromString(sid).toString().equals(sid)) {
+            UUID id = UUID.fromString(jwt.getSubject());
+            if (!id.toString().equals(jwt.getSubject()) || !UUID.fromString(sid).toString().equals(sid)) {
                 throw new IllegalArgumentException("Invalid subject or session ID");
             }
             var principal = new UserPrincipal(id, sid, UserRole.valueOf(role), verified);

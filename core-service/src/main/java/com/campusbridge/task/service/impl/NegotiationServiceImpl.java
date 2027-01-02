@@ -18,6 +18,7 @@ import com.campusbridge.task.mapper.TaskNegotiationMapper;
 import com.campusbridge.task.service.NegotiationService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,7 @@ public class NegotiationServiceImpl implements NegotiationService {
     private final TaskNegotiationMapper negotiations;
 
     @Override
-    public NegotiationView propose(long user, long taskId, ProposeNegotiationRequest form) {
+    public NegotiationView propose(UUID user, UUID taskId, ProposeNegotiationRequest form) {
         Task task = executing(user, taskId);
         var now = LocalDateTime.now().withNano(0);
         workflow.expireNegotiation(task, NegotiationExpiry.TIMEOUT, now, null, null);
@@ -51,12 +52,12 @@ public class NegotiationServiceImpl implements NegotiationService {
     }
 
     @Override
-    public NegotiationView handle(long user, long taskId, long negotiationId, HandleNegotiationRequest form) {
+    public NegotiationView handle(UUID user, UUID taskId, UUID negotiationId, HandleNegotiationRequest form) {
         Task task = executing(user, taskId);
         var row = negotiations.lockPending(taskId);
         var now = LocalDateTime.now().withNano(0);
-        TaskWorkflow.require(row != null && row.getId() == negotiationId && !row.expiredAt(now));
-        if ((row.getInitiatorId() == user) != (form.action() == NegotiationAction.WITHDRAW)) {
+        TaskWorkflow.require(row != null && row.getId().equals(negotiationId) && !row.expiredAt(now));
+        if ((row.getInitiatorId().equals(user)) != (form.action() == NegotiationAction.WITHDRAW)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         TaskWorkflow.validate(form.action() == NegotiationAction.REJECT || form.rejectionReason() == null,
@@ -85,7 +86,7 @@ public class NegotiationServiceImpl implements NegotiationService {
     private record Decision(NegotiationStatus status, TaskEventType event, NotificationType notice, String title) {
     }
 
-    private Task executing(long user, long taskId) {
+    private Task executing(UUID user, UUID taskId) {
         var task = workflow.lock(taskId);
         if (!task.participant(user)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
@@ -95,7 +96,7 @@ public class NegotiationServiceImpl implements NegotiationService {
         return task;
     }
 
-    private long peer(Task task, long user) {
-        return task.getRequesterId() == user ? task.getProviderId() : task.getRequesterId();
+    private UUID peer(Task task, UUID user) {
+        return task.getRequesterId().equals(user) ? task.getProviderId() : task.getRequesterId();
     }
 }

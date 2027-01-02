@@ -17,35 +17,36 @@ import org.springframework.test.context.transaction.TestTransaction;
 import org.springframework.transaction.annotation.Transactional;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.newId;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 
 @Transactional
 class TaskReviewMySqlTest extends MySqlTestSupport {
     @Autowired private ReviewService reviews;
-    private long requester;
-    private long provider;
-    private long task;
+    private UUID requester;
+    private UUID provider;
+    private UUID task;
 
     @BeforeEach
     void createTask() {
         requester = insertUserWithProfile("发布同学");
         provider = insertUserWithProfile("接单同学");
         jdbc.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                INSERT INTO tasks(id,category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status,route_hint,provider_id,accepted_at)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
+                VALUES (?,'ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',?,
                     '校内协作','COMPLETED','私密位置',?,NOW())
-                """,
-                requester, provider);
-        task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, requester);
+                """, newId(), requester, provider);
+        task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", UUID.class, requester);
     }
 
     @Test
     void roleProfileUsesReceivedReviewsAndAllCompletedTasks() {
-        long avatar = insertImage(requester, FilePurpose.AVATAR);
+        UUID avatar = insertImage(requester, FilePurpose.AVATAR);
         jdbc.update("UPDATE user_profiles SET avatar_file_id=? WHERE user_id=?", avatar, requester);
         insertVerification(requester);
         var request = new CreateReviewRequest(5, "及时送达");
@@ -83,20 +84,20 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
         TestTransaction.end();
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() ->
                 assertThat(jdbc.queryForList("""
-                        SELECT CONCAT(related_type, ':', related_id) FROM notifications
+                        SELECT CONCAT(related_type, ':', BIN_TO_UUID(related_id)) FROM notifications
                         WHERE receiver_id=? AND type='REVIEW_RECEIVED'
                         """, String.class, provider)).containsExactly("TASK:" + task));
     }
 
     @Test
     void batchCountsSeparateRolesAndIncludesUsersWithoutReviews() {
-        long unrated = insertUserWithProfile("尚无评价");
+        UUID unrated = insertUserWithProfile("尚无评价");
         reviews.createReview(provider, task, new CreateReviewRequest(5, "配合及时"));
         complete(provider, requester, 2);
         complete(provider, requester, 4);
         complete(unrated, requester, null);
 
-        var profiles = reviews.publicReputations(Set.of(provider, requester, unrated, -1L));
+        var profiles = reviews.publicReputations(Set.of(provider, requester, unrated, uid(999)));
         assertThat(profiles).containsOnlyKeys(requester, provider, unrated);
         var summary = profiles.get(requester).reviewSummary();
         assertThat(summary.averageRating()).isCloseTo(11.0 / 3, org.assertj.core.data.Offset.offset(0.0001));
@@ -112,16 +113,16 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
         assertThat(reviews.publicReputations(Set.of())).isEmpty();
     }
 
-    private void complete(long publisher, long worker, Integer rating) {
+    private void complete(UUID publisher, UUID worker, Integer rating) {
         String title = UUID.randomUUID().toString();
         jdbc.update("""
-                INSERT INTO tasks(category,matching_mode,description,campus,location,deadline,
+                INSERT INTO tasks(id,category,matching_mode,description,campus,location,deadline,
                     delivery_deadline,reward_type,
                     completion_standard,requester_id,title,status,provider_id,accepted_at)
-                VALUES ('ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
+                VALUES (?,'ERRAND','DIRECT_ACCEPT','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',?,?,'COMPLETED',?,NOW())
-                """, publisher, title, worker);
-        long id = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", Long.class, title);
+                """, newId(), publisher, title, worker);
+        UUID id = jdbc.queryForObject("SELECT id FROM tasks WHERE title=?", UUID.class, title);
         if (rating != null) {
             reviews.createReview(publisher, id, new CreateReviewRequest(rating, "履约记录"));
         }
@@ -129,7 +130,7 @@ class TaskReviewMySqlTest extends MySqlTestSupport {
 
     @Test
     void unrelatedUsersCannotLeaveReviews() {
-        long outsider = insertUserWithProfile("第三人");
+        UUID outsider = insertUserWithProfile("第三人");
         var request = new CreateReviewRequest(5, "");
         assertRejected(ErrorCode.ACCESS_DENIED, () -> reviews.createReview(outsider, task, request));
     }

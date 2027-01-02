@@ -1,17 +1,18 @@
 package com.campusbridge.chat.service;
 
 import com.campusbridge.chat.entity.Conversation;
+import java.util.UUID;
 
 public interface ChatAccess {
-    Conversation owned(long id, long userId);
+    Conversation owned(UUID id, UUID userId);
 
-    Conversation lockOwned(long id, long userId);
+    Conversation lockOwned(UUID id, UUID userId);
 
-    Conversation lockPair(long a, long b);
+    Conversation lockPair(UUID a, UUID b);
 
-    void lockExistingPair(long a, long b);
+    void lockExistingPair(UUID a, UUID b);
 
-    void requireEnabled(long a, long b);
+    void requireEnabled(UUID a, UUID b);
 
-    void checkBlocks(long a, long b);
+    void checkBlocks(UUID a, UUID b);
 }

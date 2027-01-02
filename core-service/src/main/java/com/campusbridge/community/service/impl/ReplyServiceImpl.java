@@ -18,11 +18,11 @@ import com.campusbridge.community.mapper.PostMapper;
 import com.campusbridge.community.mapper.ReplyMapper;
 import com.campusbridge.community.service.ReplyService;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
-
 
 @Transactional
 @Service
@@ -35,7 +35,7 @@ public class ReplyServiceImpl implements ReplyService {
     private final ApiPaths apiPaths;
 
     @Override
-    public ReplyView createReply(Long userId, Long postId, CreateReplyRequest request) {
+    public ReplyView createReply(UUID userId, UUID postId, CreateReplyRequest request) {
         var check = checker.check(ContentChecker.Mode.IMMEDIATE, request.content());
         ContentBlockedException.requireAllowed(check);
         Post post = postMapper.lock(postId);
@@ -44,7 +44,7 @@ public class ReplyServiceImpl implements ReplyService {
         }
 
         Reply parentReply = null;
-        Long rootReplyId = null;
+        UUID rootReplyId = null;
         if (request.parentReplyId() != null) {
             parentReply = replyMapper.lock(request.parentReplyId());
             if (parentReply == null || !postId.equals(parentReply.getPostId())
@@ -78,7 +78,7 @@ public class ReplyServiceImpl implements ReplyService {
     }
 
     @Override
-    public void deleteReply(long userId, long postId, long replyId) {
+    public void deleteReply(UUID userId, UUID postId, UUID replyId) {
         Reply reply = lockForRemoval(postId, replyId, true);
         if (!Objects.equals(reply.getAuthorId(), userId)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
@@ -90,20 +90,20 @@ public class ReplyServiceImpl implements ReplyService {
     }
 
     @Override
-    public void hideReply(long postId, long replyId) {
+    public void hideReply(UUID postId, UUID replyId) {
         Reply reply = lockForRemoval(postId, replyId, false);
         if (reply.getStatus() == ReplyStatus.PUBLISHED) {
             remove(reply, ReplyStatus.HIDDEN);
         }
     }
 
-    private Reply lockForRemoval(long postId, long replyId, boolean publicPostOnly) {
+    private Reply lockForRemoval(UUID postId, UUID replyId, boolean publicPostOnly) {
         Post post = postMapper.lock(postId);
         if (post == null || (publicPostOnly && !post.getStatus().isPubliclyVisible())) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
         Reply reply = replyMapper.lock(replyId);
-        if (reply == null || reply.getPostId() != postId) {
+        if (reply == null || !reply.getPostId().equals(postId)) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
         return reply;
@@ -135,7 +135,7 @@ public class ReplyServiceImpl implements ReplyService {
     }
 
     private void notifyReplyCreated(Post post, Reply reply, Reply parentReply) {
-        Long receiverId = parentReply == null ? post.getAuthorId() : parentReply.getAuthorId();
+        UUID receiverId = parentReply == null ? post.getAuthorId() : parentReply.getAuthorId();
         if (reply.getAuthorId().equals(receiverId)) {
             return;
         }

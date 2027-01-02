@@ -1,7 +1,6 @@
 package com.campusbridge.discovery;
 
 import com.campusbridge.discovery.service.impl.HomeServiceImpl;
-
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.discovery.controller.HomeController;
 import com.campusbridge.discovery.dto.view.HomeRecommendationsView;
@@ -16,9 +15,9 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
-
 import java.util.List;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.when;
 
@@ -38,11 +37,11 @@ class HomeControllerTest {
 
     @Test
     void recommendationsExposeOnlyPublicTaskAndPostFields() {
-        var post = new PostView(1L, 2L, "同学甲", null, null, "热门帖子", null, null,
+        var post = new PostView(uid(1), uid(2), "同学甲", null, null, "热门帖子", null, null,
                 null, null, null, null, null, 0, null, null, null, null);
         var task = new Task();
-        task.setId(3L);
-        task.setRequesterId(4L);
+        task.setId(uid(3));
+        task.setRequesterId(uid(4));
         task.setTitle("代取快递");
         task.setDeliveryLocation("5号宿舍楼");
         task.setRouteHint("不应公开的内部路线信息");

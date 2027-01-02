@@ -9,17 +9,18 @@ import com.campusbridge.task.dto.query.MyApplicationQuery;
 import com.campusbridge.task.dto.query.MyTaskQuery;
 import com.campusbridge.task.dto.query.TaskQuery;
 import java.util.List;
+import java.util.UUID;
 
 public interface TaskDiscoveryService {
-    PagedResult<TaskListItemView> listTasks(TaskQuery query, Long viewer);
+    PagedResult<TaskListItemView> listTasks(TaskQuery query, UUID viewer);
 
-    PagedResult<TaskListItemView> listMyTasks(long userId, MyTaskQuery query);
+    PagedResult<TaskListItemView> listMyTasks(UUID userId, MyTaskQuery query);
 
-    TaskDetailView getTaskDetail(long taskId, Long viewer);
+    TaskDetailView getTaskDetail(UUID taskId, UUID viewer);
 
-    List<TaskCandidateView> listApplications(long userId, long taskId);
+    List<TaskCandidateView> listApplications(UUID userId, UUID taskId);
 
-    List<MyTaskApplicationView> listMyApplications(long userId);
+    List<MyTaskApplicationView> listMyApplications(UUID userId);
 
-    PagedResult<MyTaskApplicationView> applicationPage(long userId, MyApplicationQuery query);
+    PagedResult<MyTaskApplicationView> applicationPage(UUID userId, MyApplicationQuery query);
 }

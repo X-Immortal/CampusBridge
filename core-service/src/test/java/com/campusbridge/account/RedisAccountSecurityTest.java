@@ -54,7 +54,7 @@ class RedisAccountSecurityTest {
     void racingRotationsRevokeOnlyTheReplayedDevice() throws Exception {
         List<Object> events = new CopyOnWriteArrayList<>();
         var sessions = new RefreshSessionsImpl(new RefreshSessionStoreImpl(redis), events::add);
-        long account = System.nanoTime();
+        UUID account = UUID.randomUUID();
         var initial = sessions.open(account);
         var other = sessions.open(account);
         Runnable refresh = () -> sessions.rotate(sessions.validate(initial.cookie()));
@@ -73,17 +73,17 @@ class RedisAccountSecurityTest {
                 (address, subject, text) -> delivered.set(text.substring(4, 10)),
                 "a private test secret", 10, 100);
         String email = UUID.randomUUID() + "@example.test";
-        codes.issue(CodePurpose.REGISTER, 0, email, "127.0.0.1");
-        assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, 0, email, "127.0.0.1"))
+        codes.issue(CodePurpose.REGISTER, null, email, "127.0.0.1");
+        assertThatThrownBy(() -> codes.issue(CodePurpose.REGISTER, null, email, "127.0.0.1"))
                 .isInstanceOfSatisfying(RateLimitException.class, error -> {
                     assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_RATE_LIMITED);
                     assertThat(error.getRetryAfterSeconds()).isBetween(1L, 60L);
                 });
         assertRejected(ErrorCode.INVALID_EMAIL_CODE,
-                () -> codes.verify(CodePurpose.RESET_PASSWORD, 0, email, delivered.get()));
-        codes.verify(CodePurpose.REGISTER, 0, email, delivered.get());
+                () -> codes.verify(CodePurpose.RESET_PASSWORD, null, email, delivered.get()));
+        codes.verify(CodePurpose.REGISTER, null, email, delivered.get());
         assertRejected(ErrorCode.INVALID_EMAIL_CODE,
-                () -> codes.verify(CodePurpose.REGISTER, 0, email, delivered.get()));
+                () -> codes.verify(CodePurpose.REGISTER, null, email, delivered.get()));
     }
 
     @Test
@@ -118,9 +118,9 @@ class RedisAccountSecurityTest {
         }, "a private test secret", 1, 1);
         String email = UUID.randomUUID() + "@example.test";
         String ip = UUID.randomUUID().toString();
-        assertRejected(ErrorCode.EMAIL_SEND_FAILED, () -> codes.issue(CodePurpose.REGISTER, 0, email, ip));
-        codes.issue(CodePurpose.REGISTER, 0, email, ip);
-        assertThatThrownBy(() -> codes.issue(CodePurpose.RESET_PASSWORD, 0, email, ip))
+        assertRejected(ErrorCode.EMAIL_SEND_FAILED, () -> codes.issue(CodePurpose.REGISTER, null, email, ip));
+        codes.issue(CodePurpose.REGISTER, null, email, ip);
+        assertThatThrownBy(() -> codes.issue(CodePurpose.RESET_PASSWORD, null, email, ip))
                 .isInstanceOfSatisfying(RateLimitException.class, error -> {
                     assertThat(error.getErrorCode()).isEqualTo(ErrorCode.EMAIL_CODE_DAILY_LIMIT_REACHED);
                     assertThat(error.getRetryAfterSeconds()).isBetween(1L, 86400L);

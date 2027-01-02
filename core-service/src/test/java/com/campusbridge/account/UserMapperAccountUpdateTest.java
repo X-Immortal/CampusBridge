@@ -24,7 +24,7 @@ class UserMapperAccountUpdateTest extends MapperTestSupport {
         created.setCreatedAt(now);
         created.setUpdatedAt(now);
         assertThat(users.insert(created)).isOne();
-        long id = created.getId();
+        UUID id = created.getId();
         assertThat(jdbc.queryForObject("SELECT role FROM users WHERE id=?", String.class, id))
                 .isEqualTo("ADMIN");
         assertThat(users.selectById(id).getEnabled()).isOne();

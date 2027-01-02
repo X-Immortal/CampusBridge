@@ -18,6 +18,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import org.apache.ibatis.annotations.MapKey;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
@@ -26,25 +27,25 @@ import org.apache.ibatis.annotations.Param;
 public interface TaskMapper extends BaseMapper<Task> {
 
     @MapKey("userId")
-    Map<Long, CompletionCounts> completions(Set<Long> userIds);
+    Map<UUID, CompletionCounts> completions(Set<UUID> userIds);
 
-    BreachCounts breaches(long userId);
+    BreachCounts breaches(UUID userId);
 
-    TaskView selectVisibleDetail(@Param("id") Long id, @Param("viewer") Long viewer, @Param("admin") boolean admin);
+    TaskView selectVisibleDetail(@Param("id") UUID id, @Param("viewer") UUID viewer, @Param("admin") boolean admin);
 
-    default Task selectByIdForUpdate(Long id) {
+    default Task selectByIdForUpdate(UUID id) {
         return selectOne(Wrappers.<Task>lambdaQuery().eq(Task::getId, id).last("FOR UPDATE"));
     }
 
     Page<TaskView> selectRecruiting(Page<TaskView> page, @Param("query") TaskQuery query,
                                     @Param("now") LocalDateTime now);
 
-    Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") long viewer,
+    Page<TaskView> selectWorkspace(Page<TaskView> page, @Param("viewer") UUID viewer,
                                    @Param("query") MyTaskQuery query);
 
-    long countPending(long viewer, LocalDateTime now);
+    long countPending(UUID viewer, LocalDateTime now);
 
-    List<TaskOverviewItem> selectPending(long viewer, LocalDateTime now,
+    List<TaskOverviewItem> selectPending(UUID viewer, LocalDateTime now,
                                           long offset, int limit);
 
     List<TaskView> selectRecommendedTasks(@Param("size") int size, @Param("now") LocalDateTime now);
@@ -53,7 +54,7 @@ public interface TaskMapper extends BaseMapper<Task> {
         return update(task, Wrappers.<Task>lambdaUpdate().eq(Task::getId, task.getId()).eq(Task::getStatus, expected));
     }
 
-    default IPage<PublicTaskSummary> selectPublicSummaries(Page<Task> page, long userId) {
+    default IPage<PublicTaskSummary> selectPublicSummaries(Page<Task> page, UUID userId) {
         var rows = selectPage(page, Wrappers.<Task>lambdaQuery()
                 .select(Task::getId, Task::getTitle, Task::getDescription, Task::getCategory, Task::getMatchingMode,
                         Task::getStatus, Task::getRewardType, Task::getRewardAmount, Task::getRewardDescription,
@@ -67,7 +68,7 @@ public interface TaskMapper extends BaseMapper<Task> {
     }
 
     List<Campus> selectPreferredCampuses(
-            @Param("userId") Long userId,
+            @Param("userId") UUID userId,
             @Param("limit") int limit);
 
 }

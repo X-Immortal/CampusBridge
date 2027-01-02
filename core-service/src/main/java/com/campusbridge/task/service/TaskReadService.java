@@ -6,12 +6,13 @@ import com.campusbridge.task.dto.view.TaskParticipants;
 import com.campusbridge.task.dto.view.TaskRecordView;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public interface TaskReadService {
-    TaskRecordView readRecord(long taskId, long viewer);
-    TaskRecordView visibleRecord(long taskId, Long viewer);
-    TaskParticipants participants(long taskId, long viewer);
-    Map<Long, CompletionCounts> completions(Set<Long> userIds);
+    TaskRecordView readRecord(UUID taskId, UUID viewer);
+    TaskRecordView visibleRecord(UUID taskId, UUID viewer);
+    TaskParticipants participants(UUID taskId, UUID viewer);
+    Map<UUID, CompletionCounts> completions(Set<UUID> userIds);
 
-    BreachCounts breaches(long userId);
+    BreachCounts breaches(UUID userId);
 }

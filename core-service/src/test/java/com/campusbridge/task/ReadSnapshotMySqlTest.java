@@ -17,6 +17,7 @@ import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.mapper.TaskMapper;
 import com.campusbridge.task.service.CompletionService;
 import com.campusbridge.task.service.NegotiationService;
+import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
 import org.junit.jupiter.api.Test;
@@ -57,8 +58,8 @@ class ReadSnapshotMySqlTest extends TaskMySqlSupport {
 
     @Test
     void homepageUsesOneSnapshotWhenCompletionAndReviewCommitBetweenReads() {
-        long id = startTask();
-        long proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成")).getId();
+        UUID id = startTask();
+        UUID proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已完成")).getId();
         var ids = java.util.Set.of(provider);
         doAnswer(call -> {
             var completed = sql.getMapper(TaskMapper.class).completions(ids);
@@ -76,7 +77,7 @@ class ReadSnapshotMySqlTest extends TaskMySqlSupport {
 
     @Test
     void taskDetailKeepsTheSnapshotFromBeforeConcurrentRelease() {
-        long id = startTask();
+        UUID id = startTask();
         var release = negotiations.propose(provider, id, new ProposeNegotiationRequest("无法继续"));
         var agree = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
         doAnswer(call -> {
@@ -96,8 +97,8 @@ class ReadSnapshotMySqlTest extends TaskMySqlSupport {
 
     @Test
     void pendingPageKeepsTheCountSnapshotWhenLastApplicantWithdraws() {
-        long id = recruiting();
-        long application = apply(id, provider);
+        UUID id = recruiting();
+        UUID application = apply(id, provider);
         doAnswer(call -> {
             long total = sql.getMapper(TaskMapper.class).countPending(owner, call.getArgument(1));
             CompletableFuture.runAsync(() -> matching.withdrawApplication(provider, application))

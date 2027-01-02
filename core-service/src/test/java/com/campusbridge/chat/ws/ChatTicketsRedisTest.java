@@ -11,6 +11,7 @@ import org.springframework.test.context.ActiveProfiles;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.callTogether;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
@@ -22,11 +23,11 @@ class ChatTicketsRedisTest {
 
     @Test
     void concurrentConsumptionSucceedsOnceAndRevokedSessionCannotIssueAnotherTicket() throws Exception {
-        var session = sessions.open(16L);
-        String ticket = tickets.issue(16L, session.sid());
+        var session = sessions.open(uid(16));
+        String ticket = tickets.issue(uid(16), session.sid());
         var results = callTogether(() -> tickets.consume(ticket), () -> tickets.consume(ticket));
         assertThat(results).filteredOn(java.util.Objects::nonNull).hasSize(1);
         sessions.logout(session.cookie());
-        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> tickets.issue(16L, session.sid()));
+        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> tickets.issue(uid(16), session.sid()));
     }
 }

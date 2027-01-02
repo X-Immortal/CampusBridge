@@ -26,6 +26,7 @@ import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -34,9 +35,9 @@ import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.mock.web.MockMultipartFile;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -71,127 +72,129 @@ class PostIntegrityTest {
 
     @Test
     void editingCannotBypassPublishModeration() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(posts.lock(uid(10))).thenReturn(post(PostStatus.PUBLISHED));
         UpdatePostRequest request = new UpdatePostRequest("Updated title", "Details", List.of("代考"), null);
-        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.updatePost(1L, 10L, request));
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.updatePost(uid(1), uid(10), request));
         verify(posts, never()).updateContent(any(), any());
     }
 
     @Test
     void createRejectsContactTagsBeforeWritingPostOrImages() {
         var request = new CreatePostRequest("Title", "Details", List.of("微 信"));
-        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.createPost(1L, request));
+        assertRejected(ErrorCode.CONTENT_BLOCKED, () -> service.createPost(uid(1), request));
         verify(posts, never()).insert(any(Post.class));
-        verify(files, never()).save(anyLong(), any(), any());
+        verify(files, never()).save(any(UUID.class), any(), any());
     }
 
     @Test
     void statusCommandsRejectModeratedPosts() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PENDING_REVIEW));
-        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.reopenPost(1L, 10L));
-        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.closePost(1L, 10L));
-        verify(posts, never()).transition(anyLong(), any(), any());
+        when(posts.lock(uid(10))).thenReturn(post(PostStatus.HIDDEN), post(PostStatus.PENDING_REVIEW));
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.reopenPost(uid(1), uid(10)));
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.closePost(uid(1), uid(10)));
+        verify(posts, never()).transition(any(UUID.class), any(), any());
     }
 
     @ParameterizedTest
-    @CsvSource({"HIDDEN,", "HIDDEN,2", "DELETED,1"})
-    void unavailablePostIsNotDisclosedToTheViewer(PostStatus status, Long viewer) {
-        when(posts.selectDetailById(10L)).thenReturn(view(status));
-        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.detail(10L, viewer, false));
+    @CsvSource({"HIDDEN,", "HIDDEN,01950000-0000-7000-8000-000000000002",
+            "DELETED,01950000-0000-7000-8000-000000000001"})
+    void unavailablePostIsNotDisclosedToTheViewer(PostStatus status, UUID viewer) {
+        when(posts.selectDetailById(uid(10))).thenReturn(view(status));
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.detail(uid(10), viewer, false));
     }
 
     @Test
     void ownerCanReadHiddenPost() {
-        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.HIDDEN));
-        assertThat(service.detail(10L, 1L, false).post().id()).isEqualTo(10L);
-        verify(replies, never()).selectRoots(any(), anyLong(), any());
+        when(posts.selectDetailById(uid(10))).thenReturn(view(PostStatus.HIDDEN));
+        assertThat(service.detail(uid(10), uid(1), false).post().id()).isEqualTo(uid(10));
+        verify(replies, never()).selectRoots(any(), any(UUID.class), any());
     }
 
     @Test
     void postImagesAreSavedAndReferencedInSelectionOrder() {
         StoredFile stored = mock(StoredFile.class);
-        when(stored.getId()).thenReturn(3L);
+        when(stored.getId()).thenReturn(uid(3));
         MockMultipartFile image = new MockMultipartFile("files", "picture.png", "image/png", new byte[]{1});
-        when(files.save(1L, FilePurpose.POST, image)).thenReturn(stored);
-        when(postFiles.insert(10L, 3L, 0)).thenReturn(1);
+        when(files.save(uid(1), FilePurpose.POST, image)).thenReturn(stored);
+        when(postFiles.insert(uid(10), uid(3), 0)).thenReturn(1);
         when(posts.insert(any(Post.class))).thenAnswer(invocation -> {
-            ((Post) invocation.getArgument(0)).setId(10L);
+            ((Post) invocation.getArgument(0)).setId(uid(10));
             return 1;
         });
 
-        service.createPost(1L, request(), List.of(image));
+        service.createPost(uid(1), request(), List.of(image));
 
-        verify(postFiles).insert(10L, 3L, 0);
+        verify(postFiles).insert(uid(10), uid(3), 0);
     }
 
     @Test
     void postDetailLoadsImageMetadataInBatchAndKeepsSelectionOrder() {
         var first = new StoredFile();
-        first.setId(4L);
+        first.setId(uid(4));
         var second = new StoredFile();
-        second.setId(3L);
-        var fileIds = List.of(4L, 3L);
-        when(posts.selectDetailById(10L)).thenReturn(view(PostStatus.PUBLISHED));
-        when(postFiles.selectFileIds(10L)).thenReturn(fileIds);
-        when(files.metadataByIds(fileIds)).thenReturn(Map.of(3L, second, 4L, first));
+        second.setId(uid(3));
+        var fileIds = List.of(uid(4), uid(3));
+        when(posts.selectDetailById(uid(10))).thenReturn(view(PostStatus.PUBLISHED));
+        when(postFiles.selectFileIds(uid(10))).thenReturn(fileIds);
+        when(files.metadataByIds(fileIds)).thenReturn(Map.of(uid(3), second, uid(4), first));
 
-        assertThat(service.detail(10L, null, false).images()).extracting(FileView::fileUrl)
-                .containsExactly("/api/v1/posts/10/images/4", "/api/v1/posts/10/images/3");
+        assertThat(service.detail(uid(10), null, false).images()).extracting(FileView::fileUrl)
+                .containsExactly("/api/v1/posts/" + uid(10) + "/images/" + uid(4), "/api/v1/posts/" + uid(10)
+                        + "/images/" + uid(3));
         verify(files).metadataByIds(fileIds);
     }
 
     @Test
     void imageReadRechecksVisibilityAndPostAssociation() {
-        when(posts.selectImageOwner(10L, 3L)).thenReturn(post(PostStatus.HIDDEN));
-        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(10L, 3L, 2L));
-        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(10L, 4L, null));
+        when(posts.selectImageOwner(uid(10), uid(3))).thenReturn(post(PostStatus.HIDDEN));
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(uid(10), uid(3), uid(2)));
+        assertRejected(ErrorCode.POST_NOT_FOUND, () -> service.readImage(uid(10), uid(4), null));
         verify(files, never()).read(any());
     }
 
     @Test
     void replyIsInsertedOnlyWhenTheAtomicCountUpdateSucceeds() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(posts.lock(uid(10))).thenReturn(post(PostStatus.PUBLISHED));
         when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
-            invocation.<Reply>getArgument(0).setId(20L);
+            invocation.<Reply>getArgument(0).setId(uid(20));
             return 1;
         });
-        when(posts.incrementReplyCount(10L)).thenReturn(1, 0);
+        when(posts.incrementReplyCount(uid(10))).thenReturn(1, 0);
         var request = new CreateReplyRequest(null, "Reply");
-        replyService.createReply(2L, 10L, request);
-        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> replyService.createReply(2L, 10L, request));
-        verify(posts, times(2)).incrementReplyCount(10L);
+        replyService.createReply(uid(2), uid(10), request);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> replyService.createReply(uid(2), uid(10), request));
+        verify(posts, times(2)).incrementReplyCount(uid(10));
         verify(posts, never()).updateById(any(Post.class));
         verify(replies).insert(any(Reply.class));
     }
 
     @Test
     void pinningReplyDoesNotCreateAReaction() {
-        when(posts.lock(10L)).thenReturn(post(PostStatus.PUBLISHED));
+        when(posts.lock(uid(10))).thenReturn(post(PostStatus.PUBLISHED));
         Reply reply = new Reply();
-        reply.setId(20L);
-        reply.setPostId(10L);
+        reply.setId(uid(20));
+        reply.setPostId(uid(10));
         reply.setStatus(ReplyStatus.PUBLISHED);
-        reply.setAuthorId(2L);
-        when(replies.lock(20L)).thenReturn(reply);
-        when(posts.updatePinnedReply(10L, 20L)).thenReturn(1);
+        reply.setAuthorId(uid(2));
+        when(replies.lock(uid(20))).thenReturn(reply);
+        when(posts.updatePinnedReply(uid(10), uid(20))).thenReturn(1);
 
-        var result = interactionService.pinReply(1L, 10L, 20L);
-        assertThat(result.postId()).isEqualTo(10L);
-        assertThat(result.pinnedReplyId()).isEqualTo(20L);
+        var result = interactionService.pinReply(uid(1), uid(10), uid(20));
+        assertThat(result.postId()).isEqualTo(uid(10));
+        assertThat(result.pinnedReplyId()).isEqualTo(uid(20));
 
-        verify(posts).updatePinnedReply(10L, 20L);
+        verify(posts).updatePinnedReply(uid(10), uid(20));
         verify(interactions, never()).insert(any(PostInteraction.class));
     }
 
     private PostView.Row view(PostStatus status) {
-        return new PostView.Row(10L, 1L, null, null, List.of(), "Question", "Details", status,
+        return new PostView.Row(uid(10), uid(1), null, null, List.of(), "Question", "Details", status,
                 0, 0, 0, null, null, 0, null, null, null, null);
     }
 
     private Post post(PostStatus status) {
         Post post = new Post();
-        post.setId(10L);
-        post.setAuthorId(1L);
+        post.setId(uid(10));
+        post.setAuthorId(uid(1));
         post.setTitle("Question");
         post.setContent("Details");
         post.setStatus(status);

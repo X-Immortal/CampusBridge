@@ -25,6 +25,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -53,33 +54,34 @@ class TaskReadServiceImplTest {
     @Test
     void batchesAttachmentLinksAndMetadataWhileKeepingEachProofsProtectedUrls() {
         var task = new Task();
-        task.setId(10L);
-        task.setRequesterId(1L);
+        task.setId(uid(10));
+        task.setRequesterId(uid(1));
         var first = new CompletionProof();
-        first.setId(21L);
+        first.setId(uid(21));
         var second = new CompletionProof();
-        second.setId(20L);
+        second.setId(uid(20));
         var shared = new StoredFile();
-        shared.setId(30L);
+        shared.setId(uid(30));
         var other = new StoredFile();
-        other.setId(31L);
-        when(tasks.selectById(10L)).thenReturn(task);
-        when(proofs.selectForTask(10L)).thenReturn(List.of(first, second));
-        var proofIds = List.of(21L, 20L);
-        var fileIds = List.of(31L, 30L);
+        other.setId(uid(31));
+        when(tasks.selectById(uid(10))).thenReturn(task);
+        when(proofs.selectForTask(uid(10))).thenReturn(List.of(first, second));
+        var proofIds = List.of(uid(21), uid(20));
+        var fileIds = List.of(uid(31), uid(30));
         when(proofFiles.selectForProofs(proofIds))
-                .thenReturn(List.of(new ProofFile(21L, 31L), new ProofFile(21L, 30L), new ProofFile(20L, 30L)));
-        when(files.metadataByIds(fileIds)).thenReturn(Map.of(30L, shared, 31L, other));
+                .thenReturn(List.of(new ProofFile(uid(21), uid(31)), new ProofFile(uid(21), uid(30)),
+                        new ProofFile(uid(20), uid(30))));
+        when(files.metadataByIds(fileIds)).thenReturn(Map.of(uid(30), shared, uid(31), other));
 
-        var record = service.readRecord(10, 1);
+        var record = service.readRecord(uid(10), uid(1));
 
         assertThat(record.submissions()).extracting(CompletionSubmissionView::proof)
-                .extracting(proof -> proof.id()).containsExactly(21L, 20L);
+                .extracting(proof -> proof.id()).containsExactly(uid(21), uid(20));
         assertThat(record.submissions().get(0).attachments()).extracting(attachment -> attachment.fileUrl())
-                .containsExactly("/custom/api/tasks/10/completion/21/images/31",
-                        "/custom/api/tasks/10/completion/21/images/30");
+                .containsExactly("/custom/api/tasks/" + uid(10) + "/completion/" + uid(21) + "/images/" + uid(31),
+                        "/custom/api/tasks/" + uid(10) + "/completion/" + uid(21) + "/images/" + uid(30));
         assertThat(record.submissions().get(1).attachments()).extracting(attachment -> attachment.fileUrl())
-                .containsExactly("/custom/api/tasks/10/completion/20/images/30");
+                .containsExactly("/custom/api/tasks/" + uid(10) + "/completion/" + uid(20) + "/images/" + uid(30));
         verify(proofFiles).selectForProofs(proofIds);
         verify(files).metadataByIds(fileIds);
         verifyNoMoreInteractions(proofFiles, files);
@@ -87,7 +89,7 @@ class TaskReadServiceImplTest {
 
     @Test
     void deniesMissingTaskBeforeLoadingProofData() {
-        assertRejected(ErrorCode.TASK_NOT_FOUND, () -> service.readRecord(8, 99));
+        assertRejected(ErrorCode.TASK_NOT_FOUND, () -> service.readRecord(uid(8), uid(99)));
         verifyNoInteractions(disputes, proofs, proofFiles, histories, files);
     }
 }

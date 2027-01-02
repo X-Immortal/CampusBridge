@@ -19,6 +19,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -32,7 +33,7 @@ public class ContentServiceImpl implements ContentService {
     private final ApiPaths apiPaths;
 
     @Override
-    public List<ContentTitleView> titles(ContentTitleQuery query, long viewer) {
+    public List<ContentTitleView> titles(ContentTitleQuery query, UUID viewer) {
         if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()) {
             return List.of();
         }
@@ -41,7 +42,7 @@ public class ContentServiceImpl implements ContentService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<ContentItemView> listContent(ContentQuery query, Long viewerId) {
+    public PagedResult<ContentItemView> listContent(ContentQuery query, UUID viewerId) {
         Set<ContentItemType> types = query.getItemTypes();
         boolean allTypes = types == null || types.isEmpty();
         int page = query.getPage();
@@ -80,7 +81,7 @@ public class ContentServiceImpl implements ContentService {
                 .filter(row -> row.itemType() == ContentItemType.POST)
                 .map(ContentItemView.Row::sourceId)
                 .toList();
-        Map<Long, List<Long>> imagesByPost = postIds.isEmpty() ? Map.of()
+        Map<UUID, List<UUID>> imagesByPost = postIds.isEmpty() ? Map.of()
                 : contentMapper.selectPostImages(postIds).stream()
                         .collect(Collectors.groupingBy(ContentMapper.PostImage::postId,
                                 Collectors.mapping(ContentMapper.PostImage::fileId, Collectors.toList())));

@@ -3,6 +3,7 @@ package com.campusbridge.account;
 import com.campusbridge.account.service.UserFollowService;
 import com.campusbridge.account.service.UserProfileService;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -23,8 +24,8 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
     @Test
     void concurrentFollowNotifiesOnceAndMutualFollowDisappearsWhenEitherSideBlocks() throws Exception {
         String firstEmail = newEmail();
-        long first = register(firstEmail);
-        long second = register(newEmail());
+        UUID first = register(firstEmail);
+        UUID second = register(newEmail());
         String firstSession = authorization(firstEmail);
         String route = "/users/" + second;
         String avatar = profiles.updateAvatar(second, png("file", "avatar.png"));
@@ -41,7 +42,7 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
                 """, Integer.class, first, second)).isOne();
         mvc.perform(get(route + "/followers"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].userId").value(first))
+                .andExpect(jsonPath("$.data.items[0].userId").value(first.toString()))
                 .andExpect(jsonPath("$.data.items[0].mutualFollow").value(false));
         mvc.perform(get(route + "/profile"))
                 .andExpect(status().isOk())
@@ -72,25 +73,26 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
                 .andExpect(jsonPath("$.data[0].blockedNickname").value("测试同学"))
                 .andExpect(jsonPath("$.data[0].blockedAvatarUrl").value(avatar));
         mvc.perform(delete(route + "/follow").header("Authorization", firstSession)).andExpect(status().isNoContent());
-        mvc.perform(get("/users/9223372036854775807/followers")).andExpect(status().isNotFound());
+        mvc.perform(get("/users/{id}/followers", UUID.randomUUID())).andExpect(status().isNotFound());
     }
 
     @Test
     void nicknameSearchRanksExactMatchesBeforePaginating() throws Exception {
         String email = newEmail();
-        long partial = register(email);
-        long exact = register(newEmail());
-        jdbc.update("UPDATE user_profiles SET nickname = 'A校园书友' WHERE user_id = ?", partial);
-        jdbc.update("UPDATE user_profiles SET nickname = '校园书友', college = '文学院', bio = '一起读小说' "
-                + "WHERE user_id = ?", exact);
+        UUID partial = register(email);
+        UUID exact = register(newEmail());
+        String keyword = "校园书友" + exact.toString().substring(24);
+        jdbc.update("UPDATE user_profiles SET nickname=? WHERE user_id=?", "A" + keyword, partial);
+        jdbc.update("UPDATE user_profiles SET nickname=?, college='文学院', bio='一起读小说' WHERE user_id=?",
+                keyword, exact);
         String token = authorization(email);
 
         mvc.perform(post("/users/" + exact + "/follow").header("Authorization", token)).andExpect(status().isOk());
-        mvc.perform(get("/users/search").param("keyword", " 校园书友 ").param("size", "1")
+        mvc.perform(get("/users/search").param("keyword", " " + keyword + " ").param("size", "1")
                         .header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items[0].userId").value(exact))
+                .andExpect(jsonPath("$.data.items[0].userId").value(exact.toString()))
                 .andExpect(jsonPath("$.data.items[0].college").value("文学院"))
                 .andExpect(jsonPath("$.data.items[0].bio").value("一起读小说"))
                 .andExpect(jsonPath("$.data.items[0].followedByCurrentUser").value(true));
@@ -99,12 +101,12 @@ class UserRelationsIntegrationTest extends AccountIntegrationSupport {
                 .andExpect(jsonPath("$.data.total").value(0));
         mvc.perform(delete("/users/" + exact + "/follow").header("Authorization", token))
                 .andExpect(status().isNoContent());
-        mvc.perform(get("/users/search").param("keyword", "校园书友").header("Authorization", token))
+        mvc.perform(get("/users/search").param("keyword", keyword).header("Authorization", token))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.items[0].followedByCurrentUser").value(false));
-        mvc.perform(get("/users/search").param("keyword", "校园书友").param("size", "1").param("page", "2")
+        mvc.perform(get("/users/search").param("keyword", keyword).param("size", "1").param("page", "2")
                         .header("Authorization", token))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].userId").value(partial));
+                .andExpect(jsonPath("$.data.items[0].userId").value(partial.toString()));
     }
 }

@@ -9,14 +9,15 @@ import com.campusbridge.account.enums.UserRole;
 import com.campusbridge.account.enums.VerificationStatus;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.file.dto.view.FileContent;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface VerificationService {
-    VerificationSubmissionView submitImage(Long userId, CreateVerificationRequest request, MultipartFile file);
-    FileContent readImage(Long userId, UserRole role, Long verificationId);
-    VerificationCancelledView cancelPending(long userId, long verificationId);
-    VerificationDetail getMyLatest(Long userId);
+    VerificationSubmissionView submitImage(UUID userId, CreateVerificationRequest request, MultipartFile file);
+    FileContent readImage(UUID userId, UserRole role, UUID verificationId);
+    VerificationCancelledView cancelPending(UUID userId, UUID verificationId);
+    VerificationDetail getMyLatest(UUID userId);
     PagedResult<VerificationDetail> listPending(int page, int size);
     PagedResult<VerificationDetail> list(VerificationStatus status, String keyword, int page, int size);
-    VerificationReviewView review(Long adminUserId, Long verificationId, boolean approved, String rejectReason);
+    VerificationReviewView review(UUID adminUserId, UUID verificationId, boolean approved, String rejectReason);
 }

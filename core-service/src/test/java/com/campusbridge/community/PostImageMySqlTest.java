@@ -9,6 +9,7 @@ import com.campusbridge.governance.service.ReviewTicketService;
 import java.nio.charset.StandardCharsets;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpMethod;
@@ -25,10 +26,10 @@ class PostImageMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void imageRequiresBothCurrentAttachmentAndPostVisibility() {
-        long id = posts.createPost(owner, new CreatePostRequest("配图", "课程信息", List.of()),
+        UUID id = posts.createPost(owner, new CreatePostRequest("配图", "课程信息", List.of()),
                 List.of(postImage())).id();
-        long other = posts.createPost(owner, new CreatePostRequest("其他帖子", "资料", List.of())).id();
-        long image = posts.detail(id, null, false).images().get(0).id();
+        UUID other = posts.createPost(owner, new CreatePostRequest("其他帖子", "资料", List.of())).id();
+        UUID image = posts.detail(id, null, false).images().get(0).id();
         assertThat(posts.readImage(id, image, null)).isNotNull();
         assertRejected(ErrorCode.POST_NOT_FOUND, () -> posts.readImage(other, image, owner));
         posts.updatePost(owner, id, new UpdatePostRequest("报名", "活动签到", List.of(), null));
@@ -43,9 +44,9 @@ class PostImageMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void listedPostsExposeCoverImageAndImageCount() {
-        long illustrated = posts.createPost(owner, new CreatePostRequest("求图", "两张图", List.of()),
+        UUID illustrated = posts.createPost(owner, new CreatePostRequest("求图", "两张图", List.of()),
                 List.of(postImage(), postImage())).id();
-        long plain = posts.createPost(owner, new CreatePostRequest("纯文字", "没有配图", List.of())).id();
+        UUID plain = posts.createPost(owner, new CreatePostRequest("纯文字", "没有配图", List.of())).id();
         var firstFileId = posts.detail(illustrated, null, false).images().get(0).id();
         var byId = posts.listPosts(null, null, null, 1, 50).items().stream()
                 .collect(java.util.stream.Collectors.toMap(view -> view.id(), view -> view));
@@ -58,7 +59,7 @@ class PostImageMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void multipartPostEditCanExplicitlyClearImagesWithoutUploadingNewFiles() throws Exception {
-        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
+        UUID postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
                 List.of(postImage())).id();
         byte[] data = """
                 {"title":"课程资料更新","content":"新的内容","tags":["资料"],"keepFileIds":[]}
@@ -72,7 +73,7 @@ class PostImageMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void multipartPostEditAppendsImagesWhenKeepFileIdsIsOmittedAndEnforcesTheTotalLimit() throws Exception {
-        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
+        UUID postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of()),
                 Collections.nCopies(8, postImage())).id();
         var previousIds = posts.detail(postId, null, false).images().stream().map(FileView::id).toList();
         byte[] data = """

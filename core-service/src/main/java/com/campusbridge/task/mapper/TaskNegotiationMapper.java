@@ -5,17 +5,18 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.task.entity.TaskNegotiation;
 import com.campusbridge.task.enums.NegotiationStatus;
 import java.util.List;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 
 @Mapper
 public interface TaskNegotiationMapper extends BaseMapper<TaskNegotiation> {
     @Select("SELECT * FROM task_negotiations WHERE pending_task_id=#{id} FOR UPDATE")
-    TaskNegotiation lockPending(long id);
+    TaskNegotiation lockPending(UUID id);
 
-    default List<TaskNegotiation> listForTask(long id) {
+    default List<TaskNegotiation> listForTask(UUID id) {
         return selectList(Wrappers.<TaskNegotiation>lambdaQuery()
-                .eq(TaskNegotiation::getTaskId, id).orderByDesc(TaskNegotiation::getId));
+                .eq(TaskNegotiation::getTaskId, id).orderByDesc(TaskNegotiation::getCreatedAt, TaskNegotiation::getId));
     }
 
     default int resolve(TaskNegotiation row) {

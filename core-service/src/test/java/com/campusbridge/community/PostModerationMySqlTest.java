@@ -17,6 +17,7 @@ import com.campusbridge.governance.enums.TicketStatus;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
@@ -37,7 +38,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
     @Test
     void authorCanCloseAndReopenWithoutChangingThePostContent() {
         var created = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of("课程交流")));
-        long postId = created.id();
+        UUID postId = created.id();
 
         assertRejected(ErrorCode.ACCESS_DENIED, () -> posts.closePost(peer, postId));
         assertThat(posts.closePost(owner, postId).status()).isEqualTo(PostStatus.CLOSED);
@@ -52,7 +53,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void closedCommentsSurviveApprovalAndResubmissionAfterRejection() {
-        long id = posts.createPost(owner, new CreatePostRequest("资料", "课程信息", List.of())).id();
+        UUID id = posts.createPost(owner, new CreatePostRequest("资料", "课程信息", List.of())).id();
         posts.closePost(owner, id);
         var edit = new UpdatePostRequest("报名", "活动签到", List.of(), null);
         assertThat(posts.updatePost(owner, id, edit).status()).isEqualTo(PostStatus.PENDING_REVIEW);
@@ -69,7 +70,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
         assertThat(revised.status()).isEqualTo(PostStatus.CLOSED);
         assertRejected(ErrorCode.POST_NOT_FOUND, () -> replies.createReply(peer, id, reply));
         posts.reopenPost(owner, id);
-        assertThat(replies.createReply(peer, id, reply).id()).isPositive();
+        assertThat(replies.createReply(peer, id, reply).id()).isNotNull();
     }
 
     @Test
@@ -83,7 +84,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
         assertRejected(ErrorCode.POST_NOT_FOUND, () -> posts.detail(pending.id(), peer, false));
         assertThat(posts.detail(pending.id(), asCaller(admin, UserRole.ADMIN, false), false).post().status())
                 .isEqualTo(PostStatus.PENDING_REVIEW);
-        long firstTicket = pendingTicket(pending.id());
+        UUID firstTicket = pendingTicket(pending.id());
         assertThat(tickets.get(firstTicket).getTextSnapshot()).containsEntry("tags", List.of("签到"));
         assertThat(tickets.decide(firstTicket, admin, false, "需要修改").getStatus()).isEqualTo(TicketStatus.REJECTED);
         var updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "已按规则修改", List.of(), null));
@@ -91,7 +92,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
         assertThat(updated.tags()).isEmpty();
         updated = posts.updatePost(owner, pending.id(), new UpdatePostRequest("标题", "代取证相关讨论", List.of("讨论"), null));
         assertThat(updated.status()).isEqualTo(PostStatus.PENDING_REVIEW);
-        long nextTicket = pendingTicket(pending.id());
+        UUID nextTicket = pendingTicket(pending.id());
         assertThat(nextTicket).isNotEqualTo(firstTicket);
         assertThat(tickets.decide(nextTicket, admin, true, null).getStatus()).isEqualTo(TicketStatus.APPROVED);
         posts.deletePost(owner, pending.id());
@@ -103,7 +104,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
     @Test
     void reportsCaptureContentAndHidingThePinnedReplyUpdatesPostCounters() {
         var post = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of("课程交流")));
-        long postId = post.id();
+        UUID postId = post.id();
         assertRejected(ErrorCode.CONTENT_BLOCKED,
                 () -> replies.createReply(peer, postId, new CreateReplyRequest(null, "加我")));
         var reply = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书"));
@@ -113,7 +114,7 @@ class PostModerationMySqlTest extends CommunityMySqlSupport {
         replyReport.punish(reply.id(), admin, "违规");
         assertThat(posts.detail(postId, owner, false).post().pinnedReplyId()).isNull();
         assertThat(posts.detail(postId, owner, false).post().replyCount()).isZero();
-        long reportId = reports.submit(peer, new CreateReport(ReportTarget.POST, postId, "核对", "请核对原文")).id();
+        UUID reportId = reports.submit(peer, new CreateReport(ReportTarget.POST, postId, "核对", "请核对原文")).id();
         posts.updatePost(owner, postId, new UpdatePostRequest("求助", "更新内容", List.of("校园生活"), null));
         assertThat(reports.get(reportId).getEvidenceSnapshot())
                 .containsEntry("title", "求助").containsEntry("tags", List.of("课程交流"));

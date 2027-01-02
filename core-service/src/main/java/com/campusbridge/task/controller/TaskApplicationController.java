@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -38,9 +38,9 @@ public class TaskApplicationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskApplicationView> createApplication(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody CreateTaskApplicationRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(TaskApplicationView.from(
                 taskApplicationService.createApplication(currentUserId, taskId, request)));
     }
@@ -54,9 +54,9 @@ public class TaskApplicationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskApplicationView> acceptApplication(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
-            @PathVariable @Positive Long applicationId, @Valid @RequestBody TaskVersionRequest form) {
-        Long currentUserId = principal.getUserId();
+            @PathVariable UUID taskId,
+            @PathVariable UUID applicationId, @Valid @RequestBody TaskVersionRequest form) {
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(TaskApplicationView.from(
                 taskApplicationService.acceptApplication(currentUserId, taskId, applicationId, form.termsVersion())));
     }

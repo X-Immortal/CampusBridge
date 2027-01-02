@@ -4,6 +4,7 @@ import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.governance.entity.ContentReport;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 /** 从举报快照中提取目标摘要，私信只取被举报的那一条。 */
@@ -33,14 +34,14 @@ final class ReportTargetSummary {
                 ? summary.substring(0, summary.offsetByCodePoints(0, SUMMARY_LENGTH - 1)) + "…" : summary;
     }
 
-    private static @Nullable Object messageText(Map<String, Object> snapshot, long targetId) {
+    private static @Nullable Object messageText(Map<String, Object> snapshot, UUID targetId) {
         if (snapshot.containsKey("targetContent")) {
             return snapshot.get("targetContent");
         }
         if (snapshot.get("messages") instanceof List<?> messages) {
             for (Object entry : messages) {
                 if (entry instanceof Map<?, ?> message
-                        && message.get("id") instanceof Number id && id.longValue() == targetId) {
+                        && targetId.toString().equals(message.get("id"))) {
                     return message.get("content");
                 }
             }

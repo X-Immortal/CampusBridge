@@ -12,6 +12,7 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import java.util.stream.Stream;
 import org.junit.jupiter.api.Test;
@@ -49,12 +50,12 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void registrationLoginRefreshReplayAndAccountDisableUseRealStores() throws Exception {
         String email = newEmail();
-        String code = captureCode(CodePurpose.REGISTER, 0, email);
+        String code = captureCode(CodePurpose.REGISTER, null, email);
         String body = json.writeValueAsString(Map.of("email", email, "code", code, "password", "passwordTest1"));
         var registered = mvc.perform(post("/auth/register").contentType(MediaType.APPLICATION_JSON)
                 .content(body)).andExpect(status().isCreated()).andReturn().getResponse();
-        long owner = json.readTree(registered.getContentAsByteArray()).path("data").asLong();
-        assertThat(owner).isPositive();
+        UUID owner = UUID.fromString(json.readTree(registered.getContentAsByteArray()).path("data").asText());
+        assertThat(owner).isNotNull();
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() ->
                 assertThat(notices(owner, "WELCOME")).isOne());
         var csrf = csrfCookie();
@@ -76,7 +77,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
         assertThat(refresh.getSecure()).isTrue();
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + access)).andExpect(status().isOk());
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().subject(Long.toString(owner)).claim("role", "USER").claim("verified", false)
+        var claims = JwtClaimsSet.builder().subject(owner.toString()).claim("role", "USER").claim("verified", false)
                 .claim("sid", refresh.getValue().split("\\.")[1])
                 .issuedAt(now.minusSeconds(1800)).expiresAt(now.minusSeconds(900)).build();
         String expired = encoder.encode(JwtEncoderParameters.from(JwsHeader.with(MacAlgorithm.HS256).build(), claims))
@@ -101,7 +102,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
         accounts.disable(owner, null, null);
         assertThat(sessions.active(owner, device.credential().sid())).isFalse();
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + device.view().accessToken()))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(owner.toString()));
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + expired))
                 .andExpect(status().isUnauthorized());
         mvc.perform(post("/auth/refresh").cookie(new Cookie("CB-REFRESH", device.credential().cookie()), newCsrf)
@@ -115,7 +116,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void loggingInAsAnotherUserRevokesThePreviousBrowserSessionAndLogoutIsIdempotent() throws Exception {
         String firstEmail = newEmail();
-        long first = register(firstEmail);
+        UUID first = register(firstEmail);
         var device = auth.login(firstEmail.toUpperCase(java.util.Locale.ROOT), "passwordTest1");
         var other = sessions.open(first);
         String secondEmail = newEmail();
@@ -150,14 +151,14 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void refreshSignsCurrentRoleAndVerificationInTheSameDeviceSession() throws Exception {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         var login = auth.login(email, "passwordTest1");
         var original = decoder.decode(login.view().accessToken());
         assertThat(original.getClaimAsBoolean("verified")).isFalse();
         assertThat(original.getClaimAsString("role")).isEqualTo("USER");
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", owner);
         var image = png("file", "card.png");
-        long submission = verification.submitImage(owner, new CreateVerificationRequest("测试同学",
+        UUID submission = verification.submitImage(owner, new CreateVerificationRequest("测试同学",
                 String.valueOf(System.nanoTime()).substring(0, 10), "演示学校", null), image).id();
         verification.review(owner, submission, true, null);
 
@@ -170,7 +171,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isCreated());
         var renewed = decoder.decode(access);
-        assertThat(renewed.getSubject()).isEqualTo(Long.toString(owner));
+        assertThat(renewed.getSubject()).isEqualTo(owner.toString());
         assertThat(renewed.getClaimAsBoolean("verified")).isTrue();
         assertThat(renewed.getClaimAsString("role")).isEqualTo("ADMIN");
         assertThat(renewed.getClaimAsString("sid")).isEqualTo(original.getClaimAsString("sid"));
@@ -180,7 +181,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void failedTokenPreparationLeavesRefreshCookieUsable() {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         var initial = auth.login(email, "passwordTest1").credential();
         doThrow(new IllegalStateException("Signing failed")).doCallRealMethod().when(tokens)
                 .issueAccessToken(owner, UserRole.USER, false, initial.sid());
@@ -194,11 +195,11 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void disabledAccountCannotReceiveResetCodesOrRotateExistingCookies() {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var credential = sessions.open(user);
         jdbc.update("UPDATE users SET enabled=0 WHERE id=?", user);
         assertRejected(ErrorCode.AUTHENTICATION_REQUIRED,
-                () -> auth.sendCode(CodePurpose.RESET_PASSWORD, 0, email, email));
+                () -> auth.sendCode(CodePurpose.RESET_PASSWORD, null, email, email));
         assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> auth.refresh(credential.cookie()));
         assertThat(sessions.active(user, credential.sid())).isFalse();
     }
@@ -208,7 +209,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     void redisOutageAllowsOrdinaryBearerRequestsButRejectsNewNotificationStreams(RuntimeException failure)
             throws Exception {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var login = auth.login(email, "passwordTest1");
         String sessionKey = "cb:auth:{" + user + "}:session:" + login.credential().sid();
         doThrow(failure).when(redis).hasKey(sessionKey);
@@ -216,7 +217,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
 
         String authorization = "Bearer " + login.view().accessToken();
         mvc.perform(get("/users/me").header("Authorization", authorization))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user.toString()));
         mvc.perform(get("/notifications/stream").header("Authorization", authorization))
                 .andExpect(status().isServiceUnavailable())
                 .andExpect(jsonPath("$.code").value("AUTH_SERVICE_UNAVAILABLE"));
@@ -231,7 +232,7 @@ class BrowserSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void existingPasswordsStillWorkForBrowserAndTokenLogin() throws Exception {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         String password = "原有 password1";
         jdbc.update("UPDATE users SET password_hash=? WHERE id=?", passwords.encode(password), owner);
         var csrf = csrfCookie();

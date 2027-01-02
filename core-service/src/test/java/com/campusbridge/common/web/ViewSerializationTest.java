@@ -21,6 +21,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ViewSerializationTest {
@@ -67,7 +68,7 @@ class ViewSerializationTest {
                         "requesterReputation", "providerReputation", "status", "createdAt", "updatedAt");
         var task = TaskView.from(new Task());
         return Stream.of(
-                Arguments.of(new PinnedReplyView(1L, 2L), List.of(
+                Arguments.of(new PinnedReplyView(uid(1), uid(2)), List.of(
                         "postId", "pinnedReplyId")),
                 Arguments.of(task, taskFields.stream()
                         .filter(field -> !field.endsWith("Reputation")).toList()),
@@ -82,9 +83,9 @@ class ViewSerializationTest {
                         "id", "postId", "authorId", "rootReplyId", "parentReplyId", "content", "status", "likeCount",
                         "createdAt", "authorName", "authorAvatarUrl", "parentAuthorName", "likedByCurrentUser",
                         "childCount", "childPreview")),
-                Arguments.of(new ConversationView(null, null, null, null, null, null, null, null, null, null, null),
-                        List.of("id", "peerUserId", "peerNickname", "peerAvatarUrl", "lastMessageId",
-                        "lastReadMessageId", "lastMessageAt", "lastMessagePreview", "unreadCount", "lastReadAt",
+                Arguments.of(new ConversationView(null, null, null, null, 0, null, null, null, 0, null, null),
+                        List.of("id", "peerUserId", "peerNickname", "peerAvatarUrl", "lastSequence",
+                        "lastReadSequence", "lastMessageAt", "lastMessagePreview", "unreadCount", "lastReadAt",
                         "createdAt")));
     }
 }

@@ -12,6 +12,7 @@ import org.springframework.security.web.method.annotation.AuthenticationPrincipa
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.hamcrest.Matchers.hasItem;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -28,7 +29,7 @@ public abstract class ControllerTestSupport implements TestCaller {
     }
 
     protected void setUpMvc(Object... controllers) {
-        asVerified(7L);
+        asVerified(uid(7));
         mvc = MockMvcBuilders.standaloneSetup(controllers)
                 .setMessageConverters(new ResourceHttpMessageConverter(), new MappingJackson2HttpMessageConverter(json))
                 .setCustomArgumentResolvers(new AuthenticationPrincipalArgumentResolver())

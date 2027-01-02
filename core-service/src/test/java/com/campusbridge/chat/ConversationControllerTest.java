@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockMultipartFile;
 
+import static com.campusbridge.support.TestIds.uid;
 import static com.campusbridge.support.TestImages.png;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -28,18 +29,19 @@ class ConversationControllerTest extends ControllerTestSupport {
 
     @Test
     void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
-        String path = "/conversations/8/messages";
-        var context = new MessageContext(MessageContextType.POST, 2L);
+        String path = "/conversations/" + uid(8) + "/messages";
+        var context = new MessageContext(MessageContextType.POST, uid(2));
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content":"约在校门口","context":{"type":"POST","id":2}}
+                                {"content":"约在校门口",
+                                "context":{"type":"POST","id":"01950000-0000-7000-8000-000000000002"}}
                                 """))
                 .andExpect(status().isCreated());
         var image = png("file", "fixture.png");
         var part = new MockMultipartFile("context", "", "application/json", json.writeValueAsBytes(context));
         mvc.perform(multipart(path + "/image").file(image).file(part)).andExpect(status().isCreated());
         mvc.perform(multipart(path).file(image)).andExpect(status().isUnsupportedMediaType());
-        verify(conversations).sendMessage(7L, 8L, new SendMessageRequest("约在校门口", context));
-        verify(conversations).sendImageMessage(7L, 8L, image, context);
+        verify(conversations).sendMessage(uid(7), uid(8), new SendMessageRequest("约在校门口", context));
+        verify(conversations).sendImageMessage(uid(7), uid(8), image, context);
     }
 }

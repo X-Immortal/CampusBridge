@@ -4,8 +4,9 @@ import com.baomidou.mybatisplus.annotation.FieldStrategy;
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.config.GlobalConfig;
 import com.baomidou.mybatisplus.spring.MybatisSqlSessionFactoryBean;
+import com.campusbridge.config.EntityFieldFillHandler;
 import com.campusbridge.config.MybatisPlusConfig;
-import com.campusbridge.config.TimeFieldFillHandler;
+import com.campusbridge.config.UuidTypeHandler;
 import java.util.List;
 import javax.sql.DataSource;
 import org.flywaydb.core.Flyway;
@@ -21,6 +22,7 @@ import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.junit.jupiter.SpringJUnitConfig;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @Requires.ContentMySql
@@ -33,13 +35,15 @@ public abstract class ContentMySqlSupport {
 
     @BeforeEach
     void createUsers() {
-        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES "
-                + "(1,'a@example.test','unused'),(2,'b@example.test','unused')");
+        jdbc.update("""
+                INSERT INTO users(id,email,password_hash)
+                VALUES (?,'a@example.test','unused'),(?,'b@example.test','unused')
+                """, uid(1), uid(2));
     }
 
     protected void insertPost() {
-        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) "
-                + "VALUES(10,1,'Original','Body','PUBLISHED')");
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) VALUES(?,?,'Original','Body','PUBLISHED')",
+                uid(10), uid(1));
     }
 
     @TestConfiguration(proxyBeanMethods = false)
@@ -59,7 +63,7 @@ public abstract class ContentMySqlSupport {
 
         @Bean
         JdbcTemplate jdbcTemplate(DataSource dataSource) {
-            return new JdbcTemplate(dataSource);
+            return new UuidJdbcTemplate(dataSource);
         }
 
         @Bean
@@ -77,10 +81,11 @@ public abstract class ContentMySqlSupport {
             MybatisSqlSessionFactoryBean factory = new MybatisSqlSessionFactoryBean();
             factory.setDataSource(dataSource);
             MybatisConfiguration configuration = new MybatisConfiguration();
+            configuration.getTypeHandlerRegistry().register(UuidTypeHandler.class);
             configuration.setMapUnderscoreToCamelCase(true);
             factory.setConfiguration(configuration);
             factory.setGlobalConfig(new GlobalConfig()
-                    .setMetaObjectHandler(new TimeFieldFillHandler())
+                    .setMetaObjectHandler(new EntityFieldFillHandler())
                     .setDbConfig(new GlobalConfig.DbConfig()
                             .setInsertStrategy(FieldStrategy.ALWAYS)
                             .setUpdateStrategy(FieldStrategy.ALWAYS)));

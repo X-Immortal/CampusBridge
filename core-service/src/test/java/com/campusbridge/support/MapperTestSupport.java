@@ -2,6 +2,8 @@ package com.campusbridge.support;
 
 import com.baomidou.mybatisplus.core.MybatisConfiguration;
 import com.baomidou.mybatisplus.core.MybatisSqlSessionFactoryBuilder;
+import com.baomidou.mybatisplus.core.toolkit.GlobalConfigUtils;
+import com.campusbridge.config.UuidTypeHandler;
 import java.sql.Connection;
 import java.sql.DriverManager;
 import java.sql.SQLException;
@@ -37,9 +39,12 @@ public abstract class MapperTestSupport {
         }
         connection.setAutoCommit(false);
         var source = new SingleConnectionDataSource(connection, true);
-        jdbc = new JdbcTemplate(source);
+        jdbc = new UuidJdbcTemplate(source);
         var config = new MybatisConfiguration(new Environment("test", new JdbcTransactionFactory(), source));
+        config.getTypeHandlerRegistry().register(UuidTypeHandler.class);
         config.setMapUnderscoreToCamelCase(true);
+        GlobalConfigUtils.getGlobalConfig(config)
+                .setMetaObjectHandler(new com.campusbridge.config.EntityFieldFillHandler());
         config.addMapper(type);
         session = new MybatisSqlSessionFactoryBuilder().build(config).openSession(false);
         return session.getMapper(type);

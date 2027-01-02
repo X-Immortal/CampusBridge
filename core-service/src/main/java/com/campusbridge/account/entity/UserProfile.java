@@ -9,10 +9,10 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler;
 import java.util.List;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.time.LocalDateTime;
 
 @Data
@@ -20,15 +20,15 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @TableName(value = "user_profiles", autoResultMap = true)
 public class UserProfile {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long userId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID userId;
     private String nickname;
     private String bio;
     private Campus campus;
     private String college;
     @JsonIgnore
-    private Long avatarFileId;
+    private UUID avatarFileId;
     @TableField(typeHandler = JacksonTypeHandler.class)
     private List<String> interestTags;
     @TableField(typeHandler = JacksonTypeHandler.class)

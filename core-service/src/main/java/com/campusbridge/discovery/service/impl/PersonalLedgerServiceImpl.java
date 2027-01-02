@@ -6,6 +6,7 @@ import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.discovery.dto.view.FrozenTaskView;
 import com.campusbridge.discovery.mapper.PersonalLedgerMapper;
 import com.campusbridge.discovery.service.PersonalLedgerService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -18,7 +19,7 @@ public class PersonalLedgerServiceImpl implements PersonalLedgerService {
     private final PersonalLedgerMapper ledger;
 
     @Override
-    public PagedResult<FrozenTaskView> frozenTasks(long viewer, PageQuery query) {
+    public PagedResult<FrozenTaskView> frozenTasks(UUID viewer, PageQuery query) {
         var page = ledger.frozenTasks(new Page<>(query.getPage(), query.getSize()), viewer);
         return new PagedResult<>(page.getRecords(), query.getPage(), query.getSize(), page.getTotal());
     }

@@ -9,7 +9,7 @@ import com.campusbridge.common.page.PagedResult;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -37,7 +37,7 @@ public class AdminUserController {
 
     @PostMapping("/{userId}/disable")
     @Operation(summary = "封禁用户账号")
-    public ApiResponse<Void> disableUser(@PathVariable @Positive long userId,
+    public ApiResponse<Void> disableUser(@PathVariable UUID userId,
                                      @Valid @RequestBody DisableAccountRequest request) {
         accounts.disable(userId, request.days(), request.reason());
         return ApiResponse.success();
@@ -45,7 +45,7 @@ public class AdminUserController {
 
     @PostMapping("/{userId}/enable")
     @Operation(summary = "手动解禁用户账号")
-    public ApiResponse<Void> enableUser(@PathVariable @Positive long userId) {
+    public ApiResponse<Void> enableUser(@PathVariable UUID userId) {
         accounts.enable(userId);
         return ApiResponse.success();
     }

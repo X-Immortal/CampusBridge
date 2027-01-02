@@ -38,14 +38,18 @@ class AttachmentLimitTest extends ControllerTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/posts", "/posts/1", "/tasks/1/completion", "/tasks/1/disputes",
-            "/disputes/1/evidence/images"})
+    @ValueSource(strings = {"/posts", "/posts/01950000-0000-7000-8000-000000000001",
+            "/tasks/01950000-0000-7000-8000-000000000001/completion",
+            "/tasks/01950000-0000-7000-8000-000000000001/disputes",
+            "/disputes/01950000-0000-7000-8000-000000000001/evidence/images"})
     void tenImagesAreRejectedBeforeCallingTheService(String path) throws Exception {
-        var request = multipart(path.equals("/posts/1") ? HttpMethod.PUT : HttpMethod.POST, path);
+        var request = multipart(path.equals("/posts/01950000-0000-7000-8000-000000000001")
+                ? HttpMethod.PUT : HttpMethod.POST, path);
         var body = switch (path) {
-            case "/posts", "/posts/1" -> "{\"title\":\"求助\",\"content\":\"课程资料\",\"tags\":[]}";
-            case "/tasks/1/completion" -> "{\"description\":\"已交付\"}";
-            case "/tasks/1/disputes" -> "{\"reason\":\"缺少材料\"}";
+            case "/posts", "/posts/01950000-0000-7000-8000-000000000001"
+                    -> "{\"title\":\"求助\",\"content\":\"课程资料\",\"tags\":[]}";
+            case "/tasks/01950000-0000-7000-8000-000000000001/completion" -> "{\"description\":\"已交付\"}";
+            case "/tasks/01950000-0000-7000-8000-000000000001/disputes" -> "{\"reason\":\"缺少材料\"}";
             default -> null;
         };
         if (body != null) {

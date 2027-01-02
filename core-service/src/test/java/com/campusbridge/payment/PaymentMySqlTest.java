@@ -6,8 +6,10 @@ import com.campusbridge.common.event.FirstVerificationApproved;
 import com.campusbridge.payment.service.EscrowService;
 import com.campusbridge.payment.service.PointService;
 import com.campusbridge.support.MySqlTestSupport;
+import com.github.f4b6a3.uuid.UuidCreator;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import java.util.stream.IntStream;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,8 +26,8 @@ class PaymentMySqlTest extends MySqlTestSupport {
 
     @Test
     void insufficientFundsRollBackOrderAndDuplicateFreezeCannotDebitTwice() {
-        long payer = user();
-        long task = taskId();
+        UUID payer = user();
+        UUID task = taskId();
         assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> escrow.freeze(task, payer, 101));
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", task)).isZero();
         escrow.freeze(task, payer, 20);
@@ -40,9 +42,9 @@ class PaymentMySqlTest extends MySqlTestSupport {
 
     @Test
     void oppositeSettlementAndRefundCompeteForOneTerminalTransition() throws Exception {
-        long payer = user();
-        long payee = user();
-        long task = taskId();
+        UUID payer = user();
+        UUID payee = user();
+        UUID task = taskId();
         escrow.freeze(task, payer, 20);
         assertSingleWinner(() -> escrow.settle(task, payee), () -> escrow.refund(task), ErrorCode.RESOURCE_CONFLICT);
         assertThat(points.account(payer).frozenBalance()).isZero();
@@ -54,7 +56,7 @@ class PaymentMySqlTest extends MySqlTestSupport {
 
     @Test
     void dailyCheckInAndFirstVerificationAwardOnlyOnce() throws Exception {
-        long account = user();
+        UUID account = user();
         assertSingleWinner(() -> points.checkIn(account), () -> points.checkIn(account),
                 ErrorCode.ALREADY_CHECKED_IN_TODAY);
         assertThat(points.account(account).balance()).isEqualTo(105);
@@ -63,7 +65,7 @@ class PaymentMySqlTest extends MySqlTestSupport {
 
     @Test
     void checkInCalendarIncludesOnlyTheLastSevenDatesEvenWithGaps() {
-        long id = user();
+        UUID id = user();
         LocalDate today = LocalDate.now(ZoneId.of("Asia/Shanghai"));
         jdbc.batchUpdate("INSERT INTO point_check_ins(user_id,check_in_date,reward_amount) VALUES(?,?,?)",
                 IntStream.rangeClosed(1, 399).mapToObj(i -> new Object[]{id, today.minusDays(i), 5}).toList());
@@ -84,9 +86,9 @@ class PaymentMySqlTest extends MySqlTestSupport {
 
     @Test
     void settlementCreditsActualPayeeAndCannotBeRepeated() {
-        long payee = user();
-        long payer = user();
-        long task = taskId();
+        UUID payee = user();
+        UUID payer = user();
+        UUID task = taskId();
         escrow.freeze(task, payer, 27);
         escrow.settle(task, payee);
         assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> escrow.settle(task, payee));
@@ -95,9 +97,9 @@ class PaymentMySqlTest extends MySqlTestSupport {
         assertThat(points.account(payer).frozenBalance()).isZero();
     }
 
-    private long user() {
+    private UUID user() {
         return tx.execute(status -> {
-            long id = insertUser();
+            UUID id = insertUser();
             points.open(new AccountRegistered(id));
             points.awardVerification(new FirstVerificationApproved(id, id));
             points.awardVerification(new FirstVerificationApproved(id, id));
@@ -105,12 +107,12 @@ class PaymentMySqlTest extends MySqlTestSupport {
         });
     }
 
-    private long taskId() {
+    private UUID taskId() {
         // Escrow only needs a business ID. A task row would also be picked up by recruitment scans.
-        return jdbc.queryForObject("SELECT UUID_SHORT()", Long.class);
+        return UuidCreator.getTimeOrderedEpoch();
     }
 
-    private int count(String sql, long id) {
+    private int count(String sql, UUID id) {
         return jdbc.queryForObject(sql, Integer.class, id);
     }
 }

@@ -13,6 +13,7 @@ import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,7 +30,7 @@ public class TaskReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public Evidence snapshot(long targetId, long reporterId) {
+    public Evidence snapshot(UUID targetId, UUID reporterId) {
         var task = tasks.selectVisibleDetail(targetId, reporterId, CurrentCaller.isAdmin(reporterId));
         if (task == null || !task.status().isReportable()) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -50,7 +51,7 @@ public class TaskReportHandler implements ReportTargetHandler {
 
     @Override
     @Transactional
-    public void punish(long targetId, long adminId, String reason) {
+    public void punish(UUID targetId, UUID adminId, String reason) {
         Task task = workflow.lock(targetId);
         TaskStatus previous = task.getStatus();
         if (!previous.isCancellable()) {

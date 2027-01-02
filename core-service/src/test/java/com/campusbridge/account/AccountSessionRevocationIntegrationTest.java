@@ -7,6 +7,7 @@ import com.campusbridge.account.service.LoginThrottle;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
@@ -34,7 +35,7 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
     void bindingAndPasswordChangesRevokeExactlyTheSpecifiedDevices() {
         String email = newEmail();
         String replacement = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         var first = auth.login(email, "passwordTest1");
         var second = auth.login(email, "passwordTest1");
         String code = captureCode(CodePurpose.CHANGE_EMAIL, owner, replacement);
@@ -43,14 +44,14 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
         auth.changePassword(owner, first.credential().sid(), "passwordTest1", "nextPassword2");
         assertThat(sessions.active(owner, first.credential().sid())).isTrue();
         assertThat(sessions.active(owner, second.credential().sid())).isFalse();
-        code = captureCode(CodePurpose.RESET_PASSWORD, 0, replacement);
+        code = captureCode(CodePurpose.RESET_PASSWORD, null, replacement);
         for (int attempts = 0; attempts < 4; attempts++) {
             assertRejected(ErrorCode.INVALID_CREDENTIALS, () -> auth.login(replacement, "incorrect"));
         }
         assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> auth.login(replacement, "incorrect"));
-        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.checkAccount(Long.toString(owner)));
+        assertRejected(ErrorCode.LOGIN_RATE_LIMITED, () -> throttle.checkAccount(owner.toString()));
         auth.resetPassword(" " + replacement.toUpperCase(java.util.Locale.ROOT) + " ", code, "finalPassword3");
-        throttle.checkAccount(Long.toString(owner));
+        throttle.checkAccount(owner.toString());
         assertThat(sessions.active(owner, first.credential().sid())).isFalse();
         assertRejected(ErrorCode.INVALID_CREDENTIALS, () -> auth.login(replacement, "nextPassword2"));
     }
@@ -62,8 +63,8 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
         register(previousEmail);
         var previous = auth.login(previousEmail, "passwordTest1").credential();
         String email = newEmail();
-        long owner = register(email);
-        String code = resetPassword ? captureCode(CodePurpose.RESET_PASSWORD, 0, email) : null;
+        UUID owner = register(email);
+        String code = resetPassword ? captureCode(CodePurpose.RESET_PASSWORD, null, email) : null;
         var verifiedPassword = new CountDownLatch(1);
         var continueLogin = new CountDownLatch(1);
         doAnswer(call -> {
@@ -97,7 +98,7 @@ class AccountSessionRevocationIntegrationTest extends AccountIntegrationSupport 
     @Test
     void disablingAnAccountRevokesALoginThatWasAlreadyIssuingItsSession() throws Exception {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var issuingToken = new CountDownLatch(1);
         var finishIssuance = new CountDownLatch(1);
         doAnswer(call -> {

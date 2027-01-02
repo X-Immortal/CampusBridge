@@ -7,12 +7,13 @@ import com.campusbridge.governance.enums.ReportState;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-public record ReportView(Long id, Long reporterId, ReportTarget targetType, Long targetId, @Nullable Long targetOwnerId,
+public record ReportView(UUID id, UUID reporterId, ReportTarget targetType, UUID targetId, @Nullable UUID targetOwnerId,
                          String reason, @Nullable String description,
                          Map<String, @Nullable Object> evidenceSnapshot,
-                         @Nullable List<Long> evidenceFileIds, ReportState status, @Nullable Long moderationDecisionId,
+                         @Nullable List<UUID> evidenceFileIds, ReportState status, @Nullable UUID moderationDecisionId,
                          LocalDateTime createdAt, @Nullable LocalDateTime handledAt, @Nullable ReportScope scope) {
     public static ReportView from(ContentReport row) {
         return from(row, null);

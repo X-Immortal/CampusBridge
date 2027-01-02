@@ -207,9 +207,9 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
        OR r.like_count<>(SELECT COUNT(*) FROM post_interactions i
                          WHERE i.target_type='REPLY' AND i.target_id=r.id AND i.type='LIKE'))
   AND NOT EXISTS (
-    SELECT 1 FROM conversations c JOIN messages m ON m.id=c.last_message_id
-    WHERE m.conversation_id<>c.id OR m.created_at<>c.last_message_at
-       OR m.id<>(SELECT MAX(t.id) FROM messages t WHERE t.conversation_id=c.id))
+    SELECT 1 FROM conversations c LEFT JOIN messages m ON m.conversation_id=c.id AND m.message_sequence=c.last_sequence
+    WHERE m.id IS NULL OR m.created_at<>c.last_message_at
+       OR m.message_sequence<>(SELECT COUNT(*) FROM messages t WHERE t.conversation_id=c.id))
   AND NOT EXISTS (
     SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id
     LEFT JOIN posts p ON m.context_type='POST' AND p.id=m.context_id
@@ -218,7 +218,7 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
        OR (m.context_type IS NOT NULL AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
   AND NOT EXISTS (
     SELECT 1 FROM conversations c WHERE 2<>(
-      SELECT COUNT(*) FROM conversation_participants cp JOIN messages m ON cp.last_read_message_id=m.id
+      SELECT COUNT(*) FROM conversation_participants cp JOIN messages m ON cp.last_read_sequence=m.message_sequence
       WHERE cp.conversation_id=c.id AND cp.user_id IN (c.user_a_id,c.user_b_id)
         AND m.conversation_id=c.id AND cp.last_read_at>=m.created_at))
   AND NOT EXISTS (

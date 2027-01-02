@@ -21,38 +21,39 @@ import java.util.Set;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.jdbc.support.GeneratedKeyHolder;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.newId;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ContentQueryIntegrationTest extends MapperTestSupport {
     private static final String INSERT_POST = """
-            INSERT INTO posts(author_id,title,content,status,created_at,updated_at)
-            VALUES (?,?,'Body',?,?,?)
+            INSERT INTO posts(id,author_id,title,content,status,created_at,updated_at)
+            VALUES (?,?,?,'Body',?,?,?)
             """;
     private static final String INSERT_TASK = """
-            INSERT INTO tasks(requester_id,title,category,matching_mode,description,status,campus,location,
+            INSERT INTO tasks(id,requester_id,title,category,matching_mode,description,status,campus,location,
                 deadline,delivery_deadline,reward_type,completion_standard,created_at,updated_at,
                 provider_id,accepted_at,cancelled_at,cancellation_reason)
-            VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'浦口','Gate',?,?,'FREE','Deliver',?,?,?,?,?,?)
+            VALUES (?,?,?,'ERRAND','DIRECT_ACCEPT','Body',?,'浦口','Gate',?,?,'FREE','Deliver',?,?,?,?,?,?)
             """;
 
     private final String keyword = UUID.randomUUID().toString();
     private LocalDateTime baseTime;
-    private long author;
-    private long follower;
-    private long firstFileId;
-    private long secondFileId;
+    private UUID author;
+    private UUID follower;
+    private UUID firstFileId;
+    private UUID secondFileId;
     private ContentServiceImpl content;
 
     @BeforeEach
     void initializeFixture() throws Exception {
         content = new ContentServiceImpl(openMapper(ContentMapper.class), new ApiPaths(""));
-        author = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "@example.test");
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学一')", author);
-        follower = insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')", keyword + "+f@example.test");
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?,'同学二')", follower);
+        author = insert("INSERT INTO users(id,email,password_hash) VALUES (?,?,'unused')", keyword + "@example.test");
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES (?,?,'同学一')", newId(), author);
+        follower = insert("INSERT INTO users(id,email,password_hash) "
+                + "VALUES (?,?,'unused')", keyword + "+f@example.test");
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES (?,?,'同学二')", newId(), follower);
         firstFileId = insertFile("first.png");
         secondFileId = insertFile("second.png");
         baseTime = jdbc.queryForObject("SELECT CURRENT_TIMESTAMP", LocalDateTime.class).withNano(0);
@@ -64,11 +65,11 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
         var tasks = new ArrayList<Object[]>();
         for (int i = 1; i <= 620; i++) {
             LocalDateTime time = baseTime.plusSeconds(i);
-            posts.add(new Object[]{author, keyword, "PUBLISHED", time, time});
+            posts.add(new Object[]{newId(), author, keyword, "PUBLISHED", time, time});
         }
         for (int i = 1; i <= 630; i++) {
             LocalDateTime time = baseTime.plusSeconds(i);
-            tasks.add(new Object[]{author, keyword, "OPEN", baseTime.plusDays(1), baseTime.plusDays(2),
+            tasks.add(new Object[]{newId(), author, keyword, "OPEN", baseTime.plusDays(1), baseTime.plusDays(2),
                     time, time, null, null, null, null});
         }
         jdbc.batchUpdate(INSERT_POST, posts);
@@ -87,8 +88,8 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void contentReturnsCategoryStatusAndRewardDataWithoutDisplayFormatting() {
-        long postId = post("PUBLISHED", baseTime);
-        long taskId = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(1));
+        UUID postId = post("PUBLISHED", baseTime);
+        UUID taskId = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(1));
         jdbc.update("UPDATE tasks SET reward_type='ONLINE', reward_amount=5, reward_description='Thank you'"
                 + " WHERE id=?", taskId);
         var task = query(Set.of(ContentItemType.TASK), null, 1, 20).items().get(0);
@@ -111,13 +112,13 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void feedOnlyListsPublishedPostsAndRecruitingTasks() {
-        long published = post("PUBLISHED", baseTime);
+        UUID published = post("PUBLISHED", baseTime);
         jdbc.update("UPDATE posts SET comments_closed=TRUE WHERE id=?", post("PUBLISHED", baseTime));
         for (String status : Set.of("HIDDEN", "DELETED", "PENDING_REVIEW", "REJECTED")) {
             post(status, baseTime);
         }
         var future = baseTime.plusDays(1);
-        long recruiting = task("OPEN", baseTime, future);
+        UUID recruiting = task("OPEN", baseTime, future);
         for (String status : Set.of("PENDING_REVIEW", "REJECTED", "CANCELLED", "IN_PROGRESS", "COMPLETED",
                 "PENDING_CONFIRMATION", "DISPUTED")) {
             task(status, baseTime, future);
@@ -134,9 +135,9 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void createdSortIgnoresLastEditAndDeadlineSortUsesEarliestDeadlineBeforePosts() {
-        long post = post("PUBLISHED", baseTime.plusDays(3));
-        long laterDeadline = task("OPEN", baseTime.plusDays(2), baseTime.plusDays(5));
-        long earlierDeadline = task("OPEN", baseTime.plusDays(1), baseTime.plusDays(4));
+        UUID post = post("PUBLISHED", baseTime.plusDays(3));
+        UUID laterDeadline = task("OPEN", baseTime.plusDays(2), baseTime.plusDays(5));
+        UUID earlierDeadline = task("OPEN", baseTime.plusDays(1), baseTime.plusDays(4));
         jdbc.update("UPDATE tasks SET updated_at=? WHERE id=?", baseTime.plusDays(20), earlierDeadline);
 
         assertThat(query(null, ContentSort.CREATED_AT, 1, 20).items())
@@ -155,7 +156,7 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void publicTaskSearchIncludesBothEndsOfTheRoute() {
-        long id = task("OPEN", baseTime, baseTime.plusDays(1));
+        UUID id = task("OPEN", baseTime, baseTime.plusDays(1));
         String start = "Gate-" + keyword;
         String end = "Library-" + keyword;
         jdbc.update("UPDATE tasks SET location=?, delivery_location=? WHERE id=?", start, end, id);
@@ -172,8 +173,8 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void keywordIsBoundAsDataAndEqualDatesHaveStableOrdering() {
-        long first = post("PUBLISHED", baseTime);
-        long second = post("PUBLISHED", baseTime);
+        UUID first = post("PUBLISHED", baseTime);
+        UUID second = post("PUBLISHED", baseTime);
         task("OPEN", baseTime, baseTime.plusDays(1));
         var filter = new ContentQuery();
         filter.setKeyword(keyword + "' OR 1=1 --");
@@ -184,14 +185,16 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void feedReturnsImagesAndViewerInteractionState() {
-        long postId = post("PUBLISHED", baseTime);
+        UUID postId = post("PUBLISHED", baseTime);
         jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0),(?,?,1)",
                 postId, firstFileId, postId, secondFileId);
         jdbc.update("UPDATE posts SET reply_count=3, like_count=7, mark_count=1 WHERE id=?", postId);
-        jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES (?, 'POST', ?, 'LIKE')",
-                author, postId);
-        jdbc.update("INSERT INTO post_interactions(user_id,target_type,target_id,type) VALUES (?, 'POST', ?, 'MARK')",
-                follower, postId);
+        jdbc.update("INSERT INTO post_interactions(id,user_id,target_type,target_id,type) "
+                + "VALUES (?,?, 'POST', ?, 'LIKE')",
+                newId(), author, postId);
+        jdbc.update("INSERT INTO post_interactions(id,user_id,target_type,target_id,type) "
+                + "VALUES (?,?, 'POST', ?, 'MARK')",
+                newId(), follower, postId);
 
         var anonymous = query(Set.of(ContentItemType.POST), null, 1, 20).items().get(0);
         assertThat(anonymous.images()).hasSize(2)
@@ -216,9 +219,9 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void mixedFeedKeepsPostImagesAndMarksSeparateFromTaskWithSameId() {
-        long postId = post("PUBLISHED", baseTime);
-        long taskId = task("OPEN", baseTime, baseTime.plusDays(1));
-        long id = Math.max(postId, taskId);
+        UUID postId = post("PUBLISHED", baseTime);
+        UUID taskId = task("OPEN", baseTime, baseTime.plusDays(1));
+        UUID id = postId;
         jdbc.update("UPDATE posts SET id=?, mark_count=2 WHERE id=?", id, postId);
         jdbc.update("UPDATE tasks SET id=? WHERE id=?", id, taskId);
         jdbc.update("INSERT INTO post_files(post_id,file_id,sort_order) VALUES (?,?,0)", id, firstFileId);
@@ -268,8 +271,8 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void taskFiltersNarrowToTasksAndCombineWithEachOther() {
-        long errand = task("OPEN", baseTime, baseTime.plusDays(3));
-        long tutoring = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(2));
+        UUID errand = task("OPEN", baseTime, baseTime.plusDays(3));
+        UUID tutoring = task("OPEN", baseTime.plusSeconds(1), baseTime.plusDays(2));
         jdbc.update("UPDATE tasks SET category='TUTORING', campus='鼓楼', reward_type='ONLINE', reward_amount=30"
                 + " WHERE id=?", tutoring);
         post("PUBLISHED", baseTime.plusSeconds(2));
@@ -306,7 +309,7 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
 
     @Test
     void tagFilterKeepsPostsAndDropsTasks() {
-        long tagged = post("PUBLISHED", baseTime);
+        UUID tagged = post("PUBLISHED", baseTime);
         jdbc.update("INSERT INTO post_tags(post_id,tag,slot) VALUES (?,'二手',0)", tagged);
         task("OPEN", baseTime, baseTime.plusDays(1));
         var query = new ContentQuery();
@@ -322,7 +325,7 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
     }
 
     private PagedResult<ContentItemView> query(
-            Set<ContentItemType> types, ContentSort sort, Integer page, Integer size, Long viewerId) {
+            Set<ContentItemType> types, ContentSort sort, Integer page, Integer size, UUID viewerId) {
         var query = new ContentQuery();
         query.setItemTypes(types);
         query.setSortBy(sort);
@@ -332,34 +335,31 @@ class ContentQueryIntegrationTest extends MapperTestSupport {
         return content.listContent(query, viewerId);
     }
 
-    private long post(String status, LocalDateTime createdAt) {
+    private UUID post(String status, LocalDateTime createdAt) {
         return insert(INSERT_POST, author, keyword, status, createdAt, createdAt);
     }
 
-    private long task(String status, LocalDateTime createdAt, LocalDateTime deadline) {
+    private UUID task(String status, LocalDateTime createdAt, LocalDateTime deadline) {
         boolean accepted = Set.of("IN_PROGRESS", "PENDING_CONFIRMATION", "DISPUTED", "COMPLETED").contains(status);
         boolean cancelled = status.equals("CANCELLED");
-        Long worker = accepted ? insert("INSERT INTO users(email,password_hash) VALUES (?,'unused')",
+        UUID worker = accepted ? insert("INSERT INTO users(id,email,password_hash) VALUES (?,?,'unused')",
                 UUID.randomUUID() + "@example.test") : null;
         return insert(INSERT_TASK, author, keyword, status, deadline, deadline.plusDays(1), createdAt, createdAt,
                 worker, accepted ? createdAt : null, cancelled ? createdAt : null,
                 cancelled ? "REQUESTER_CANCELLED" : null);
     }
 
-    private long insertFile(String name) {
-        return insert("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size)"
-                + " VALUES (?,'POST',? ,?, 'image/png',1024)", author, keyword + "/" + name, name);
+    private UUID insertFile(String name) {
+        return insert("INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size) "
+                + "VALUES (?,?,'POST',? ,?, 'image/png',1024)", author, keyword + "/" + name, name);
     }
 
-    private long insert(String sql, Object... parameters) {
-        var key = new GeneratedKeyHolder();
-        jdbc.update(conn -> {
-            var statement = conn.prepareStatement(sql, new String[]{"id"});
-            for (int i = 0; i < parameters.length; i++) {
-                statement.setObject(i + 1, parameters[i]);
-            }
-            return statement;
-        }, key);
-        return key.getKey().longValue();
+    private UUID insert(String sql, Object... parameters) {
+        UUID id = newId();
+        Object[] values = new Object[parameters.length + 1];
+        values[0] = id;
+        System.arraycopy(parameters, 0, values, 1, parameters.length);
+        jdbc.update(sql, values);
+        return id;
     }
 }

@@ -28,6 +28,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -47,7 +48,7 @@ public class ReviewServiceImpl implements ReviewService {
     private final ApiPaths apiPaths;
 
     @Override
-    public Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request) {
+    public Review createReview(UUID reviewerId, UUID taskId, CreateReviewRequest request) {
         var task = tasks.participants(taskId, reviewerId);
         boolean requester = reviewerId.equals(task.requesterId());
         if (!requester && !reviewerId.equals(task.providerId())) {
@@ -56,7 +57,7 @@ public class ReviewServiceImpl implements ReviewService {
         if (task.status() != TaskStatus.COMPLETED) {
             throw new BusinessException(ErrorCode.TASK_STATE_CONFLICT, "任务尚未完成");
         }
-        long recipient = requester ? task.providerId() : task.requesterId();
+        UUID recipient = requester ? task.providerId() : task.requesterId();
         int rating = request.rating();
         String comment = request.comment();
         if (rating <= 2 && (comment == null || comment.isBlank())) {
@@ -86,7 +87,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<ReviewView> listReviews(long taskId, long viewer) {
+    public List<ReviewView> listReviews(UUID taskId, UUID viewer) {
         tasks.participants(taskId, viewer);
         return reviews.selectByTask(taskId).stream()
                 .map(ReviewView::from).toList();
@@ -94,7 +95,7 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<PublicReviewView> publicReviews(long userId, int page, int size) {
+    public PagedResult<PublicReviewView> publicReviews(UUID userId, int page, int size) {
         requireUser(userId);
         var result = reviews.publicReviews(new Page<>(page, size), userId);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
@@ -103,13 +104,13 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ReviewSummary publicSummary(long userId) {
+    public ReviewSummary publicSummary(UUID userId) {
         requireUser(userId);
         PublicReputation reputation = publicReputations(Set.of(userId)).get(userId);
         return reputation.reviewSummary().withBreaches(tasks.breaches(userId));
     }
 
-    private void requireUser(long userId) {
+    private void requireUser(UUID userId) {
         if (!accounts.exists(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
@@ -117,12 +118,12 @@ public class ReviewServiceImpl implements ReviewService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public Map<Long, PublicReputation> publicReputations(Set<Long> userIds) {
+    public Map<UUID, PublicReputation> publicReputations(Set<UUID> userIds) {
         if (userIds.isEmpty()) {
             return Map.of();
         }
         var completed = tasks.completions(userIds);
-        var profiles = new HashMap<Long, PublicReputation>();
+        var profiles = new HashMap<UUID, PublicReputation>();
         for (var row : reviews.ratings(userIds)) {
             var counts = completed.get(row.userId());
             var summary = new RatingSummary(row.averageRating(), counts.requester(), row.requesterPositiveRate(),

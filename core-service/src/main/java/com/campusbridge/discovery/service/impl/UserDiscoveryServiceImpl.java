@@ -14,6 +14,7 @@ import com.campusbridge.discovery.service.UserDiscoveryService;
 import com.campusbridge.review.service.ReviewService;
 import com.campusbridge.task.dto.view.PublicTaskSummary;
 import com.campusbridge.task.service.PublicTaskSummaryService;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -31,7 +32,7 @@ public class UserDiscoveryServiceImpl implements UserDiscoveryService {
     private final UserFollowService follows;
 
     @Override
-    public UserHomepageView getUserHomepage(long userId, Long viewer) {
+    public UserHomepageView getUserHomepage(UUID userId, UUID viewer) {
         var profile = profiles.getPublicProfile(userId);
         var summary = reviews.publicSummary(userId);
         var connections = follows.summary(userId, viewer);
@@ -43,19 +44,19 @@ public class UserDiscoveryServiceImpl implements UserDiscoveryService {
     }
 
     @Override
-    public PagedResult<PublicTaskSummary> publicTasks(long userId, int page, int size) {
+    public PagedResult<PublicTaskSummary> publicTasks(UUID userId, int page, int size) {
         requireUser(userId);
         return tasks.list(userId, page, size);
     }
 
     @Override
-    public PagedResult<PostView> publicPosts(long userId, Long viewer,
+    public PagedResult<PostView> publicPosts(UUID userId, UUID viewer,
             String keyword, String tag, PostStatus status, int page, int size) {
         requireUser(userId);
         return posts.listByAuthor(userId, viewer, true, keyword, tag, status, page, size);
     }
 
-    private void requireUser(long userId) {
+    private void requireUser(UUID userId) {
         if (!accounts.exists(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }

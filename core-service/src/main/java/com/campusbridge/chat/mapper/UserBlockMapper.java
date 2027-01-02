@@ -4,29 +4,29 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.chat.dto.view.UserBlockView;
 import com.campusbridge.chat.entity.UserBlock;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
-
 import java.util.List;
 
 @Mapper
 public interface UserBlockMapper extends BaseMapper<UserBlock> {
 
-    default int delete(Long blockerId, Long blockedId) {
+    default int delete(UUID blockerId, UUID blockedId) {
         return delete(Wrappers.<UserBlock>lambdaQuery()
                 .eq(UserBlock::getBlockerId, blockerId).eq(UserBlock::getBlockedId, blockedId));
     }
 
-    default boolean exists(Long blockerId, Long blockedId) {
+    default boolean exists(UUID blockerId, UUID blockedId) {
         return exists(Wrappers.<UserBlock>lambdaQuery()
                 .eq(UserBlock::getBlockerId, blockerId).eq(UserBlock::getBlockedId, blockedId));
     }
 
-    default boolean existsEitherDirection(Long firstUserId, Long secondUserId) {
+    default boolean existsEitherDirection(UUID firstUserId, UUID secondUserId) {
         return exists(Wrappers.<UserBlock>lambdaQuery()
                 .and(q -> q.eq(UserBlock::getBlockerId, firstUserId).eq(UserBlock::getBlockedId, secondUserId))
                 .or(q -> q.eq(UserBlock::getBlockerId, secondUserId).eq(UserBlock::getBlockedId, firstUserId)));
     }
 
-    List<UserBlockView.Row> selectBlockedUsers(Long blockerId);
+    List<UserBlockView.Row> selectBlockedUsers(UUID blockerId);
 
 }

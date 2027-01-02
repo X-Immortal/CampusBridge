@@ -26,7 +26,7 @@ public class RefreshSessionsImpl implements RefreshSessions {
     private final ApplicationEventPublisher events;
 
     @Override
-    public Credential prepare(long userId) {
+    public Credential prepare(UUID userId) {
         return new Credential(userId, UUID.randomUUID().toString(), secret(), LIFETIME.toSeconds());
     }
 
@@ -87,25 +87,26 @@ public class RefreshSessionsImpl implements RefreshSessions {
 
     private RefreshSessionKey parse(String raw) {
         String[] fields = raw == null ? new String[0] : raw.split("\\.", -1);
-        if (fields.length != 3 || !fields[0].matches("[1-9][0-9]{0,17}") || !fields[1].matches("[0-9a-f-]{36}")
+        if (fields.length != 3 || !fields[0].matches("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
+                || !validSid(fields[1])
                 || !fields[2].matches("[A-Za-z0-9_-]{43}")) {
             return null;
         }
-        return new RefreshSessionKey(Long.parseLong(fields[0]), fields[1], AccountDigest.sha256(fields[2]));
+        return new RefreshSessionKey(UUID.fromString(fields[0]), fields[1], AccountDigest.sha256(fields[2]));
     }
 
     @Override
-    public void revokeOthers(long userId, String preserveSid) {
+    public void revokeOthers(UUID userId, String preserveSid) {
         store.revokeOthers(userId, preserveSid).forEach(sid -> events.publishEvent(new SessionRevoked(userId, sid)));
     }
 
     @Override
-    public boolean active(long userId, String sid) {
+    public boolean active(UUID userId, String sid) {
         return validSid(sid) && store.active(userId, sid);
     }
 
     @Override
-    public Instant requireActive(long userId, String sid) {
+    public Instant requireActive(UUID userId, String sid) {
         Instant expiresAt = validSid(sid) ? store.expiresAt(userId, sid) : null;
         if (expiresAt == null || !expiresAt.isAfter(Instant.now())) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);

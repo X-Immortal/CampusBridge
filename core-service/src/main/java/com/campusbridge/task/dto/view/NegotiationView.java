@@ -5,11 +5,12 @@ import com.campusbridge.task.enums.NegotiationExpiry;
 import com.campusbridge.task.enums.NegotiationStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-public record NegotiationView(long id, long initiatorId, String reason,
+public record NegotiationView(UUID id, UUID initiatorId, String reason,
         LocalDateTime createdAt,
-        LocalDateTime expiresAt, NegotiationStatus status, @Nullable Long handlerId, @Nullable LocalDateTime handledAt,
+        LocalDateTime expiresAt, NegotiationStatus status, @Nullable UUID handlerId, @Nullable LocalDateTime handledAt,
         @Nullable String rejectionReason, @Schema(enumAsRef = true) @Nullable NegotiationExpiry expiryReason) {
     public static NegotiationView from(TaskNegotiation row, LocalDateTime now) {
         return from(row, now, null);

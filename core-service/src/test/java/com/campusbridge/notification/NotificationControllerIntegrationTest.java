@@ -19,6 +19,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.ArgumentMatchers.eq;
@@ -42,7 +43,7 @@ class NotificationControllerIntegrationTest {
     void notificationRoutesRequireAuthentication() throws Exception {
         mvc.perform(get("/notifications")).andExpect(status().isUnauthorized());
         mvc.perform(get("/notifications/unread-count")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/notifications/1/read")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/notifications/" + uid(1) + "/read")).andExpect(status().isUnauthorized());
         mvc.perform(post("/notifications/read-all")).andExpect(status().isUnauthorized());
         verifyNoInteractions(notifications);
     }
@@ -50,19 +51,19 @@ class NotificationControllerIntegrationTest {
     @Test
     void listBindsTypedFiltersAndReturnsIndependentRecords() throws Exception {
         String token = token();
-        var first = new NotificationView(11L, NotificationType.APPLICATION_CREATED, "申请", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null, null, null);
-        var second = new NotificationView(12L, NotificationType.COMPLETION_CONFIRMED, "完成", "正文",
-                RelatedType.TASK, 9L, null, LocalDateTime.now(), null, null, null, false, null, null, null);
-        when(notifications.list(eq(1L), any(NotificationQuery.class)))
+        var first = new NotificationView(uid(11), NotificationType.APPLICATION_CREATED, "申请", "正文",
+                RelatedType.TASK, uid(9), null, LocalDateTime.now(), null, null, null, false, null, null, null);
+        var second = new NotificationView(uid(12), NotificationType.COMPLETION_CONFIRMED, "完成", "正文",
+                RelatedType.TASK, uid(9), null, LocalDateTime.now(), null, null, null, false, null, null, null);
+        when(notifications.list(eq(uid(1)), any(NotificationQuery.class)))
                 .thenReturn(new PagedResult<>(List.of(first, second), 1, 20, 2L));
         mvc.perform(get("/notifications").header("Authorization", token)
                         .param("types", "APPLICATION_CREATED,COMPLETION_CONFIRMED").param("unreadOnly", "true"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items.length()").value(2))
                 .andExpect(jsonPath("$.data.items[0].type").value("APPLICATION_CREATED"))
-                .andExpect(jsonPath("$.data.items[0].relatedId").value(9))
+                .andExpect(jsonPath("$.data.items[0].relatedId").value(uid(9).toString()))
                 .andExpect(jsonPath("$.data.items[0].conversationId").doesNotExist());
-        verify(notifications).list(eq(1L), argThat(q -> q.isUnreadOnly() && q.getTypes().size() == 2));
+        verify(notifications).list(eq(uid(1)), argThat(q -> q.isUnreadOnly() && q.getTypes().size() == 2));
     }
 
     @Test
@@ -76,6 +77,6 @@ class NotificationControllerIntegrationTest {
     }
 
     private String token() {
-        return "Bearer " + jwt.issueAccessToken(1L, UserRole.USER, true, SESSION);
+        return "Bearer " + jwt.issueAccessToken(uid(1), UserRole.USER, true, SESSION);
     }
 }

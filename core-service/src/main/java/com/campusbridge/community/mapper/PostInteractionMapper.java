@@ -5,18 +5,18 @@ import com.baomidou.mybatisplus.core.mapper.BaseMapper;
 import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.campusbridge.community.entity.PostInteraction;
 import com.campusbridge.community.enums.PostInteractionType;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
-
 import java.util.List;
 
 @Mapper
 public interface PostInteractionMapper extends BaseMapper<PostInteraction> {
 
     default PostInteraction selectByUserTargetType(
-            Long userId,
+            UUID userId,
             InteractionTargetType targetType,
-            Long targetId,
+            UUID targetId,
             PostInteractionType type) {
         return selectOne(Wrappers.<PostInteraction>lambdaQuery()
                 .eq(PostInteraction::getUserId, userId).eq(PostInteraction::getTargetType, targetType)
@@ -24,9 +24,9 @@ public interface PostInteractionMapper extends BaseMapper<PostInteraction> {
     }
 
     default int deleteByUserTargetType(
-            Long userId,
+            UUID userId,
             InteractionTargetType targetType,
-            Long targetId,
+            UUID targetId,
             PostInteractionType type) {
         return delete(Wrappers.<PostInteraction>lambdaQuery()
                 .eq(PostInteraction::getUserId, userId).eq(PostInteraction::getTargetType, targetType)
@@ -34,6 +34,6 @@ public interface PostInteractionMapper extends BaseMapper<PostInteraction> {
     }
 
     List<String> selectPreferredPostTags(
-            @Param("userId") Long userId,
+            @Param("userId") UUID userId,
             @Param("limit") int limit);
 }

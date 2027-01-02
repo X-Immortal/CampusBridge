@@ -7,19 +7,20 @@ import com.campusbridge.task.dto.request.SaveTaskDraftRequest;
 import com.campusbridge.task.dto.view.TaskDraftView;
 import com.campusbridge.task.dto.view.TaskView;
 import java.util.List;
+import java.util.UUID;
 
 public interface TaskDraftService {
-    List<TaskDraftView> list(long requesterId);
+    List<TaskDraftView> list(UUID requesterId);
 
-    PagedResult<TaskDraftView> page(long requesterId, TaskRecordQuery query);
+    PagedResult<TaskDraftView> page(UUID requesterId, TaskRecordQuery query);
 
-    TaskDraftView get(long requesterId, long draftId);
+    TaskDraftView get(UUID requesterId, UUID draftId);
 
-    TaskDraftView create(long requesterId, SaveTaskDraftRequest request);
+    TaskDraftView create(UUID requesterId, SaveTaskDraftRequest request);
 
-    TaskDraftView update(long requesterId, long draftId, int draftVersion, SaveTaskDraftRequest request);
+    TaskDraftView update(UUID requesterId, UUID draftId, int draftVersion, SaveTaskDraftRequest request);
 
-    void delete(long requesterId, long draftId, int draftVersion);
+    void delete(UUID requesterId, UUID draftId, int draftVersion);
 
-    TaskView publish(long requesterId, long draftId, int draftVersion, CreateTaskRequest request);
+    TaskView publish(UUID requesterId, UUID draftId, int draftVersion, CreateTaskRequest request);
 }

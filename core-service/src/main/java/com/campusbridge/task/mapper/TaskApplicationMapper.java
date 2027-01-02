@@ -11,6 +11,7 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
@@ -18,17 +19,17 @@ import org.apache.ibatis.annotations.Select;
 @Mapper
 public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
 
-    boolean hasCandidates(long taskId, LocalDateTime now);
+    boolean hasCandidates(UUID taskId, LocalDateTime now);
 
     @Select("SELECT * FROM task_applications WHERE task_id=#{taskId} AND status='PENDING' ORDER BY id FOR UPDATE")
-    List<TaskApplication> lockPending(long taskId);
+    List<TaskApplication> lockPending(UUID taskId);
 
     Page<TaskApplicationWithTask> selectApplicationPage(
-            Page<TaskApplicationWithTask> page, long applicantId, MyApplicationQuery query);
+            Page<TaskApplicationWithTask> page, UUID applicantId, MyApplicationQuery query);
 
-    List<TaskApplicationWithTask> selectMyApplications(@Param("applicantId") long applicantId);
+    List<TaskApplicationWithTask> selectMyApplications(@Param("applicantId") UUID applicantId);
 
-    default int updateStatusById(Long id, ApplicationStatus fromStatus, ApplicationStatus toStatus,
+    default int updateStatusById(UUID id, ApplicationStatus fromStatus, ApplicationStatus toStatus,
             LocalDateTime handledAt) {
         return update(null, Wrappers.<TaskApplication>lambdaUpdate()
                 .set(TaskApplication::getStatus, toStatus)
@@ -38,10 +39,10 @@ public interface TaskApplicationMapper extends BaseMapper<TaskApplication> {
     }
 
     List<TaskCategory> selectPreferredCategories(
-            @Param("userId") Long userId,
+            @Param("userId") UUID userId,
             @Param("limit") int limit);
 
     List<RewardType> selectPreferredRewardTypes(
-            @Param("userId") Long userId,
+            @Param("userId") UUID userId,
             @Param("limit") int limit);
 }

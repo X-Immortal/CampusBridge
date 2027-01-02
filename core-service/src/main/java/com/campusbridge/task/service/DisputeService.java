@@ -7,20 +7,21 @@ import com.campusbridge.task.entity.TaskDispute;
 import com.campusbridge.task.enums.DisputeRuling;
 import com.campusbridge.task.enums.DisputeStatus;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface DisputeService {
-    TaskDispute open(long user, long taskId, String reason, List<MultipartFile> images);
+    TaskDispute open(UUID user, UUID taskId, String reason, List<MultipartFile> images);
 
-    void supplement(long user, long id, String note, List<MultipartFile> images);
+    void supplement(UUID user, UUID id, String note, List<MultipartFile> images);
 
-    TaskDispute claim(long admin, long id);
+    TaskDispute claim(UUID admin, UUID id);
 
-    DisputeView read(long user, long id);
+    DisputeView read(UUID user, UUID id);
 
-    FileContent image(long user, long id, long fileId);
+    FileContent image(UUID user, UUID id, UUID fileId);
 
-    TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note, long latestEvidenceId);
+    TaskDispute resolve(UUID admin, UUID id, DisputeRuling ruling, String note, long evidenceVersion);
 
     PagedResult<TaskDispute> list(DisputeStatus status, int page, int size);
 }

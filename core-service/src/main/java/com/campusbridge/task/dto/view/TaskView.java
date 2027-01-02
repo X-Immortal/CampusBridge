@@ -9,13 +9,14 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @Schema(description = "任务约定与进度")
 public record TaskView(
-        Long id,
-        Long requesterId,
-        @Nullable Long providerId,
+        UUID id,
+        UUID requesterId,
+        @Nullable UUID providerId,
         Integer termsVersion,
         @Nullable String requesterName,
         @Nullable String providerName,

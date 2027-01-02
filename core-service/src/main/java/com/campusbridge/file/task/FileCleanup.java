@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.regex.Pattern;
@@ -51,7 +52,7 @@ public class FileCleanup {
         scheduleCollection(event.fileIds());
     }
 
-    private void scheduleCollection(List<Long> ids) {
+    private void scheduleCollection(List<UUID> ids) {
         try {
             executor.execute(() -> ids.forEach(this::collect));
         } catch (RejectedExecutionException ex) {
@@ -59,7 +60,7 @@ public class FileCleanup {
         }
     }
 
-    public void collect(long id) {
+    public void collect(UUID id) {
         try {
             String path = transactions.execute(status -> {
                 String locked = files.lockPath(id);
@@ -75,11 +76,11 @@ public class FileCleanup {
 
     @Scheduled(cron = "0 20 3 * * *", zone = "Asia/Shanghai")
     public void sweep() throws IOException {
-        long cursor = 0;
-        List<Long> batch;
+        UUID cursor = new UUID(0, 0);
+        List<UUID> batch;
         do {
             batch = files.expiredOrphans(cursor);
-            for (long id : batch) {
+            for (UUID id : batch) {
                 collect(id);
                 cursor = id;
             }

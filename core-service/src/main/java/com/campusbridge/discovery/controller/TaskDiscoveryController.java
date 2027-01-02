@@ -15,8 +15,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -35,7 +35,7 @@ public class TaskDiscoveryController {
     public ApiResponse<PagedResult<TaskListItemView>> listTasks(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute TaskQuery query) {
-        Long viewer = principal == null ? null : principal.getUserId();
+        UUID viewer = principal == null ? null : principal.getUserId();
         return ApiResponse.success(tasks.listTasks(query, viewer));
     }
 
@@ -58,8 +58,8 @@ public class TaskDiscoveryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<TaskDetailView> getTaskDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId) {
-        Long currentUserId = principal == null ? null : principal.getUserId();
+            @PathVariable UUID taskId) {
+        UUID currentUserId = principal == null ? null : principal.getUserId();
         return ApiResponse.success(tasks.getTaskDetail(taskId, currentUserId));
     }
 
@@ -72,8 +72,8 @@ public class TaskDiscoveryController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<TaskCandidateView>> listApplications(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId) {
-        Long currentUserId = principal.getUserId();
+            @PathVariable UUID taskId) {
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(tasks.listApplications(currentUserId, taskId));
     }
 
@@ -93,7 +93,7 @@ public class TaskDiscoveryController {
     @Operation(summary = "查询本人接单申请")
     public ApiResponse<List<MyTaskApplicationView>> listMyApplications(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(tasks.listMyApplications(currentUserId));
     }
 

@@ -3,10 +3,10 @@
 <mapper namespace="com.campusbridge.community.mapper.PostMapper">
   <resultMap id="postView" type="com.campusbridge.community.dto.view.PostView$Row">
     <constructor>
-      <idArg name="id" column="id" javaType="java.lang.Long"/>
-      <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
+      <idArg name="id" column="id" javaType="java.util.UUID"/>
+      <arg name="authorId" column="author_id" javaType="java.util.UUID"/>
       <arg name="authorName" column="author_name" javaType="java.lang.String"/>
-      <arg name="avatarFileId" column="avatar_file_id" javaType="java.lang.Long"/>
+      <arg name="avatarFileId" column="avatar_file_id" javaType="java.util.UUID"/>
       <arg name="tags" column="tags" javaType="java.util.List"
            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>
       <arg name="title" column="title" javaType="java.lang.String"/>
@@ -15,8 +15,8 @@
       <arg name="replyCount" column="reply_count" javaType="java.lang.Integer"/>
       <arg name="likeCount" column="like_count" javaType="java.lang.Integer"/>
       <arg name="markCount" column="mark_count" javaType="java.lang.Integer"/>
-      <arg name="pinnedReplyId" column="pinned_reply_id" javaType="java.lang.Long"/>
-      <arg name="coverFileId" column="cover_file_id" javaType="java.lang.Long"/>
+      <arg name="pinnedReplyId" column="pinned_reply_id" javaType="java.util.UUID"/>
+      <arg name="coverFileId" column="cover_file_id" javaType="java.util.UUID"/>
       <arg name="imageCount" column="image_count" javaType="java.lang.Integer"/>
       <arg name="createdAt" column="created_at" javaType="java.time.LocalDateTime"/>
       <arg name="updatedAt" column="updated_at" javaType="java.time.LocalDateTime"/>

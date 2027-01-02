@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Positive;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -64,7 +65,7 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<TaskDraftView> getTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long draftId) {
+            @PathVariable UUID draftId) {
         return ApiResponse.success(drafts.get(principal.getUserId(), draftId));
     }
 
@@ -87,7 +88,7 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskDraftView> updateTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long draftId,
+            @PathVariable UUID draftId,
             @RequestParam @Positive int draftVersion,
             @Valid @RequestBody SaveTaskDraftRequest request) {
         return ApiResponse.success(drafts.update(principal.getUserId(), draftId, draftVersion, request));
@@ -101,7 +102,7 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public void deleteTaskDraft(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long draftId, @RequestParam @Positive int draftVersion) {
+            @PathVariable UUID draftId, @RequestParam @Positive int draftVersion) {
         drafts.delete(principal.getUserId(), draftId, draftVersion);
     }
 
@@ -114,7 +115,7 @@ public class TaskDraftController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<TaskView> publishTaskDraft(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long draftId,
+            @PathVariable UUID draftId,
             @RequestParam @Positive int draftVersion,
             @Valid @RequestBody CreateTaskRequest request) {
         return ApiResponse.success(drafts.publish(principal.getUserId(), draftId, draftVersion, request));

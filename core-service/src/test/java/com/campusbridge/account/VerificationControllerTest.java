@@ -24,6 +24,7 @@ import org.springframework.core.io.ByteArrayResource;
 import org.springframework.dao.DataAccessResourceFailureException;
 import org.springframework.mock.web.MockMultipartFile;
 
+import static com.campusbridge.support.TestIds.uid;
 import static com.campusbridge.support.TestImages.png;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -86,18 +87,18 @@ class VerificationControllerTest extends ControllerTestSupport {
 
     @Test
     void multipartSubmitsImageAndDataInOneRequest() throws Exception {
-        when(users.selectByIdForUpdate(7L)).thenReturn(new User());
+        when(users.selectByIdForUpdate(uid(7))).thenReturn(new User());
         StoredFile file = new StoredFile();
-        file.setId(30L);
+        file.setId(uid(30));
         when(files.save(any(), any(), any())).thenReturn(file);
         when(verifications.insert(any(CampusVerification.class))).thenAnswer(call -> {
             CampusVerification entity = call.getArgument(0);
-            entity.setId(10L);
+            entity.setId(uid(10));
             return 1;
         });
         mvc.perform(multipart("/verifications").file(data(DATA)).file(png("file", "card.png")))
                 .andExpect(status().isAccepted())
-                .andExpect(jsonPath("$.data.id").value(10))
+                .andExpect(jsonPath("$.data.id").value(uid(10).toString()))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
     }
 
@@ -115,18 +116,18 @@ class VerificationControllerTest extends ControllerTestSupport {
     @Test
     void privateImageReadChecksOwnershipAndDisablesCaching() throws Exception {
         CampusVerification entity = new CampusVerification();
-        entity.setId(10L);
-        entity.setUserId(8L);
+        entity.setId(uid(10));
+        entity.setUserId(uid(8));
         entity.setStatus(VerificationStatus.PENDING);
-        entity.setEvidenceFileId(30L);
-        when(verifications.selectById(10L)).thenReturn(entity);
-        mvc.perform(get("/verifications/10/image")).andExpect(status().isForbidden());
+        entity.setEvidenceFileId(uid(30));
+        when(verifications.selectById(uid(10))).thenReturn(entity);
+        mvc.perform(get("/verifications/" + uid(10) + "/image")).andExpect(status().isForbidden());
         verify(files, never()).read(any());
 
-        asVerified(8L);
+        asVerified(uid(8));
         byte[] bytes = {1, 2, 3};
-        when(files.read(30L)).thenReturn(new FileContent(new ByteArrayResource(bytes), "image/png", bytes.length));
-        mvc.perform(get("/verifications/10/image"))
+        when(files.read(uid(30))).thenReturn(new FileContent(new ByteArrayResource(bytes), "image/png", bytes.length));
+        mvc.perform(get("/verifications/" + uid(10) + "/image"))
                 .andExpect(status().isOk())
                 .andExpect(header().string("Cache-Control", "no-store"))
                 .andExpect(content().contentType("image/png"))
@@ -137,8 +138,8 @@ class VerificationControllerTest extends ControllerTestSupport {
     void repeatedVerificationReturnsConflict() throws Exception {
         CampusVerification existing = new CampusVerification();
         existing.setStatus(VerificationStatus.VERIFIED);
-        when(verifications.selectLatestByUserId(7L)).thenReturn(existing);
-        when(users.selectByIdForUpdate(7L)).thenReturn(new User());
+        when(verifications.selectLatestByUserId(uid(7))).thenReturn(existing);
+        when(users.selectByIdForUpdate(uid(7))).thenReturn(new User());
         mvc.perform(multipart("/verifications").file(data(DATA)).file(png("file", "card.png")))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_SUBMISSION_NOT_ALLOWED"));
@@ -153,7 +154,8 @@ class VerificationControllerTest extends ControllerTestSupport {
 
     @Test
     void databaseConnectionFailureUsesInternalError() throws Exception {
-        when(verifications.selectLatestByUserId(7L)).thenThrow(new DataAccessResourceFailureException("database down"));
+        when(verifications.selectLatestByUserId(uid(7)))
+                .thenThrow(new DataAccessResourceFailureException("database down"));
         mvc.perform(get("/verifications"))
                 .andExpect(status().isInternalServerError())
                 .andExpect(jsonPath("$.code").value("INTERNAL_ERROR"));

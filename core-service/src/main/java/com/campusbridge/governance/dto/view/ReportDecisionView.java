@@ -7,11 +7,12 @@ import com.campusbridge.governance.enums.DecisionAction;
 import com.campusbridge.governance.enums.Severity;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-public record ReportDecisionView(Long id, ReportTarget targetType, Long targetId, @Nullable String targetSummary,
+public record ReportDecisionView(UUID id, ReportTarget targetType, UUID targetId, @Nullable String targetSummary,
                                  DecisionAction action, @Schema(enumAsRef = true) @Nullable Severity severity,
-                                 @Nullable Long targetUserId, Boolean accountDisabled, String decisionNote,
+                                 @Nullable UUID targetUserId, Boolean accountDisabled, String decisionNote,
                                  LocalDateTime handledAt) {
     public static ReportDecisionView from(ContentReport report, ModerationDecision row) {
         return new ReportDecisionView(row.getId(), row.getTargetType(), row.getTargetId(),

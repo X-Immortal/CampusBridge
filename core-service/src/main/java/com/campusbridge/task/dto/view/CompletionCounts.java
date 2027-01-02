@@ -1,4 +1,6 @@
 package com.campusbridge.task.dto.view;
 
-public record CompletionCounts(long userId, long requester, long provider) {
+import java.util.UUID;
+
+public record CompletionCounts(UUID userId, long requester, long provider) {
 }

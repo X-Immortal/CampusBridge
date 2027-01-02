@@ -7,11 +7,12 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 public record TaskDraftView(
-        Long id,
-        Long requesterId,
+        UUID id,
+        UUID requesterId,
         @Schema(minimum = "1") int draftVersion,
         @Schema(enumAsRef = true) @Nullable TaskCategory category,
         @Schema(enumAsRef = true) @Nullable MatchingMode matchingMode,

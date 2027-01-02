@@ -47,7 +47,7 @@ public class EmailCodesImpl implements EmailCodes {
     }
 
     @Override
-    public void issue(CodePurpose purpose, long actor, String email, String ip) {
+    public void issue(CodePurpose purpose, UUID actor, String email, String ip) {
         String code = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         String reservation = UUID.randomUUID().toString();
         String value = reservation + ":" + mac(purpose, actor, email, code);
@@ -71,7 +71,7 @@ public class EmailCodesImpl implements EmailCodes {
     }
 
     @Override
-    public void verify(CodePurpose purpose, long actor, String email, String code) {
+    public void verify(CodePurpose purpose, UUID actor, String email, String code) {
         if (!store.consume(purpose, email, mac(purpose, actor, email, code))) {
             throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
@@ -86,7 +86,7 @@ public class EmailCodesImpl implements EmailCodes {
     @Override
     public String exchangeRegistrationCode(String email, String code) {
         String token = newToken();
-        String digest = mac(CodePurpose.REGISTER, 0, email, code);
+        String digest = mac(CodePurpose.REGISTER, null, email, code);
         if (!store.exchangeRegistrationCode(email, digest, AccountDigest.sha256(token), TOKEN_LIFETIME)) {
             throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
@@ -101,7 +101,7 @@ public class EmailCodesImpl implements EmailCodes {
     @Override
     public String exchangeResetCode(User user, String email, String code) {
         String token = newToken();
-        String digest = mac(CodePurpose.RESET_PASSWORD, 0, email, code);
+        String digest = mac(CodePurpose.RESET_PASSWORD, null, email, code);
         if (!store.exchangeResetCode(email, user.getId(), digest, resetDigest(user, token), TOKEN_LIFETIME)) {
             throw new BusinessException(ErrorCode.INVALID_EMAIL_CODE);
         }
@@ -117,7 +117,7 @@ public class EmailCodesImpl implements EmailCodes {
         return AccountDigest.sha256(user.getId() + ":" + user.getEmail() + ":" + user.getPasswordHash() + ":" + token);
     }
 
-    private String mac(CodePurpose purpose, long actor, String email, String code) {
+    private String mac(CodePurpose purpose, UUID actor, String email, String code) {
         try {
             Mac mac = Mac.getInstance("HmacSHA256");
             mac.init(key);

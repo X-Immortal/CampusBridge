@@ -7,6 +7,7 @@ import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.discovery.service.HomeService;
 import com.campusbridge.account.security.UserPrincipal;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -24,7 +25,7 @@ public class HomeController {
     @Operation(summary = "查询首页推荐内容")
     public ApiResponse<HomeRecommendationsView> getRecommendations(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long userId = principal == null ? null : principal.getUserId();
+        UUID userId = principal == null ? null : principal.getUserId();
         return ApiResponse.success(homeService.getRecommendations(userId));
     }
 }

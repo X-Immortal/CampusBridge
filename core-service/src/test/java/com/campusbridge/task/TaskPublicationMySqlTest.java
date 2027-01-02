@@ -17,6 +17,7 @@ import com.campusbridge.task.service.TaskDraftService;
 import com.campusbridge.task.service.TaskTimeoutService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -86,7 +87,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
 
     @Test
     void publishingTheSameDraftConcurrentlyCreatesOneTask() throws Exception {
-        long draft = drafts.create(asVerified(owner), draftForm()).id();
+        UUID draft = drafts.create(asVerified(owner), draftForm()).id();
         assertSingleWinner(() -> drafts.publish(asVerified(owner), draft, 1, form()),
                 () -> drafts.publish(asVerified(owner), draft, 1, form()),
                 ErrorCode.TASK_NOT_FOUND);
@@ -104,35 +105,35 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
                 .isInstanceOf(BusinessException.class).hasMessage("公开内容里不能留联系方式，请删除后再提交");
         assertThatThrownBy(() -> tasks.createTask(caller, form("签到", mode, "代考")))
                 .isInstanceOf(BusinessException.class).hasMessage(ErrorCode.CONTENT_BLOCKED.getDefaultMessage());
-        long open = tasks.createTask(caller, form("取书", mode, contact)).id();
+        UUID open = tasks.createTask(caller, form("取书", mode, contact)).id();
         assertThat(state(open)).isEqualTo("OPEN");
         assertThat(tasks.getTaskDetail(open, provider).routeHint()).isNull();
-        long pending = tasks.createTask(caller, form("签到", mode, contact)).id();
+        UUID pending = tasks.createTask(caller, form("签到", mode, contact)).id();
         assertThat(state(pending)).isEqualTo("PENDING_REVIEW");
     }
 
     @Test
     void reviewDecisionsAndWithdrawalKeepOneEscrowOrderPerTask() {
-        long admin = fundedUser(UserRole.ADMIN);
-        long draft = drafts.create(asVerified(owner), draftForm()).id();
+        UUID admin = fundedUser(UserRole.ADMIN);
+        UUID draft = drafts.create(asVerified(owner), draftForm()).id();
         assertRejected(ErrorCode.CONTENT_BLOCKED, () -> drafts.publish(asVerified(owner), draft, 1,
                 form("13900001111", MatchingMode.DIRECT_ACCEPT)));
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
         var pending = form("签到", MatchingMode.DIRECT_ACCEPT);
-        long approval = drafts.publish(asVerified(owner), draft, 1, pending).id();
+        UUID approval = drafts.publish(asVerified(owner), draft, 1, pending).id();
         assertThat(drafts.list(asVerified(owner))).isEmpty();
         assertThat(order(approval)).isEqualTo("FROZEN");
         tickets.decide(pendingTicket(approval), admin, true, null);
         assertThat(state(approval)).isEqualTo("OPEN");
         assertThat(order(approval)).isEqualTo("FROZEN");
 
-        long rejection = tasks.createTask(asVerified(owner), pending).id();
+        UUID rejection = tasks.createTask(asVerified(owner), pending).id();
         tickets.decide(pendingTicket(rejection), admin, false, "超出服务范围");
         assertThat(state(rejection)).isEqualTo("REJECTED");
         assertThat(order(rejection)).isEqualTo("REFUNDED");
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE biz_id=?", rejection)).isOne();
 
-        long withdrawal = tasks.createTask(asVerified(owner), pending).id();
+        UUID withdrawal = tasks.createTask(asVerified(owner), pending).id();
         tasks.cancelTask(owner, withdrawal);
         assertThat(ticketState(withdrawal)).isEqualTo("CANCELLED");
         assertThat(order(withdrawal)).isEqualTo("REFUNDED");
@@ -154,10 +155,10 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
 
     @Test
     void fundsAndVerificationFailuresLeaveNoPublishedTask() {
-        long unverified = fundedUser(UserRole.USER);
+        UUID unverified = fundedUser(UserRole.USER);
         assertRejected(ErrorCode.VERIFICATION_REQUIRED,
                 () -> drafts.create(asCaller(unverified, UserRole.USER, false), draftForm()));
-        long draft = drafts.create(asVerified(owner), draftForm()).id();
+        UUID draft = drafts.create(asVerified(owner), draftForm()).id();
         jdbc.update("UPDATE point_accounts SET balance=0 WHERE user_id=?", owner);
         assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> drafts.publish(asVerified(owner), draft, 1, form()));
         assertThat(drafts.get(asVerified(owner), draft)).isNotNull();
@@ -167,9 +168,9 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
 
     @Test
     void editPreservesEscrowAndReviewVersionsAndRejectionIsFinal() {
-        long admin = fundedUser(UserRole.ADMIN);
-        long id = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
-        long first = pendingTicket(id);
+        UUID admin = fundedUser(UserRole.ADMIN);
+        UUID id = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
+        UUID first = pendingTicket(id);
         tickets.decide(first, admin, true, null);
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("改金额", 1, 30)));
         var edited = tasks.edit(asVerified(owner), id, edit("请核对签到路线", 1, 12));
@@ -178,7 +179,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
         assertThat(edited.routeHint()).isNull();
         assertThat(order(id)).isEqualTo("FROZEN");
         assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> tickets.decide(first, admin, true, null));
-        long second = pendingTicket(id);
+        UUID second = pendingTicket(id);
         assertThat(second).isNotEqualTo(first);
         tickets.decide(second, admin, false, "不符合要求");
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("再次修改", 2, 12)));
@@ -199,9 +200,9 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
         var free = new CreateTaskRequest(TaskCategory.ERRAND, MatchingMode.APPLICATION, "帮忙取书", "图书馆取书",
                 Campus.仙林, "一楼", null, deadline, deadline.plusDays(1), RewardType.FREE, null, "送到服务台",
                 false, null, null);
-        long open = tasks.createTask(asVerified(owner), free).id();
-        long application = apply(open, provider);
-        long review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
+        UUID open = tasks.createTask(asVerified(owner), free).id();
+        UUID application = apply(open, provider);
+        UUID review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
         var cutoff = LocalDateTime.now().withNano(0);
         jdbc.update("UPDATE tasks SET deadline=? WHERE id IN (?,?)", cutoff, open, review);
 
@@ -212,7 +213,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
 
         timeouts.processTimeouts(cutoff);
         timeouts.processTimeouts(cutoff);
-        for (long id : List.of(open, review)) {
+        for (UUID id : List.of(open, review)) {
             var task = tasks.getTaskDetail(id, owner);
             assertThat(task.status()).isEqualTo(TaskStatus.CANCELLED);
             assertThat(task.cancellationReason()).isEqualTo(CancellationReason.RECRUITMENT_TIMEOUT);
@@ -226,7 +227,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
         assertThat(count("SELECT COUNT(*) FROM point_transactions WHERE user_id=?", owner)).isEqualTo(2);
         await().untilAsserted(() -> {
             assertThat(jdbc.queryForList("SELECT related_id FROM notifications"
-                    + " WHERE receiver_id=? AND type='OPEN_TIMEOUT_CANCELLED'", Long.class, owner))
+                    + " WHERE receiver_id=? AND type='OPEN_TIMEOUT_CANCELLED'", UUID.class, owner))
                     .containsExactlyInAnyOrder(open, review);
             assertThat(count("SELECT COUNT(*) FROM notifications WHERE receiver_id=?"
                     + " AND type='APPLICATION_CANCELLED' AND application_id=?", provider, application)).isOne();
@@ -235,14 +236,14 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
 
     @Test
     void expiredRecruitmentCancelsEvenIfApprovalOrApplicationArrivesFirst() {
-        long id = recruiting();
+        UUID id = recruiting();
         expire(id);
         assertRejected(ErrorCode.TASK_DEADLINE_EXPIRED, () -> apply(id, provider));
         assertThat(order(id)).isEqualTo("REFUNDED");
-        long review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
-        long ticket = pendingTicket(review);
+        UUID review = tasks.createTask(asVerified(owner), form("签到", MatchingMode.APPLICATION)).id();
+        UUID ticket = pendingTicket(review);
         expire(review);
-        long admin = fundedUser(UserRole.ADMIN);
+        UUID admin = fundedUser(UserRole.ADMIN);
         assertRejected(ErrorCode.TASK_DEADLINE_EXPIRED, () -> tickets.decide(ticket, admin, true, null));
         assertThat(state(review)).isEqualTo("CANCELLED");
         assertThat(ticketState(review)).isEqualTo("CANCELLED");
@@ -260,7 +261,7 @@ class TaskPublicationMySqlTest extends TaskMySqlSupport {
         assertThat(count("SELECT COUNT(*) FROM payment_orders WHERE payer_id=?", owner)).isZero();
     }
 
-    private String ticketState(long id) {
+    private String ticketState(UUID id) {
         return text("SELECT status FROM content_review_tickets WHERE target_type='TASK' AND target_id=?", id);
     }
 

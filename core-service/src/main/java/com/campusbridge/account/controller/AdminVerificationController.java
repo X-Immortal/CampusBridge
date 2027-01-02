@@ -1,5 +1,6 @@
 package com.campusbridge.account.controller;
 
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -13,7 +14,6 @@ import com.campusbridge.account.dto.view.VerificationReviewView;
 import com.campusbridge.account.dto.view.VerificationDetail;
 import com.campusbridge.account.service.VerificationService;
 import com.campusbridge.account.security.UserPrincipal;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -57,8 +57,8 @@ public class AdminVerificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationReviewView> approveVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long id) {
-        Long adminUserId = principal.getUserId();
+            @PathVariable UUID id) {
+        UUID adminUserId = principal.getUserId();
         VerificationReviewView result = verificationService.review(adminUserId, id, true, null);
         return ApiResponse.success(result);
     }
@@ -72,9 +72,9 @@ public class AdminVerificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationReviewView> rejectVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long id,
+            @PathVariable UUID id,
             @Valid @RequestBody ReasonRequest body) {
-        Long adminUserId = principal.getUserId();
+        UUID adminUserId = principal.getUserId();
         VerificationReviewView result = verificationService.review(adminUserId, id, false, body.reason());
         return ApiResponse.success(result);
     }

@@ -28,6 +28,7 @@ import com.campusbridge.file.service.FileService;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -48,14 +49,14 @@ public class ConversationServiceImpl implements ConversationService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<ConversationView> listConversations(Long userId, int page, int size) {
+    public PagedResult<ConversationView> listConversations(UUID userId, int page, int size) {
         var result = conversations.list(new Page<>(page, size), userId);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(apiPaths)).toList(),
                 page, size, result.getTotal());
     }
 
     @Override
-    public ConversationView getConversation(long userId, long id) {
+    public ConversationView getConversation(UUID userId, UUID id) {
         var row = conversations.view(id, userId);
         if (row == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
@@ -64,11 +65,11 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public ConversationView createConversation(Long userId, CreateConversationRequest request) {
-        long peer = request.peerUserId();
+    public ConversationView createConversation(UUID userId, CreateConversationRequest request) {
+        UUID peer = request.peerUserId();
         var conversation = access.lockPair(userId, peer);
         access.checkBlocks(userId, peer);
-        long id = conversation.getId();
+        UUID id = conversation.getId();
         if (!conversations.hasParticipant(id, userId)) {
             if (conversations.addParticipants(id, conversation.getUserAId(), conversation.getUserBId()) != 2) {
                 throw new IllegalStateException("私聊会话参与者创建失败");
@@ -80,34 +81,39 @@ public class ConversationServiceImpl implements ConversationService {
             if (content == null) {
                 content = request.context().type() == MessageContextType.POST ? "来自帖子" : "来自任务";
             }
-            append(id, userId, peer, MessageType.TEXT, content, null, request.context());
+            append(conversation, userId, MessageType.TEXT, content, null, request.context());
         }
         return getConversation(userId, id);
     }
 
     @Override
-    public MessageView sendMessage(Long sender, Long id, SendMessageRequest request) {
-        long peer = lockConversationForSend(id, sender);
-        return append(id, sender, peer, MessageType.TEXT, request.content().strip(), null, request.context());
+    public MessageView sendMessage(UUID sender, UUID id, SendMessageRequest request) {
+        Conversation conversation = lockConversationForSend(id, sender);
+        return append(conversation, sender, MessageType.TEXT, request.content().strip(), null, request.context());
     }
 
     @Override
-    public MessageView sendImageMessage(Long sender, Long id, MultipartFile upload, MessageContext context) {
-        long peer = lockConversationForSend(id, sender);
-        long fileId = files.save(sender, FilePurpose.MESSAGE, upload).getId();
-        return append(id, sender, peer, MessageType.IMAGE, "[图片]", fileId, context);
+    public MessageView sendImageMessage(UUID sender, UUID id, MultipartFile upload, MessageContext context) {
+        Conversation conversation = lockConversationForSend(id, sender);
+        UUID fileId = files.save(sender, FilePurpose.MESSAGE, upload).getId();
+        return append(conversation, sender, MessageType.IMAGE, "[图片]", fileId, context);
     }
 
-    private long lockConversationForSend(long id, long sender) {
-        long peer = access.lockOwned(id, sender).peer(sender);
+    private Conversation lockConversationForSend(UUID id, UUID sender) {
+        Conversation conversation = access.lockOwned(id, sender);
+        UUID peer = conversation.peer(sender);
         access.requireEnabled(sender, peer);
         access.checkBlocks(sender, peer);
-        return peer;
+        return conversation;
     }
 
-    private MessageView append(long id, long sender, long peer, MessageType type, String content,
-                               Long fileId, MessageContext context) {
+    private MessageView append(Conversation conversation, UUID sender, MessageType type, String content,
+                               UUID fileId, MessageContext context) {
+        UUID id = conversation.getId();
+        UUID peer = conversation.peer(sender);
+        long sequence = conversation.getLastSequence() + 1;
         Message message = new Message();
+        message.setMessageSequence(sequence);
         message.setType(type);
         message.setContent(content);
         message.setFileId(fileId);
@@ -117,15 +123,15 @@ public class ConversationServiceImpl implements ConversationService {
             message.setContextType(context.type());
             message.setContextId(context.id());
         }
-        if (messages.insert(message) != 1 || conversations.setLatest(id, message.getId()) != 1) {
+        if (messages.insert(message) != 1 || conversations.setLatest(id, sequence) != 1) {
             throw new IllegalStateException("消息与会话预览保存失败");
         }
         boolean unread = conversations.hasUnread(id, sender);
-        if (conversations.acknowledge(id, sender, message.getId()) != 1) {
+        if (conversations.acknowledge(id, sender, sequence) != 1) {
             throw new IllegalStateException("发送者已读位置更新失败");
         }
         if (unread) {
-            events.publishEvent(ChatDelivery.read(peer, id, sender, message.getId()));
+            events.publishEvent(ChatDelivery.read(peer, id, sender, sequence));
         }
         MessageView view = MessageView.from(message, apiPaths);
         events.publishEvent(ChatDelivery.sent(peer, view));
@@ -133,15 +139,15 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public MessagePage listMessages(Long userId, long id, Long beforeId, Long afterId, int size) {
+    public MessagePage listMessages(UUID userId, UUID id, Long beforeSequence, Long afterSequence, int size) {
         Conversation conversation = conversations.ownedForRead(id, userId);
         if (conversation == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
-        List<Message> rows = afterId == null ? messages.before(id, beforeId, size + 1)
-                : messages.after(id, afterId, size + 1);
+        List<Message> rows = afterSequence == null ? messages.before(id, beforeSequence, size + 1)
+                : messages.after(id, afterSequence, size + 1);
         List<Message> page = new ArrayList<>(rows.subList(0, Math.min(size, rows.size())));
-        if (afterId == null) {
+        if (afterSequence == null) {
             Collections.reverse(page);
         }
         acknowledge(userId, conversation);
@@ -150,7 +156,7 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public FileContent readImage(Long userId, Long id, Long messageId) {
+    public FileContent readImage(UUID userId, UUID id, UUID messageId) {
         Message message = messages.selectOwnedById(messageId, userId);
         if (message == null || !id.equals(message.getConversationId()) || message.getFileId() == null) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
@@ -159,13 +165,13 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public ConversationView markConversationRead(Long userId, Long id) {
+    public ConversationView markConversationRead(UUID userId, UUID id) {
         acknowledge(userId, access.lockOwned(id, userId));
         return getConversation(userId, id);
     }
 
     @Override
-    public ReadAllConversationsView markAllConversationsRead(Long userId) {
+    public ReadAllConversationsView markAllConversationsRead(UUID userId) {
         int advanced = 0;
         for (Conversation row : conversations.unacknowledged(userId)) {
             advanced += acknowledge(userId, access.lockOwned(row.getId(), userId));
@@ -173,19 +179,19 @@ public class ConversationServiceImpl implements ConversationService {
         return new ReadAllConversationsView(advanced, conversations.unread(userId));
     }
 
-    private int acknowledge(long userId, Conversation row) {
-        if (row.getLastMessageId() == null) {
+    private int acknowledge(UUID userId, Conversation row) {
+        if (row.getLastSequence() == 0) {
             return 0;
         }
-        int changed = conversations.acknowledge(row.getId(), userId, row.getLastMessageId());
+        int changed = conversations.acknowledge(row.getId(), userId, row.getLastSequence());
         if (changed > 0) {
-            events.publishEvent(ChatDelivery.read(row.peer(userId), row.getId(), userId, row.getLastMessageId()));
+            events.publishEvent(ChatDelivery.read(row.peer(userId), row.getId(), userId, row.getLastSequence()));
         }
         return changed;
     }
 
     @Override
-    public UnreadCountView getUnreadSummary(Long userId) {
+    public UnreadCountView getUnreadSummary(UUID userId) {
         return new UnreadCountView(conversations.unread(userId));
     }
 }

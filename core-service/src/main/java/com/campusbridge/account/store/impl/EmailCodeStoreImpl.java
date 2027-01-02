@@ -6,6 +6,7 @@ import com.campusbridge.account.store.EmailCodeStore;
 import com.campusbridge.common.store.RedisCommand;
 import java.time.Duration;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.data.redis.core.StringRedisTemplate;
@@ -55,17 +56,17 @@ public class EmailCodeStoreImpl implements EmailCodeStore {
     }
 
     @Override
-    public boolean exchangeResetCode(String email, long userId, String codeDigest,
+    public boolean exchangeResetCode(String email, UUID userId, String codeDigest,
                                      String tokenDigest, Duration lifetime) {
         return exchange(CodePurpose.RESET_PASSWORD, email, resetKey(userId), codeDigest, tokenDigest, lifetime);
     }
 
     @Override
-    public boolean consumeResetToken(long userId, String digest) {
+    public boolean consumeResetToken(UUID userId, String digest) {
         return consumeDigest(resetKey(userId), digest);
     }
 
-    private static String resetKey(long userId) {
+    private static String resetKey(UUID userId) {
         return "cb:password-reset:" + userId;
     }
 

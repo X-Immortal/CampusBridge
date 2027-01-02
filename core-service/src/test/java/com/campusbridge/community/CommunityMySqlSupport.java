@@ -5,6 +5,7 @@ import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.support.MySqlTestSupport;
 import com.campusbridge.support.TestCaller;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -22,9 +23,9 @@ abstract class CommunityMySqlSupport extends MySqlTestSupport implements TestCal
     @Autowired PostService posts;
     @Autowired MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
-    long owner;
-    long peer;
-    long admin;
+    UUID owner;
+    UUID peer;
+    UUID admin;
 
     @BeforeEach
     void seed() {
@@ -37,14 +38,14 @@ abstract class CommunityMySqlSupport extends MySqlTestSupport implements TestCal
         return png("files", "post.png");
     }
 
-    String bearer(long userId, UserRole role) {
+    String bearer(UUID userId, UserRole role) {
         return "Bearer " + tokens.issueAccessToken(userId, role, false, SESSION);
     }
 
-    long pendingTicket(long postId) {
+    UUID pendingTicket(UUID postId) {
         return jdbc.queryForObject("""
                 SELECT id FROM content_review_tickets
                  WHERE target_type='POST' AND target_id=? AND status='PENDING'
-                """, Long.class, postId);
+                """, UUID.class, postId);
     }
 }

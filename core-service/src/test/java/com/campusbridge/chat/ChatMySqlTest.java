@@ -9,6 +9,7 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.support.MySqlTestSupport;
 import java.util.List;
+import java.util.UUID;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -21,6 +22,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
 import static com.campusbridge.support.ConcurrentActions.callTogether;
 import static com.campusbridge.support.ConcurrentActions.runTogether;
+import static com.campusbridge.support.TestIds.uid;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -30,9 +32,9 @@ class ChatMySqlTest extends MySqlTestSupport {
     @Autowired private BlockService blocks;
     @Autowired private MessageReportHandler reports;
     @Autowired private TransactionTemplate transactions;
-    private long a;
-    private long b;
-    private long outsider;
+    private UUID a;
+    private UUID b;
+    private UUID outsider;
 
     @BeforeEach
     void createUsers() {
@@ -44,34 +46,59 @@ class ChatMySqlTest extends MySqlTestSupport {
     @Test
     void simultaneousOpensAndSendsShareRowsAndIndependentCursors() throws Exception {
         var conversations = callTogether(() -> open(a, b), () -> open(b, a));
-        long id = conversations.get(0);
+        UUID id = conversations.get(0);
         assertThat(conversations.get(1)).isEqualTo(id);
         runTogether(() -> send(a, id, "one"), () -> send(b, id, "two"));
         assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
                 .isEqualTo(2);
-        long lastSender = jdbc.queryForObject(
-                "SELECT sender_id FROM messages WHERE conversation_id=? ORDER BY id DESC LIMIT 1", Long.class, id);
-        long peer = lastSender == a ? b : a;
+        UUID lastSender = jdbc.queryForObject(
+                "SELECT sender_id FROM messages WHERE conversation_id=? ORDER BY message_sequence DESC LIMIT 1",
+                        UUID.class, id);
+        UUID peer = lastSender.equals(a) ? b : a;
         assertThat(chat.getUnreadSummary(lastSender).unreadCount()).isZero();
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isOne();
         var oldest = chat.listMessages(peer, id, null, 0L, 1);
         assertThat(oldest.hasMore()).isTrue();
-        var newest = chat.listMessages(peer, id, null, oldest.items().get(0).id(), 2);
+        var newest = chat.listMessages(peer, id, null, oldest.items().get(0).sequence(), 2);
         assertThat(newest.hasMore()).isFalse();
         assertThat(chat.getUnreadSummary(peer).unreadCount()).isZero();
         assertThat(chat.listConversations(peer, 1, 2).items().get(0).peerUserId()).isEqualTo(lastSender);
-        assertThat(chat.markConversationRead(peer, id).lastReadMessageId()).isEqualTo(newest.items().get(0).id());
+        assertThat(chat.markConversationRead(peer, id).lastReadSequence()).isEqualTo(newest.items().get(0).sequence());
         assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(outsider, id, null, null, 1));
     }
 
     @Test
+    void conversationSequenceIsIndependentOfMessageIds() {
+        UUID id = open(a, b);
+        assertThat(id.version()).isEqualTo(7);
+        assertThat(chat.getConversation(b, id).lastSequence()).isZero();
+        var first = chat.sendMessage(a, id, new SendMessageRequest("first", null));
+        var second = chat.sendMessage(a, id, new SendMessageRequest("second", null));
+        assertThat(first.id().version()).isEqualTo(7);
+        assertThat(first.sequence()).isOne();
+        assertThat(second.sequence()).isEqualTo(2);
+        jdbc.update("UPDATE messages SET id=? WHERE id=?", uid(1), second.id());
+        var detail = chat.getConversation(b, id);
+        assertThat(detail.lastMessagePreview()).isEqualTo("second");
+        assertThat(detail.unreadCount()).isEqualTo(2);
+        assertThat(chat.listMessages(b, id, 2L, null, 1).items()).singleElement()
+                .satisfies(row -> assertThat(row.id()).isEqualTo(first.id()));
+        assertThat(chat.listMessages(b, id, null, 1L, 1).items()).singleElement()
+                .satisfies(row -> assertThat(row.id()).isEqualTo(uid(1)));
+        assertThat(chat.getConversation(b, id).lastReadSequence()).isEqualTo(2);
+        assertThat(chat.getConversation(b, id).unreadCount()).isZero();
+        UUID other = open(a, outsider);
+        assertThat(chat.sendMessage(a, other, new SendMessageRequest("other", null)).sequence()).isOne();
+    }
+
+    @Test
     void readingConversationDetailsPreservesTheReadWatermark() {
-        long id = open(a, b);
+        UUID id = open(a, b);
         send(a, id, "incoming");
         var detail = chat.getConversation(b, id);
         assertThat(detail.peerUserId()).isEqualTo(a);
         assertThat(detail.peerAvatarUrl()).isNull();
-        assertThat(detail.lastReadMessageId()).isZero();
+        assertThat(detail.lastReadSequence()).isZero();
         assertThat(detail.unreadCount()).isOne();
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.getConversation(outsider, id));
@@ -79,7 +106,7 @@ class ChatMySqlTest extends MySqlTestSupport {
 
     @Test
     void readAllAdvancesConversationsWithUnreadMessages() {
-        long id = open(a, b);
+        UUID id = open(a, b);
         send(a, id, "only outgoing");
         assertThat(chat.markAllConversationsRead(a).updatedCount()).isZero();
         assertThat(chat.markAllConversationsRead(b).updatedCount()).isOne();
@@ -88,7 +115,7 @@ class ChatMySqlTest extends MySqlTestSupport {
 
     @Test
     void sendingClearsPeerUnreadAndReadAllIncludesEarlierIncomingMessages() {
-        long id = open(a, b);
+        UUID id = open(a, b);
         send(a, id, "incoming");
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         send(b, id, "reply");
@@ -96,7 +123,7 @@ class ChatMySqlTest extends MySqlTestSupport {
         assertThat(chat.markAllConversationsRead(b).updatedCount()).isZero();
 
         // Older conversation rows may still have a watermark preceding their own latest message.
-        jdbc.update("UPDATE conversation_participants SET last_read_message_id=0 WHERE conversation_id=? AND user_id=?",
+        jdbc.update("UPDATE conversation_participants SET last_read_sequence=0 WHERE conversation_id=? AND user_id=?",
                 id, b);
         assertThat(chat.getUnreadSummary(b).unreadCount()).isOne();
         assertThat(chat.markAllConversationsRead(b).updatedCount()).isOne();
@@ -105,7 +132,7 @@ class ChatMySqlTest extends MySqlTestSupport {
 
     @Test
     void blockPreventsWritesInEitherDirectionButPreservesHistory() {
-        long id = open(a, b);
+        UUID id = open(a, b);
         send(a, id, "before block");
         blocks.blockUser(b, a);
         assertRejected(ErrorCode.CONVERSATION_BLOCKED, () -> open(a, b));
@@ -120,8 +147,8 @@ class ChatMySqlTest extends MySqlTestSupport {
     @Test
     void blockBeforeFirstChatDoesNotExposeAConversationUntilBothParticipantsAreRegistered() {
         assertThat(blocks.blockUser(a, b).blocked()).isTrue();
-        long reserved = jdbc.queryForObject("SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?",
-                Long.class, Math.min(a, b), Math.max(a, b));
+        UUID reserved = jdbc.queryForObject("SELECT id FROM conversations WHERE user_a_id=? AND user_b_id=?",
+                UUID.class, a.compareTo(b) < 0 ? a : b, a.compareTo(b) > 0 ? a : b);
         assertThat(chat.listConversations(a, 1, 20).items()).isEmpty();
         assertThat(chat.listConversations(b, 1, 20).items()).isEmpty();
         assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> chat.listMessages(a, reserved, null, null, 10));
@@ -139,7 +166,7 @@ class ChatMySqlTest extends MySqlTestSupport {
 
     @Test
     void pendingBlockAndConcurrentSendSerializeOnTheConversationRow() {
-        long id = open(a, b);
+        UUID id = open(a, b);
         var sending = new CountDownLatch(1);
         var pool = Executors.newSingleThreadExecutor();
         try {
@@ -170,7 +197,7 @@ class ChatMySqlTest extends MySqlTestSupport {
 
     @Test
     void privateImageAndReportSnapshotAreScopedToTheConversation() throws Exception {
-        long id = open(a, b);
+        UUID id = open(a, b);
         for (int i = 0; i < 6; i++) {
             send(b, id, "previous " + i);
         }
@@ -189,11 +216,11 @@ class ChatMySqlTest extends MySqlTestSupport {
         assertRejected(ErrorCode.CONVERSATION_NOT_FOUND, () -> reports.snapshot(image.id(), outsider));
     }
 
-    private long open(long user, long peer) {
+    private UUID open(UUID user, UUID peer) {
         return chat.createConversation(user, new CreateConversationRequest(peer, null, null)).id();
     }
 
-    private void send(long user, long id, String text) {
+    private void send(UUID user, UUID id, String text) {
         chat.sendMessage(user, id, new SendMessageRequest(text, null));
     }
 }

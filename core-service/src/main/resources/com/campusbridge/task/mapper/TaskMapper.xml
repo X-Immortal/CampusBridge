@@ -4,9 +4,9 @@
 
   <resultMap id="taskView" type="com.campusbridge.task.dto.view.TaskView">
     <constructor>
-      <idArg column="id" javaType="java.lang.Long"/>
-      <arg column="requester_id" javaType="java.lang.Long"/>
-      <arg column="provider_id" javaType="java.lang.Long"/>
+      <idArg column="id" javaType="java.util.UUID"/>
+      <arg column="requester_id" javaType="java.util.UUID"/>
+      <arg column="provider_id" javaType="java.util.UUID"/>
       <arg column="terms_version" javaType="java.lang.Integer"/>
       <arg column="requester_name" javaType="java.lang.String"/>
       <arg column="provider_name" javaType="java.lang.String"/>

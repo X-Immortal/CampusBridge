@@ -6,6 +6,7 @@ import com.campusbridge.chat.store.ChatTicketStore;
 import com.campusbridge.chat.store.ChatTicketStore.Identity;
 import java.security.SecureRandom;
 import java.util.Base64;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -17,7 +18,7 @@ public class ChatTicketServiceImpl implements ChatTicketService {
     private final AuthService auth;
 
     @Override
-    public String issue(long userId, String sid) {
+    public String issue(UUID userId, String sid) {
         auth.requireActiveSession(sid, userId);
         byte[] bytes = new byte[32];
         random.nextBytes(bytes);

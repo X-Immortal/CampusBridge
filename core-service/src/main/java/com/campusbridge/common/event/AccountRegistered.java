@@ -1,4 +1,6 @@
 package com.campusbridge.common.event;
 
-public record AccountRegistered(long userId) {
+import java.util.UUID;
+
+public record AccountRegistered(UUID userId) {
 }

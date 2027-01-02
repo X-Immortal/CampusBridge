@@ -1,5 +1,6 @@
 package com.campusbridge.task;
 
+import com.campusbridge.config.UuidTypeHandler;
 import com.campusbridge.task.dto.query.TaskQuery;
 import com.campusbridge.task.enums.TaskSort;
 import com.campusbridge.task.mapper.TaskMapper;
@@ -15,6 +16,7 @@ class TaskMapperTest {
     @EnumSource(TaskSort.class)
     void mapperUsesEachTypedSort(TaskSort sort) {
         var configuration = new Configuration();
+        configuration.getTypeHandlerRegistry().register(UuidTypeHandler.class);
         configuration.addMapper(TaskMapper.class);
         var statement = configuration.getMappedStatement(
                 "com.campusbridge.task.mapper.TaskMapper.selectRecruiting");

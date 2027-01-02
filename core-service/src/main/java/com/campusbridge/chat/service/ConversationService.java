@@ -10,17 +10,18 @@ import com.campusbridge.chat.dto.view.MessageView;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.UnreadCountView;
 import com.campusbridge.file.dto.view.FileContent;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface ConversationService {
-    PagedResult<ConversationView> listConversations(Long userId, int page, int size);
-    ConversationView getConversation(long userId, long id);
-    ConversationView createConversation(Long userId, CreateConversationRequest request);
-    MessagePage listMessages(Long userId, long id, Long beforeId, Long afterId, int size);
-    MessageView sendMessage(Long userId, Long id, SendMessageRequest request);
-    MessageView sendImageMessage(Long userId, Long id, MultipartFile file, MessageContext context);
-    FileContent readImage(Long userId, Long id, Long messageId);
-    ConversationView markConversationRead(Long userId, Long id);
-    ReadAllConversationsView markAllConversationsRead(Long userId);
-    UnreadCountView getUnreadSummary(Long userId);
+    PagedResult<ConversationView> listConversations(UUID userId, int page, int size);
+    ConversationView getConversation(UUID userId, UUID id);
+    ConversationView createConversation(UUID userId, CreateConversationRequest request);
+    MessagePage listMessages(UUID userId, UUID id, Long beforeSequence, Long afterSequence, int size);
+    MessageView sendMessage(UUID userId, UUID id, SendMessageRequest request);
+    MessageView sendImageMessage(UUID userId, UUID id, MultipartFile file, MessageContext context);
+    FileContent readImage(UUID userId, UUID id, UUID messageId);
+    ConversationView markConversationRead(UUID userId, UUID id);
+    ReadAllConversationsView markAllConversationsRead(UUID userId);
+    UnreadCountView getUnreadSummary(UUID userId);
 }

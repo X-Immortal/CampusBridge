@@ -18,6 +18,8 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.test.context.jdbc.Sql;
 
+import static com.campusbridge.support.TestIds.newId;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 
@@ -28,38 +30,41 @@ class AccountPersistenceMySqlTest extends ContentMySqlSupport {
     @Test
     void pendingVerificationUpdatesClearOptionalFieldsAndDeleteOnlyPendingRows() {
         verificationFile();
-        jdbc.update("INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,real_name_cipher,"
-                + "student_number_cipher,school,department,reject_reason,status) "
-                + "VALUES(1,1,'123',99,'Name','12345678','Campus','Old department',"
-                + "'Old reason','PENDING')");
+        jdbc.update("""
+                INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,
+                        real_name_cipher,student_number_cipher,school,department,reject_reason,status)
+                VALUES(?,?,'123',?,'Name','12345678','Campus','Old department','Old reason','PENDING')
+                """, uid(1), uid(1), uid(99));
         CampusVerificationMapper mapper = session.getMapper(CampusVerificationMapper.class);
-        CampusVerification entity = mapper.selectById(1L);
+        CampusVerification entity = mapper.selectById(uid(1));
         entity.setSchool("Updated campus");
         entity.setDepartment(null);
         entity.setRejectReason(null);
         assertThat(mapper.updatePending(entity)).isEqualTo(1);
-        var updated = mapper.selectById(1L);
+        var updated = mapper.selectById(uid(1));
         assertThat(updated.getSchool()).isEqualTo("Updated campus");
         assertThat(updated.getDepartment()).isNull();
         assertThat(updated.getRejectReason()).isNull();
-        assertThat(mapper.deletePending(1L, 1L)).isEqualTo(1);
-        assertThat(mapper.selectById(1L)).isNull();
+        assertThat(mapper.deletePending(uid(1), uid(1))).isEqualTo(1);
+        assertThat(mapper.selectById(uid(1))).isNull();
     }
 
     @Test
     void lateVerificationReviewCannotOverwriteFinalDecision() {
         verificationFile();
-        jdbc.update("INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,real_name_cipher,"
-                + "student_number_cipher,school,status) "
-                + "VALUES(1,1,'123',99,'Name','12345678','Campus','PENDING')");
+        jdbc.update("""
+                INSERT INTO campus_verifications(id,user_id,student_number_hash,evidence_file_id,
+                        real_name_cipher,student_number_cipher,school,status)
+                VALUES(?,?,'123',?,'Name','12345678','Campus','PENDING')
+                """, uid(1), uid(1), uid(99));
         CampusVerificationMapper mapper = session.getMapper(CampusVerificationMapper.class);
-        CampusVerification earlier = mapper.selectById(1L);
-        jdbc.update("UPDATE campus_verifications SET status='VERIFIED' WHERE id=1");
+        CampusVerification earlier = mapper.selectById(uid(1));
+        jdbc.update("UPDATE campus_verifications SET status='VERIFIED' WHERE id=?", uid(1));
         earlier.setStatus(VerificationStatus.REJECTED);
         assertThat(mapper.updatePending(earlier)).isZero();
-        assertThat(mapper.deletePending(1L, 1L)).isZero();
+        assertThat(mapper.deletePending(uid(1), uid(1))).isZero();
         assertThat(jdbc.queryForObject(
-                "SELECT status FROM campus_verifications WHERE id=1", String.class))
+                "SELECT status FROM campus_verifications WHERE id=?", String.class, uid(1)))
                 .isEqualTo("VERIFIED");
     }
 
@@ -67,7 +72,7 @@ class AccountPersistenceMySqlTest extends ContentMySqlSupport {
     void generatedProfileIdAndNullableFieldsRoundTripThroughBaseMapper() {
         UserProfileMapper profiles = session.getMapper(UserProfileMapper.class);
         UserProfile profile = new UserProfile();
-        profile.setUserId(1L);
+        profile.setUserId(uid(1));
         profile.setNickname("Student");
         profile.setBio("Old bio");
         profile.setInterestTags(List.of("reading"));
@@ -75,9 +80,9 @@ class AccountPersistenceMySqlTest extends ContentMySqlSupport {
         profile.setCreatedAt(LocalDateTime.now());
         profile.setUpdatedAt(LocalDateTime.now());
         assertThat(profiles.insert(profile)).isEqualTo(1);
-        assertThat(profile.getId()).isPositive();
+        assertThat(profile.getId()).isNotNull();
 
-        UserProfile current = profiles.selectByUserId(1L);
+        UserProfile current = profiles.selectByUserId(uid(1));
         assertThat(current.getInterestTags()).containsExactly("reading");
         assertThat(current.getSkillTags()).containsExactly("writing");
         current.setBio(null);
@@ -88,25 +93,30 @@ class AccountPersistenceMySqlTest extends ContentMySqlSupport {
         assertThat(updated.getBio()).isNull();
         assertThat(updated.getInterestTags()).isNull();
         assertThat(profiles.deleteById(profile.getId())).isEqualTo(1);
-        assertThat(profiles.selectByUserId(1L)).isNull();
+        assertThat(profiles.selectByUserId(uid(1))).isNull();
     }
 
     private void verificationFile() {
-        jdbc.update("INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)"
-                + " VALUES(99,1,'VERIFICATION','fixture/card.png','card.png','image/png',1)");
+        jdbc.update("""
+                INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)
+                VALUES(?,?,'VERIFICATION','fixture/card.png','card.png','image/png',1)
+                """, uid(99), uid(1));
     }
 
     @Test
     void verificationPaginationCountsOnlyPendingRowsAndKeepsEmptyPageTotal() {
         verificationFile();
         var cipher = new IdentityCipher("test-only");
-        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES (3,'c@example.test','unused')");
+        jdbc.update("INSERT INTO users(id,email,password_hash) VALUES (?,'c@example.test','unused')", uid(3));
         for (int index = 1; index <= 3; index++) {
             String number = "12345" + index;
-            jdbc.update("INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,"
-                    + "student_number_hash,evidence_file_id,school,status,created_at) VALUES(?,?,?,?,99,'Campus',?,?)",
-                    index, cipher.encrypt("row" + index), cipher.encrypt(number), cipher.index(number),
-                    index == 3 ? "VERIFIED" : "PENDING", "2026-01-0" + index);
+            jdbc.update("""
+                INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_cipher,
+                        student_number_hash,evidence_file_id,school,status,created_at)
+                VALUES(?,?,?,?,?,?,'Campus',?,?)
+                """,
+                newId(), uid(index), cipher.encrypt("row" + index), cipher.encrypt(number), cipher.index(number),
+                        uid(99), index == 3 ? "VERIFIED" : "PENDING", "2026-01-0" + index);
         }
         VerificationServiceImpl service = new VerificationServiceImpl(
                 session.getMapper(CampusVerificationMapper.class), session.getMapper(UserMapper.class),

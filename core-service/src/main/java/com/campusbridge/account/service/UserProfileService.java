@@ -5,18 +5,19 @@ import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.account.dto.view.PublicUserProfile;
 import com.campusbridge.account.dto.view.UserProfileView;
 import com.campusbridge.account.dto.view.UserView;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface UserProfileService {
-    UserView getCurrentUser(Long currentUserId);
+    UserView getCurrentUser(UUID currentUserId);
 
-    UserProfileView getMyProfile(Long currentUserId);
+    UserProfileView getMyProfile(UUID currentUserId);
 
-    UserProfileView updateMyProfile(Long currentUserId, UpdateUserProfileRequest request);
+    UserProfileView updateMyProfile(UUID currentUserId, UpdateUserProfileRequest request);
 
-    PublicUserProfile getPublicProfile(long userId);
+    PublicUserProfile getPublicProfile(UUID userId);
 
-    FileContent readAvatar(Long userId);
+    FileContent readAvatar(UUID userId);
 
-    String updateAvatar(Long currentUserId, MultipartFile file);
+    String updateAvatar(UUID currentUserId, MultipartFile file);
 }

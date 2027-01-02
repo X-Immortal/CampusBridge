@@ -1,7 +1,6 @@
 package com.campusbridge.payment.service.impl;
 
 import com.campusbridge.payment.service.EscrowService;
-
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.payment.channel.PaymentChannel;
@@ -31,12 +30,12 @@ public class EscrowServiceImpl implements EscrowService {
 
     @Override
     @Transactional(readOnly = true)
-    public EscrowStatus status(long taskId) {
+    public EscrowStatus status(UUID taskId) {
         return mapper.escrowStatus(taskId);
     }
 
     @Override
-    public void freeze(long taskId, long payerId, int amountYuan) {
+    public void freeze(UUID taskId, UUID payerId, int amountYuan) {
         if (amountYuan <= 0) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "托管金额须为正整数元");
         }
@@ -59,16 +58,16 @@ public class EscrowServiceImpl implements EscrowService {
     }
 
     @Override
-    public void settle(long taskId, long payeeId) {
+    public void settle(UUID taskId, UUID payeeId) {
         PaymentOrder order = frozen(taskId);
-        if (order.getPayerId() == payeeId || mapper.settle(order.getId(), payeeId) != 1) {
+        if (order.getPayerId().equals(payeeId) || mapper.settle(order.getId(), payeeId) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法结算该支付单");
         }
         channel(order.getChannel()).settle(order, payeeId);
     }
 
     @Override
-    public void refund(long taskId) {
+    public void refund(UUID taskId) {
         PaymentOrder order = frozen(taskId);
         if (mapper.refund(order.getId()) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "无法退回该支付单");
@@ -85,7 +84,7 @@ public class EscrowServiceImpl implements EscrowService {
         return target;
     }
 
-    private PaymentOrder frozen(long taskId) {
+    private PaymentOrder frozen(UUID taskId) {
         PaymentOrder order = mapper.lockTaskOrder(taskId);
         if (order == null || order.getStatus() != EscrowStatus.FROZEN) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "任务没有处于冻结状态的托管支付单");

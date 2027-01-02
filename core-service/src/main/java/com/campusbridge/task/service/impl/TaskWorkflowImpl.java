@@ -27,6 +27,7 @@ import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -42,7 +43,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     private final EscrowService escrow;
 
     @Override
-    public Task lock(long id) {
+    public Task lock(UUID id) {
         Task task = tasks.selectByIdForUpdate(id);
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -74,7 +75,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void cancel(Task task, Long actor, CancellationReason reason, LocalDateTime now) {
+    public void cancel(Task task, UUID actor, CancellationReason reason, LocalDateTime now) {
         var before = task.getStatus();
         if (before == TaskStatus.PENDING_REVIEW) {
             events.publishEvent(new ContentReviewWithdrawn(ContentTarget.TASK, task.getId(), task.getRequesterId()));
@@ -112,7 +113,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void complete(Task task, Long actor, TaskEventType event, LocalDateTime now, Long proofId) {
+    public void complete(Task task, UUID actor, TaskEventType event, LocalDateTime now, UUID proofId) {
         var before = task.getStatus();
         TaskWorkflow.require(before == TaskStatus.PENDING_CONFIRMATION || before == TaskStatus.DISPUTED);
         task.setStatus(TaskStatus.COMPLETED);
@@ -134,8 +135,8 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note, LocalDateTime now,
-                       Long negotiationId, LocalDateTime originalDeadline) {
+    public void record(Task task, TaskStatus before, UUID actor, TaskEventType event, String note, LocalDateTime now,
+                       UUID negotiationId, LocalDateTime originalDeadline) {
         var updated = originalDeadline == null ? null : task.getDeliveryDeadline();
         TaskWorkflow.require(histories.insert(new TaskHistory(null, task.getId(), before, task.getStatus(),
                 actor, event, note, now, negotiationId, originalDeadline, updated)) == 1);
@@ -143,7 +144,7 @@ public class TaskWorkflowImpl implements TaskWorkflow {
 
     @Override
     public boolean expireNegotiation(Task task, NegotiationExpiry reason, LocalDateTime now,
-                                     Long actor, Long expectedId) {
+                                     UUID actor, UUID expectedId) {
         var pending = negotiations.lockPending(task.getId());
         if (pending == null || (expectedId != null && !expectedId.equals(pending.getId()))
                 || (reason == NegotiationExpiry.TIMEOUT && !pending.expiredAt(now))) {
@@ -177,10 +178,10 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void notify(Task task, Long actor, long recipient, NotificationType type, String title, Long detailId) {
-        Long application = null;
-        Long proof = null;
-        Long negotiation = null;
+    public void notify(Task task, UUID actor, UUID recipient, NotificationType type, String title, UUID detailId) {
+        UUID application = null;
+        UUID proof = null;
+        UUID negotiation = null;
         switch (type) {
             case APPLICATION_CREATED, APPLICATION_ACCEPTED, APPLICATION_REJECTED,
                     APPLICATION_CANCELLED -> application = detailId;
@@ -193,8 +194,8 @@ public class TaskWorkflowImpl implements TaskWorkflow {
     }
 
     @Override
-    public void disputeNotice(Task task, Long actor, long recipient, NotificationType type, String title,
-                              long disputeId) {
+    public void disputeNotice(Task task, UUID actor, UUID recipient, NotificationType type, String title,
+                              UUID disputeId) {
         events.publishEvent(new NotificationRequested(recipient, type, title, task.getTitle(),
                 RelatedType.DISPUTE, disputeId, actor, null));
     }

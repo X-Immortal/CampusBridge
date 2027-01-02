@@ -13,7 +13,7 @@ import com.campusbridge.account.dto.view.VerificationSubmissionView;
 import com.campusbridge.account.service.VerificationService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -56,7 +56,7 @@ public class VerificationController {
     @Operation(summary = "读取实名认证证明图片")
     public ResponseEntity<Resource> readImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long verificationId) {
+            @PathVariable UUID verificationId) {
         return verificationService.readImage(principal.getUserId(), principal.getRole(), verificationId).toResponse();
     }
 
@@ -68,7 +68,7 @@ public class VerificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     public ApiResponse<VerificationCancelledView> cancelCurrentVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @RequestParam @Positive long verificationId) {
+            @RequestParam UUID verificationId) {
         return ApiResponse.success(verificationService.cancelPending(principal.getUserId(), verificationId));
     }
 
@@ -78,7 +78,7 @@ public class VerificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<VerificationDetail> getMyVerification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long userId = principal.getUserId();
+        UUID userId = principal.getUserId();
         VerificationDetail verification = verificationService.getMyLatest(userId);
         if (verification == null) {
             throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);

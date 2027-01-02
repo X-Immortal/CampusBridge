@@ -25,6 +25,7 @@ import com.campusbridge.file.service.FileService;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -45,14 +46,14 @@ public class UserProfileServiceImpl implements UserProfileService {
     private final ApiPaths apiPaths;
 
     @Override
-    public UserView getCurrentUser(Long currentUserId) {
+    public UserView getCurrentUser(UUID currentUserId) {
         User user = requireUser(currentUserId);
         return toUserView(user);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public UserProfileView getMyProfile(Long currentUserId) {
+    public UserProfileView getMyProfile(UUID currentUserId) {
         UserProfile profile = requireProfile(currentUserId);
         return toProfileView(profile, currentUserId);
     }
@@ -60,7 +61,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     @Override
     @Transactional
     public UserProfileView updateMyProfile(
-            Long currentUserId,
+            UUID currentUserId,
             UpdateUserProfileRequest request) {
         requireUserForUpdate(currentUserId);
 
@@ -94,7 +95,7 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PublicUserProfile getPublicProfile(long userId) {
+    public PublicUserProfile getPublicProfile(UUID userId) {
         requireUser(userId);
         UserProfile profile = requireProfile(userId);
         return new PublicUserProfile(profile.getUserId(), profile.getNickname(),
@@ -105,10 +106,10 @@ public class UserProfileServiceImpl implements UserProfileService {
 
     @Override
     @Transactional
-    public String updateAvatar(Long currentUserId, MultipartFile file) {
+    public String updateAvatar(UUID currentUserId, MultipartFile file) {
         requireUserForUpdate(currentUserId);
         UserProfile profile = requireProfile(currentUserId);
-        Long previous = profile.getAvatarFileId();
+        UUID previous = profile.getAvatarFileId();
         var saved = fileService.save(currentUserId, FilePurpose.AVATAR, file);
         profile.setAvatarFileId(saved.getId());
         if (userProfileMapper.updateById(profile) != 1) {
@@ -121,7 +122,7 @@ public class UserProfileServiceImpl implements UserProfileService {
     }
 
     @Override
-    public FileContent readAvatar(Long userId) {
+    public FileContent readAvatar(UUID userId) {
         requireUser(userId);
         UserProfile profile = userProfileMapper.selectByUserId(userId);
         if (profile == null || profile.getAvatarFileId() == null) {
@@ -130,13 +131,13 @@ public class UserProfileServiceImpl implements UserProfileService {
         return fileService.read(profile.getAvatarFileId());
     }
 
-    private void requireUserForUpdate(Long userId) {
+    private void requireUserForUpdate(UUID userId) {
         if (userId == null || userMapper.selectByIdForUpdate(userId) == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
     }
 
-    private User requireUser(Long userId) {
+    private User requireUser(UUID userId) {
         if (userId == null) {
             throw new BusinessException(
                     ErrorCode.INVALID_REQUEST,
@@ -150,7 +151,7 @@ public class UserProfileServiceImpl implements UserProfileService {
         return user;
     }
 
-    private UserProfile requireProfile(Long userId) {
+    private UserProfile requireProfile(UUID userId) {
         UserProfile profile = userProfileMapper.selectByUserId(userId);
         if (profile == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, "未找到资料档案");
@@ -167,7 +168,7 @@ public class UserProfileServiceImpl implements UserProfileService {
                 user.getCreatedAt());
     }
 
-    private UserProfileView toProfileView(UserProfile profile, Long userId) {
+    private UserProfileView toProfileView(UserProfile profile, UUID userId) {
         CampusVerification verification =
                 campusVerificationMapper.selectLatestByUserId(userId);
 

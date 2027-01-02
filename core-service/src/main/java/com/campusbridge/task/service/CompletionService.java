@@ -4,6 +4,7 @@ import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.task.dto.request.SubmitCompletionRequest;
 import com.campusbridge.task.entity.CompletionProof;
 import java.util.List;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface CompletionService {
@@ -14,14 +15,14 @@ public interface CompletionService {
      * @param request 提交请求
      * @return 完成凭证
      */
-    CompletionProof submitCompletionProof(Long submitterId, Long taskId, SubmitCompletionRequest request);
+    CompletionProof submitCompletionProof(UUID submitterId, UUID taskId, SubmitCompletionRequest request);
 
     CompletionProof submitCompletionProof(
-            Long submitterId, Long taskId, SubmitCompletionRequest request, List<MultipartFile> files);
+            UUID submitterId, UUID taskId, SubmitCompletionRequest request, List<MultipartFile> files);
 
-    FileContent readImage(Long userId, Long taskId, Long proofId, Long fileId);
+    FileContent readImage(UUID userId, UUID taskId, UUID proofId, UUID fileId);
 
-    void confirmCompletion(long requesterId, long taskId, long proofId);
+    void confirmCompletion(UUID requesterId, UUID taskId, UUID proofId);
 
-    void rejectCompletion(long requesterId, long taskId, long proofId, String reason);
+    void rejectCompletion(UUID requesterId, UUID taskId, UUID proofId, String reason);
 }

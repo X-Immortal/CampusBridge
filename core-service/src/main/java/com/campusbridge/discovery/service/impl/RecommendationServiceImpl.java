@@ -9,11 +9,11 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.task.service.TaskService;
 import com.campusbridge.discovery.service.RecommendationService;
+import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.AllArgsConstructor;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Collections;
@@ -29,7 +29,7 @@ public class RecommendationServiceImpl implements RecommendationService {
     private final PostService postService;
 
     @Override
-    public UserPreferences getUserPreferences(Long userId) {
+    public UserPreferences getUserPreferences(UUID userId) {
         if (userId == null) {
             return new UserPreferences(List.of(), List.of(), List.of(), List.of());
         }

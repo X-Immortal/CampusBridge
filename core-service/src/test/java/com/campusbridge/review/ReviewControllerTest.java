@@ -10,6 +10,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -26,13 +27,13 @@ class ReviewControllerTest extends ControllerTestSupport {
     @ParameterizedTest
     @ValueSource(ints = {0, 6})
     void reviewRatingMustBeBetweenOneAndFive(int rating) throws Exception {
-        assertInvalidPost("/tasks/1/reviews", json.writeValueAsString(Map.of("rating", rating)), "rating");
+        assertInvalidPost("/tasks/" + uid(1) + "/reviews", json.writeValueAsString(Map.of("rating", rating)), "rating");
         verifyNoInteractions(reviews);
     }
 
     @Test
     void reviewRejectsFractionalRating() throws Exception {
-        mvc.perform(post("/tasks/1/reviews").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(post("/tasks/" + uid(1) + "/reviews").contentType(MediaType.APPLICATION_JSON)
                         .content("{\"rating\":4.8}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(reviews);

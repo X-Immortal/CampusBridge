@@ -2,6 +2,7 @@ package com.campusbridge.account.security;
 
 import com.campusbridge.account.enums.UserRole;
 import java.time.Instant;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.jwt.JwtClaimsSet;
@@ -16,7 +17,7 @@ public class JwtTokenIssuer {
     public static final long LIFETIME_SECONDS = 900;
     private final JwtEncoder encoder;
 
-    public String issueAccessToken(Long accountId, UserRole role, boolean verified, String sid) {
+    public String issueAccessToken(UUID accountId, UserRole role, boolean verified, String sid) {
         Instant now = Instant.now();
         var claims = JwtClaimsSet.builder().subject(accountId.toString())
                 .claim("verified", verified).claim("role", role.name()).claim("sid", sid)

@@ -1,20 +1,20 @@
 package com.campusbridge.task.mapper;
 
+import java.util.UUID;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
-
 import java.util.List;
 
 @Mapper
 public interface CompletionProofFileMapper {
-    boolean canRead(Long taskId, Long proofId, Long fileId, Long viewer, boolean admin);
+    boolean canRead(UUID taskId, UUID proofId, UUID fileId, UUID viewer, boolean admin);
 
     @Insert("INSERT INTO completion_proof_files (proof_id, file_id, sort_order) "
             + "VALUES (#{proofId}, #{fileId}, #{sortOrder})")
-    int insert(Long proofId, Long fileId, int sortOrder);
+    int insert(UUID proofId, UUID fileId, int sortOrder);
 
-    List<ProofFile> selectForProofs(List<Long> proofIds);
+    List<ProofFile> selectForProofs(List<UUID> proofIds);
 
-    record ProofFile(Long proofId, Long fileId) {
+    record ProofFile(UUID proofId, UUID fileId) {
     }
 }

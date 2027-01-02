@@ -3,6 +3,7 @@ package com.campusbridge.common.web;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ApiPathsTest {
@@ -19,13 +20,16 @@ class ApiPathsTest {
         var paths = new ApiPaths(contextPath);
 
         assertThat(paths.serverUrl()).isEqualTo(prefix.isEmpty() ? "/" : prefix);
-        assertThat(paths.avatar(11L, 13L)).isEqualTo(prefix + "/users/11/avatar");
-        assertThat(paths.avatar(11L, null)).isNull();
-        assertThat(paths.postImage(17L, 19L)).isEqualTo(prefix + "/posts/17/images/19");
-        assertThat(paths.verificationImage(23L)).isEqualTo(prefix + "/verifications/23/image");
-        assertThat(paths.messageImage(29L, 31L)).isEqualTo(prefix + "/conversations/29/messages/31/image");
-        assertThat(paths.disputeImage(37L, 41L)).isEqualTo(prefix + "/disputes/37/images/41");
-        assertThat(paths.completionImage(43L, 47L, 53L)).isEqualTo(prefix + "/tasks/43/completion/47/images/53");
+        assertThat(paths.avatar(uid(11), uid(13))).isEqualTo(prefix + "/users/" + uid(11) + "/avatar");
+        assertThat(paths.avatar(uid(11), null)).isNull();
+        assertThat(paths.postImage(uid(17), uid(19))).isEqualTo(prefix + "/posts/" + uid(17) + "/images/" + uid(19));
+        assertThat(paths.verificationImage(uid(23))).isEqualTo(prefix + "/verifications/" + uid(23) + "/image");
+        assertThat(paths.messageImage(uid(29), uid(31)))
+                .isEqualTo(prefix + "/conversations/" + uid(29) + "/messages/" + uid(31) + "/image");
+        assertThat(paths.disputeImage(uid(37), uid(41)))
+                .isEqualTo(prefix + "/disputes/" + uid(37) + "/images/" + uid(41));
+        assertThat(paths.completionImage(uid(43), uid(47), uid(53)))
+                .isEqualTo(prefix + "/tasks/" + uid(43) + "/completion/" + uid(47) + "/images/" + uid(53));
         assertThat(paths.refreshCookiePath()).isEqualTo(prefix + "/auth");
     }
 }

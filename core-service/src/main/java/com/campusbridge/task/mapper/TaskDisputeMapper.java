@@ -7,6 +7,7 @@ import com.campusbridge.task.entity.TaskDispute;
 import com.campusbridge.task.enums.DisputeStatus;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Insert;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
@@ -14,27 +15,27 @@ import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
-    default TaskDispute selectForTask(long taskId) {
+    default TaskDispute selectForTask(UUID taskId) {
         return selectOne(Wrappers.<TaskDispute>lambdaQuery().eq(TaskDispute::getTaskId, taskId));
     }
 
-    record EvidenceFile(long fileId, long uploaderId, String note, LocalDateTime createdAt) {
+    record EvidenceFile(UUID fileId, UUID uploaderId, String note, LocalDateTime createdAt) {
     }
 
     @Select("SELECT * FROM task_disputes WHERE id=#{id} AND task_id=#{taskId} FOR UPDATE")
-    TaskDispute lock(long taskId, long id);
+    TaskDispute lock(UUID taskId, UUID id);
 
     @Insert("""
             INSERT INTO task_dispute_files(dispute_id,uploader_id,file_id,note,created_at)
             VALUES(#{id},#{user},#{file},#{note},#{now})
             """)
-    int addFile(long id, long user, long file, String note, LocalDateTime now);
+    int addFile(UUID id, UUID user, UUID file, String note, LocalDateTime now);
 
     @Select("SELECT file_id,uploader_id,note,created_at FROM task_dispute_files"
-            + " WHERE dispute_id=#{id} ORDER BY file_id")
-    List<EvidenceFile> files(long id);
+            + " WHERE dispute_id=#{id} ORDER BY created_at, file_id")
+    List<EvidenceFile> files(UUID id);
 
-    boolean readableFile(long id, long file, long viewer, boolean admin);
+    boolean readableFile(UUID id, UUID file, UUID viewer, boolean admin);
 
     default int resolveOpen(TaskDispute dispute) {
         return update(dispute, Wrappers.<TaskDispute>lambdaUpdate().eq(TaskDispute::getId, dispute.getId())
@@ -45,9 +46,10 @@ public interface TaskDisputeMapper extends BaseMapper<TaskDispute> {
         return selectPage(page, Wrappers.<TaskDispute>lambdaQuery()
                 .select(TaskDispute::getId, TaskDispute::getTaskId, TaskDispute::getStatus,
                         TaskDispute::getHandlerId, TaskDispute::getCreatedAt, TaskDispute::getHandledAt)
-                .eq(status != null, TaskDispute::getStatus, status).orderByDesc(TaskDispute::getId));
+                .eq(status != null, TaskDispute::getStatus, status)
+                        .orderByDesc(TaskDispute::getCreatedAt, TaskDispute::getId));
     }
 
     @Update("UPDATE task_disputes SET handler_id=#{user} WHERE id=#{id} AND status='OPEN' AND handler_id IS NULL")
-    int claim(long id, long user);
+    int claim(UUID id, UUID user);
 }

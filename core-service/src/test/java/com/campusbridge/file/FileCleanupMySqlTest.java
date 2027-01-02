@@ -27,6 +27,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.mock.web.MockMultipartFile;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.newId;
 import static com.campusbridge.support.TestImages.png;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -41,14 +42,14 @@ class FileCleanupMySqlTest extends MySqlTestSupport {
 
     @Test
     void editingKeepsImageOrderAndProtectsReportAndReviewSnapshots() throws Exception {
-        long owner = insertUser();
-        long reporter = insertUser();
-        long post = posts.createPost(owner, new CreatePostRequest("图文公告", "内容", List.of("校园")),
+        UUID owner = insertUser();
+        UUID reporter = insertUser();
+        UUID post = posts.createPost(owner, new CreatePostRequest("图文公告", "内容", List.of("校园")),
                 List.of(png("files", "one.png"), png("files", "two.png"), png("files", "three.png"))).id();
         var original = postImageIds(post, owner);
         posts.updatePost(owner, post, new UpdatePostRequest("图文公告", "修改正文", List.of(), null));
         assertThat(postImageIds(post, owner)).containsExactlyElementsOf(original);
-        for (var keep : List.of(List.of(original.get(0), original.get(0)), List.of(Long.MAX_VALUE))) {
+        for (var keep : List.of(List.of(original.get(0), original.get(0)), List.of(UUID.randomUUID()))) {
             var edit = new UpdatePostRequest("图文公告", "正文", List.of(), keep);
             assertThatThrownBy(() -> posts.updatePost(owner, post, edit))
                     .isInstanceOfSatisfying(FieldValidationException.class,
@@ -82,38 +83,42 @@ class FileCleanupMySqlTest extends MySqlTestSupport {
                 List.of(png("files", "for-review.png")));
         assertThat(reviewed.status()).isEqualTo(PostStatus.PENDING_REVIEW);
         var reviewIds = postImageIds(post, owner);
-        long ticket = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' "
-                + "AND target_id=? AND status='PENDING'", Long.class, post);
+        UUID ticket = jdbc.queryForObject("SELECT id FROM content_review_tickets WHERE target_type='POST' "
+                + "AND target_id=? AND status='PENDING'", UUID.class, post);
         assertThat(tickets.get(ticket).getFileIds()).containsExactlyElementsOf(reviewIds);
         assertThat(reviewIds).hasSize(2).startsWith(updated.get(1));
         await().atMost(Duration.ofSeconds(5)).untilAsserted(() -> assertThat(fileCount(updated.get(2))).isZero());
         assertThat(fileCount(updated.get(0))).isEqualTo(1);
     }
 
-    private List<Long> postImageIds(long post, long owner) {
+    private List<UUID> postImageIds(UUID post, UUID owner) {
         return posts.detail(post, owner, false).images().stream().map(FileView::id).toList();
     }
 
-    private long storedFileCount(long user) {
+    private long storedFileCount(UUID user) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM files WHERE uploader_id=?", Long.class, user);
     }
 
-    private int fileCount(long id) {
+    private int fileCount(UUID id) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM files WHERE id=?", Integer.class, id);
     }
 
     @Test
     void collectorPreservesReportEvidenceAndRemovesOldUnownedFiles() throws Exception {
-        long user = insertUser();
+        UUID user = insertUser();
         String relative = "avatar/2026-01-01/" + UUID.randomUUID() + ".png";
         Path avatar = root.resolve(relative);
         Files.createDirectories(avatar.getParent());
         Files.write(avatar, new byte[]{1});
-        jdbc.update("INSERT INTO files(uploader_id,purpose,relative_path,file_name,content_type,size,created_at)"
-                + " VALUES(?,'AVATAR',?,'file.png','image/png',1,NOW() - INTERVAL 2 DAY)", user, relative);
-        long file = jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", Long.class, relative);
-        jdbc.update("INSERT INTO reports(reporter_id,target_type,target_id,reason,evidence_snapshot,evidence_file_ids)"
-                + " VALUES(?,'USER',?,'验证快照留存',JSON_OBJECT(),JSON_ARRAY(?))", user, user, file);
+        jdbc.update("""
+                INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size,created_at)
+                VALUES(?,?,'AVATAR',?,'file.png','image/png',1,NOW() - INTERVAL 2 DAY)
+                """, newId(), user, relative);
+        UUID file = jdbc.queryForObject("SELECT id FROM files WHERE relative_path=?", UUID.class, relative);
+        jdbc.update("""
+                INSERT INTO reports(id,reporter_id,target_type,target_id,reason,evidence_snapshot,evidence_file_ids)
+                VALUES(?,?,'USER',?,'验证快照留存',JSON_OBJECT(),JSON_ARRAY(BIN_TO_UUID(?)))
+                """, newId(), user, user, file);
         Path abandoned = avatar.resolveSibling(UUID.randomUUID() + ".png");
         Files.write(abandoned, new byte[]{1});
         Files.setLastModifiedTime(abandoned, FileTime.from(Instant.now().minus(2, ChronoUnit.DAYS)));

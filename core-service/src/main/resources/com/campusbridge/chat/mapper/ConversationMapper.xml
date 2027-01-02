@@ -3,25 +3,25 @@
 <mapper namespace="com.campusbridge.chat.mapper.ConversationMapper">
   <sql id="unreadByParticipant">
     unseen.conversation_id = p.conversation_id
-    AND unseen.id &gt; p.last_read_message_id AND unseen.sender_id &lt;&gt; p.user_id
+    AND unseen.message_sequence &gt; p.last_read_sequence AND unseen.sender_id &lt;&gt; p.user_id
   </sql>
 
   <sql id="participantView">
     SELECT c.id, IF(c.user_a_id = #{userId}, c.user_b_id, c.user_a_id) AS peer_user_id,
            profile.nickname AS peer_nickname,
            profile.avatar_file_id,
-           c.last_message_id, c.last_message_at,
+           c.last_sequence, c.last_message_at,
            m.content AS last_message_preview,
            (SELECT COUNT(*) FROM messages unseen WHERE <include refid="unreadByParticipant"/>) AS unread_count,
-           p.last_read_message_id, p.last_read_at, c.created_at
+           p.last_read_sequence, p.last_read_at, c.created_at
     FROM conversation_participants p JOIN conversations c ON c.id=p.conversation_id
-    LEFT JOIN messages m ON m.id=c.last_message_id
+    LEFT JOIN messages m ON m.conversation_id=c.id AND m.message_sequence=c.last_sequence
     LEFT JOIN user_profiles profile ON profile.user_id=IF(c.user_a_id=#{userId},c.user_b_id,c.user_a_id)
     WHERE p.user_id=#{userId}
   </sql>
   <select id="list" resultType="com.campusbridge.chat.dto.view.ConversationView$Row">
     <include refid="participantView"/>
-    AND c.last_message_id IS NOT NULL
+    AND c.last_sequence > 0
     ORDER BY c.last_message_at DESC, c.id DESC
   </select>
   <select id="view" resultType="com.campusbridge.chat.dto.view.ConversationView$Row">

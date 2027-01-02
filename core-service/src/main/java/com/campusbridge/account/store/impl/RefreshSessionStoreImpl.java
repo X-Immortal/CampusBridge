@@ -8,6 +8,7 @@ import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.ClassPathResource;
@@ -47,7 +48,7 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
     }
 
     @Override
-    public List<String> revokeOthers(long userId, String preserveSid) {
+    public List<String> revokeOthers(UUID userId, String preserveSid) {
         String prefix = prefix(userId);
         List<?> revoked = RedisCommand.execute(() -> redis.execute(REVOKE, List.of(prefix + "index"),
                 preserveSid == null ? "" : preserveSid, prefix));
@@ -55,12 +56,12 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
     }
 
     @Override
-    public boolean active(long userId, String sid) {
+    public boolean active(UUID userId, String sid) {
         return Boolean.TRUE.equals(RedisCommand.execute(() -> redis.hasKey(prefix(userId) + sid)));
     }
 
     @Override
-    public Instant expiresAt(long userId, String sid) {
+    public Instant expiresAt(UUID userId, String sid) {
         Instant now = Instant.now();
         Long millis = RedisCommand.execute(() -> redis.getExpire(prefix(userId) + sid, TimeUnit.MILLISECONDS));
         return millis == null || millis <= 0 ? null : now.plusMillis(millis);
@@ -70,7 +71,7 @@ public class RefreshSessionStoreImpl implements RefreshSessionStore {
         return List.of(prefix(key.userId()) + key.sid(), prefix(key.userId()) + "index");
     }
 
-    private static String prefix(long userId) {
+    private static String prefix(UUID userId) {
         return "cb:auth:{" + userId + "}:session:";
     }
 }

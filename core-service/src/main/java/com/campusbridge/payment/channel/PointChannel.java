@@ -1,5 +1,6 @@
 package com.campusbridge.payment.channel;
 
+import com.campusbridge.common.store.OrderedUserPair;
 import com.campusbridge.payment.enums.PointBizType;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -9,6 +10,7 @@ import com.campusbridge.payment.entity.PointTransaction.Type;
 import com.campusbridge.payment.entity.PointTransaction;
 import com.campusbridge.payment.mapper.PointAccountMapper;
 import com.campusbridge.payment.mapper.PointTransactionMapper;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -40,14 +42,15 @@ public class PointChannel implements PaymentChannel {
     }
 
     @Override
-    public void settle(PaymentOrder order, long payeeId) {
+    public void settle(PaymentOrder order, UUID payeeId) {
         int points = toPoints(order);
-        long payerId = order.getPayerId();
-        PointAccount first = lock(Math.min(payerId, payeeId));
-        PointAccount second = lock(Math.max(payerId, payeeId));
-        change(first.userId() == payerId ? first : second, 0, -points, Type.ESCROW_SETTLE,
+        UUID payerId = order.getPayerId();
+        var pair = new OrderedUserPair(payerId, payeeId);
+        PointAccount first = lock(pair.first());
+        PointAccount second = lock(pair.second());
+        change(first.userId().equals(payerId) ? first : second, 0, -points, Type.ESCROW_SETTLE,
                 order.getId(), PointBizType.TASK, order.getBizId(), "任务完成结算");
-        change(first.userId() == payeeId ? first : second, points, 0, Type.ESCROW_SETTLE,
+        change(first.userId().equals(payeeId) ? first : second, points, 0, Type.ESCROW_SETTLE,
                 order.getId(), PointBizType.TASK, order.getBizId(), "任务报酬到账");
     }
 
@@ -55,7 +58,7 @@ public class PointChannel implements PaymentChannel {
         return Math.multiplyExact(order.getAmount(), POINTS_PER_YUAN);
     }
 
-    public PointAccount lock(long userId) {
+    public PointAccount lock(UUID userId) {
         PointAccount account = accounts.lockAccount(userId);
         if (account == null) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "积分账户不存在");
@@ -63,8 +66,8 @@ public class PointChannel implements PaymentChannel {
         return account;
     }
 
-    public PointAccount change(PointAccount before, int delta, int frozenDelta, Type type, Long orderId,
-                               PointBizType bizType, Long bizId, String remark) {
+    public PointAccount change(PointAccount before, int delta, int frozenDelta, Type type, UUID orderId,
+                               PointBizType bizType, UUID bizId, String remark) {
         long balance = (long) before.balance() + delta;
         long frozen = (long) before.frozenBalance() + frozenDelta;
         if (balance < 0 || frozen < 0) {

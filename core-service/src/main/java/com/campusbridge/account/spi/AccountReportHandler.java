@@ -7,6 +7,7 @@ import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.common.spi.ReportTargetHandler;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 
@@ -21,7 +22,7 @@ public class AccountReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public Evidence snapshot(long targetId, long reporterId) {
+    public Evidence snapshot(UUID targetId, UUID reporterId) {
         var profile = profiles.selectByUserId(targetId);
         if (profile == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
@@ -39,7 +40,7 @@ public class AccountReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public void punish(long targetId, long adminId, String reason) {
+    public void punish(UUID targetId, UUID adminId, String reason) {
         // 治理服务根据裁决等级与禁用选项执行账号处分。
     }
 }

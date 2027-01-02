@@ -11,6 +11,7 @@ import com.campusbridge.community.service.InteractionService;
 import com.campusbridge.community.service.ReplyService;
 import com.campusbridge.community.spi.ReplyReportHandler;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
@@ -19,6 +20,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.test.context.event.ApplicationEvents;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.newId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -35,10 +37,11 @@ class ReplyVisibilityMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void threadedRepliesKeepDirectParentAndFoldWhenTheRootIsDeleted() throws Exception {
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES (?, '楼主'), (?, '同学')", owner, peer);
-        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
-        long root = replies.createReply(peer, postId, new CreateReplyRequest(null, "一级回复")).id();
-        long first = replies.createReply(owner, postId, new CreateReplyRequest(root, "第一条")).id();
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES (?,?, '楼主'), (?,?, '同学')",
+                newId(), owner, newId(), peer);
+        UUID postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+        UUID root = replies.createReply(peer, postId, new CreateReplyRequest(null, "一级回复")).id();
+        UUID first = replies.createReply(owner, postId, new CreateReplyRequest(root, "第一条")).id();
         var second = replies.createReply(peer, postId, new CreateReplyRequest(first, "第二条"));
         replies.createReply(owner, postId, new CreateReplyRequest(root, "第三条"));
         replies.createReply(peer, postId, new CreateReplyRequest(root, "第四条"));
@@ -63,7 +66,7 @@ class ReplyVisibilityMySqlTest extends CommunityMySqlSupport {
         String unpinPath = "/posts/" + postId + "/pin";
         mvc.perform(delete(unpinPath).header("Authorization", ownerToken)).andExpect(status().isNoContent());
         mvc.perform(post(path + "/" + root + "/pin").header("Authorization", ownerToken))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.pinnedReplyId").value(root));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.pinnedReplyId").value(root.toString()));
         mvc.perform(post(path + "/" + root + "/pin").header("Authorization", ownerToken))
                 .andExpect(status().isOk());
         assertThat(events.stream(NotificationRequested.class)
@@ -90,8 +93,8 @@ class ReplyVisibilityMySqlTest extends CommunityMySqlSupport {
     @ParameterizedTest
     @EnumSource(value = PostStatus.class, names = {"DELETED", "HIDDEN", "PENDING_REVIEW", "REJECTED"})
     void replyAuthorCannotDeleteFromAnInvisiblePost(PostStatus postStatus) throws Exception {
-        long postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
-        long replyId = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书")).id();
+        UUID postId = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of())).id();
+        UUID replyId = replies.createReply(peer, postId, new CreateReplyRequest(null, "图书馆有参考书")).id();
         jdbc.update("UPDATE posts SET status = ? WHERE id = ?", postStatus.name(), postId);
 
         mvc.perform(delete("/posts/" + postId + "/replies/" + replyId)
@@ -107,7 +110,7 @@ class ReplyVisibilityMySqlTest extends CommunityMySqlSupport {
     @Test
     void detailAndReplyPaginationWorkForPublicAndDeletedPosts() throws Exception {
         var post = posts.createPost(owner, new CreatePostRequest("求助", "课程资料", List.of("课程交流")));
-        long postId = post.id();
+        UUID postId = post.id();
         for (int number = 1; number <= 51; number++) {
             replies.createReply(peer, postId, new CreateReplyRequest(null, "回复 " + number));
         }
@@ -154,7 +157,7 @@ class ReplyVisibilityMySqlTest extends CommunityMySqlSupport {
 
     @Test
     void guestCannotReadHiddenOrNestedReplyThroughAStalePin() {
-        long post = posts.createPost(owner, new CreatePostRequest("课程求助", "课程资料", List.of())).id();
+        UUID post = posts.createPost(owner, new CreatePostRequest("课程求助", "课程资料", List.of())).id();
         var root = replies.createReply(peer, post, new CreateReplyRequest(null, "课程参考书"));
         var child = replies.createReply(owner, post, new CreateReplyRequest(root.id(), "谢谢"));
         interactions.pinReply(owner, post, root.id());

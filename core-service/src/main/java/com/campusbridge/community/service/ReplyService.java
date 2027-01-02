@@ -2,11 +2,12 @@ package com.campusbridge.community.service;
 
 import com.campusbridge.community.dto.request.CreateReplyRequest;
 import com.campusbridge.community.dto.view.ReplyView;
+import java.util.UUID;
 
 public interface ReplyService {
-    ReplyView createReply(Long userId, Long postId, CreateReplyRequest request);
+    ReplyView createReply(UUID userId, UUID postId, CreateReplyRequest request);
 
-    void deleteReply(long userId, long postId, long replyId);
+    void deleteReply(UUID userId, UUID postId, UUID replyId);
 
-    void hideReply(long postId, long replyId);
+    void hideReply(UUID postId, UUID replyId);
 }

@@ -13,6 +13,7 @@ import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
 import java.util.List;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.PlatformTransactionManager;
@@ -39,7 +40,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
     @Override
     public int processTimeouts(LocalDateTime scanTime) {
         var now = scanTime.withNano(0);
-        long cursor = 0;
+        UUID cursor = new UUID(0, 0);
         int count = 0;
         List<TaskWorkflowMapper.Due> ids;
         do {
@@ -83,7 +84,7 @@ public class TaskTimeoutServiceImpl implements TaskTimeoutService {
             task.setOverdueRemindedAt(now);
             workflow.save(task, TaskStatus.IN_PROGRESS);
             var time = task.cancellationAt().format(DateTimeFormatter.ofPattern("MM月dd日 HH:mm:ss"));
-            for (long user : new long[]{task.getRequesterId(), task.getProviderId()}) {
+            for (UUID user : new UUID[]{task.getRequesterId(), task.getProviderId()}) {
                 workflow.notify(task, null, user, NotificationType.DELIVERY_OVERDUE,
                         "任务已逾期。若仍未提交，任务将在 " + time + " 自动取消", null);
             }

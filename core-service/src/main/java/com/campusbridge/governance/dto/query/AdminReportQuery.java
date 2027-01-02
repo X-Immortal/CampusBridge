@@ -3,7 +3,7 @@ package com.campusbridge.governance.dto.query;
 import com.campusbridge.common.page.PageQuery;
 import com.campusbridge.common.spi.ReportTarget;
 import com.campusbridge.governance.enums.ReportState;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,6 +12,5 @@ import lombok.Setter;
 public class AdminReportQuery extends PageQuery {
     private ReportState status;
     private ReportTarget targetType;
-    @Positive
-    private Long targetId;
+    private UUID targetId;
 }

@@ -6,11 +6,12 @@ import com.campusbridge.governance.enums.TicketStatus;
 import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
-public record ReviewTicketView(Long id, ContentTarget targetType, Long targetId, Long authorId,
-                               Map<String, @Nullable Object> textSnapshot, @Nullable List<Long> fileIds,
-                               String hitReason, TicketStatus status, @Nullable Long handlerId,
+public record ReviewTicketView(UUID id, ContentTarget targetType, UUID targetId, UUID authorId,
+                               Map<String, @Nullable Object> textSnapshot, @Nullable List<UUID> fileIds,
+                               String hitReason, TicketStatus status, @Nullable UUID handlerId,
                                @Nullable String decisionNote, LocalDateTime createdAt,
                                @Nullable LocalDateTime handledAt) {
     public static ReviewTicketView from(ReviewTicket row) {

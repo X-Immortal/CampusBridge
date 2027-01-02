@@ -1,7 +1,7 @@
 package com.campusbridge.task.dto.request;
 
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 
-public record ConfirmCompletionRequest(@NotNull @Positive Long proofId) {
+public record ConfirmCompletionRequest(@NotNull UUID proofId) {
 }

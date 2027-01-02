@@ -8,7 +8,7 @@ import com.campusbridge.governance.service.ReviewTicketService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -25,7 +25,7 @@ public class AuthorReviewController {
     @Operation(summary = "查看本人任务或帖子的最近一次审核结果")
     public ApiResponse<AuthorReviewView> getMyContentReview(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable ContentTarget targetType, @PathVariable @Positive long targetId) {
+            @PathVariable ContentTarget targetType, @PathVariable UUID targetId) {
         return ApiResponse.success(tickets.latestForAuthor(principal.getUserId(), targetType, targetId));
     }
 }

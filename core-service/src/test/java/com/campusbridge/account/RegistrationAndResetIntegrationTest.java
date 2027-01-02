@@ -6,6 +6,7 @@ import com.campusbridge.account.session.AccountDigest;
 import com.campusbridge.common.error.ErrorCode;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.ResultActions;
@@ -23,7 +24,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void registrationChecksTheEmailBeforeCreatingTheAccountAndAllowsNicknameCorrection() throws Exception {
         String email = newEmail();
-        String code = captureCode(CodePurpose.REGISTER, 0, email);
+        String code = captureCode(CodePurpose.REGISTER, null, email);
         String wrong = code.equals("000000") ? "000001" : "000000";
         authRequest("register", Map.of("email", email, "code", code, "password", "a1" + "字".repeat(25)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
@@ -49,7 +50,8 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
         String padded = "  " + email.toUpperCase(java.util.Locale.ROOT) + "  ";
         var body = Map.of("email", padded, "registrationToken", token, "password", "passwordTest1");
         var created = authRequest("register/confirm", body).andExpect(status().isCreated());
-        long owner = json.readTree(created.andReturn().getResponse().getContentAsByteArray()).path("data").asLong();
+        UUID owner = UUID.fromString(json.readTree(created.andReturn().getResponse()
+                .getContentAsByteArray()).path("data").asText());
         assertThat(jdbc.queryForObject("SELECT nickname FROM user_profiles WHERE user_id=?", String.class, owner))
                 .matches("同学[0-9]{6}");
         assertThat(jdbc.queryForObject("SELECT balance FROM point_accounts WHERE user_id=?", Integer.class, owner))
@@ -63,14 +65,14 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void registrationTokenIsBoundToEmailPurposeAndExpiry() throws Exception {
         String email = newEmail();
-        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
+        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, null, email));
         String key = "cb:registration:" + AccountDigest.sha256(email);
         assertTokenStored(key, token);
         String other = newEmail();
         authRequest("register/confirm", Map.of("email", other, "registrationToken", token, "password", "passwordTest1"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
         register(other);
-        String reset = auth.verifyResetCode(other, captureCode(CodePurpose.RESET_PASSWORD, 0, other));
+        String reset = auth.verifyResetCode(other, captureCode(CodePurpose.RESET_PASSWORD, null, other));
         authRequest("register/confirm", Map.of("email", email, "registrationToken", reset, "password", "passwordTest1"))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("INVALID_REGISTRATION_TOKEN"));
         authRequest("password/confirm", Map.of("email", other, "resetToken", token, "newPassword", "passwordTest2"))
@@ -84,7 +86,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void concurrentRegistrationCreatesExactlyOneAccount() throws Exception {
         String email = newEmail();
-        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, 0, email));
+        String token = auth.verifyRegistrationCode(email, captureCode(CodePurpose.REGISTER, null, email));
         var body = new ConfirmRegistrationRequest(email, token, "passwordTest1", "测试同学");
         Runnable confirm = () -> auth.confirmRegistration(body);
         assertSingleWinner(confirm, confirm,
@@ -98,9 +100,9 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void verifyingEmailConsumesOnlyTheCodeAndConfirmingResetsThePassword() throws Exception {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         var session = auth.login(email, "passwordTest1").credential();
-        String code = captureCode(CodePurpose.RESET_PASSWORD, 0, email);
+        String code = captureCode(CodePurpose.RESET_PASSWORD, null, email);
         String wrong = code.equals("000000") ? "000001" : "000000";
         authRequest("password/reset", Map.of("email", email, "code", code, "newPassword", "a1" + "字".repeat(25)))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
@@ -139,8 +141,8 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void expiredPasswordResetTokenRequiresFreshVerification() {
         String email = newEmail();
-        long owner = register(email);
-        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        UUID owner = register(email);
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, null, email));
         String key = "cb:password-reset:" + owner;
         assertTokenStored(key, token);
         expireToken(key);
@@ -152,9 +154,9 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     @Test
     void changingPasswordInvalidatesOutstandingResetToken() {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         var session = auth.login(email, "passwordTest1").credential();
-        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, null, email));
         auth.changePassword(owner, session.sid(), "passwordTest1", "otherPassword2");
         assertRejected(ErrorCode.INVALID_PASSWORD_RESET_TOKEN,
                 () -> auth.confirmPasswordReset(email, token, "newPassword3"));
@@ -165,7 +167,7 @@ class RegistrationAndResetIntegrationTest extends AccountIntegrationSupport {
     void concurrentPasswordResetsCanUseTheTokenOnlyOnce() throws Exception {
         String email = newEmail();
         register(email);
-        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, 0, email));
+        String token = auth.verifyResetCode(email, captureCode(CodePurpose.RESET_PASSWORD, null, email));
         Runnable confirm = () -> auth.confirmPasswordReset(email, token, "newPassword2");
         assertSingleWinner(confirm, confirm, ErrorCode.INVALID_PASSWORD_RESET_TOKEN);
     }
