@@ -31,7 +31,9 @@ browserTest('恢复已中断的历史时收起上一轮的工具记录，继续�
 })
 
 browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开查看办理结果', async page => {
-  const turnStartedAt = new Date(Date.now() - 8000).toISOString()
+  const start = Date.now()
+  await page.clock.install({ time: start })
+  const turnStartedAt = new Date(start).toISOString()
   const published = JSON.stringify({ id: 44, uri: 'cb://task/44' })
   const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'publish', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
   const state = detail({
@@ -58,7 +60,7 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
       { kind: 'decision', itemId: 'decision:p', decision: 'approve', toolCallId: 'publish', approval, turnStartedAt },
       { kind: 'tool_result', itemId: 'result:p', toolCallId: 'publish', status: 'success', content: published, turnStartedAt },
       { kind: 'message', role: 'assistant', itemId: 'message:answer', content: progress, turnStartedAt },
-      { kind: 'message', role: 'assistant', itemId: 'message:answer:1', content, durationMs: 12600, turnStartedAt }
+      { kind: 'message', role: 'assistant', itemId: 'message:answer:1', content, durationMs: 3_723_600, turnStartedAt }
     )
     const events = [
       { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
@@ -69,22 +71,25 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
       { type: 'TEXT_MESSAGE_START', messageId: 'answer:1', role: 'assistant' },
       { type: 'TEXT_MESSAGE_CONTENT', messageId: 'answer:1', delta: content },
       { type: 'TEXT_MESSAGE_END', messageId: 'answer:1' },
-      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer:1', durationMs: 12600 } }
+      { type: 'RUN_FINISHED', ...run, metadata: { finalAnswerId: 'answer:1', durationMs: 3_723_600 } }
     ]
     return route.fulfill({ contentType: 'text/event-stream', body: events.map(e => 'data: ' + JSON.stringify(e) + '\n\n').join('') })
   })
   await page.goto(url)
   await page.getByText('未读通知 3 条').waitFor()
-  const timer = page.getByText(/^已工作 \d+ 秒$/)
   const firstTimer = page.locator('.transcript > .user:first-child + .timer')
   assert.equal(await firstTimer.count(), 1)
-  const before = await timer.innerText()
-  await page.getByText(before, { exact: true }).waitFor({ state: 'hidden' })
-  assert.notEqual(await timer.innerText(), before)
+  await page.clock.pauseAt(start + 59_000)
+  await page.getByText('已工作 59 秒', { exact: true }).waitFor()
+  await page.clock.fastForward(1000)
+  await page.getByText('已工作 1 分 0 秒', { exact: true }).waitFor()
+  await page.clock.fastForward(59 * 60_000)
+  await page.getByText('已工作 1 小时 0 分 0 秒', { exact: true }).waitFor()
+  await page.clock.resume()
   await button(page, '同意').click()
   for (const reload of [false, true]) {
     if (reload) await page.reload()
-    const toggle = button(page, '已工作 12 秒')
+    const toggle = button(page, '已工作 1 小时 2 分 3 秒')
     await toggle.waitFor()
     await page.getByText(content).waitFor()
     await page.getByText('时间改到下午。').waitFor()

@@ -13,10 +13,18 @@ watch(ticking, (active, _, cleanup) => {
   const interval = window.setInterval(() => { now.value = Date.now() }, 1000)
   cleanup(() => clearInterval(interval))
 }, { immediate: true })
-const seconds = computed(() => Math.floor((props.timer.duration ?? Math.max(0, now.value - Date.parse(props.timer.start))) / 1000))
+const elapsed = computed(() => {
+  const seconds = Math.floor((props.timer.duration ?? now.value - Date.parse(props.timer.start)) / 1000)
+  if (seconds < 1) return ''
+  const parts = []
+  if (seconds >= 3600) parts.push(Math.floor(seconds / 3600) + ' 小时')
+  if (seconds >= 60) parts.push(Math.floor(seconds / 60) % 60 + ' 分')
+  parts.push(seconds % 60 + ' 秒')
+  return parts.join(' ')
+})
 const label = computed(() => {
   if (props.timer.collapsible && props.timer.duration == null) return '工作过程'
-  return seconds.value ? '已工作 ' + seconds.value + ' 秒' : '用时不到 1 秒'
+  return elapsed.value ? '已工作 ' + elapsed.value : '用时不到 1 秒'
 })
 </script>
 
@@ -26,7 +34,7 @@ const label = computed(() => {
   </button>
   <span v-else-if="running" class="timer muted">
     <RunActivity />
-    <span v-if="seconds">{{ seconds }} 秒</span>
+    <span v-if="elapsed">{{ elapsed }}</span>
   </span>
   <span v-else class="timer muted">{{ label }}</span>
 </template>
