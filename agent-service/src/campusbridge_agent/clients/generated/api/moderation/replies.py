@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -14,7 +15,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    id: int,
+    id: UUID,
     *,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -85,7 +86,7 @@ def _build_response(
 
 
 def sync_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     page: int | Unset = 1,
@@ -96,7 +97,7 @@ def sync_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -122,7 +123,7 @@ def sync_detailed(
 
 
 def sync(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     page: int | Unset = 1,
@@ -133,7 +134,7 @@ def sync(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -154,7 +155,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     page: int | Unset = 1,
@@ -165,7 +166,7 @@ async def asyncio_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -189,7 +190,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     page: int | Unset = 1,
@@ -200,7 +201,7 @@ async def asyncio(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 

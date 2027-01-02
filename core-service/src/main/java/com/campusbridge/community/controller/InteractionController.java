@@ -12,7 +12,7 @@ import com.campusbridge.community.enums.PostInteractionType;
 import com.campusbridge.community.service.InteractionService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.HttpStatus;
@@ -25,7 +25,6 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
 @Tag(name = "校园社区")
@@ -40,9 +39,9 @@ public class InteractionController {
     @Operation(summary = "添加帖子点赞或收藏")
     public ApiResponse<PostInteractionView> createInteraction(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @Valid @RequestBody CreatePostInteractionRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.createInteraction(currentUserId, postId, request));
     }
 
@@ -51,9 +50,9 @@ public class InteractionController {
     @Operation(summary = "取消帖子点赞或收藏")
     public void cancelInteraction(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @RequestParam PostInteractionType type) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         interactionService.cancelInteraction(currentUserId, postId, type);
     }
 
@@ -61,9 +60,9 @@ public class InteractionController {
     @Operation(summary = "置顶帖子回复")
     public ApiResponse<PinnedReplyView> pinReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
-            @PathVariable @Positive Long replyId) {
-        Long currentUserId = principal.getUserId();
+            @PathVariable UUID postId,
+            @PathVariable UUID replyId) {
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.pinReply(currentUserId, postId, replyId));
     }
 
@@ -72,7 +71,7 @@ public class InteractionController {
     @Operation(summary = "取消回复置顶")
     public void unpinReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId) {
+            @PathVariable UUID postId) {
         interactionService.unpinReply(principal.getUserId(), postId);
     }
 
@@ -83,7 +82,7 @@ public class InteractionController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<PostInteractionView> likeReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+            @PathVariable UUID postId, @PathVariable UUID replyId) {
         return ApiResponse.success(interactionService.likeReply(principal.getUserId(), postId, replyId));
     }
 
@@ -92,7 +91,7 @@ public class InteractionController {
     @Operation(summary = "取消回复点赞")
     public void unlikeReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+            @PathVariable UUID postId, @PathVariable UUID replyId) {
         interactionService.unlikeReply(principal.getUserId(), postId, replyId);
     }
 
@@ -101,7 +100,7 @@ public class InteractionController {
     public ApiResponse<List<PostView>> getMarkedPosts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Parameter(description = "按完整话题标签筛选") @RequestParam(required = false) String tag) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(interactionService.getMarkedPosts(currentUserId, tag));
     }
 }

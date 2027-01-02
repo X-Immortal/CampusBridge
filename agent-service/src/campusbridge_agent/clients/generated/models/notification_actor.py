@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -17,7 +18,7 @@ class NotificationActor:
         can_follow (bool):
         following (bool):
         follows_you (bool):
-        id (int):
+        id (UUID):
         nickname (str):
     """
 
@@ -25,7 +26,7 @@ class NotificationActor:
     can_follow: bool
     following: bool
     follows_you: bool
-    id: int
+    id: UUID
     nickname: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -39,7 +40,7 @@ class NotificationActor:
 
         follows_you = self.follows_you
 
-        id = self.id
+        id = str(self.id)
 
         nickname = self.nickname
 
@@ -75,7 +76,7 @@ class NotificationActor:
 
         follows_you = d.pop("followsYou")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         nickname = d.pop("nickname")
 

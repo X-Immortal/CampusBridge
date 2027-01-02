@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { parseChatFrame } from '@/api/chat-socket'
 import { setImmediate } from 'node:timers/promises'
@@ -26,28 +27,28 @@ it('列表先返回时可查看通知，批量已读完成后保留已查看状�
   const requests: string[] = []
   http.defaults.adapter = async config => {
     requests.push(`${config.method} ${config.url}`)
-    const updatedIds = requests.length === 1 ? [18, 21, 23] : [24]
+    const updatedIds = requests.length === 1 ? [uuid(18), uuid(21), uuid(23)] : [uuid(24)]
     const data = { updatedIds, updatedCount: updatedIds.length }
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
 
   assert.equal(store.openList(2), 0)
-  assert(store.highlighted({ id: 21, readAt: null }))
-  store.dismiss(21)
+  assert(store.highlighted({ id: uuid(21), readAt: null }))
+  store.dismiss(uuid(21))
   store.rememberList(2, 315)
   await setImmediate()
   assert.equal(store.openList(2), 315)
-  assert(!store.highlighted({ id: 21, readAt: null }))
-  assert(store.highlighted({ id: 18, readAt: '2026-12-13T12:00:00' }))
-  assert(!store.needsRead({ id: 23, readAt: null }))
-  assert(store.needsRead({ id: 24, readAt: null }))
+  assert(!store.highlighted({ id: uuid(21), readAt: null }))
+  assert(store.highlighted({ id: uuid(18), readAt: '2026-12-13T12:00:00' }))
+  assert(!store.needsRead({ id: uuid(23), readAt: null }))
+  assert(store.needsRead({ id: uuid(24), readAt: null }))
   assert.deepEqual(requests, ['post /notifications/read-all'])
 
   assert.equal(store.openList(2), 0)
   await setImmediate()
   assert.equal(requests.length, 2)
-  assert(!store.highlighted({ id: 18, readAt: '2026-12-13T12:00:00' }))
-  assert(store.highlighted({ id: 24, readAt: '2026-12-13T13:00:00' }))
+  assert(!store.highlighted({ id: uuid(18), readAt: '2026-12-13T12:00:00' }))
+  assert(store.highlighted({ id: uuid(24), readAt: '2026-12-13T13:00:00' }))
 })
 
 it('自动已读失败仍能逐条查看，重新进入和切换账号不沿用上次标记', async t => {
@@ -62,15 +63,15 @@ it('自动已读失败仍能逐条查看，重新进入和切换账号不沿用�
   }
   store.openList(2)
   await setImmediate()
-  assert(store.needsRead({ id: 18, readAt: null }))
-  assert(!store.highlighted({ id: 20, readAt: '2026-12-13T12:00:00' }))
-  store.dismiss(18)
+  assert(store.needsRead({ id: uuid(18), readAt: null }))
+  assert(!store.highlighted({ id: uuid(20), readAt: '2026-12-13T12:00:00' }))
+  store.dismiss(uuid(18))
   store.rememberList(2, 315)
   assert.equal(store.openList(2), 315)
-  assert(!store.highlighted({ id: 18, readAt: null }))
+  assert(!store.highlighted({ id: uuid(18), readAt: null }))
   store.rememberList(2, 120)
   assert.equal(store.openList(4), 0)
-  assert(store.highlighted({ id: 18, readAt: null }))
+  assert(store.highlighted({ id: uuid(18), readAt: null }))
   store.rememberList(4, 250)
   useSessionStore(pinia).sessionVersion = 'next'
   await setImmediate()
@@ -109,40 +110,40 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   const adapter = http.defaults.adapter
   t.after(() => { scope.stop(); http.defaults.adapter = adapter })
   const messages = ref<Pick<Schema<'MessageView'>, 'content'>[]>([
-    { content: [{ type: 'image', fileId: 9, imageUrl: '/api/v1/conversations/3/messages/1/images/9' }] },
-    { content: [{ type: 'task', taskId: 7 }, { type: 'task', taskId: 7 }] },
-    { content: [{ type: 'task', taskId: 8 }, { type: 'post', postId: 7 }, { type: 'reply', postId: 7, replyId: 3 }] }
+    { content: [{ type: 'image', fileId: uuid(9), imageUrl: `/api/v1/conversations/${uuid(3)}/messages/${uuid(1)}/images/${uuid(9)}` }] },
+    { content: [{ type: 'task', taskId: uuid(7) }, { type: 'task', taskId: uuid(7) }] },
+    { content: [{ type: 'task', taskId: uuid(8) }, { type: 'post', postId: uuid(7) }, { type: 'reply', postId: uuid(7), replyId: uuid(3) }] }
   ])
   const calls: unknown[] = []
   http.defaults.adapter = async config => {
     calls.push(config.params)
-    const data = [{ type: 'POST', id: 7, title: '旧书交流' }, { type: 'TASK', id: 7, title: '取回旧书' },
-      { type: 'REPLY', id: 3, postId: 9, title: '其他帖子的回复' }]
+    const data = [{ type: 'POST', id: uuid(7), title: '旧书交流' }, { type: 'TASK', id: uuid(7), title: '取回旧书' },
+      { type: 'REPLY', id: uuid(3), postId: uuid(9), title: '其他帖子的回复' }]
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
-  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'task', taskId: 7 })))!
+  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'task', taskId: uuid(7) })))!
   await setImmediate()
-  assert.equal(titleFor({ type: 'task', taskId: 7 }), '取回旧书')
-  assert.equal(titleFor({ type: 'post', postId: 7 }), '旧书交流')
-  assert.equal(titleFor({ type: 'task', taskId: 8 }), null)
-  assert.equal(titleFor({ type: 'reply', postId: 7, replyId: 3 }), null)
-  messages.value = [...messages.value, { content: [{ type: 'post', postId: 7 }] }]
+  assert.equal(titleFor({ type: 'task', taskId: uuid(7) }), '取回旧书')
+  assert.equal(titleFor({ type: 'post', postId: uuid(7) }), '旧书交流')
+  assert.equal(titleFor({ type: 'task', taskId: uuid(8) }), null)
+  assert.equal(titleFor({ type: 'reply', postId: uuid(7), replyId: uuid(3) }), null)
+  messages.value = [...messages.value, { content: [{ type: 'post', postId: uuid(7) }] }]
   await setImmediate()
-  assert.deepEqual(calls, [{ taskIds: [7, 8], postIds: [7], userIds: [], replyIds: [3] }])
+  assert.deepEqual(calls, [{ taskIds: [uuid(7), uuid(8)], postIds: [uuid(7)], userIds: [], replyIds: [uuid(3)] }])
 })
 
 it('私信帧仅接收当前帧声明的会话消息，忽略损坏或缺少编号的消息', () => {
-  const frame = { type: 'MESSAGE', conversationId: 3, actorId: 4, messageId: 9, message: { id: 9, conversationId: 3 } }
-  for (const input of [null, '{', 'null', '{}', JSON.stringify({ ...frame, conversationId: 5 }),
-    JSON.stringify({ ...frame, message: { conversationId: 3 } })]) {
+  const frame = { type: 'MESSAGE', conversationId: uuid(3), actorId: uuid(4), sequence: 1, message: { sequence: 1, id: uuid(9), conversationId: uuid(3) } }
+  for (const input of [null, '{', 'null', 'false', '{}', JSON.stringify({ ...frame, conversationId: uuid(5) }),
+    JSON.stringify({ ...frame, message: { conversationId: uuid(3) } })]) {
     assert.equal(parseChatFrame(input), undefined)
   }
   assert.deepEqual(parseChatFrame(JSON.stringify(frame)), frame)
 })
 
-it('已读、在线和输入提示保留原会话编号，忽略非整数编号', () => {
+it('已读、在线和输入提示保留原会话编号，忽略无效的会话 UUID', () => {
   for (const type of ['READ', 'PRESENCE', 'TYPING']) {
-    const frame = { type, conversationId: 9, userId: 2, actorId: 2, messageId: 12, online: true, typing: false }
+    const frame = { type, conversationId: uuid(9), userId: uuid(2), actorId: uuid(2), sequence: 12, online: true, typing: false }
     assert.deepEqual(parseChatFrame(JSON.stringify(frame)), frame)
     assert.equal(parseChatFrame(JSON.stringify({ ...frame, conversationId: 1.5 })), undefined)
   }

@@ -5,7 +5,7 @@ import { useSessionStore } from './session'
 
 export const useChatDraftsStore = defineStore('chat-drafts', () => {
   const session = useSessionStore()
-  const drafts = ref<Record<number, (string | Reference)[]>>({})
+  const drafts = ref<Record<string, (string | Reference)[]>>({})
   watch(() => session.sessionVersion, () => { drafts.value = {} })
   return { drafts }
 })

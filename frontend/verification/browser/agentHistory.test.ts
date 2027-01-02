@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { Locator } from 'playwright'
 import type { TimelineItem } from '@/api/agent'
@@ -75,7 +76,7 @@ browserTest('在会话底部展开工作过程和工具详情时标题留在原�
 })
 
 browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打开业务链接，转义原始 HTML', async page => {
-  const content = '比较这两条任务。\n\n|地点|报酬|\n|---|---|\n|仙林|10|\n|鼓楼|5|\n\n[查看任务](/tasks/1)\n\n<img src=x>\n\n```js\nconst n = 3'
+  const content = '比较这两条任务。\n\n|地点|报酬|\n|---|---|\n|仙林|10|\n|鼓楼|5|\n\n[查看任务](/tasks/' + uuid(1) + ')\n\n<img src=x>\n\n```js\nconst n = 3'
   const rows = (first: number, count: number): TimelineItem[] => Array.from({ length: count }, (_, i) => ({
     kind: 'message', role: 'user', content: '这是第 ' + (first + i) + ' 条消息', itemId: 'message:' + (first + i)
   }))
@@ -85,7 +86,7 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
     ]
   })
   await setup(page, state)
-  await page.context().route('**/api/v1/tasks/1', route => result(route, taskDetail()))
+  await page.context().route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, taskDetail()))
   await page.route(thread + '?before=*', route => {
     assert.equal(new URL(route.request().url()).searchParams.get('before'), 'message:11')
     return result(route, { timeline: rows(1, 10), hasMore: false, nextBefore: null })
@@ -98,7 +99,7 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
   await answer.getByText(/const n = 3/).first().waitFor()
   const link = answer.locator('a', { hasText: '查看任务' })
   const [task] = await Promise.all([page.context().waitForEvent('page'), link.click()])
-  await task.waitForURL('**/tasks/1')
+  await task.waitForURL(`**/tasks/${uuid(1)}`)
   await task.close()
   await page.setViewportSize({ width: 375, height: 812 })
   const scroll = page.locator('.timeline .scroll')
@@ -113,7 +114,7 @@ browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打�
   await link.scrollIntoViewIfNeeded()
   const reading = (await link.boundingBox())!.y
   await link.click()
-  await page.waitForURL('**/tasks/1')
+  await page.waitForURL(`**/tasks/${uuid(1)}`)
   await page.goBack()
   await link.waitFor()
   assert.equal(await message(page).textContent(), '两项任务哪个更近？')
@@ -146,7 +147,7 @@ browserTest('确认方式随首条消息创建会话，切换模式只更新当�
     Object.assign(state, data)
     return result(route, state)
   })
-  await page.goto('/workspace/agent')
+  await page.goto('/agent')
   const mode = page.getByRole('button', { name: /^操作确认方式/ })
   await mode.getByText('逐项确认').waitFor()
   await mode.click()
@@ -187,7 +188,7 @@ browserTest('助手设置只保存变更项，取消清空不删除记忆，关�
     if (route.request().method() === 'DELETE') clears++
     return result(route, null)
   })
-  await page.goto('/workspace/agent')
+  await page.goto('/agent')
   await button(page, '助手设置').click()
   await page.getByRole('switch', { name: '长期记忆' }).press('Space')
   await page.getByRole('switch', { name: '长期记忆', checked: false }).waitFor({ state: 'attached' })
@@ -210,7 +211,7 @@ browserTest('新建对话入口只在悬停时高亮，历史列表独立滚动�
     const page = Number(new URL(route.request().url()).searchParams.get('page'))
     pages.push(page)
     const items = Array.from({ length: 20 }, (_, i) => ({
-      ...state, threadId: 'thread-' + page + '-' + i, title: '对话 ' + ((page - 1) * 20 + i + 1)
+      ...state, threadId: uuid(page * 20 + i), title: '对话 ' + ((page - 1) * 20 + i + 1)
     }))
     return result(route, { items, page, hasMore: page === 1 })
   })
@@ -276,7 +277,7 @@ browserTest('重命名同步更新列表和标题，确认删除当前对话后�
   await menu.click()
   await page.getByRole('menuitem', { name: '删除' }).click()
   await button(page, '删除').click()
-  await page.waitForURL('**/workspace/agent')
+  await page.waitForURL('**/agent')
   assert.equal(await page.getByText('对话已删除').count(), 0)
   assert.ok(archived)
   assert.equal(readsAfterArchive, 0)
@@ -289,7 +290,7 @@ browserTest('窄屏新对话可从左上角进入历史，长标题不挤掉新�
   const title = '比较下周仙林校区可以接的代取任务'.repeat(4)
   await setup(page, detail({ title }))
   await page.setViewportSize({ width: 375, height: 740 })
-  await page.goto('/workspace/agent')
+  await page.goto('/agent')
   await button(page, '历史会话').click()
   await page.getByRole('link', { name: title }).click()
   await page.getByRole('dialog').waitFor({ state: 'hidden' })

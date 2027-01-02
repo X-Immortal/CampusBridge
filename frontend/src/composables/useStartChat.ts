@@ -8,7 +8,7 @@ export function useStartChat(run: ReturnType<typeof useAction>['run'], onCreated
   const router = useRouter()
   const browsing = useBrowsing()
 
-  return (peerUserId?: number, source?: ChatSource) => {
+  return (peerUserId?: string, source?: ChatSource) => {
     if (!peerUserId || !browsing.requireLogin()) return
     return run(async () => {
       const { id } = await createConversation({ peerUserId })

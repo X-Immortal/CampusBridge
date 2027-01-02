@@ -3,7 +3,7 @@ import { ref } from 'vue'
 import { Ellipsis } from '@lucide/vue'
 import ReportButton from '@/components/report/ReportButton.vue'
 
-defineProps<{ label: string; taskId?: number; taskTitle?: string; userId?: number; userName?: string | null; userLabel?: string }>()
+defineProps<{ label: string; taskId?: string; taskTitle?: string; userId?: string; userName?: string | null; userLabel?: string }>()
 const userReport = ref<InstanceType<typeof ReportButton>>()
 const taskReport = ref<InstanceType<typeof ReportButton>>()
 </script>

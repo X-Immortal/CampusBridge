@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -17,19 +18,21 @@ class CreateReplyRequest:
 
     Attributes:
         content (str):
-        parent_reply_id (int | None | Unset):
+        parent_reply_id (None | Unset | UUID):
     """
 
     content: str
-    parent_reply_id: int | None | Unset = UNSET
+    parent_reply_id: None | Unset | UUID = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         content = self.content
 
-        parent_reply_id: int | None | Unset
+        parent_reply_id: None | str | Unset
         if isinstance(self.parent_reply_id, Unset):
             parent_reply_id = UNSET
+        elif isinstance(self.parent_reply_id, UUID):
+            parent_reply_id = str(self.parent_reply_id)
         else:
             parent_reply_id = self.parent_reply_id
 
@@ -50,12 +53,20 @@ class CreateReplyRequest:
         d = dict(src_dict)
         content = d.pop("content")
 
-        def _parse_parent_reply_id(data: object) -> int | None | Unset:
+        def _parse_parent_reply_id(data: object) -> None | Unset | UUID:
             if data is None:
                 return data
             if isinstance(data, Unset):
                 return data
-            return cast(int | None | Unset, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                parent_reply_id_type_0 = UUID(data)
+
+                return parent_reply_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | Unset | UUID, data)
 
         parent_reply_id = _parse_parent_reply_id(d.pop("parentReplyId", UNSET))
 

@@ -44,7 +44,7 @@ function reloadApplications() {
   }
 }
 
-function updated(taskId: number) {
+function updated(taskId: string) {
   announceChange({ kind: 'task', taskId, action: 'updated' })
   emit('updated')
 }
@@ -129,7 +129,7 @@ watch(() => props.task, (current, previous) => {
       </router-link>
       <router-link
         v-else-if="!session.identity.verified"
-        :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }"
+        :to="{ name: 'account', query: { tab: 'verification', resume: route.fullPath } }"
         class="action-cta action-cta--subtle"
       >
         完成校园实名后可接单

@@ -4,7 +4,7 @@ import type { Schema } from '@/api/types'
 import { formatDateTime } from '@/composables/presentation'
 
 type Negotiation = Schema<'NegotiationView'>
-defineProps<{ item: Negotiation; taskId?: number; initiator?: string; history?: boolean }>()
+defineProps<{ item: Negotiation; taskId?: string; initiator?: string; history?: boolean }>()
 const results = {
   PENDING: '待答复', REJECTED: '已拒绝', ACCEPTED: '已同意', WITHDRAWN: '已撤回', EXPIRED: '已失效'
 } satisfies Record<NonNullable<Negotiation['status']>, string>

@@ -11,15 +11,16 @@ import com.fasterxml.jackson.annotation.JsonInclude;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @Schema(description = "公开帖子或招募任务的摘要")
 public record ContentItemView(
         ContentItemType itemType,
-        Long sourceId,
+        UUID sourceId,
         String title,
         String summary,
-        Long authorId,
+        UUID authorId,
         @Nullable String authorName,
         @Schema(description = "作者头像地址，未设置时为 null") @Nullable String authorAvatarUrl,
         @JsonInclude(JsonInclude.Include.NON_NULL)
@@ -50,8 +51,8 @@ public record ContentItemView(
     }
 
     @Schema(description = "内容流查询行，配图由服务层批量装配")
-    public record Row(ContentItemType itemType, Long sourceId, String title, String summary, Long authorId,
-                      @Nullable String authorName, @Nullable Long avatarFileId, @Nullable TaskCategory category,
+    public record Row(ContentItemType itemType, UUID sourceId, String title, String summary, UUID authorId,
+                      @Nullable String authorName, @Nullable UUID avatarFileId, @Nullable TaskCategory category,
                       @Nullable List<String> tags, ContentItemStatus status, LocalDateTime createdAt,
                       @Nullable LocalDateTime sortTime, @Nullable LocalDateTime deadline, @Nullable Campus campus,
                       @Nullable String location, @Nullable String deliveryLocation,
@@ -60,7 +61,7 @@ public record ContentItemView(
                       @Nullable Integer replyCount, @Nullable Integer likeCount, @Nullable Integer markCount,
                       @Nullable Boolean viewerLiked, @Nullable Boolean viewerMarked,
                       @Nullable Boolean viewerFollowsAuthor) {
-        public ContentItemView toView(ApiPaths apiPaths, @Nullable List<Long> imageFileIds) {
+        public ContentItemView toView(ApiPaths apiPaths, @Nullable List<UUID> imageFileIds) {
             List<String> images = imageFileIds == null ? List.of()
                     : imageFileIds.stream().map(fileId -> apiPaths.postImage(sourceId, fileId)).toList();
             return new ContentItemView(itemType, sourceId, title, summary, authorId, authorName,

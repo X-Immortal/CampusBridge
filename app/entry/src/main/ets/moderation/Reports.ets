@@ -75,9 +75,9 @@ export struct Decision {
 @ComponentV2
 export struct Reports {
   @Require @Param app: Campus
-  @Local rows: Rows<MyReport> = new Rows<MyReport>(15, (report: MyReport) => report.id ?? 0)
+  @Local rows: Rows<MyReport> = new Rows<MyReport>(15, (report: MyReport) => report.id ?? '')
   @Local filter: number = 0
-  @Local expanded: number = 0
+  @Local expanded: string = ''
 
   aboutToAppear(): void {
     this.load(true)
@@ -116,7 +116,7 @@ export struct Reports {
           .textOverflow({ overflow: TextOverflow.Ellipsis })
         Text('举报原因  ' + item.reason).fontSize(14).fontColor(Ink.secondary)
       }.width('100%').alignItems(HorizontalAlign.Start)
-        .onClick(() => { this.expanded = this.expanded === item.id ? 0 : item.id ?? 0 })
+        .onClick(() => { this.expanded = this.expanded === item.id ? '' : item.id ?? '' })
       if (this.expanded === item.id) {
         Column({ space: 9 }) {
           if (item.status !== 'PENDING') {
@@ -140,7 +140,7 @@ export struct Reports {
       Header({ title: '我的举报', app: this.app })
       Sections({ labels: ['全部', '待处理', '举报成立', '举报未成立'], selected: this.filter, change: (i: number) => {
         this.filter = i
-        this.expanded = 0
+        this.expanded = ''
         this.load(true)
       } })
       Divider().color(Ink.line)

@@ -1,21 +1,21 @@
 import re
 from datetime import datetime
 from typing import NamedTuple
-from uuid import uuid4
 
 from langchain_core.messages import HumanMessage
 from sqlalchemy import delete, func, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncEngine
 from sqlalchemy.sql import ColumnElement
+from uuid_utils import uuid7
 
 from campusbridge_agent.database.schema import ThreadStatus, pending_inputs, threads
 from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiModel, PageResult
+from campusbridge_agent.schemas import UUID_PATTERN, ApiModel, PageResult, ResourceId
 
 
 class ThreadView(ApiModel):
-    thread_id: str
+    thread_id: ResourceId
     title: str | None
     confirm_important_actions: bool
     status: ThreadStatus
@@ -39,9 +39,9 @@ _REFERENCE_NAMES = {
 }
 _REFERENCE = re.compile(
     r"\[((?:\\.|[^][\\\n])*)\]\(cb://(?:"
-    r"(task|draft)/[1-9][0-9]*(?:\?version=[1-9][0-9]*)?"
-    r"|(post|user|notification)/[1-9][0-9]*"
-    r"|(reply|application|proof|negotiation)/[1-9][0-9]*/[1-9][0-9]*)\)"
+    rf"(task|draft)/{UUID_PATTERN}(?:\?version=[1-9][0-9]*)?"
+    rf"|(post|user|notification)/{UUID_PATTERN}"
+    rf"|(reply|application|proof|negotiation)/{UUID_PATTERN}/{UUID_PATTERN})\)"
 )
 
 
@@ -59,7 +59,7 @@ def initial_title(message: HumanMessage) -> str | None:
 
 
 class PendingInput(NamedTuple):
-    id: int
+    sequence: int
     message: HumanMessage
 
 
@@ -79,7 +79,7 @@ class Threads:
         statement = (
             insert(threads)
             .values(
-                thread_id=f"th_{uuid4().hex}",
+                thread_id=str(uuid7()),
                 user_id=context.user_id,
                 title=title,
                 confirm_important_actions=confirm_important_actions,
@@ -170,36 +170,40 @@ class Threads:
             update(threads)
             .where(threads.c.thread_id == thread_id, threads.c.status == ThreadStatus.ACTIVE)
             .values(
-                title=func.coalesce(threads.c.title, initial_title(message)), updated_at=func.now()
+                input_sequence=threads.c.input_sequence + 1,
+                title=func.coalesce(threads.c.title, initial_title(message)),
+                updated_at=func.now(),
             )
-            .returning(threads.c.thread_id)
+            .returning(threads.c.input_sequence)
         )
         async with self.engine.begin() as connection:
-            (await connection.execute(activity)).scalar_one()
-            await connection.execute(statement)
+            sequence = (await connection.execute(activity)).scalar_one()
+            await connection.execute(statement.values(sequence=sequence))
 
     @staticmethod
     def _after(thread_id: str, offset: int) -> ColumnElement[bool]:
-        return (pending_inputs.c.thread_id == thread_id) & (pending_inputs.c.id > offset)
+        return (pending_inputs.c.thread_id == thread_id) & (pending_inputs.c.sequence > offset)
 
     async def has_after(self, thread_id: str, offset: int) -> bool:
-        exists = select(pending_inputs.c.id).where(self._after(thread_id, offset)).exists()
+        exists = select(pending_inputs.c.sequence).where(self._after(thread_id, offset)).exists()
         async with self.engine.connect() as connection:
             return (await connection.execute(select(exists))).scalar_one()
 
     async def read_after(self, thread_id: str, offset: int) -> list[PendingInput]:
         statement = (
-            select(pending_inputs.c.id, pending_inputs.c.message)
+            select(pending_inputs.c.sequence, pending_inputs.c.message)
             .where(self._after(thread_id, offset))
-            .order_by(pending_inputs.c.id)
+            .order_by(pending_inputs.c.sequence)
         )
         async with self.engine.connect() as connection:
             rows = (await connection.execute(statement)).all()
-        return [PendingInput(row.id, HumanMessage.model_validate(row.message)) for row in rows]
+        return [
+            PendingInput(row.sequence, HumanMessage.model_validate(row.message)) for row in rows
+        ]
 
     async def delete_through(self, thread_id: str, offset: int) -> None:
         statement = delete(pending_inputs).where(
-            pending_inputs.c.thread_id == thread_id, pending_inputs.c.id <= offset
+            pending_inputs.c.thread_id == thread_id, pending_inputs.c.sequence <= offset
         )
         async with self.engine.begin() as connection:
             await connection.execute(statement)

@@ -15,13 +15,13 @@ struct AlertItem {
 
   private following(): boolean {
     const actor = this.line.notice.actor
-    return this.app.following.get(actor?.id ?? 0) ?? !!actor?.following
+    return this.app.following.get(actor?.id ?? '') ?? !!actor?.following
   }
 
   @Builder
   badge() {
     if (this.line.notice.actor) {
-      Avatar({ name: this.line.notice.actor.nickname || '同学', userId: this.line.notice.actor.id ?? 0,
+      Avatar({ name: this.line.notice.actor.nickname || '同学', userId: this.line.notice.actor.id ?? '',
         url: this.line.notice.actor.avatarUrl, diameter: 42 })
     } else {
       Stack() {
@@ -36,7 +36,7 @@ struct AlertItem {
     if (this.line.notice.type === 'USER_FOLLOWED' && this.line.notice.actor) {
       if (this.following()) {
         Text(this.line.notice.actor.followsYou ? '互相关注' : '已关注').fontSize(13).fontColor(Ink.muted).height(36)
-      } else if (this.line.notice.actor.canFollow && !this.app.blocked.get(this.line.notice.actor.id ?? 0)) {
+      } else if (this.line.notice.actor.canFollow && !this.app.blocked.get(this.line.notice.actor.id ?? '')) {
         Button(this.line.notice.actor.followsYou ? '＋ 回关' : '＋ 关注')
           .height(33).fontSize(13).fontColor(Ink.brand).backgroundColor(Ink.soft)
           .onClick(this.follow)
@@ -98,7 +98,7 @@ export struct Alerts {
   @Local input: string = ''
   @Local query: string = ''
   @Local items: NoticeLine[] = []
-  @Local marks: Map<number, boolean> = new Map()
+  @Local marks: Map<string, boolean> = new Map()
   @Local page: number = 1
   @Local pages: number = 1
   @Local revision: number = 0
@@ -228,7 +228,7 @@ export struct Alerts {
     }
   }
 
-  private async remove(id?: number): Promise<void> {
+  private async remove(id?: string): Promise<void> {
     if (this.busy || !id || !await confirmAction(this.getUIContext(), '删除通知？', '相关业务记录会保留。',
       '删除', '取消', true)) return
     this.busy = true

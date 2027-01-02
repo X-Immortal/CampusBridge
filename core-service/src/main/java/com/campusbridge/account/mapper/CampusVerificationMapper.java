@@ -5,18 +5,19 @@ import com.baomidou.mybatisplus.core.toolkit.Wrappers;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.account.entity.CampusVerification;
 import com.campusbridge.account.enums.VerificationStatus;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 
 @Mapper
 public interface CampusVerificationMapper extends BaseMapper<CampusVerification> {
 
-    default CampusVerification selectLatestByUserId(Long userId) {
+    default CampusVerification selectLatestByUserId(UUID userId) {
         return selectOne(Wrappers.<CampusVerification>lambdaQuery()
                 .eq(CampusVerification::getUserId, userId)
                 .orderByDesc(CampusVerification::getCreatedAt, CampusVerification::getId).last("LIMIT 1"));
     }
 
-    default boolean hasVerifiedSubmission(long userId) {
+    default boolean hasVerifiedSubmission(UUID userId) {
         return exists(Wrappers.<CampusVerification>lambdaQuery()
                 .eq(CampusVerification::getUserId, userId)
                 .eq(CampusVerification::getStatus, VerificationStatus.VERIFIED));
@@ -36,7 +37,7 @@ public interface CampusVerificationMapper extends BaseMapper<CampusVerification>
                 .eq(CampusVerification::getStatus, VerificationStatus.PENDING));
     }
 
-    default int deletePending(long userId, long verificationId) {
+    default int deletePending(UUID userId, UUID verificationId) {
         return delete(Wrappers.<CampusVerification>lambdaQuery()
                 .eq(CampusVerification::getId, verificationId)
                 .eq(CampusVerification::getUserId, userId)

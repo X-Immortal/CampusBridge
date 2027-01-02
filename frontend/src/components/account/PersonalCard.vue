@@ -89,15 +89,15 @@ onUnmounted(() => {
         </router-link>
         <div>
           <strong>{{ name }}</strong>
-          <router-link class="identity" :to="{ name: 'account', query: { section: 'verification' } }">
+          <router-link class="identity" :to="{ name: 'account', query: { tab: 'verification' } }">
             <BadgeCheck v-if="session.identity.verified" :size="14" aria-hidden="true" />
             {{ session.identity.verified ? '已通过校园实名' : '去完成校园实名' }}
           </router-link>
         </div>
       </div>
       <div class="assets tabular">
-        <router-link :to="{ name: 'points' }"><b>{{ data?.balance ?? '—' }}</b>可用积分</router-link>
-        <router-link :to="{ name: 'points', query: { panel: 'frozen' } }"><b>{{ data?.frozenBalance ?? '—' }}</b>冻结积分</router-link>
+        <router-link :to="{ name: 'account', query: { tab: 'points' } }"><b>{{ data?.balance ?? '—' }}</b>可用积分</router-link>
+        <router-link :to="{ name: 'account', query: { tab: 'points', panel: 'frozen' } }"><b>{{ data?.frozenBalance ?? '—' }}</b>冻结积分</router-link>
       </div>
       <el-button v-if="error" @click="points.reload()">重新加载积分</el-button>
       <el-button v-else type="primary" plain :disabled="loggingOut || !data || data.checkedInToday" :loading="checkingIn" aria-live="polite" @click="points.dailyCheckIn">

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -25,16 +26,16 @@ class TaskOverviewItem:
         delivery_deadline (datetime.datetime):
         due_at (datetime.datetime):
         my_role (TaskOverviewItemMyRole):
-        negotiation_id (int | None):
+        negotiation_id (None | UUID):
         next_action (TaskOverviewItemNextAction):
-        peer_id (int | None):
+        peer_id (None | UUID):
         peer_name (None | str):
-        proof_id (int | None):
+        proof_id (None | UUID):
         reward_amount (int | None):
         reward_description (None | str):
         reward_type (TaskOverviewItemRewardType): 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
         submitted_at (datetime.datetime | None):
-        task_id (int):
+        task_id (UUID):
         task_status (TaskOverviewItemTaskStatus): 任务状态
         title (str):
         updated_at (datetime.datetime):
@@ -46,16 +47,16 @@ class TaskOverviewItem:
     delivery_deadline: datetime.datetime
     due_at: datetime.datetime
     my_role: TaskOverviewItemMyRole
-    negotiation_id: int | None
+    negotiation_id: None | UUID
     next_action: TaskOverviewItemNextAction
-    peer_id: int | None
+    peer_id: None | UUID
     peer_name: None | str
-    proof_id: int | None
+    proof_id: None | UUID
     reward_amount: int | None
     reward_description: None | str
     reward_type: TaskOverviewItemRewardType
     submitted_at: datetime.datetime | None
-    task_id: int
+    task_id: UUID
     task_status: TaskOverviewItemTaskStatus
     title: str
     updated_at: datetime.datetime
@@ -78,19 +79,28 @@ class TaskOverviewItem:
 
         my_role = self.my_role.value
 
-        negotiation_id: int | None
-        negotiation_id = self.negotiation_id
+        negotiation_id: None | str
+        if isinstance(self.negotiation_id, UUID):
+            negotiation_id = str(self.negotiation_id)
+        else:
+            negotiation_id = self.negotiation_id
 
         next_action = self.next_action.value
 
-        peer_id: int | None
-        peer_id = self.peer_id
+        peer_id: None | str
+        if isinstance(self.peer_id, UUID):
+            peer_id = str(self.peer_id)
+        else:
+            peer_id = self.peer_id
 
         peer_name: None | str
         peer_name = self.peer_name
 
-        proof_id: int | None
-        proof_id = self.proof_id
+        proof_id: None | str
+        if isinstance(self.proof_id, UUID):
+            proof_id = str(self.proof_id)
+        else:
+            proof_id = self.proof_id
 
         reward_amount: int | None
         reward_amount = self.reward_amount
@@ -106,7 +116,7 @@ class TaskOverviewItem:
         else:
             submitted_at = self.submitted_at
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         task_status = self.task_status.value
 
@@ -171,19 +181,35 @@ class TaskOverviewItem:
 
         my_role = TaskOverviewItemMyRole(d.pop("myRole"))
 
-        def _parse_negotiation_id(data: object) -> int | None:
+        def _parse_negotiation_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                negotiation_id_type_0 = UUID(data)
+
+                return negotiation_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         negotiation_id = _parse_negotiation_id(d.pop("negotiationId"))
 
         next_action = TaskOverviewItemNextAction(d.pop("nextAction"))
 
-        def _parse_peer_id(data: object) -> int | None:
+        def _parse_peer_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                peer_id_type_0 = UUID(data)
+
+                return peer_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         peer_id = _parse_peer_id(d.pop("peerId"))
 
@@ -194,10 +220,18 @@ class TaskOverviewItem:
 
         peer_name = _parse_peer_name(d.pop("peerName"))
 
-        def _parse_proof_id(data: object) -> int | None:
+        def _parse_proof_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                proof_id_type_0 = UUID(data)
+
+                return proof_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         proof_id = _parse_proof_id(d.pop("proofId"))
 
@@ -232,7 +266,7 @@ class TaskOverviewItem:
 
         submitted_at = _parse_submitted_at(d.pop("submittedAt"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         task_status = TaskOverviewItemTaskStatus(d.pop("taskStatus"))
 

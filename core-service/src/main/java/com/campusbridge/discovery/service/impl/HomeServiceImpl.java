@@ -2,7 +2,6 @@ package com.campusbridge.discovery.service.impl;
 
 import com.campusbridge.discovery.service.HomeService;
 import com.campusbridge.discovery.service.RecommendationService;
-
 import com.campusbridge.discovery.dto.view.HomePostView;
 import com.campusbridge.discovery.dto.view.HomeRecommendationsView;
 import com.campusbridge.discovery.dto.view.HomeTaskView;
@@ -12,11 +11,11 @@ import com.campusbridge.community.service.PostService;
 import com.campusbridge.task.service.TaskService;
 import com.campusbridge.discovery.service.TaskReputations;
 import com.campusbridge.discovery.dto.view.TaskListItemView;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.util.List;
 
 @Service
@@ -29,7 +28,7 @@ public class HomeServiceImpl implements HomeService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public HomeRecommendationsView getRecommendations(Long userId) {
+    public HomeRecommendationsView getRecommendations(UUID userId) {
         List<PostView> posts;
         List<TaskView> tasks;
 

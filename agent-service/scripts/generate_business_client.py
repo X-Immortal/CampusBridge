@@ -208,9 +208,9 @@ def validate_uri(owner: str, path: str, schema: ModelSchema) -> None:
     for _, key, _, _ in Formatter().parse(path):
         if key and (
             key not in schema["required"]
-            or schema["properties"].get(key, {}).get("type") != "integer"
+            or schema["properties"].get(key, {}).get("format") != "uuid"
         ):
-            raise ValueError(f"{owner}.{key} 必须是 URI 可用的必填整数")
+            raise ValueError(f"{owner}.{key} 必须是必填 UUID")
 
 
 def resource_templates(document: Document, tools: dict[str, "ToolSchema"]) -> dict[str, str]:

@@ -78,7 +78,7 @@ export class ChatModel implements Projection {
   }
   finished?: (model: ChatModel) => void
   private app?: Campus
-  private user: number = 0
+  private user: string = ''
   private readonly network: Network = new Network(apiOrigin)
   private byId: Map<string, Line> = new Map()
   private restoring?: Line[]
@@ -89,7 +89,7 @@ export class ChatModel implements Projection {
 
   open(context: common.UIAbilityContext, app?: Campus, source?: ThreadSource, id: string = ''): void {
     this.app = app
-    this.user = app?.userId ?? 0
+    this.user = app?.userId ?? ''
     this.source = source
     this.threadId = id
     const manager = new SurfaceManager(context)

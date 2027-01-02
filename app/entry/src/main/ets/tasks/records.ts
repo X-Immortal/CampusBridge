@@ -7,7 +7,7 @@ import { category, moment, relative, taskState, timestamp } from '../business/fo
 export enum Board { Pending, Published, Accepted, Drafts, Applications }
 
 export interface TaskRecord {
-  id: number
+  id: string
   title: string
   status: string
   context: string
@@ -18,8 +18,8 @@ export interface TaskRecord {
   warning?: boolean
   due?: boolean
   action?: TaskOverviewItem['nextAction']
-  proofId?: number
-  applicationId?: number
+  proofId?: string
+  applicationId?: string
   version?: number
   unavailable?: boolean
 }
@@ -71,7 +71,7 @@ export function todo(item: TaskOverviewItem, now = Date.now()): TaskRecord {
     else if (action === 'RESPOND' && item.deliveryDeadline) note = moment(item.deliveryDeadline, now) + ' 前交付'
   }
   return {
-    id: item.taskId ?? 0,
+    id: item.taskId ?? '',
     title: item.title ?? '',
     status: action ? pending[action] : taskState(item.taskStatus),
     context: action === 'SELECT_PROVIDER' ? (item.candidateCount ?? 0) + ' 人待选' : peer,
@@ -89,7 +89,7 @@ function task(item: TaskListItemView, provider: boolean): TaskRecord {
   if (item.status === 'OPEN' && !expired) time = moment(item.deadline) + ' 停止招募'
   if (item.status === 'IN_PROGRESS') time = moment(item.deliveryDeadline) + ' 前交付'
   return {
-    id: item.id ?? 0,
+    id: item.id ?? '',
     title: item.title ?? '',
     status: expired ? '招募已截止' : taskState(item.status),
     context: item.candidateCount && item.status === 'OPEN' ? item.candidateCount + ' 人待选' : who,
@@ -118,7 +118,7 @@ export async function latestRecords(api: TasksApi): Promise<TaskRecord[]> {
 
 function draft(item: TaskDraftView): TaskRecord {
   return {
-    id: item.id ?? 0,
+    id: item.id ?? '',
     title: item.title || '未命名草稿',
     status: '草稿',
     context: [category(item.category) || '未选品类', item.campus].filter(Boolean).join('  '),
@@ -131,7 +131,7 @@ function draft(item: TaskDraftView): TaskRecord {
 function application(item: MyTaskApplicationView): TaskRecord {
   const record = item.application
   return {
-    id: item.task?.id ?? 0,
+    id: item.task?.id ?? '',
     applicationId: record?.id,
     title: item.task?.title || '任务已不可见',
     status: record?.status ? applications[record.status] : '',

@@ -1,16 +1,15 @@
 """A2UI surfaces belonging to an authenticated conversation."""
 
 from typing import Annotated
-from uuid import uuid4
 
 from pydantic import StringConstraints
-from sqlalchemy import case, select, update
-from sqlalchemy.dialects.postgresql import insert
+from sqlalchemy import case, insert, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
+from uuid_utils import uuid7
 
 from campusbridge_agent.database.schema import surfaces, threads
 from campusbridge_agent.errors import AgentError, AgentErrorCode
-from campusbridge_agent.schemas import ApiModel, JsonObject
+from campusbridge_agent.schemas import ApiModel, JsonObject, ResourceId
 from campusbridge_agent.ui.operations import (
     Operation,
     Operations,
@@ -21,7 +20,7 @@ from campusbridge_agent.ui.operations import (
 
 
 class SurfaceSnapshot(ApiModel):
-    surface_id: str
+    surface_id: ResourceId
     operations: list[Operation]
 
     def snapshot(self) -> list[JsonObject]:
@@ -37,7 +36,7 @@ CanvasSummary = Annotated[
 
 
 class CanvasEntry(ApiModel):
-    surface_id: str
+    surface_id: ResourceId
     title: CanvasTitle
     summary: CanvasSummary
     revision: int
@@ -90,14 +89,14 @@ class SurfaceService:
     async def _create(
         self,
         thread_id: str,
-        surface_id: str,
         presentation: Presentation,
         components: list[JsonObject],
         data_model: JsonObject,
         *,
         title: str | None = None,
         summary: str | None = None,
-    ) -> SurfaceSnapshot | None:
+    ) -> SurfaceSnapshot:
+        surface_id = str(uuid7())
         operations = surface_operations(
             surface_id, components, data_model, presentation=presentation
         )
@@ -113,26 +112,19 @@ class SurfaceService:
                 operations=commit_surface(surface_id, operations),
                 revision=1 if canvas else None,
             )
-            .on_conflict_do_nothing()
             .returning(surfaces)
         )
         async with self.engine.begin() as connection:
-            row = (await connection.execute(statement)).mappings().one_or_none()
-            if row is None:
-                return None
+            row = (await connection.execute(statement)).mappings().one()
             if not canvas:
                 return SurfaceSnapshot.model_validate(row)
             await _set_open(connection, thread_id, surface_id, True)
             return Canvas.model_validate({**row, "open": True})
 
     async def create_inline(
-        self, thread_id: str, surface_id: str, components: list[JsonObject], data_model: JsonObject
+        self, thread_id: str, components: list[JsonObject], data_model: JsonObject
     ) -> SurfaceSnapshot:
-        while True:
-            snapshot = await self._create(thread_id, surface_id, "inline", components, data_model)
-            if snapshot:
-                return snapshot
-            surface_id = f"inline_{uuid4().hex}"
+        return await self._create(thread_id, "inline", components, data_model)
 
     @staticmethod
     def _directory(thread_id: str):
@@ -189,15 +181,20 @@ class SurfaceService:
     async def open_canvas(
         self,
         thread_id: str,
-        surface_id: str,
+        surface_id: str | None,
         components: list[JsonObject] | None,
         data_model: JsonObject | None,
         *,
         title: str | None,
         summary: str | None,
     ) -> Canvas:
-        if components is None:
-            if data_model is not None or title is not None or summary is not None:
+        if surface_id is not None:
+            if (
+                components is not None
+                or data_model is not None
+                or title is not None
+                or summary is not None
+            ):
                 raise AgentError(
                     AgentErrorCode.VALIDATION_FAILED, "新建 Canvas 需要组件，重开时只传 surface_id"
                 )
@@ -208,24 +205,19 @@ class SurfaceService:
                     current.open = True
                 return current
 
-        if not title or not summary:
+        if not title or not summary or components is None:
             raise AgentError(
-                AgentErrorCode.VALIDATION_FAILED, "新建 Canvas 必须提供标题 title 和摘要 summary"
+                AgentErrorCode.VALIDATION_FAILED,
+                "新建 Canvas 必须提供标题 title、摘要 summary 和组件 components",
             )
         created = await self._create(
             thread_id,
-            surface_id,
             "canvas",
             components,
             data_model or {},
             title=title,
             summary=summary,
         )
-        if created is None:
-            raise AgentError(
-                AgentErrorCode.BUSINESS_CONFLICT,
-                "界面编号已使用。重新打开已有 Canvas 时只传 surface_id。",
-            )
         assert isinstance(created, Canvas)
         return created
 

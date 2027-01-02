@@ -16,7 +16,7 @@ export const useBrowsing = defineStore('browsing', () => {
 
   function opensInNewTab(to: RouteLocationRaw) {
     if (!wide.value || typeof to === 'string' || !('name' in to)) return false
-    if (to.name === 'user-profile') return Number(to.params?.userId) !== session.identity?.id
+    if (to.name === 'user-profile') return to.params?.userId !== session.identity?.id
     return to.name === 'post-detail' || to.name === 'task-detail'
   }
 

@@ -4,21 +4,26 @@ import { useRoute, type RouteLocationNormalizedLoaded } from 'vue-router'
 const detailTitle: InjectionKey<Ref<string>> = Symbol('detailTitle')
 
 function routeTitle({ name, query, meta }: RouteLocationNormalizedLoaded) {
-  if (name === 'home') {
+  if (name === 'discovery') {
     if (typeof query.q === 'string' && query.q.trim()) return `搜索「${query.q.trim()}」`
-    if (query.view === 'tasks') return '找任务'
-    if (query.view === 'posts') return '看帖子'
+    if (query.tab === 'tasks') return '找任务'
+    if (query.tab === 'posts') return '看帖子'
   }
   if (name === 'account') {
-    switch (query.section) {
+    if (query.tab === 'security') {
+      if (query.panel === 'email') return '更换邮箱'
+      if (query.panel === 'password') return '修改密码'
+      return '账号安全'
+    }
+    switch (query.tab) {
       case 'verification': return '校园实名'
       case 'blocks': return '黑名单'
-      case 'security': return '账号安全'
-      case 'password': return '修改密码'
-      case 'email': return '更换邮箱'
+      case 'points': return '积分账户'
+      case 'reports': return '我的举报'
     }
   }
-  if (name === 'my-tasks' && query.board === 'drafts') return '草稿箱'
+  if (name === 'my-tasks' && query.tab === 'drafts') return '草稿箱'
+  if (name === 'messages' && query.tab === 'notifications') return '通知'
   return meta.title
 }
 

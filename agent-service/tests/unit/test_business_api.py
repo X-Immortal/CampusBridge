@@ -1,10 +1,12 @@
 import asyncio
 import gzip
 import json
+from uuid import UUID
 
 import httpx2
 import pytest
 from core_data import draft_view, envelope, error_response
+from support import business_id
 
 from campusbridge_agent.clients.business_api import BusinessApi, BusinessApiError
 from campusbridge_agent.clients.generated.api.tasks import get_task_draft
@@ -18,7 +20,7 @@ from campusbridge_agent.runtime import AgentRuntimeContext
 
 async def test_error_translation_and_request_headers():
     async def respond(request):
-        assert request.url.path == "/api/v1/task-drafts/0"
+        assert request.url.path == f"/api/v1/task-drafts/{business_id(0)}"
         assert request.headers["Authorization"] == "Bearer test-only-token"
         assert request.headers["X-Trace-Id"] == "trace-one"
         return httpx2.Response(
@@ -26,19 +28,22 @@ async def test_error_translation_and_request_headers():
             json={
                 "code": "VALIDATION_FAILED",
                 "message": "请求参数校验失败",
-                "errors": [{"field": "draftId", "message": "必须为正数"}],
+                "errors": [{"field": "draftId", "message": "草稿编号无效"}],
                 "meta": {"requestId": "trace-one", "timestamp": "2026-12-12T12:00:00+08:00"},
             },
         )
 
     context = AgentRuntimeContext(
-        1, "session", UserViewRole.USER, True, "test-only-token", "trace-one"
+        UUID(business_id(1)), "session", UserViewRole.USER, True, "test-only-token", "trace-one"
     )
     business = BusinessApi("http://business/", transport=httpx2.MockTransport(respond))
     try:
         with pytest.raises(BusinessApiError) as captured:
             await business.call(
-                context, get_task_draft.asyncio_detailed(client=business.client, draft_id=0)
+                context,
+                get_task_draft.asyncio_detailed(
+                    client=business.client, draft_id=UUID(business_id(0))
+                ),
             )
         error = captured.value
         assert (error.http_status, error.code, error.message) == (
@@ -47,7 +52,7 @@ async def test_error_translation_and_request_headers():
             "请求参数校验失败",
         )
         assert error.code is ErrorResponseCode.VALIDATION_FAILED
-        assert error.errors == [{"field": "draftId", "message": "必须为正数"}]
+        assert error.errors == [{"field": "draftId", "message": "草稿编号无效"}]
     finally:
         await business.close()
 
@@ -72,7 +77,7 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
             )
 
     try:
-        await asyncio.gather(check(42), check(43))
+        await asyncio.gather(check(UUID(business_id(42))), check(UUID(business_id(43))))
     finally:
         await business.close()
 
@@ -80,10 +85,14 @@ async def test_shared_pool_keeps_concurrent_request_credentials_separate():
 @pytest.mark.parametrize(
     "name,args,response",
     [
-        ("delete_task_draft", {"draftId": 42, "draftVersion": 1}, httpx2.Response(204)),
+        (
+            "delete_task_draft",
+            {"draftId": business_id(42), "draftVersion": 1},
+            httpx2.Response(204),
+        ),
         (
             "confirm_completion",
-            {"taskId": 69, "proofId": 7},
+            {"taskId": business_id(69), "proofId": business_id(7)},
             httpx2.Response(200, json=envelope(None)),
         ),
     ],
@@ -100,10 +109,10 @@ async def test_operations_without_business_data(name, args, response):
     "name,args,response",
     [
         ("get_pending_task_count", {}, httpx2.Response(200, json=envelope(None))),
-        ("get_task_draft", {"draftId": 42}, httpx2.Response(204)),
+        ("get_task_draft", {"draftId": business_id(42)}, httpx2.Response(204)),
         (
             "confirm_completion",
-            {"taskId": 69, "proofId": 7},
+            {"taskId": business_id(69), "proofId": business_id(7)},
             httpx2.Response(200, json=envelope(7)),
         ),
     ],
@@ -119,7 +128,9 @@ async def test_unexpected_empty_or_nonempty_response_is_invalid(name, args, resp
 
 @pytest.mark.parametrize("compressed", [False, True])
 async def test_success_preserves_required_nullable_fields(compressed):
-    payload = json.dumps(envelope(draft_view(42, category="ERRAND", title=None))).encode()
+    payload = json.dumps(
+        envelope(draft_view(business_id(42), category="ERRAND", title=None))
+    ).encode()
 
     def respond(request):
         if compressed:
@@ -131,9 +142,14 @@ async def test_success_preserves_required_nullable_fields(compressed):
     business = BusinessApi("http://business", transport=httpx2.MockTransport(respond))
     try:
         draft = await business.call(
-            None, get_task_draft.asyncio_detailed(client=business.client, draft_id=42)
+            None,
+            get_task_draft.asyncio_detailed(client=business.client, draft_id=UUID(business_id(42))),
         )
         assert isinstance(draft, TaskDraftView)
-        assert draft.id == 42 and draft.category is TaskCategory.ERRAND and draft.title is None
+        assert (
+            draft.id == UUID(business_id(42))
+            and draft.category is TaskCategory.ERRAND
+            and draft.title is None
+        )
     finally:
         await business.close()

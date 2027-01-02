@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.campusbridge.payment.enums.EscrowStatus;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,13 +15,13 @@ import lombok.Setter;
 @Setter
 @TableName("payment_orders")
 public class PaymentOrder {
-    @TableId(type = IdType.AUTO)
-    private Long id;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
     private String orderNo;
     private BizType bizType;
-    private long bizId;
-    private long payerId;
-    private Long payeeId;
+    private UUID bizId;
+    private UUID payerId;
+    private UUID payeeId;
     private int amount;
     private EscrowStatus status;
     private Channel channel;

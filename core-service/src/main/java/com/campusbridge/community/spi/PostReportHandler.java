@@ -11,6 +11,7 @@ import com.campusbridge.community.mapper.PostFileMapper;
 import com.campusbridge.community.mapper.PostMapper;
 import com.campusbridge.community.mapper.PostTagMapper;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Component;
@@ -31,7 +32,7 @@ public class PostReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public Evidence snapshot(long targetId, long reporterId) {
+    public Evidence snapshot(UUID targetId, UUID reporterId) {
         var post = posts.lock(targetId);
         if (post == null || !post.getStatus().isPubliclyVisible()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
@@ -42,7 +43,7 @@ public class PostReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public void punish(long targetId, long adminId, String reason) {
+    public void punish(UUID targetId, UUID adminId, String reason) {
         var post = posts.lock(targetId);
         if (post == null) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);

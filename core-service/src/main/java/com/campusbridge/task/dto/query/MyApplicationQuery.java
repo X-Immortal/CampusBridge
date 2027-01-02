@@ -1,7 +1,7 @@
 package com.campusbridge.task.dto.query;
 
 import com.campusbridge.task.enums.ApplicationStatus;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -9,6 +9,5 @@ import lombok.Setter;
 @Setter
 public class MyApplicationQuery extends TaskRecordQuery {
     private ApplicationStatus status;
-    @Positive
-    private Long taskId;
+    private UUID taskId;
 }

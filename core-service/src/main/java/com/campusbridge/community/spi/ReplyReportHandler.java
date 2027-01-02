@@ -12,6 +12,7 @@ import com.campusbridge.community.mapper.ReplyMapper;
 import com.campusbridge.community.service.ReplyService;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -30,7 +31,7 @@ public class ReplyReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public Evidence snapshot(long targetId, long reporterId) {
+    public Evidence snapshot(UUID targetId, UUID reporterId) {
         Reply initial = requireReply(targetId);
         Post post = posts.lock(initial.getPostId());
         Reply reply = replies.lock(targetId);
@@ -45,12 +46,12 @@ public class ReplyReportHandler implements ReportTargetHandler {
     }
 
     @Override
-    public void punish(long targetId, long adminId, String reason) {
+    public void punish(UUID targetId, UUID adminId, String reason) {
         Reply reply = requireReply(targetId);
         replyService.hideReply(reply.getPostId(), targetId);
     }
 
-    private Reply requireReply(long id) {
+    private Reply requireReply(UUID id) {
         Reply reply = replies.selectById(id);
         if (reply == null) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);

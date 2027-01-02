@@ -53,7 +53,7 @@ export struct ChatBubble {
 
   @Builder
   portrait() {
-    Avatar({ name: this.own() ? this.app.profile?.nickname || '我' : this.name, diameter: 36, userId: this.message.senderId ?? 0,
+    Avatar({ name: this.own() ? this.app.profile?.nickname || '我' : this.name, diameter: 36, userId: this.message.senderId ?? '',
       url: this.own() ? this.app.profile?.avatarUrl : this.avatar })
       .onClick(() => this.app.open(Page.Profile, { id: this.message.senderId }))
   }

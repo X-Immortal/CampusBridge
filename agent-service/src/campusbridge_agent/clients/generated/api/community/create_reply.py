@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    post_id: int,
+    post_id: UUID,
     *,
     body: CreateReplyRequest,
 ) -> dict[str, Any]:
@@ -65,7 +66,7 @@ def _build_response(
 
 
 def sync_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateReplyRequest,
@@ -73,7 +74,7 @@ def sync_detailed(
     """提交帖子回复
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (CreateReplyRequest): 帖子回复字段
 
     Raises:
@@ -97,7 +98,7 @@ def sync_detailed(
 
 
 def sync(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateReplyRequest,
@@ -105,7 +106,7 @@ def sync(
     """提交帖子回复
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (CreateReplyRequest): 帖子回复字段
 
     Raises:
@@ -124,7 +125,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateReplyRequest,
@@ -132,7 +133,7 @@ async def asyncio_detailed(
     """提交帖子回复
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (CreateReplyRequest): 帖子回复字段
 
     Raises:
@@ -154,7 +155,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateReplyRequest,
@@ -162,7 +163,7 @@ async def asyncio(
     """提交帖子回复
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (CreateReplyRequest): 帖子回复字段
 
     Raises:

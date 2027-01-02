@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,17 +17,17 @@ class MessageUser:
     """
     Attributes:
         type_ (MessageUserType):
-        user_id (int):
+        user_id (UUID):
     """
 
     type_: MessageUserType
-    user_id: int
+    user_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         type_ = self.type_.value
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -44,7 +45,7 @@ class MessageUser:
         d = dict(src_dict)
         type_ = MessageUserType(d.pop("type"))
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         message_user = cls(
             type_=type_,

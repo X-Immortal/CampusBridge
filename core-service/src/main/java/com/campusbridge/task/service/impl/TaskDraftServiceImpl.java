@@ -15,6 +15,7 @@ import com.campusbridge.task.service.TaskDraftService;
 import com.campusbridge.task.service.TaskService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -30,14 +31,14 @@ public class TaskDraftServiceImpl implements TaskDraftService {
     @Override
     @VerifiedAccount
     @Transactional(readOnly = true)
-    public List<TaskDraftView> list(long requesterId) {
+    public List<TaskDraftView> list(UUID requesterId) {
         return drafts.selectOwned(requesterId).stream().map(TaskDraftView::from).toList();
     }
 
     @Override
     @VerifiedAccount
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<TaskDraftView> page(long requesterId, TaskRecordQuery query) {
+    public PagedResult<TaskDraftView> page(UUID requesterId, TaskRecordQuery query) {
         var page = drafts.selectOwnedPage(requesterId, query);
         var items = page.getRecords().stream().map(TaskDraftView::from).toList();
         return new PagedResult<>(items, query.getPage(), query.getSize(), page.getTotal());
@@ -46,13 +47,13 @@ public class TaskDraftServiceImpl implements TaskDraftService {
     @Override
     @VerifiedAccount
     @Transactional(readOnly = true)
-    public TaskDraftView get(long requesterId, long draftId) {
+    public TaskDraftView get(UUID requesterId, UUID draftId) {
         return TaskDraftView.from(owned(requesterId, draftId, false));
     }
 
     @Override
     @VerifiedAccount
-    public TaskDraftView create(long requesterId, SaveTaskDraftRequest request) {
+    public TaskDraftView create(UUID requesterId, SaveTaskDraftRequest request) {
         var draft = new TaskDraft();
         draft.setRequesterId(requesterId);
         apply(draft, request);
@@ -62,7 +63,7 @@ public class TaskDraftServiceImpl implements TaskDraftService {
 
     @Override
     @VerifiedAccount
-    public TaskDraftView update(long requesterId, long draftId, int draftVersion, SaveTaskDraftRequest request) {
+    public TaskDraftView update(UUID requesterId, UUID draftId, int draftVersion, SaveTaskDraftRequest request) {
         var draft = lockDraft(requesterId, draftId, draftVersion);
         apply(draft, request);
         draft.setDraftVersion(draftVersion + 1);
@@ -72,21 +73,21 @@ public class TaskDraftServiceImpl implements TaskDraftService {
 
     @Override
     @VerifiedAccount
-    public void delete(long requesterId, long draftId, int draftVersion) {
+    public void delete(UUID requesterId, UUID draftId, int draftVersion) {
         lockDraft(requesterId, draftId, draftVersion);
         TaskWorkflow.require(drafts.deleteById(draftId) == 1);
     }
 
     @Override
     @VerifiedAccount
-    public TaskView publish(long requesterId, long draftId, int draftVersion, CreateTaskRequest request) {
+    public TaskView publish(UUID requesterId, UUID draftId, int draftVersion, CreateTaskRequest request) {
         lockDraft(requesterId, draftId, draftVersion);
         var task = tasks.createTask(requesterId, request);
         TaskWorkflow.require(drafts.deleteById(draftId) == 1);
         return task;
     }
 
-    private TaskDraft lockDraft(long requesterId, long draftId, int draftVersion) {
+    private TaskDraft lockDraft(UUID requesterId, UUID draftId, int draftVersion) {
         var draft = owned(requesterId, draftId, true);
         if (draft.getDraftVersion() != draftVersion) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "草稿已更新，请核对最新版本后再操作");
@@ -94,7 +95,7 @@ public class TaskDraftServiceImpl implements TaskDraftService {
         return draft;
     }
 
-    private TaskDraft owned(long requesterId, long draftId, boolean lock) {
+    private TaskDraft owned(UUID requesterId, UUID draftId, boolean lock) {
         var draft = drafts.selectOwned(requesterId, draftId, lock);
         if (draft == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);

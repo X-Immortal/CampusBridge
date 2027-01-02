@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import UNSET, Response
 
 
 def _get_kwargs(
-    draft_id: int,
+    draft_id: UUID,
     *,
     body: CreateTaskRequest,
     draft_version: int,
@@ -98,7 +99,7 @@ def _build_response(
 
 
 def sync_detailed(
-    draft_id: int,
+    draft_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
@@ -107,7 +108,7 @@ def sync_detailed(
     """发布本人任务草稿
 
     Args:
-        draft_id (int):
+        draft_id (UUID):
         draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
@@ -133,7 +134,7 @@ def sync_detailed(
 
 
 def sync(
-    draft_id: int,
+    draft_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
@@ -142,7 +143,7 @@ def sync(
     """发布本人任务草稿
 
     Args:
-        draft_id (int):
+        draft_id (UUID):
         draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
@@ -163,7 +164,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    draft_id: int,
+    draft_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
@@ -172,7 +173,7 @@ async def asyncio_detailed(
     """发布本人任务草稿
 
     Args:
-        draft_id (int):
+        draft_id (UUID):
         draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 
@@ -196,7 +197,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    draft_id: int,
+    draft_id: UUID,
     *,
     client: AuthenticatedClient,
     body: CreateTaskRequest,
@@ -205,7 +206,7 @@ async def asyncio(
     """发布本人任务草稿
 
     Args:
-        draft_id (int):
+        draft_id (UUID):
         draft_version (int):
         body (CreateTaskRequest): 任务发布字段
 

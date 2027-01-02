@@ -11,6 +11,7 @@ import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -28,23 +29,23 @@ public class TaskContentReviewHandler implements ContentReviewHandler {
     }
 
     @Override
-    public void lockForDecision(long targetId, Map<String, Object> snapshot) {
+    public void lockForDecision(UUID targetId, Map<String, Object> snapshot) {
         var task = workflow.lock(targetId);
         TaskWorkflow.require(task.getStatus() == TaskStatus.PENDING_REVIEW
                 && String.valueOf(task.getTermsVersion()).equals(String.valueOf(snapshot.get("termsVersion"))));
     }
 
     @Override
-    public void approve(long targetId, long adminId) {
+    public void approve(UUID targetId, UUID adminId) {
         decide(targetId, TaskStatus.OPEN, adminId, null);
     }
 
     @Override
-    public void reject(long targetId, long adminId, String reason) {
+    public void reject(UUID targetId, UUID adminId, String reason) {
         decide(targetId, TaskStatus.REJECTED, adminId, reason);
     }
 
-    private void decide(long id, TaskStatus next, long admin, String reason) {
+    private void decide(UUID id, TaskStatus next, UUID admin, String reason) {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.PENDING_REVIEW);
         var now = LocalDateTime.now().withNano(0);

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { uuid } from './uuid'
 import { distinctRows, refreshPages } from '../../entry/src/main/ets/ui/pagination'
 
 test('刷新保留已经浏览的记录，并按 100 条的接口上限分批取回', async () => {
@@ -15,9 +16,10 @@ test('刷新保留已经浏览的记录，并按 100 条的接口上限分批取
 })
 
 test('游标刷新使用这次已读的最后一条记录，数据减少或请求失效后停止', async () => {
-  const ledger = Array.from({ length: 119 }, (_, i) => 120 - i)
-  const cursor = async (_page: number, size: number, rows: number[]) => {
-    const left = ledger.filter(id => id < (rows.at(-1) ?? Infinity))
+  const ledger = Array.from({ length: 119 }, (_, i) => uuid((i * 37) % 119))
+  const cursor = async (_page: number, size: number, rows: string[]) => {
+    const last = rows.at(-1)
+    const left = last ? ledger.slice(ledger.indexOf(last) + 1) : ledger
     return { items: left.slice(0, size), total: left.length + rows.length }
   }
   assert.deepEqual((await refreshPages(cursor, 20, 8, () => true))?.items, ledger)
@@ -30,7 +32,7 @@ test('游标刷新使用这次已读的最后一条记录，数据减少或请�
 })
 
 test('混合内容按类别和业务编号去重，同号任务和帖子各保留一条', () => {
-  const task = { type: 'TASK', id: 1 }
-  const post = { type: 'POST', id: 1 }
+  const task = { type: 'TASK', id: uuid(1) }
+  const post = { type: 'POST', id: uuid(1) }
   assert.deepEqual(distinctRows([task, post, task], row => row.type + row.id), [task, post])
 })

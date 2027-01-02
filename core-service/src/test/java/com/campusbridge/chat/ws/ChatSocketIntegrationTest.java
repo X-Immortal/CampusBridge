@@ -40,6 +40,8 @@ import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.scheduling.concurrent.ThreadPoolTaskExecutor;
 import org.springframework.transaction.support.TransactionTemplate;
 
+import static com.campusbridge.support.TestIds.newId;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.awaitility.Awaitility.await;
@@ -63,9 +65,9 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
 
     @Test
     void nativeSocketsDeliverOnlyCommittedMessagesReadReceiptsAndEphemeralSignals() throws Exception {
-        long a = insertUser();
-        long b = insertUser();
-        long id = chats.createConversation(a, new CreateConversationRequest(b, null)).id();
+        UUID a = insertUser();
+        UUID b = insertUser();
+        UUID id = chats.createConversation(a, new CreateConversationRequest(b, null)).id();
         var alice = new Frames();
         var bob = new Frames();
         var deviceA = sessions.open(a);
@@ -77,47 +79,47 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
             for (String invalid : new String[]{
                     "{",
                     "null",
-                    "{\"type\":0,\"conversationId\":1}",
-                    "{\"type\":\"0\",\"conversationId\":1}",
-                    "{\"type\":\"ERROR\",\"conversationId\":1}",
+                    "{\"type\":0,\"conversationId\":\"01950000-0000-7000-8000-000000000001\"}",
+                    "{\"type\":\"0\",\"conversationId\":\"01950000-0000-7000-8000-000000000001\"}",
+                    "{\"type\":\"ERROR\",\"conversationId\":\"01950000-0000-7000-8000-000000000001\"}",
                     "{\"type\":\"PRESENCE\",\"conversationId\":\"1\"}",
                     "{\"type\":\"PRESENCE\",\"conversationId\":1.5}",
                     "{\"type\":\"PRESENCE\",\"conversationId\":-1}",
-                    "{\"type\":\"PRESENCE\",\"conversationId\":9223372036854775808}",
-                    "{\"type\":\"TYPING\",\"conversationId\":1,\"typing\":\"false\"}"}) {
+                    "{\"type\":\"PRESENCE\",\"conversationId\":\"01950000-0000-7000-8000-8000000000000000\"}",
+                    "{\"type\":\"TYPING\",\"conversationId\":\"" + uid(1) + "\",\"typing\":\"false\"}"}) {
                 bobSocket.sendText(invalid, true).join();
                 var error = json.readTree(bob.next());
                 assertThat(error.path("type").asText()).isEqualTo("ERROR");
                 assertThat(error.path("code").asText()).isEqualTo("INVALID_SIGNAL");
             }
-            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + Long.MAX_VALUE + "}", true).join();
+            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":\"" + UUID.randomUUID() + "\"}", true).join();
             var denied = json.readTree(bob.next());
             assertThat(denied.path("type").asText()).isEqualTo("ERROR");
             assertThat(denied.path("code").asText()).isEqualTo("CONVERSATION_NOT_FOUND");
 
-            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
+            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":\"" + id + "\"}", true).join();
             var presence = json.readTree(bob.next());
             assertThat(presence.path("type").asText()).isEqualTo("PRESENCE");
             assertThat(presence.path("online").asBoolean()).isTrue();
-            bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + "}", true).join();
+            bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":\"" + id + "\"}", true).join();
             var typing = json.readTree(alice.next());
             assertThat(typing.path("type").asText()).isEqualTo("TYPING");
             assertThat(typing.path("typing").asBoolean()).isTrue();
-            bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":" + id + ",\"typing\":false}", true).join();
+            bobSocket.sendText("{\"type\":\"TYPING\",\"conversationId\":\"" + id + "\",\"typing\":false}", true).join();
             assertThat(json.readTree(alice.next()).path("typing").asBoolean()).isFalse();
             transactions.executeWithoutResult(status -> {
                 send(a, id, "rolled back");
                 status.setRollbackOnly();
             });
-            long msg = send(a, id, "delivered");
+            UUID msg = send(a, id, "delivered");
             var delivery = json.readTree(bob.next());
             assertThat(delivery.path("type").asText()).isEqualTo("MESSAGE");
-            assertThat(delivery.path("messageId").asLong()).isEqualTo(msg);
-            long reply = send(b, id, "reply");
+            assertThat(delivery.at("/message/id").asText()).isEqualTo(msg.toString());
+            send(b, id, "reply");
             var frames = List.of(json.readTree(alice.next()), json.readTree(alice.next()));
             assertThat(frames).extracting(frame -> frame.path("type").asText())
                     .containsExactlyInAnyOrder("READ", "MESSAGE");
-            assertThat(frames).allSatisfy(frame -> assertThat(frame.path("messageId").asLong()).isEqualTo(reply));
+            assertThat(frames).allSatisfy(frame -> assertThat(frame.path("sequence").asLong()).isEqualTo(2));
             assertThat(chats.markAllConversationsRead(b).updatedCount()).isZero();
             var remaining = readUntilClosed(body);
             var csrf = http.send(request("/api/v1/auth/csrf").GET().build(), HttpResponse.BodyHandlers.ofString());
@@ -129,7 +131,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
             assertThat(logout.statusCode()).isEqualTo(200);
             assertThat(remaining.get(5, TimeUnit.SECONDS)).contains("connected");
             assertThat(alice.closed.get(5, TimeUnit.SECONDS)).isEqualTo(1008);
-            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + id + "}", true).join();
+            bobSocket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":\"" + id + "\"}", true).join();
             assertThat(json.readTree(bob.next()).path("online").asBoolean()).isFalse();
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
                     .isEqualTo(2);
@@ -142,7 +144,7 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
 
     @Test
     void disablingAnAccountClosesReminderStreamAndChatSocketAcrossDevices() throws Exception {
-        long user = insertUser();
+        UUID user = insertUser();
         var chatSession = sessions.open(user);
         var streamSession = sessions.open(user);
         var frames = new Frames();
@@ -162,16 +164,16 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
 
     @Test
     void heartbeatClosesSocketAfterSessionExpires() throws Exception {
-        long user = insertUser();
+        UUID user = insertUser();
         var device = sessions.open(user);
         var frames = new Frames();
         String sessionKey = "cb:auth:{" + user + "}:session:" + device.sid();
         assertThat(redis.expire(sessionKey, Duration.ofSeconds(5))).isTrue();
         var socket = connect(user, device.sid(), frames);
         try {
-            long conversation = chats.createConversation(user,
+            UUID conversation = chats.createConversation(user,
                     new CreateConversationRequest(insertUser(), null)).id();
-            socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":" + conversation + "}", true).join();
+            socket.sendText("{\"type\":\"PRESENCE\",\"conversationId\":\"" + conversation + "\"}", true).join();
             assertThat(json.readTree(frames.next()).path("type").asText()).isEqualTo("PRESENCE");
             assertThat(redis.delete(sessionKey)).isTrue();
             socketHandler.heartbeat();
@@ -188,27 +190,27 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
 
     @Test
     void saturatedCommitListenersPreserveSuccessfulHttpWrites() throws Exception {
-        long sender = insertUser();
-        long receiver = insertUser();
-        long id = chats.createConversation(sender, new CreateConversationRequest(receiver, null)).id();
+        UUID sender = insertUser();
+        UUID receiver = insertUser();
+        UUID id = chats.createConversation(sender, new CreateConversationRequest(receiver, null)).id();
         var device = sessions.open(sender);
         String access = tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         String title = UUID.randomUUID().toString();
-        jdbc.update("INSERT INTO posts(author_id,title,content,status) VALUES(?, ?, ?, "
-                + "'PUBLISHED')", receiver, title, "示例正文");
-        long post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", Long.class, title);
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) VALUES(?,?, ?, ?, 'PUBLISHED')",
+                newId(), receiver, title, "示例正文");
+        UUID post = jdbc.queryForObject("SELECT id FROM posts WHERE title=?", UUID.class, title);
         var release = new CountDownLatch(1);
         try {
             fill(chatDeliveries, release);
             fill(notificationWrites, release);
             var sent = postJson("/api/v1/conversations/" + id + "/messages", access,
                     """
-                    {"content":[{"type":"post","postId":%d},{"type":"text","text":"排队时发送"}]}
+                    {"content":[{"type":"post","postId":"%s"},{"type":"text","text":"排队时发送"}]}
                     """.formatted(post));
             assertThat(sent.statusCode()).as(sent.body()).isEqualTo(201);
             var sentMessage = json.readTree(sent.body()).path("data");
             assertThat(sentMessage.at("/content/0/type").asText()).isEqualTo("post");
-            assertThat(sentMessage.at("/content/0/postId").asLong()).isEqualTo(post);
+            assertThat(sentMessage.at("/content/0/postId").asText()).isEqualTo(post.toString());
             var reply = postJson("/api/v1/posts/" + post + "/replies", access, "{\"content\":\"排队时回复\"}");
             assertThat(reply.statusCode()).as(reply.body()).isEqualTo(201);
             assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id=?", Long.class, id))
@@ -222,8 +224,8 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
 
     @Test
     void blockReturnsStructuredStatusAndDeleteHasNoBody() throws Exception {
-        long sender = insertUser();
-        long blocked = insertUser();
+        UUID sender = insertUser();
+        UUID blocked = insertUser();
         var device = sessions.open(sender);
         String bearer = "Bearer " + tokens.issueAccessToken(sender, UserRole.USER, true, device.sid());
         try {
@@ -233,8 +235,8 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
             assertThat(json.readTree(created.body()).path("data").path("blocked").asBoolean()).isTrue();
             var listed = http.send(request("/api/v1/blocks").header("Authorization", bearer).GET().build(),
                     HttpResponse.BodyHandlers.ofString());
-            assertThat(json.readTree(listed.body()).path("data").path(0).path("blockedId").asLong())
-                    .isEqualTo(blocked);
+            assertThat(json.readTree(listed.body()).path("data").path(0).path("blockedId").asText())
+                    .isEqualTo(blocked.toString());
             var deleted = http.send(request("/api/v1/blocks/" + blocked).header("Authorization", bearer)
                     .DELETE().build(), HttpResponse.BodyHandlers.ofString());
             assertThat(deleted.statusCode()).isEqualTo(204);
@@ -308,12 +310,12 @@ class ChatSocketIntegrationTest extends MySqlTestSupport {
         return HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path)).timeout(Duration.ofSeconds(10));
     }
 
-    private WebSocket connect(long userId, String sid, Frames listener) throws Exception {
+    private WebSocket connect(UUID userId, String sid, Frames listener) throws Exception {
         URI uri = URI.create("ws://127.0.0.1:" + port + "/api/v1/ws/chat?ticket=" + tickets.issue(userId, sid));
         return HttpClient.newHttpClient().newWebSocketBuilder().buildAsync(uri, listener).get(5, TimeUnit.SECONDS);
     }
 
-    private long send(long user, long id, String content) {
+    private UUID send(UUID user, UUID id, String content) {
         var request = new SendMessageRequest(List.of(new MessagePart.Text(content)));
         return chats.sendMessage(user, id, request, List.of()).id();
     }

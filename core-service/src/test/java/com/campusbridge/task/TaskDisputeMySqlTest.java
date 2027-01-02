@@ -16,6 +16,7 @@ import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.service.TaskTimeoutService;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -40,12 +41,12 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
             "REQUESTER_BREACH_REFUNDED,CANCELLED,1,0"})
     void disputeSuspendsClockAndResolvesOnlyOnce(DisputeRuling ruling, String end, int requester, int worker)
             throws Exception {
-        long admin = fundedUser(UserRole.ADMIN);
-        long id = startTask();
+        UUID admin = fundedUser(UserRole.ADMIN);
+        UUID id = startTask();
         completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已交付"));
         var opened = disputes.open(owner, id, "交付不符", List.of());
         assertThat(opened.getCreatedAt().getNano()).isZero();
-        long d = opened.getId();
+        UUID d = opened.getId();
         jdbc.update("UPDATE completion_proofs SET submitted_at=NOW()-INTERVAL 3 DAY WHERE task_id=?", id);
         timeouts.processTimeouts(LocalDateTime.now());
         assertThat(state(id)).isEqualTo("DISPUTED");
@@ -59,9 +60,9 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
         disputes.claim(admin, d);
         var evidence = disputes.read(admin, d);
         assertThat(evidence.history()).isNotEmpty();
-        long latest = evidence.latestEvidenceId();
+        long latest = evidence.evidenceVersion();
         assertThat(latest).isPositive();
-        long other = fundedUser(UserRole.ADMIN);
+        UUID other = fundedUser(UserRole.ADMIN);
         assertRejected(ErrorCode.TASK_NOT_FOUND, () -> disputes.read(asCaller(other, UserRole.ADMIN, false), d));
         assertRejected(ErrorCode.ACCESS_DENIED, () -> disputes.resolve(other, d, ruling, "其他管理员", latest));
         assertSingleWinner(() -> disputes.resolve(admin, d, ruling, "已核对", latest),
@@ -90,11 +91,11 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
 
     @Test
     void rulingRequiresTheLatestSupplementEvenWhenItContainsOnlyText() {
-        long id = startTask();
-        long dispute = disputes.open(owner, id, "交付不符", List.of()).getId();
-        long admin = fundedUser(UserRole.ADMIN);
+        UUID id = startTask();
+        UUID dispute = disputes.open(owner, id, "交付不符", List.of()).getId();
+        UUID admin = fundedUser(UserRole.ADMIN);
         disputes.claim(admin, dispute);
-        long seen = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).latestEvidenceId();
+        long seen = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).evidenceVersion();
         assertThat(seen).isZero();
         disputes.supplement(provider, dispute, "已按要求交付", List.of());
         assertRejected(ErrorCode.RESOURCE_CONFLICT,
@@ -103,7 +104,7 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
         assertThat(order(id)).isEqualTo("FROZEN");
         assertThat(eventCount(id, "DISPUTE_RESOLVED")).isZero();
         assertThat(reviews.publicSummary(provider).providerBreachCount()).isZero();
-        long latest = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).latestEvidenceId();
+        long latest = disputes.read(asCaller(admin, UserRole.ADMIN, false), dispute).evidenceVersion();
         assertThat(latest).isGreaterThan(seen);
         disputes.resolve(admin, dispute, DisputeRuling.FAVOR_PROVIDER, "已核对补证", latest);
         assertThat(order(id)).isEqualTo("SETTLED");
@@ -111,14 +112,14 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
 
     @Test
     void disputeImagesShareTheTimeOfTheirHistoryEvent() {
-        long id = startTask();
+        UUID id = startTask();
         var image = png("files", "evidence.png");
         var dispute = disputes.open(owner, id, "无法继续", List.of(image));
         disputes.supplement(provider, dispute.getId(), "已完成部分", List.of(image));
 
         var detail = disputes.read(owner, dispute.getId());
         assertThat(detail.images()).hasSize(2);
-        assertThat(detail.latestEvidenceId()).isPositive();
+        assertThat(detail.evidenceVersion()).isPositive();
         assertThat(detail.images().get(0).createdAt()).isEqualTo(dispute.getCreatedAt());
         assertThat(detail.history()).filteredOn(h -> h.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
                 .singleElement()
@@ -127,7 +128,7 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
 
     @Test
     void disputeInvalidatesPendingApplicationAndSuspendsCancellationUntilRuling() {
-        long id = startTask();
+        UUID id = startTask();
         negotiations.propose(provider, id, new ProposeNegotiationRequest("改期"));
         var dispute = disputes.open(owner, id, "无法继续", List.of());
         expire(id);
@@ -136,7 +137,7 @@ class TaskDisputeMySqlTest extends TaskMySqlSupport {
         assertThat(order(id)).isEqualTo("FROZEN");
         var detail = records.readRecord(id, owner);
         assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.DISPUTED);
-        long admin = fundedUser(UserRole.ADMIN);
+        UUID admin = fundedUser(UserRole.ADMIN);
         disputes.claim(admin, dispute.getId());
         disputes.resolve(admin, dispute.getId(), DisputeRuling.NO_FAULT_RELEASE, "双方均无过错", 0);
         assertThat(order(id)).isEqualTo("REFUNDED");

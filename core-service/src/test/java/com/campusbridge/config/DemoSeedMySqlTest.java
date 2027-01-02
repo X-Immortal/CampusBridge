@@ -94,7 +94,8 @@ class DemoSeedMySqlTest {
         Path invalidScript = temporaryDirectory.resolve("invalid.sql");
         Files.writeString(invalidScript, """
                 START TRANSACTION;
-                INSERT INTO users(email,password_hash) VALUES ('incomplete@example.test', 'unused');
+                INSERT INTO users(id,email,password_hash)
+                VALUES (X'01950000000070008000000000000001','incomplete@example.test', 'unused');
                 INSERT INTO nonexistent_table VALUES (1);
                 COMMIT;
                 """);

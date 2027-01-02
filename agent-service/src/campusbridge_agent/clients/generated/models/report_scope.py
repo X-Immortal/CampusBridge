@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -11,19 +12,19 @@ T = TypeVar("T", bound="ReportScope")
 
 @_attrs_define
 class ReportScope:
-    """同一目标下待处理举报的数量和最大编号
+    """同一目标下待处理举报的数量和最新举报 ID
 
     Attributes:
-        latest_report_id (int):
+        latest_report_id (UUID):
         report_count (int):
     """
 
-    latest_report_id: int
+    latest_report_id: UUID
     report_count: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        latest_report_id = self.latest_report_id
+        latest_report_id = str(self.latest_report_id)
 
         report_count = self.report_count
 
@@ -41,7 +42,7 @@ class ReportScope:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        latest_report_id = d.pop("latestReportId")
+        latest_report_id = UUID(d.pop("latestReportId"))
 
         report_count = d.pop("reportCount")
 

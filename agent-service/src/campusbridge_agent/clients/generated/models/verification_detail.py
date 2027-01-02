@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,29 +20,29 @@ class VerificationDetail:
         created_at (datetime.datetime):
         department (None | str):
         evidence_url (str):
-        id (int):
+        id (UUID):
         real_name (str):
         reject_reason (None | str):
         reviewed_at (datetime.datetime | None):
-        reviewer_id (int | None):
+        reviewer_id (None | UUID):
         school (str):
         status (VerificationDetailStatus): 实名认证审核状态
         student_number (str):
-        user_id (int):
+        user_id (UUID):
     """
 
     created_at: datetime.datetime
     department: None | str
     evidence_url: str
-    id: int
+    id: UUID
     real_name: str
     reject_reason: None | str
     reviewed_at: datetime.datetime | None
-    reviewer_id: int | None
+    reviewer_id: None | UUID
     school: str
     status: VerificationDetailStatus
     student_number: str
-    user_id: int
+    user_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -52,7 +53,7 @@ class VerificationDetail:
 
         evidence_url = self.evidence_url
 
-        id = self.id
+        id = str(self.id)
 
         real_name = self.real_name
 
@@ -65,8 +66,11 @@ class VerificationDetail:
         else:
             reviewed_at = self.reviewed_at
 
-        reviewer_id: int | None
-        reviewer_id = self.reviewer_id
+        reviewer_id: None | str
+        if isinstance(self.reviewer_id, UUID):
+            reviewer_id = str(self.reviewer_id)
+        else:
+            reviewer_id = self.reviewer_id
 
         school = self.school
 
@@ -74,7 +78,7 @@ class VerificationDetail:
 
         student_number = self.student_number
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -111,7 +115,7 @@ class VerificationDetail:
 
         evidence_url = d.pop("evidenceUrl")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         real_name = d.pop("realName")
 
@@ -137,10 +141,18 @@ class VerificationDetail:
 
         reviewed_at = _parse_reviewed_at(d.pop("reviewedAt"))
 
-        def _parse_reviewer_id(data: object) -> int | None:
+        def _parse_reviewer_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                reviewer_id_type_0 = UUID(data)
+
+                return reviewer_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         reviewer_id = _parse_reviewer_id(d.pop("reviewerId"))
 
@@ -150,7 +162,7 @@ class VerificationDetail:
 
         student_number = d.pop("studentNumber")
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         verification_detail = cls(
             created_at=created_at,

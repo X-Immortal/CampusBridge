@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,25 +20,25 @@ class VerificationSubmissionView:
     """
     Attributes:
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         status (VerificationSubmissionViewStatus): 实名认证审核状态
-        user_id (int):
+        user_id (UUID):
     """
 
     created_at: datetime.datetime
-    id: int
+    id: UUID
     status: VerificationSubmissionViewStatus
-    user_id: int
+    user_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         status = self.status.value
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -57,11 +58,11 @@ class VerificationSubmissionView:
         d = dict(src_dict)
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         status = VerificationSubmissionViewStatus(d.pop("status"))
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         verification_submission_view = cls(
             created_at=created_at,

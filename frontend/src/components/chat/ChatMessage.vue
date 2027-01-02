@@ -17,7 +17,7 @@ const props = defineProps<{
   avatar?: string | null
   titleFor: (item: ChatReference) => string | null | undefined
 }>()
-defineEmits<{ report: [id: number] }>()
+defineEmits<{ report: [id: string] }>()
 type Part = Schema<'MessagePart'>
 type Row = { type: 'images'; images: string[] }
   | { type: 'text'; items: Exclude<Part, { type: 'image' }>[] }

@@ -27,6 +27,7 @@ import com.campusbridge.task.service.TaskApplicationService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -45,7 +46,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     @VerifiedAccount
-    public TaskView acceptDirect(long user, long id, int version) {
+    public TaskView acceptDirect(UUID user, UUID id, int version) {
         Task task = recruiting(id, MatchingMode.DIRECT_ACCEPT, version);
         accept(task, user, user, null);
         return TaskView.from(task);
@@ -53,7 +54,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     @VerifiedAccount
-    public TaskApplication createApplication(Long user, Long id, CreateTaskApplicationRequest form) {
+    public TaskApplication createApplication(UUID user, UUID id, CreateTaskApplicationRequest form) {
         Task task = recruiting(id, MatchingMode.APPLICATION, form.termsVersion());
         requireOtherParticipant(task, user);
         TaskWorkflow.require(applications.lockPending(id).stream().noneMatch(a -> user.equals(a.getApplicantId())));
@@ -71,7 +72,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
-    public TaskApplication acceptApplication(Long owner, Long id, Long applicationId, int version) {
+    public TaskApplication acceptApplication(UUID owner, UUID id, UUID applicationId, int version) {
         Task task = recruiting(id, MatchingMode.APPLICATION, version);
         TaskWorkflow.owner(owner, task.getRequesterId());
         var pending = applications.lockPending(id);
@@ -93,7 +94,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
     }
 
     @Override
-    public TaskApplication withdrawApplication(Long user, Long applicationId) {
+    public TaskApplication withdrawApplication(UUID user, UUID applicationId) {
         TaskApplication row = application(applicationId);
         Task task = workflow.lock(row.getTaskId());
         TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN);
@@ -106,20 +107,20 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<TaskApplicationWithTask> listMyApplications(Long user) {
+    public List<TaskApplicationWithTask> listMyApplications(UUID user) {
         return applications.selectMyApplications(user);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<TaskApplicationWithTask> applicationPage(long applicantId, MyApplicationQuery query) {
+    public PagedResult<TaskApplicationWithTask> applicationPage(UUID applicantId, MyApplicationQuery query) {
         var page = applications.selectApplicationPage(new Page<>(query.getPage(), query.getSize()), applicantId, query);
         return new PagedResult<>(page.getRecords(), query.getPage(), query.getSize(), page.getTotal());
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public List<TaskApplicationCandidateView> listApplications(Long owner, Long taskId) {
+    public List<TaskApplicationCandidateView> listApplications(UUID owner, UUID taskId) {
         var task = tasks.selectById(taskId);
         if (task == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -128,7 +129,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return queries.candidates(taskId).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
-    private TaskApplication application(long id) {
+    private TaskApplication application(UUID id) {
         TaskApplication row = applications.selectById(id);
         if (row == null) {
             throw new BusinessException(ErrorCode.APPLICATION_NOT_FOUND);
@@ -136,7 +137,7 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return row;
     }
 
-    private Task recruiting(long id, MatchingMode mode, int version) {
+    private Task recruiting(UUID id, MatchingMode mode, int version) {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.OPEN && task.getMatchingMode() == mode);
         workflow.recruitmentTime(task, LocalDateTime.now());
@@ -144,11 +145,11 @@ public class TaskApplicationServiceImpl implements TaskApplicationService {
         return task;
     }
 
-    private void requireOtherParticipant(Task task, long user) {
-        TaskWorkflow.validate(task.getRequesterId() != user, "不能承接自己发布的任务");
+    private void requireOtherParticipant(Task task, UUID user) {
+        TaskWorkflow.validate(!task.getRequesterId().equals(user), "不能承接自己发布的任务");
     }
 
-    private void accept(Task task, long provider, long actor, Long applicationId) {
+    private void accept(Task task, UUID provider, UUID actor, UUID applicationId) {
         requireOtherParticipant(task, provider);
         boolean direct = applicationId == null;
         var pair = accounts.lockPairAvailability(actor, direct ? task.getRequesterId() : provider);

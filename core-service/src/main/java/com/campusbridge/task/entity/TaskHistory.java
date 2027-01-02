@@ -8,6 +8,7 @@ import com.baomidou.mybatisplus.annotation.TableName;
 import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
@@ -17,17 +18,17 @@ import lombok.NoArgsConstructor;
 @AllArgsConstructor
 @TableName("task_histories")
 public class TaskHistory {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long taskId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID taskId;
     private TaskStatus fromStatus;
     private TaskStatus toStatus;
-    private Long operatorId;
+    private UUID operatorId;
     private TaskEventType eventType;
     private String note;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
-    private Long negotiationId;
+    private UUID negotiationId;
     private LocalDateTime originalDeadline;
     private LocalDateTime newDeadline;
 }

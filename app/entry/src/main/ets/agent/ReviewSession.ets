@@ -16,7 +16,7 @@ export class ReviewSession {
   @Trace uncertain?: Proposal
   @Trace dismissed: boolean = false
   private generation: number = 0
-  private owner: number
+  private owner: string
   private app: Campus
   private thread: () => string
   private send: (value: Proposal, approve: boolean) => void

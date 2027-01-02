@@ -5,7 +5,7 @@ import { Avatar, confirmAction, Header, Ink, Notice, Sections, toast } from '../
 import { Result, Rows, Tail } from '../ui/Rows'
 
 interface Person {
-  userId: number
+  userId: string
   name: string
   avatar?: string | null
   time?: string
@@ -13,7 +13,7 @@ interface Person {
   verified?: boolean
 }
 
-export async function changeBlock(ui: UIContext, app: Campus, id: number, name: string, block: boolean): Promise<void> {
+export async function changeBlock(ui: UIContext, app: Campus, id: string, name: string, block: boolean): Promise<void> {
   if (!id || app.userId === id || app.pendingFollows.has(id)) return
   const owner = app.userId
   if (block && !await confirmAction(ui, '拉黑「' + name + '」？', '你们将无法互发私信，已有的关注关系也会解除。',
@@ -62,7 +62,7 @@ export struct Relations {
     if (this.blacklist) {
       const list = (await this.app.api.chat.getBlockedUsers()).data.data ?? []
       return {
-        items: list.map((v: UserBlockView): Person => ({ userId: v.blockedId ?? 0, name: v.blockedNickname ?? '同学',
+        items: list.map((v: UserBlockView): Person => ({ userId: v.blockedId ?? '', name: v.blockedNickname ?? '同学',
           avatar: v.blockedAvatarUrl, time: v.createdAt })), total: list.length
       }
     }
@@ -70,7 +70,7 @@ export struct Relations {
     const data: PagedResultUserFollowView | undefined = this.followers ?
       (await api.followers(id, page, size)).data.data : (await api.following(id, page, size)).data.data
     return {
-      items: data?.items?.map((v: UserFollowView): Person => ({ userId: v.userId ?? 0, name: v.nickname || '校园用户',
+      items: data?.items?.map((v: UserFollowView): Person => ({ userId: v.userId ?? '', name: v.nickname || '校园用户',
         avatar: v.avatarUrl, verified: v.verified, time: v.followedAt, mutual: v.mutualFollow })), total: data?.total
     }
   }

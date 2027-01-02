@@ -11,6 +11,9 @@ import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.inOrder;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -23,27 +26,27 @@ class BlockServiceTest {
 
     @Test
     void bothDirectionsUseTheSameConversationPairLock() {
-        when(accounts.enabled(1L)).thenReturn(true);
-        when(accounts.enabled(2L)).thenReturn(true);
-        when(conversations.lockPair(1L, 2L)).thenReturn(new Conversation());
+        when(accounts.enabled(uid(1))).thenReturn(true);
+        when(accounts.enabled(uid(2))).thenReturn(true);
+        when(conversations.lockPair(uid(1), uid(2))).thenReturn(new Conversation());
 
-        access.lockPair(2, 1);
-        access.lockPair(1, 2);
+        access.lockPair(uid(2), uid(1));
+        access.lockPair(uid(1), uid(2));
 
         InOrder locks = inOrder(conversations);
-        locks.verify(conversations).ensurePair(1, 2);
-        locks.verify(conversations).lockPair(1, 2);
-        locks.verify(conversations).ensurePair(1, 2);
-        locks.verify(conversations).lockPair(1, 2);
+        locks.verify(conversations).ensurePair(any(), eq(uid(1)), eq(uid(2)));
+        locks.verify(conversations).lockPair(uid(1), uid(2));
+        locks.verify(conversations).ensurePair(any(), eq(uid(1)), eq(uid(2)));
+        locks.verify(conversations).lockPair(uid(1), uid(2));
     }
 
     @Test
     void cannotOpenAConversationWithSelfOrDisabledUser() {
-        assertRejected(ErrorCode.INVALID_REQUEST, () -> access.lockPair(1, 1));
+        assertRejected(ErrorCode.INVALID_REQUEST, () -> access.lockPair(uid(1), uid(1)));
         verifyNoInteractions(conversations);
-        when(accounts.enabled(1)).thenReturn(true);
-        when(accounts.enabled(2)).thenReturn(false);
-        assertRejected(ErrorCode.USER_NOT_FOUND, () -> access.lockPair(1, 2));
+        when(accounts.enabled(uid(1))).thenReturn(true);
+        when(accounts.enabled(uid(2))).thenReturn(false);
+        assertRejected(ErrorCode.USER_NOT_FOUND, () -> access.lockPair(uid(1), uid(2)));
         verifyNoInteractions(conversations);
     }
 }

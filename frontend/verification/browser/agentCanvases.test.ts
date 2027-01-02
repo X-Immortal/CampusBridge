@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { Route } from 'playwright'
 import type { AgentSchema, Canvas } from '@/api/agent'
@@ -11,13 +12,13 @@ function canvasResult(route: Route, item: Canvas) {
 
 browserTest('正文引用可以打开会话画布，收起后再次展开沿用当前编辑器', async page => {
   const draft = canvas('北门', 1, false)
-  const content = '[打开拟稿](cb://surface/draft)\n\n[失效引用](cb://surface/missing)'
+  const content = '[打开拟稿](cb://surface/' + draft.surfaceId + ')\n\n[失效引用](cb://surface/' + uuid(204) + ')'
   await setup(page, detail({
     ...canvasState(draft),
     timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:draft', content }]
   }))
   let opens = 0
-  await page.route(thread + '/canvases/draft', route => {
+  await page.route(thread + '/canvases/' + uuid(201), route => {
     opens++
     return canvasResult(route, { ...draft, open: true })
   })
@@ -53,10 +54,10 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
     const events = [
       { type: 'RUN_STARTED', ...run, metadata: { turnStartedAt } },
       { type: 'TOOL_CALL_START', toolCallId, toolCallName: 'update_canvas' },
-      { type: 'TOOL_CALL_ARGS', toolCallId, delta: '{"surface_id":"draft","revision":1,"data_path":"/fields/location","value":"北门"}' },
+      { type: 'TOOL_CALL_ARGS', toolCallId, delta: '{"surface_id":"' + editor.surfaceId + '","revision":1,"data_path":"/fields/location","value":"北门"}' },
       { type: 'TOOL_CALL_END', toolCallId },
-      { type: 'ACTIVITY_SNAPSHOT', messageId: 'draft', activityType: 'a2ui-surface', content: {
-        surfaceId: 'draft', presentation: 'canvas', title: editor.title, summary: editor.summary, revision: 2, open: true, baseRevision: 1, a2ui_operations: editor.operations.slice(-1)
+      { type: 'ACTIVITY_SNAPSHOT', messageId: uuid(201), activityType: 'a2ui-surface', content: {
+        surfaceId: uuid(201), presentation: 'canvas', title: editor.title, summary: editor.summary, revision: 2, open: true, baseRevision: 1, a2ui_operations: editor.operations.slice(-1)
       } },
       { type: 'TOOL_CALL_RESULT', role: 'tool', toolCallId, messageId: 'patch', content: '{}', metadata: { status: 'success' } },
       { type: 'TEXT_MESSAGE_START', messageId: 'answer', role: 'assistant' },
@@ -86,8 +87,8 @@ browserTest('单独更新画布时可以展开用时，刷新后仍显示一次�
 
 browserTest('助手切换同版本画布，单独改名时保留内容，下一轮只发送当前画布', async page => {
   const draft = canvas('东门', 1)
-  const second = { ...canvas('西门', 2, true, 'second'), title: '送件安排', summary: '填写送达地点。' }
-  const closed = { ...canvas('南门', 3, false, 'old'), title: '苏州校区图书馆代取资料并送至学生宿舍楼的旧草稿', summary: '已归档的取件地点。' }
+  const second = { ...canvas('西门', 2, true, uuid(202)), title: '送件安排', summary: '填写送达地点。' }
+  const closed = { ...canvas('南门', 3, false, uuid(203)), title: '苏州校区图书馆代取资料并送至学生宿舍楼的旧草稿', summary: '已归档的取件地点。' }
   await setup(page, detail(canvasState(draft, { ...second, open: false }, closed)))
   const snapshot = ({ operations, ...info }: Canvas, baseRevision?: number) => ({
     type: 'ACTIVITY_SNAPSHOT', messageId: info.surfaceId, activityType: 'a2ui-surface',
@@ -121,7 +122,7 @@ browserTest('助手切换同版本画布，单独改名时保留内容，下一�
     await panel.getByText(title, { exact: true }).waitFor()
     assert.equal(await input.inputValue(), value)
   }
-  assert.deepEqual(contexts, [{ draft: 1 }, { second: 2 }, { draft: 1 }, { draft: 2 }, { draft: 2 }])
+  assert.deepEqual(contexts, [{ [uuid(201)]: 1 }, { [uuid(202)]: 2 }, { [uuid(201)]: 1 }, { [uuid(201)]: 2 }, { [uuid(201)]: 2 }])
   assert.deepEqual(reads, [])
   await page.setViewportSize({ width: 320, height: 740 })
   await page.locator('.el-drawer .canvas').waitFor()
@@ -140,7 +141,7 @@ browserTest('助手切换同版本画布，单独改名时保留内容，下一�
 
 browserTest('从浮动列表切换前保存编辑，另一窗口同步画布切换和返回列表', async page => {
   const draft = canvas('东门', 1)
-  const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排', summary: '填写送达地点。' }
+  const second = { ...canvas('西门', 2, false, uuid(202)), title: '送件安排', summary: '填写送达地点。' }
   const state = detail(canvasState(draft, second))
   const changes: AgentSchema<'CanvasChange'>[] = []
   await setup(page, state)
@@ -180,7 +181,7 @@ browserTest('从浮动列表切换前保存编辑，另一窗口同步画布切�
 
 browserTest('画布保存失败时中止返回和切换，保留输入供用户重试', async page => {
   const draft = canvas('东门', 1)
-  const second = { ...canvas('西门', 2, false, 'second'), title: '送件安排' }
+  const second = { ...canvas('西门', 2, false, uuid(202)), title: '送件安排' }
   await setup(page, detail(canvasState(draft, second)))
   const changes: AgentSchema<'CanvasChange'>[] = []
   await page.route(thread + '/canvases/*', route => {
@@ -202,7 +203,7 @@ browserTest('画布保存失败时中止返回和切换，保留输入供用户�
 
 browserTest('旧画布存在冲突时保留本地编辑，用户核对后再同步另一窗口的当前画布', async page => {
   const draft = canvas('东门', 1)
-  const second = { ...canvas('西门', 1, false, 'second'), title: '送件安排' }
+  const second = { ...canvas('西门', 1, false, uuid(202)), title: '送件安排' }
   const state = detail(canvasState(draft, second))
   await setup(page, state)
   const other = await page.context().newPage()
@@ -239,20 +240,20 @@ browserTest('旧画布存在冲突时保留本地编辑，用户核对后再同�
   await page.route(stream, route => respond(route))
   await message(page).fill('请看一下送件安排')
   await button(page, '发送').click()
-  assert.deepEqual((await sent).postDataJSON().forwardedProps.canvasRevisions, { second: 1 })
+  assert.deepEqual((await sent).postDataJSON().forwardedProps.canvasRevisions, { [uuid(202)]: 1 })
 })
 
 browserTest('同步其他窗口的关闭操作前保存，失败后保留编辑，重试成功再回列表', async page => {
   const state = detail(canvasState(canvas('东门', 1)))
   await setup(page, state)
   const other = await page.context().newPage()
-  await other.route(thread + '/canvases/draft', route => {
+  await other.route(thread + '/canvases/' + uuid(201), route => {
     const closed = canvas('东门', 1, false)
     Object.assign(state, canvasState(closed))
     return canvasResult(route, closed)
   })
   let failed = true
-  await page.route(thread + '/canvases/draft', route => {
+  await page.route(thread + '/canvases/' + uuid(201), route => {
     if (failed) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '写入失败' } })
     const saved = canvas(route.request().postDataJSON().data.fields.location, 2, false)
     Object.assign(state, canvasState(saved))
@@ -278,7 +279,7 @@ browserTest('切换会话和离开助手前保存画布，仅未保存或保存�
   let allow = false
   let finish!: () => void
   const paused = new Promise<void>(resolve => { finish = resolve })
-  await page.route(thread + '/canvases/draft', async route => {
+  await page.route(thread + '/canvases/' + uuid(201), async route => {
     if (!allow) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '写入失败' } })
     await paused
     const change = route.request().postDataJSON()
@@ -301,14 +302,14 @@ browserTest('切换会话和离开助手前保存画布，仅未保存或保存�
   assert.equal(new URL(page.url()).pathname, url)
   assert.equal(await input.inputValue(), '北门')
   allow = true
-  const request = page.waitForRequest(thread + '/canvases/draft')
+  const request = page.waitForRequest(thread + '/canvases/' + uuid(201))
   await create.click()
   await request
   assert.ok(await warns())
   assert.equal(new URL(page.url()).pathname, url)
   await input.fill('西门')
   finish()
-  await page.waitForURL('**/workspace/agent')
+  await page.waitForURL('**/agent')
   assert.equal(await warns(), false)
   await page.getByRole('navigation', { name: '历史会话' }).getByText(state.title!).click()
   assert.equal(await input.inputValue(), '西门')
@@ -321,7 +322,7 @@ browserTest('切换会话和离开助手前保存画布，仅未保存或保存�
   assert.equal(await input.inputValue(), '南门')
   allow = true
   await home.click()
-  await page.waitForURL(new URL('/', page.url()).href)
+  await page.waitForURL(new URL('/?tab=latest', page.url()).href)
   assert.equal(await warns(), false)
   assert.equal(state.activeCanvas?.revision, 4)
 })
@@ -355,7 +356,7 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   await setup(page, state)
   const saves: AgentSchema<'CanvasChange'>[] = []
   const runs: AgentSchema<'StreamInput'>[] = []
-  await page.route(thread + '/canvases/draft', route => {
+  await page.route(thread + '/canvases/' + uuid(201), route => {
     if (route.request().method() === 'GET') return result(route, state.activeCanvas)
     const change = route.request().postDataJSON()
     saves.push(change)
@@ -387,8 +388,8 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   await button(page, '保留我的编辑').click()
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
   assert.equal(saves[1].revision, 2)
-  assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { draft: 3 })
-  assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { draft: { fields: { location: '北门', rewardAmount: 10 } } })
+  assert.deepEqual(runs[0].forwardedProps?.canvasRevisions, { [uuid(201)]: 3 })
+  assert.deepEqual(runs[0].forwardedProps?.a2uiClientDataModel?.surfaces, { [uuid(201)]: { fields: { location: '北门', rewardAmount: 10 } } })
   await button(page, '返回画布列表').click()
   await page.locator('.canvas').getByText('会话画布', { exact: true }).waitFor()
   assert.equal(await page.locator('.canvas [aria-current=true]').count(), 0)
@@ -401,7 +402,7 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
 browserTest('切换窄屏抽屉保留对话输入与编辑内容，关闭后可以重新打开编辑区', async page => {
   const state = detail({ title: '帮我准备一份图书馆代取快递的任务草稿', ...canvasState(canvas('东门', 1)) })
   await setup(page, state)
-  await page.route(thread + '/canvases/draft', route => {
+  await page.route(thread + '/canvases/' + uuid(201), route => {
     const change = route.request().postDataJSON()
     const saved = canvas(change.data?.fields.location ?? '北门', change.revision + (change.data ? 1 : 0), change.open)
     Object.assign(state, canvasState(saved))

@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    user_id: int,
+    user_id: UUID,
     *,
     page: int | Unset = 1,
     size: int | Unset = 20,
@@ -64,7 +65,7 @@ def _build_response(
 
 
 def sync_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     page: int | Unset = 1,
@@ -73,7 +74,7 @@ def sync_detailed(
     """分页查询用户关注列表
 
     Args:
-        user_id (int):
+        user_id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -99,7 +100,7 @@ def sync_detailed(
 
 
 def sync(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     page: int | Unset = 1,
@@ -108,7 +109,7 @@ def sync(
     """分页查询用户关注列表
 
     Args:
-        user_id (int):
+        user_id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -129,7 +130,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     page: int | Unset = 1,
@@ -138,7 +139,7 @@ async def asyncio_detailed(
     """分页查询用户关注列表
 
     Args:
-        user_id (int):
+        user_id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -162,7 +163,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     page: int | Unset = 1,
@@ -171,7 +172,7 @@ async def asyncio(
     """分页查询用户关注列表
 
     Args:
-        user_id (int):
+        user_id (UUID):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 

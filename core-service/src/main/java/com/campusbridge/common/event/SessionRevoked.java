@@ -1,4 +1,6 @@
 package com.campusbridge.common.event;
 
-public record SessionRevoked(long userId, String sid) {
+import java.util.UUID;
+
+public record SessionRevoked(UUID userId, String sid) {
 }

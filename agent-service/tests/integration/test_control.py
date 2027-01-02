@@ -23,7 +23,7 @@ from scripted import (
     tool_call,
 )
 from sqlalchemy.exc import SQLAlchemyError
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.harness.state import graph_config
@@ -60,7 +60,9 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         try:
             request = text_input("只看今晚的")
             assert (
-                await client.post(uri(thread, "steer"), json=request, headers=auth_headers(102))
+                await client.post(
+                    uri(thread, "steer"), json=request, headers=auth_headers(business_id(102))
+                )
             ).status_code == 404
             response = await steer(client, thread, "只看今晚的")
             assert response.status_code == 200, response.text
@@ -134,7 +136,7 @@ async def test_expiry_keeps_accepted_steer_and_finishes_the_inflight_write(setti
             return await super().respond(request)
 
     model, stub = ScriptedModel(), Parallel()
-    stub.routes["GET", "/task-drafts/7"] = error_response(
+    stub.routes["GET", f"/task-drafts/{business_id(7)}"] = error_response(
         401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
     )
     model.enqueue(
@@ -142,7 +144,7 @@ async def test_expiry_keeps_accepted_steer_and_finishes_the_inflight_write(setti
             content="",
             tool_calls=[
                 tool_call("create_task_draft", {"title": "取件"}, "create").tool_calls[0],
-                tool_call("get_task_draft", {"draftId": 7}, "read").tool_calls[0],
+                tool_call("get_task_draft", {"draftId": business_id(7)}, "read").tool_calls[0],
             ],
         )
     )
@@ -182,7 +184,9 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
         running = asyncio.create_task(run(client, thread, "找人", runId="current"))
         await entered.wait()
         try:
-            text = "只考虑[小李](cb://user/202)和[小王](cb://user/101)"
+            text = (
+                f"只考虑[小李](cb://user/{business_id(202)})和[小王](cb://user/{business_id(101)})"
+            )
             body = text_input(text)
             response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
             assert response.status_code == 200
@@ -280,11 +284,11 @@ async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failu
         assert (
             previous == uncommitted and control.message.response_metadata["control"] == "continue"
         )
-        assert snapshot.values["input_offset"] == control.id
+        assert snapshot.values["input_offset"] == control.sequence
         assert [m.id for m in snapshot.values["messages"]].count("area") == 1
         assert not (await thread_detail(client, thread))["canContinue"]
         await services.threads.append(thread, HumanMessage(id="time", content="只看周末"))
-        (later,) = await services.threads.read_after(thread, control.id)
+        (later,) = await services.threads.read_after(thread, control.sequence)
         users = [
             i["content"]
             for i in (await thread_detail(client, thread))["timeline"]
@@ -299,7 +303,7 @@ async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failu
         _, events = await run(client, thread, "按报酬排序")
         assert finished(events)
         history = await services.graph.aget_state(graph_config(thread))
-        assert history.values["input_offset"] > later.id
+        assert history.values["input_offset"] > later.sequence
         assert [
             m.text
             for m in history.values["messages"]
@@ -486,7 +490,7 @@ async def test_client_disconnect_does_not_cancel_submitted_draft_write(settings)
         await asyncio.shield(execution)
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
-        assert json.loads(saved["content"])["id"] == 100
+        assert json.loads(saved["content"])["id"] == business_id(100)
         _, events = await run(client, thread, "还有吗")
         assert finished(events), events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
@@ -533,7 +537,7 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(
     model, stub = ScriptedModel(), Waiting()
     model.enqueue(tool_call("create_task_draft", task_fields(), "save"))
     if not pause_write:
-        model.enqueue(tool_call("get_task_detail", {"taskId": 69}, "read"))
+        model.enqueue(tool_call("get_task_detail", {"taskId": business_id(69)}, "read"))
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
@@ -553,13 +557,13 @@ async def test_stop_retains_previous_or_in_flight_draft_without_replaying_it(
         assert not model.calls
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
-        assert json.loads(saved["content"])["id"] == 100
+        assert json.loads(saved["content"])["id"] == business_id(100)
         _, done = await proceed(client, thread)
         assert finished(done), done
         assert len(stub.drafts) == 1
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
         prior = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
-        assert any(m.tool_call_id == "save" and "100" in m.text for m in prior)
+        assert any(m.tool_call_id == "save" and business_id(100) in m.text for m in prior)
         assert [m.tool_call_id for m in prior] == (["save"] if pause_write else ["save", "read"])
 
 
@@ -595,8 +599,8 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
     if mixed:
         calls += [
             question_call("where"),
-            tool_call("cancel_task", {"taskId": 69}, "cancel"),
-            tool_call("get_task_detail", {"taskId": 69}, "read"),
+            tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
+            tool_call("get_task_detail", {"taskId": business_id(69)}, "read"),
         ]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     app = app_with_model(settings, model, stub)
@@ -631,7 +635,7 @@ async def test_stop_abandons_all_waiting_calls_after_restart(settings, mixed):
         )
         for m in results:
             if m.tool_call_id == "read":
-                assert m.status == "success" and json.loads(m.text)["id"] == 69
+                assert m.status == "success" and json.loads(m.text)["id"] == business_id(69)
             else:
                 assert m.status == "error" and "停止" in m.text
 
@@ -641,7 +645,7 @@ async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(sett
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         thread = await create_thread(client)
-        model.enqueue(tool_call("cancel_task", {"taskId": 69}, "cancel"))
+        model.enqueue(tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"))
         _, panel = await run(client, thread, "取消任务")
         assert panel[-1]["outcome"]["type"] == "interrupt"
         graph = app.state.services.graph
@@ -659,7 +663,9 @@ async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(sett
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, events = await proceed(client, thread)
-        assert finished(events) and [c[:2] for c in stub.calls] == [("GET", "/tasks/69")]
+        assert finished(events) and [c[:2] for c in stub.calls] == [
+            ("GET", f"/tasks/{business_id(69)}")
+        ]
         (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
         assert result.tool_call_id == "cancel" and "已取消" in result.text
 
@@ -668,11 +674,11 @@ async def test_message_rejects_only_pending_approvals_and_skips_questions(agent)
     client, model, stub = agent
     calls = [
         tool_call("publish_task", task_fields(), "publish"),
-        tool_call("cancel_task", {"taskId": 69}, "cancel"),
+        tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
         question_call("where"),
-        tool_call("delete_task_draft", {"draftId": 100, "draftVersion": 1}, "delete"),
+        tool_call("delete_task_draft", {"draftId": business_id(100), "draftVersion": 1}, "delete"),
     ]
-    stub.save(100, task_fields())
+    stub.save(business_id(100), task_fields())
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     thread = await create_thread(client)
     _, first = await run(client, thread, "帮我处理这些任务")
@@ -687,7 +693,7 @@ async def test_message_rejects_only_pending_approvals_and_skips_questions(agent)
     text = "其他的先不动，看看我的余额"
     _, events = await run(client, thread, text, headers=auth_headers(sid="new-login"))
     assert finished(events), events
-    assert not stub.calls and 100 in stub.drafts
+    assert not stub.calls and business_id(100) in stub.drafts
     messages = model.calls[-1]
     results = {m.tool_call_id: json.loads(m.text) for m in messages if isinstance(m, ToolMessage)}
     assert results["where"] == {"skipped": True}
@@ -704,8 +710,8 @@ async def test_message_rejects_only_pending_approvals_and_skips_questions(agent)
         "cancel": "reject",
         "delete": "reject",
     }
-    assert decisions["cancel"]["approval"]["target"]["taskId"] == 69
-    assert decisions["delete"]["approval"]["target"]["draftId"] == 100
+    assert decisions["cancel"]["approval"]["target"]["taskId"] == business_id(69)
+    assert decisions["delete"]["approval"]["target"]["draftId"] == business_id(100)
     (message,) = [row for row in rows if row.get("content") == text]
     assert message["turnStartedAt"] == before["turnStartedAt"]
     assert all(rows.index(row) < rows.index(message) for row in decisions.values())
@@ -762,16 +768,18 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
             return response
 
     model, stub = ScriptedModel(), LostResponse()
-    read = tool_call("get_task_detail", {"taskId": 69}, "read")
+    read = tool_call("get_task_detail", {"taskId": business_id(69)}, "read")
     draft = tool_call("create_task_draft", {"title": "取件"}, "draft")
     publish = tool_call("publish_task", task_fields(), "publish")
     calls = [read, draft]
     if scenario == "waiting":
         calls.insert(0, publish)
     elif scenario == "approved":
-        stub.save(100, task_fields())
+        stub.save(business_id(100), task_fields())
         publish = tool_call(
-            "publish_task_draft", {"draftId": 100, "draftVersion": 1, **task_fields()}, "publish"
+            "publish_task_draft",
+            {"draftId": business_id(100), "draftVersion": 1, **task_fields()},
+            "publish",
         )
         calls = [publish, read, question_call("where")]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
@@ -843,7 +851,7 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
             assert lost.response_metadata["decision"] == "approve"
             assert lost.response_metadata["approval"]["target"] == {
                 "type": "draft",
-                "draftId": 100,
+                "draftId": business_id(100),
                 "label": "代取快递",
             }
         detail = await thread_detail(client, thread)

@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -35,7 +35,7 @@ public class NegotiationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<NegotiationView> proposeNegotiation(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody ProposeNegotiationRequest request) {
         return ApiResponse.success(negotiations.propose(principal.getUserId(), taskId, request));
     }
@@ -49,8 +49,8 @@ public class NegotiationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<NegotiationView> handleNegotiation(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long taskId,
-            @PathVariable @Positive long negotiationId, @Valid @RequestBody HandleNegotiationRequest request) {
+            @PathVariable UUID taskId,
+            @PathVariable UUID negotiationId, @Valid @RequestBody HandleNegotiationRequest request) {
         return ApiResponse.success(negotiations.handle(principal.getUserId(), taskId,
                 negotiationId, request));
     }

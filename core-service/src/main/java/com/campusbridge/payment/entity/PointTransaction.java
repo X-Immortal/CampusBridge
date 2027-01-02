@@ -7,6 +7,7 @@ import com.baomidou.mybatisplus.annotation.TableField;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -14,17 +15,17 @@ import lombok.Setter;
 @Setter
 @TableName("point_transactions")
 public class PointTransaction {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private long userId;
-    private Long paymentOrderId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID userId;
+    private UUID paymentOrderId;
     private Type type;
     private int balanceDelta;
     private int frozenDelta;
     private int balanceAfter;
     private int frozenAfter;
     private PointBizType bizType;
-    private Long bizId;
+    private UUID bizId;
     private String remark;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;

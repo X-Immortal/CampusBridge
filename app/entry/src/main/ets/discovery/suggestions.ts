@@ -3,19 +3,19 @@ import { relative, remaining, reward, timestamp } from '../business/format'
 import { Feed, Query } from './query'
 
 export interface Suggestion {
-  id: number
+  id: string
   task: boolean
   title: string
   info: string
   date?: string
 }
 
-export function exactPerson(people: UserSearchView[], total: number, keyword: string): number {
+export function exactPerson(people: UserSearchView[], total: number, keyword: string): string {
   const person = people[0]
-  return total === 1 && person?.nickname?.toLowerCase() === keyword.trim().toLowerCase() ? person.userId ?? 0 : 0
+  return total === 1 && person?.nickname?.toLowerCase() === keyword.trim().toLowerCase() ? person.userId ?? '' : ''
 }
 
-export async function recentPublications(api: ProfileApi, userId: number): Promise<Suggestion[]> {
+export async function recentPublications(api: ProfileApi, userId: string): Promise<Suggestion[]> {
   const [posts, tasks] = await Promise.all([
     api.publicPosts(userId, undefined, undefined, undefined, 1, 2), api.publicTasks(userId, 1, 2)
   ])

@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,7 +13,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    target_user_id: int,
+    target_user_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -56,14 +57,14 @@ def _build_response(
 
 
 def sync_detailed(
-    target_user_id: int,
+    target_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseBlockStatusView | ErrorResponse]:
     """查询本人对目标用户的拉黑状态
 
     Args:
-        target_user_id (int):
+        target_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -85,14 +86,14 @@ def sync_detailed(
 
 
 def sync(
-    target_user_id: int,
+    target_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseBlockStatusView | ErrorResponse | None:
     """查询本人对目标用户的拉黑状态
 
     Args:
-        target_user_id (int):
+        target_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -109,14 +110,14 @@ def sync(
 
 
 async def asyncio_detailed(
-    target_user_id: int,
+    target_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseBlockStatusView | ErrorResponse]:
     """查询本人对目标用户的拉黑状态
 
     Args:
-        target_user_id (int):
+        target_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -136,14 +137,14 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    target_user_id: int,
+    target_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseBlockStatusView | ErrorResponse | None:
     """查询本人对目标用户的拉黑状态
 
     Args:
-        target_user_id (int):
+        target_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

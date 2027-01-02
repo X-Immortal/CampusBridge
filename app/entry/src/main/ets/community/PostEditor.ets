@@ -281,8 +281,8 @@ export struct PostEditor {
               } })
             if (this.paths.length) {
               PhotoStrip({ app: this.app, uris: this.paths, update: (values: string[]) => { this.paths = values },
-                readSaved: async (uri: string) => (await this.app.api.posts.readImage1(this.route.id ?? 0,
-                  this.saved.find((file: FileView) => file.fileUrl === uri)?.id ?? 0)).data })
+                readSaved: async (uri: string) => (await this.app.api.posts.readImage1(this.route.id ?? '',
+                  this.saved.find((file: FileView) => file.fileUrl === uri)?.id ?? '')).data })
             }
             this.selectedTags()
           }.padding({ left: 17, right: 17, top: 11, bottom: 13 }).width('100%').alignItems(HorizontalAlign.Start)

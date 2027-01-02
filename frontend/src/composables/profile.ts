@@ -60,9 +60,9 @@ export function profileReviewSummary(summary: Schema<'ReviewSummary'>) {
 }
 
 export function useProfilePage<T extends { total?: number; size?: number }>(
-  userId: () => number,
+  userId: () => string,
   page: Ref<number>,
-  fetchPage: (id: number, query: { page: number; size: number }) => Promise<T>
+  fetchPage: (id: string, query: { page: number; size: number }) => Promise<T>
 ) {
   const { data, loading, error, load } = useRequest<T>()
   const size = 10

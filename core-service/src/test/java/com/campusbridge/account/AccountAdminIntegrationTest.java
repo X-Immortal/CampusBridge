@@ -4,6 +4,7 @@ import com.campusbridge.account.service.AccountAdminService;
 import com.campusbridge.account.task.AccountDisableExpiryTask;
 import com.campusbridge.common.error.ErrorCode;
 import java.time.Duration;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.MediaType;
@@ -24,9 +25,9 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Test
     void loginAfterBanExpiryRestoresSearchVisibilityAndKeepsOldSessionsRevoked() throws Exception {
         String email = newEmail();
-        long owner = register(email);
+        UUID owner = register(email);
         String adminEmail = newEmail();
-        long admin = registerAdmin(adminEmail);
+        UUID admin = registerAdmin(adminEmail);
         String adminSession = authorization(adminEmail);
         var ownerSession = auth.login(email, "passwordTest1");
         var otherDevice = auth.login(email, "passwordTest1");
@@ -65,7 +66,7 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
         assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> auth.refresh(ownerSession.credential().cookie()));
         mvc.perform(get("/users/search").param("keyword", "　定时封禁测试 ").header("Authorization", adminSession))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.items[0].userId").value(owner))
+                .andExpect(jsonPath("$.data.items[0].userId").value(owner.toString()))
                 .andExpect(jsonPath("$.data.items[0].email").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].studentNumber").doesNotHaveJsonPath());
     }
@@ -73,7 +74,7 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Test
     void repeatedManualEnableSendsOneNoticeForAPermanentBan() throws Exception {
         String adminSession = adminAuthorization();
-        long owner = register(newEmail());
+        UUID owner = register(newEmail());
         String endpoint = "/admin/users/" + owner;
         mvc.perform(post(endpoint + "/disable").header("Authorization", adminSession)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\" 　\"}"))
@@ -90,7 +91,7 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     @Test
     @Transactional
     void sanctionsOnlyExtendTheCurrentBanUntilExplicitlyLifted() {
-        long id = register(newEmail());
+        UUID id = register(newEmail());
         accounts.disable(id, 7, "首次封禁");
         var initial = accountState(id);
         accounts.disable(id, 1, "较短处分");
@@ -112,9 +113,9 @@ class AccountAdminIntegrationTest extends AccountIntegrationSupport {
     void expiryScanRestoresOnlyExpiredTimedBans() throws Exception {
         String adminSession = adminAuthorization();
         String email = newEmail();
-        long expired = register(email);
-        long active = register(newEmail());
-        long permanent = register(newEmail());
+        UUID expired = register(email);
+        UUID active = register(newEmail());
+        UUID permanent = register(newEmail());
 
         accounts.disable(expired, 1, "到期限时封禁");
         accounts.disable(active, 3, "未到期限时封禁");

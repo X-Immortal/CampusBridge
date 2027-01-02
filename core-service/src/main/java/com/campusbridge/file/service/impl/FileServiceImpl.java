@@ -1,15 +1,14 @@
 package com.campusbridge.file.service.impl;
 
 import com.campusbridge.file.service.FileService;
-
 import com.campusbridge.file.entity.StoredFile;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.mapper.FileMapper;
-
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import jakarta.annotation.PostConstruct;
+import java.util.UUID;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.core.io.FileSystemResource;
@@ -36,7 +35,6 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
-import java.util.UUID;
 
 @Service
 @Slf4j
@@ -68,7 +66,7 @@ public class FileServiceImpl implements FileService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
-    public StoredFile save(Long uploaderId, FilePurpose purpose, MultipartFile upload) {
+    public StoredFile save(UUID uploaderId, FilePurpose purpose, MultipartFile upload) {
         if (uploaderId == null || purpose == null || upload == null || upload.isEmpty()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "请选择图片");
         }
@@ -128,8 +126,8 @@ public class FileServiceImpl implements FileService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
-    public void lockEvidenceFiles(List<Long> fileIds) {
-        for (long id : fileIds.stream().distinct().sorted().toList()) {
+    public void lockEvidenceFiles(List<UUID> fileIds) {
+        for (UUID id : fileIds.stream().distinct().sorted().toList()) {
             if (mapper.lockPath(id) == null) {
                 throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
             }
@@ -137,12 +135,12 @@ public class FileServiceImpl implements FileService {
     }
 
     @Override
-    public Map<Long, StoredFile> metadataByIds(Collection<Long> ids) {
+    public Map<UUID, StoredFile> metadataByIds(Collection<UUID> ids) {
         if (ids.isEmpty()) {
             return Map.of();
         }
         var uniqueIds = Set.copyOf(ids);
-        Map<Long, StoredFile> metadata = new HashMap<>();
+        Map<UUID, StoredFile> metadata = new HashMap<>();
         for (StoredFile file : mapper.selectByIds(uniqueIds)) {
             metadata.put(file.getId(), file);
         }
@@ -154,7 +152,7 @@ public class FileServiceImpl implements FileService {
 
     /** Called only after the owning business has authorized access. */
     @Override
-    public FileContent read(Long fileId) {
+    public FileContent read(UUID fileId) {
         StoredFile file = metadata(fileId);
         try {
             Path target = root.resolve(file.getRelativePath()).normalize();
@@ -168,7 +166,7 @@ public class FileServiceImpl implements FileService {
         }
     }
 
-    private StoredFile metadata(Long id) {
+    private StoredFile metadata(UUID id) {
         StoredFile file = id == null ? null : mapper.selectById(id);
         if (file == null) {
             throw new BusinessException(ErrorCode.FILE_NOT_FOUND);

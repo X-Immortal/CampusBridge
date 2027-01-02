@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -20,11 +21,11 @@ class MyReport:
         created_at (datetime.datetime):
         description (None | str):
         handled_at (datetime.datetime | None):
-        id (int):
-        moderation_decision_id (int | None):
+        id (UUID):
+        moderation_decision_id (None | UUID):
         reason (str):
         status (MyReportStatus): 举报的处理状态
-        target_id (int):
+        target_id (UUID):
         target_summary (None | str):
         target_type (MyReportTargetType):
     """
@@ -32,11 +33,11 @@ class MyReport:
     created_at: datetime.datetime
     description: None | str
     handled_at: datetime.datetime | None
-    id: int
-    moderation_decision_id: int | None
+    id: UUID
+    moderation_decision_id: None | UUID
     reason: str
     status: MyReportStatus
-    target_id: int
+    target_id: UUID
     target_summary: None | str
     target_type: MyReportTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -53,16 +54,19 @@ class MyReport:
         else:
             handled_at = self.handled_at
 
-        id = self.id
+        id = str(self.id)
 
-        moderation_decision_id: int | None
-        moderation_decision_id = self.moderation_decision_id
+        moderation_decision_id: None | str
+        if isinstance(self.moderation_decision_id, UUID):
+            moderation_decision_id = str(self.moderation_decision_id)
+        else:
+            moderation_decision_id = self.moderation_decision_id
 
         reason = self.reason
 
         status = self.status.value
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
         target_summary: None | str
         target_summary = self.target_summary
@@ -115,12 +119,20 @@ class MyReport:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_moderation_decision_id(data: object) -> int | None:
+        def _parse_moderation_decision_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                moderation_decision_id_type_0 = UUID(data)
+
+                return moderation_decision_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         moderation_decision_id = _parse_moderation_decision_id(
             d.pop("moderationDecisionId")
@@ -130,7 +142,7 @@ class MyReport:
 
         status = MyReportStatus(d.pop("status"))
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
         def _parse_target_summary(data: object) -> None | str:
             if data is None:

@@ -4,7 +4,7 @@ import { useRoute } from 'vue-router'
 import TaskDetail from '@/components/task/TaskDetail.vue'
 
 const route = useRoute()
-const taskId = computed(() => Number(route.params.taskId))
+const taskId = computed(() => String(route.params.taskId ?? ''))
 </script>
 
 <template>

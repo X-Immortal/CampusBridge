@@ -15,6 +15,7 @@ from campusbridge_agent.harness.runs import ThreadRuns
 from campusbridge_agent.memory.long_term import MemoryService
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
+from campusbridge_agent.schemas import ResourceId
 from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.surfaces.service import SurfaceService
 from campusbridge_agent.threads import Threads, ThreadView
@@ -63,7 +64,7 @@ Runtime = Annotated[AgentRuntimeContext, Depends(runtime_context)]
 
 
 def thread_runtime(
-    context: Runtime, thread_id: Annotated[str, Path(alias="threadId")]
+    context: Runtime, thread_id: Annotated[ResourceId, Path(alias="threadId")]
 ) -> AgentRuntimeContext:
     return replace(context, thread_id=thread_id)
 

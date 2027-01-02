@@ -8,12 +8,12 @@ import EmptyState from '@/components/shared/EmptyState.vue'
 
 const props = defineProps<{
   images?: Schema<'Evidence'>[]
-  userNames?: Record<number, string>
+  userNames?: Record<string, string>
 }>()
 
 const route = useRoute()
 
-function uploaderLabel(userId?: number) {
+function uploaderLabel(userId?: string) {
   if (!userId) return '参与者'
   return props.userNames?.[userId] || `用户 #${userId}`
 }

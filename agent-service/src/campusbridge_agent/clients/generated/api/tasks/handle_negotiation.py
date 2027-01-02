@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,8 +14,8 @@ from ...types import Response
 
 
 def _get_kwargs(
-    task_id: int,
-    negotiation_id: int,
+    task_id: UUID,
+    negotiation_id: UUID,
     *,
     body: HandleNegotiationRequest,
 ) -> dict[str, Any]:
@@ -87,8 +88,8 @@ def _build_response(
 
 
 def sync_detailed(
-    task_id: int,
-    negotiation_id: int,
+    task_id: UUID,
+    negotiation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: HandleNegotiationRequest,
@@ -96,8 +97,8 @@ def sync_detailed(
     """同意、拒绝或撤回协商申请
 
     Args:
-        task_id (int):
-        negotiation_id (int):
+        task_id (UUID):
+        negotiation_id (UUID):
         body (HandleNegotiationRequest):
 
     Raises:
@@ -122,8 +123,8 @@ def sync_detailed(
 
 
 def sync(
-    task_id: int,
-    negotiation_id: int,
+    task_id: UUID,
+    negotiation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: HandleNegotiationRequest,
@@ -131,8 +132,8 @@ def sync(
     """同意、拒绝或撤回协商申请
 
     Args:
-        task_id (int):
-        negotiation_id (int):
+        task_id (UUID):
+        negotiation_id (UUID):
         body (HandleNegotiationRequest):
 
     Raises:
@@ -152,8 +153,8 @@ def sync(
 
 
 async def asyncio_detailed(
-    task_id: int,
-    negotiation_id: int,
+    task_id: UUID,
+    negotiation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: HandleNegotiationRequest,
@@ -161,8 +162,8 @@ async def asyncio_detailed(
     """同意、拒绝或撤回协商申请
 
     Args:
-        task_id (int):
-        negotiation_id (int):
+        task_id (UUID):
+        negotiation_id (UUID):
         body (HandleNegotiationRequest):
 
     Raises:
@@ -185,8 +186,8 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    task_id: int,
-    negotiation_id: int,
+    task_id: UUID,
+    negotiation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: HandleNegotiationRequest,
@@ -194,8 +195,8 @@ async def asyncio(
     """同意、拒绝或撤回协商申请
 
     Args:
-        task_id (int):
-        negotiation_id (int):
+        task_id (UUID):
+        negotiation_id (UUID):
         body (HandleNegotiationRequest):
 
     Raises:

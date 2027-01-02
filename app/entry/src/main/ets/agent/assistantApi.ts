@@ -4,17 +4,17 @@ import type { Thread } from './projection'
 
 export interface ThreadSource {
   title?: string
-  draftId?: number
+  draftId?: string
   draftVersion?: number
-  taskId?: number
+  taskId?: string
   termsVersion?: number
-  proofId?: number
+  proofId?: string
 }
 
 export interface ThreadSummary {
   threadId: string
   title: string | null
-  activeDraftId: number | null
+  activeDraftId: string | null
   status: 'ACTIVE' | 'ARCHIVED'
   lastMessagePreview: string | null
   createdAt: string
@@ -22,9 +22,9 @@ export interface ThreadSummary {
 }
 
 export interface TaskContext {
-  taskId: number
+  taskId: string
   termsVersion: number | null
-  proofId: number | null
+  proofId: string | null
   roleInTask: TaskRole | null
 }
 

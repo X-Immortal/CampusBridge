@@ -8,8 +8,8 @@ const route = useRoute()
 
 <template>
   <article class="decision">
-    <BackLink :fallback="{ name: 'message-notifications' }" label="返回通知" />
-    <ReportResult :key="Number(route.params.reportId)" :report-id="Number(route.params.reportId)" standalone />
+    <BackLink :fallback="{ name: 'messages', query: { tab: 'notifications' } }" label="返回通知" />
+    <ReportResult :key="String(route.params.reportId ?? '')" :report-id="String(route.params.reportId ?? '')" standalone />
   </article>
 </template>
 

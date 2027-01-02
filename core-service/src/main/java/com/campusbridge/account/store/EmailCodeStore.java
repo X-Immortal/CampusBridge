@@ -3,6 +3,7 @@ package com.campusbridge.account.store;
 import com.campusbridge.account.channel.CodePurpose;
 import java.time.Duration;
 import java.time.LocalDate;
+import java.util.UUID;
 
 public interface EmailCodeStore {
     record Reservation(CodePurpose purpose, String email, String ip, LocalDate date, String value, String id) {
@@ -13,7 +14,7 @@ public interface EmailCodeStore {
     boolean consume(CodePurpose purpose, String email, String digest);
     boolean exchangeRegistrationCode(String email, String codeDigest, String tokenDigest, Duration lifetime);
     boolean consumeRegistrationToken(String email, String digest);
-    boolean exchangeResetCode(String email, long userId, String codeDigest,
+    boolean exchangeResetCode(String email, UUID userId, String codeDigest,
                               String tokenDigest, Duration lifetime);
-    boolean consumeResetToken(long userId, String digest);
+    boolean consumeResetToken(UUID userId, String digest);
 }

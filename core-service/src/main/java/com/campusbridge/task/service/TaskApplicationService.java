@@ -8,27 +8,28 @@ import com.campusbridge.task.dto.view.TaskApplicationWithTask;
 import com.campusbridge.task.dto.view.TaskView;
 import com.campusbridge.task.entity.TaskApplication;
 import java.util.List;
+import java.util.UUID;
 
 public interface TaskApplicationService {
-    TaskView acceptDirect(long user, long id, int version);
+    TaskView acceptDirect(UUID user, UUID id, int version);
 
     TaskApplication createApplication(
-            Long applicantId,
-            Long taskId,
+            UUID applicantId,
+            UUID taskId,
             CreateTaskApplicationRequest request);
 
     List<TaskApplicationCandidateView> listApplications(
-            Long requesterId,
-            Long taskId);
+            UUID requesterId,
+            UUID taskId);
 
-    List<TaskApplicationWithTask> listMyApplications(Long applicantId);
+    List<TaskApplicationWithTask> listMyApplications(UUID applicantId);
 
-    PagedResult<TaskApplicationWithTask> applicationPage(long applicantId, MyApplicationQuery query);
+    PagedResult<TaskApplicationWithTask> applicationPage(UUID applicantId, MyApplicationQuery query);
 
-    TaskApplication withdrawApplication(Long applicantId, Long applicationId);
+    TaskApplication withdrawApplication(UUID applicantId, UUID applicationId);
 
     TaskApplication acceptApplication(
-            Long requesterId,
-            Long taskId,
-            Long applicationId, int version);
+            UUID requesterId,
+            UUID taskId,
+            UUID applicationId, int version);
 }

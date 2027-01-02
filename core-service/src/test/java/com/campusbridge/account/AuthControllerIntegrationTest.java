@@ -32,6 +32,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -56,7 +57,7 @@ class AuthControllerIntegrationTest {
 
     @Test
     void registerReturnsUnifiedCreatedResponse() throws Exception {
-        when(authService.register(any(RegisterRequest.class))).thenReturn(100L);
+        when(authService.register(any(RegisterRequest.class))).thenReturn(uid(100));
 
         mockMvc.perform(post("/auth/register")
                         .contentType(MediaType.APPLICATION_JSON)
@@ -72,7 +73,7 @@ class AuthControllerIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.code").value("SUCCESS"))
                 .andExpect(jsonPath("$.message").value("OK"))
-                .andExpect(jsonPath("$.data").value(100))
+                .andExpect(jsonPath("$.data").value(uid(100).toString()))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header()
                         .string("X-Trace-Id", "auth-registration"))
                 .andExpect(jsonPath("$.meta.requestId").value("auth-registration"));
@@ -89,13 +90,13 @@ class AuthControllerIntegrationTest {
     @Test
     void frameworkErrorsUseSharedEnvelopeAndTraceHeader() throws Exception {
         mockMvc.perform(get("/auth/nonexistent").header("Authorization",
-                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION))
+                        "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, false, SESSION))
                         .header("X-Trace-Id", "missing-route"))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("RESOURCE_NOT_FOUND"))
                 .andExpect(jsonPath("$.meta.requestId").value("missing-route"));
         mockMvc.perform(get("/auth/login").header("Authorization",
-                        "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                        "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, false, SESSION)))
                 .andExpect(status().isMethodNotAllowed())
                 .andExpect(jsonPath("$.code").value("METHOD_NOT_ALLOWED"));
     }
@@ -103,15 +104,15 @@ class AuthControllerIntegrationTest {
     @Test
     void profileReadsUseTheSignedIdentityWithoutCheckingRefreshSessions() throws Exception {
         User user = new User();
-        user.setId(100L);
+        user.setId(uid(100));
         user.setRole(UserRole.USER);
         user.setEnabled(1);
-        when(userMapper.selectById(100L)).thenReturn(user);
+        when(userMapper.selectById(uid(100))).thenReturn(user);
         mockMvc.perform(get("/users/me")
                         .header("Authorization",
-                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
+                                "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, true, SESSION)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(100));
+                .andExpect(jsonPath("$.data.id").value(uid(100).toString()));
         verifyNoInteractions(refreshSessions);
     }
 
@@ -139,14 +140,14 @@ class AuthControllerIntegrationTest {
     void ordinaryHttpAccessUsesSignedIdentityWithoutAccountLookup() throws Exception {
         mockMvc.perform(get("/posts/replied")
                         .header("Authorization",
-                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                                "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, false, SESSION)))
                 .andExpect(status().isOk());
         verifyNoInteractions(userMapper, refreshSessions);
     }
 
     @Test
     void refreshTokenOnPublicEndpointIsRejected() throws Exception {
-        mockMvc.perform(get("/posts/10")
+        mockMvc.perform(get("/posts/01950000-0000-7000-8000-00000000000a")
                         .header("Authorization", "Bearer " + "100." + SESSION + ".opaque-refresh-secret"))
                 .andExpect(status().isUnauthorized())
                 .andExpect(jsonPath("$.code").value("AUTHENTICATION_REQUIRED"));
@@ -157,7 +158,7 @@ class AuthControllerIntegrationTest {
     void malformedPathParameterReturnsValidationError() throws Exception {
         mockMvc.perform(get("/users/not-a-number/profile")
                         .header("Authorization",
-                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, false, SESSION)))
+                                "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, false, SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
@@ -166,7 +167,7 @@ class AuthControllerIntegrationTest {
     void missingUploadPartReturnsValidationError() throws Exception {
         mockMvc.perform(multipart("/users/me/avatar")
                         .header("Authorization",
-                                "Bearer " + tokens.issueAccessToken(100L, UserRole.USER, true, SESSION)))
+                                "Bearer " + tokens.issueAccessToken(uid(100), UserRole.USER, true, SESSION)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("INVALID_REQUEST"));
     }
@@ -185,7 +186,7 @@ class AuthControllerIntegrationTest {
     }
 
     private String legacyToken(String role) {
-        var claims = JwtClaimsSet.builder().subject("100").claim("accountId", 100L)
+        var claims = JwtClaimsSet.builder().subject("100").claim("accountId", uid(100))
                 .expiresAt(Instant.now().plusSeconds(60));
         if (role != null) {
             claims.claim("role", role);
@@ -195,11 +196,11 @@ class AuthControllerIntegrationTest {
 
     @ParameterizedTest
     @ValueSource(strings = {"malformed", "expired", "not-yet-valid", "wrong-signature",
-            "invalid-subject", "missing-expiry", "unknown-role", "missing-verified",
+            "invalid-subject", "missing-subject", "missing-expiry", "unknown-role", "missing-verified",
             "invalid-verified", "missing-session", "invalid-session"})
     void invalidTokensAreRejectedByResourceServer(String scenario) throws Exception {
         Instant now = Instant.now();
-        var claims = JwtClaimsSet.builder().subject("100").claim("verified", false)
+        var claims = JwtClaimsSet.builder().subject(uid(100).toString()).claim("verified", false)
                 .claim("role", "USER").claim("sid", SESSION).issuedAt(now.minusSeconds(600))
                 .expiresAt(now.plusSeconds(300));
         JwtEncoder signingEncoder = encoder;
@@ -209,7 +210,8 @@ class AuthControllerIntegrationTest {
             case "wrong-signature" -> signingEncoder = new NimbusJwtEncoder(new ImmutableSecret<>(
                     new SecretKeySpec("different-test-secret-at-least-32-bytes"
                             .getBytes(StandardCharsets.UTF_8), "HmacSHA256")));
-            case "invalid-subject" -> claims.subject("-1");
+            case "invalid-subject" -> claims.subject("100");
+            case "missing-subject" -> claims.claims(values -> values.remove("sub"));
             case "missing-expiry" -> claims.claims(values -> values.remove("exp"));
             case "unknown-role" -> claims.claim("role", "OTHER");
             case "missing-verified" -> claims.claims(values -> values.remove("verified"));

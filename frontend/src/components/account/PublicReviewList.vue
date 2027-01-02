@@ -13,7 +13,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 const props = defineProps<{
-  userId: number
+  userId: string
   nickname?: string
   summary?: ProfileReviewSummary
 }>()

@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,7 +13,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    user_id: int,
+    user_id: UUID,
     *,
     keyword: str | Unset = UNSET,
     tag: str | Unset = UNSET,
@@ -76,7 +77,7 @@ def _build_response(
 
 
 def sync_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
@@ -88,7 +89,7 @@ def sync_detailed(
     """分页查询用户公开帖子
 
     Args:
-        user_id (int):
+        user_id (UUID):
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选
         status (PublicPostsStatus | Unset): 帖子可见性与状态
@@ -120,7 +121,7 @@ def sync_detailed(
 
 
 def sync(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
@@ -132,7 +133,7 @@ def sync(
     """分页查询用户公开帖子
 
     Args:
-        user_id (int):
+        user_id (UUID):
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选
         status (PublicPostsStatus | Unset): 帖子可见性与状态
@@ -159,7 +160,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
@@ -171,7 +172,7 @@ async def asyncio_detailed(
     """分页查询用户公开帖子
 
     Args:
-        user_id (int):
+        user_id (UUID):
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选
         status (PublicPostsStatus | Unset): 帖子可见性与状态
@@ -201,7 +202,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient | Client,
     keyword: str | Unset = UNSET,
@@ -213,7 +214,7 @@ async def asyncio(
     """分页查询用户公开帖子
 
     Args:
-        user_id (int):
+        user_id (UUID):
         keyword (str | Unset):
         tag (str | Unset): 按完整话题标签筛选
         status (PublicPostsStatus | Unset): 帖子可见性与状态

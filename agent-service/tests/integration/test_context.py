@@ -18,7 +18,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import PNG, auth_headers
+from support import PNG, auth_headers, business_id
 
 
 async def test_input_headers_stay_stable_across_tools_and_turns(agent):
@@ -211,10 +211,10 @@ async def test_archived_messages_are_searchable_only_in_their_own_thread(agent, 
 async def test_summary_sees_images_and_history_can_reopen_the_original(agent, settings):
     client, model, business = agent
     app = client._transport.app
-    business.routes[("GET", "/users/42/avatar")] = httpx2.Response(
+    business.routes[("GET", f"/users/{business_id(42)}/avatar")] = httpx2.Response(
         200, content=b64decode(PNG), headers={"Content-Type": "image/png"}
     )
-    model.enqueue(tool_call("read_user_avatar", {"userId": 42}, "avatar"))
+    model.enqueue(tool_call("read_user_avatar", {"userId": business_id(42)}, "avatar"))
     thread = await create_thread(client)
     photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
     await run(client, thread, [photo])
@@ -270,7 +270,7 @@ async def test_multi_step_comparison_reaches_final_response(agent):
     client, model, business = agent
     thread = await create_thread(client)
     for draft_id in (7, 8, 9):
-        business.save(draft_id, {"title": f"草稿 {draft_id}"})
+        business.save(business_id(draft_id), {"title": f"草稿 {draft_id}"})
     model.enqueue(
         tool_call("list_my_task_drafts", {}, "drafts"),
         *(tool_call("get_task_draft", {"draftId": i}, f"draft-{i}") for i in (7, 8, 9)),

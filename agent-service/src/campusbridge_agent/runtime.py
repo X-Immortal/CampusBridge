@@ -1,6 +1,7 @@
 import asyncio
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Literal
+from uuid import UUID
 
 from ag_ui.core import RunAgentInput
 from deepagents import DeepAgentState
@@ -47,7 +48,7 @@ class RunState:
 
 @dataclass(frozen=True, slots=True)
 class AgentRuntimeContext:
-    user_id: int
+    user_id: UUID
     session_id: str
     role: UserViewRole
     verified: bool

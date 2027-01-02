@@ -14,6 +14,7 @@ from scripted import (
     run,
     thread_detail,
 )
+from support import business_id
 
 QUESTIONS = [
     {"id": "site", "prompt": "哪个校区？", "options": ["仙林", "鼓楼"], "allowFreeText": False},
@@ -141,7 +142,7 @@ async def test_message_skips_pending_questions_and_continues_same_turn(agent, co
     assert (await run(client, thread, "   "))[0].status_code == 400
     assert len((await thread_detail(client, thread))["pendingInterrupts"]) == count
 
-    text = "改成看看[图书馆](cb://post/4)的帖子"
+    text = f"改成看看[图书馆](cb://post/{business_id(4)})的帖子"
     _, done = await run(client, thread, text)
     assert finished(done), done
     messages = model.calls[-1]
@@ -164,7 +165,7 @@ async def test_card_answer_only_references_the_question(agent):
     _, events = await run(client, thread, "选地点")
     card = events[-1]["outcome"]["interrupts"][0]["metadata"]
     resume = answer(events, "北门")
-    invalid = {"references": [{"type": "task", "taskId": 69}]}
+    invalid = {"references": [{"type": "task", "taskId": business_id(69)}]}
     response, _ = await run(client, thread, resume=resume, forwardedProps=invalid)
     assert response.status_code == 400
     assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"

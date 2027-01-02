@@ -1,6 +1,7 @@
 """Resolve display names for approval targets with the caller's business permissions."""
 
 from typing import Annotated, Literal
+from uuid import UUID
 
 from pydantic import Field
 
@@ -14,52 +15,52 @@ from campusbridge_agent.clients.generated.models import (
     TaskDraftView,
 )
 from campusbridge_agent.runtime import AgentRuntimeContext
-from campusbridge_agent.schemas import ApiModel, JsonObject, PositiveId
+from campusbridge_agent.schemas import ApiModel, JsonObject
 
 
 class TaskTarget(ApiModel):
     type: Literal["task"]
-    task_id: PositiveId
+    task_id: UUID
     label: str
 
 
 class DraftTarget(ApiModel):
     type: Literal["draft"]
-    draft_id: PositiveId
+    draft_id: UUID
     label: str
 
 
 class PostTarget(ApiModel):
     type: Literal["post"]
-    post_id: PositiveId
+    post_id: UUID
     label: str
 
 
 class ReplyTarget(ApiModel):
     type: Literal["reply"]
-    post_id: PositiveId
-    reply_id: PositiveId
+    post_id: UUID
+    reply_id: UUID
     label: str
 
 
 class ApplicationTarget(ApiModel):
     type: Literal["application"]
-    task_id: PositiveId
-    application_id: PositiveId
+    task_id: UUID
+    application_id: UUID
     label: str
 
 
 class ProofTarget(ApiModel):
     type: Literal["proof"]
-    task_id: PositiveId
-    proof_id: PositiveId
+    task_id: UUID
+    proof_id: UUID
     label: str
 
 
 class NegotiationTarget(ApiModel):
     type: Literal["negotiation"]
-    task_id: PositiveId
-    negotiation_id: PositiveId
+    task_id: UUID
+    negotiation_id: UUID
     label: str
 
 
@@ -75,11 +76,13 @@ type ApprovalTarget = Annotated[
 ]
 
 
-def _id(args: JsonObject, key: str) -> int | None:
+def _id(args: JsonObject, key: str) -> UUID | None:
     value = args.get(key)
-    # JSON Schema also accepts integer-valued floats in tool calls.
-    if isinstance(value, (int, float)) and 0 < value <= 2**53 - 1 and int(value) == value:
-        return int(value)
+    if isinstance(value, str):
+        try:
+            return UUID(value)
+        except ValueError:
+            return None
     return None
 
 
@@ -130,36 +133,34 @@ async def approval_target(
                 type="application",
                 task_id=task_id,
                 application_id=application_id,
-                label=f"{label} · 申请 #{application_id}"
-                if label
-                else f"接单申请 #{application_id}",
+                label=f"{label} · 申请" if label else "接单申请",
             )
-        label = label or f"任务 #{task_id}"
+        label = label or "任务"
         if proof_id := _id(args, "proofId"):
             return ProofTarget(
                 type="proof",
                 task_id=task_id,
                 proof_id=proof_id,
-                label=f"{label} · 凭证 #{proof_id}",
+                label=f"{label} · 凭证",
             )
         if negotiation_id := _id(args, "negotiationId"):
             return NegotiationTarget(
                 type="negotiation",
                 task_id=task_id,
                 negotiation_id=negotiation_id,
-                label=f"{label} · 解除申请 #{negotiation_id}",
+                label=f"{label} · 解除申请",
             )
         return TaskTarget(type="task", task_id=task_id, label=label)
     if draft_id:
-        return DraftTarget(type="draft", draft_id=draft_id, label=label or f"任务草稿 #{draft_id}")
+        return DraftTarget(type="draft", draft_id=draft_id, label=label or "任务草稿")
     if post_id:
-        label = label or f"帖子 #{post_id}"
+        label = label or "帖子"
         if reply_id := _id(args, "parentReplyId"):
             return ReplyTarget(
                 type="reply",
                 post_id=post_id,
                 reply_id=reply_id,
-                label=f"{label} · 回复 #{reply_id}",
+                label=f"{label} · 回复",
             )
         return PostTarget(type="post", post_id=post_id, label=label)
     return None

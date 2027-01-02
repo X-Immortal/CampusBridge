@@ -5,20 +5,21 @@ import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.notification.entity.Notification;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @Schema(description = "站内通知")
-public record NotificationView(Long id, NotificationType type, String title, String content, RelatedType relatedType,
-                               @Nullable Long relatedId, @Nullable LocalDateTime readAt, LocalDateTime createdAt,
+public record NotificationView(UUID id, NotificationType type, String title, String content, RelatedType relatedType,
+                               @Nullable UUID relatedId, @Nullable LocalDateTime readAt, LocalDateTime createdAt,
                                @Nullable NotificationActor actor, @Nullable String subjectTitle,
                                @Nullable NotificationReply reply, boolean targetUnavailable,
-                               @Nullable Long negotiationId, @Nullable Long applicationId, @Nullable Long proofId) {
+                               @Nullable UUID negotiationId, @Nullable UUID applicationId, @Nullable UUID proofId) {
 
-    public record NotificationActor(long id, String nickname, @Nullable String avatarUrl, boolean following,
+    public record NotificationActor(UUID id, String nickname, @Nullable String avatarUrl, boolean following,
                                     boolean followsYou, boolean canFollow) {
     }
 
-    public record NotificationReply(long id, long rootId, String content, @Nullable Long parentId,
+    public record NotificationReply(UUID id, UUID rootId, String content, @Nullable UUID parentId,
                                     @Nullable String parentContent, @Nullable String thumbnailUrl, boolean canReply) {
     }
 

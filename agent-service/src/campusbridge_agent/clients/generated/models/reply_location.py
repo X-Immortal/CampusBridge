@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,12 +16,12 @@ class ReplyLocation:
 
     Attributes:
         child_offset (int | None):
-        root_id (int):
+        root_id (UUID):
         root_offset (int):
     """
 
     child_offset: int | None
-    root_id: int
+    root_id: UUID
     root_offset: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -28,7 +29,7 @@ class ReplyLocation:
         child_offset: int | None
         child_offset = self.child_offset
 
-        root_id = self.root_id
+        root_id = str(self.root_id)
 
         root_offset = self.root_offset
 
@@ -55,7 +56,7 @@ class ReplyLocation:
 
         child_offset = _parse_child_offset(d.pop("childOffset"))
 
-        root_id = d.pop("rootId")
+        root_id = UUID(d.pop("rootId"))
 
         root_offset = d.pop("rootOffset")
 

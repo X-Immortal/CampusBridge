@@ -9,6 +9,7 @@ from scripted import (
     tool_call,
     tool_results,
 )
+from support import business_id
 
 
 async def test_notifications_are_only_read_on_request(agent):
@@ -22,14 +23,14 @@ async def test_notifications_are_only_read_on_request(agent):
     stub.routes[("GET", "/notifications")] = {
         "items": [
             {
-                "id": 501,
+                "id": business_id(501),
                 "title": "收到新的任务申请",
                 "content": "小桥申请承接任务 #69，请尽快查看并选人",
                 "type": "APPLICATION_CREATED",
                 "relatedType": "TASK",
-                "relatedId": 69,
+                "relatedId": business_id(69),
                 "actor": None,
-                "applicationId": 8,
+                "applicationId": business_id(8),
                 "negotiationId": None,
                 "proofId": None,
                 "readAt": None,
@@ -82,14 +83,14 @@ async def test_notifications_are_only_read_on_request(agent):
     )
     (item,) = json.loads(notice.text)["items"]
     assert "小桥申请承接任务 #69" in item["content"]
-    assert item["relatedType"] == "TASK" and item["relatedId"] == 69
-    assert item["uri"] == "cb://notification/501"
+    assert item["relatedType"] == "TASK" and item["relatedId"] == business_id(69)
+    assert item["uri"] == f"cb://notification/{business_id(501)}"
 
 
 async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
     client, model, stub = agent
     path = "/task-applications/mine/page"
-    request = application(81, 202, "五点到")
+    request = application(business_id(81), business_id(202), "五点到")
     task = applied_task(title="取快递", matchingMode="APPLICATION")
     page = {"page": 2, "size": 1, "total": 2}
     stub.routes["GET", path] = {**page, "items": [{"application": request, "task": task}]}
@@ -99,10 +100,13 @@ async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
     (result,) = tool_results(events)
     expected_task = {
         **task,
-        "uri": "cb://task/69",
-        "requesterReputation": reputation(101, uri="cb://user/101"),
+        "uri": f"cb://task/{business_id(69)}",
+        "requesterReputation": reputation(business_id(101), uri=f"cb://user/{business_id(101)}"),
     }
-    expected_application = {**request, "uri": "cb://application/69/81"}
+    expected_application = {
+        **request,
+        "uri": f"cb://application/{business_id(69)}/{business_id(81)}",
+    }
     assert result == {
         **page,
         "items": [{"application": expected_application, "task": expected_task}],
@@ -115,11 +119,11 @@ async def test_fulfillments_use_one_page_of_business_summaries(agent):
     client, model, stub = agent
     rows = [
         task_item(
-            id=task_id,
+            id=business_id(task_id),
             title=title,
             status="IN_PROGRESS",
-            providerId=11,
-            providerReputation=reputation(11),
+            providerId=business_id(11),
+            providerReputation=reputation(business_id(11)),
             acceptedAt=CREATED_AT,
         )
         for task_id, title in [(10, "代取快递"), (11, "代还图书")]
@@ -141,8 +145,10 @@ async def test_fulfillments_use_one_page_of_business_summaries(agent):
         {
             **row,
             "uri": f"cb://task/{row['id']}",
-            "requesterReputation": reputation(101, uri="cb://user/101"),
-            "providerReputation": reputation(11, uri="cb://user/11"),
+            "requesterReputation": reputation(
+                business_id(101), uri=f"cb://user/{business_id(101)}"
+            ),
+            "providerReputation": reputation(business_id(11), uri=f"cb://user/{business_id(11)}"),
         }
         for row in rows
     ]
@@ -160,7 +166,7 @@ async def test_pending_tasks_are_independent_of_unread_notifications(agent):
     stub.routes[("GET", "/users/me/tasks/pending")] = {
         "items": [
             {
-                "taskId": 69,
+                "taskId": business_id(69),
                 "title": "代取快递",
                 "taskStatus": "IN_PROGRESS",
                 "nextAction": "RESPOND",
@@ -171,13 +177,13 @@ async def test_pending_tasks_are_independent_of_unread_notifications(agent):
                 "rewardType": "FREE",
                 "rewardAmount": None,
                 "rewardDescription": None,
-                "peerId": 202,
+                "peerId": business_id(202),
                 "peerName": "小桥",
                 "proofId": None,
                 "cancellationAt": None,
                 "submittedAt": None,
                 "updatedAt": CREATED_AT,
-                "negotiationId": 9,
+                "negotiationId": business_id(9),
                 "deliveryDeadline": "2026-12-25T20:00:00",
             }
         ],
@@ -210,7 +216,7 @@ async def test_dense_task_pages_retain_every_result(agent):
             "items": [
                 {
                     **task_item(),
-                    "id": (page - 1) * 10 + i,
+                    "id": business_id((page - 1) * 10 + i),
                     "title": "校内代取" * 20,
                     "location": "图书馆" * 30,
                     "rewardDescription": "详情" * 80,
@@ -226,7 +232,7 @@ async def test_dense_task_pages_retain_every_result(agent):
         (result,) = tool_results(events)
         assert result["page"] == page and result["size"] == 10 and result["total"] == 20
         seen.extend(item["id"] for item in result["items"])
-    assert seen == list(range(1, 21))
+    assert seen == [business_id(i) for i in range(1, 21)]
 
 
 async def test_task_detail_reads_both_reputations_without_profile_requests(agent):
@@ -234,27 +240,31 @@ async def test_task_detail_reads_both_reputations_without_profile_requests(agent
     stub.task.update(
         status="IN_PROGRESS",
         requesterName="同学甲",
-        providerId=202,
+        providerId=business_id(202),
         providerName="同学乙",
-        requesterReputation=reputation(101, completedCount=5, internalNote="private"),
-        providerReputation=reputation(202, positiveRate=80, reviewCount=10, completedCount=10),
+        requesterReputation=reputation(business_id(101), completedCount=5, internalNote="private"),
+        providerReputation=reputation(
+            business_id(202), positiveRate=80, reviewCount=10, completedCount=10
+        ),
     )
     thread = await create_thread(client)
-    model.enqueue(tool_call("get_task_detail", {"taskId": 69}))
+    model.enqueue(tool_call("get_task_detail", {"taskId": business_id(69)}))
     _, events = await run(client, thread, "看任务和双方的合作记录")
-    assert [c[1] for c in stub.calls] == ["/tasks/69"]
+    assert [c[1] for c in stub.calls] == [f"/tasks/{business_id(69)}"]
     (result,) = tool_results(events)
-    assert result["requesterReputation"] == reputation(101, completedCount=5, uri="cb://user/101")
+    assert result["requesterReputation"] == reputation(
+        business_id(101), completedCount=5, uri=f"cb://user/{business_id(101)}"
+    )
     assert result["providerReputation"] == {
         **stub.task["providerReputation"],
-        "uri": "cb://user/202",
+        "uri": f"cb://user/{business_id(202)}",
     }
 
 
 async def test_public_profile_and_reviews_are_independent_queries(agent):
     client, model, stub = agent
     profile = {
-        "userId": 202,
+        "userId": business_id(202),
         "nickname": "同学乙",
         "college": "软件学院",
         "bio": "校电视台",
@@ -279,19 +289,19 @@ async def test_public_profile_and_reviews_are_independent_queries(agent):
             "requesterReviewCount": 0,
         },
     }
-    stub.routes["GET", "/users/202/profile"] = profile
-    stub.routes["GET", "/users/202/reviews"] = {
+    stub.routes["GET", f"/users/{business_id(202)}/profile"] = profile
+    stub.routes["GET", f"/users/{business_id(202)}/reviews"] = {
         "items": [
             {
-                "id": 8,
+                "id": business_id(8),
                 "rating": 5,
                 "comment": "准时",
                 "revieweeRole": "PROVIDER",
-                "reviewerId": 101,
+                "reviewerId": business_id(101),
                 "reviewerNickname": "小陈",
                 "reviewerVerified": True,
                 "reviewerAvatarUrl": None,
-                "taskId": 69,
+                "taskId": business_id(69),
                 "taskTitle": "代取快递",
                 "createdAt": CREATED_AT,
             }
@@ -301,17 +311,21 @@ async def test_public_profile_and_reviews_are_independent_queries(agent):
         "total": 6,
     }
     thread = await create_thread(client)
-    model.enqueue(tool_call("get_user_public_profile", {"userId": 202}))
+    model.enqueue(tool_call("get_user_public_profile", {"userId": business_id(202)}))
     _, events = await run(client, thread, "她擅长什么？")
-    assert [c[1] for c in stub.calls] == ["/users/202/profile"]
+    assert [c[1] for c in stub.calls] == [f"/users/{business_id(202)}/profile"]
     (result,) = tool_results(events)
     assert result == {
         **profile,
-        "uri": "cb://user/202",
+        "uri": f"cb://user/{business_id(202)}",
     }
-    model.enqueue(tool_call("list_user_reviews", {"userId": 202, "page": 2, "size": 5}, "reviews"))
+    model.enqueue(
+        tool_call(
+            "list_user_reviews", {"userId": business_id(202), "page": 2, "size": 5}, "reviews"
+        )
+    )
     _, events = await run(client, thread, "再看看第二页的合作评价")
-    assert stub.calls[-1][1] == "/users/202/reviews"
+    assert stub.calls[-1][1] == f"/users/{business_id(202)}/reviews"
     assert dict(stub.queries[-1]) == {"page": "2", "size": "5"}
     assert "准时" in str(events)
 
@@ -329,13 +343,13 @@ async def test_points_query_needs_only_the_points_api(agent):
 async def test_get_task_detail_preserves_dispute_reason_and_ruling_note(agent):
     client, model, stub = agent
     stub.task["dispute"] = {
-        "id": 7,
+        "id": business_id(7),
         "status": "RESOLVED",
-        "taskId": 69,
+        "taskId": business_id(69),
         "taskStatus": "CANCELLED",
-        "handlerId": 301,
+        "handlerId": business_id(301),
         "handledAt": "2026-12-12T10:00:00+08:00",
-        "initiatorId": 101,
+        "initiatorId": business_id(101),
         "initiatorRole": "REQUESTER",
         "createdAt": CREATED_AT,
         "reason": "物品破损",
@@ -343,7 +357,7 @@ async def test_get_task_detail_preserves_dispute_reason_and_ruling_note(agent):
         "rulingNote": "外包装未封好",
     }
     thread = await create_thread(client)
-    model.enqueue(tool_call("get_task_detail", {"taskId": 69}))
+    model.enqueue(tool_call("get_task_detail", {"taskId": business_id(69)}))
     _, events = await run(client, thread, "为什么这么裁定？")
     (result,) = tool_results(events)
     assert result["dispute"] == stub.task["dispute"]

@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
 import { browserTest, button, formData, image, imageTransfer, pasteImage, result } from './fixture'
@@ -16,9 +17,9 @@ async function waitForPhotos(page: Page, count: number) {
 }
 
 async function openThread(page: Page) {
-  await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
-  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
-  await page.goto('/workspace/messages/3')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/read`, route => result(route, { id: uuid(3), peerUserId: uuid(4), peerNickname: '小林' }))
+  await page.route(`**/api/v1/blocks/check/${uuid(4)}`, route => result(route, { blocked: false }))
+  await page.goto(`/messages/${uuid(3)}`)
   const editor = page.getByLabel('私信消息')
   await editor.waitFor()
   return editor
@@ -46,9 +47,9 @@ browserTest('私信换行时展开，删回短句或加宽到能放下一行时�
 browserTest('触屏私信按回车换行，发送时保留段落和空行', async page => {
   const editor = await openThread(page)
   const content = [{ type: 'text', text: '已送达\n\n请查收' }]
-  await page.route('**/api/v1/conversations/3/messages', route =>
-    result(route, { id: 2, senderId: 2, conversationId: 3, content }))
-  const request = page.waitForRequest('**/api/v1/conversations/3/messages')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, route =>
+    result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content }))
+  const request = page.waitForRequest(`**/api/v1/conversations/${uuid(3)}/messages`)
   await editor.fill('已送达')
   await editor.press('Enter')
   await editor.press('Enter')
@@ -60,19 +61,19 @@ browserTest('触屏私信按回车换行，发送时保留段落和空行', asyn
 browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权限展示标题', async page => {
   const writes: unknown[] = []
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 5, nickname: '小林同学' }], total: 1, page: 1, size: 2
+    items: [{ userId: uuid(5), nickname: '小林同学' }], total: 1, page: 1, size: 2
   }))
   await page.route('**/api/v1/content?*', route => {
     const params = new URL(route.request().url()).searchParams
     const items = params.get('keyword') === '取件' && params.get('itemTypes') === 'TASK'
-      ? [{ itemType: 'TASK', sourceId: 9, title: '图书馆取件' }] : []
+      ? [{ itemType: 'TASK', sourceId: uuid(9), title: '图书馆取件' }] : []
     return result(route, { items, total: items.length, page: 1, size: 2 })
   })
-  await page.route('**/api/v1/content/titles?*', route => result(route, [{ type: 'USER', id: 5, title: '林同学' }]))
-  await page.route('**/api/v1/conversations/3/messages', route => {
+  await page.route('**/api/v1/content/titles?*', route => result(route, [{ type: 'USER', id: uuid(5), title: '林同学' }]))
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, route => {
     const body = route.request().postDataJSON()
     writes.push(body)
-    return result(route, { id: 2, senderId: 2, conversationId: 3, ...body })
+    return result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), ...body })
   })
   const editor = await openThread(page)
   await button(page, '添加引用').click()
@@ -92,8 +93,8 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
   await page.getByText('该任务暂不可见').waitFor()
   await page.getByRole('link', { name: '林同学', exact: true }).waitFor()
   assert.deepEqual(writes, [{ content: [
-    { type: 'text', text: '问问' }, { type: 'user', userId: 5 },
-    { type: 'text', text: '能不能帮忙' }, { type: 'task', taskId: 9 }, { type: 'text', text: '？' }
+    { type: 'text', text: '问问' }, { type: 'user', userId: uuid(5) },
+    { type: 'text', text: '能不能帮忙' }, { type: 'task', taskId: uuid(9) }, { type: 'text', text: '？' }
   ] }])
   assert.equal(await editor.textContent(), '')
 })
@@ -102,9 +103,9 @@ browserTest('私信上传期间续写下一条，成功后只保留新草稿', a
   const editor = await openThread(page)
   let finish!: () => void
   const pending = new Promise<void>(resolve => { finish = resolve })
-  await page.route('**/api/v1/conversations/3/messages', async route => {
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     await pending
-    await result(route, { id: 2, senderId: 2, conversationId: 3, content: [{ type: 'text', text: '已送达' }] })
+    await result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content: [{ type: 'text', text: '已送达' }] })
   })
   await editor.fill('已送达')
   await page.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
@@ -120,7 +121,7 @@ browserTest('私信发送中的图片占用额度，失败后恢复原图和续�
   const editor = await openThread(page)
   let fail!: () => void
   const pending = new Promise<void>(resolve => { fail = resolve })
-  await page.route('**/api/v1/conversations/3/messages', async route => {
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     await pending
     await route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
   })
@@ -149,11 +150,11 @@ browserTest('图文私信单次提交，发送失败后保留正文和全部图�
   const before = { type: 'text', text: '已送达' }
   const after = { type: 'text', text: '请查收' }
   await page.route('**/api/v1/test-image/*', route => route.fulfill({ contentType: 'image/png', body: image }))
-  await page.route('**/api/v1/conversations/3/messages', async route => {
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     requests.push(await formData(route.request()))
     if (requests.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
     const photos = [11, 12].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/test-image/' + fileId }))
-    return result(route, { id: 2, senderId: 2, conversationId: 3, content: [before, ...photos, after] })
+    return result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content: [before, ...photos, after] })
   })
   const editor = await openThread(page)
   const files = ['a.png', 'b.png', 'c.png'].map(name => ({ name, mimeType: 'image/png', buffer: image }))
@@ -240,9 +241,9 @@ browserTest('私信拖动、剪切粘贴图片后按新顺序发送原文件', a
   await page.keyboard.press('Control+v')
   assert.equal(await photos.count(), 2)
   assert.equal(await editor.textContent(), '图示')
-  await page.route('**/api/v1/conversations/3/messages', route =>
-    result(route, { id: 2, senderId: 2, conversationId: 3, content: [{ type: 'text', text: '图示' }] }))
-  const request = page.waitForRequest('**/api/v1/conversations/3/messages')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, route =>
+    result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content: [{ type: 'text', text: '图示' }] }))
+  const request = page.waitForRequest(`**/api/v1/conversations/${uuid(3)}/messages`)
   await button(page, '发送').click()
   const form = await formData(await request)
   assert.deepEqual(await messageData(form), { content: [
@@ -255,11 +256,11 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   await page.setViewportSize({ width: 390, height: 844 })
   const photos = Array.from({ length: 9 }, (_, i) => ({ type: 'image', fileId: i + 1, imageUrl: '/api/v1/photo/' + i }))
   await page.route('**/api/v1/photo/*', route => route.fulfill({ contentType: 'image/png', body: image }))
-  await page.route('**/api/v1/conversations/3/messages', async route => {
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages`, async route => {
     const form = await formData(route.request())
     assert.equal(form.getAll('files').length, 9)
     assert.deepEqual((await messageData(form)).content, photos.map((_, index) => ({ type: 'image', index })))
-    return result(route, { id: 2, senderId: 2, conversationId: 3, content: photos })
+    return result(route, { id: uuid(2), sequence: 2, senderId: uuid(2), conversationId: uuid(3), content: photos })
   })
   const editor = await openThread(page)
   await editor.fill('  ')
@@ -287,13 +288,13 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
 
 browserTest('前一张私信图片延迟加载时，预览停留在选中的图片且能按原顺序切换', async page => {
   const content = [1, 2, 3].map(fileId => ({ type: 'image', fileId, imageUrl: '/api/v1/photo/' + fileId }))
-  await page.route('**/api/v1/conversations/3/messages?*', route => result(route, {
-    items: [{ id: 2, senderId: 4, conversationId: 3, content }], hasMore: false
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages?*`, route => result(route, {
+    items: [{ id: uuid(2), senderId: uuid(4), conversationId: uuid(3), content }], hasMore: false
   }))
   let release!: () => void
   const first = new Promise<void>(resolve => { release = resolve })
   await page.route('**/api/v1/photo/*', async route => {
-    if (route.request().url().endsWith('/1')) await first
+    if (route.request().url().endsWith(`/${uuid(1)}`)) await first
     await route.fulfill({ contentType: 'image/png', body: image })
   })
   await openThread(page)
@@ -317,23 +318,39 @@ browserTest('前一张私信图片延迟加载时，预览停留在选中的图�
   await viewer.waitFor({ state: 'hidden' })
 })
 
-browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按编号去重排序', async page => {
+browserTest('大写 UUID 链接打开的私信会话能收到小写 UUID 的实时消息', async page => {
+  const conversationId = uuid(42)
+  const message = { id: uuid(1), sequence: 1, conversationId, senderId: uuid(4), content: [{ type: 'text', text: '收到实时消息' }] }
+  await page.route(new RegExp(`/conversations/${conversationId}/read$`, 'i'), route =>
+    result(route, { id: conversationId, peerUserId: uuid(4), peerNickname: '小林' }))
+  await page.routeWebSocket('**/ws/chat?*', socket => {
+    socket.onMessage(value => {
+      if (JSON.parse(String(value)).type === 'PRESENCE') {
+        socket.send(JSON.stringify({ type: 'MESSAGE', conversationId, sequence: 1, actorId: uuid(4), message }))
+      }
+    })
+  })
+  await page.goto(`/messages/${conversationId.toUpperCase()}`)
+  await page.getByText(message.content[0]!.text, { exact: true }).waitFor()
+})
+
+browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按 ID 去重并按会话序号排序', async page => {
   const sockets: WebSocketRoute[] = []
   const tickets: string[] = []
   const cursors: string[] = []
-  const message = (id: number) => ({ id, senderId: 4, conversationId: 3, content: [{ type: 'text', text: '私信编号' + id }] })
+  const message = (sequence: number) => ({ id: uuid(100 - sequence), sequence, senderId: uuid(4), conversationId: uuid(3), content: [{ type: 'text', text: '私信编号' + sequence }] })
   await page.route('**/api/v1/chat/ws-ticket', route => result(route, { ticket: 'ticket-' + (tickets.length + 1) }))
   await page.routeWebSocket('**/ws/chat?*', socket => {
     tickets.push(new URL(socket.url()).searchParams.get('ticket')!)
     sockets.push(socket)
     socket.onMessage(value => {
       if (JSON.parse(String(value)).type === 'PRESENCE') {
-        socket.send(JSON.stringify({ type: 'PRESENCE', userId: 4, conversationId: 3, online: true }))
+        socket.send(JSON.stringify({ type: 'PRESENCE', userId: uuid(4), conversationId: uuid(3), online: true }))
       }
     })
   })
-  await page.route('**/api/v1/conversations/3/messages?*', route => {
-    const after = new URL(route.request().url()).searchParams.get('afterId')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/messages?*`, route => {
+    const after = new URL(route.request().url()).searchParams.get('afterSequence')
     if (!after) return result(route, { items: [message(10)], hasMore: false })
     if (sockets.length < 2) return result(route, { items: [], hasMore: false })
     cursors.push(after)
@@ -348,12 +365,45 @@ browserTest('断线后使用新票据重连，按游标补拉漏收消息，与�
   await page.getByText('私信编号12').waitFor()
   assert.deepEqual(cursors.slice(0, 2), ['10', '11'])
   assert.deepEqual(tickets, ['ticket-1', 'ticket-2'])
-  const send = (id: number) => sockets[1].send(JSON.stringify({ type: 'MESSAGE', conversationId: 3, messageId: id, message: message(id) }))
+  const send = (sequence: number) => sockets[1].send(JSON.stringify({ type: 'MESSAGE', conversationId: uuid(3), sequence, message: message(sequence) }))
   send(12)
   send(13)
   await page.getByText('私信编号13').waitFor()
   assert.deepEqual(await page.getByText(/^私信编号/).allTextContents(), ['私信编号10', '私信编号11', '私信编号12', '私信编号13'])
   assert.equal(await editor.innerText(), '还没发出')
+})
+
+browserTest('按序号加载更早的私信，迟到的已读回执不会回退', async page => {
+  const sockets: WebSocketRoute[] = []
+  const conversationId = uuid(3)
+  const message = (sequence: number) => ({
+    id: uuid(100 - sequence), conversationId, sequence, senderId: uuid(2), content: [{ type: 'text', text: '我的消息' + sequence }]
+  })
+  await page.route('**/api/v1/chat/ws-ticket', route => result(route, { ticket: 'test' }))
+  await page.routeWebSocket('**/ws/chat?*', socket => {
+    sockets.push(socket)
+    socket.onMessage(value => {
+      if (JSON.parse(String(value)).type === 'PRESENCE') {
+        socket.send(JSON.stringify({ type: 'PRESENCE', conversationId, userId: uuid(4), online: true }))
+      }
+    })
+  })
+  await page.route(`**/api/v1/conversations/${conversationId}/messages?*`, route => {
+    const params = new URL(route.request().url()).searchParams
+    if (params.has('afterSequence')) return result(route, { items: [], hasMore: false })
+    if (params.get('beforeSequence') === '2') return result(route, { items: [message(1)], hasMore: false })
+    return result(route, { items: [message(2), message(3)], hasMore: true })
+  })
+  await openThread(page)
+  await page.getByText('在线', { exact: true }).waitFor()
+  await button(page, '加载更早的消息').click()
+  await page.getByText('我的消息1').waitFor()
+  for (const sequence of [2, 1]) {
+    sockets[0].send(JSON.stringify({ type: 'READ', conversationId, actorId: uuid(4), sequence, message: null }))
+  }
+  const read = page.getByRole('article', { name: '我', exact: true }).filter({ hasText: '已读' })
+  await read.nth(1).waitFor()
+  assert.deepEqual(await read.locator('p').allTextContents(), ['我的消息1', '我的消息2'])
 })
 
 browserTest('全部私信标为已读后重新获取总数并禁用已读操作', async page => {
@@ -363,7 +413,7 @@ browserTest('全部私信标为已读后重新获取总数并禁用已读操作'
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.goto('/workspace/messages')
+  await page.goto('/messages')
   const menu = button(page, '更多私信操作')
   const read = page.getByRole('menuitem', { name: '全部私信标为已读' })
   await menu.click()
@@ -385,19 +435,19 @@ browserTest('通知流断开后重新订阅并刷新列表，新通知可单独�
   await page.route('**/api/v1/notifications/read-all', route => result(route, { updatedIds: [] }))
   await page.route('**/api/v1/notifications?*', route => {
     const items = connections >= 2 && !writes.includes('DELETE')
-      ? [{ id: 9, type: 'WELCOME', title: '重连后收到的通知', readAt: writes.length ? '2026-01-02T15:00:00' : undefined }]
+      ? [{ id: uuid(9), type: 'WELCOME', title: '重连后收到的通知', readAt: writes.length ? '2026-01-02T15:00:00' : undefined }]
       : []
     return result(route, { items, total: items.length })
   })
-  await page.route('**/api/v1/notifications/9/read', route => {
+  await page.route(`**/api/v1/notifications/${uuid(9)}/read`, route => {
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.route('**/api/v1/notifications/9', route => {
+  await page.route(`**/api/v1/notifications/${uuid(9)}`, route => {
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.goto('/workspace/messages/notifications')
+  await page.goto('/messages?tab=notifications')
   await page.getByText('还没有通知').waitFor()
   const notice = button(page, '重连后收到的通知')
   await notice.click()

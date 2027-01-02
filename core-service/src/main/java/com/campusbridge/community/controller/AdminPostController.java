@@ -1,5 +1,6 @@
 package com.campusbridge.community.controller;
 
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -12,7 +13,6 @@ import com.campusbridge.community.dto.view.PostDetailView;
 import com.campusbridge.community.dto.view.ReplyView;
 import com.campusbridge.community.service.PostService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -32,7 +32,7 @@ public class AdminPostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<PostDetailView> archive(@PathVariable @Positive long id,
+    public ApiResponse<PostDetailView> archive(@PathVariable UUID id,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(posts.detail(id, principal.getUserId(), true));
     }
@@ -44,7 +44,7 @@ public class AdminPostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<ReplyView>> replies(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long id,
+            @PathVariable UUID id,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(
                 posts.listReplies(id, principal.getUserId(), query.getPage(), query.getSize(), true));

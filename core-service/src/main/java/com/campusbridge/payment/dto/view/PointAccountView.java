@@ -2,12 +2,12 @@ package com.campusbridge.payment.dto.view;
 
 import com.campusbridge.payment.entity.PointAccount;
 import io.swagger.v3.oas.annotations.media.Schema;
-
 import java.time.LocalDate;
 import java.util.List;
+import java.util.UUID;
 
 public record PointAccountView(
-        long userId,
+        UUID userId,
         int balance,
         int frozenBalance,
         boolean checkedInToday,

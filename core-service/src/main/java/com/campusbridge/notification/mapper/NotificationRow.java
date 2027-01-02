@@ -5,6 +5,7 @@ import com.campusbridge.notification.dto.view.NotificationView.NotificationActor
 import com.campusbridge.notification.dto.view.NotificationView.NotificationReply;
 import com.campusbridge.notification.dto.view.NotificationView;
 import com.campusbridge.notification.entity.Notification;
+import java.util.UUID;
 import lombok.Getter;
 import lombok.Setter;
 
@@ -12,16 +13,16 @@ import lombok.Setter;
 @Setter
 public class NotificationRow extends Notification {
     private String nickname;
-    private Long avatarFileId;
+    private UUID avatarFileId;
     private boolean following;
     private boolean followsYou;
     private boolean canFollow;
     private String subjectTitle;
-    private Long rootId;
+    private UUID rootId;
     private String replyContent;
-    private Long parentId;
+    private UUID parentId;
     private String parentContent;
-    private Long thumbnailId;
+    private UUID thumbnailId;
     private boolean canReply;
     private boolean targetUnavailable;
 

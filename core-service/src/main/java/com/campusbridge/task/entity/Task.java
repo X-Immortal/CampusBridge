@@ -13,6 +13,7 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Data;
 import lombok.NoArgsConstructor;
 
@@ -20,11 +21,11 @@ import lombok.NoArgsConstructor;
 @NoArgsConstructor
 @TableName("tasks")
 public class Task {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long requesterId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID requesterId;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
-    private Long providerId;
+    private UUID providerId;
     private LocalDateTime acceptedAt;
     private int termsVersion = 1;
     private LocalDateTime completedAt;
@@ -72,7 +73,7 @@ public class Task {
         overdueRemindedAt = null;
     }
 
-    public boolean participant(Long user) {
+    public boolean participant(UUID user) {
         return user != null && (user.equals(requesterId) || user.equals(providerId));
     }
 }

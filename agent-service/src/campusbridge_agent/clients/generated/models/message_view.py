@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -25,10 +26,11 @@ class MessageView:
 
     Attributes:
         content (list[MessageImage | MessagePost | MessageReply | MessageTask | MessageText | MessageUser]):
-        conversation_id (int):
+        conversation_id (UUID):
         created_at (datetime.datetime):
-        id (int):
-        sender_id (int):
+        id (UUID):
+        sender_id (UUID):
+        sequence (int):
     """
 
     content: list[
@@ -39,10 +41,11 @@ class MessageView:
         | MessageText
         | MessageUser
     ]
-    conversation_id: int
+    conversation_id: UUID
     created_at: datetime.datetime
-    id: int
-    sender_id: int
+    id: UUID
+    sender_id: UUID
+    sequence: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -68,13 +71,15 @@ class MessageView:
 
             content.append(content_item)
 
-        conversation_id = self.conversation_id
+        conversation_id = str(self.conversation_id)
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
-        sender_id = self.sender_id
+        sender_id = str(self.sender_id)
+
+        sequence = self.sequence
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -85,6 +90,7 @@ class MessageView:
                 "createdAt": created_at,
                 "id": id,
                 "senderId": sender_id,
+                "sequence": sequence,
             }
         )
 
@@ -164,13 +170,15 @@ class MessageView:
 
             content.append(content_item)
 
-        conversation_id = d.pop("conversationId")
+        conversation_id = UUID(d.pop("conversationId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        sender_id = d.pop("senderId")
+        sender_id = UUID(d.pop("senderId"))
+
+        sequence = d.pop("sequence")
 
         message_view = cls(
             content=content,
@@ -178,6 +186,7 @@ class MessageView:
             created_at=created_at,
             id=id,
             sender_id=sender_id,
+            sequence=sequence,
         )
 
         message_view.additional_properties = d

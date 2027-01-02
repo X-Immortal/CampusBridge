@@ -7,13 +7,14 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 public record MyTaskApplicationView(TaskApplicationView application, @Nullable AppliedTaskView task) {
     public record AppliedTaskView(
-            Long id,
-            Long requesterId,
-            @Nullable Long providerId,
+            UUID id,
+            UUID requesterId,
+            @Nullable UUID providerId,
             Integer termsVersion,
             @Nullable String requesterName,
             @Nullable String providerName,

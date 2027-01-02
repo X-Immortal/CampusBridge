@@ -10,16 +10,16 @@ import com.campusbridge.common.enums.Campus;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.MatchingMode;
 import com.campusbridge.task.enums.TaskCategory;
+import java.util.UUID;
 import lombok.Data;
-
 import java.time.LocalDateTime;
 
 @Data
 @TableName("task_drafts")
 public class TaskDraft {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long requesterId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID requesterId;
     private int draftVersion = 1;
     @TableField(updateStrategy = FieldStrategy.ALWAYS)
     private MatchingMode matchingMode;

@@ -21,6 +21,7 @@ import com.campusbridge.governance.mapper.ReviewTicketMapper;
 import com.campusbridge.governance.service.ReviewTicketService;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
@@ -73,7 +74,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
 
     @Transactional(noRollbackFor = RecruitmentExpiredException.class)
     @Override
-    public ReviewTicket decide(long id, long admin, boolean approve, String reason) {
+    public ReviewTicket decide(UUID id, UUID admin, boolean approve, String reason) {
         var ticket = get(id);
         if (ticket.getStatus() != TicketStatus.PENDING) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
@@ -96,7 +97,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
         if (tickets.decide(id, result, admin, reason) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "工单已处理");
         }
-        if (ticket.getAuthorId() != admin) {
+        if (!ticket.getAuthorId().equals(admin)) {
             RelatedType relatedType = switch (ticket.getTargetType()) {
                 case POST -> RelatedType.POST;
                 case TASK -> RelatedType.TASK;
@@ -108,7 +109,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
     }
 
     @Override
-    public AuthorReviewView latestForAuthor(long authorId, ContentTarget type, long targetId) {
+    public AuthorReviewView latestForAuthor(UUID authorId, ContentTarget type, UUID targetId) {
         var result = tickets.latestForAuthor(authorId, type, targetId);
         if (result == null) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "没有可查看的内容审核记录");
@@ -117,7 +118,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
     }
 
     @Override
-    public ReviewTicket get(long id) {
+    public ReviewTicket get(UUID id) {
         var ticket = tickets.selectById(id);
         if (ticket == null) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "审核工单不存在");
@@ -133,7 +134,7 @@ public class ReviewTicketServiceImpl implements ReviewTicketService {
     }
 
     @Override
-    public FileContent image(long ticketId, long fileId) {
+    public FileContent image(UUID ticketId, UUID fileId) {
         var ticket = get(ticketId);
         if (ticket.getFileIds() == null || !ticket.getFileIds().contains(fileId)) {
             throw new BusinessException(ErrorCode.FILE_NOT_FOUND);

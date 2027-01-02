@@ -82,17 +82,17 @@ public class SecurityConfig {
                         .requestMatchers(PUBLIC_AUTH).permitAll()
                         .requestMatchers(HttpMethod.GET, "/ws/chat",
                                 "/home/recommendations", "/content",
-                                "/tasks", "/tasks/{id:[0-9]+}",
-                                "/posts", "/posts/{id:[0-9]+}", "/posts/tags/recommended",
-                                "/posts/{id:[0-9]+}/replies",
-                                "/posts/{id:[0-9]+}/replies/{replyId:[0-9]+}/location",
-                                "/posts/{id:[0-9]+}/replies/{rootReplyId:[0-9]+}/children",
-                                "/posts/{id:[0-9]+}/images/{fileId:[0-9]+}",
-                                "/users/{id:[0-9]+}/profile", "/users/{id:[0-9]+}/avatar",
-                                "/users/{id:[0-9]+}/posts",
-                                "/users/{id:[0-9]+}/tasks", "/users/{id:[0-9]+}/review-summary",
-                                "/users/{id:[0-9]+}/following", "/users/{id:[0-9]+}/followers",
-                                "/users/{id:[0-9]+}/reviews").permitAll()
+                                "/tasks", "/tasks/{id:[0-9a-fA-F-]{36}}",
+                                "/posts", "/posts/{id:[0-9a-fA-F-]{36}}", "/posts/tags/recommended",
+                                "/posts/{id:[0-9a-fA-F-]{36}}/replies",
+                                "/posts/{id:[0-9a-fA-F-]{36}}/replies/{replyId:[0-9a-fA-F-]{36}}/location",
+                                "/posts/{id:[0-9a-fA-F-]{36}}/replies/{rootReplyId:[0-9a-fA-F-]{36}}/children",
+                                "/posts/{id:[0-9a-fA-F-]{36}}/images/{fileId:[0-9a-fA-F-]{36}}",
+                                "/users/{id:[0-9a-fA-F-]{36}}/profile", "/users/{id:[0-9a-fA-F-]{36}}/avatar",
+                                "/users/{id:[0-9a-fA-F-]{36}}/posts",
+                                "/users/{id:[0-9a-fA-F-]{36}}/tasks", "/users/{id:[0-9a-fA-F-]{36}}/review-summary",
+                                "/users/{id:[0-9a-fA-F-]{36}}/following", "/users/{id:[0-9a-fA-F-]{36}}/followers",
+                                "/users/{id:[0-9a-fA-F-]{36}}/reviews").permitAll()
                         .anyRequest().authenticated())
                 .formLogin(form -> form.disable())
                 .httpBasic(basic -> basic.disable());

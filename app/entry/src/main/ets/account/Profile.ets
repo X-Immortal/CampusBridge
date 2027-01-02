@@ -41,7 +41,7 @@ export struct Profile {
   private timer: number = -1
   private scroller: ListScroller = new ListScroller()
 
-  private userId(): number {
+  private userId(): string {
     return this.route.id ?? this.app.userId
   }
 

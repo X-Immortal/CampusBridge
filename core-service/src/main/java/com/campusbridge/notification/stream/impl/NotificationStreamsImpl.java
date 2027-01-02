@@ -16,6 +16,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.Executor;
 import java.util.concurrent.RejectedExecutionException;
 import lombok.extern.slf4j.Slf4j;
@@ -31,7 +32,7 @@ import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 @Slf4j
 public class NotificationStreamsImpl implements NotificationStreams {
     private static final int MAX_PENDING = 64;
-    private final Map<Long, Set<Connection>> connections = new HashMap<>();
+    private final Map<UUID, Set<Connection>> connections = new HashMap<>();
     private final AuthService auth;
     private final Executor sender;
     private boolean stopping;
@@ -42,7 +43,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
     }
 
     @Override
-    public SseEmitter subscribe(long userId, String sid) {
+    public SseEmitter subscribe(UUID userId, String sid) {
         Connection connection = new Connection(userId, sid);
         synchronized (connections) {
             if (sid == null || stopping) {
@@ -96,7 +97,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
         all().forEach(Connection::close);
     }
 
-    private List<Connection> forUser(long userId) {
+    private List<Connection> forUser(UUID userId) {
         synchronized (connections) {
             return List.copyOf(connections.getOrDefault(userId, Set.of()));
         }
@@ -113,7 +114,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
     }
 
     private final class Connection {
-        private final long userId;
+        private final UUID userId;
         private final String sid;
         private SseEmitter emitter;
         private final ArrayDeque<SseEmitter.SseEventBuilder> pending = new ArrayDeque<>();
@@ -122,7 +123,7 @@ public class NotificationStreamsImpl implements NotificationStreams {
         private boolean disposed;
         private boolean draining;
 
-        Connection(long userId, String sid) {
+        Connection(UUID userId, String sid) {
             this.userId = userId;
             this.sid = sid;
         }

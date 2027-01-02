@@ -5,6 +5,7 @@ import com.campusbridge.common.event.SessionRevoked;
 import com.fasterxml.jackson.databind.JsonNode;
 import java.time.Duration;
 import java.util.Map;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
@@ -28,14 +29,14 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void tokenLoginAndRefreshIssueJsonCredentialsAndReplayRevokesTheSession() throws Exception {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         String access = first.required("accessToken").asText();
         String refresh = first.required("refreshToken").asText();
         assertThat(refresh).isNotBlank();
         assertThat(first.required("refreshExpiresIn").asLong()).isEqualTo(Duration.ofDays(7).toSeconds());
         mvc.perform(get("/users/me").header("Authorization", "Bearer " + access))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(user.toString()));
 
         String sid = decoder.decode(access).getClaimAsString("sid");
         String key = "cb:auth:{" + user + "}:session:" + sid;
@@ -75,7 +76,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void tokenLogoutRevokesOnlyItsSessionAndToleratesMissingInvalidOrExpiredCredentials() throws Exception {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         var second = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         String refresh = first.required("refreshToken").asText();
@@ -106,7 +107,7 @@ class TokenSessionIntegrationTest extends AccountIntegrationSupport {
     @Test
     void tokenLoginAndRefreshRejectBansAndRestoreExpiredTimedBans() throws Exception {
         String email = newEmail();
-        long user = register(email);
+        UUID user = register(email);
         var first = tokenData(mvc.perform(tokenLogin(email, "passwordTest1")));
         accounts.disable(user, 1, "限时封禁测试");
         mvc.perform(tokenLogin(email, "passwordTest1")).andExpect(status().isUnauthorized())

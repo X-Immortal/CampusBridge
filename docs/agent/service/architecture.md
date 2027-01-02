@@ -125,7 +125,7 @@ flowchart LR
 | --- | --- | --- |
 | `show_ui` | 在当前回复内组合列表、对比、统计或表单 | 返回可插入正文的界面引用，用户可在原回复中操作该版本 |
 | `list_canvases` | 查找当前会话的全部画布 | 按 `surfaceId` 返回编号、标题、摘要、修订号和打开状态，包含已关闭的画布 |
-| `open_canvas` | 新建、重新打开或切换画布 | 新建时提供 `surface_id`、`title`、`summary`、`components`，可带 `data_model`。打开已有画布只传 `surface_id` |
+| `open_canvas` | 新建、重新打开或切换画布 | 新建时提供 `title`、`summary`、`components`，可带 `data_model`。打开已有画布只传 `surface_id` |
 | `get_canvas` | 查询指定 Canvas | 返回最新的标题、摘要、界面、数据、修订号和打开状态 |
 | `update_canvas` | 修改画布 | 指定 `surface_id` 和所见 `revision`，可更新标题、摘要、组件或绑定数据 |
 | `ask_user` | 用统一卡片提出一个或多个问题，支持单选、多选和自由填写 | 卡片随消息保存。每张卡片有独立问题标识，等待用户答复或跳过 |
@@ -140,7 +140,7 @@ A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。
 
 每个面向 1.0 的业务工具封装一个业务接口。项目按 `operationId` 选择接口，配置工具名称和执行前确认范围。生成脚本从 [OpenAPI](../../openapi.yaml) 生成 Python SDK、工具参数定义和 SDK 调用映射。路径参数、查询参数和 JSON 正文在工具输入中并列，沿用接口字段名。
 
-生成脚本按响应模型和图片工具声明[业务引用](../api-guide.md#21-业务对象引用)模板，检查定位字段是否为必填整数，生成 SDK 类型到 URI 模板的映射。序列化工具结果时，记录保留业务编号和版本并附上 `uri`。候选人和解除申请从调用参数取得任务编号，图片附件从所属记录取得上级编号。图片查询和读取回执共用同一组模板。
+生成脚本按响应模型和图片工具声明[业务引用](../api-guide.md#21-业务对象引用)模板，检查定位字段是否为必填 UUID，生成 SDK 类型到 URI 模板的映射。序列化工具结果时，记录保留业务编号和版本并附上 `uri`。候选人和解除申请从调用参数取得任务编号，图片附件从所属记录取得上级编号。图片查询和读取回执共用同一组模板。
 
 工具描述沿用接口说明，补充适用条件和提交语义。例如，直接接单需要校园实名认证，更新草稿会全量替换原内容。模型结合用户委托、实名状态和已有业务信息选择工具并提供参数。
 
@@ -256,18 +256,18 @@ Agent Service 以会话为单位管理执行。接口前缀为 `/api/agent/v1`�
 
 **接收。** 服务端在同一会话锁内校验发起权限，按接收顺序保存新消息和运行中的追加输入。图文、表单提交及 Continue 携带的上下文共用一个队列。新执行在队列写入提交后启动，Steer 提交后返回消息编号。同步答复和审批按中断编号恢复原工具调用。当前执行任务是该会话的唯一消费者。
 
-PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。自增主键 `id` 决定消费顺序，`(thread_id, id)` 索引用于顺序读取和范围清理。输入入队和更新会话活跃时间在同一事务内完成。首次收到用户图文消息时，仅在标题为空时写入默认标题。会话列表和归属校验只读取会话索引所需的字段。
+PostgreSQL 的 `agent_pending_inputs` 表逐条保存待处理输入。`thread_id` 关联会话，`message_id` 是用户消息编号，`message` 用 JSONB 保存完整的标准用户消息及附加上下文。主键 `(thread_id, sequence)` 决定会话内的消费顺序。入队时在同一事务中递增会话的 `input_sequence`、更新活跃时间并写入输入。首次收到用户图文消息时，仅在标题为空时写入默认标题。会话列表和归属校验只读取会话索引所需的字段。
 
-**消费位点。** LangGraph State 的 `input_offset` 初始为 `0`，表示该会话已消费的最大队列行号 `id`。会话服务通过 SQLAlchemy Core 管理队列。
+**消费位点。** LangGraph State 的 `input_offset` 初始为 `0`，表示该会话已消费的最大输入序号 `sequence`。会话服务通过 SQLAlchemy Core 管理队列。
 
 | `threads` 操作 | 数据范围 |
 | --- | --- |
 | `append(thread_id, message)` | 用 `INSERT` 保存一条输入和原消息编号 |
 | `has_after(thread_id, offset)` | 用 `EXISTS` 检查该会话在位点之后是否有消息 |
-| `read_after(thread_id, offset)` | 查询本会话中 `id > offset` 的行，按 `id` 升序返回行号和消息 |
-| `delete_through(thread_id, offset)` | 删除本会话中 `id <= offset` 的行 |
+| `read_after(thread_id, offset)` | 查询本会话中 `sequence > offset` 的行，按 `sequence` 升序返回序号和消息 |
+| `delete_through(thread_id, offset)` | 删除本会话中 `sequence <= offset` 的行 |
 
-每次推理前，`before_model` 调用 `read_after` 读取当前位点之后的消息。批次非空时，中间件同时追加消息、将位点推进到本批最后一行的 `id`，并设置 `unfinished = true`。LangGraph 使用 `durability="sync"`，每步检查点保存成功后再执行下一步。
+每次推理前，`before_model` 调用 `read_after` 读取当前位点之后的消息。批次非空时，中间件同时追加消息、将位点推进到本批最后一行的 `sequence`，并设置 `unfinished = true`。LangGraph 使用 `durability="sync"`，每步检查点保存成功后再执行下一步。
 
 `after_model` 在模型准备结束时通过 `has_after` 检查位点之后是否还有输入。有新消息则进入下一次推理，否则结束接收。同一会话内，最后一次检查和关闭接收与追加写入互斥。
 
@@ -309,9 +309,9 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 ### 4.5 Surface 存储与 Canvas 交替编辑
 
-会话详情、Canvas API 和界面工具共用 Surface 服务。接口按登录账号核对会话归属。PostgreSQL 的 `agent_surfaces` 以 `(thread_id, surface_id)` 为主键，`operations` 保存可重放的 A2UI 快照（JSONB），`presentation` 决定生命周期。
+会话详情、Canvas API 和界面工具共用 Surface 服务。接口按登录账号核对会话归属。服务端为会话和每份界面分配 UUIDv7。PostgreSQL 的 `agent_surfaces` 以 `surface_id` 为主键，`thread_id` 指向所属会话，`operations` 保存可重放的 A2UI 快照（JSONB），`presentation` 决定生命周期。
 
-**内嵌界面（`inline`）。** 快照创建后固定，标题、摘要和修订号为空。指定标识已占用时，服务分配新标识。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
+**内嵌界面（`inline`）。** 快照创建后固定，标题、摘要和修订号为空。快照先保存再交付，执行中断时未引用的快照随会话保留，继续执行时仍可引用。物理删除会话时级联删除所属快照。
 
 **编辑区（`canvas`）。** 新建时修订号为 1，默认打开。`title` 和 `summary` 必填，摘要描述画布用途和主要内容。`list_canvases` 只读取概要和打开状态。进入会话时，Surface 服务在一次查询中读取全部画布的概要和当前画布的 `operations`，分别组装 `canvases` 和 `activeCanvas`。历史翻页只查询消息引用的内嵌快照。Canvas API 和编辑工具只读写此类记录。服务使用 A2UI SDK 的 `RendererState` 从快照还原组件和绑定数据，校验并应用增量操作。模型决定界面结构与数据组织方式。
 

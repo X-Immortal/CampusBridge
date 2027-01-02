@@ -1,11 +1,12 @@
+import { uuid } from '../uuid'
 import { readFileSync } from 'node:fs'
 import type { Page, Route } from 'playwright'
 import type { AgentSchema, Canvas } from '@/api/agent'
 import { result } from './fixture'
 
 export const catalog = JSON.parse(readFileSync('../agent-service/src/campusbridge_agent/ui/campus_catalog.json', 'utf8'))
-export const threadId = 'conversation'
-export const url = '/workspace/agent/' + threadId
+export const threadId = uuid(101)
+export const url = '/agent/' + threadId
 export const api = '**/api/agent/v1'
 export const thread = api + '/threads/' + threadId
 export const stream = thread + '/runs/stream'
@@ -21,7 +22,7 @@ export function surfaceSnapshot(
   ] }
 }
 
-export function canvas(location: string, revision: number, open = true, surfaceId = 'draft'): Canvas {
+export function canvas(location: string, revision: number, open = true, surfaceId = uuid(201)): Canvas {
   const field = { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
   const snapshot = surfaceSnapshot(surfaceId, [field], { fields: { location, rewardAmount: 10 } }, true)
   return { ...snapshot, title: '代取任务', summary: '填写地点和报酬。', revision, open }

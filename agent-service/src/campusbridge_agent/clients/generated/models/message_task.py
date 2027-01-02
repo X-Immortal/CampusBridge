@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,16 +16,16 @@ T = TypeVar("T", bound="MessageTask")
 class MessageTask:
     """
     Attributes:
-        task_id (int):
+        task_id (UUID):
         type_ (MessageTaskType):
     """
 
-    task_id: int
+    task_id: UUID
     type_: MessageTaskType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         type_ = self.type_.value
 
@@ -42,7 +43,7 @@ class MessageTask:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         type_ = MessageTaskType(d.pop("type"))
 

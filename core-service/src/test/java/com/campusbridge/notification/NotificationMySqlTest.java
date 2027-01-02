@@ -26,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.newId;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.awaitility.Awaitility.await;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
@@ -42,8 +44,8 @@ class NotificationMySqlTest extends MySqlTestSupport {
     @Autowired private NotificationMapper mapper;
     @Autowired private MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
-    private long receiver;
-    private long other;
+    private UUID receiver;
+    private UUID other;
 
     @BeforeEach
     void createUsers() {
@@ -60,22 +62,22 @@ class NotificationMySqlTest extends MySqlTestSupport {
     @Test
     void rollbackDropsRequestsAndCommittedBatchBecomesVisibleOutsideThePublisherTransaction() {
         transactions.executeWithoutResult(tx -> {
-            events.publishEvent(request(receiver, 999));
+            events.publishEvent(request(receiver, uid(999)));
             tx.setRollbackOnly();
         });
         transactions.executeWithoutResult(tx -> {
             for (int i = 1; i <= 25; i++) {
-                events.publishEvent(request(receiver, i));
+                events.publishEvent(request(receiver, uid(i)));
             }
-            events.publishEvent(request(other, 1));
+            events.publishEvent(request(other, uid(1)));
             assertThat(notifications.countUnread(receiver).unreadCount()).isZero();
         });
         await().atMost(Duration.ofSeconds(10)).untilAsserted(() -> {
             assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(25);
             assertThat(notifications.countUnread(other).unreadCount()).isOne();
         });
-        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND related_id=999",
-                Integer.class, receiver)).isZero();
+        assertThat(jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND related_id=?",
+                Integer.class, receiver, uid(999))).isZero();
 
         NotificationQuery query = new NotificationQuery();
         query.setKeyword("任务完成");
@@ -87,13 +89,13 @@ class NotificationMySqlTest extends MySqlTestSupport {
         assertThat(notifications.countUnread(receiver).task()).isEqualTo(25);
         assertThat(notifications.countUnread(receiver).social()).isZero();
         assertThat(page.items()).hasSize(3);
-        long id = page.items().get(0).id();
+        UUID id = page.items().get(0).id();
         assertRejected(ErrorCode.NOTIFICATION_NOT_FOUND, () -> notifications.markRead(other, id));
         var read = notifications.markRead(receiver, id);
         assertThat(notifications.markRead(receiver, id)).isEqualTo(read);
         assertThat(notifications.countUnread(receiver).unreadCount()).isEqualTo(24);
         var expected = jdbc.queryForList("SELECT id FROM notifications WHERE receiver_id=? AND read_at IS NULL",
-                Long.class, receiver);
+                UUID.class, receiver);
         var batch = notifications.markAllRead(receiver);
         assertThat(batch.updatedCount()).isEqualTo(24);
         assertThat(batch.updatedIds()).containsExactlyInAnyOrderElementsOf(expected);
@@ -106,40 +108,41 @@ class NotificationMySqlTest extends MySqlTestSupport {
 
     @Test
     void notificationArrivingAfterTheBatchWasLockedStaysUnreadUntilTheNextVisit() throws Exception {
-        String insert = "INSERT INTO notifications(receiver_id,type,title,content,related_type) "
-                + "VALUES(?,'COMPLETION_CONFIRMED','任务完成','已结算','TASK')";
-        jdbc.update(insert, receiver);
+        String insert = "INSERT INTO notifications(id,receiver_id,type,title,content,related_type) "
+                + "VALUES(?,?,'COMPLETION_CONFIRMED','任务完成','已结算','TASK')";
+        jdbc.update(insert, newId(), receiver);
         transactions.executeWithoutResult(tx -> {
             var ids = mapper.lockUnreadIds(receiver);
             assertThat(ids).hasSize(1);
-            CompletableFuture.runAsync(() -> jdbc.update(insert, receiver)).orTimeout(5, TimeUnit.SECONDS).join();
+            CompletableFuture.runAsync(() -> jdbc.update(insert, newId(), receiver))
+                    .orTimeout(5, TimeUnit.SECONDS).join();
             assertThat(mapper.markBatchRead(receiver, ids, LocalDateTime.now())).isOne();
         });
         assertThat(notifications.countUnread(receiver).unreadCount()).isOne();
-        long latest = jdbc.queryForObject("SELECT MAX(id) FROM notifications WHERE receiver_id=?",
-                Long.class, receiver);
+        UUID latest = jdbc.queryForObject("SELECT MAX(id) FROM notifications WHERE receiver_id=?",
+                UUID.class, receiver);
         mvc.perform(post("/notifications/read-all").header("Authorization", bearer(receiver)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.updatedCount").value(1))
                 .andExpect(jsonPath("$.data.updatedIds.length()").value(1))
-                .andExpect(jsonPath("$.data.updatedIds[0]").value(latest));
+                .andExpect(jsonPath("$.data.updatedIds[0]").value(latest.toString()));
         assertThat(notifications.countUnread(receiver).unreadCount()).isZero();
     }
 
     @Test
     void onlyTheReceiverCanReadOrDeleteANotification() throws Exception {
-        transactions.executeWithoutResult(tx -> events.publishEvent(request(receiver, 31)));
+        transactions.executeWithoutResult(tx -> events.publishEvent(request(receiver, uid(31))));
         await().atMost(Duration.ofSeconds(10)).untilAsserted(
                 () -> assertThat(notifications.countUnread(receiver).unreadCount()).isOne());
-        long id = notifications.list(receiver, new NotificationQuery()).items().get(0).id();
+        UUID id = notifications.list(receiver, new NotificationQuery()).items().get(0).id();
         String path = "/notifications/" + id;
         mvc.perform(get(path)).andExpect(status().isUnauthorized());
         mvc.perform(delete(path)).andExpect(status().isUnauthorized());
         mvc.perform(get(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());
         mvc.perform(delete(path).header("Authorization", bearer(other))).andExpect(status().isNotFound());
         mvc.perform(get(path).header("Authorization", bearer(receiver)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(id.toString()))
                 .andExpect(jsonPath("$.data.relatedType").value("TASK"))
-                .andExpect(jsonPath("$.data.relatedId").value(31));
+                .andExpect(jsonPath("$.data.relatedId").value(uid(31).toString()));
         assertThat(notifications.countUnread(receiver).unreadCount()).isOne();
         mvc.perform(delete(path).header("Authorization", bearer(receiver))).andExpect(status().isNoContent());
         mvc.perform(get(path).header("Authorization", bearer(receiver))).andExpect(status().isNotFound());
@@ -148,11 +151,11 @@ class NotificationMySqlTest extends MySqlTestSupport {
         assertThat(notifications.list(receiver, new NotificationQuery()).total()).isZero();
     }
 
-    private String bearer(long userId) {
+    private String bearer(UUID userId) {
         return "Bearer " + tokens.issueAccessToken(userId, UserRole.USER, false, UUID.randomUUID().toString());
     }
 
-    private NotificationRequested request(long receiverId, long taskId) {
+    private NotificationRequested request(UUID receiverId, UUID taskId) {
         return new NotificationRequested(receiverId, NotificationType.COMPLETION_CONFIRMED, "任务完成", "已结算",
                 RelatedType.TASK, taskId);
     }

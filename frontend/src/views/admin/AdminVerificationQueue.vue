@@ -27,7 +27,7 @@ const { data, loading, error, page, reload, reset } = useAdminPage(page => listV
   page
 }))
 const { busy, run } = useAction()
-const reasons = ref<Record<number, string>>({})
+const reasons = ref<Record<string, string>>({})
 useUnsavedChanges(() => Object.values(reasons.value).some(reason => !!reason.trim()), () => busy.value)
 const detailPanel = ref<HTMLElement>()
 const selected = ref<Schema<'VerificationDetail'>>()

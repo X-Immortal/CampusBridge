@@ -13,33 +13,34 @@ import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 public interface TaskService {
-    TaskView createTask(Long requesterId, CreateTaskRequest request);
+    TaskView createTask(UUID requesterId, CreateTaskRequest request);
 
-    PagedResult<TaskView> listTasks(TaskQuery query, Long viewer);
+    PagedResult<TaskView> listTasks(TaskQuery query, UUID viewer);
 
     List<TaskView> recruitingCandidates(int limit);
 
-    List<TaskCategory> preferredCategories(long userId, int limit);
+    List<TaskCategory> preferredCategories(UUID userId, int limit);
 
-    List<RewardType> preferredRewards(long userId, int limit);
+    List<RewardType> preferredRewards(UUID userId, int limit);
 
-    List<Campus> preferredCampuses(long userId, int limit);
+    List<Campus> preferredCampuses(UUID userId, int limit);
 
-    PagedResult<TaskView> listMyTasks(long userId, MyTaskQuery query);
+    PagedResult<TaskView> listMyTasks(UUID userId, MyTaskQuery query);
 
-    long pendingCount(long userId);
+    long pendingCount(UUID userId);
 
-    PagedResult<TaskOverviewItem> pending(long userId, PageQuery query);
+    PagedResult<TaskOverviewItem> pending(UUID userId, PageQuery query);
 
-    default TaskView getTaskDetail(Long taskId) {
+    default TaskView getTaskDetail(UUID taskId) {
         return getTaskDetail(taskId, null);
     }
 
-    TaskView getTaskDetail(Long taskId, Long currentUserId);
+    TaskView getTaskDetail(UUID taskId, UUID currentUserId);
 
-    TaskView edit(long user, long id, EditTaskRequest form);
-    TaskView extend(long user, long id, LocalDateTime deadline);
-    TaskView cancelTask(Long operatorId, Long taskId);
+    TaskView edit(UUID user, UUID id, EditTaskRequest form);
+    TaskView extend(UUID user, UUID id, LocalDateTime deadline);
+    TaskView cancelTask(UUID operatorId, UUID taskId);
 }

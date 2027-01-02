@@ -6,11 +6,12 @@ import com.campusbridge.file.enums.FilePurpose;
 import java.util.Collection;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 
 public interface FileService {
-    StoredFile save(Long uploaderId, FilePurpose purpose, MultipartFile upload);
-    void lockEvidenceFiles(List<Long> fileIds);
-    Map<Long, StoredFile> metadataByIds(Collection<Long> ids);
-    FileContent read(Long fileId);
+    StoredFile save(UUID uploaderId, FilePurpose purpose, MultipartFile upload);
+    void lockEvidenceFiles(List<UUID> fileIds);
+    Map<UUID, StoredFile> metadataByIds(Collection<UUID> ids);
+    FileContent read(UUID fileId);
 }

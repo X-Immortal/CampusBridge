@@ -19,14 +19,14 @@ export class TaskModel {
   @Trace actionError: string = ''
   @Trace relatedError: string = ''
   private request: number = 0
-  private viewer: number = 0
+  private viewer: string = ''
 
   openOperation(operation?: Operation): void {
     this.operation = operation
     this.editing = true
   }
 
-  async load(app: Campus, id: number): Promise<void> {
+  async load(app: Campus, id: string): Promise<void> {
     const request = ++this.request
     this.busy = true
     this.error = ''
@@ -108,7 +108,7 @@ export class TaskModel {
       if (owner !== app.userId) return false
       if (error instanceof ServiceError && (error.status === 409 || error.status === 403)) {
         this.actionError = error.status === 409 ? '任务状态已更新，请重新核对任务约定' : error.message
-        await this.load(app, this.task.id ?? 0)
+        await this.load(app, this.task.id ?? '')
       } else {
         this.actionError = issue(error as Error)
       }

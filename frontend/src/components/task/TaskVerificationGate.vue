@@ -27,7 +27,7 @@ const prompt = computed(() => {
       <h2>{{ prompt.text }}</h2>
       <router-link
         class="el-button el-button--primary"
-        :to="{ name: 'account', query: { section: 'verification', resume: route.fullPath } }"
+        :to="{ name: 'account', query: { tab: 'verification', resume: route.fullPath } }"
       >{{ prompt.action }}</router-link>
     </LoadState>
   </section>

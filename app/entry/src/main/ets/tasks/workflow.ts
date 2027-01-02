@@ -27,7 +27,7 @@ export function pending(task: TaskDetailView, now = Date.now()): NegotiationView
   return task.negotiations?.find(n => n.status === 'PENDING' && timestamp(n.expiresAt) > now)
 }
 
-export function operations(task: TaskDetailView, user: number, reviewed: boolean, now = Date.now()): Operation[] {
+export function operations(task: TaskDetailView, user: string, reviewed: boolean, now = Date.now()): Operation[] {
   const provider = task.myRole === 'PROVIDER' && user === task.providerId
   const owner = task.myRole === 'REQUESTER' && user === task.requesterId
   if (!user || !task.providerId || (!provider && !owner)) return []
@@ -73,10 +73,10 @@ export function withFiles(op: Operation): boolean {
 }
 
 export interface DisputeMaterial {
-  user?: number
+  user?: string
   time?: string
   note?: string
-  files: number[]
+  files: string[]
 }
 
 export function materials(detail: DisputeView): DisputeMaterial[] {
@@ -227,7 +227,7 @@ export function primary(ops: Operation[]): Operation[] {
   return ops.filter(op => op === Operation.Deliver || op === Operation.Review || op === Operation.Evidence)
 }
 
-export function stage(task: TaskDetailView, user: number, now: number): string {
+export function stage(task: TaskDetailView, user: string, now: number): string {
   const owner = task.myRole === 'REQUESTER'
   const negotiation = pending(task, now)
   if (task.status === 'IN_PROGRESS') {
@@ -244,7 +244,7 @@ export function stage(task: TaskDetailView, user: number, now: number): string {
   return taskState(task.status)
 }
 
-export function timing(task: TaskDetailView, user: number, now: number): string {
+export function timing(task: TaskDetailView, user: string, now: number): string {
   const latest = task.submissions?.[0]?.proof
   if (task.status === 'IN_PROGRESS') {
     if (timestamp(task.cancellationAt) <= now) return '交付逾期已满 24 小时'

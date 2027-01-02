@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
@@ -8,7 +9,7 @@ import { browserTest, button, image } from './fixture'
 
 browserTest('界面随独立段落出现，后续分片保留输入，跨页恢复按正文顺序展示', async page => {
   const field = { id: 'root', component: 'TextField', label: '地点', value: { path: '/place' } }
-  const snapshots = ['second', 'first', 'unused'].map(id => surfaceSnapshot(id, [field], { place: id }))
+  const snapshots = ['second', 'first', 'unused'].map((place, i) => surfaceSnapshot(uuid(210 + i), [field], { place }))
   const state = detail()
   await setup(page, state)
   const messageId = 'mixed'
@@ -32,14 +33,14 @@ browserTest('界面随独立段落出现，后续分片保留输入，跨页恢�
         content: { presentation: 'inline', surfaceId, a2ui_operations: operations } }))
     }
     response.write(frame({ type: 'TEXT_MESSAGE_START', role: 'assistant', messageId }))
-    append('先选起点。\n\n[起点](cb://surface/first')
+    append('先选起点。\n\n[起点](cb://surface/' + uuid(211))
   })
   server.listen(0, '127.0.0.1')
   try {
     await once(server, 'listening')
     const address = server.address()
     assert.ok(address && typeof address === 'object')
-    await page.route(stream, route => route.continue({ url: 'http://127.0.0.1:' + address.port + '/stream' }))
+    await page.route(stream, route => route.continue({ url: `http://127.0.0.1:` + address.port + '/stream' }))
     await page.goto(url)
     await message(page).fill('选地点')
     await button(page, '发送').click()
@@ -49,7 +50,7 @@ browserTest('界面随独立段落出现，后续分片保留输入，跨页恢�
     append(')\n\n再选终点。')
     await fields.first().fill('北门')
     assert.notEqual(await page.locator('a2ui-surface').evaluate(el => getComputedStyle(el).animationName), 'none')
-    append('\n\n[终点](cb://surface/second)\n\n确认后出发。\n\n[无此界面](cb://surface/missing)')
+    append('\n\n[终点](cb://surface/' + uuid(210) + ')\n\n确认后出发。\n\n[无此界面](cb://surface/' + uuid(213) + ')')
     await fields.nth(1).waitFor()
     output!.end(frame({ type: 'TEXT_MESSAGE_END', messageId }) + frame({ type: 'RUN_FINISHED', threadId, runId }))
     state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:mixed', content }]
@@ -72,8 +73,8 @@ browserTest('界面随独立段落出现，后续分片保留输入，跨页恢�
 })
 
 browserTest('代码、句中链接和用户消息不挂载内嵌界面', async page => {
-  const link = '[地点](cb://surface/place)'
-  const place = surfaceSnapshot('place', [{ component: 'Text', id: 'root', text: '北门' }])
+  const link = '[地点](cb://surface/' + uuid(214) + ')'
+  const place = surfaceSnapshot(uuid(214), [{ component: 'Text', id: 'root', text: '北门' }])
   await setup(page, detail({ referencedSurfaces: [place], timeline: [
     { kind: 'message', itemId: 'message:user', role: 'user', content: link },
     { kind: 'message', itemId: 'message:assistant', role: 'assistant', content: '这里是' + link + '。\n\n`' + link + '`' }
@@ -91,7 +92,7 @@ async function sameRow(first: Locator, second: Locator) {
 }
 
 browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽度调整高度', async page => {
-  const surfaceId = 'delivery'
+  const surfaceId = uuid(215)
   const description = '在图书馆取件，送达南门后联系我。'.repeat(10)
   const components = [
     { id: 'root', component: 'Column', children: ['places', 'description'] },
@@ -137,8 +138,8 @@ function formThread(surfaceId: string, components: AgentSchema<'JsonObject'>[], 
 }
 
 browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡标出所选按钮', async page => {
-  const surfaceId = 'review'
-  const context = { draftId: 17, draftVersion: 1 }
+  const surfaceId = uuid(215)
+  const context = { draftId: uuid(17), draftVersion: 1 }
   const components = [
     { id: 'root', component: 'Column', children: ['summary', 'publish', 'cancel'] },
     { id: 'summary', component: 'Text', text: '**决赛摄影**\n仙林校区' },
@@ -164,7 +165,7 @@ browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡�
 })
 
 browserTest('选项随可用宽度排列，单一提交操作只回显字段和所选文案', async page => {
-  const surfaceId = 'terms'
+  const surfaceId = uuid(215)
   const budget = { path: '/budget' }
   const delivery = { path: '/delivery' }
   const components = [
@@ -176,7 +177,7 @@ browserTest('选项随可用宽度排列，单一提交操作只回显字段和�
     { id: 'send', component: 'Button', variant: 'primary', child: 'label', action: { event: { name: 'choose', context: { budget, delivery, draftId: { path: '/draftId' }, draftVersion: 1 } } } },
     { id: 'label', component: 'Text', text: '确认选择' }
   ]
-  await setup(page, formThread(surfaceId, components, { budget: [], delivery: [], draftId: 17 }))
+  await setup(page, formThread(surfaceId, components, { budget: [], delivery: [], draftId: uuid(17) }))
   await page.route(stream, route => respond(route))
   await page.goto(url)
   const surface = page.locator('a2ui-surface')
@@ -198,7 +199,7 @@ browserTest('选项随可用宽度排列，单一提交操作只回显字段和�
 })
 
 browserTest('共享目录所有控件都能渲染，提交后显示选择文案并保留原始快照', async page => {
-  const surfaceId = 'fields'
+  const surfaceId = uuid(215)
   const context = Object.fromEntries(['location', 'flag', 'time', 'day', 'amount'].map(key => [key, { path: '/' + key }]))
   const components = [
     { id: 'root', component: 'Column', children: ['row', 'pic', 'line', 'tabs', 'list', 'place', 'flag', 'time', 'day', 'amount', 'send'] },

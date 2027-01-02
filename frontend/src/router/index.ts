@@ -1,14 +1,14 @@
-import { createRouter, createWebHistory } from 'vue-router'
+import { createRouter, createWebHistory, type RouteLocationNormalized } from 'vue-router'
 import type { useSessionStore } from '@/stores/session'
-import { useInboxStore } from '@/stores/inbox'
 import UserLayout from '@/layouts/UserLayout.vue'
 import AdminLayout from '@/layouts/AdminLayout.vue'
-import accountRoutes, { authRoutes } from './account'
+import { authRoutes } from './auth'
+import discoveryRoutes from './discovery'
+import accountRoutes from './account'
 import taskRoutes from './task'
 import communityRoutes from './community'
-import notificationRoutes from './notification'
-import chatRoutes from './chat'
 import agentRoutes from './agent'
+import messageRoutes from './message'
 import adminRoutes from './admin'
 
 declare module 'vue-router' {
@@ -16,8 +16,9 @@ declare module 'vue-router' {
     auth?: boolean
     admin?: boolean
     title?: string
-    section?: 'home' | 'my-tasks' | 'messages' | 'agent' | 'account'
+    section?: 'discovery' | 'my-tasks' | 'messages' | 'agent' | 'account'
     inheritSection?: boolean
+    resolveTab?: (to: RouteLocationNormalized) => string | Promise<string>
     layout?: 'profile' | 'post' | 'post-editor' | 'desk' | 'dispute' | 'task-detail' | 'task-editor' | 'messages' | 'thread'
   }
 }
@@ -35,13 +36,7 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
         path: '/',
         component: UserLayout,
         children: [
-          {
-            path: '', alias: '/discover', name: 'home',
-            component: () => import('@/views/discovery/DiscoveryView.vue'),
-            meta: { title: '发现', section: 'home' }
-          },
-          { path: 'home', redirect: '/workspace' },
-          ...accountRoutes, ...taskRoutes, ...communityRoutes, ...notificationRoutes, ...chatRoutes, ...agentRoutes
+          ...discoveryRoutes, ...taskRoutes, ...communityRoutes, ...messageRoutes, ...accountRoutes, ...agentRoutes
         ]
       },
       { path: '/admin', component: AdminLayout, meta: { auth: true, admin: true }, children: adminRoutes },
@@ -49,8 +44,8 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
     ],
     scrollBehavior: (to, from, saved) => {
       if (saved) return saved
-      if (to.name === 'home' && !to.hash) {
-        const returning = from.name === 'home' && from.query.q && !to.query.q
+      if (to.name === 'discovery' && !to.hash) {
+        const returning = from.name === 'discovery' && from.query.q && !to.query.q
         return { top: returning ? Number(router.options.history.state.discoveryTop) || 0 : 0 }
       }
       if (to.hash && document.getElementById(to.hash.slice(1))) {
@@ -68,12 +63,9 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
     }
     if (session.isAdmin && !to.meta.admin) return { name: 'admin-dashboard' }
     if (to.meta.admin && !session.isAdmin) return '/'
-    if (to.name === 'messages' && to.query.tab !== 'private') {
-      const inbox = useInboxStore()
-      await inbox.refreshCounts()
-      return !inbox.messages && inbox.notifications
-        ? { name: 'message-notifications' }
-        : { name: 'messages', query: { tab: 'private' } }
+    const tab = await to.meta.resolveTab?.(to)
+    if (tab && tab !== to.query.tab) {
+      return { path: to.path, query: { ...to.query, tab }, hash: to.hash }
     }
   })
   return router

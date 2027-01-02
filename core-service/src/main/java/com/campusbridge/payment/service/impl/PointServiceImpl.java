@@ -2,7 +2,6 @@ package com.campusbridge.payment.service.impl;
 
 import com.campusbridge.payment.enums.PointBizType;
 import com.campusbridge.payment.service.PointService;
-
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -17,8 +16,10 @@ import com.campusbridge.payment.entity.PointTransaction;
 import com.campusbridge.payment.mapper.PointAccountMapper;
 import com.campusbridge.payment.mapper.PointCheckInMapper;
 import com.campusbridge.payment.mapper.PointTransactionMapper;
+import com.github.f4b6a3.uuid.UuidCreator;
 import java.time.LocalDate;
 import java.time.ZoneId;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.event.EventListener;
 import org.springframework.dao.DuplicateKeyException;
@@ -41,7 +42,7 @@ public class PointServiceImpl implements PointService {
     @Transactional(propagation = Propagation.MANDATORY)
     @Override
     public void open(AccountRegistered event) {
-        if (accounts.open(event.userId()) != 1) {
+        if (accounts.open(UuidCreator.getTimeOrderedEpoch(), event.userId()) != 1) {
             throw new IllegalStateException("积分开户失败");
         }
     }
@@ -59,7 +60,7 @@ public class PointServiceImpl implements PointService {
 
     @Transactional
     @Override
-    public PointAccountView checkIn(long userId) {
+    public PointAccountView checkIn(UUID userId) {
         PointAccount account = points.lock(userId);
         LocalDate today = LocalDate.now(BEIJING);
         try {
@@ -76,7 +77,7 @@ public class PointServiceImpl implements PointService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PointAccountView account(long userId) {
+    public PointAccountView account(UUID userId) {
         PointAccount account = accounts.find(userId);
         if (account == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND, "积分账户不存在");
@@ -91,7 +92,7 @@ public class PointServiceImpl implements PointService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<PointTransactionView> transactions(long userId, Long before, int page, int size) {
+    public PagedResult<PointTransactionView> transactions(UUID userId, UUID before, int page, int size) {
         var rows = transactions.transactions(new Page<>(page, size), userId, before);
         return new PagedResult<>(rows.getRecords().stream().map(PointTransactionView::from).toList(),
                 page, size, rows.getTotal());

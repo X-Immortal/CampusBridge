@@ -20,7 +20,7 @@ onTabChange(change => {
   else data.value = data.value?.filter(row => row.blockedId !== change.userId)
 })
 
-function remove(id?: number) {
+function remove(id?: string) {
   if (id) void run(() => setUserBlocked(id, false), '已解除拉黑')
 }
 </script>

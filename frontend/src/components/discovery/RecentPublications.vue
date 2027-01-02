@@ -7,9 +7,9 @@ import { listUserPosts, publicTasks } from '@/api/account'
 import { formatRelativeTime } from '@/composables/presentation'
 import { useRequest } from '@/composables/useRequest'
 
-const props = defineProps<{ userId: number }>()
+const props = defineProps<{ userId: string }>()
 
-async function recent(id: number) {
+async function recent(id: string) {
   const query = { page: 1, size: 2 }
   const [posts, tasks] = await Promise.all([listUserPosts(id, query), publicTasks(id, query)])
   return [

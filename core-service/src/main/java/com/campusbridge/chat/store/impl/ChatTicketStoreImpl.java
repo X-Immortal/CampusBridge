@@ -3,6 +3,7 @@ package com.campusbridge.chat.store.impl;
 import com.campusbridge.chat.store.ChatTicketStore;
 import com.campusbridge.common.store.RedisCommand;
 import java.time.Duration;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Repository;
@@ -29,6 +30,6 @@ public class ChatTicketStoreImpl implements ChatTicketStore {
             return null;
         }
         int split = payload.indexOf(':');
-        return new Identity(Long.parseLong(payload.substring(0, split)), payload.substring(split + 1));
+        return new Identity(UUID.fromString(payload.substring(0, split)), payload.substring(split + 1));
     }
 }

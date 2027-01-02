@@ -93,7 +93,7 @@ export function pendingRelease(task: Task, now: number) {
   return task.negotiations?.find(item => item.status === 'PENDING' && campusTimestamp(item.expiresAt) > now)
 }
 
-export function collaborationStage(task: Task, viewer: number | undefined, now: number) {
+export function collaborationStage(task: Task, viewer: string | undefined, now: number) {
   const requester = task.myRole === 'REQUESTER'
   const pending = pendingRelease(task, now)
   switch (task.status) {
@@ -111,7 +111,7 @@ export function collaborationStage(task: Task, viewer: number | undefined, now: 
   }
 }
 
-export function collaborationDeadline(task: Task, viewer?: number, now = Date.now()) {
+export function collaborationDeadline(task: Task, viewer?: string, now = Date.now()) {
   if (task.status === 'IN_PROGRESS') {
     if (campusTimestamp(task.cancellationAt) <= now) return '交付逾期已满 24 小时'
     const pending = pendingRelease(task, now)

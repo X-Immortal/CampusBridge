@@ -37,7 +37,7 @@ const drafts = useTaskDraft({
 const { form, editing, draftId, conflict, isDirty, leaveDialogOpen, finishLeave, saveAndLeave } = drafts
 const { loading, error, load } = useRequest<Schema<'SaveTaskDraftRequest'>>()
 const points = usePointsStore()
-const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
+const previousTaskId = computed(() => String(route.params.taskId ?? '') || undefined)
 const editingTask = computed(() => route.name === 'task-edit')
 const original = ref<Schema<'TaskDetailView'>>()
 const { data: latest, error: refreshError, loading: refreshingTask, load: refreshTask } = useRequest<Schema<'TaskDetailView'>>()
@@ -107,7 +107,7 @@ async function updateTerms(body: Schema<'CreateTaskRequest'>) {
 }
 
 async function publish(body: Schema<'CreateTaskRequest'>) {
-  let taskId: number | undefined
+  let taskId: string | undefined
   const ok = await run(async () => {
     const task = editingTask.value ? await updateTerms(body) : await drafts.publish(body)
     taskId = task?.id
@@ -133,7 +133,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
   <div :class="{ embedded: draft }">
     <EditorHeader
       :title="editingTask ? '编辑任务' : draftId ? '编辑草稿' : previousTaskId ? '再发类似任务' : '发布任务'"
-      :fallback="draft ? undefined : draftId ? { name: 'task-drafts' } : { name: 'home', query: { view: 'tasks' } }"
+      :fallback="draft ? undefined : draftId ? { name: 'my-tasks', query: { tab: 'drafts' } } : { name: 'discovery', query: { tab: 'tasks' } }"
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
       <AskAgent v-if="editing?.id" :label="editing.title" :reference="{ type: 'draft', draftId: editing.id, draftVersion: editing.draftVersion }"

@@ -13,6 +13,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -46,7 +47,7 @@ class PostControllerTest extends ControllerTestSupport {
         var body = json.createObjectNode().put("title", "标题").put("content", "正文");
         body.putArray("tags");
         body.remove(field);
-        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+        mvc.perform(put("/posts/" + uid(1)).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.errors[*].field", hasItem(field)));
         verifyNoInteractions(posts);
@@ -54,18 +55,18 @@ class PostControllerTest extends ControllerTestSupport {
 
     @Test
     void completePostUpdateReachesService() throws Exception {
-        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/posts/" + uid(1)).contentType(MediaType.APPLICATION_JSON)
                         .content("{\"title\":\"Updated title\",\"content\":\"Updated content\",\"tags\":[]}"))
                 .andExpect(status().isOk());
-        verify(posts).updatePost(eq(7L), eq(1L), any(UpdatePostRequest.class));
+        verify(posts).updatePost(eq(uid(7)), eq(uid(1)), any(UpdatePostRequest.class));
     }
 
     @Test
     void postStateActionsUseDedicatedEndpoints() throws Exception {
-        mvc.perform(post("/posts/1/close")).andExpect(status().isOk());
-        mvc.perform(post("/posts/1/reopen")).andExpect(status().isOk());
-        verify(posts).closePost(7L, 1L);
-        verify(posts).reopenPost(7L, 1L);
+        mvc.perform(post("/posts/" + uid(1) + "/close")).andExpect(status().isOk());
+        mvc.perform(post("/posts/" + uid(1) + "/reopen")).andExpect(status().isOk());
+        verify(posts).closePost(uid(7), uid(1));
+        verify(posts).reopenPost(uid(7), uid(1));
     }
 
     @Test
@@ -75,7 +76,7 @@ class PostControllerTest extends ControllerTestSupport {
         mvc.perform(post("/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest());
         body.remove("tags");
-        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+        mvc.perform(put("/posts/" + uid(1)).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(posts);
     }
@@ -86,7 +87,7 @@ class PostControllerTest extends ControllerTestSupport {
         String tag = "字".repeat(19) + "🌷";
         for (String invalid : new String[] {null, "　 ", " " + tag + "字 "}) {
             body.putArray("tags").add(invalid);
-            for (var request : List.of(post("/posts"), put("/posts/1"))) {
+            for (var request : List.of(post("/posts"), put("/posts/" + uid(1)))) {
                 mvc.perform(request.contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                         .andExpect(status().isBadRequest())
                         .andExpect(jsonPath("$.errors[*].field", hasItem("tags[0]")));
@@ -96,9 +97,9 @@ class PostControllerTest extends ControllerTestSupport {
         body.putArray("tags").add("　" + tag + " ");
         mvc.perform(post("/posts").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isCreated());
-        mvc.perform(put("/posts/1").contentType(MediaType.APPLICATION_JSON).content(body.toString()))
+        mvc.perform(put("/posts/" + uid(1)).contentType(MediaType.APPLICATION_JSON).content(body.toString()))
                 .andExpect(status().isOk());
-        verify(posts).createPost(7L, new CreatePostRequest("标题", "正文", List.of(tag)));
-        verify(posts).updatePost(7L, 1L, new UpdatePostRequest("标题", "正文", List.of(tag), null));
+        verify(posts).createPost(uid(7), new CreatePostRequest("标题", "正文", List.of(tag)));
+        verify(posts).updatePost(uid(7), uid(1), new UpdatePostRequest("标题", "正文", List.of(tag), null));
     }
 }

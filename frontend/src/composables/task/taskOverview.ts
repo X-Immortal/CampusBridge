@@ -1,3 +1,4 @@
+import { isUuid } from '@/api/uuid'
 import type { LocationQuery, RouteLocationResolved } from 'vue-router'
 import type { Schema } from '@/api/types'
 import { taskStatuses } from '@/constants/task'
@@ -73,8 +74,7 @@ export interface TaskRecord {
 
 export function recordSelection(query: LocationQuery, key: 'expandedTask' | 'draft' = 'expandedTask') {
   const value = query[key]
-  if (typeof value !== 'string' || !/^[1-9]\d*$/.test(value) || !Number.isSafeInteger(Number(value))) return
-  return Number(value)
+  if (isUuid(value)) return value
 }
 
 type RecordKey = { item: Pick<Item, 'taskId'>; application?: Pick<Schema<'TaskApplicationView'>, 'id'> }
@@ -85,24 +85,24 @@ export function taskRecordQuery(query: LocationQuery, record?: RecordKey) {
   return { ...next, expandedTask: record?.item.taskId, application: record?.application?.id }
 }
 
-export function draftRecordQuery(query: LocationQuery, id: number) {
-  return { ...taskRecordQuery(query), board: 'drafts', draft: id }
+export function draftRecordQuery(query: LocationQuery, id: string) {
+  return { ...taskRecordQuery(query), tab: 'drafts', draft: id }
 }
 
 export function selectedRecord<T extends RecordKey>(records: T[], query: LocationQuery) {
   const taskId = recordSelection(query)
   if (!taskId) return
   return records.find(row => row.item.taskId === taskId &&
-    (!query.application || String(row.application?.id) === query.application))
+    (!query.application || row.application?.id === query.application))
 }
 
-export function isCollaborationLocation(route: Pick<RouteLocationResolved, 'name' | 'params' | 'query'>, id?: number) {
+export function isCollaborationLocation(route: Pick<RouteLocationResolved, 'name' | 'params' | 'query'>, id?: string) {
   if (!id) return false
-  if (route.name === 'my-tasks') return route.query.expandedTask === String(id)
-  return (route.name === 'task-detail' || route.name === 'task-candidates') && route.params.taskId === String(id)
+  if (route.name === 'my-tasks') return route.query.expandedTask === id
+  return (route.name === 'task-detail' || route.name === 'task-candidates') && route.params.taskId === id
 }
 
-export function taskDestination(taskId?: number) {
+export function taskDestination(taskId?: string) {
   if (taskId) return { name: 'task-detail', params: { taskId } }
 }
 

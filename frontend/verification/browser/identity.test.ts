@@ -1,8 +1,9 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { browserTest, button, conflict, formData, image, result, token } from './fixture'
 
 browserTest('未实名用户从发布页提交材料，撤回遇审核通过时更新资格并返回发布页', async page => {
-  const unverified = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: 'USER', verified: false })) + '.test'
+  const unverified = 'test.' + btoa(JSON.stringify({ sub: uuid(2), sid: 'test', role: 'USER', verified: false })) + '.test'
   const applicant = { realName: '测试同学', school: '测试大学', studentNumber: '12345678', department: '测试学院' }
   let status: 'PENDING' | 'VERIFIED' | undefined
   const submissions: FormData[] = []
@@ -17,7 +18,7 @@ browserTest('未实名用户从发布页提交材料，撤回遇审核通过时�
       submissions.push(await formData(route.request()))
       status = 'PENDING'
     }
-    return status ? result(route, { ...applicant, id: 47, status })
+    return status ? result(route, { ...applicant, id: uuid(47), status })
       : route.fulfill({ status: 404, json: { code: 'VERIFICATION_NOT_FOUND' } })
   })
   await page.route('**/api/v1/verifications/current?*', route => {
@@ -45,20 +46,20 @@ browserTest('未实名用户从发布页提交材料，撤回遇审核通过时�
   assert.ok(data instanceof File && file instanceof File)
   assert.deepEqual(JSON.parse(await data.text()), applicant)
   assert.deepEqual(Buffer.from(await file.arrayBuffer()), image)
-  assert.deepEqual(withdrawals, ['DELETE?verificationId=47'])
+  assert.deepEqual(withdrawals, [`DELETE?verificationId=${uuid(47)}`])
   assert.deepEqual(sessions, [false, true])
 })
 
 browserTest('撤回冲突后展示新申请，再次确认时只撤回最新编号', async page => {
   const writes: string[] = []
   await page.route('**/api/v1/verifications', route => result(route, writes.length < 2 ? {
-    id: writes.length ? 51 : 47, status: 'PENDING', school: writes.length ? '新学校' : '原学校', studentNumber: '12345678'
+    id: uuid(writes.length ? 51 : 47), status: 'PENDING', school: writes.length ? '新学校' : '原学校', studentNumber: '12345678'
   } : null))
   await page.route('**/api/v1/verifications/current?*', route => {
     writes.push(new URL(route.request().url()).search)
     return writes.length === 1 ? conflict(route) : result(route, null)
   })
-  await page.goto('/workspace/profile?section=verification')
+  await page.goto('/account?tab=verification')
   for (const school of ['原学校', '新学校']) {
     await page.getByRole('heading', { name: school }).waitFor()
     await button(page, '撤回申请').click()
@@ -68,5 +69,5 @@ browserTest('撤回冲突后展示新申请，再次确认时只撤回最新编�
     await dialog.waitFor({ state: 'hidden' })
   }
   await button(page, '提交认证申请').waitFor()
-  assert.deepEqual(writes, ['?verificationId=47', '?verificationId=51'])
+  assert.deepEqual(writes, [`?verificationId=${uuid(47)}`, `?verificationId=${uuid(51)}`])
 })

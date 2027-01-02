@@ -26,6 +26,7 @@ import com.campusbridge.common.web.ApiResponse;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -66,7 +67,7 @@ public class AuthController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Void> registrationCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
-        auth.sendCode(CodePurpose.REGISTER, 0, body.email(), request.getRemoteAddr());
+        auth.sendCode(CodePurpose.REGISTER, null, body.email(), request.getRemoteAddr());
         return ApiResponse.success();
     }
 
@@ -92,7 +93,7 @@ public class AuthController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409", description = "邮箱已注册")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
-    public ApiResponse<Long> confirmRegistration(@Valid @RequestBody ConfirmRegistrationRequest body) {
+    public ApiResponse<UUID> confirmRegistration(@Valid @RequestBody ConfirmRegistrationRequest body) {
         return ApiResponse.success(auth.confirmRegistration(body));
     }
 
@@ -104,7 +105,7 @@ public class AuthController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "500")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
-    public ApiResponse<Long> register(@Valid @RequestBody RegisterRequest body) {
+    public ApiResponse<UUID> register(@Valid @RequestBody RegisterRequest body) {
         return ApiResponse.success(auth.register(body));
     }
 
@@ -217,7 +218,7 @@ public class AuthController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "502")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "503")
     public ApiResponse<Void> resetCode(@Valid @RequestBody EmailRequest body, HttpServletRequest request) {
-        auth.sendCode(CodePurpose.RESET_PASSWORD, 0, body.email(), request.getRemoteAddr());
+        auth.sendCode(CodePurpose.RESET_PASSWORD, null, body.email(), request.getRemoteAddr());
         return ApiResponse.success();
     }
 

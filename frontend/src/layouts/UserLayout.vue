@@ -84,7 +84,7 @@ watch(() => session.identity ? session.sessionVersion : undefined, (version, _, 
 
 
 const primaryLinks = computed(() => [
-  { name: 'home', label: '发现', count: 0 },
+  { name: 'discovery', label: '发现', count: 0 },
   ...(session.identity ? [
     { name: 'my-tasks', label: '我的任务', count: overview.pending },
     { name: 'messages', label: '消息', count: inbox.messages + inbox.notifications },
@@ -122,11 +122,11 @@ const activeSection = computed(() => {
     if (from?.section === 'messages') return 'messages'
     if (from?.section === 'agent' || from?.section === 'my-tasks' || from?.section === 'account') return from.section
   }
-  return search.keyword && section === 'home' ? undefined : section
+  return search.keyword && section === 'discovery' ? undefined : section
 })
 
 function handlePublish(command: string) {
-  if (command === 'drafts') void router.push({ name: 'my-tasks', query: { board: 'drafts' } })
+  if (command === 'drafts') void router.push({ name: 'my-tasks', query: { tab: 'drafts' } })
   if (command === 'task' && router.hasRoute('task-publish')) void router.push({ name: 'task-publish' })
   if (command === 'post' && router.hasRoute('post-publish')) void router.push({ name: 'post-publish' })
 }
@@ -157,7 +157,7 @@ function handlePublish(command: string) {
             <template v-for="item in primaryLinks" :key="item.name">
               <router-link
                 v-if="router.hasRoute(item.name)"
-                :to="item.name === 'home' && search.keyword ? search.returnTarget : item.name === 'agent' ? agentDrafts.target : { name: item.name }"
+                :to="item.name === 'discovery' && search.keyword ? search.returnTarget : item.name === 'agent' ? agentDrafts.target : { name: item.name }"
                 class="main-nav__link"
                 :class="{ 'is-active': activeSection === item.name }"
               >

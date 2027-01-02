@@ -1,5 +1,6 @@
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import httpx2
 
@@ -14,14 +15,17 @@ from ...types import UNSET, Response, Unset
 
 def _get_kwargs(
     *,
-    before: int | Unset = UNSET,
+    before: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
 
-    params["before"] = before
+    json_before: str | Unset = UNSET
+    if not isinstance(before, Unset):
+        json_before = str(before)
+    params["before"] = json_before
 
     params["page"] = page
 
@@ -78,14 +82,14 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-    before: int | Unset = UNSET,
+    before: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultPointTransactionView | ErrorResponse]:
     """分页查询本人积分流水
 
     Args:
-        before (int | Unset):
+        before (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -113,14 +117,14 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-    before: int | Unset = UNSET,
+    before: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultPointTransactionView | ErrorResponse | None:
     """分页查询本人积分流水
 
     Args:
-        before (int | Unset):
+        before (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -143,14 +147,14 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-    before: int | Unset = UNSET,
+    before: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultPointTransactionView | ErrorResponse]:
     """分页查询本人积分流水
 
     Args:
-        before (int | Unset):
+        before (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -176,14 +180,14 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-    before: int | Unset = UNSET,
+    before: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultPointTransactionView | ErrorResponse | None:
     """分页查询本人积分流水
 
     Args:
-        before (int | Unset):
+        before (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 

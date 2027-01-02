@@ -3,6 +3,7 @@ import json
 import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Interrupt
+from support import business_id
 
 from campusbridge_agent.memory.extraction import dialogue
 from campusbridge_agent.messages import MessageContext, MessageMetadata, interrupt_value
@@ -77,11 +78,14 @@ def test_saved_question_interrupt_and_cancelled_reply_keep_their_wire_fields():
 @pytest.mark.parametrize(
     ("text", "title"),
     [
-        ("[](cb://post/28)", "帖子"),
-        ("比较[甲](cb://task/2?version=3)和[](cb://proof/4/2)", "比较甲和交付凭证"),
-        (r"[林\[一\]](cb://user/5)", "林[一]"),
+        (f"[](cb://post/{business_id(28)})", "帖子"),
+        (
+            f"比较[甲](cb://task/{business_id(2)}?version=3)和[](cb://proof/{business_id(4)}/{business_id(2)})",
+            "比较甲和交付凭证",
+        ),
+        (rf"[林\[一\]](cb://user/{business_id(5)})", "林[一]"),
         ("[无效](cb://task/0)", "[无效](cb://task/0)"),
-        ("[回复](cb://reply/1)", "[回复](cb://reply/1)"),
+        (f"[回复](cb://reply/{business_id(1)})", f"[回复](cb://reply/{business_id(1)})"),
     ],
 )
 def test_initial_title_uses_reference_labels(text: str, title: str):

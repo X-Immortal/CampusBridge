@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    task_id: int,
+    task_id: UUID,
     *,
     body: ConfirmCompletionRequest,
 ) -> dict[str, Any]:
@@ -75,7 +76,7 @@ def _build_response(
 
 
 def sync_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ConfirmCompletionRequest,
@@ -83,7 +84,7 @@ def sync_detailed(
     """确认履约完成
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ConfirmCompletionRequest):
 
     Raises:
@@ -107,7 +108,7 @@ def sync_detailed(
 
 
 def sync(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ConfirmCompletionRequest,
@@ -115,7 +116,7 @@ def sync(
     """确认履约完成
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ConfirmCompletionRequest):
 
     Raises:
@@ -134,7 +135,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ConfirmCompletionRequest,
@@ -142,7 +143,7 @@ async def asyncio_detailed(
     """确认履约完成
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ConfirmCompletionRequest):
 
     Raises:
@@ -164,7 +165,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ConfirmCompletionRequest,
@@ -172,7 +173,7 @@ async def asyncio(
     """确认履约完成
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ConfirmCompletionRequest):
 
     Raises:

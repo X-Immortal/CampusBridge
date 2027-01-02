@@ -17,7 +17,7 @@ from campusbridge_agent.messages import (
     QuestionCard,
     turn_start,
 )
-from campusbridge_agent.schemas import ApiModel, JsonObject, ToolStatus
+from campusbridge_agent.schemas import UUID_PATTERN, ApiModel, JsonObject, ToolStatus
 from campusbridge_agent.surfaces.service import SurfaceService, SurfaceSnapshot
 from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
 from campusbridge_agent.ui.replies import ReplyText
@@ -234,12 +234,12 @@ def referenced_ids(page: list[HistoryItem]) -> set[str]:
             and item.role == "assistant"
             and isinstance(item.content, str)
         ):
-            references.update(re.findall(r"\]\(cb://surface/([A-Za-z0-9_-]{1,80})\)", item.content))
+            references.update(re.findall(rf"\]\(cb://surface/({UUID_PATTERN})\)", item.content))
         elif (
             isinstance(item, FormReply) and not item.question_id and isinstance(item.payload, dict)
         ):
             key = item.payload.get("surfaceId")
-            if isinstance(key, str):
+            if isinstance(key, str) and re.fullmatch(UUID_PATTERN, key):
                 references.add(key)
     return references
 

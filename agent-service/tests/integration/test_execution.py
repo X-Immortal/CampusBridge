@@ -23,7 +23,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.harness.control import RunControl
 from campusbridge_agent.harness.state import graph_config
@@ -430,7 +430,7 @@ async def test_stop_waits_for_every_started_tool_and_streams_actual_results(
             content="",
             tool_calls=[
                 tool_call("create_task_draft", task_fields(), "draft").tool_calls[0],
-                tool_call("get_task_detail", {"taskId": 69}, "query").tool_calls[0],
+                tool_call("get_task_detail", {"taskId": business_id(69)}, "query").tool_calls[0],
             ],
         )
     )
@@ -470,7 +470,7 @@ async def test_another_session_can_stop_remaining_interrupts_after_partial_reply
     if kind == "approval":
         calls = [
             tool_call("publish_task", task_fields(), "publish"),
-            tool_call("cancel_task", {"taskId": 69}, "cancel"),
+            tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
         ]
     model.enqueue(AIMessage(content="", tool_calls=[item.tool_calls[0] for item in calls]))
     thread = await create_thread(client)
@@ -490,7 +490,7 @@ async def test_another_session_can_stop_remaining_interrupts_after_partial_reply
     assert response.json()["data"] == {"cancelled": True}
     assert len(model.calls) == 1
     assert [call[:2] for call in stub.calls] == (
-        [("GET", "/tasks/69")] if kind == "approval" else []
+        [("GET", f"/tasks/{business_id(69)}")] if kind == "approval" else []
     )
     _, continued = await run(client, thread, forwardedProps={"continue": True})
     assert finished(continued)

@@ -6,9 +6,9 @@ import type { Schema } from '@/api/types'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = defineProps<{
-  reportId: number
+  reportId: string
   snapshot: Schema<'ReportView'>['evidenceSnapshot']
-  files?: number[] | null
+  files?: string[] | null
 }>()
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -18,7 +18,7 @@ function record(value: unknown): value is Record<string, unknown> {
 function evidencePart(part: unknown) {
   if (!record(part)) return ''
   switch (part.type) {
-    case 'image': return typeof part.fileId === 'number' && props.files?.includes(part.fileId) ? part.fileId : '[图片]'
+    case 'image': return typeof part.fileId === 'string' && props.files?.includes(part.fileId) ? { fileId: part.fileId } : '[图片]'
     case 'text': return typeof part.text === 'string' ? part.text : ''
     case 'task': return '[任务 #' + part.taskId + ']'
     case 'post': return '[帖子 #' + part.postId + ']'
@@ -32,14 +32,14 @@ const messages = computed(() => {
   const items: unknown = props.snapshot.messages
   if (!Array.isArray(items)) return []
   return items.filter(record).map(item => ({
-    id: typeof item.id === 'number' ? item.id : undefined,
-    senderId: typeof item.senderId === 'number' ? item.senderId : undefined,
+    id: typeof item.id === 'string' ? item.id : undefined,
+    senderId: typeof item.senderId === 'string' ? item.senderId : undefined,
     time: typeof item.createdAt === 'string' ? formatDateTime(item.createdAt) : undefined,
     parts: Array.isArray(item.parts) ? item.parts.map(evidencePart) : [],
     isTarget: item.id === props.snapshot.targetMessageId
   }))
 })
-const remainingFiles = computed(() => (props.files ?? []).filter(id => !messages.value.some(item => item.parts.includes(id))))
+const remainingFiles = computed(() => (props.files ?? []).filter(id => !messages.value.some(item => item.parts.some(part => typeof part === 'object' && part.fileId === id))))
 </script>
 
 <template>
@@ -55,7 +55,7 @@ const remainingFiles = computed(() => (props.files ?? []).filter(id => !messages
         </div>
         <div class="preserve-lines">
           <template v-for="(part, i) in message.parts" :key="i">
-            <BusinessImage v-if="typeof part === 'number'" :src="reportImageUrl(reportId, part)" alt="消息证据图片" class="business-thumbnail" />
+            <BusinessImage v-if="typeof part === 'object'" :src="reportImageUrl(reportId, part.fileId)" alt="消息证据图片" class="business-thumbnail" />
             <template v-else>{{ part }}</template>
           </template>
         </div>

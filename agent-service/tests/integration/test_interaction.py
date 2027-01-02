@@ -22,7 +22,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.schemas import INPUT_LIMIT
 
@@ -113,12 +113,16 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             await asyncio.wait_for(entered.wait(), timeout=10)
             response, _ = await run(client, thread, "重复运行")
             assert response.status_code == 409, response.text
-            outsider, _ = await run(client, thread, "查看", headers=auth_headers(102))
+            outsider, _ = await run(client, thread, "查看", headers=auth_headers(business_id(102)))
             assert outsider.status_code == 404
-            archived = await client.delete(f"{PREFIX}/threads/{thread}", headers=auth_headers(102))
+            archived = await client.delete(
+                f"{PREFIX}/threads/{thread}", headers=auth_headers(business_id(102))
+            )
             assert archived.status_code == 404
             path = f"{PREFIX}/threads/{thread}/stop"
-            assert (await client.post(path, headers=auth_headers(102))).status_code == 404
+            assert (
+                await client.post(path, headers=auth_headers(business_id(102)))
+            ).status_code == 404
             assert (await client.post(path, headers=auth_headers())).status_code == 200
             await asyncio.wait_for(stopped.wait(), timeout=10)
             _, events = await asyncio.wait_for(running, timeout=10)
@@ -165,7 +169,7 @@ async def test_six_live_streams_can_run_on_independent_threads(settings):
         assert not app.state.services.runs.active
 
 
-async def test_timeline_pages_retain_the_original_inline_surface(settings):
+async def test_timeline_pages_retain_the_original_inline_surface(surface_id, settings):
     model = ScriptedModel()
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -174,26 +178,29 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
             tool_call(
                 "show_ui",
                 {
-                    "surface_id": "tasks",
                     "components": [
                         {"id": "root", "component": "Text", "text": {"path": "/items/0/title"}}
                     ],
-                    "data_model": {"items": [{"taskId": 69, "title": "old"}], "total": 1},
+                    "data_model": {
+                        "items": [{"taskId": business_id(69), "title": "old"}],
+                        "total": 1,
+                    },
                 },
             )
         )
-        content = "符合条件的任务如下。\n\n[附近任务](cb://surface/tasks)\n\n可以按距离筛选。"
+        content = (
+            f"符合条件的任务如下。\n\n[附近任务](cb://surface/{surface_id})\n\n可以按距离筛选。"
+        )
         model.enqueue(AIMessage(content=content))
         _, initial = await run(client, thread, "搜索")
         assert any(
-            isinstance(msg, ToolMessage) and "(cb://surface/tasks)" in msg.text
+            isinstance(msg, ToolMessage) and f"(cb://surface/{surface_id})" in msg.text
             for msg in model.calls[-1]
         )
         model.enqueue(
             tool_call(
                 "update_canvas",
                 {
-                    "surface_id": "tasks",
                     "revision": 1,
                     "data_path": "/items/0/title",
                     "value": "new",
@@ -214,7 +221,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
 
         detail = await page()
         (inline,) = detail["referencedSurfaces"]
-        assert inline["surfaceId"] == "tasks"
+        assert inline["surfaceId"] == surface_id
         whole = detail["timeline"]
         single = await page(limit=1, before=whole[4]["itemId"])
         assert single["timeline"] == [whole[3]] and whole[3]["content"] == content
@@ -236,7 +243,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         ops = inline["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
-            "items": [{"taskId": 69, "title": "old"}],
+            "items": [{"taskId": business_id(69), "title": "old"}],
             "total": 1,
         }
         assert "new" not in str(ops)
@@ -290,7 +297,7 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
             "filters": {
                 "campus_name": "仙林",
                 "types": ["取件", None],
-                "source": "[帖子](cb://post/125)",
+                "source": f"[帖子](cb://post/{business_id(125)})",
             }
         }
         event = {
@@ -301,7 +308,6 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
             tool_call(
                 "show_ui",
                 {
-                    "surface_id": "tasks",
                     "components": [
                         {
                             "id": "root",
@@ -312,7 +318,7 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
                         {"id": "label", "component": "Text", "text": {"path": "/items/0/title"}},
                     ],
                     "data_model": {
-                        "items": [{"taskId": 69, "title": "代取快递"}],
+                        "items": [{"taskId": business_id(69), "title": "代取快递"}],
                         "total": 1,
                         **extra,
                     },
@@ -323,7 +329,7 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         assert finished(first)
 
         action = button_action(first)
-        assert action["context"] == {"task_id": 69, **extra}
+        assert action["context"] == {"task_id": business_id(69), **extra}
         response, events = await run(
             client,
             thread,
@@ -348,7 +354,7 @@ async def test_user_action_is_a_structured_message_and_preserves_title(settings)
         latest = await client.get(f"{PREFIX}/threads/{thread}?limit=2", headers=auth_headers())
         assert latest.json()["data"]["referencedSurfaces"] == detail["referencedSurfaces"]
         assert not any("界面操作数据" in str(item) for item in detail["timeline"])
-        assert detail["referencedSurfaces"][0]["surfaceId"] == "tasks"
+        assert detail["referencedSurfaces"][0]["surfaceId"] == action["surfaceId"]
 
         listed = (await client.get(f"{PREFIX}/threads", headers=auth_headers())).json()["data"][
             "items"
@@ -362,9 +368,9 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
         thread = await create_thread(client)
         action = {
             "name": "open_detail",
-            "surfaceId": "tasks",
+            "surfaceId": business_id(80),
             "sourceComponentId": "root",
-            "context": {"taskId": 69},
+            "context": {"taskId": business_id(69)},
         }
         resume = [{"interruptId": "int-1", "status": "resolved", "payload": {"ok": True}}]
 
@@ -421,7 +427,9 @@ async def test_pending_interrupts_block_form_actions_but_accept_messages(setting
     model = ScriptedModel()
     stub.task["requesterId"] = 202
     model.enqueue(
-        tool_call("accept_task_directly", {"taskId": 69, "termsVersion": 3}, "call_accept")
+        tool_call(
+            "accept_task_directly", {"taskId": business_id(69), "termsVersion": 3}, "call_accept"
+        )
     )
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -431,9 +439,9 @@ async def test_pending_interrupts_block_form_actions_but_accept_messages(setting
 
         action = {
             "name": "open_detail",
-            "surfaceId": "tasks",
+            "surfaceId": business_id(80),
             "sourceComponentId": "root",
-            "context": {"taskId": 69},
+            "context": {"taskId": business_id(69)},
         }
         blocked_action, _ = await run(client, thread, forwardedProps={"userAction": action})
         assert blocked_action.status_code == 409
@@ -446,7 +454,7 @@ async def test_pending_interrupts_block_form_actions_but_accept_messages(setting
         text = "算了，先查查余额"
         _, done = await run(client, thread, text)
         assert finished(done), done
-        assert [call[:2] for call in stub.calls] == [("GET", "/tasks/69")]
+        assert [call[:2] for call in stub.calls] == [("GET", f"/tasks/{business_id(69)}")]
         assert model.calls[-1][-1].text.endswith(text)
         (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
         assert (
@@ -469,22 +477,24 @@ async def test_pending_interrupts_block_form_actions_but_accept_messages(setting
         assert not app.state.services.runs.active
 
 
-async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):
+async def test_button_submits_bound_content_up_to_the_user_message_limit(agent, surface_id):
     client, model, _ = agent
     thread = await create_thread(client)
-    event = {"name": "view", "context": {"taskId": 69, "note": '地点\n"东门"'}}
-    action = {**event, "surfaceId": "tasks", "sourceComponentId": "root"}
+    event = {"name": "view", "context": {"taskId": business_id(69), "note": '地点\n"东门"'}}
+    action = {**event, "surfaceId": surface_id, "sourceComponentId": "root"}
     length = len(json.dumps(action, ensure_ascii=False, separators=(",", ":")))
     event["context"]["note"] += "甲" * (INPUT_LIMIT - length)
     args = {
-        "surface_id": "tasks",
         "components": [
             {
                 "id": "root",
                 "component": "Button",
                 "child": "caption",
                 "action": {
-                    "event": {"name": "view", "context": {"taskId": 69, "note": {"path": "/note"}}}
+                    "event": {
+                        "name": "view",
+                        "context": {"taskId": business_id(69), "note": {"path": "/note"}},
+                    }
                 },
             },
             {"id": "caption", "component": "Text", "text": "查看"},
@@ -507,7 +517,7 @@ async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):
 async def test_invalid_component_returns_a_tool_error_and_allows_correction(agent):
     client, model, _ = agent
     thread = await create_thread(client)
-    args = {"surface_id": "form", "data_model": {}}
+    args = {"data_model": {}}
     model.enqueue(
         tool_call(
             "show_ui",
@@ -531,13 +541,16 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
     assert len([event for event in events if event["type"] == "ACTIVITY_SNAPSHOT"]) == 1
 
 
-async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(agent):
+async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(surface_id, agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["GET", "/tasks/69/applications"] = [
-        {**candidate(7, 202, "小桥", "下午有空"), "createdAt": "2026-05-07T12:00:00Z"}
+    stub.routes["GET", f"/tasks/{business_id(69)}/applications"] = [
+        {
+            **candidate(business_id(7), business_id(202), "小桥", "下午有空"),
+            "createdAt": "2026-05-07T12:00:00Z",
+        }
     ]
-    model.enqueue(tool_call("list_task_applications", {"taskId": 69}, "people"))
+    model.enqueue(tool_call("list_task_applications", {"taskId": business_id(69)}, "people"))
     _, listed = await run(client, thread, "有哪些人申请了？")
     people = next(json.loads(e["content"]) for e in listed if e["type"] == "TOOL_CALL_RESULT")
     assert people[0]["college"] == "软件学院" and people[0]["bio"] == "周末有空"
@@ -545,7 +558,6 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
         tool_call(
             "show_ui",
             {
-                "surface_id": "compare",
                 "components": [
                     {"id": "root", "component": "Column", "children": ["date", "list"]},
                     {"id": "date", "component": "Text", "text": {"path": "/people/0/createdAt"}},
@@ -557,7 +569,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
             },
         )
     )
-    model.enqueue(AIMessage(content="[候选人](cb://surface/compare)"))
+    model.enqueue(AIMessage(content=f"[候选人](cb://surface/{surface_id})"))
     _, events = await run(client, thread, "查看候选人")
     ops = next(e["content"]["a2ui_operations"] for e in events if e["type"] == "ACTIVITY_SNAPSHOT")
     assert ops[-1]["updateDataModel"]["value"] == {"people": people}
@@ -566,7 +578,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
         tool_call(
             "update_canvas",
             {
-                "surface_id": "compare",
+                "surface_id": surface_id,
                 "revision": 1,
                 "data_path": "/people/0/applicationId",
                 "value": 8,
@@ -592,7 +604,7 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
 async def test_inline_references_stay_on_their_own_message(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    text = r"[快递\[甲\]](cb://task/72?version=1)和[搬书](cb://task/69?version=3)"
+    text = rf"[快递\[甲\]](cb://task/{business_id(72)}?version=1)和[搬书](cb://task/{business_id(69)}?version=3)"
     _, events = await run(client, thread, text)
     assert finished(events)
     assert not stub.calls

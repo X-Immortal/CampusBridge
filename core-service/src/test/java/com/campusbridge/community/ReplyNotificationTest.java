@@ -12,10 +12,13 @@ import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.community.mapper.PostMapper;
 import com.campusbridge.community.mapper.ReplyMapper;
+import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.community.service.impl.ReplyServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.Mockito.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verify;
@@ -32,45 +35,45 @@ class ReplyNotificationTest {
     @BeforeEach
     void setUp() {
         Post post = new Post();
-        post.setId(7L);
-        post.setAuthorId(10L);
+        post.setId(uid(7));
+        post.setAuthorId(uid(10));
         post.setTitle("Campus post");
         post.setStatus(PostStatus.PUBLISHED);
-        when(posts.lock(7L)).thenReturn(post);
-        when(posts.incrementReplyCount(7L)).thenReturn(1);
+        when(posts.lock(uid(7))).thenReturn(post);
+        when(posts.incrementReplyCount(uid(7))).thenReturn(1);
         when(replies.insert(any(Reply.class))).thenAnswer(invocation -> {
-            invocation.<Reply>getArgument(0).setId(20L);
+            invocation.<Reply>getArgument(0).setId(uid(20));
             return 1;
         });
     }
 
     @Test
     void topLevelReplyNotifiesPostAuthorAndLinksPost() {
-        service.createReply(30L, 7L, request(null));
-        verify(notifications).publishEvent(new NotificationRequested(10, NotificationType.POST_REPLY, "帖子收到新回复",
-                "帖子“Campus post”：A new reply", RelatedType.POST, 7L, 30L, 20L));
+        service.createReply(uid(30), uid(7), request(null));
+        verify(notifications).publishEvent(new NotificationRequested(uid(10), NotificationType.POST_REPLY, "帖子收到新回复",
+                "帖子“Campus post”：A new reply", RelatedType.POST, uid(7), uid(30), uid(20)));
     }
 
     @Test
     void nestedReplyNotifiesParentReplyAuthor() {
         Reply parent = new Reply();
-        parent.setId(19L);
-        parent.setPostId(7L);
-        parent.setAuthorId(40L);
+        parent.setId(uid(19));
+        parent.setPostId(uid(7));
+        parent.setAuthorId(uid(40));
         parent.setStatus(ReplyStatus.PUBLISHED);
-        when(replies.lock(19L)).thenReturn(parent);
-        service.createReply(30L, 7L, request(19L));
-        verify(notifications).publishEvent(new NotificationRequested(40, NotificationType.POST_REPLY, "你的回复收到新回复",
-                "帖子“Campus post”：A new reply", RelatedType.POST, 7L, 30L, 20L));
+        when(replies.lock(uid(19))).thenReturn(parent);
+        service.createReply(uid(30), uid(7), request(uid(19)));
+        verify(notifications).publishEvent(new NotificationRequested(uid(40), NotificationType.POST_REPLY, "你的回复收到新回复",
+                "帖子“Campus post”：A new reply", RelatedType.POST, uid(7), uid(30), uid(20)));
     }
 
     @Test
     void selfReplyDoesNotCreateNotification() {
-        service.createReply(10L, 7L, request(null));
+        service.createReply(uid(10), uid(7), request(null));
         verifyNoInteractions(notifications);
     }
 
-    private CreateReplyRequest request(Long parentId) {
+    private CreateReplyRequest request(UUID parentId) {
         return new CreateReplyRequest(parentId, "A new reply");
     }
 }

@@ -1,5 +1,6 @@
 package com.campusbridge.governance.controller;
 
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -20,7 +21,6 @@ import com.campusbridge.governance.dto.view.ReviewTicketView;
 import com.campusbridge.governance.service.ReportDecisionService;
 import com.campusbridge.governance.service.ReviewTicketService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.ResponseEntity;
@@ -58,13 +58,13 @@ public class GovernanceAdminController {
 
     @GetMapping("/reports/{id}")
     @Operation(summary = "读取举报及证据快照")
-    public ApiResponse<ReportView> report(@PathVariable @Positive long id) {
+    public ApiResponse<ReportView> report(@PathVariable UUID id) {
         return ApiResponse.success(reports.detail(id));
     }
 
     @GetMapping("/reports/{id}/images/{fileId}")
     @Operation(summary = "读取举报证据图片")
-    public ResponseEntity<Resource> reportImage(@PathVariable @Positive long id, @PathVariable @Positive long fileId) {
+    public ResponseEntity<Resource> reportImage(@PathVariable UUID id, @PathVariable UUID fileId) {
         return reports.image(id, fileId).toResponse();
     }
 
@@ -77,7 +77,7 @@ public class GovernanceAdminController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ModerationDecisionView> dismiss(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
-            @PathVariable @Positive long id, @Valid @RequestBody DismissReportRequest request) {
+            @PathVariable UUID id, @Valid @RequestBody DismissReportRequest request) {
         return ApiResponse.success(ModerationDecisionView.from(reports.dismiss(id, admin.getUserId(), request)));
     }
 
@@ -90,13 +90,13 @@ public class GovernanceAdminController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<ModerationDecisionView> punish(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
-            @PathVariable @Positive long id, @Valid @RequestBody PunishReportRequest request) {
+            @PathVariable UUID id, @Valid @RequestBody PunishReportRequest request) {
         return ApiResponse.success(ModerationDecisionView.from(reports.punish(id, admin.getUserId(), request)));
     }
 
     @GetMapping("/moderation-decisions/{id}")
     @Operation(summary = "读取管理员可见的裁决详情")
-    public ApiResponse<ModerationDecisionView> decision(@PathVariable @Positive long id) {
+    public ApiResponse<ModerationDecisionView> decision(@PathVariable UUID id) {
         return ApiResponse.success(ModerationDecisionView.from(reports.decision(id)));
     }
 
@@ -109,27 +109,27 @@ public class GovernanceAdminController {
 
     @GetMapping("/content-reviews/{id}")
     @Operation(summary = "读取内容审核工单")
-    public ApiResponse<ReviewTicketView> ticket(@PathVariable @Positive long id) {
+    public ApiResponse<ReviewTicketView> ticket(@PathVariable UUID id) {
         return ApiResponse.success(ReviewTicketView.from(tickets.get(id)));
     }
 
     @GetMapping("/content-reviews/{id}/images/{fileId}")
     @Operation(summary = "读取送审内容图片")
-    public ResponseEntity<Resource> ticketImage(@PathVariable @Positive long id, @PathVariable @Positive long fileId) {
+    public ResponseEntity<Resource> ticketImage(@PathVariable UUID id, @PathVariable UUID fileId) {
         return tickets.image(id, fileId).toResponse();
     }
 
     @PostMapping("/content-reviews/{id}/approve")
     @Operation(summary = "核准送审内容")
     public ApiResponse<ReviewTicketView> approve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
-            @PathVariable @Positive long id) {
+            @PathVariable UUID id) {
         return ApiResponse.success(ReviewTicketView.from(tickets.decide(id, admin.getUserId(), true, null)));
     }
 
     @PostMapping("/content-reviews/{id}/reject")
     @Operation(summary = "驳回送审内容")
     public ApiResponse<ReviewTicketView> reject(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal admin,
-            @PathVariable @Positive long id, @Valid @RequestBody ReviewReason body) {
+            @PathVariable UUID id, @Valid @RequestBody ReviewReason body) {
         return ApiResponse.success(ReviewTicketView.from(tickets.decide(id, admin.getUserId(), false, body.reason())));
     }
 }

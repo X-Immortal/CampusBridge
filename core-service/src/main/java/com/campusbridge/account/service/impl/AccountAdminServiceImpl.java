@@ -14,6 +14,7 @@ import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.spi.RelatedType;
 import com.campusbridge.common.web.ApiPaths;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -39,7 +40,7 @@ public class AccountAdminServiceImpl implements AccountAdminService {
 
     @Override
     @Transactional
-    public void disable(long userId, Integer days, String reason) {
+    public void disable(UUID userId, Integer days, String reason) {
         User target = lockUser(userId);
         if (target.getRole() == UserRole.ADMIN) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能封禁管理员账号");
@@ -55,7 +56,7 @@ public class AccountAdminServiceImpl implements AccountAdminService {
 
     @Override
     @Transactional
-    public void enable(long userId) {
+    public void enable(UUID userId) {
         lockUser(userId);
         if (users.enable(userId) == 1) {
             notify(userId, NotificationType.ACCOUNT_ENABLED, "账号解禁", "你的账号已恢复启用。");
@@ -67,7 +68,7 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         users.restoreExpiredAccounts();
     }
 
-    private User lockUser(long userId) {
+    private User lockUser(UUID userId) {
         User user = users.selectByIdForUpdate(userId);
         if (user == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
@@ -75,7 +76,7 @@ public class AccountAdminServiceImpl implements AccountAdminService {
         return user;
     }
 
-    private void notify(long userId, NotificationType type, String title, String content) {
+    private void notify(UUID userId, NotificationType type, String title, String content) {
         events.publishEvent(new NotificationRequested(userId, type, title, content, RelatedType.USER, userId));
     }
 }

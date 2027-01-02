@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,16 +16,16 @@ T = TypeVar("T", bound="MessagePost")
 class MessagePost:
     """
     Attributes:
-        post_id (int):
+        post_id (UUID):
         type_ (MessagePostType):
     """
 
-    post_id: int
+    post_id: UUID
     type_: MessagePostType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        post_id = self.post_id
+        post_id = str(self.post_id)
 
         type_ = self.type_.value
 
@@ -42,7 +43,7 @@ class MessagePost:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        post_id = d.pop("postId")
+        post_id = UUID(d.pop("postId"))
 
         type_ = MessagePostType(d.pop("type"))
 

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -28,10 +29,10 @@ class TaskDraftView:
         delivery_location (None | str):
         description (None | str):
         draft_version (int):
-        id (int):
+        id (UUID):
         location (None | str):
         matching_mode (MatchingMode | None):
-        requester_id (int):
+        requester_id (UUID):
         requires_proof (bool):
         reward_amount (int | None): 线上支付报酬金额（元）
         reward_description (None | str):
@@ -50,10 +51,10 @@ class TaskDraftView:
     delivery_location: None | str
     description: None | str
     draft_version: int
-    id: int
+    id: UUID
     location: None | str
     matching_mode: MatchingMode | None
-    requester_id: int
+    requester_id: UUID
     requires_proof: bool
     reward_amount: int | None
     reward_description: None | str
@@ -101,7 +102,7 @@ class TaskDraftView:
 
         draft_version = self.draft_version
 
-        id = self.id
+        id = str(self.id)
 
         location: None | str
         location = self.location
@@ -112,7 +113,7 @@ class TaskDraftView:
         else:
             matching_mode = self.matching_mode
 
-        requester_id = self.requester_id
+        requester_id = str(self.requester_id)
 
         requires_proof = self.requires_proof
 
@@ -254,7 +255,7 @@ class TaskDraftView:
 
         draft_version = d.pop("draftVersion")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         def _parse_location(data: object) -> None | str:
             if data is None:
@@ -278,7 +279,7 @@ class TaskDraftView:
 
         matching_mode = _parse_matching_mode(d.pop("matchingMode"))
 
-        requester_id = d.pop("requesterId")
+        requester_id = UUID(d.pop("requesterId"))
 
         requires_proof = d.pop("requiresProof")
 

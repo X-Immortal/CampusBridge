@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { afterEach, beforeEach, describe, it } from 'node:test'
 import { AxiosError } from 'axios'
@@ -8,7 +9,7 @@ import { cancelCurrentVerification } from '@/api/account'
 import { useSessionStore } from '@/stores/session'
 
 const token = (nonce: string) => `header.${btoa(JSON.stringify({
-  sub: '2', sid: 'session-2', role: 'USER', verified: true
+  sub: uuid(2), sid: 'session-2', role: 'USER', verified: true
 }))}.${nonce}`
 const initialToken = token('initial')
 const refreshedToken = token('refreshed')
@@ -148,10 +149,10 @@ describe('请求边界', () => {
     configureStore()
     http.defaults.adapter = async config => {
       assert.equal(config.method, 'delete')
-      assert.equal(http.getUri(config), '/api/v1/verifications/current?verificationId=47')
+      assert.equal(http.getUri(config), `/api/v1/verifications/current?verificationId=${uuid(47)}`)
       return success(config, {})
     }
-    await cancelCurrentVerification(47)
+    await cancelCurrentVerification(uuid(47))
   })
 
   it('multipart JSON 带有媒体类型，图片使用重复的 files 键', async () => {
@@ -180,7 +181,7 @@ describe('请求边界', () => {
 
 it('续期返回另一会话的令牌时取消请求并清除原身份', async () => {
   const session = configureStore()
-  const other = 'test.' + btoa(JSON.stringify({ sub: '3', sid: 'other', role: 'USER' })) + '.test'
+  const other = 'test.' + btoa(JSON.stringify({ sub: uuid(3), sid: 'other', role: 'USER' })) + '.test'
   http.defaults.adapter = async config => config.url === '/auth/csrf'
     ? success(config, 'test-csrf')
     : success(config, { accessToken: other })

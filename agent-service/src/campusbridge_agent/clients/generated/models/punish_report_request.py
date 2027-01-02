@@ -22,7 +22,7 @@ class PunishReportRequest:
 
     Attributes:
         decision_note (str):
-        scope (ReportScope): 同一目标下待处理举报的数量和最大编号
+        scope (ReportScope): 同一目标下待处理举报的数量和最新举报 ID
         severity (PunishReportRequestSeverity): 举报处罚等级
         disable_account (bool | None | Unset): 省略或传入 null 时不封禁账号 Default: False.
         disable_days (int | None | Unset):

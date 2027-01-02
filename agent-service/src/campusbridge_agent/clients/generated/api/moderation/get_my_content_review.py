@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -14,7 +15,7 @@ from ...types import Response
 
 def _get_kwargs(
     target_type: GetMyContentReviewTargetType,
-    target_id: int,
+    target_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -60,7 +61,7 @@ def _build_response(
 
 def sync_detailed(
     target_type: GetMyContentReviewTargetType,
-    target_id: int,
+    target_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseAuthorReviewView | ErrorResponse]:
@@ -68,7 +69,7 @@ def sync_detailed(
 
     Args:
         target_type (GetMyContentReviewTargetType):
-        target_id (int):
+        target_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -92,7 +93,7 @@ def sync_detailed(
 
 def sync(
     target_type: GetMyContentReviewTargetType,
-    target_id: int,
+    target_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseAuthorReviewView | ErrorResponse | None:
@@ -100,7 +101,7 @@ def sync(
 
     Args:
         target_type (GetMyContentReviewTargetType):
-        target_id (int):
+        target_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -119,7 +120,7 @@ def sync(
 
 async def asyncio_detailed(
     target_type: GetMyContentReviewTargetType,
-    target_id: int,
+    target_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseAuthorReviewView | ErrorResponse]:
@@ -127,7 +128,7 @@ async def asyncio_detailed(
 
     Args:
         target_type (GetMyContentReviewTargetType):
-        target_id (int):
+        target_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -149,7 +150,7 @@ async def asyncio_detailed(
 
 async def asyncio(
     target_type: GetMyContentReviewTargetType,
-    target_id: int,
+    target_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseAuthorReviewView | ErrorResponse | None:
@@ -157,7 +158,7 @@ async def asyncio(
 
     Args:
         target_type (GetMyContentReviewTargetType):
-        target_id (int):
+        target_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

@@ -8,11 +8,11 @@ import com.campusbridge.chat.entity.UserBlock;
 import com.campusbridge.chat.mapper.UserBlockMapper;
 import com.campusbridge.chat.service.BlockService;
 import com.campusbridge.chat.service.ChatAccess;
+import java.util.UUID;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
 import java.util.List;
 
 @Service
@@ -25,7 +25,7 @@ public class BlockServiceImpl implements BlockService {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public BlockStatusView blockUser(Long currentUserId, Long blockedUserId) {
+    public BlockStatusView blockUser(UUID currentUserId, UUID blockedUserId) {
         access.lockPair(currentUserId, blockedUserId);
         if (!userBlockMapper.exists(currentUserId, blockedUserId)) {
             UserBlock block = new UserBlock();
@@ -41,20 +41,20 @@ public class BlockServiceImpl implements BlockService {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void unblockUser(Long currentUserId, Long blockedUserId) {
+    public void unblockUser(UUID currentUserId, UUID blockedUserId) {
         access.lockExistingPair(currentUserId, blockedUserId);
         userBlockMapper.delete(currentUserId, blockedUserId);
     }
 
     @Override
-    public List<UserBlockView> getBlockedUsers(Long currentUserId) {
+    public List<UserBlockView> getBlockedUsers(UUID currentUserId) {
         return userBlockMapper.selectBlockedUsers(currentUserId).stream().map(row -> row.toView(apiPaths)).toList();
     }
 
     @Override
     public BlockStatusView checkBlock(
-            Long currentUserId,
-            Long targetUserId) {
+            UUID currentUserId,
+            UUID targetUserId) {
         boolean blocked = userBlockMapper.exists(currentUserId, targetUserId);
         return new BlockStatusView(blocked);
     }

@@ -18,9 +18,9 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.HttpStatus;
@@ -54,7 +54,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskView> acceptDirect(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId, @Valid @RequestBody TaskVersionRequest request) {
+            @PathVariable UUID taskId, @Valid @RequestBody TaskVersionRequest request) {
         return ApiResponse.success(matching.acceptDirect(principal.getUserId(), taskId, request.termsVersion()));
     }
 
@@ -67,7 +67,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<TaskView> editTask(@AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long taskId, @Valid @RequestBody EditTaskRequest request) {
+            @PathVariable UUID taskId, @Valid @RequestBody EditTaskRequest request) {
         return ApiResponse.success(taskService.edit(principal.getUserId(), taskId, request));
     }
 
@@ -79,7 +79,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskView> extendTask(@AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive long taskId, @Valid @RequestBody ExtendTaskRequest request) {
+            @PathVariable UUID taskId, @Valid @RequestBody ExtendTaskRequest request) {
         return ApiResponse.success(taskService.extend(principal.getUserId(), taskId, request.deliveryDeadline()));
     }
 
@@ -94,7 +94,7 @@ public class TaskController {
     public ApiResponse<TaskView> createTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreateTaskRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(taskService.createTask(currentUserId, request));
     }
 
@@ -107,7 +107,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public void cancelTask(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId) {
+            @PathVariable UUID taskId) {
         taskService.cancelTask(principal.getUserId(), taskId);
     }
 
@@ -120,9 +120,9 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<CompletionProofView> submitCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody SubmitCompletionRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(CompletionProofView.from(
                 completionService.submitCompletionProof(currentUserId, taskId, request)));
     }
@@ -136,7 +136,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<CompletionProofView> submitCompletionWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestPart("data") SubmitCompletionRequest request,
             @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(CompletionProofView.from(completionService.submitCompletionProof(
@@ -150,9 +150,9 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> readCompletionImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
-            @PathVariable @Positive Long proofId,
-            @PathVariable @Positive Long fileId) {
+            @PathVariable UUID taskId,
+            @PathVariable UUID proofId,
+            @PathVariable UUID fileId) {
         return completionService.readImage(principal.getUserId(), taskId, proofId, fileId).toResponse();
     }
 
@@ -163,7 +163,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> confirmCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody ConfirmCompletionRequest request) {
         completionService.confirmCompletion(principal.getUserId(), taskId, request.proofId());
         return ApiResponse.success();
@@ -176,7 +176,7 @@ public class TaskController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> rejectCompletion(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody CompletionReasonRequest request) {
         completionService.rejectCompletion(principal.getUserId(), taskId, request.proofId(),
                 request.reason());

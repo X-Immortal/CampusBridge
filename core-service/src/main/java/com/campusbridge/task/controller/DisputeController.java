@@ -1,5 +1,6 @@
 package com.campusbridge.task.controller;
 
+import java.util.UUID;
 import org.springframework.security.access.prepost.PreAuthorize;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -17,7 +18,6 @@ import com.campusbridge.task.service.DisputeService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Size;
 import java.util.List;
-import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
@@ -41,7 +41,7 @@ public class DisputeController {
     @PostMapping(value = "/tasks/{taskId}/disputes", consumes = MediaType.APPLICATION_JSON_VALUE)
     @Operation(summary = "发起履约争议")
     public ApiResponse<TaskDisputeView> open(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody OpenDisputeRequest data) {
         return ApiResponse.success(TaskDisputeView.from(
                 service.open(user.getUserId(), taskId, data.reason(), List.of())));
@@ -51,7 +51,7 @@ public class DisputeController {
     @Operation(summary = "附图片发起履约争议")
     public ApiResponse<TaskDisputeView> openWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestPart OpenDisputeRequest data,
             @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(TaskDisputeView.from(service.open(user.getUserId(), taskId, data.reason(),
@@ -61,7 +61,7 @@ public class DisputeController {
     @GetMapping("/disputes/{id}")
     @Operation(summary = "读取履约争议详情")
     public ApiResponse<DisputeView> detail(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long id) {
+            @PathVariable UUID id) {
         return ApiResponse.success(service.read(user.getUserId(), id));
     }
 
@@ -73,7 +73,7 @@ public class DisputeController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> evidence(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long id,
+            @PathVariable UUID id,
             @Valid @RequestBody DisputeEvidenceRequest data) {
         service.supplement(user.getUserId(), id, data.note(), List.of());
         return ApiResponse.success();
@@ -87,7 +87,7 @@ public class DisputeController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<Void> evidenceWithImages(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long id,
+            @PathVariable UUID id,
             @RequestPart("files") @Size(min = 1, max = 9) List<MultipartFile> files,
             @RequestPart(value = "note", required = false) @Size(max = 300) String note) {
         service.supplement(user.getUserId(), id, note, files);
@@ -100,7 +100,7 @@ public class DisputeController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> image(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-                                          @PathVariable @Positive long id, @PathVariable @Positive long fileId) {
+                                          @PathVariable UUID id, @PathVariable UUID fileId) {
         return service.image(user.getUserId(), id, fileId).toResponse();
     }
 
@@ -116,7 +116,7 @@ public class DisputeController {
     @PostMapping("/admin/disputes/{id}/claim")
     @Operation(summary = "认领待裁决争议")
     public ApiResponse<TaskDisputeView> claim(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long id) {
+            @PathVariable UUID id) {
         return ApiResponse.success(TaskDisputeView.from(service.claim(user.getUserId(), id)));
     }
 
@@ -127,9 +127,9 @@ public class DisputeController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<TaskDisputeView> resolve(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal user,
-            @PathVariable @Positive long id, @Valid @RequestBody ResolveDisputeRequest decision) {
+            @PathVariable UUID id, @Valid @RequestBody ResolveDisputeRequest decision) {
         return ApiResponse.success(TaskDisputeView.from(
                 service.resolve(user.getUserId(), id, decision.ruling(), decision.note(),
-                        decision.latestEvidenceId())));
+                        decision.evidenceVersion())));
     }
 }

@@ -1,6 +1,7 @@
 import { renderMarkdown } from '@a2ui/markdown-it'
 import { basicCatalog } from '@a2ui/lit/v0_9'
 import { MessageProcessor, setMarkdownRenderer, type ActionPayload, type A2uiMessage } from '@a2ui/web_core/v0_9'
+import { uuidPattern } from '@/api/uuid'
 import { markRaw, toRaw, type InjectionKey } from 'vue'
 import type { Canvas, AgentSchema } from '@/api/agent'
 
@@ -15,8 +16,10 @@ export const campusCatalog = basicCatalog.derive({
   functions: []
 })
 
+const surfaceLink = new RegExp('^cb://surface/(' + uuidPattern + ')$')
+
 export function surfaceLinkId(href: string) {
-  return /^cb:\/\/surface\/([A-Za-z0-9_-]{1,80})$/.exec(href)?.[1]
+  return surfaceLink.exec(href)?.[1]
 }
 
 export const conversationSurfaces: InjectionKey<{

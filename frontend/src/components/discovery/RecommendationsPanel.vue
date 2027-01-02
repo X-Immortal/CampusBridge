@@ -5,8 +5,8 @@ import { computed, watch } from 'vue'
 import { getRecommendations, listContent } from '@/api/discovery'
 import { useRequest } from '@/composables/useRequest'
 
-const props = defineProps<{ exclude?: number[]; limit?: number; tag?: string; following?: boolean }>()
-const { data, load } = useRequest<{ id?: number; title?: string }[]>()
+const props = defineProps<{ exclude?: string[]; limit?: number; tag?: string; following?: boolean }>()
+const { data, load } = useRequest<{ id?: string; title?: string }[]>()
 
 function reload() {
   const { tag, following: followingOnly } = props

@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    id: int,
+    id: UUID,
     *,
     body: EvidenceWithImagesBody | Unset = UNSET,
 ) -> dict[str, Any]:
@@ -89,7 +90,7 @@ def _build_response(
 
 
 def sync_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: EvidenceWithImagesBody | Unset = UNSET,
@@ -97,7 +98,7 @@ def sync_detailed(
     """提交图片举证
 
     Args:
-        id (int):
+        id (UUID):
         body (EvidenceWithImagesBody | Unset):
 
     Raises:
@@ -121,7 +122,7 @@ def sync_detailed(
 
 
 def sync(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: EvidenceWithImagesBody | Unset = UNSET,
@@ -129,7 +130,7 @@ def sync(
     """提交图片举证
 
     Args:
-        id (int):
+        id (UUID):
         body (EvidenceWithImagesBody | Unset):
 
     Raises:
@@ -148,7 +149,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: EvidenceWithImagesBody | Unset = UNSET,
@@ -156,7 +157,7 @@ async def asyncio_detailed(
     """提交图片举证
 
     Args:
-        id (int):
+        id (UUID):
         body (EvidenceWithImagesBody | Unset):
 
     Raises:
@@ -178,7 +179,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: EvidenceWithImagesBody | Unset = UNSET,
@@ -186,7 +187,7 @@ async def asyncio(
     """提交图片举证
 
     Args:
-        id (int):
+        id (UUID):
         body (EvidenceWithImagesBody | Unset):
 
     Raises:

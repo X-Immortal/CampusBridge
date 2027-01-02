@@ -1,7 +1,7 @@
 import type { TaskDetailView, TaskDraftView } from '../business/api'
 import type { ThreadDetail, ThreadSource } from './assistantApi'
 
-export function taskSource(task: TaskDetailView, displayed?: ReadonlySet<number>): ThreadSource {
+export function taskSource(task: TaskDetailView, displayed?: ReadonlySet<string>): ThreadSource {
   const submission = task.myRole && task.status === 'PENDING_CONFIRMATION' ? task.submissions?.[0] : undefined
   const ready = !submission?.attachments?.some(file => !file.id || !displayed?.has(file.id))
   return { title: task.title, taskId: task.id, termsVersion: task.termsVersion,

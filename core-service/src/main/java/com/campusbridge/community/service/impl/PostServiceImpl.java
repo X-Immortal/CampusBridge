@@ -30,6 +30,7 @@ import com.campusbridge.common.contentcheck.ContentChecker;
 import com.campusbridge.common.event.ContentReviewRequested;
 import com.campusbridge.common.event.ContentReviewWithdrawn;
 import com.campusbridge.common.spi.ContentTarget;
+import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.community.service.PostService;
 import com.campusbridge.file.dto.view.FileContent;
@@ -42,7 +43,6 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
-
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -82,7 +82,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<String> preferredTags(long userId, int limit) {
+    public List<String> preferredTags(UUID userId, int limit) {
         return postInteractionMapper.selectPreferredPostTags(userId, limit);
     }
 
@@ -93,12 +93,12 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public PostView createPost(Long userId, CreatePostRequest request) {
+    public PostView createPost(UUID userId, CreatePostRequest request) {
         return createPost(userId, request, List.of());
     }
 
     @Override
-    public PostView createPost(Long userId, CreatePostRequest request, List<MultipartFile> files) {
+    public PostView createPost(UUID userId, CreatePostRequest request, List<MultipartFile> files) {
         var tags = distinctTags(request.tags());
         var check = check(request.title(), request.content(), tags);
 
@@ -135,7 +135,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<PostView> listByAuthor(long authorId, Long viewer, boolean publicOnly,
+    public PagedResult<PostView> listByAuthor(UUID authorId, UUID viewer, boolean publicOnly,
             String keyword, String tag, PostStatus status, int page, int size) {
         var result = postMapper.selectByAuthor(Page.of(page, size), authorId, viewer, publicOnly,
                 normalizeTagFilter(tag), status, keyword);
@@ -146,7 +146,7 @@ public class PostServiceImpl implements PostService {
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public PagedResult<MyReplyPostView> listPostsRepliedByUser(
-            Long userId, String keyword, String tag, PostStatus status, int page, int size) {
+            UUID userId, String keyword, String tag, PostStatus status, int page, int size) {
         if (userId == null) {
             throw new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED);
         }
@@ -158,8 +158,8 @@ public class PostServiceImpl implements PostService {
             return new PagedResult<>(Collections.emptyList(), page, size, result.getTotal());
         }
 
-        List<Long> postIds = posts.stream().map(PostView.Row::id).toList();
-        Map<Long, List<ReplyView>> repliesByPostId = replyMapper.selectByAuthorAndPostIds(userId, postIds)
+        List<UUID> postIds = posts.stream().map(PostView.Row::id).toList();
+        Map<UUID, List<ReplyView>> repliesByPostId = replyMapper.selectByAuthorAndPostIds(userId, postIds)
                 .stream().map(row -> row.toView(apiPaths))
                 .collect(Collectors.groupingBy(ReplyView::postId));
 
@@ -183,7 +183,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public ReplyLocation locateReply(long postId, long replyId) {
+    public ReplyLocation locateReply(UUID postId, UUID replyId) {
         var location = replyMapper.locate(postId, replyId);
         if (location == null) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
@@ -193,7 +193,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<ReplyView> listReplies(long postId, Long currentUserId, int page, int size, boolean archive) {
+    public PagedResult<ReplyView> listReplies(UUID postId, UUID currentUserId, int page, int size, boolean archive) {
         requireReadablePost(postId, currentUserId, archive);
         if (archive) {
             var result = replyMapper.selectArchive(Page.of(page, size), postId, currentUserId);
@@ -218,10 +218,10 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<ReplyView> listChildren(long postId, long rootId, Long viewer, int page, int size) {
+    public PagedResult<ReplyView> listChildren(UUID postId, UUID rootId, UUID viewer, int page, int size) {
         requireReadablePost(postId, viewer, false);
         var root = replyMapper.selectById(rootId);
-        if (root == null || root.getPostId() != postId
+        if (root == null || !root.getPostId().equals(postId)
                 || root.getRootReplyId() != null || root.getStatus() != ReplyStatus.PUBLISHED) {
             throw new BusinessException(ErrorCode.REPLY_NOT_FOUND);
         }
@@ -230,12 +230,12 @@ public class PostServiceImpl implements PostService {
                 page, size, result.getTotal());
     }
 
-    private PostView findPost(long postId) {
+    private PostView findPost(UUID postId) {
         var row = postMapper.selectDetailById(postId);
         return row == null ? null : row.toView(apiPaths);
     }
 
-    private PostView requireReadablePost(long postId, Long currentUserId, boolean archive) {
+    private PostView requireReadablePost(UUID postId, UUID currentUserId, boolean archive) {
         PostView post = findPost(postId);
         if (post == null || !readable(post.status(), post.authorId(), currentUserId, archive)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
@@ -245,7 +245,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PostDetailView detail(long postId, Long currentUserId, boolean archive) {
+    public PostDetailView detail(UUID postId, UUID currentUserId, boolean archive) {
         var post = requireReadablePost(postId, currentUserId, archive);
         var pinned = post.pinnedReplyId() == null
                 ? null : replyMapper.selectReply(postId, post.pinnedReplyId(), currentUserId);
@@ -268,12 +268,12 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public PostView updatePost(Long userId, Long postId, UpdatePostRequest request) {
+    public PostView updatePost(UUID userId, UUID postId, UpdatePostRequest request) {
         return updatePost(userId, postId, request, null);
     }
 
     @Override
-    public PostView updatePost(Long userId, Long postId, UpdatePostRequest request, List<MultipartFile> files) {
+    public PostView updatePost(UUID userId, UUID postId, UpdatePostRequest request, List<MultipartFile> files) {
         Post post = ownPost(userId, postId);
         PostStatus expectedStatus = post.getStatus();
         if (!expectedStatus.isEditableByAuthor()) {
@@ -307,16 +307,16 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public PostView closePost(Long userId, Long postId) {
+    public PostView closePost(UUID userId, UUID postId) {
         return setCommentsClosed(userId, postId, true);
     }
 
     @Override
-    public PostView reopenPost(Long userId, Long postId) {
+    public PostView reopenPost(UUID userId, UUID postId) {
         return setCommentsClosed(userId, postId, false);
     }
 
-    private PostView setCommentsClosed(long userId, long postId, boolean closed) {
+    private PostView setCommentsClosed(UUID userId, UUID postId, boolean closed) {
         ownPost(userId, postId);
         if (postMapper.setCommentsClosed(postId, closed) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "当前状态不能切换评论开关");
@@ -325,7 +325,7 @@ public class PostServiceImpl implements PostService {
     }
 
     @Override
-    public void deletePost(Long userId, Long postId) {
+    public void deletePost(UUID userId, UUID postId) {
         Post post = ownPost(userId, postId);
         if (postMapper.markDeletedById(postId) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
@@ -337,7 +337,7 @@ public class PostServiceImpl implements PostService {
 
     @Override
     @Transactional(readOnly = true)
-    public FileContent readImage(Long postId, Long fileId, Long currentUserId) {
+    public FileContent readImage(UUID postId, UUID fileId, UUID currentUserId) {
         Post post = postMapper.selectImageOwner(postId, fileId);
         if (post == null || !readable(post.getStatus(), post.getAuthorId(), currentUserId, true)) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
@@ -345,22 +345,22 @@ public class PostServiceImpl implements PostService {
         return fileService.read(fileId);
     }
 
-    private boolean readable(PostStatus status, long author, Long viewer, boolean archive) {
+    private boolean readable(PostStatus status, UUID author, UUID viewer, boolean archive) {
         if (status.isPubliclyVisible()) {
             return true;
         }
         if (viewer == null || (status == PostStatus.DELETED && !archive)) {
             return false;
         }
-        return (viewer == author && status != PostStatus.DELETED) || CurrentCaller.isAdmin(viewer);
+        return (viewer.equals(author) && status != PostStatus.DELETED) || CurrentCaller.isAdmin(viewer);
     }
 
-    private Post ownPost(long userId, long postId) {
+    private Post ownPost(UUID userId, UUID postId) {
         Post post = postMapper.lock(postId);
         if (post == null || post.getStatus() == PostStatus.DELETED) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
         }
-        if (post.getAuthorId() != userId) {
+        if (!post.getAuthorId().equals(userId)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
         return post;
@@ -374,7 +374,7 @@ public class PostServiceImpl implements PostService {
         return tag == null || tag.isBlank() ? null : tag.strip();
     }
 
-    private void insertTags(long postId, List<String> tags) {
+    private void insertTags(UUID postId, List<String> tags) {
         for (int slot = 0; slot < tags.size(); slot++) {
             if (postTags.insert(postId, tags.get(slot), slot) != 1) {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "保存帖子话题标签失败");
@@ -390,9 +390,9 @@ public class PostServiceImpl implements PostService {
         return result;
     }
 
-    private void replaceImages(long userId, long postId, List<Long> keepFileIds, List<MultipartFile> files) {
-        List<Long> previous = postFileMapper.selectFileIds(postId);
-        List<Long> keep = keepFileIds == null ? previous : keepFileIds;
+    private void replaceImages(UUID userId, UUID postId, List<UUID> keepFileIds, List<MultipartFile> files) {
+        List<UUID> previous = postFileMapper.selectFileIds(postId);
+        List<UUID> keep = keepFileIds == null ? previous : keepFileIds;
         if (new HashSet<>(keep).size() != keep.size() || !previous.containsAll(keep)) {
             throw new FieldValidationException("keepFileIds", "只能保留本帖已有且不重复的图片");
         }
@@ -410,15 +410,15 @@ public class PostServiceImpl implements PostService {
         }
     }
 
-    private List<Long> saveImages(long userId, List<Long> keep, List<MultipartFile> files) {
-        List<Long> ids = new ArrayList<>(keep);
+    private List<UUID> saveImages(UUID userId, List<UUID> keep, List<MultipartFile> files) {
+        List<UUID> ids = new ArrayList<>(keep);
         for (var upload : files) {
             ids.add(fileService.save(userId, FilePurpose.POST, upload).getId());
         }
         return ids;
     }
 
-    private void insertImages(long postId, List<Long> ids) {
+    private void insertImages(UUID postId, List<UUID> ids) {
         for (int i = 0; i < ids.size(); i++) {
             if (postFileMapper.insert(postId, ids.get(i), i) != 1) {
                 throw new BusinessException(ErrorCode.INTERNAL_ERROR, "保存帖子图片失败");
@@ -426,7 +426,7 @@ public class PostServiceImpl implements PostService {
         }
     }
 
-    private void requestReview(Post post, List<String> tags, ContentChecker.Result check, List<Long> fileIds) {
+    private void requestReview(Post post, List<String> tags, ContentChecker.Result check, List<UUID> fileIds) {
         if (check.verdict() == ContentChecker.Verdict.REVIEW) {
             events.publishEvent(new ContentReviewRequested(ContentTarget.POST, post.getId(), post.getAuthorId(),
                     Map.of("title", post.getTitle(), "content", post.getContent(), "tags", tags),

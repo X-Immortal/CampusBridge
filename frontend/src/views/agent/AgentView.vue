@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isUuid } from '@/api/uuid'
 import { computed, onMounted, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { onBeforeRouteLeave, onBeforeRouteUpdate, useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, ChevronDown, History, List, PanelRightOpen, SquarePen } from '@lucide/vue'
@@ -34,7 +35,7 @@ const overlay = useMediaQuery('(max-width: 1100px)')
 const opening = shallowRef<Message>()
 const history = ref(false)
 const settings = ref(false)
-const id = computed(() => String(route.params.threadId || ''))
+const id = computed(() => String(route.params.threadId || '').toLowerCase())
 const thread = computed(() => id.value ? store.conversation(id.value) : undefined)
 const draft = computed(() => drafts.draft(id.value || drafts.active))
 const panel = computed(() => thread.value?.canvases.panel)
@@ -105,9 +106,9 @@ onTabChange(change => {
 })
 
 onMounted(() => {
-  const draftId = Number(route.query.draft)
+  const draftId = route.query.draft
   const draftVersion = Number(route.query.version)
-  if (Number.isSafeInteger(draftId) && draftId > 0 && Number.isSafeInteger(draftVersion) && draftVersion > 0) {
+  if (isUuid(draftId) && Number.isSafeInteger(draftVersion) && draftVersion > 0) {
     drafts.attach({ type: 'draft', draftId, draftVersion })
     void router.replace(drafts.target)
   }

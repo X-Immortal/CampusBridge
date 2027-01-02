@@ -1,7 +1,6 @@
 import asyncio
 import json
 from contextlib import asynccontextmanager
-from secrets import randbelow
 from unittest.mock import AsyncMock
 from uuid import uuid4
 
@@ -25,7 +24,7 @@ from scripted import (
     task_fields,
     tool_call,
 )
-from support import PNG, HashEmbeddings, auth_headers
+from support import PNG, HashEmbeddings, auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.main import create_app
@@ -59,7 +58,7 @@ def business_route():
 
 @pytest.fixture
 def uid():
-    return 10000 + randbelow(100000000)
+    return uuid4()
 
 
 @asynccontextmanager
@@ -85,7 +84,7 @@ async def memory_agent(settings, business_route):
 
 async def test_account_memory_setting_is_private_and_strict(app, uid):
     async with http_client(app) as client:
-        alice, bob = auth_headers(uid), auth_headers(uid + 1)
+        alice, bob = auth_headers(uid), auth_headers(uuid4())
         defaults = {"memoryEnabled": True}
         assert (await client.get(SETTINGS, headers=alice)).json()["data"] == defaults
         for bad in [None, 0, "false", 1]:
@@ -93,7 +92,7 @@ async def test_account_memory_setting_is_private_and_strict(app, uid):
                 await client.patch(SETTINGS, json={"memoryEnabled": bad}, headers=alice)
             ).status_code == 400
         assert (
-            await client.patch(SETTINGS, json={"userId": 912}, headers=alice)
+            await client.patch(SETTINGS, json={"userId": business_id(912)}, headers=alice)
         ).status_code == 400
         assert (
             await client.patch(SETTINGS, json={"confirmImportantActions": False}, headers=alice)
@@ -208,7 +207,7 @@ async def test_photo_and_form_turns_limit_the_batch_without_sending_raw_data(set
         thread = await create_thread(client, headers)
         await run(client, thread, "第一轮已经超出最近六轮", headers=headers)
         photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
-        action = {"name": "preview", "surfaceId": "draft", "sourceComponentId": "editor"}
+        action = {"name": "preview", "surfaceId": business_id(80), "sourceComponentId": "editor"}
         await run(client, thread, [photo], headers=headers)
         await run(client, thread, headers=headers, forwardedProps={"userAction": action})
         for text in ["在仙林", "晚上有空", "经常打球", "周末也行"]:
@@ -384,7 +383,7 @@ async def test_reset_limits_future_batches_and_keeps_existing_context(settings, 
 
 async def test_model_crud_is_account_scoped_and_does_not_reextract(memory_agent, uid):
     client, model, extractor, services = memory_agent
-    other = uid + 1
+    other = uuid4()
     owned = await create_thread(client, auth_headers(uid))
     unrelated = await create_thread(client, auth_headers(other))
     before, after = "我平时在仙林校区取件", "我平时在鼓楼校区取件"
@@ -435,7 +434,7 @@ async def test_background_search_is_independent_of_input_kind_and_active_query(m
     sdk.search = AsyncMock(wraps=sdk.search)
     headers = auth_headers(uid)
     photo = {"type": "image", "source": {"type": "data", "mimeType": "image/png", "value": PNG}}
-    action = {"name": "preview", "surfaceId": "draft", "sourceComponentId": "editor"}
+    action = {"name": "preview", "surfaceId": business_id(80), "sourceComponentId": "editor"}
     for message, props in [("你好", {}), ([photo], {}), (None, {"userAction": action})]:
         thread = await create_thread(client, headers)
         sdk.search.reset_mock()
@@ -627,7 +626,8 @@ async def test_partial_sdk_clear_is_not_reported_as_success(memory_agent, uid):
 async def test_account_switch_filters_tools_and_restarts_extraction_on_shared_graph(settings, uid):
     settings.memory_extraction_turns = 3
     headers = auth_headers(uid)
-    other = auth_headers(uid + 1)
+    other_uid = uuid4()
+    other = auth_headers(other_uid)
     async with memory_app(settings) as (client, model, extractor, services), asyncio.timeout(20):
         sdk = services.memories.client
         sdk.search = AsyncMock(wraps=sdk.search)
@@ -656,8 +656,8 @@ async def test_account_switch_filters_tools_and_restarts_extraction_on_shared_gr
         await run(client, second, "我喜欢游泳", headers=other)
         assert model.bound_tools == tools
         assert sdk.search.await_args is not None
-        assert sdk.search.await_args.kwargs["filters"] == {"user_id": str(uid + 1)}
-        assert set(pending) == {(uid + 1, second)}
+        assert sdk.search.await_args.kwargs["filters"] == {"user_id": str(other_uid)}
+        assert set(pending) == {(other_uid, second)}
 
         assert (
             await client.patch(SETTINGS, json={"memoryEnabled": True}, headers=headers)
@@ -672,17 +672,18 @@ async def test_account_switch_filters_tools_and_restarts_extraction_on_shared_gr
         sdk.add.assert_awaited_once()
         batch = sdk.add.await_args.args[0]
         assert "关闭期间" not in str(batch) and "新交流第1轮" in str(batch)
-        assert set(pending) == {(uid + 1, second)}
+        assert set(pending) == {(other_uid, second)}
         assert sdk.search.await_count == 2
 
 
 async def test_disabled_account_and_clear_all_preserve_history_and_other_users(memory_agent, uid):
+    other_uid = uuid4()
     client, model, _, services = memory_agent
     headers = auth_headers(uid)
     text = "平时周三下午有空"
     sdk = services.memories.client
     await sdk.add(text, user_id=str(uid), infer=False)
-    await sdk.add(text, user_id=str(uid + 1), infer=False)
+    await sdk.add(text, user_id=str(other_uid), infer=False)
     thread = await create_thread(client, headers)
     await run(client, thread, text, headers=headers)
     (saved,) = recalled(model.calls[0])
@@ -701,7 +702,7 @@ async def test_disabled_account_and_clear_all_preserve_history_and_other_users(m
     assert (await sdk.get(saved["memory_id"]))["memory"] == text
     assert (await client.delete(MEMORIES, headers=headers)).status_code == 200
     assert not await sdk.get(saved["memory_id"])
-    assert (await sdk.get_all(filters={"user_id": str(uid + 1)}))["results"]
+    assert (await sdk.get_all(filters={"user_id": str(other_uid)}))["results"]
     assert not (await client.get(SETTINGS, headers=headers)).json()["data"]["memoryEnabled"]
     assert (await client.get(MEMORIES, headers=headers)).status_code == 405
     assert (
@@ -721,13 +722,17 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
     stub = BusinessStub()
     stub.balance = 0
     fields = task_fields()
-    stub.save(99, fields)
-    stub.routes[("POST", "/task-drafts/99/publish")] = error_response(
+    stub.save(business_id(99), fields)
+    stub.routes[("POST", f"/task-drafts/{business_id(99)}/publish")] = error_response(
         409, ErrorResponseCode.INSUFFICIENT_POINTS, "积分不足"
     )
     model.enqueue(
         tool_call("get_my_points", {}, "balance"),
-        tool_call("publish_task_draft", {"draftId": 99, "draftVersion": 1, **fields}, "publish"),
+        tool_call(
+            "publish_task_draft",
+            {"draftId": business_id(99), "draftVersion": 1, **fields},
+            "publish",
+        ),
     )
 
     business_route.side_effect = stub.respond
@@ -743,12 +748,15 @@ async def test_stale_balance_memory_cannot_replace_live_balance(memory_agent, bu
         if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "balance"
     )
     assert points["balance"] == 0
-    assert [call[:2] for call in stub.calls] == [("GET", "/points"), ("GET", "/task-drafts/99")]
+    assert [call[:2] for call in stub.calls] == [
+        ("GET", "/points"),
+        ("GET", f"/task-drafts/{business_id(99)}"),
+    ]
     _, events = await run(client, thread, resume=approval(start), headers=headers)
     assert finished(events)
     assert any(
         "INSUFFICIENT_POINTS" in e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"
     )
     assert [path for method, path, *_ in stub.calls if method == "POST"] == [
-        "/task-drafts/99/publish"
+        f"/task-drafts/{business_id(99)}/publish"
     ]

@@ -6,7 +6,7 @@ import { announceChange, onTabChange } from './tabChanges'
 type Kind = Schema<'CreatePostInteractionRequest'>['type']
 export type ReactionSnapshot = Pick<Schema<'PostView'>, 'viewerLiked' | 'viewerMarked' | 'likeCount' | 'markCount'>
 
-export function usePostReactions(postId: () => number | undefined, snapshot: () => ReactionSnapshot) {
+export function usePostReactions(postId: () => string | undefined, snapshot: () => ReactionSnapshot) {
   const liked = ref<boolean>()
   const marked = ref<boolean>()
   const likeCount = ref(0)

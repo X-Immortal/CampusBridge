@@ -6,10 +6,10 @@ import com.baomidou.mybatisplus.annotation.IdType;
 import com.baomidou.mybatisplus.annotation.TableId;
 import com.baomidou.mybatisplus.annotation.TableName;
 import com.campusbridge.community.enums.PostStatus;
+import java.util.UUID;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
-
 import java.time.LocalDateTime;
 
 @Data
@@ -17,9 +17,9 @@ import java.time.LocalDateTime;
 @AllArgsConstructor
 @TableName("posts")
 public class Post {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long authorId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID authorId;
     private String title;
     private String content;
     private PostStatus status;
@@ -27,7 +27,7 @@ public class Post {
     private Integer replyCount;
     private Integer likeCount;
     private Integer markCount;
-    private Long pinnedReplyId;
+    private UUID pinnedReplyId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     @TableField(fill = FieldFill.INSERT_UPDATE)

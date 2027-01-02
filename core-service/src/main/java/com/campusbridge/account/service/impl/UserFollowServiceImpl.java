@@ -7,6 +7,7 @@ import com.campusbridge.account.mapper.UserFollowMapper;
 import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.account.service.AccountReadService;
 import com.campusbridge.account.service.UserFollowService;
+import com.campusbridge.common.store.OrderedUserPair;
 import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
@@ -14,6 +15,7 @@ import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
@@ -32,8 +34,8 @@ public class UserFollowServiceImpl implements UserFollowService {
 
     @Override
     @Transactional(isolation = Isolation.READ_COMMITTED)
-    public void follow(long follower, long followee) {
-        if (follower == followee) {
+    public void follow(UUID follower, UUID followee) {
+        if (follower.equals(followee)) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "不能关注自己");
         }
         if (!Integer.valueOf(1).equals(users.enabledForShare(followee))) {
@@ -52,30 +54,31 @@ public class UserFollowServiceImpl implements UserFollowService {
 
     @Override
     @Transactional
-    public void unfollow(long follower, long followee) {
+    public void unfollow(UUID follower, UUID followee) {
         follows.delete(follower, followee);
     }
 
     @Override
     @Transactional
-    public void unfollowBoth(long first, long second) {
-        follows.delete(Math.min(first, second), Math.max(first, second));
-        follows.delete(Math.max(first, second), Math.min(first, second));
+    public void unfollowBoth(UUID first, UUID second) {
+        var pair = new OrderedUserPair(first, second);
+        follows.delete(pair.first(), pair.second());
+        follows.delete(pair.second(), pair.first());
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<UserFollowView> following(long userId, int page, int size) {
+    public PagedResult<UserFollowView> following(UUID userId, int page, int size) {
         return connections(userId, page, size, true);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<UserFollowView> followers(long userId, int page, int size) {
+    public PagedResult<UserFollowView> followers(UUID userId, int page, int size) {
         return connections(userId, page, size, false);
     }
 
-    private PagedResult<UserFollowView> connections(long userId, int page, int size, boolean following) {
+    private PagedResult<UserFollowView> connections(UUID userId, int page, int size, boolean following) {
         if (!accounts.exists(userId)) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
@@ -85,7 +88,7 @@ public class UserFollowServiceImpl implements UserFollowService {
     }
 
     @Override
-    public UserFollowSummary summary(long userId, Long viewer) {
+    public UserFollowSummary summary(UUID userId, UUID viewer) {
         return follows.selectSummary(userId, viewer);
     }
 }

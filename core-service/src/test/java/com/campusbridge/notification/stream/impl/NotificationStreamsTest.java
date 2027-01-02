@@ -17,6 +17,7 @@ import org.mockito.ArgumentCaptor;
 import org.springframework.web.servlet.mvc.method.annotation.SseEmitter;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.doAnswer;
@@ -30,14 +31,14 @@ import static org.mockito.Mockito.when;
 class NotificationStreamsTest {
     private static AuthService sessions() {
         AuthService auth = mock(AuthService.class);
-        when(auth.requireActiveSession("old", 1L)).thenReturn(Instant.now().plusSeconds(60));
+        when(auth.requireActiveSession("old", uid(1))).thenReturn(Instant.now().plusSeconds(60));
         return auth;
     }
 
     @Test
     void revocationClosesOnlyThatSessionAndDiscardsQueuedUpdatesBeforeReturning() throws Exception {
         AuthService sessions = sessions();
-        when(sessions.requireActiveSession("other", 1L)).thenReturn(Instant.now().plusSeconds(60));
+        when(sessions.requireActiveSession("other", uid(1))).thenReturn(Instant.now().plusSeconds(60));
         var jobs = new ArrayDeque<Runnable>();
         var old = mock(SseEmitter.class);
         var second = mock(SseEmitter.class);
@@ -50,14 +51,14 @@ class NotificationStreamsTest {
                 return emitters.removeFirst();
             }
         };
-        streams.subscribe(1L, "old");
-        streams.subscribe(1L, "other");
-        streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, 3));
-        streams.revoke(new SessionRevoked(1L, "old"));
+        streams.subscribe(uid(1), "old");
+        streams.subscribe(uid(1), "other");
+        streams.changed(new NotificationChanged(uid(1), NotificationStreamEvent.CREATED, 3));
+        streams.revoke(new SessionRevoked(uid(1), "old"));
         verify(old, never()).complete();
         streams.heartbeat();
-        verify(sessions).requireActiveSession("old", 1L);
-        verify(sessions).requireActiveSession("other", 1L);
+        verify(sessions).requireActiveSession("old", uid(1));
+        verify(sessions).requireActiveSession("other", uid(1));
         verifyNoMoreInteractions(sessions);
         while (!jobs.isEmpty()) {
             jobs.remove().run();
@@ -73,7 +74,7 @@ class NotificationStreamsTest {
         var emitter = mock(SseEmitter.class);
         var jobs = new ArrayDeque<Runnable>();
         AuthService sessions = sessions();
-        when(sessions.requireActiveSession("stale", 1L))
+        when(sessions.requireActiveSession("stale", uid(1)))
                 .thenThrow(new BusinessException(ErrorCode.AUTHENTICATION_REQUIRED));
         var streams = new NotificationStreamsImpl(sessions, jobs::add) {
             @Override
@@ -81,10 +82,10 @@ class NotificationStreamsTest {
                 return emitter;
             }
         };
-        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> streams.subscribe(1L, "stale"));
-        streams.subscribe(1L, "old");
+        assertRejected(ErrorCode.AUTHENTICATION_REQUIRED, () -> streams.subscribe(uid(1), "stale"));
+        streams.subscribe(uid(1), "old");
         for (int i = 0; i < 70; i++) {
-            streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, i));
+            streams.changed(new NotificationChanged(uid(1), NotificationStreamEvent.CREATED, i));
         }
         while (!jobs.isEmpty()) {
             jobs.remove().run();
@@ -115,10 +116,10 @@ class NotificationStreamsTest {
                     return emitter;
                 }
             };
-            streams.subscribe(1L, "old");
+            streams.subscribe(uid(1), "old");
             assertThat(started.await(5, TimeUnit.SECONDS)).isTrue();
-            streams.changed(new NotificationChanged(1L, NotificationStreamEvent.CREATED, 1));
-            streams.revoke(new SessionRevoked(1L, "old"));
+            streams.changed(new NotificationChanged(uid(1), NotificationStreamEvent.CREATED, 1));
+            streams.revoke(new SessionRevoked(uid(1), "old"));
             streams.stop();
             verify(emitter, never()).complete();
             release.countDown();
@@ -141,12 +142,12 @@ class NotificationStreamsTest {
                 return emitter;
             }
         };
-        streams.subscribe(1L, "old");
+        streams.subscribe(uid(1), "old");
         var callback = ArgumentCaptor.forClass(Runnable.class);
         verify(emitter).onCompletion(callback.capture());
 
         callback.getValue().run();
-        streams.revoke(new SessionRevoked(1L, "old"));
+        streams.revoke(new SessionRevoked(uid(1), "old"));
         jobs.removeFirst().run();
 
         verify(emitter, never()).send(any(SseEmitter.SseEventBuilder.class));
@@ -165,7 +166,7 @@ class NotificationStreamsTest {
             }
         };
 
-        streams.subscribe(1L, "old");
+        streams.subscribe(uid(1), "old");
         streams.stop();
 
         verify(emitter).complete();

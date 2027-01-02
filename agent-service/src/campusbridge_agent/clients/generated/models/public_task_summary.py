@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -27,7 +28,7 @@ class PublicTaskSummary:
         deadline (datetime.datetime):
         delivery_deadline (datetime.datetime):
         delivery_location (None | str):
-        id (int):
+        id (UUID):
         location (str):
         matching_mode (PublicTaskSummaryMatchingMode): 接单模式
         reward_amount (int | None): 线上支付报酬金额（元）
@@ -44,7 +45,7 @@ class PublicTaskSummary:
     deadline: datetime.datetime
     delivery_deadline: datetime.datetime
     delivery_location: None | str
-    id: int
+    id: UUID
     location: str
     matching_mode: PublicTaskSummaryMatchingMode
     reward_amount: int | None
@@ -69,7 +70,7 @@ class PublicTaskSummary:
         delivery_location: None | str
         delivery_location = self.delivery_location
 
-        id = self.id
+        id = str(self.id)
 
         location = self.location
 
@@ -133,7 +134,7 @@ class PublicTaskSummary:
 
         delivery_location = _parse_delivery_location(d.pop("deliveryLocation"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         location = d.pop("location")
 

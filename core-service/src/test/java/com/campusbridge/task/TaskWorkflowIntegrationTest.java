@@ -22,6 +22,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestIds.uid;
 import static com.campusbridge.support.TestImages.png;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
@@ -49,21 +50,21 @@ class TaskWorkflowIntegrationTest {
 
     @BeforeEach
     void session() {
-        bearer = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, true, SESSION);
+        bearer = "Bearer " + tokens.issueAccessToken(uid(51), UserRole.USER, true, SESSION);
     }
 
     @Test
     void directAcceptanceRequiresTheVersionAndReturnsTheTask() throws Exception {
         var row = new Task();
-        row.setId(25L);
+        row.setId(uid(25));
         row.setStatus(TaskStatus.IN_PROGRESS);
-        when(matching.acceptDirect(51, 25, 1)).thenReturn(com.campusbridge.task.dto.view.TaskView.from(row));
-        mvc.perform(post("/tasks/25/accept")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/tasks/25/accept").header("Authorization", bearer))
+        when(matching.acceptDirect(uid(51), uid(25), 1)).thenReturn(com.campusbridge.task.dto.view.TaskView.from(row));
+        mvc.perform(post("/tasks/" + uid(25) + "/accept")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/tasks/" + uid(25) + "/accept").header("Authorization", bearer))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/tasks/25/accept").header("Authorization", bearer)
+        mvc.perform(post("/tasks/" + uid(25) + "/accept").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"termsVersion\":1}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(25))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(uid(25).toString()))
                 .andExpect(jsonPath("$.data.status").value("IN_PROGRESS"));
     }
 
@@ -71,13 +72,14 @@ class TaskWorkflowIntegrationTest {
     void draftAndFormalPublishUseDifferentValidationRules() throws Exception {
         when(drafts.insert(any(TaskDraft.class))).thenAnswer(invocation -> {
             TaskDraft draft = invocation.getArgument(0);
-            draft.setId(25L);
+            draft.setId(uid(25));
             return 1;
         });
         mvc.perform(post("/task-drafts").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
-                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").value(25));
-        mvc.perform(post("/task-drafts/25/publish").param("draftVersion", "1").header("Authorization", bearer)
+                .andExpect(status().isCreated()).andExpect(jsonPath("$.data.id").value(uid(25).toString()));
+        mvc.perform(post("/task-drafts/" + uid(25) + "/publish").param("draftVersion", "1").header("Authorization",
+                bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
     }
@@ -86,7 +88,7 @@ class TaskWorkflowIntegrationTest {
     void draftsRequireAuthenticationAndVerification() throws Exception {
         mvc.perform(get("/task-drafts"))
                 .andExpect(status().isUnauthorized());
-        String unverified = "Bearer " + tokens.issueAccessToken(51L, UserRole.USER, false, SESSION);
+        String unverified = "Bearer " + tokens.issueAccessToken(uid(51), UserRole.USER, false, SESSION);
         mvc.perform(post("/task-drafts").header("Authorization", unverified)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isForbidden())
@@ -96,41 +98,41 @@ class TaskWorkflowIntegrationTest {
 
     @Test
     void editingRequiresCompleteTermsAndRepostingUsesCreation() throws Exception {
-        mvc.perform(put("/tasks/25")
+        mvc.perform(put("/tasks/" + uid(25))
                         .header("Authorization", bearer).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/tasks/25/resend").header("Authorization", bearer)
+        mvc.perform(post("/tasks/" + uid(25) + "/resend").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isNotFound());
     }
 
     @Test
     void authenticatedCancellationReturnsNoContent() throws Exception {
-        mvc.perform(post("/tasks/25/cancel")).andExpect(status().isUnauthorized());
-        mvc.perform(post("/tasks/25/cancel").header("Authorization", bearer))
+        mvc.perform(post("/tasks/" + uid(25) + "/cancel")).andExpect(status().isUnauthorized());
+        mvc.perform(post("/tasks/" + uid(25) + "/cancel").header("Authorization", bearer))
                 .andExpect(status().isNoContent()).andExpect(content().string(""));
-        verify(tasks).cancelTask(51L, 25L);
+        verify(tasks).cancelTask(uid(51), uid(25));
     }
 
     @Test
     void participantsCanSubmitEvidenceButOnlyAdministratorsMayClaimTheDispute() throws Exception {
         var dispute = new TaskDispute();
-        dispute.setId(10L);
-        dispute.setTaskId(25L);
-        when(disputes.open(51, 25, "未完成交付", List.of())).thenReturn(dispute);
-        mvc.perform(post("/tasks/25/disputes").header("Authorization", bearer)
+        dispute.setId(uid(10));
+        dispute.setTaskId(uid(25));
+        when(disputes.open(uid(51), uid(25), "未完成交付", List.of())).thenReturn(dispute);
+        mvc.perform(post("/tasks/" + uid(25) + "/disputes").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reason\":\"未完成交付\"}"))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(10));
-        verify(disputes).open(51, 25, "未完成交付", List.of());
-        mvc.perform(post("/disputes/10/evidence").header("Authorization", bearer)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.id").value(uid(10).toString()));
+        verify(disputes).open(uid(51), uid(25), "未完成交付", List.of());
+        mvc.perform(post("/disputes/" + uid(10) + "/evidence").header("Authorization", bearer)
                         .contentType(MediaType.APPLICATION_JSON).content("{\"note\":\"补充情况\"}"))
                 .andExpect(status().isOk());
-        verify(disputes).supplement(51, 10, "补充情况", List.of());
+        verify(disputes).supplement(uid(51), uid(10), "补充情况", List.of());
         var image = png("files", "evidence.png");
-        mvc.perform(multipart("/disputes/10/evidence/images").file(image).header("Authorization", bearer))
+        mvc.perform(multipart("/disputes/" + uid(10) + "/evidence/images").file(image).header("Authorization", bearer))
                 .andExpect(status().isOk());
-        verify(disputes).supplement(51, 10, null, List.of(image));
-        mvc.perform(post("/admin/disputes/10/claim").header("Authorization", bearer))
+        verify(disputes).supplement(uid(51), uid(10), null, List.of(image));
+        mvc.perform(post("/admin/disputes/" + uid(10) + "/claim").header("Authorization", bearer))
                 .andExpect(status().isForbidden());
     }
 }

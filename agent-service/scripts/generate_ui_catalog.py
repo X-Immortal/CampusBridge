@@ -10,7 +10,7 @@ from campusbridge_agent.ui import catalog
 
 PROJECT = Path(__file__).resolve().parents[1]
 
-TOOL_GUIDE = """用 show_ui 生成内嵌界面。把返回的 Markdown 链接放在本轮最终回复中需要显示界面的位置，前后留空行。每个界面引用一次，可用描述性文字替换链接文字。
+TOOL_GUIDE = """新建界面和画布的 surface_id 由系统分配。用 show_ui 生成内嵌界面。把返回的 Markdown 链接放在本轮最终回复中需要显示界面的位置，前后留空行。每个界面引用一次，可用描述性文字替换链接文字。
 用 open_canvas 新建可跨轮次编辑的 Canvas，填写标题 title 和概括用途与主要内容的 summary。用 list_canvases 查找本会话的画布，打开已有画布时只传 surface_id。会话一次只打开一份画布，切换会保留原画布。仅需查阅时用 get_canvas。
 根据用户关心的内容组织 data_model，选择布局、文字和输入控件。用 {"path":"/字段名"} 绑定数据。
 组件在 components 中平铺，根组件编号为 root，父组件用编号引用子组件。List 的 children 可用 {"componentId":"row","path":"/items"} 逐项套用行布局。
@@ -26,7 +26,6 @@ TOOL_GUIDE = """用 show_ui 生成内嵌界面。把返回的 Markdown 链接放
 
 ```json
 {
-  "surface_id": "pickup",
   "components": [
     {"id": "root", "component": "Column", "children": ["location", "send"]},
     {"id": "location", "component": "TextField", "label": "取件地点", "value": {"path": "/location"}},

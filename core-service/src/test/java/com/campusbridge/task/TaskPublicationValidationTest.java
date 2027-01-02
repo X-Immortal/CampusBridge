@@ -17,6 +17,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.http.MediaType;
 
+import static com.campusbridge.support.TestIds.uid;
 import static com.campusbridge.support.TestImages.png;
 import static org.hamcrest.Matchers.hasItem;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,21 +52,21 @@ class TaskPublicationValidationTest extends ControllerTestSupport {
 
     @Test
     void draftUpdateRequiresPositiveVersionButAcceptsIncompleteTerms() throws Exception {
-        mvc.perform(put("/task-drafts/11").contentType(MediaType.APPLICATION_JSON).content("{}"))
+        mvc.perform(put("/task-drafts/" + uid(11)).contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(put("/task-drafts/11").param("draftVersion", "0")
+        mvc.perform(put("/task-drafts/" + uid(11)).param("draftVersion", "0")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isBadRequest());
         verifyNoInteractions(drafts);
-        mvc.perform(put("/task-drafts/11").param("draftVersion", "1")
+        mvc.perform(put("/task-drafts/" + uid(11)).param("draftVersion", "1")
                         .contentType(MediaType.APPLICATION_JSON).content("{}"))
                 .andExpect(status().isOk());
-        verify(drafts).update(eq(7L), eq(11L), eq(1), any(SaveTaskDraftRequest.class));
+        verify(drafts).update(eq(uid(7)), eq(uid(11)), eq(1), any(SaveTaskDraftRequest.class));
     }
 
     @Test
     void draftUpdateRejectsOverlongLocation() throws Exception {
-        mvc.perform(put("/task-drafts/11").param("draftVersion", "1").contentType(MediaType.APPLICATION_JSON)
+        mvc.perform(put("/task-drafts/" + uid(11)).param("draftVersion", "1").contentType(MediaType.APPLICATION_JSON)
                         .content(json.writeValueAsString(Map.of("location", "x".repeat(121)))))
                 .andExpect(status().isBadRequest()).andExpect(jsonPath("$.errors[*].field", hasItem("location")));
         verifyNoInteractions(tasks, drafts);
@@ -77,7 +78,7 @@ class TaskPublicationValidationTest extends ControllerTestSupport {
         mvc.perform(post("/task-drafts")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated());
-        verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
+        verify(drafts).create(eq(uid(7)), any(SaveTaskDraftRequest.class));
 
         mvc.perform(post("/tasks")
                         .contentType(MediaType.APPLICATION_JSON).content(body))
@@ -108,7 +109,7 @@ class TaskPublicationValidationTest extends ControllerTestSupport {
     }
 
     @ParameterizedTest
-    @ValueSource(strings = {"/tasks", "/task-drafts", "/task-drafts/1/publish"})
+    @ValueSource(strings = {"/tasks", "/task-drafts", "/task-drafts/01950000-0000-7000-8000-000000000001/publish"})
     void taskPublicationRejectsUnsupportedAttachments(String path) throws Exception {
         mvc.perform(multipart(path)
                         .file(png("files", "photo.png")))
@@ -124,7 +125,7 @@ class TaskPublicationValidationTest extends ControllerTestSupport {
     void createAndDraftPublicationRequireEveryFormalField(String field) throws Exception {
         var body = (ObjectNode) json.readTree(SUBMISSION);
         body.remove(field);
-        for (String path : List.of("/tasks", "/task-drafts/1/publish")) {
+        for (String path : List.of("/tasks", "/task-drafts/" + uid(1) + "/publish")) {
             var request = post(path);
             if (path.endsWith("/publish")) {
                 request.param("draftVersion", "1");
@@ -143,6 +144,6 @@ class TaskPublicationValidationTest extends ControllerTestSupport {
     void draftsAcceptIncompleteRewardFields(String reward) throws Exception {
         mvc.perform(post("/task-drafts").contentType(MediaType.APPLICATION_JSON).content(reward))
                 .andExpect(status().isCreated());
-        verify(drafts).create(eq(7L), any(SaveTaskDraftRequest.class));
+        verify(drafts).create(eq(uid(7)), any(SaveTaskDraftRequest.class));
     }
 }

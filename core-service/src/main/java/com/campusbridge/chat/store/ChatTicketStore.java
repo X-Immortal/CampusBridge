@@ -1,7 +1,9 @@
 package com.campusbridge.chat.store;
 
+import java.util.UUID;
+
 public interface ChatTicketStore {
-    record Identity(long userId, String sid) {
+    record Identity(UUID userId, String sid) {
     }
 
     void save(String ticket, Identity identity);

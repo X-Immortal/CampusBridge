@@ -31,8 +31,8 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 
-const conversationId = computed(() => Number(route.params.conversationId) || 0)
-const channel = computed<Channel>(() => route.name === 'message-notifications' ? 'notifications' : 'messages')
+const conversationId = computed(() => String(route.params.conversationId ?? '').toLowerCase())
+const channel = computed<Channel>(() => route.name === 'messages' && route.query.tab === 'notifications' ? 'notifications' : 'messages')
 const category = computed(() => {
   const kind = route.query.kind
   return kind === 'task' || kind === 'social' || kind === 'system' ? kind : 'all'
@@ -42,7 +42,8 @@ const search = ref('')
 watch(keyword, value => { search.value = value }, { immediate: true })
 
 function filterNotices(kind = category.value, q = search.value.trim()) {
-  void router.replace({ name: 'message-notifications', query: {
+  void router.replace({ name: 'messages', query: {
+    tab: 'notifications',
     kind: kind === 'all' ? undefined : kind, q: q || undefined
   } })
 }
@@ -54,7 +55,7 @@ const searchKeyword = ref('')
 const conversationList = ref<InstanceType<typeof ConversationList>>()
 function selectChannel(next: Channel) {
   if (next === channel.value) return
-  void router.replace(next === 'messages' ? { name: 'messages', query: { tab: 'private' } } : { name: 'message-notifications' })
+  void router.push({ name: 'messages', query: { tab: next === 'messages' ? 'private' : 'notifications' } })
 }
 
 const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: inbox.notifications }))
@@ -106,7 +107,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
       <div v-if="channel === 'messages'" class="thread-stage">
         <ChatThread
-          v-if="conversationId > 0"
+          v-if="conversationId"
           :key="`${session.sessionVersion}:${conversationId}`"
           :conversation-id="conversationId"
           @changed="conversationList?.synchronize()"

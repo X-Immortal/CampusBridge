@@ -5,6 +5,7 @@ import com.campusbridge.account.security.JwtTokenIssuer;
 import com.campusbridge.account.service.RefreshSessions;
 import com.campusbridge.support.MySqlTestSupport;
 import com.campusbridge.support.TestCaller;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -17,9 +18,9 @@ abstract class GovernanceMySqlSupport extends MySqlTestSupport implements TestCa
     @MockitoBean private RefreshSessions refreshSessions;
     @Autowired MockMvc mvc;
     @Autowired private JwtTokenIssuer tokens;
-    long owner;
-    long reporter;
-    long admin;
+    UUID owner;
+    UUID reporter;
+    UUID admin;
     @Autowired TransactionTemplate tx;
 
     @BeforeEach
@@ -29,7 +30,7 @@ abstract class GovernanceMySqlSupport extends MySqlTestSupport implements TestCa
         admin = insertUserWithProfile("Admin", UserRole.ADMIN);
     }
 
-    String bearer(long id, UserRole role) {
+    String bearer(UUID id, UserRole role) {
         return "Bearer " + tokens.issueAccessToken(id, role, true, SESSION);
     }
 }

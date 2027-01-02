@@ -1,3 +1,4 @@
+import { isUuid } from '@/api/uuid'
 import { computed, nextTick, reactive, ref, watch } from 'vue'
 import { useRoute } from 'vue-router'
 import { listReplies, listReplyChildren, locateReply } from '@/api/community'
@@ -21,17 +22,17 @@ interface ExpandedChildrenState {
 export function usePostDiscussion(
   props: { post: Schema<'PostView'>; pinnedReply?: Reply },
   paused: () => boolean,
-  locate: (id?: number) => void
+  locate: (id?: string) => void
 ) {
   const session = useSessionStore()
   const route = useRoute()
   const pageSize = 20
   const page = ref(1)
-  const expanded = reactive<Record<number, ExpandedChildrenState>>({})
-  const activeId = ref<number>()
+  const expanded = reactive<Record<string, ExpandedChildrenState>>({})
+  const activeId = ref<string>()
   const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof readPage>>>()
   const threads = computed(() => commentThreads(data.value?.items ?? [], props.pinnedReply?.id, data.value?.extra))
-  const focusedId = ref<number>()
+  const focusedId = ref<string>()
   const missingReply = ref(false)
   const focusError = ref(false)
 
@@ -58,8 +59,7 @@ export function usePostDiscussion(
     const current = page.value
     await load(() => readPage(current))
     if (error.value || current !== page.value || postId !== props.post.id) return
-    for (const [key, state] of Object.entries(expanded)) {
-      const rootId = Number(key)
+    for (const [rootId, state] of Object.entries(expanded)) {
       if (!state.page || state.loading || !threads.value.some(root => root.id === rootId)) continue
       const items: Reply[] = []
       for (let i = state.firstPage; i <= state.page; i++) {
@@ -76,7 +76,7 @@ export function usePostDiscussion(
     activeId.value = undefined
     missingReply.value = false
     focusError.value = false
-    for (const key of Object.keys(expanded)) delete expanded[Number(key)]
+    for (const key of Object.keys(expanded)) delete expanded[key]
   }
 
   async function changePage(next: number) {
@@ -88,7 +88,7 @@ export function usePostDiscussion(
     locate()
   }
 
-  async function openDiscussion(targetId?: number, compose = false) {
+  async function openDiscussion(targetId?: string, compose = false) {
     resetThreads()
     focusedId.value = targetId
     const postId = props.post.id!
@@ -119,12 +119,12 @@ export function usePostDiscussion(
   }
 
   function openFromRoute() {
-    void openDiscussion(Number(route.query.reply) || undefined, route.query.compose === '1')
+    void openDiscussion(isUuid(route.query.reply) ? route.query.reply : undefined, route.query.compose === '1')
   }
 
   function retryDiscussion() {
     if (!focusedId.value) return changePage(page.value)
-    return openDiscussion(focusedId.value, route.query.compose === '1' && focusedId.value === Number(route.query.reply))
+    return openDiscussion(focusedId.value, route.query.compose === '1' && focusedId.value === route.query.reply)
   }
 
   watch([() => route.query.reply, () => route.query.compose], openFromRoute, { immediate: true })

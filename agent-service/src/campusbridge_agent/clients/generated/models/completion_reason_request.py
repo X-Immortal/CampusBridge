@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -13,16 +14,16 @@ T = TypeVar("T", bound="CompletionReasonRequest")
 class CompletionReasonRequest:
     """
     Attributes:
-        proof_id (int):
+        proof_id (UUID):
         reason (str):
     """
 
-    proof_id: int
+    proof_id: UUID
     reason: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        proof_id = self.proof_id
+        proof_id = str(self.proof_id)
 
         reason = self.reason
 
@@ -40,7 +41,7 @@ class CompletionReasonRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        proof_id = d.pop("proofId")
+        proof_id = UUID(d.pop("proofId"))
 
         reason = d.pop("reason")
 

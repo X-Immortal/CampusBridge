@@ -49,7 +49,7 @@
 
 ### 2.1 业务对象引用
 
-用户和助手在正文中用 `[名称](cb://类型/定位字段)` 引用具体记录。名称取标题、昵称或简短摘要，按 Markdown 规则转义方括号和反斜杠。路径按下表的定位字段顺序填入正整数，用 `/` 分隔。任务和草稿有可用的所见版本时，在地址末尾追加 `?version=版本号`。
+用户和助手在正文中用 `[名称](cb://类型/定位字段)` 引用具体记录。名称取标题、昵称或简短摘要，按 Markdown 规则转义方括号和反斜杠。路径按下表的定位字段顺序填入标准 UUID 字符串，用 `/` 分隔。任务和草稿有可用的所见版本时，在地址末尾追加 `?version=版本号`。
 
 | `type` | 对象 | 必填定位字段 | 可选的所见版本 |
 | --- | --- | --- | --- |
@@ -66,12 +66,12 @@
 例如，普通消息和 Steer 均可在同一段文字中引用多条记录。
 
 ```markdown
-帮我比较[取快递](cb://task/69?version=3)和[搬书](cb://task/72?version=1)，哪个更符合[这条回复](cb://reply/125/21)的要求？
+帮我比较[取快递](cb://task/01950000-0000-7000-8000-000000000045?version=3)和[搬书](cb://task/01950000-0000-7000-8000-000000000048?version=1)，哪个更符合[这条回复](cb://reply/01950000-0000-7000-8000-00000000007d/01950000-0000-7000-8000-000000000015)的要求？
 ```
 
 业务工具在可引用的记录上返回 `uri`，列表项、嵌套记录和单条记录使用相同的地址。模型调用工具时使用结构化编号和版本，回复时沿用返回的 URI。分页容器、计数和错误响应没有资源地址。
 
-助手可以用 `[查看照片](cb://post/134/image/17)` 提供查看入口，也可以用 `![校园猫咪](cb://post/134/image/17)` 将同一张图片放在正文中。客户端按[图片资源路径](#24-业务图片读取回执)取图。
+助手可以用 `[查看照片](cb://post/01950000-0000-7000-8000-000000000086/image/01950000-0000-7000-8000-000000000011)` 提供查看入口，也可以用 `![校园猫咪](cb://post/01950000-0000-7000-8000-000000000086/image/01950000-0000-7000-8000-000000000011)` 将同一张图片放在正文中。客户端按[图片资源路径](#24-业务图片读取回执)取图。
 
 引用本身可以构成一条消息。图文消息在文字块中保留引用。内嵌表单通过 `userAction.context` 传递所选对象和字段，文本值可包含相同的引用。同步答复与审批沿用各自的结构化输入。
 
@@ -145,10 +145,10 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 ```json
 {
   "message": "已查看交付凭证图片",
-  "taskId": 69,
-  "proofId": 52,
-  "fileId": 17,
-  "uri": "cb://proof/69/52/image/17"
+  "taskId": "01950000-0000-7000-8000-000000000045",
+  "proofId": "01950000-0000-7000-8000-000000000034",
+  "fileId": "01950000-0000-7000-8000-000000000011",
+  "uri": "cb://proof/01950000-0000-7000-8000-000000000045/01950000-0000-7000-8000-000000000034/image/01950000-0000-7000-8000-000000000011"
 }
 ```
 
@@ -189,7 +189,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ```json
 {
-  "threadId": "th_demo",
+  "threadId": "01950000-0000-7000-8000-000000000011",
   "runId": "run_answer",
   "messages": [],
   "resume": [{"interruptId": "interrupt_site", "status": "resolved", "payload": {"site": "仙林"}}]
@@ -206,7 +206,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ```json
 {
-  "threadId": "th_demo",
+  "threadId": "01950000-0000-7000-8000-000000000011",
   "runId": "run_confirm",
   "messages": [],
   "resume": [{
@@ -221,6 +221,8 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ## 5. 界面与编辑数据
 
+会话和界面由服务端分配 UUIDv7，`threadId` 和 `surfaceId` 使用带连字符的小写字符串。
+
 `a2ui-surface` 的 `content` 含 `presentation`、`surfaceId` 和 `a2ui_operations`。操作遵循 A2UI v0.9.1。每个 Surface 的组件树和绑定数据由模型按需组织。客户端依据[组件目录](../../agent-service/src/campusbridge_agent/ui/campus_catalog.json)渲染各组件，按绑定路径读取和更新数据。
 
 ### 5.1 内嵌界面
@@ -230,7 +232,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 ```markdown
 我找到了两项符合条件的任务。
 
-[附近任务](cb://surface/tasks)
+[附近任务](cb://surface/01950000-0000-7000-8000-000000000012)
 
 第二项离你更近。
 ```
@@ -239,14 +241,14 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
-例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
+例如，用户查看第一条任务的第 3 版约定后，选中了其中一份申请。`userAction` 携带当时所见的版本和申请编号。
 
 ```json
 {
   "name": "select",
-  "surfaceId": "candidates",
+  "surfaceId": "01950000-0000-7000-8000-000000000012",
   "sourceComponentId": "list",
-  "context": {"taskId": 69, "termsVersion": 3, "applicationId": 8}
+  "context": {"taskId": "01950000-0000-7000-8000-000000000045", "termsVersion": 3, "applicationId": "01950000-0000-7000-8000-000000000008"}
 }
 ```
 
@@ -259,7 +261,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 | `GET /threads/{threadId}/canvases/{surfaceId}` | 读取最新快照，包含 `surfaceId`、`title`、`summary`、可重放的 `operations`、修订号 `revision` 和打开状态 `open` |
 | `PATCH /threads/{threadId}/canvases/{surfaceId}` | 传所见 `revision`，提交完整绑定数据 `data`、打开状态 `open` 或两者。传 `open: true` 时返回目标画布完整快照。其余写入返回画布概要和 `open`，其中 `revision` 为写入后的修订号 |
 
-用户输入先更新本地绑定，客户端防抖后自动保存。`data` 整体替换原有绑定数据，保留组件结构。例如，用户在第 1 版把送达地点改为北门，向 `/threads/th_demo/canvases/draft` 发送 `PATCH` 请求。
+用户输入先更新本地绑定，客户端防抖后自动保存。`data` 整体替换原有绑定数据，保留组件结构。例如，用户在第 1 版把送达地点改为北门，向 `/threads/01950000-0000-7000-8000-000000000011/canvases/01950000-0000-7000-8000-000000000013` 发送 `PATCH` 请求。
 
 ```json
 {
@@ -280,15 +282,15 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 ```json
 {
-  "threadId": "th_demo",
+  "threadId": "01950000-0000-7000-8000-000000000011",
   "runId": "run_reward",
   "messages": [{"id": "msg_2", "role": "user", "content": "报酬再加五块"}],
   "forwardedProps": {
     "a2uiClientDataModel": {
       "version": "v0.9.1",
-      "surfaces": {"draft": {"fields": {"location": "北门", "rewardAmount": 10}}}
+      "surfaces": {"01950000-0000-7000-8000-000000000013": {"fields": {"location": "北门", "rewardAmount": 10}}}
     },
-    "canvasRevisions": {"draft": 2}
+    "canvasRevisions": {"01950000-0000-7000-8000-000000000013": 2}
   }
 }
 ```

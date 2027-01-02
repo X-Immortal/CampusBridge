@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 import { browserTest, button, image, post, result, token } from './fixture'
@@ -23,15 +24,15 @@ async function streamAnswer(page: Page, prompt: string, content: string) {
 
 browserTest('助手正文按对象类型展示业务引用，流式消息和历史使用相同的详情入口', async page => {
   const links = [
-    ['搬书', 'task/3', '/tasks/3'], ['取件草稿', 'draft/9', '/workspace/drafts/9'],
-    ['猫咪帖子', 'post/134', '/posts/134'], ['小林', 'user/4', '/users/4'],
-    ['图书馆门口', 'reply/134/21', '/posts/134?reply=21'], ['小赵的申请', 'application/3/12', '/tasks/3?application=12'],
-    ['送达照片', 'proof/3/13', '/tasks/3?proof=13'], ['时间冲突', 'negotiation/3/14', '/tasks/3?negotiation=14']
+    ['搬书', `task/${uuid(3)}`, `/tasks/${uuid(3)}`], ['取件草稿', `draft/${uuid(9)}`, `/drafts/${uuid(9)}`],
+    ['猫咪帖子', `post/${uuid(134)}`, `/posts/${uuid(134)}`], ['小林', `user/${uuid(4)}`, `/users/${uuid(4)}`],
+    ['图书馆门口', `reply/${uuid(134)}/${uuid(21)}`, `/posts/${uuid(134)}?reply=${uuid(21)}`], ['小赵的申请', `application/${uuid(3)}/${uuid(12)}`, `/tasks/${uuid(3)}?application=${uuid(12)}`],
+    ['送达照片', `proof/${uuid(3)}/${uuid(13)}`, `/tasks/${uuid(3)}?proof=${uuid(13)}`], ['时间冲突', `negotiation/${uuid(3)}/${uuid(14)}`, `/tasks/${uuid(3)}?negotiation=${uuid(14)}`]
   ]
   const content = '可以看看' + links.map(([name, path]) => '[' + name + '](cb://' + path + ')').join('、')
-    + '，还有[取件提醒](cb://notification/7)。\n\n[缺少帖子](cb://reply/21) [无效](cb://task/0) [未知](cb://other/1)'
-    + ' [超出范围](cb://user/9007199254740993) [多余参数](cb://post/2/3) [官网](https://example.org/)'
-  await page.route('**/api/v1/notifications/7', route => result(route, { title: '取件提醒', content: '明早九点取件' }))
+    + `，还有[取件提醒](cb://notification/${uuid(7)})。\n\n[缺少帖子](cb://reply/21) [无效](cb://task/0) [未知](cb://other/1)`
+    + ` [超出范围](cb://user/9007199254740993) [多余参数](cb://post/${uuid(2)}/${uuid(3)}) [官网](https://example.org/)`
+  await page.route(`**/api/v1/notifications/${uuid(7)}`, route => result(route, { title: '取件提醒', content: '明早九点取件' }))
   const answer = await streamAnswer(page, '查看记录', content)
   for (const reload of [false, true]) {
     if (reload) await page.reload()
@@ -56,20 +57,20 @@ browserTest('助手正文按对象类型展示业务引用，流式消息和历�
 })
 
 browserTest('中断时尚未写完的引用只显示名称，代码里的链接保持原文', async page => {
-  const content = '示例 `[帖子](cb://post/1)`，你可以看看[代领包裹](cb://task/123'
+  const content = '示例 `[帖子](cb://post/' + uuid(1) + ')`，你可以看看[代领包裹](cb://task/123'
   await setup(page, detail({ canContinue: true, timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:partial', content }] }))
   await page.goto(url)
   const answer = page.locator('article.assistant')
   await answer.locator('code').waitFor()
-  assert.equal(await answer.textContent(), '示例 [帖子](cb://post/1)，你可以看看代领包裹')
+  assert.equal(await answer.textContent(), `示例 [帖子](cb://post/${uuid(1)})，你可以看看代领包裹`)
   assert.equal(await answer.locator('a').count(), 0)
 })
 
 browserTest('业务图片在助手正文中可内嵌或点击查看，流式和历史均按当前权限取图', async page => {
-  const content = '![校园猫咪](cb://post/73/image/7)\n\n[查看猫咪原图](cb://post/73/image/7)\n\n'
+  const content = `![校园猫咪](cb://post/${uuid(73)}/image/${uuid(7)})\n\n[查看猫咪原图](cb://post/${uuid(73)}/image/${uuid(7)})\n\n`
     + '![越界](cb://post/73/image/9007199254740993) ![无效](cb://post/73/image/0) [多余路径](cb://user/9/avatar/a)'
   const requested: string[] = []
-  await page.route('**/api/v1/posts/73/images/*', route => {
+  await page.route(`**/api/v1/posts/${uuid(73)}/images/*`, route => {
     requested.push(route.request().url().split('/').pop()! + ' ' + route.request().headers().authorization)
     return requested.length <= 2 ? route.fulfill({ contentType: 'image/png', body: image })
       : route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: '无权访问' } })
@@ -78,12 +79,12 @@ browserTest('业务图片在助手正文中可内嵌或点击查看，流式和�
   await answer.getByRole('img', { name: '校园猫咪' }).waitFor()
   await answer.getByText('多余路径', { exact: true }).waitFor()
   assert.doesNotMatch(await answer.innerText(), /cb:\/\//)
-  assert.deepEqual(requested, ['7 Bearer ' + token])
+  assert.deepEqual(requested, [uuid(7) + ' Bearer ' + token])
   await button(answer, '查看猫咪原图').click()
   await page.getByRole('dialog').getByRole('img', { name: '查看猫咪原图' }).waitFor()
   await page.reload()
   await answer.getByText('图片不可用').waitFor()
-  assert.deepEqual(requested, Array(3).fill('7 Bearer ' + token))
+  assert.deepEqual(requested, Array(3).fill(uuid(7) + ' Bearer ' + token))
 })
 
 browserTest('助手流式回复和历史回看都排版行内与独立公式，窄屏长公式可单独滚动', async page => {
@@ -110,7 +111,7 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
   const calls = [
     { name: 'search_community_posts', args: { keyword: '自习' }, data: { items: [post], page: 1, size: 20, total: 181 } },
     { name: 'get_post_detail', args: { postId: post.id }, data: { post: { ...post, uri: 'cb://post/' + post.id }, likedByCurrentUser: false, markedByCurrentUser: true } },
-    { name: 'read_post_image', args: { postId: post.id, fileId: 17 }, data: { message: '已查看帖子图片', postId: post.id, fileId: 17, uri: 'cb://post/' + post.id + '/image/17' } },
+    { name: 'read_post_image', args: { postId: post.id, fileId: uuid(17) }, data: { message: '已查看帖子图片', postId: post.id, fileId: uuid(17), uri: 'cb://post/' + post.id + `/image/${uuid(17)}` } },
     { name: 'get_unread_count', args: {}, data: { social: 0, system: 0, task: 0, unreadCount: 0 } }
   ]
   const state = detail()
@@ -140,7 +141,7 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
     }
     await timeline.getByText('未读通知 0 条').waitFor()
     await timeline.getByText('搜索帖子「自习」 · 共 181 条').waitFor()
-    assert.equal(await timeline.getByRole('link', { name: post.title }).getAttribute('href'), '/posts/1')
+    assert.equal(await timeline.getByRole('link', { name: post.title }).getAttribute('href'), `/posts/${uuid(1)}`)
     assert.equal(await timeline.getByText(/已查看帖子图片/).count(), 1)
     assert.equal(await button(page, '查看原图').count(), 1)
     assert.equal(await timeline.locator('details, dl').count(), 0)
@@ -157,18 +158,18 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
     { kind: 'tool_result', itemId: 'result:saved', toolCallId: 'save', status: 'error', content: JSON.stringify({ outcome: 'unknown' }) },
     { kind: 'tool_call', itemId: 'call:image', toolCallId: 'image', name: 'read_completion_image', arguments: {} },
     { kind: 'tool_result', itemId: 'result:image', toolCallId: 'image', status: 'success',
-      content: JSON.stringify({ message: '已查看交付凭证图片', taskId: 1, proofId: 52, fileId: 17, uri: 'cb://proof/1/52/image/17' }) }
+      content: JSON.stringify({ message: '已查看交付凭证图片', taskId: uuid(1), proofId: uuid(52), fileId: uuid(17), uri: `cb://proof/${uuid(1)}/${uuid(52)}/image/${uuid(17)}` }) }
   ] })
   await setup(page, state)
   const auth: string[] = []
-  await page.route('**/api/v1/tasks/1/completion/52/images/17', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/completion/${uuid(52)}/images/${uuid(17)}`, route => {
     auth.push(route.request().headers().authorization)
     return route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: '无权访问' } })
   })
   await page.goto(url)
   await page.getByText('已同意', { exact: true }).waitFor()
   await page.getByText(/操作可能已生效/).waitFor()
-  assert.equal(await page.getByRole('link', { name: '查看业务记录' }).getAttribute('href'), '/workspace/tasks')
+  assert.equal(await page.getByRole('link', { name: '查看业务记录' }).getAttribute('href'), '/tasks/mine')
   assert.equal(auth.length, 0)
   await button(page, '查看原图').click()
   await page.getByText('图片不可用').waitFor()
@@ -176,15 +177,15 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
 })
 
 browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采用业务页面的文案和时间格式', async page => {
-  const draft = { id: 15, uri: 'cb://draft/15', title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
-  const task = { id: 144, uri: 'cb://task/144', title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
+  const draft = { id: uuid(15), uri: `cb://draft/${uuid(15)}`, title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
+  const task = { id: uuid(144), uri: `cb://task/${uuid(144)}`, title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
   const turnStartedAt = new Date().toISOString()
   await setup(page, detail({ timeline: [
     { turnStartedAt, kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
     { turnStartedAt, kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
-    { turnStartedAt, kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: 15 } },
+    { turnStartedAt, kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: uuid(15) } },
     { turnStartedAt, kind: 'tool_result', itemId: 'result:b', toolCallId: 'b', status: 'success', content: JSON.stringify(task) },
-    { turnStartedAt, kind: 'message', role: 'assistant', itemId: 'message:done', durationMs: 10000, content: '[我的草稿](cb://draft/15)' }
+    { turnStartedAt, kind: 'message', role: 'assistant', itemId: 'message:done', durationMs: 10000, content: `[我的草稿](cb://draft/${uuid(15)})` }
   ] }))
   await page.goto(url)
   await page.getByRole('link', { name: '我的草稿' }).waitFor()
@@ -192,8 +193,8 @@ browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采�
   await button(page, '已工作 10 秒').click()
   const draftLink = page.getByRole('link', { name: '查看草稿', exact: true })
   const taskLink = page.getByRole('link', { name: '查看任务', exact: true })
-  assert.equal(await draftLink.getAttribute('href'), '/workspace/drafts/15')
-  assert.equal(await taskLink.getAttribute('href'), '/tasks/144')
+  assert.equal(await draftLink.getAttribute('href'), `/drafts/${uuid(15)}`)
+  assert.equal(await taskLink.getAttribute('href'), `/tasks/${uuid(144)}`)
   assert.equal(await taskLink.getAttribute('target'), '_blank')
   await page.getByText('保存任务草稿 · 已完成').click()
   await page.getByText(/2027年1月1日 08:00/).waitFor()

@@ -7,43 +7,43 @@ import com.campusbridge.community.dto.view.PostView;
 import com.campusbridge.community.entity.Post;
 import com.campusbridge.community.enums.PostInteractionType;
 import com.campusbridge.community.enums.PostStatus;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Param;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
-
 import java.util.List;
 
 @Mapper
 public interface PostMapper extends BaseMapper<Post> {
 
-    PostView.Row selectDetailById(Long id);
+    PostView.Row selectDetailById(UUID id);
 
     @Select("""
             SELECT p.author_id, p.status FROM posts p
             JOIN post_files f ON f.post_id = p.id
             WHERE p.id = #{postId} AND f.file_id = #{fileId}
             """)
-    Post selectImageOwner(long postId, long fileId);
+    Post selectImageOwner(UUID postId, UUID fileId);
 
     @Select("SELECT * FROM posts WHERE id=#{id} FOR UPDATE")
-    Post lock(long id);
+    Post lock(UUID id);
 
     @Update("UPDATE posts SET status=#{next} WHERE id=#{id} AND status=#{expected}")
-    int transition(long id, PostStatus expected, PostStatus next);
+    int transition(UUID id, PostStatus expected, PostStatus next);
 
     @Update("""
             UPDATE posts SET comments_closed = #{closed}
             WHERE id = #{id} AND status = 'PUBLISHED' AND comments_closed <> #{closed}
             """)
-    int setCommentsClosed(long id, boolean closed);
+    int setCommentsClosed(UUID id, boolean closed);
 
     @Update("""
             UPDATE posts SET reply_count=reply_count-#{visibleCount},
               pinned_reply_id=CASE WHEN pinned_reply_id=#{replyId} THEN NULL ELSE pinned_reply_id END
             WHERE id=#{id} AND reply_count >= #{visibleCount}
             """)
-    int removeVisibleReplies(long id, long replyId, long visibleCount);
+    int removeVisibleReplies(UUID id, UUID replyId, long visibleCount);
 
     Page<PostView.Row> selectWithFilters(
             Page<PostView.Row> page,
@@ -51,12 +51,12 @@ public interface PostMapper extends BaseMapper<Post> {
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
 
-    Page<PostView.Row> selectByAuthor(Page<PostView.Row> page, long userId, Long viewer, boolean publicOnly,
+    Page<PostView.Row> selectByAuthor(Page<PostView.Row> page, UUID userId, UUID viewer, boolean publicOnly,
                                   String tag, PostStatus status, String keyword);
 
     Page<PostView.Row> selectRepliedByUser(
             Page<PostView.Row> page,
-            @Param("userId") Long userId,
+            @Param("userId") UUID userId,
             @Param("tag") String tag,
             @Param("status") PostStatus status,
             @Param("keyword") String keyword);
@@ -72,7 +72,7 @@ public interface PostMapper extends BaseMapper<Post> {
                 .eq(Post::getStatus, expectedStatus));
     }
 
-    default int incrementReplyCount(Long id) {
+    default int incrementReplyCount(UUID id) {
         return update(null, Wrappers.<Post>lambdaUpdate()
                 .setIncrBy(Post::getReplyCount, 1)
                 .eq(Post::getId, id)
@@ -80,17 +80,17 @@ public interface PostMapper extends BaseMapper<Post> {
                 .eq(Post::isCommentsClosed, false));
     }
 
-    int adjustInteractionCount(@Param("id") Long id, @Param("type") PostInteractionType type,
+    int adjustInteractionCount(@Param("id") UUID id, @Param("type") PostInteractionType type,
             @Param("delta") int delta);
 
-    default int updatePinnedReply(Long id, Long replyId) {
+    default int updatePinnedReply(UUID id, UUID replyId) {
         return update(null, Wrappers.<Post>lambdaUpdate()
                 .set(Post::getPinnedReplyId, replyId)
                 .eq(Post::getId, id)
                 .eq(Post::getStatus, PostStatus.PUBLISHED));
     }
 
-    default int markDeletedById(Long id) {
+    default int markDeletedById(UUID id) {
         return update(null, Wrappers.<Post>lambdaUpdate()
                 .set(Post::getStatus, PostStatus.DELETED)
                 .setSql("updated_at = CURRENT_TIMESTAMP")
@@ -100,7 +100,7 @@ public interface PostMapper extends BaseMapper<Post> {
 
     List<PostView.Row> selectHotPosts(@Param("size") Integer size);
 
-    List<PostView.Row> selectMarkedByUser(@Param("viewer") Long viewer, @Param("tag") String tag);
+    List<PostView.Row> selectMarkedByUser(@Param("viewer") UUID viewer, @Param("tag") String tag);
 
     List<PostView.Row> selectRecentPublishedPosts(@Param("limit") int limit);
 }

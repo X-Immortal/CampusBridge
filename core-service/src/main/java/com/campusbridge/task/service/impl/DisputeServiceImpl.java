@@ -32,6 +32,7 @@ import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -51,7 +52,7 @@ public class DisputeServiceImpl implements DisputeService {
     private final ApiPaths apiPaths;
 
     @Override
-    public TaskDispute open(long user, long taskId, String reason, List<MultipartFile> images) {
+    public TaskDispute open(UUID user, UUID taskId, String reason, List<MultipartFile> images) {
         Task task = workflow.lock(taskId);
         requireParticipant(task, user);
         var previous = task.getStatus();
@@ -70,7 +71,7 @@ public class DisputeServiceImpl implements DisputeService {
         var dispute = new TaskDispute();
         dispute.setTaskId(taskId);
         dispute.setInitiatorId(user);
-        dispute.setInitiatorRole(user == task.getRequesterId() ? TaskRole.REQUESTER : TaskRole.PROVIDER);
+        dispute.setInitiatorRole(user.equals(task.getRequesterId()) ? TaskRole.REQUESTER : TaskRole.PROVIDER);
         dispute.setReason(reason);
         dispute.setStatus(DisputeStatus.OPEN);
         dispute.setCreatedAt(now);
@@ -79,13 +80,13 @@ public class DisputeServiceImpl implements DisputeService {
         task.setStatus(TaskStatus.DISPUTED);
         workflow.save(task, previous);
         workflow.record(task, previous, user, TaskEventType.DISPUTE_OPENED, reason, now);
-        long peer = user == task.getRequesterId() ? task.getProviderId() : task.getRequesterId();
+        UUID peer = user.equals(task.getRequesterId()) ? task.getProviderId() : task.getRequesterId();
         workflow.disputeNotice(task, user, peer, NotificationType.DISPUTE_OPENED, "对方申请了平台介入", dispute.getId());
         return dispute;
     }
 
     @Override
-    public void supplement(long user, long id, String note, List<MultipartFile> images) {
+    public void supplement(UUID user, UUID id, String note, List<MultipartFile> images) {
         Locked locked = lockOpen(id);
         requireParticipant(locked.task(), user);
         var now = LocalDateTime.now().withNano(0);
@@ -95,7 +96,7 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
-    public TaskDispute claim(long admin, long id) {
+    public TaskDispute claim(UUID admin, UUID id) {
         var row = lockOpen(id).dispute();
         assign(row, admin);
         return row;
@@ -103,7 +104,7 @@ public class DisputeServiceImpl implements DisputeService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public DisputeView read(long user, long id) {
+    public DisputeView read(UUID user, UUID id) {
         var row = find(id);
         var detail = details.readRecord(row.getTaskId(), user);
         var evidence = disputes.files(id);
@@ -111,15 +112,15 @@ public class DisputeServiceImpl implements DisputeService {
         var images = evidence.stream().map(file -> new DisputeView.Evidence(file.uploaderId(), file.note(),
                 file.createdAt(), FileView.from(metadata.get(file.fileId()),
                         apiPaths.disputeImage(id, file.fileId())))).toList();
-        long latestEvidenceId = detail.history().stream()
+        long evidenceVersion = detail.history().stream()
                 .filter(event -> event.eventType() == TaskEventType.DISPUTE_EVIDENCE_ADDED)
-                .mapToLong(event -> event.id()).max().orElse(0);
+                .count();
         return new DisputeView(TaskDisputeView.from(row), images, detail.history(), detail.submissions(),
-                latestEvidenceId);
+                evidenceVersion);
     }
 
     @Override
-    public FileContent image(long user, long id, long fileId) {
+    public FileContent image(UUID user, UUID id, UUID fileId) {
         if (!disputes.readableFile(id, fileId, user, CurrentCaller.isAdmin(user))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
@@ -127,13 +128,13 @@ public class DisputeServiceImpl implements DisputeService {
     }
 
     @Override
-    public TaskDispute resolve(long admin, long id, DisputeRuling ruling, String note, long latestEvidenceId) {
+    public TaskDispute resolve(UUID admin, UUID id, DisputeRuling ruling, String note, long evidenceVersion) {
         var locked = lockOpen(id);
         var row = locked.dispute();
         var task = locked.task();
         TaskWorkflow.require(row.getHandlerId() != null);
         TaskWorkflow.owner(admin, row.getHandlerId());
-        if (histories.latestEvidenceId(task.getId()) != latestEvidenceId) {
+        if (histories.evidenceVersion(task.getId()) != evidenceVersion) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "有新材料，请核对后再提交裁决");
         }
         row.setRuling(ruling);
@@ -153,7 +154,7 @@ public class DisputeServiceImpl implements DisputeService {
         if (task.getRewardType() == RewardType.ONLINE) {
             title += completed ? "，报酬已结算给接单人" : "，报酬已退回发布人";
         }
-        for (long participant : new long[]{task.getRequesterId(), task.getProviderId()}) {
+        for (UUID participant : new UUID[]{task.getRequesterId(), task.getProviderId()}) {
             workflow.disputeNotice(task, null, participant, NotificationType.DISPUTE_RESOLVED, title, id);
         }
         return row;
@@ -166,7 +167,7 @@ public class DisputeServiceImpl implements DisputeService {
         return new PagedResult<>(result.getRecords(), page, size, result.getTotal());
     }
 
-    private void assign(TaskDispute row, long admin) {
+    private void assign(TaskDispute row, UUID admin) {
         if (row.getHandlerId() == null) {
             TaskWorkflow.require(disputes.claim(row.getId(), admin) == 1);
             row.setHandlerId(admin);
@@ -175,14 +176,14 @@ public class DisputeServiceImpl implements DisputeService {
         }
     }
 
-    private void attach(long id, long user, String note, List<MultipartFile> images, LocalDateTime now) {
+    private void attach(UUID id, UUID user, String note, List<MultipartFile> images, LocalDateTime now) {
         for (MultipartFile image : images) {
             var file = files.save(user, FilePurpose.DISPUTE_EVIDENCE, image);
             TaskWorkflow.require(disputes.addFile(id, user, file.getId(), note, now) == 1);
         }
     }
 
-    private TaskDispute find(long id) {
+    private TaskDispute find(UUID id) {
         var row = disputes.selectById(id);
         if (row == null) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
@@ -193,7 +194,7 @@ public class DisputeServiceImpl implements DisputeService {
     private record Locked(Task task, TaskDispute dispute) {
     }
 
-    private Locked lockOpen(long id) {
+    private Locked lockOpen(UUID id) {
         var initial = find(id);
         Task task = workflow.lock(initial.getTaskId());
         TaskWorkflow.require(task.getStatus() == TaskStatus.DISPUTED);
@@ -202,7 +203,7 @@ public class DisputeServiceImpl implements DisputeService {
         return new Locked(task, row);
     }
 
-    private void requireParticipant(Task row, long user) {
+    private void requireParticipant(Task row, UUID user) {
         if (!row.participant(user)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }

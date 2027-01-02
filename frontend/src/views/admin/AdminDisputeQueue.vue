@@ -20,7 +20,7 @@ const status = ref<Query<'list_2'>['status']>('OPEN')
 const { data, loading, error, page, reload, reset } = useAdminPage(page => listDisputes({ status: status.value, page }))
 const { busy, run } = useAction()
 
-async function claim(id: number) {
+async function claim(id: string) {
   const confirmed = await ElMessageBox.confirm('认领后由你核对材料并作出裁决。裁决只能提交一次。', '认领争议', {
     confirmButtonText: '确认认领', cancelButtonText: '取消'
   }).then(() => true, () => false)

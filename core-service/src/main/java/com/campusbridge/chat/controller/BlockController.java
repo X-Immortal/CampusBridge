@@ -4,12 +4,11 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import com.campusbridge.chat.service.BlockService;
-
 import com.campusbridge.common.web.ApiResponse;
 import com.campusbridge.chat.dto.view.BlockStatusView;
 import com.campusbridge.chat.dto.view.UserBlockView;
 import com.campusbridge.account.security.UserPrincipal;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,7 +19,6 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
-
 import java.util.List;
 
 @Tag(name = "私聊")
@@ -34,7 +32,7 @@ public class BlockController {
     @Operation(summary = "拉黑用户")
     public ApiResponse<BlockStatusView> blockUser(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long blockedUserId) {
+            @PathVariable UUID blockedUserId) {
         return ApiResponse.success(blockService.blockUser(principal.getUserId(), blockedUserId));
     }
 
@@ -43,7 +41,7 @@ public class BlockController {
     @Operation(summary = "解除拉黑")
     public void unblockUser(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long blockedUserId) {
+            @PathVariable UUID blockedUserId) {
         blockService.unblockUser(principal.getUserId(), blockedUserId);
     }
 
@@ -58,7 +56,7 @@ public class BlockController {
     @Operation(summary = "查询本人对目标用户的拉黑状态")
     public ApiResponse<BlockStatusView> checkBlock(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long targetUserId) {
+            @PathVariable UUID targetUserId) {
         return ApiResponse.success(blockService.checkBlock(principal.getUserId(), targetUserId));
     }
 }

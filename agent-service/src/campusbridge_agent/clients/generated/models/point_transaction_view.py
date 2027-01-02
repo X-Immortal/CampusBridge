@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,26 +20,26 @@ class PointTransactionView:
     Attributes:
         balance_after (int):
         balance_delta (int):
-        biz_id (int | None):
+        biz_id (None | UUID):
         biz_type (None | PointBizType):
         created_at (datetime.datetime):
         frozen_after (int):
         frozen_delta (int):
-        id (int):
-        payment_order_id (int | None):
+        id (UUID):
+        payment_order_id (None | UUID):
         remark (str):
         type_ (PointTransactionViewType):
     """
 
     balance_after: int
     balance_delta: int
-    biz_id: int | None
+    biz_id: None | UUID
     biz_type: None | PointBizType
     created_at: datetime.datetime
     frozen_after: int
     frozen_delta: int
-    id: int
-    payment_order_id: int | None
+    id: UUID
+    payment_order_id: None | UUID
     remark: str
     type_: PointTransactionViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -48,8 +49,11 @@ class PointTransactionView:
 
         balance_delta = self.balance_delta
 
-        biz_id: int | None
-        biz_id = self.biz_id
+        biz_id: None | str
+        if isinstance(self.biz_id, UUID):
+            biz_id = str(self.biz_id)
+        else:
+            biz_id = self.biz_id
 
         biz_type: None | str
         if isinstance(self.biz_type, PointBizType):
@@ -63,10 +67,13 @@ class PointTransactionView:
 
         frozen_delta = self.frozen_delta
 
-        id = self.id
+        id = str(self.id)
 
-        payment_order_id: int | None
-        payment_order_id = self.payment_order_id
+        payment_order_id: None | str
+        if isinstance(self.payment_order_id, UUID):
+            payment_order_id = str(self.payment_order_id)
+        else:
+            payment_order_id = self.payment_order_id
 
         remark = self.remark
 
@@ -99,10 +106,18 @@ class PointTransactionView:
 
         balance_delta = d.pop("balanceDelta")
 
-        def _parse_biz_id(data: object) -> int | None:
+        def _parse_biz_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                biz_id_type_0 = UUID(data)
+
+                return biz_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         biz_id = _parse_biz_id(d.pop("bizId"))
 
@@ -127,12 +142,20 @@ class PointTransactionView:
 
         frozen_delta = d.pop("frozenDelta")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_payment_order_id(data: object) -> int | None:
+        def _parse_payment_order_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                payment_order_id_type_0 = UUID(data)
+
+                return payment_order_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         payment_order_id = _parse_payment_order_id(d.pop("paymentOrderId"))
 

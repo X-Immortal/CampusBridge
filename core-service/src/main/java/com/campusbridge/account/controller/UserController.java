@@ -11,7 +11,7 @@ import com.campusbridge.account.dto.view.UserView;
 import com.campusbridge.account.service.UserProfileService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.core.io.Resource;
@@ -38,7 +38,7 @@ public class UserController {
     @Operation(summary = "查询当前账号")
     public ApiResponse<UserView> getCurrentUser(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(userProfileService.getCurrentUser(currentUserId));
     }
 
@@ -46,7 +46,7 @@ public class UserController {
     @Operation(summary = "查询本人资料")
     public ApiResponse<UserProfileView> getMyProfile(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(userProfileService.getMyProfile(currentUserId));
     }
 
@@ -55,7 +55,7 @@ public class UserController {
     public ApiResponse<UserProfileView> updateMyProfile(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody UpdateUserProfileRequest requestBody) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(userProfileService.updateMyProfile(currentUserId, requestBody));
     }
 
@@ -64,7 +64,7 @@ public class UserController {
     public ApiResponse<AvatarView> uploadAvatar(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @RequestPart("file") MultipartFile file) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         String avatarUrl = userProfileService.updateAvatar(currentUserId, file);
         return ApiResponse.success(new AvatarView(avatarUrl));
     }
@@ -74,7 +74,7 @@ public class UserController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ResponseEntity<Resource> readAvatar(@PathVariable @Positive Long userId) {
+    public ResponseEntity<Resource> readAvatar(@PathVariable UUID userId) {
         return userProfileService.readAvatar(userId).toResponse();
     }
 

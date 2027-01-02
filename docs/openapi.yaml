@@ -206,9 +206,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -242,9 +241,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -278,16 +276,14 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -322,9 +318,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -606,9 +601,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -642,9 +636,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -696,9 +689,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -732,9 +724,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -780,9 +771,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -870,9 +860,8 @@ paths:
         name: targetId
         required: false
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -998,9 +987,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -1034,9 +1022,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -1094,16 +1081,14 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -1138,9 +1123,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -1265,9 +1249,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -1307,9 +1290,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -1460,9 +1442,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -1520,9 +1501,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -1892,7 +1872,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseLong"
+                $ref: "#/components/schemas/ApiResponseUUID"
           description: Created
         "400":
           content:
@@ -1941,7 +1921,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ApiResponseLong"
+                $ref: "#/components/schemas/ApiResponseUUID"
           description: Created
         "400":
           content:
@@ -2238,9 +2218,8 @@ paths:
         name: targetUserId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2267,9 +2246,8 @@ paths:
         name: blockedUserId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -2291,9 +2269,8 @@ paths:
         name: blockedUserId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2462,9 +2439,8 @@ paths:
         schema:
           type: array
           items:
-            type: integer
-            format: int64
-            exclusiveMinimum: 0
+            type: string
+            format: uuid
           maxItems: 100
           minItems: 0
           uniqueItems: true
@@ -2474,9 +2450,8 @@ paths:
         schema:
           type: array
           items:
-            type: integer
-            format: int64
-            exclusiveMinimum: 0
+            type: string
+            format: uuid
           maxItems: 100
           minItems: 0
           uniqueItems: true
@@ -2486,9 +2461,8 @@ paths:
         schema:
           type: array
           items:
-            type: integer
-            format: int64
-            exclusiveMinimum: 0
+            type: string
+            format: uuid
           maxItems: 100
           minItems: 0
           uniqueItems: true
@@ -2498,9 +2472,8 @@ paths:
         schema:
           type: array
           items:
-            type: integer
-            format: int64
-            exclusiveMinimum: 0
+            type: string
+            format: uuid
           maxItems: 100
           minItems: 0
           uniqueItems: true
@@ -2641,9 +2614,8 @@ paths:
         name: conversationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2670,22 +2642,25 @@ paths:
         name: conversationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
-      - in: query
-        name: beforeId
+          type: string
+          format: uuid
+      - description: 向前翻页的会话内消息序号，不包含该条消息
+        in: query
+        name: beforeSequence
         required: false
         schema:
           type: integer
           format: int64
+          description: 向前翻页的会话内消息序号，不包含该条消息
           exclusiveMinimum: 0
-      - in: query
-        name: afterId
+      - description: 补拉该序号之后的消息，0 表示从首条开始
+        in: query
+        name: afterSequence
         required: false
         schema:
           type: integer
           format: int64
+          description: 补拉该序号之后的消息，0 表示从首条开始
           minimum: 0
       - in: query
         name: size
@@ -2738,9 +2713,8 @@ paths:
         name: conversationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -2813,23 +2787,20 @@ paths:
         name: conversationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: messageId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2869,9 +2840,8 @@ paths:
         name: conversationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2898,9 +2868,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -2927,9 +2896,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -2986,9 +2954,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           multipart/form-data:
@@ -3064,16 +3031,14 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3321,9 +3286,8 @@ paths:
         name: notificationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -3357,9 +3321,8 @@ paths:
         name: notificationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3398,9 +3361,8 @@ paths:
         name: notificationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3481,9 +3443,8 @@ paths:
         name: before
         required: false
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -3752,9 +3713,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -3776,9 +3736,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3796,9 +3755,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -3851,9 +3809,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3904,16 +3861,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -3945,9 +3900,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: type
         required: true
@@ -3977,9 +3931,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -4012,9 +3965,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -4037,9 +3989,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4090,9 +4041,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -4143,9 +4093,8 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -4178,16 +4127,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: replyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -4210,16 +4157,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: replyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -4241,16 +4186,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: replyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "201":
           content:
@@ -4283,16 +4226,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: replyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4311,16 +4252,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: replyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4347,16 +4286,14 @@ paths:
         name: postId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: rootReplyId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -4475,9 +4412,8 @@ paths:
         name: id
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4536,9 +4472,8 @@ paths:
         name: taskId
         required: false
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: keyword
         required: false
@@ -4605,9 +4540,8 @@ paths:
         name: applicationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4767,9 +4701,8 @@ paths:
         name: draftId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: draftVersion
         required: true
@@ -4822,9 +4755,8 @@ paths:
         name: draftId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -4868,9 +4800,8 @@ paths:
         name: draftId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: draftVersion
         required: true
@@ -4934,9 +4865,8 @@ paths:
         name: draftId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: draftVersion
         required: true
@@ -5137,9 +5067,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -5169,9 +5098,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5234,9 +5162,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5293,9 +5220,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -5339,9 +5265,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5398,16 +5323,14 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: applicationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5464,9 +5387,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -5513,9 +5435,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5592,9 +5513,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5639,9 +5559,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5686,23 +5605,20 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: proofId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: fileId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -5742,9 +5658,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5797,9 +5712,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5856,9 +5770,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5915,16 +5828,14 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: path
         name: negotiationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -5981,9 +5892,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6027,9 +5937,8 @@ paths:
         name: taskId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       requestBody:
         content:
           application/json:
@@ -6159,9 +6068,8 @@ paths:
         name: targetId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6578,9 +6486,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6612,9 +6519,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "204":
           description: No Content
@@ -6636,9 +6542,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6665,9 +6570,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -6707,9 +6611,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -6749,9 +6652,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - in: query
         name: keyword
         required: false
@@ -6816,9 +6718,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6849,9 +6750,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -6876,9 +6776,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -6930,9 +6829,8 @@ paths:
         name: userId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       - description: 页码，从 1 开始
         in: query
         name: page
@@ -7069,9 +6967,8 @@ paths:
         name: verificationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -7116,9 +7013,8 @@ paths:
         name: verificationId
         required: true
         schema:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       responses:
         "200":
           content:
@@ -7173,8 +7069,8 @@ components:
           - USER
           - ADMIN
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -8676,6 +8572,26 @@ components:
       - data
       - message
       - meta
+    ApiResponseUUID:
+      type: object
+      description: 接口成功响应
+      properties:
+        code:
+          type: string
+          enum:
+          - SUCCESS
+        data:
+          type: string
+          format: uuid
+        message:
+          type: string
+        meta:
+          $ref: "#/components/schemas/ResponseMeta"
+      required:
+      - code
+      - data
+      - message
+      - meta
     ApiResponseUnreadCountView:
       type: object
       description: 接口成功响应
@@ -8882,8 +8798,8 @@ components:
         description:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -8894,9 +8810,9 @@ components:
           - APPLICATION
         providerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         providerName:
           type:
           - string
@@ -8906,8 +8822,8 @@ components:
           - $ref: "#/components/schemas/TaskReputation"
           - type: "null"
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requesterName:
           type:
           - string
@@ -9064,8 +8980,8 @@ components:
         description:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         rejectReason:
           type:
           - string
@@ -9079,11 +8995,11 @@ components:
           type: string
           format: date-time
         submitterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - deliveryDeadline
       - description
@@ -9097,9 +9013,8 @@ components:
       type: object
       properties:
         proofId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         reason:
           type: string
           maxLength: 300
@@ -9123,9 +9038,8 @@ components:
       type: object
       properties:
         proofId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       required:
       - proofId
     ConfirmPasswordResetRequest:
@@ -9192,8 +9106,8 @@ components:
           - "null"
           description: 作者头像地址，未设置时为 null
         authorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         authorName:
           type:
           - string
@@ -9276,8 +9190,8 @@ components:
           - "null"
           format: date-time
         sourceId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         status:
           type: string
           description: 公开内容流中的帖子与任务状态
@@ -9333,13 +9247,13 @@ components:
       type: object
       properties:
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         postId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         title:
           type: string
         type:
@@ -9361,18 +9275,13 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         lastMessageAt:
           type:
           - string
           - "null"
           format: date-time
-        lastMessageId:
-          type:
-          - integer
-          - "null"
-          format: int64
         lastMessagePreview:
           type:
           - string
@@ -9382,7 +9291,10 @@ components:
           - string
           - "null"
           format: date-time
-        lastReadMessageId:
+        lastReadSequence:
+          type: integer
+          format: int64
+        lastSequence:
           type: integer
           format: int64
         peerAvatarUrl:
@@ -9394,8 +9306,8 @@ components:
           - string
           - "null"
         peerUserId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         unreadCount:
           type: integer
           format: int32
@@ -9403,10 +9315,10 @@ components:
       - createdAt
       - id
       - lastMessageAt
-      - lastMessageId
       - lastMessagePreview
       - lastReadAt
-      - lastReadMessageId
+      - lastReadSequence
+      - lastSequence
       - peerAvatarUrl
       - peerNickname
       - peerUserId
@@ -9424,9 +9336,8 @@ components:
           maxItems: 2000
           minItems: 1
         peerUserId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       required:
       - peerUserId
     CreatePostInteractionRequest:
@@ -9475,10 +9386,9 @@ components:
           minLength: 1
         parentReplyId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
-          exclusiveMinimum: 0
+          format: uuid
       required:
       - content
     CreateReport:
@@ -9493,9 +9403,8 @@ components:
           maxLength: 100
           minLength: 1
         targetId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         targetType:
           type: string
           enum:
@@ -9814,6 +9723,10 @@ components:
       properties:
         dispute:
           $ref: "#/components/schemas/TaskDisputeView"
+        evidenceVersion:
+          type: integer
+          format: int64
+          description: 双方累计补证次数，裁决时用于校验是否新增证据
         history:
           type: array
           items:
@@ -9822,19 +9735,15 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/Evidence"
-        latestEvidenceId:
-          type: integer
-          format: int64
-          description: 最新补证的任务历史编号，无补证为 0
         submissions:
           type: array
           items:
             $ref: "#/components/schemas/CompletionSubmissionView"
       required:
       - dispute
+      - evidenceVersion
       - history
       - images
-      - latestEvidenceId
       - submissions
     EditTaskRequest:
       type: object
@@ -10047,8 +9956,8 @@ components:
           - string
           - "null"
         uploaderId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - createdAt
       - file
@@ -10072,8 +9981,8 @@ components:
         fileUrl:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         size:
           type: integer
           format: int64
@@ -10093,8 +10002,8 @@ components:
           type: string
           format: date-time
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         title:
           type: string
       required:
@@ -10123,8 +10032,8 @@ components:
       type: object
       properties:
         authorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         authorName:
           type:
           - string
@@ -10135,8 +10044,8 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         likeCount:
           type: integer
           format: int32
@@ -10203,8 +10112,8 @@ components:
         description:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -10214,8 +10123,8 @@ components:
           - DIRECT_ACCEPT
           - APPLICATION
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requesterReputation:
           $ref: "#/components/schemas/TaskReputation"
         rewardAmount:
@@ -10289,9 +10198,8 @@ components:
       type: object
       properties:
         fileId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         imageUrl:
           type: string
         type:
@@ -10336,9 +10244,8 @@ components:
       type: object
       properties:
         postId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         type:
           type: string
           enum:
@@ -10350,13 +10257,11 @@ components:
       type: object
       properties:
         postId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         replyId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         type:
           type: string
           enum:
@@ -10369,9 +10274,8 @@ components:
       type: object
       properties:
         taskId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         type:
           type: string
           enum:
@@ -10416,9 +10320,8 @@ components:
           enum:
           - user
         userId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
       required:
       - type
       - userId
@@ -10431,15 +10334,18 @@ components:
           items:
             $ref: "#/components/schemas/MessagePart"
         conversationId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         createdAt:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         senderId:
+          type: string
+          format: uuid
+        sequence:
           type: integer
           format: int64
       required:
@@ -10448,6 +10354,7 @@ components:
       - createdAt
       - id
       - senderId
+      - sequence
     ModerationDecisionView:
       type: object
       properties:
@@ -10464,18 +10371,18 @@ components:
           type: string
           format: date-time
         handlerId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         severity:
           oneOf:
           - $ref: "#/components/schemas/Severity"
           - type: "null"
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetType:
           type: string
           enum:
@@ -10486,9 +10393,9 @@ components:
           - MESSAGE
         targetUserId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
       required:
       - accountDisabled
       - action
@@ -10536,13 +10443,13 @@ components:
           - "null"
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         moderationDecisionId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         reason:
           type: string
         status:
@@ -10553,8 +10460,8 @@ components:
           - DISMISSED
           - PUNISHED
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetSummary:
           type:
           - string
@@ -10617,15 +10524,15 @@ components:
           format: date-time
         handlerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         initiatorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         reason:
           type: string
         rejectionReason:
@@ -10665,8 +10572,8 @@ components:
         followsYou:
           type: boolean
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         nickname:
           type: string
       required:
@@ -10684,20 +10591,20 @@ components:
         content:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         parentContent:
           type:
           - string
           - "null"
         parentId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         rootId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         thumbnailUrl:
           type:
           - string
@@ -10740,27 +10647,27 @@ components:
           - type: "null"
         applicationId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         content:
           type: string
         createdAt:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         negotiationId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         proofId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         readAt:
           type:
           - string
@@ -10768,9 +10675,9 @@ components:
           format: date-time
         relatedId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         relatedType:
           type: string
           enum:
@@ -11375,11 +11282,11 @@ components:
       type: object
       properties:
         pinnedReplyId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         postId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - pinnedReplyId
       - postId
@@ -11401,8 +11308,8 @@ components:
             type: string
             format: date
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - balance
       - checkedInToday
@@ -11427,9 +11334,9 @@ components:
           format: int32
         bizId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         bizType:
           oneOf:
           - $ref: "#/components/schemas/PointBizType"
@@ -11444,13 +11351,13 @@ components:
           type: integer
           format: int32
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         paymentOrderId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         remark:
           type: string
         type:
@@ -11490,9 +11397,9 @@ components:
           - type: "null"
         pinnedReplyId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         post:
           $ref: "#/components/schemas/PostView"
       required:
@@ -11509,11 +11416,11 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetType:
           type: string
           enum:
@@ -11525,8 +11432,8 @@ components:
           - LIKE
           - MARK
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - createdAt
       - id
@@ -11543,8 +11450,8 @@ components:
           - string
           - "null"
         authorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         authorName:
           type:
           - string
@@ -11560,8 +11467,8 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         imageCount:
           type: integer
           format: int32
@@ -11574,9 +11481,9 @@ components:
           format: int32
         pinnedReplyId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         replyCount:
           type: integer
           format: int32
@@ -11646,8 +11553,8 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         rating:
           type: integer
           format: int32
@@ -11661,15 +11568,15 @@ components:
           - string
           - "null"
         reviewerId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         reviewerNickname:
           type: string
         reviewerVerified:
           type: boolean
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         taskTitle:
           type: string
       required:
@@ -11716,8 +11623,8 @@ components:
           - string
           - "null"
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -11838,8 +11745,8 @@ components:
         updatedIds:
           type: array
           items:
-            type: integer
-            format: int64
+            type: string
+            format: uuid
       required:
       - updatedCount
       - updatedIds
@@ -11903,8 +11810,8 @@ components:
           - "null"
           format: int64
         rootId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         rootOffset:
           type: integer
           format: int64
@@ -11921,8 +11828,8 @@ components:
           - string
           - "null"
         authorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         authorName:
           type:
           - string
@@ -11940,8 +11847,8 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         likeCount:
           type: integer
           format: int32
@@ -11957,17 +11864,17 @@ components:
           maxLength: 160
         parentReplyId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         postId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         rootReplyId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         status:
           type: string
           enum:
@@ -12006,15 +11913,15 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         severity:
           oneOf:
           - $ref: "#/components/schemas/Severity"
           - type: "null"
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetSummary:
           type:
           - string
@@ -12029,9 +11936,9 @@ components:
           - MESSAGE
         targetUserId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
       required:
       - accountDisabled
       - action
@@ -12051,14 +11958,14 @@ components:
           type: string
           format: date-time
         latestReportId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         reportCount:
           type: integer
           format: int64
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetSummary:
           type:
           - string
@@ -12081,12 +11988,11 @@ components:
       - targetType
     ReportScope:
       type: object
-      description: 同一目标下待处理举报的数量和最大编号
+      description: 同一目标下待处理举报的数量和最新举报 ID
       properties:
         latestReportId:
-          type: integer
-          format: int64
-          exclusiveMinimum: 0
+          type: string
+          format: uuid
         reportCount:
           type: integer
           format: int64
@@ -12142,8 +12048,8 @@ components:
           - array
           - "null"
           items:
-            type: integer
-            format: int64
+            type: string
+            format: uuid
         evidenceSnapshot:
           type: object
           additionalProperties: {}
@@ -12153,18 +12059,18 @@ components:
           - "null"
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         moderationDecisionId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         reason:
           type: string
         reporterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         scope:
           oneOf:
           - $ref: "#/components/schemas/ReportScope"
@@ -12177,13 +12083,13 @@ components:
           - DISMISSED
           - PUNISHED
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetOwnerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         targetType:
           type: string
           enum:
@@ -12233,9 +12139,10 @@ components:
       type: object
       description: 履约争议的裁决与理由
       properties:
-        latestEvidenceId:
+        evidenceVersion:
           type: integer
           format: int64
+          description: 裁决者查看争议详情时的补证版本
           minimum: 0
         note:
           type: string
@@ -12251,7 +12158,7 @@ components:
           - REQUESTER_BREACH_REFUNDED
           - NO_FAULT_RELEASE
       required:
-      - latestEvidenceId
+      - evidenceVersion
       - note
       - ruling
     ResponseMeta:
@@ -12318,8 +12225,8 @@ components:
       type: object
       properties:
         authorId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         createdAt:
           type: string
           format: date-time
@@ -12332,8 +12239,8 @@ components:
           - array
           - "null"
           items:
-            type: integer
-            format: int64
+            type: string
+            format: uuid
         handledAt:
           type:
           - string
@@ -12341,14 +12248,14 @@ components:
           format: date-time
         handlerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         hitReason:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         status:
           type: string
           enum:
@@ -12357,8 +12264,8 @@ components:
           - REJECTED
           - CANCELLED
         targetId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         targetType:
           type: string
           enum:
@@ -12392,25 +12299,25 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         rating:
           type: integer
           format: int32
         revieweeId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         revieweeRole:
           type: string
           enum:
           - REQUESTER
           - PROVIDER
         reviewerId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - comment
       - createdAt
@@ -12545,8 +12452,8 @@ components:
       type: object
       properties:
         applicantId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         createdAt:
           type: string
           format: date-time
@@ -12556,8 +12463,8 @@ components:
           - "null"
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         message:
           type: string
         status:
@@ -12569,8 +12476,8 @@ components:
           - WITHDRAWN
           - CANCELLED
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         termsVersion:
           type: integer
           format: int32
@@ -12587,11 +12494,11 @@ components:
       type: object
       properties:
         applicantId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         applicationId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         avatarUrl:
           type:
           - string
@@ -12739,8 +12646,8 @@ components:
           items:
             $ref: "#/components/schemas/TaskHistoryView"
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -12759,9 +12666,9 @@ components:
             $ref: "#/components/schemas/NegotiationView"
         providerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         providerName:
           type:
           - string
@@ -12775,8 +12682,8 @@ components:
           - string
           - "null"
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requesterName:
           type:
           - string
@@ -12878,17 +12785,17 @@ components:
           format: date-time
         handlerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         initiatorId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         initiatorRole:
           oneOf:
           - $ref: "#/components/schemas/TaskRole"
@@ -12911,8 +12818,8 @@ components:
           - OPEN
           - RESOLVED
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         taskStatus:
           oneOf:
           - $ref: "#/components/schemas/TaskStatus"
@@ -12971,8 +12878,8 @@ components:
           format: int32
           minimum: 1
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type:
           - string
@@ -12982,8 +12889,8 @@ components:
           - $ref: "#/components/schemas/MatchingMode"
           - type: "null"
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requiresProof:
           type: boolean
         rewardAmount:
@@ -13068,13 +12975,13 @@ components:
           - $ref: "#/components/schemas/TaskStatus"
           - type: "null"
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         negotiationId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         newDeadline:
           type:
           - string
@@ -13087,17 +12994,17 @@ components:
           maxLength: 500
         operatorId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         originalDeadline:
           type:
           - string
           - "null"
           format: date-time
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         toStatus:
           type: string
           description: 任务状态
@@ -13182,8 +13089,8 @@ components:
         description:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -13194,9 +13101,9 @@ components:
           - APPLICATION
         providerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         providerName:
           type:
           - string
@@ -13210,8 +13117,8 @@ components:
           - string
           - "null"
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requesterName:
           type:
           - string
@@ -13321,9 +13228,9 @@ components:
           - PROVIDER
         negotiationId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         nextAction:
           type: string
           enum:
@@ -13334,18 +13241,18 @@ components:
           - CONFIRM
         peerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         peerName:
           type:
           - string
           - "null"
         proofId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         rewardAmount:
           type:
           - integer
@@ -13368,8 +13275,8 @@ components:
           - "null"
           format: date-time
         taskId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         taskStatus:
           type: string
           description: 任务状态
@@ -13420,8 +13327,8 @@ components:
           type: integer
           format: int64
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -13537,8 +13444,8 @@ components:
         description:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         location:
           type: string
         matchingMode:
@@ -13549,9 +13456,9 @@ components:
           - APPLICATION
         providerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         providerName:
           type:
           - string
@@ -13561,8 +13468,8 @@ components:
           - string
           - "null"
         requesterId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         requesterName:
           type:
           - string
@@ -13717,9 +13624,8 @@ components:
           - "null"
           description: 按显示顺序保留的本帖图片编号
           items:
-            type: integer
-            format: int64
-            exclusiveMinimum: 0
+            type: string
+            format: uuid
           maxItems: 9
           minItems: 0
         tags:
@@ -13796,21 +13702,21 @@ components:
           - string
           - "null"
         blockedId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         blockedNickname:
           type:
           - string
           - "null"
         blockerId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         createdAt:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - blockedAvatarUrl
       - blockedId
@@ -13833,8 +13739,8 @@ components:
         nickname:
           type: string
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -13886,8 +13792,8 @@ components:
           items:
             type: string
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -13939,8 +13845,8 @@ components:
           items:
             type: string
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -13978,8 +13884,8 @@ components:
         nickname:
           type: string
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         verified:
           type: boolean
       required:
@@ -14002,8 +13908,8 @@ components:
         enabled:
           type: boolean
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         role:
           type: string
           enum:
@@ -14034,8 +13940,8 @@ components:
         cancelled:
           type: boolean
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - cancelled
       - id
@@ -14052,8 +13958,8 @@ components:
         evidenceUrl:
           type: string
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         realName:
           type: string
         rejectReason:
@@ -14067,9 +13973,9 @@ components:
           format: date-time
         reviewerId:
           type:
-          - integer
+          - string
           - "null"
-          format: int64
+          format: uuid
         school:
           type: string
         status:
@@ -14082,8 +13988,8 @@ components:
         studentNumber:
           type: string
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - createdAt
       - department
@@ -14101,14 +14007,14 @@ components:
       type: object
       properties:
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         reviewedAt:
           type: string
           format: date-time
         reviewerId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         status:
           type: string
           description: 实名认证审核状态
@@ -14128,8 +14034,8 @@ components:
           type: string
           format: date-time
         id:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
         status:
           type: string
           description: 实名认证审核状态
@@ -14138,8 +14044,8 @@ components:
           - VERIFIED
           - REJECTED
         userId:
-          type: integer
-          format: int64
+          type: string
+          format: uuid
       required:
       - createdAt
       - id

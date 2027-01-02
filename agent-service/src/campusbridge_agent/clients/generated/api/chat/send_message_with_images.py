@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -14,7 +15,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
 ) -> dict[str, Any]:
@@ -89,7 +90,7 @@ def _build_response(
 
 
 def sync_detailed(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
@@ -97,7 +98,7 @@ def sync_detailed(
     """发送文字与引用
 
     Args:
-        conversation_id (int):
+        conversation_id (UUID):
         body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
         body (SendMessageWithImagesFilesBody):
 
@@ -122,7 +123,7 @@ def sync_detailed(
 
 
 def sync(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
@@ -130,7 +131,7 @@ def sync(
     """发送文字与引用
 
     Args:
-        conversation_id (int):
+        conversation_id (UUID):
         body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
         body (SendMessageWithImagesFilesBody):
 
@@ -150,7 +151,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
@@ -158,7 +159,7 @@ async def asyncio_detailed(
     """发送文字与引用
 
     Args:
-        conversation_id (int):
+        conversation_id (UUID):
         body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
         body (SendMessageWithImagesFilesBody):
 
@@ -181,7 +182,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SendMessageRequest | SendMessageWithImagesFilesBody | Unset = UNSET,
@@ -189,7 +190,7 @@ async def asyncio(
     """发送文字与引用
 
     Args:
-        conversation_id (int):
+        conversation_id (UUID):
         body (SendMessageRequest): 文字与引用合计最多 2000 字，每个引用计一字。最多 9 张图片，按下标与上传文件一一对应
         body (SendMessageWithImagesFilesBody):
 

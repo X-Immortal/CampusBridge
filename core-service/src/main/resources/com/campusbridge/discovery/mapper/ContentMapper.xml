@@ -4,12 +4,12 @@
   <resultMap id="contentRow" type="com.campusbridge.discovery.dto.view.ContentItemView$Row">
     <constructor>
       <arg name="itemType" column="item_type" javaType="com.campusbridge.discovery.enums.ContentItemType"/>
-      <arg name="sourceId" column="source_id" javaType="java.lang.Long"/>
+      <arg name="sourceId" column="source_id" javaType="java.util.UUID"/>
       <arg name="title" column="title" javaType="java.lang.String"/>
       <arg name="summary" column="summary" javaType="java.lang.String"/>
-      <arg name="authorId" column="author_id" javaType="java.lang.Long"/>
+      <arg name="authorId" column="author_id" javaType="java.util.UUID"/>
       <arg name="authorName" column="author_name" javaType="java.lang.String"/>
-      <arg name="avatarFileId" column="author_avatar_file_id" javaType="java.lang.Long"/>
+      <arg name="avatarFileId" column="author_avatar_file_id" javaType="java.util.UUID"/>
       <arg name="category" column="category" javaType="com.campusbridge.task.enums.TaskCategory"/>
       <arg name="tags" column="tags" javaType="java.util.List"
            typeHandler="com.baomidou.mybatisplus.extension.handlers.JacksonTypeHandler"/>

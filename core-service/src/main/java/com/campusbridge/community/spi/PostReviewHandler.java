@@ -7,6 +7,7 @@ import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.community.enums.PostStatus;
 import com.campusbridge.community.mapper.PostMapper;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +24,7 @@ public class PostReviewHandler implements ContentReviewHandler {
     }
 
     @Override
-    public void lockForDecision(long targetId, Map<String, Object> snapshot) {
+    public void lockForDecision(UUID targetId, Map<String, Object> snapshot) {
         var post = posts.lock(targetId);
         if (post == null || post.getStatus() != PostStatus.PENDING_REVIEW) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子已不在待审状态");
@@ -31,16 +32,16 @@ public class PostReviewHandler implements ContentReviewHandler {
     }
 
     @Override
-    public void approve(long targetId, long adminId) {
+    public void approve(UUID targetId, UUID adminId) {
         decide(targetId, PostStatus.PUBLISHED);
     }
 
     @Override
-    public void reject(long targetId, long adminId, String reason) {
+    public void reject(UUID targetId, UUID adminId, String reason) {
         decide(targetId, PostStatus.REJECTED);
     }
 
-    private void decide(long targetId, PostStatus next) {
+    private void decide(UUID targetId, PostStatus next) {
         if (posts.transition(targetId, PostStatus.PENDING_REVIEW, next) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "帖子已不在待审状态");
         }

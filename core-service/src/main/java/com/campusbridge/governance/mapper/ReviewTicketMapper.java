@@ -7,13 +7,14 @@ import com.campusbridge.common.spi.ContentTarget;
 import com.campusbridge.governance.dto.view.AuthorReviewView;
 import com.campusbridge.governance.entity.ReviewTicket;
 import com.campusbridge.governance.enums.TicketStatus;
+import java.util.UUID;
 import org.apache.ibatis.annotations.Mapper;
 import org.apache.ibatis.annotations.Select;
 import org.apache.ibatis.annotations.Update;
 
 @Mapper
 public interface ReviewTicketMapper extends BaseMapper<ReviewTicket> {
-    default ReviewTicket lock(long id) {
+    default ReviewTicket lock(UUID id) {
         return selectOne(Wrappers.<ReviewTicket>lambdaQuery().eq(ReviewTicket::getId, id).last("FOR UPDATE"));
     }
 
@@ -23,7 +24,7 @@ public interface ReviewTicketMapper extends BaseMapper<ReviewTicket> {
              WHERE target_type=#{type} AND target_id=#{targetId} AND author_id=#{authorId}
              ORDER BY created_at DESC, id DESC LIMIT 1
             """)
-    AuthorReviewView latestForAuthor(long authorId, ContentTarget type, long targetId);
+    AuthorReviewView latestForAuthor(UUID authorId, ContentTarget type, UUID targetId);
 
     default Page<ReviewTicket> pageTickets(Page<ReviewTicket> page, TicketStatus status, ContentTarget type) {
         return selectPage(page, Wrappers.<ReviewTicket>lambdaQuery()
@@ -37,11 +38,11 @@ public interface ReviewTicketMapper extends BaseMapper<ReviewTicket> {
                    decision_note=#{note}, handled_at=CURRENT_TIMESTAMP
              WHERE id=#{id} AND status='PENDING'
             """)
-    int decide(long id, TicketStatus result, long adminId, String note);
+    int decide(UUID id, TicketStatus result, UUID adminId, String note);
 
     @Update("""
             UPDATE content_review_tickets SET status='CANCELLED', handled_at=CURRENT_TIMESTAMP
              WHERE target_type=#{type} AND target_id=#{targetId} AND author_id=#{authorId} AND status='PENDING'
             """)
-    int withdraw(ContentTarget type, long targetId, long authorId);
+    int withdraw(ContentTarget type, UUID targetId, UUID authorId);
 }

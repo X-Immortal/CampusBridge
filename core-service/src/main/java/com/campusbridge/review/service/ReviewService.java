@@ -10,15 +10,16 @@ import com.campusbridge.review.entity.Review;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 public interface ReviewService {
-    Review createReview(Long reviewerId, Long taskId, CreateReviewRequest request);
+    Review createReview(UUID reviewerId, UUID taskId, CreateReviewRequest request);
 
-    List<ReviewView> listReviews(long taskId, long viewer);
+    List<ReviewView> listReviews(UUID taskId, UUID viewer);
 
-    PagedResult<PublicReviewView> publicReviews(long userId, int page, int size);
+    PagedResult<PublicReviewView> publicReviews(UUID userId, int page, int size);
 
-    ReviewSummary publicSummary(long userId);
+    ReviewSummary publicSummary(UUID userId);
 
-    Map<Long, PublicReputation> publicReputations(Set<Long> userIds);
+    Map<UUID, PublicReputation> publicReputations(Set<UUID> userIds);
 }

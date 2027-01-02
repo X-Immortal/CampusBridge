@@ -18,6 +18,7 @@ import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.service.TaskService;
 import java.util.List;
 import java.util.Objects;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -34,17 +35,17 @@ public class TaskDiscoveryServiceImpl implements TaskDiscoveryService {
     private final TaskReputations reputations;
 
     @Override
-    public PagedResult<TaskListItemView> listTasks(TaskQuery query, Long viewer) {
+    public PagedResult<TaskListItemView> listTasks(TaskQuery query, UUID viewer) {
         return attach(tasks.listTasks(query, viewer));
     }
 
     @Override
-    public PagedResult<TaskListItemView> listMyTasks(long userId, MyTaskQuery query) {
+    public PagedResult<TaskListItemView> listMyTasks(UUID userId, MyTaskQuery query) {
         return attach(tasks.listMyTasks(userId, query));
     }
 
     @Override
-    public TaskDetailView getTaskDetail(long taskId, Long viewer) {
+    public TaskDetailView getTaskDetail(UUID taskId, UUID viewer) {
         var task = tasks.getTaskDetail(taskId, viewer);
         var role = task.requesterId().equals(viewer) ? TaskRole.REQUESTER
                 : viewer != null && viewer.equals(task.providerId()) ? TaskRole.PROVIDER : null;
@@ -53,17 +54,17 @@ public class TaskDiscoveryServiceImpl implements TaskDiscoveryService {
     }
 
     @Override
-    public List<TaskCandidateView> listApplications(long userId, long taskId) {
+    public List<TaskCandidateView> listApplications(UUID userId, UUID taskId) {
         return reputations.attachCandidates(applications.listApplications(userId, taskId));
     }
 
     @Override
-    public List<MyTaskApplicationView> listMyApplications(long userId) {
+    public List<MyTaskApplicationView> listMyApplications(UUID userId) {
         return attachApplications(applications.listMyApplications(userId));
     }
 
     @Override
-    public PagedResult<MyTaskApplicationView> applicationPage(long userId, MyApplicationQuery query) {
+    public PagedResult<MyTaskApplicationView> applicationPage(UUID userId, MyApplicationQuery query) {
         var page = applications.applicationPage(userId, query);
         return new PagedResult<>(attachApplications(page.items()), page.page(), page.size(), page.total());
     }

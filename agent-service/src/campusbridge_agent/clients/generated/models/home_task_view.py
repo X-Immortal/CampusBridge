@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -29,10 +30,10 @@ class HomeTaskView:
         delivery_deadline (datetime.datetime):
         delivery_location (None | str):
         description (str):
-        id (int):
+        id (UUID):
         location (str):
         matching_mode (HomeTaskViewMatchingMode): 接单模式
-        requester_id (int):
+        requester_id (UUID):
         requester_reputation (TaskReputation):
         reward_amount (int | None):
         reward_description (None | str):
@@ -46,10 +47,10 @@ class HomeTaskView:
     delivery_deadline: datetime.datetime
     delivery_location: None | str
     description: str
-    id: int
+    id: UUID
     location: str
     matching_mode: HomeTaskViewMatchingMode
-    requester_id: int
+    requester_id: UUID
     requester_reputation: TaskReputation
     reward_amount: int | None
     reward_description: None | str
@@ -71,13 +72,13 @@ class HomeTaskView:
 
         description = self.description
 
-        id = self.id
+        id = str(self.id)
 
         location = self.location
 
         matching_mode = self.matching_mode.value
 
-        requester_id = self.requester_id
+        requester_id = str(self.requester_id)
 
         requester_reputation = self.requester_reputation.to_dict()
 
@@ -137,13 +138,13 @@ class HomeTaskView:
 
         description = d.pop("description")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         location = d.pop("location")
 
         matching_mode = HomeTaskViewMatchingMode(d.pop("matchingMode"))
 
-        requester_id = d.pop("requesterId")
+        requester_id = UUID(d.pop("requesterId"))
 
         requester_reputation = TaskReputation.from_dict(d.pop("requesterReputation"))
 

@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-defineProps<{ userId?: number | null; name?: string | null; src?: string | null; own?: boolean }>()
+defineProps<{ userId?: string | null; name?: string | null; src?: string | null; own?: boolean }>()
 </script>
 
 <template>
-  <UserAvatar class="chat-avatar" :src="src" :name="name" :data-tone="own ? 'self' : (userId ?? 0) % 4" />
+  <UserAvatar class="chat-avatar" :src="src" :name="name" :data-tone="own ? 'self' : Number.parseInt(userId?.slice(-1) ?? '0', 16) % 4" />
 </template>
 
 <style scoped>

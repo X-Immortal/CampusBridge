@@ -1,5 +1,6 @@
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import httpx2
 
@@ -18,7 +19,7 @@ def _get_kwargs(
     *,
     status: ReportsStatus | Unset = UNSET,
     target_type: ReportsTargetType | Unset = UNSET,
-    target_id: int | Unset = UNSET,
+    target_id: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> dict[str, Any]:
@@ -37,7 +38,10 @@ def _get_kwargs(
 
     params["targetType"] = json_target_type
 
-    params["targetId"] = target_id
+    json_target_id: str | Unset = UNSET
+    if not isinstance(target_id, Unset):
+        json_target_id = str(target_id)
+    params["targetId"] = json_target_id
 
     params["page"] = page
 
@@ -94,7 +98,7 @@ def sync_detailed(
     client: AuthenticatedClient,
     status: ReportsStatus | Unset = UNSET,
     target_type: ReportsTargetType | Unset = UNSET,
-    target_id: int | Unset = UNSET,
+    target_id: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultReportView | ErrorResponse]:
@@ -105,7 +109,7 @@ def sync_detailed(
     Args:
         status (ReportsStatus | Unset): 举报的处理状态
         target_type (ReportsTargetType | Unset):
-        target_id (int | Unset):
+        target_id (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -137,7 +141,7 @@ def sync(
     client: AuthenticatedClient,
     status: ReportsStatus | Unset = UNSET,
     target_type: ReportsTargetType | Unset = UNSET,
-    target_id: int | Unset = UNSET,
+    target_id: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultReportView | ErrorResponse | None:
@@ -148,7 +152,7 @@ def sync(
     Args:
         status (ReportsStatus | Unset): 举报的处理状态
         target_type (ReportsTargetType | Unset):
-        target_id (int | Unset):
+        target_id (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -175,7 +179,7 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     status: ReportsStatus | Unset = UNSET,
     target_type: ReportsTargetType | Unset = UNSET,
-    target_id: int | Unset = UNSET,
+    target_id: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> Response[ApiResponsePagedResultReportView | ErrorResponse]:
@@ -186,7 +190,7 @@ async def asyncio_detailed(
     Args:
         status (ReportsStatus | Unset): 举报的处理状态
         target_type (ReportsTargetType | Unset):
-        target_id (int | Unset):
+        target_id (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 
@@ -216,7 +220,7 @@ async def asyncio(
     client: AuthenticatedClient,
     status: ReportsStatus | Unset = UNSET,
     target_type: ReportsTargetType | Unset = UNSET,
-    target_id: int | Unset = UNSET,
+    target_id: UUID | Unset = UNSET,
     page: int | Unset = 1,
     size: int | Unset = 20,
 ) -> ApiResponsePagedResultReportView | ErrorResponse | None:
@@ -227,7 +231,7 @@ async def asyncio(
     Args:
         status (ReportsStatus | Unset): 举报的处理状态
         target_type (ReportsTargetType | Unset):
-        target_id (int | Unset):
+        target_id (UUID | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
         size (int | Unset): 每页条数 Default: 20.
 

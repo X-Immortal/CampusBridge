@@ -1,4 +1,6 @@
 package com.campusbridge.community.dto.view;
 
-public record PinnedReplyView(Long postId, Long pinnedReplyId) {
+import java.util.UUID;
+
+public record PinnedReplyView(UUID postId, UUID pinnedReplyId) {
 }

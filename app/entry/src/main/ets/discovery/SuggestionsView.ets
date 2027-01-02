@@ -9,7 +9,7 @@ export struct SuggestionsView {
   @Require @Param app: Campus
   @Param query: Query = new Query()
   @Param exclude: ContentItemView[] = []
-  @Param userId: number = 0
+  @Param userId: string = ''
   @Event beforeOpen: () => void = () => {}
   @Param allTasks: (() => void) | undefined = undefined
   @Local tasks: Suggestion[] = []

@@ -1,16 +1,17 @@
+import { isUuid } from '@/api/uuid'
 import { Bell, ClipboardCheck, ClipboardList, FilePenLine, FileX2, Hand, MessageSquare, Newspaper, UserRound } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
 
 export type Reference = { label?: string } & (
-  | { type: 'task'; taskId: number; termsVersion?: number }
-  | { type: 'draft'; draftId: number; draftVersion?: number }
-  | { type: 'post'; postId: number }
-  | { type: 'user'; userId: number }
-  | { type: 'notification'; notificationId: number }
-  | { type: 'reply'; postId: number; replyId: number }
-  | { type: 'application'; taskId: number; applicationId: number }
-  | { type: 'proof'; taskId: number; proofId: number }
-  | { type: 'negotiation'; taskId: number; negotiationId: number }
+  | { type: 'task'; taskId: string; termsVersion?: number }
+  | { type: 'draft'; draftId: string; draftVersion?: number }
+  | { type: 'post'; postId: string }
+  | { type: 'user'; userId: string }
+  | { type: 'notification'; notificationId: string }
+  | { type: 'reply'; postId: string; replyId: string }
+  | { type: 'application'; taskId: string; applicationId: string }
+  | { type: 'proof'; taskId: string; proofId: string }
+  | { type: 'negotiation'; taskId: string; negotiationId: string }
 )
 
 export const referenceKinds = {
@@ -26,11 +27,11 @@ export const referenceKinds = {
 }
 
 export function parseReferenceLink(href: string): Reference | undefined {
-  const match = /^cb:\/\/([a-z]+)\/([1-9]\d*)(?:\/([1-9]\d*))?(?:\?version=([1-9]\d*))?$/.exec(href)
+  const match = /^cb:\/\/([a-z]+)\/([\da-fA-F-]+)(?:\/([\da-fA-F-]+))?(?:\?version=([1-9]\d*))?$/.exec(href)
   if (!match) return
   const [, type, parent, child, versionText] = match
-  const id = Number(parent)
-  if (!Number.isSafeInteger(id)) return
+  if (!isUuid(parent)) return
+  const id = parent.toLowerCase()
   if (versionText) {
     const version = Number(versionText)
     if (child || !Number.isSafeInteger(version)) return
@@ -39,8 +40,8 @@ export function parseReferenceLink(href: string): Reference | undefined {
     return
   }
   if (child) {
-    const childId = Number(child)
-    if (!Number.isSafeInteger(childId)) return
+    if (!isUuid(child)) return
+    const childId = child.toLowerCase()
     switch (type) {
       case 'reply': return { type, postId: id, replyId: childId }
       case 'application': return { type, taskId: id, applicationId: childId }

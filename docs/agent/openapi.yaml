@@ -133,6 +133,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: before
         in: query
@@ -216,6 +217,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       requestBody:
         required: true
@@ -279,6 +281,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       responses:
         '200':
@@ -343,13 +346,14 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
       - name: threadId
         in: path
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       responses:
         '200':
@@ -407,13 +411,14 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
       - name: threadId
         in: path
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       requestBody:
         required: true
@@ -484,6 +489,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -567,6 +573,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -644,6 +651,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -1173,14 +1181,12 @@ components:
           const: application
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         applicationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Applicationid
         label:
           type: string
@@ -1345,6 +1351,7 @@ components:
       properties:
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
         title:
           type: string
@@ -1405,6 +1412,7 @@ components:
       properties:
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
         title:
           type: string
@@ -1430,6 +1438,7 @@ components:
       properties:
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
         title:
           type: string
@@ -1715,9 +1724,8 @@ components:
           const: draft
           title: Type
         draftId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Draftid
         label:
           type: string
@@ -1910,7 +1918,7 @@ components:
           - type: 'null'
         canvasRevisions:
           patternProperties:
-            ^[A-Za-z0-9_-]{1,80}$:
+            ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$:
               type: integer
               exclusiveMaximum: 9.223372036854776e+18
               exclusiveMinimum: 0.0
@@ -2068,14 +2076,12 @@ components:
           const: negotiation
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         negotiationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Negotiationid
         label:
           type: string
@@ -2141,9 +2147,8 @@ components:
           const: post
           title: Type
         postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Postid
         label:
           type: string
@@ -2161,14 +2166,12 @@ components:
           const: proof
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         proofId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Proofid
         label:
           type: string
@@ -2324,14 +2327,12 @@ components:
           const: reply
           title: Type
         postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Postid
         replyId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Replyid
         label:
           type: string
@@ -2424,6 +2425,7 @@ components:
       properties:
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         runId:
           type: string
@@ -2503,6 +2505,7 @@ components:
       properties:
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
         operations:
           items:
@@ -2566,9 +2569,8 @@ components:
           const: task
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         label:
           type: string
@@ -2642,6 +2644,7 @@ components:
           title: Nextbefore
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         title:
           anyOf:
@@ -2716,6 +2719,7 @@ components:
       properties:
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         title:
           anyOf:
@@ -3125,8 +3129,8 @@ components:
             property.
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
-          description: The id of the surface where the event originated.
         sourceComponentId:
           type: string
           title: Sourcecomponentid

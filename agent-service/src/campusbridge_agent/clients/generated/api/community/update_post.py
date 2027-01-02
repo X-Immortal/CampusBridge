@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -14,7 +15,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    post_id: int,
+    post_id: UUID,
     *,
     body: UpdatePostRequest | UpdatePostFilesBody | Unset = UNSET,
 ) -> dict[str, Any]:
@@ -74,7 +75,7 @@ def _build_response(
 
 
 def sync_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: UpdatePostRequest | UpdatePostFilesBody | Unset = UNSET,
@@ -82,7 +83,7 @@ def sync_detailed(
     """编辑帖子文案、话题标签与配图
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (UpdatePostRequest): 帖子编辑字段
         body (UpdatePostFilesBody):
 
@@ -107,7 +108,7 @@ def sync_detailed(
 
 
 def sync(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: UpdatePostRequest | UpdatePostFilesBody | Unset = UNSET,
@@ -115,7 +116,7 @@ def sync(
     """编辑帖子文案、话题标签与配图
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (UpdatePostRequest): 帖子编辑字段
         body (UpdatePostFilesBody):
 
@@ -135,7 +136,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: UpdatePostRequest | UpdatePostFilesBody | Unset = UNSET,
@@ -143,7 +144,7 @@ async def asyncio_detailed(
     """编辑帖子文案、话题标签与配图
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (UpdatePostRequest): 帖子编辑字段
         body (UpdatePostFilesBody):
 
@@ -166,7 +167,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     body: UpdatePostRequest | UpdatePostFilesBody | Unset = UNSET,
@@ -174,7 +175,7 @@ async def asyncio(
     """编辑帖子文案、话题标签与配图
 
     Args:
-        post_id (int):
+        post_id (UUID):
         body (UpdatePostRequest): 帖子编辑字段
         body (UpdatePostFilesBody):
 

@@ -15,7 +15,7 @@ const menu = ref<HTMLElement>()
 const open = ref(false)
 const keyword = computed(() => search.text.trim())
 const visible = computed(() => open.value && (keyword.value ? !!session.identity : search.recent.length > 0))
-const scope = computed(() => route.name === 'home' && followingOnly(route.query) ? '关注的人 · ' : '')
+const scope = computed(() => route.name === 'discovery' && followingOnly(route.query) ? '关注的人 · ' : '')
 const contentLabel = computed(() => {
   if (search.view === 'tasks') return '搜任务'
   if (search.view === 'posts') return '搜帖子'

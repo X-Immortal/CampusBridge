@@ -4,7 +4,7 @@
 -- 1. 账户、认证与文件基础表
 
 CREATE TABLE `users` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '用户ID',
+  `id` BINARY(16) NOT NULL COMMENT '用户ID',
   `email` VARCHAR(120) NOT NULL COMMENT '全局唯一登录邮箱（小写归一化）',
   `password_hash` VARCHAR(255) NOT NULL COMMENT 'BCrypt 密码哈希',
   `role` ENUM('USER','ADMIN') NOT NULL DEFAULT 'USER' COMMENT '角色',
@@ -20,8 +20,8 @@ CREATE TABLE `users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户账号主表';
 
 CREATE TABLE `files` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT COMMENT '文件ID',
-  `uploader_id` BIGINT UNSIGNED NOT NULL COMMENT '上传者用户ID',
+  `id` BINARY(16) NOT NULL COMMENT '文件ID',
+  `uploader_id` BINARY(16) NOT NULL COMMENT '上传者用户ID',
   `purpose` ENUM('AVATAR','VERIFICATION','POST','COMPLETION_PROOF','DISPUTE_EVIDENCE','MESSAGE') NOT NULL COMMENT '文件业务用途',
   `relative_path` VARCHAR(500) NOT NULL COMMENT '持久化相对路径',
   `file_name` VARCHAR(255) NOT NULL COMMENT '原始文件名',
@@ -35,17 +35,18 @@ CREATE TABLE `files` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='本地文件元数据';
 
 CREATE TABLE `user_profiles` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
   `nickname` VARCHAR(50) NOT NULL COMMENT '对外展示昵称',
   `bio` VARCHAR(500) NULL COMMENT '个人简介',
   `campus` VARCHAR(100) NULL COMMENT '日常活动校区',
   `college` VARCHAR(100) NULL COMMENT '院系',
-  `avatar_file_id` BIGINT UNSIGNED NULL COMMENT '头像文件ID',
+  `avatar_file_id` BINARY(16) NULL COMMENT '头像文件ID',
   `interest_tags` JSON NULL COMMENT '兴趣标签',
   `skill_tags` JSON NULL COMMENT '技能标签',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT ck_user_profiles_campus CHECK (campus IN ('仙林', '鼓楼', '浦口', '苏州')),
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_profiles_user_id` (`user_id`),
   KEY `idx_user_profiles_campus` (`campus`),
@@ -54,8 +55,8 @@ CREATE TABLE `user_profiles` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户公开资料';
 
 CREATE TABLE `user_follows` (
-  `follower_id` BIGINT UNSIGNED NOT NULL,
-  `followee_id` BIGINT UNSIGNED NOT NULL,
+  `follower_id` BINARY(16) NOT NULL,
+  `followee_id` BINARY(16) NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`follower_id`, `followee_id`),
   KEY `idx_user_follows_followee_created` (`followee_id`, `created_at`),
@@ -66,21 +67,21 @@ CREATE TABLE `user_follows` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户单向关注关系';
 
 CREATE TABLE `campus_verifications` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
   `real_name_cipher` VARCHAR(255) NOT NULL COMMENT '真实姓名密文',
   `student_number_cipher` VARCHAR(255) NOT NULL COMMENT '学号密文',
   `student_number_hash` CHAR(64) NOT NULL COMMENT '学号查重哈希',
   `school` VARCHAR(100) NOT NULL COMMENT '学校名称',
   `department` VARCHAR(100) NULL COMMENT '院系',
-  `evidence_file_id` BIGINT UNSIGNED NOT NULL COMMENT '实名证明图片ID',
+  `evidence_file_id` BINARY(16) NOT NULL COMMENT '实名证明图片ID',
   `status` ENUM('PENDING','VERIFIED','REJECTED') NOT NULL DEFAULT 'PENDING' COMMENT '审核状态',
-  `reviewer_id` BIGINT UNSIGNED NULL COMMENT '审核管理员ID',
+  `reviewer_id` BINARY(16) NULL COMMENT '审核管理员ID',
   `reject_reason` VARCHAR(200) NULL COMMENT '驳回原因',
   `verified_student_number_hash` CHAR(64) GENERATED ALWAYS AS (
     CASE WHEN `status` = 'VERIFIED' THEN `student_number_hash` ELSE NULL END
   ) STORED COMMENT '已通过认证的学号唯一占位列',
-  `verified_user_id` BIGINT UNSIGNED GENERATED ALWAYS AS (
+  `verified_user_id` BINARY(16) GENERATED ALWAYS AS (
     CASE WHEN `status` = 'VERIFIED' THEN `user_id` ELSE NULL END
   ) STORED COMMENT '已通过认证的用户唯一占位列',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -99,8 +100,8 @@ CREATE TABLE `campus_verifications` (
 -- 2. 托管支付与站内积分账户
 
 CREATE TABLE `point_accounts` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
   `balance` INT NOT NULL DEFAULT 0 COMMENT '可用积分余额',
   `frozen_balance` INT NOT NULL DEFAULT 0 COMMENT '托管冻结积分余额',
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -112,7 +113,7 @@ CREATE TABLE `point_accounts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='站内积分账户';
 
 CREATE TABLE `point_check_ins` (
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
   `check_in_date` DATE NOT NULL COMMENT '服务端北京时间自然日',
   `reward_amount` INT NOT NULL COMMENT '签到获得积分',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -122,12 +123,12 @@ CREATE TABLE `point_check_ins` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='每日积分签到记录';
 
 CREATE TABLE `payment_orders` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id` BINARY(16) NOT NULL,
   `order_no` VARCHAR(64) NOT NULL COMMENT '业务支付单号',
   `biz_type` ENUM('TASK_ESCROW') NOT NULL COMMENT '业务场景类型',
-  `biz_id` BIGINT UNSIGNED NOT NULL COMMENT '关联业务单ID（如任务ID）',
-  `payer_id` BIGINT UNSIGNED NOT NULL COMMENT '出资方（发布者）用户ID',
-  `payee_id` BIGINT UNSIGNED NULL COMMENT '收款方（接单者）用户ID，结算时确定',
+  `biz_id` BINARY(16) NOT NULL COMMENT '关联业务单ID（如任务ID）',
+  `payer_id` BINARY(16) NOT NULL COMMENT '出资方（发布者）用户ID',
+  `payee_id` BINARY(16) NULL COMMENT '收款方（接单者）用户ID，结算时确定',
   `channel` ENUM('POINT') NOT NULL DEFAULT 'POINT' COMMENT '支付渠道策略标识',
   `amount` INT NOT NULL COMMENT '托管金额（元）',
   `status` ENUM('FROZEN','SETTLED','REFUNDED') NOT NULL DEFAULT 'FROZEN' COMMENT '托管状态',
@@ -146,18 +147,18 @@ CREATE TABLE `payment_orders` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='统一托管支付单';
 
 CREATE TABLE `point_transactions` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
-  `payment_order_id` BIGINT UNSIGNED NULL COMMENT '关联托管支付单ID',
+  `id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
+  `payment_order_id` BINARY(16) NULL COMMENT '关联托管支付单ID',
   `type` ENUM('INITIAL_VERIFICATION','DAILY_CHECK_IN','ESCROW_FREEZE','ESCROW_SETTLE','ESCROW_REFUND') NOT NULL COMMENT '账务流水类型',
   `balance_delta` INT NOT NULL COMMENT '可用余额变动值',
   `frozen_delta` INT NOT NULL DEFAULT 0 COMMENT '冻结余额变动值',
   `balance_after` INT NOT NULL COMMENT '变动后可用余额',
   `frozen_after` INT NOT NULL COMMENT '变动后冻结余额',
   `biz_type` VARCHAR(50) NULL COMMENT '来源业务类型',
-  `biz_id` BIGINT UNSIGNED NULL COMMENT '来源业务ID',
+  `biz_id` BINARY(16) NULL COMMENT '来源业务ID',
   `remark` VARCHAR(255) NOT NULL COMMENT '流水摘要说明',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   KEY `idx_point_transactions_user_created` (`user_id`, `created_at`, `id`),
   KEY `idx_point_transactions_order` (`payment_order_id`),
@@ -170,17 +171,18 @@ CREATE TABLE `point_transactions` (
 -- 3. 校园社区帖子与互动
 
 CREATE TABLE `posts` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `author_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `author_id` BINARY(16) NOT NULL,
   `title` VARCHAR(100) NOT NULL,
   `content` TEXT NOT NULL,
-  `status` ENUM('PUBLISHED','PENDING_REVIEW','HIDDEN','CLOSED','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
+  `status` ENUM('PUBLISHED','PENDING_REVIEW','HIDDEN','DELETED','REJECTED') NOT NULL DEFAULT 'PUBLISHED',
   `reply_count` INT NOT NULL DEFAULT 0,
   `like_count` INT NOT NULL DEFAULT 0,
   `mark_count` INT NOT NULL DEFAULT 0,
-  `pinned_reply_id` BIGINT UNSIGNED NULL COMMENT '作者置顶回复ID',
+  `pinned_reply_id` BINARY(16) NULL COMMENT '作者置顶回复ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  comments_closed BOOLEAN NOT NULL DEFAULT FALSE,
   PRIMARY KEY (`id`),
   KEY `idx_posts_author` (`author_id`, `created_at`),
   KEY `idx_posts_status_created` (`status`, `created_at`),
@@ -189,7 +191,7 @@ CREATE TABLE `posts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='社区求助问答与信息交流帖子';
 
 CREATE TABLE `post_tags` (
-  `post_id` BIGINT UNSIGNED NOT NULL,
+  `post_id` BINARY(16) NOT NULL,
   `tag` VARCHAR(20) COLLATE utf8mb4_0900_bin NOT NULL,
   `slot` TINYINT NOT NULL,
   PRIMARY KEY (`post_id`, `tag`),
@@ -201,8 +203,8 @@ CREATE TABLE `post_tags` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子话题标签';
 
 CREATE TABLE `post_files` (
-  `post_id` BIGINT UNSIGNED NOT NULL,
-  `file_id` BIGINT UNSIGNED NOT NULL,
+  `post_id` BINARY(16) NOT NULL,
+  `file_id` BINARY(16) NOT NULL,
   `sort_order` INT NOT NULL,
   PRIMARY KEY (`post_id`, `file_id`),
   UNIQUE KEY `uk_post_files_order` (`post_id`, `sort_order`),
@@ -211,11 +213,11 @@ CREATE TABLE `post_files` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子关联图片';
 
 CREATE TABLE `replies` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `post_id` BIGINT UNSIGNED NOT NULL,
-  `author_id` BIGINT UNSIGNED NOT NULL,
-  `parent_reply_id` BIGINT UNSIGNED NULL,
-  `root_reply_id` BIGINT UNSIGNED NULL COMMENT '所属一级回复ID，一级回复自身为空',
+  `id` BINARY(16) NOT NULL,
+  `post_id` BINARY(16) NOT NULL,
+  `author_id` BINARY(16) NOT NULL,
+  `parent_reply_id` BINARY(16) NULL,
+  `root_reply_id` BINARY(16) NULL COMMENT '所属一级回复ID，一级回复自身为空',
   `content` TEXT NOT NULL,
   `status` ENUM('PUBLISHED','HIDDEN','DELETED') NOT NULL DEFAULT 'PUBLISHED',
   `like_count` INT NOT NULL DEFAULT 0,
@@ -232,10 +234,10 @@ CREATE TABLE `replies` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='帖子回复';
 
 CREATE TABLE `post_interactions` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
   `target_type` ENUM('POST','REPLY') NOT NULL,
-  `target_id` BIGINT UNSIGNED NOT NULL,
+  `target_id` BINARY(16) NOT NULL,
   `type` ENUM('LIKE','MARK') NOT NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -247,8 +249,8 @@ CREATE TABLE `post_interactions` (
 -- 4. 1 对 1 协作任务、个人草稿箱、内嵌争议与互评
 
 CREATE TABLE `task_drafts` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '草稿作者用户ID',
+  `id` BINARY(16) NOT NULL,
+  `requester_id` BINARY(16) NOT NULL COMMENT '草稿作者用户ID',
   `category` ENUM('ERRAND','AGENCY','TUTORING') NULL COMMENT '任务品类（跑腿/代办/辅导）',
   `matching_mode` ENUM('DIRECT_ACCEPT','APPLICATION') NULL COMMENT '接单模式（先到先得/申请挑人）',
   `title` VARCHAR(100) NULL,
@@ -266,6 +268,9 @@ CREATE TABLE `task_drafts` (
   `route_hint` VARCHAR(300) NULL COMMENT '路线与交付提示',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT ck_task_drafts_campus CHECK (campus IN ('仙林', '鼓楼', '浦口', '苏州')),
+  draft_version INT NOT NULL DEFAULT 1,
+  CONSTRAINT ck_task_drafts_version CHECK (draft_version > 0),
   PRIMARY KEY (`id`),
   KEY `idx_task_drafts_requester_updated` (`requester_id`, `updated_at`, `id`),
   CONSTRAINT `ck_task_drafts_reward_amount` CHECK (`reward_amount` IS NULL OR `reward_amount` > 0),
@@ -273,8 +278,8 @@ CREATE TABLE `task_drafts` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务个人草稿箱';
 
 CREATE TABLE `tasks` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `requester_id` BIGINT UNSIGNED NOT NULL COMMENT '发布者用户ID',
+  `id` BINARY(16) NOT NULL,
+  `requester_id` BINARY(16) NOT NULL COMMENT '发布者用户ID',
   `category` ENUM('ERRAND','AGENCY','TUTORING') NOT NULL COMMENT '任务品类（跑腿/代办/辅导）',
   `matching_mode` ENUM('DIRECT_ACCEPT','APPLICATION') NOT NULL COMMENT '接单模式（先到先得/申请挑人）',
   `title` VARCHAR(100) NOT NULL,
@@ -292,7 +297,7 @@ CREATE TABLE `tasks` (
   `route_hint` VARCHAR(300) NULL COMMENT '路线与交付提示（仅履约参与者可见）',
   status ENUM('PENDING_REVIEW','OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','CANCELLED','REJECTED') NOT NULL DEFAULT 'OPEN',
   terms_version INT UNSIGNED NOT NULL DEFAULT 1,
-  provider_id BIGINT UNSIGNED NULL,
+  provider_id BINARY(16) NULL,
   accepted_at DATETIME NULL,
   delivery_reminded_at DATETIME NULL,
   overdue_reminded_at DATETIME NULL,
@@ -303,6 +308,7 @@ CREATE TABLE `tasks` (
   rejection_reason VARCHAR(300) NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `updated_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  CONSTRAINT ck_tasks_campus CHECK (campus IN ('仙林', '鼓楼', '浦口', '苏州')),
   PRIMARY KEY (`id`),
   KEY `idx_tasks_requester` (`requester_id`, `created_at`),
   KEY `idx_tasks_category_status_created` (`category`, `status`, `created_at`),
@@ -324,16 +330,16 @@ CREATE TABLE `tasks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='1 对 1 协作任务需求主表';
 
 CREATE TABLE `task_applications` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL,
-  `applicant_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `task_id` BINARY(16) NOT NULL,
+  `applicant_id` BINARY(16) NOT NULL,
   `message` VARCHAR(300) NOT NULL,
   `status` ENUM('PENDING','ACCEPTED','REJECTED','WITHDRAWN','CANCELLED') NOT NULL DEFAULT 'PENDING',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `handled_at` DATETIME NULL,
   PRIMARY KEY (`id`),
   terms_version INT UNSIGNED NOT NULL DEFAULT 1,
-  pending_applicant_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(status='PENDING', applicant_id, NULL)) STORED,
+  pending_applicant_id BINARY(16) GENERATED ALWAYS AS (IF(status='PENDING', applicant_id, NULL)) STORED,
   UNIQUE KEY uk_task_applications_pending (task_id, pending_applicant_id),
   CONSTRAINT ck_applications_handled CHECK ((status='PENDING') = (handled_at IS NULL)),
   KEY `idx_task_applications_task_status` (`task_id`, `status`),
@@ -343,9 +349,9 @@ CREATE TABLE `task_applications` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务接单申请（申请挑人模式）';
 
 CREATE TABLE `completion_proofs` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '所属任务ID',
-  `submitter_id` BIGINT UNSIGNED NOT NULL COMMENT '提交接单者ID',
+  `id` BINARY(16) NOT NULL,
+  `task_id` BINARY(16) NOT NULL COMMENT '所属任务ID',
+  `submitter_id` BINARY(16) NOT NULL COMMENT '提交接单者ID',
   `description` VARCHAR(1000) NOT NULL COMMENT '完成说明',
   `reject_reason` VARCHAR(300) NULL COMMENT '发布者驳回该凭证时的原因',
   `submitted_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -353,7 +359,7 @@ CREATE TABLE `completion_proofs` (
   PRIMARY KEY (`id`),
   delivery_deadline DATETIME NOT NULL,
   confirmation_reminded_at DATETIME NULL,
-  pending_task_id BIGINT UNSIGNED GENERATED ALWAYS AS (IF(rejected_at IS NULL, task_id, NULL)) STORED,
+  pending_task_id BINARY(16) GENERATED ALWAYS AS (IF(rejected_at IS NULL, task_id, NULL)) STORED,
   UNIQUE KEY uk_proofs_pending (pending_task_id),
   KEY idx_proofs_confirmation (rejected_at, submitted_at),
   KEY `idx_completion_proofs_task_time` (`task_id`, `submitted_at`, `id`),
@@ -363,8 +369,8 @@ CREATE TABLE `completion_proofs` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务完成凭证';
 
 CREATE TABLE `completion_proof_files` (
-  `proof_id` BIGINT UNSIGNED NOT NULL,
-  `file_id` BIGINT UNSIGNED NOT NULL,
+  `proof_id` BINARY(16) NOT NULL,
+  `file_id` BINARY(16) NOT NULL,
   `sort_order` INT NOT NULL,
   PRIMARY KEY (`proof_id`, `file_id`),
   UNIQUE KEY `uk_completion_proof_files_order` (`proof_id`, `sort_order`),
@@ -373,15 +379,15 @@ CREATE TABLE `completion_proof_files` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='履约完成凭证图片';
 
 CREATE TABLE `task_disputes` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '关联任务ID',
-  `initiator_id` BIGINT UNSIGNED NOT NULL COMMENT '发起争议方用户ID',
+  `id` BINARY(16) NOT NULL,
+  `task_id` BINARY(16) NOT NULL COMMENT '关联任务ID',
+  `initiator_id` BINARY(16) NOT NULL COMMENT '发起争议方用户ID',
   `initiator_role` ENUM('REQUESTER','PROVIDER') NOT NULL COMMENT '发起方角色',
   `reason` VARCHAR(500) NOT NULL COMMENT '争议原因描述',
   `status` ENUM('OPEN','RESOLVED') NOT NULL DEFAULT 'OPEN' COMMENT '争议单状态',
   `ruling` ENUM('FAVOR_PROVIDER','PROVIDER_BREACH','REQUESTER_BREACH_SETTLED','REQUESTER_BREACH_REFUNDED','NO_FAULT_RELEASE') NULL COMMENT '管理员终局裁决结论',
   `ruling_note` VARCHAR(500) NULL COMMENT '裁决说明',
-  `handler_id` BIGINT UNSIGNED NULL COMMENT '裁决管理员ID',
+  `handler_id` BINARY(16) NULL COMMENT '裁决管理员ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `handled_at` DATETIME NULL,
   PRIMARY KEY (`id`),
@@ -393,9 +399,9 @@ CREATE TABLE `task_disputes` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务内嵌履约争议单';
 
 CREATE TABLE `task_dispute_files` (
-  `dispute_id` BIGINT UNSIGNED NOT NULL,
-  `uploader_id` BIGINT UNSIGNED NOT NULL,
-  `file_id` BIGINT UNSIGNED NOT NULL,
+  `dispute_id` BINARY(16) NOT NULL,
+  `uploader_id` BINARY(16) NOT NULL,
+  `file_id` BINARY(16) NOT NULL,
   `note` VARCHAR(300) NULL COMMENT '举证图片补充说明',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`dispute_id`, `file_id`),
@@ -406,18 +412,18 @@ CREATE TABLE `task_dispute_files` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='争议双方补充举证截图';
 
 CREATE TABLE task_negotiations (
-    id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
-    task_id BIGINT UNSIGNED NOT NULL,
-    initiator_id BIGINT UNSIGNED NOT NULL,
+    id BINARY(16) NOT NULL PRIMARY KEY,
+    task_id BINARY(16) NOT NULL,
+    initiator_id BINARY(16) NOT NULL,
     reason VARCHAR(300) NOT NULL,
     created_at DATETIME NOT NULL,
     expires_at DATETIME NOT NULL,
     status ENUM('PENDING','ACCEPTED','REJECTED','WITHDRAWN','EXPIRED') NOT NULL,
-    handler_id BIGINT UNSIGNED NULL,
+    handler_id BINARY(16) NULL,
     handled_at DATETIME NULL,
     rejection_reason VARCHAR(300) NULL,
     expiry_reason ENUM('TIMEOUT','SUBMITTED','DISPUTED','CANCELLED') NULL,
-    pending_task_id BIGINT UNSIGNED GENERATED ALWAYS AS
+    pending_task_id BINARY(16) GENERATED ALWAYS AS
         (IF(status='PENDING', task_id, NULL)) STORED,
     UNIQUE KEY uk_negotiation_pending (pending_task_id),
     KEY idx_negotiation_history (task_id,id),
@@ -428,21 +434,21 @@ CREATE TABLE task_negotiations (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4;
 
 CREATE TABLE `task_histories` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '所属任务ID',
-  `operator_id` BIGINT UNSIGNED NULL,
+  `id` BINARY(16) NOT NULL,
+  `task_id` BINARY(16) NOT NULL COMMENT '所属任务ID',
+  `operator_id` BINARY(16) NULL,
   event_type ENUM('CREATED','EDITED','APPROVED','REJECTED','CANCELLED','DIRECT_ACCEPTED','APPLICATION_ACCEPTED',
       'PROOF_SUBMITTED','COMPLETION_REJECTED','COMPLETION_CONFIRMED','CONFIRMATION_TIMEOUT_COMPLETED',
       'DISPUTE_OPENED','DISPUTE_EVIDENCE_ADDED','DISPUTE_RESOLVED','NEGOTIATION_REQUESTED','NEGOTIATION_ACCEPTED',
       'NEGOTIATION_REJECTED','NEGOTIATION_WITHDRAWN','NEGOTIATION_EXPIRED','EXTENDED') NOT NULL,
   from_status ENUM('PENDING_REVIEW','OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','CANCELLED','REJECTED') NULL,
   to_status ENUM('PENDING_REVIEW','OPEN','IN_PROGRESS','PENDING_CONFIRMATION','DISPUTED','COMPLETED','CANCELLED','REJECTED') NOT NULL,
-  negotiation_id BIGINT UNSIGNED NULL,
+  negotiation_id BINARY(16) NULL,
   FOREIGN KEY (negotiation_id) REFERENCES task_negotiations(id),
   original_deadline DATETIME NULL,
   new_deadline DATETIME NULL,
   `note` VARCHAR(500) NULL,
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   PRIMARY KEY (`id`),
   KEY `idx_task_histories_task_created` (`task_id`, `created_at`, `id`),
   CONSTRAINT `fk_task_histories_task` FOREIGN KEY (`task_id`) REFERENCES `tasks` (`id`),
@@ -450,10 +456,10 @@ CREATE TABLE `task_histories` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='任务流转历史';
 
 CREATE TABLE `reviews` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `task_id` BIGINT UNSIGNED NOT NULL COMMENT '关联任务ID',
-  `reviewer_id` BIGINT UNSIGNED NOT NULL COMMENT '评价者用户ID',
-  `reviewee_id` BIGINT UNSIGNED NOT NULL COMMENT '被评价者用户ID',
+  `id` BINARY(16) NOT NULL,
+  `task_id` BINARY(16) NOT NULL COMMENT '关联任务ID',
+  `reviewer_id` BINARY(16) NOT NULL COMMENT '评价者用户ID',
+  `reviewee_id` BINARY(16) NOT NULL COMMENT '被评价者用户ID',
   `reviewee_role` ENUM('REQUESTER','PROVIDER') NOT NULL COMMENT '被评价者在该次履约中承担的角色',
   `rating` TINYINT NOT NULL COMMENT '评分1-5星',
   `comment` VARCHAR(500) NULL COMMENT '评语（1-2星差评时必填）',
@@ -471,18 +477,18 @@ CREATE TABLE `reviews` (
 -- 5. 横切内容治理（事前审核工单 + 事后全站举报）
 
 CREATE TABLE `content_review_tickets` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id` BINARY(16) NOT NULL,
   `target_type` ENUM('POST','TASK') NOT NULL COMMENT '待审对象类型',
-  `target_id` BIGINT UNSIGNED NOT NULL COMMENT '待审对象ID',
-  `author_id` BIGINT UNSIGNED NOT NULL COMMENT '内容作者ID',
+  `target_id` BINARY(16) NOT NULL COMMENT '待审对象ID',
+  `author_id` BINARY(16) NOT NULL COMMENT '内容作者ID',
   `text_snapshot` JSON NOT NULL COMMENT '提交送审时的不可变文字快照',
   `file_ids` JSON NULL COMMENT '提交送审时关联图片文件ID列表',
   `hit_reason` VARCHAR(500) NOT NULL COMMENT '命中的疑似敏感词及原因',
   `status` ENUM('PENDING','APPROVED','REJECTED','CANCELLED') NOT NULL DEFAULT 'PENDING' COMMENT '工单状态',
   `pending_target_key` VARCHAR(80) GENERATED ALWAYS AS (
-    CASE WHEN `status` = 'PENDING' THEN CONCAT(`target_type`, ':', `target_id`) ELSE NULL END
+    CASE WHEN `status` = 'PENDING' THEN CONCAT(`target_type`, ':', HEX(`target_id`)) ELSE NULL END
   ) STORED COMMENT '同一对象至多一条待审工单约束列',
-  `handler_id` BIGINT UNSIGNED NULL COMMENT '审核管理员ID',
+  `handler_id` BINARY(16) NULL COMMENT '审核管理员ID',
   `decision_note` VARCHAR(300) NULL COMMENT '审核结论或拒绝原因',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   `handled_at` DATETIME NULL,
@@ -495,13 +501,13 @@ CREATE TABLE `content_review_tickets` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事前敏感内容人工审核工单';
 
 CREATE TABLE `moderation_decisions` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `id` BINARY(16) NOT NULL,
   `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
-  `target_id` BIGINT UNSIGNED NOT NULL,
-  `handler_id` BIGINT UNSIGNED NOT NULL,
+  `target_id` BINARY(16) NOT NULL,
+  `handler_id` BINARY(16) NOT NULL,
   `action` ENUM('DISMISSED','PUNISHED') NOT NULL COMMENT '裁决动作',
   `severity` ENUM('MODERATE','SEVERE') NULL COMMENT '处罚力度档位',
-  `target_user_id` BIGINT UNSIGNED NULL COMMENT '被处罚责任用户ID',
+  `target_user_id` BINARY(16) NULL COMMENT '被处罚责任用户ID',
   `account_disabled` TINYINT(1) NOT NULL DEFAULT 0 COMMENT '是否同步禁用账号',
   `decision_note` VARCHAR(500) NOT NULL COMMENT '处理结论说明',
   `handled_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
@@ -513,18 +519,18 @@ CREATE TABLE `moderation_decisions` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='事后举报治理裁决记录';
 
 CREATE TABLE `reports` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `reporter_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `reporter_id` BINARY(16) NOT NULL,
   `target_type` ENUM('POST','REPLY','TASK','USER','MESSAGE') NOT NULL,
-  `target_id` BIGINT UNSIGNED NOT NULL,
-  `target_owner_id` BIGINT UNSIGNED NULL COMMENT '建单时记录的目标内容作者/责任用户ID',
+  `target_id` BINARY(16) NOT NULL,
+  `target_owner_id` BINARY(16) NULL COMMENT '建单时记录的目标内容作者/责任用户ID',
   `reason` VARCHAR(100) NOT NULL,
   `description` VARCHAR(1000) NULL,
   `evidence_snapshot` JSON NOT NULL COMMENT '建单时固化的不可变文字或私聊上下文快照',
   `evidence_file_ids` JSON NULL COMMENT '建单时固化的关联图片file_id列表',
   `status` ENUM('PENDING','DISMISSED','PUNISHED') NOT NULL DEFAULT 'PENDING',
-  `moderation_decision_id` BIGINT UNSIGNED NULL COMMENT '合并结案关联的裁决记录ID',
-  `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `moderation_decision_id` BINARY(16) NULL COMMENT '合并结案关联的裁决记录ID',
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
   `handled_at` DATETIME NULL,
   PRIMARY KEY (`id`),
   KEY `idx_reports_reporter_created` (`reporter_id`, `created_at`),
@@ -539,10 +545,10 @@ CREATE TABLE `reports` (
 -- 6. 全平台私聊、拉黑与站内通知
 
 CREATE TABLE `conversations` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `user_a_id` BIGINT UNSIGNED NOT NULL COMMENT '较小用户ID',
-  `user_b_id` BIGINT UNSIGNED NOT NULL COMMENT '较大用户ID',
-  `last_message_id` BIGINT UNSIGNED NULL COMMENT '最新消息ID（仅用于列表预览）',
+  `id` BINARY(16) NOT NULL,
+  `user_a_id` BINARY(16) NOT NULL COMMENT '较小用户ID',
+  `user_b_id` BINARY(16) NOT NULL COMMENT '较大用户ID',
+  last_sequence BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '会话已分配的最大消息序号',
   `last_message_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
@@ -555,27 +561,24 @@ CREATE TABLE `conversations` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='全平台用户共享私聊会话';
 
 CREATE TABLE `messages` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `conversation_id` BIGINT UNSIGNED NOT NULL,
-  `sender_id` BIGINT UNSIGNED NOT NULL,
-  `type` ENUM('TEXT','IMAGE') NOT NULL DEFAULT 'TEXT',
-  `content` TEXT NOT NULL,
-  `file_id` BIGINT UNSIGNED NULL,
-  `context_type` ENUM('POST','TASK') NULL COMMENT '可选来源上下文类型',
-  `context_id` BIGINT UNSIGNED NULL COMMENT '可选来源上下文ID',
+  `id` BINARY(16) NOT NULL,
+  `conversation_id` BINARY(16) NOT NULL,
+  `sender_id` BINARY(16) NOT NULL,
+  preview TEXT NOT NULL COMMENT '会话预览，不含引用标题',
+  content JSON NOT NULL COMMENT '有序的文字、引用与图片',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  message_sequence BIGINT UNSIGNED NOT NULL CHECK (message_sequence > 0),
   PRIMARY KEY (`id`),
-  KEY `idx_messages_conversation_id` (`conversation_id`, `id`),
+  UNIQUE KEY uk_messages_conversation_sequence (conversation_id, message_sequence),
   KEY `idx_messages_sender` (`sender_id`),
   CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`),
-  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_messages_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊唯一消息记录';
 
 CREATE TABLE `conversation_participants` (
-  `conversation_id` BIGINT UNSIGNED NOT NULL,
-  `user_id` BIGINT UNSIGNED NOT NULL,
-  `last_read_message_id` BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '当前用户已读水位线消息ID',
+  `conversation_id` BINARY(16) NOT NULL,
+  `user_id` BINARY(16) NOT NULL,
+  last_read_sequence BIGINT UNSIGNED NOT NULL DEFAULT 0 COMMENT '参与者已读的最大消息序号',
   `last_read_at` DATETIME NULL,
   PRIMARY KEY (`conversation_id`, `user_id`),
   KEY `idx_conversation_participants_user` (`user_id`, `conversation_id`),
@@ -584,9 +587,9 @@ CREATE TABLE `conversation_participants` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊参与者已读水位线';
 
 CREATE TABLE `user_blocks` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `blocker_id` BIGINT UNSIGNED NOT NULL COMMENT '拉黑发起方用户ID',
-  `blocked_id` BIGINT UNSIGNED NOT NULL COMMENT '被拉黑方用户ID',
+  `id` BINARY(16) NOT NULL,
+  `blocker_id` BINARY(16) NOT NULL COMMENT '拉黑发起方用户ID',
+  `blocked_id` BINARY(16) NOT NULL COMMENT '被拉黑方用户ID',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),
   UNIQUE KEY `uk_user_blocks_pair` (`blocker_id`, `blocked_id`),
@@ -597,18 +600,18 @@ CREATE TABLE `user_blocks` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='用户拉黑关系';
 
 CREATE TABLE `notifications` (
-  `id` BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
-  `receiver_id` BIGINT UNSIGNED NOT NULL,
+  `id` BINARY(16) NOT NULL,
+  `receiver_id` BINARY(16) NOT NULL,
   `type` VARCHAR(64) NOT NULL COMMENT '通知类型枚举值',
   `title` VARCHAR(100) NOT NULL,
   `content` TEXT NOT NULL,
   `related_type` ENUM('USER','VERIFICATION','POST','TASK','DISPUTE','REVIEW','REPORT','CONTENT_REVIEW') NOT NULL COMMENT '关联业务对象类型',
-  actor_id BIGINT UNSIGNED NULL,
-  reply_id BIGINT UNSIGNED NULL,
-  application_id BIGINT UNSIGNED NULL,
-  negotiation_id BIGINT UNSIGNED NULL,
-  proof_id BIGINT UNSIGNED NULL,
-  `related_id` BIGINT UNSIGNED NULL COMMENT '关联业务对象ID',
+  actor_id BINARY(16) NULL,
+  reply_id BINARY(16) NULL,
+  application_id BINARY(16) NULL,
+  negotiation_id BINARY(16) NULL,
+  proof_id BINARY(16) NULL,
+  `related_id` BINARY(16) NULL COMMENT '关联业务对象ID',
   `read_at` DATETIME NULL,
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY (`id`),

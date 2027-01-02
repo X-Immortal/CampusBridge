@@ -13,6 +13,7 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.servlet.http.Cookie;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicReference;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -47,18 +48,18 @@ abstract class AccountIntegrationSupport extends MySqlTestSupport {
     @Autowired private EmailCodes codes;
     @MockitoBean private EmailSender sender;
 
-    long registerAdmin(String email) {
-        long id = register(email);
+    UUID registerAdmin(String email) {
+        UUID id = register(email);
         jdbc.update("UPDATE users SET role='ADMIN' WHERE id=?", id);
         return id;
     }
 
-    long register(String email) {
-        return auth.register(new RegisterRequest(email, "passwordTest1", captureCode(CodePurpose.REGISTER, 0, email),
+    UUID register(String email) {
+        return auth.register(new RegisterRequest(email, "passwordTest1", captureCode(CodePurpose.REGISTER, null, email),
                 "测试同学"));
     }
 
-    String captureCode(CodePurpose purpose, long actor, String email) {
+    String captureCode(CodePurpose purpose, UUID actor, String email) {
         AtomicReference<String> code = new AtomicReference<>();
         doAnswer(call -> {
             code.set(((String) call.getArgument(2)).substring(4, 10));
@@ -87,12 +88,12 @@ abstract class AccountIntegrationSupport extends MySqlTestSupport {
                 .content(json.writeValueAsString(body));
     }
 
-    int notices(long userId, String type) {
+    int notices(UUID userId, String type) {
         return jdbc.queryForObject("SELECT COUNT(*) FROM notifications WHERE receiver_id = ? AND type = ?",
                 Integer.class, userId, type);
     }
 
-    void expire(long userId) {
+    void expire(UUID userId) {
         jdbc.update("""
                 UPDATE users SET enabled = 0, disabled_until = NOW() - INTERVAL 1 SECOND, disabled_reason = '到期测试'
                 WHERE id = ?
@@ -102,14 +103,14 @@ abstract class AccountIntegrationSupport extends MySqlTestSupport {
     record AccountState(boolean enabled, LocalDateTime disabledUntil, String disabledReason) {
     }
 
-    AccountState accountState(long userId) {
+    AccountState accountState(UUID userId) {
         return jdbc.queryForObject("SELECT enabled, disabled_until, disabled_reason FROM users WHERE id = ?",
                 (row, index) -> new AccountState(row.getBoolean("enabled"),
                         row.getObject("disabled_until", LocalDateTime.class),
                         row.getString("disabled_reason")), userId);
     }
 
-    void assertEnabledAndSanctionCleared(long userId) {
+    void assertEnabledAndSanctionCleared(UUID userId) {
         assertThat(accountState(userId)).isEqualTo(new AccountState(true, null, null));
     }
 }

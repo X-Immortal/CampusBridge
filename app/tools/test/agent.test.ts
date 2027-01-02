@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { EventType, PROTOCOL_VERSION, type RunAgentInput } from '@ag-ui/core'
@@ -11,7 +12,7 @@ import { Wire, send, tokens } from './wire'
 const surfaceId = 'task7'
 const create = { version: 'v0.9', createSurface: { surfaceId, catalogId } }
 const update = { version: 'v0.9', updateComponents: { surfaceId, components: [
-  { id: 'root', component: 'TaskCard', title: { path: '/title' }, taskId: 7 }
+  { id: 'root', component: 'TaskCard', title: { path: '/title' }, taskId: uuid(7) }
 ] } }
 const data = { version: 'v0.9', updateDataModel: { surfaceId, path: '', value: { title: '借书' } } }
 const operations = [create, update, data]
@@ -22,7 +23,7 @@ const snapshot = {
 const interrupt = { id: 'i', reason: 'tool_approval', message: '确认操作' }
 const reply = { interruptId: 'i', status: 'resolved' as const,
   payload: { approvalId: 'a', decisions: [{ type: 'reject' }] } }
-const action = { name: 'askTask', sourceComponentId: 'ask', surfaceId, context: { taskId: 7 } }
+const action = { name: 'askTask', sourceComponentId: 'ask', surfaceId, context: { taskId: uuid(7) } }
 const input: RunAgentInput = { threadId: 't', runId: 'r', messages: [], tools: [], context: [], resume: [reply] }
 const started = (runId: string) => ({ type: 'RUN_STARTED', threadId: 't', runId })
 const finished = (runId: string, pause = false) => ({
@@ -178,7 +179,7 @@ test('AGenUI 将完整快照的根数据转换为可绑定路径并保留原始�
   })
   timeline.restore({ timeline: [{ kind: 'surface', surfaceId, operations }], pendingInterrupt: null }, agent)
   const [card] = JSON.parse(chunks[1]).updateComponents.components
-  assert.equal(card.taskId, 7)
+  assert.equal(card.taskId, uuid(7))
   assert.equal(JSON.parse(chunks[2]).updateDataModel.path, '/')
   assert.equal(data.updateDataModel.path, '')
   assert.equal(update.updateComponents.components[0].id, 'root')

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,19 +16,19 @@ class NotificationReply:
     Attributes:
         can_reply (bool):
         content (str):
-        id (int):
+        id (UUID):
         parent_content (None | str):
-        parent_id (int | None):
-        root_id (int):
+        parent_id (None | UUID):
+        root_id (UUID):
         thumbnail_url (None | str):
     """
 
     can_reply: bool
     content: str
-    id: int
+    id: UUID
     parent_content: None | str
-    parent_id: int | None
-    root_id: int
+    parent_id: None | UUID
+    root_id: UUID
     thumbnail_url: None | str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -36,15 +37,18 @@ class NotificationReply:
 
         content = self.content
 
-        id = self.id
+        id = str(self.id)
 
         parent_content: None | str
         parent_content = self.parent_content
 
-        parent_id: int | None
-        parent_id = self.parent_id
+        parent_id: None | str
+        if isinstance(self.parent_id, UUID):
+            parent_id = str(self.parent_id)
+        else:
+            parent_id = self.parent_id
 
-        root_id = self.root_id
+        root_id = str(self.root_id)
 
         thumbnail_url: None | str
         thumbnail_url = self.thumbnail_url
@@ -72,7 +76,7 @@ class NotificationReply:
 
         content = d.pop("content")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         def _parse_parent_content(data: object) -> None | str:
             if data is None:
@@ -81,14 +85,22 @@ class NotificationReply:
 
         parent_content = _parse_parent_content(d.pop("parentContent"))
 
-        def _parse_parent_id(data: object) -> int | None:
+        def _parse_parent_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                parent_id_type_0 = UUID(data)
+
+                return parent_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         parent_id = _parse_parent_id(d.pop("parentId"))
 
-        root_id = d.pop("rootId")
+        root_id = UUID(d.pop("rootId"))
 
         def _parse_thumbnail_url(data: object) -> None | str:
             if data is None:

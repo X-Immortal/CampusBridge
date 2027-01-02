@@ -90,7 +90,7 @@ const replies = computed(() => feed.items.value.filter(row => 'post' in row))
 
 function topic(next?: string) {
   if (board.value === 'mine' && next) {
-    void router.push({ name: 'home', query: { view: 'posts', tag: next } })
+    void router.push({ name: 'discovery', query: { tab: 'posts', tag: next } })
     return
   }
   void router.replace({ query: { ...route.query, tag: next === tag.value ? undefined : next } })

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { uuid } from '../uuid'
 import { ref } from 'vue'
 import { taskDetail } from '../fixtures'
 import TaskNotes from '@/components/task/TaskNotes.vue'
@@ -10,7 +11,7 @@ import ImagePicker from '@/components/shared/ImagePicker.vue'
 
 defineProps<{ subject: string }>()
 const task = ref(taskDetail({
-  myRole: 'PROVIDER', providerId: 2, status: 'IN_PROGRESS', routeHint: '仅合作双方可见', rewardDescription: '公开说明'
+  myRole: 'PROVIDER', providerId: uuid(2), status: 'IN_PROGRESS', routeHint: '仅合作双方可见', rewardDescription: '公开说明'
 }))
 const busy = ref(false)
 const reason = ref('')
@@ -29,8 +30,8 @@ const files = ref<File[]>([])
   </template>
   <VerificationDetails v-else-if="subject === 'VerificationDetails'"
     :verification="{
-      id: 1, userId: 2, realName: '测试同学', status: 'PENDING', studentNumber: '12345678', school: '测试大学',
-      evidenceUrl: '/api/v1/verifications/1/image', department: null, createdAt: '2026-12-13T12:00:00',
+      id: uuid(1), userId: uuid(2), realName: '测试同学', status: 'PENDING', studentNumber: '12345678', school: '测试大学',
+      evidenceUrl: `/api/v1/verifications/${uuid(1)}/image`, department: null, createdAt: '2026-12-13T12:00:00',
       rejectReason: null, reviewedAt: null, reviewerId: null
     }" />
   <template v-else-if="subject === 'ReviewActions'">

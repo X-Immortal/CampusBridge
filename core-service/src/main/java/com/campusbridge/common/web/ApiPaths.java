@@ -1,5 +1,6 @@
 package com.campusbridge.common.web;
 
+import java.util.UUID;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 
@@ -16,27 +17,27 @@ public final class ApiPaths {
         return prefix.isEmpty() ? "/" : prefix;
     }
 
-    public String avatar(long userId, Long avatarFileId) {
+    public String avatar(UUID userId, UUID avatarFileId) {
         return avatarFileId == null ? null : prefix + "/users/" + userId + "/avatar";
     }
 
-    public String postImage(long postId, long fileId) {
+    public String postImage(UUID postId, UUID fileId) {
         return prefix + "/posts/" + postId + "/images/" + fileId;
     }
 
-    public String verificationImage(long verificationId) {
+    public String verificationImage(UUID verificationId) {
         return prefix + "/verifications/" + verificationId + "/image";
     }
 
-    public String messageImage(long conversationId, long messageId, long fileId) {
+    public String messageImage(UUID conversationId, UUID messageId, UUID fileId) {
         return prefix + "/conversations/" + conversationId + "/messages/" + messageId + "/images/" + fileId;
     }
 
-    public String disputeImage(long disputeId, long fileId) {
+    public String disputeImage(UUID disputeId, UUID fileId) {
         return prefix + "/disputes/" + disputeId + "/images/" + fileId;
     }
 
-    public String completionImage(long taskId, long proofId, long fileId) {
+    public String completionImage(UUID taskId, UUID proofId, UUID fileId) {
         return prefix + "/tasks/" + taskId + "/completion/" + proofId + "/images/" + fileId;
     }
 

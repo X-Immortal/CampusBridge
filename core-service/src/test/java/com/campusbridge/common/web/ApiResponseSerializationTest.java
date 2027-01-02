@@ -8,9 +8,9 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.slf4j.MDC;
-
 import java.util.List;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 
 class ApiResponseSerializationTest {
@@ -56,7 +56,7 @@ class ApiResponseSerializationTest {
 
     @Test
     void nestedPaginationRetainsTypedItemsDuringJsonRoundTrip() throws Exception {
-        var post = new PostView(7L, null, null, null, null, "校园活动", null, null,
+        var post = new PostView(uid(7), null, null, null, null, "校园活动", null, null,
                 null, null, null, null, null, 0, null, null, null, null);
         ApiResponse<PagedResult<PostView>> response =
                 ApiResponse.success(new PagedResult<>(List.of(post), 1, 20, 1L));

@@ -9,21 +9,22 @@ import com.campusbridge.task.enums.DisputeRuling;
 import com.campusbridge.task.enums.DisputeStatus;
 import com.campusbridge.task.enums.TaskRole;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import lombok.Data;
 
 @Data
 @TableName("task_disputes")
 public class TaskDispute {
-    @TableId(type = IdType.AUTO)
-    private Long id;
-    private Long taskId;
-    private Long initiatorId;
+    @TableId(type = IdType.INPUT)
+    private UUID id;
+    private UUID taskId;
+    private UUID initiatorId;
     private TaskRole initiatorRole;
     private String reason;
     private DisputeStatus status;
     private DisputeRuling ruling;
     private String rulingNote;
-    private Long handlerId;
+    private UUID handlerId;
     @TableField(fill = FieldFill.INSERT)
     private LocalDateTime createdAt;
     private LocalDateTime handledAt;

@@ -13,6 +13,8 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    UniqueConstraint,
+    Uuid,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -27,18 +29,19 @@ metadata = MetaData()
 account_settings = Table(
     "agent_account_settings",
     metadata,
-    Column("user_id", BigInteger, primary_key=True, autoincrement=False),
+    Column("user_id", Uuid, primary_key=True, autoincrement=False),
     Column("memory_enabled", Boolean, nullable=False, server_default="true"),
     Column("memory_since", DateTime(timezone=True)),
 )
 threads = Table(
     "agent_threads",
     metadata,
-    Column("thread_id", String(64), primary_key=True),
-    Column("user_id", BigInteger, nullable=False),
+    Column("thread_id", Uuid(as_uuid=False), primary_key=True),
+    Column("user_id", Uuid, nullable=False),
     Column("title", String(120)),
     Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
-    Column("active_surface_id", String(80)),
+    Column("input_sequence", BigInteger, nullable=False, server_default="0"),
+    Column("active_surface_id", Uuid(as_uuid=False)),
     ForeignKeyConstraint(
         ["thread_id", "active_surface_id"],
         ["agent_surfaces.thread_id", "agent_surfaces.surface_id"],
@@ -68,25 +71,28 @@ Index(
 pending_inputs = Table(
     "agent_pending_inputs",
     metadata,
-    Column("id", BigInteger, primary_key=True),
     Column(
-        "thread_id", String(64), ForeignKey(threads.c.thread_id, ondelete="CASCADE"), nullable=False
+        "thread_id",
+        Uuid(as_uuid=False),
+        ForeignKey(threads.c.thread_id, ondelete="CASCADE"),
+        primary_key=True,
     ),
+    Column("sequence", BigInteger, primary_key=True, autoincrement=False),
     Column("message_id", String(64), nullable=False),
     Column("message", JSONB, nullable=False),
 )
-Index("ix_agent_pending_inputs_thread_id", pending_inputs.c.thread_id, pending_inputs.c.id)
 
 surfaces = Table(
     "agent_surfaces",
     metadata,
     Column(
         "thread_id",
-        String(64),
+        Uuid(as_uuid=False),
         ForeignKey(threads.c.thread_id, ondelete="CASCADE"),
-        primary_key=True,
+        nullable=False,
     ),
-    Column("surface_id", String(80), primary_key=True),
+    Column("surface_id", Uuid(as_uuid=False), primary_key=True),
+    UniqueConstraint("thread_id", "surface_id", name="uq_agent_thread_surface"),
     Column("presentation", String(6), nullable=False),
     Column("operations", JSONB, nullable=False),
     Column("title", String(80)),

@@ -12,7 +12,7 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 type Notice = Schema<'NotificationView'>
 const props = defineProps<{ notice: Notice; busy: boolean; hasTarget: boolean; highlighted: boolean }>()
-const emit = defineEmits<{ open: [reply: boolean]; follow: []; remove: [id: number] }>()
+const emit = defineEmits<{ open: [reply: boolean]; follow: []; remove: [id: string] }>()
 const actor = computed(() => props.notice.actor)
 const reply = computed(() => props.notice.reply)
 const isFollow = computed(() => props.notice.type === 'USER_FOLLOWED')

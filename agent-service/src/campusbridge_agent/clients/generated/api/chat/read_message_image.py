@@ -2,6 +2,7 @@ from http import HTTPStatus
 from io import BytesIO
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,9 +13,9 @@ from ...types import File, Response
 
 
 def _get_kwargs(
-    conversation_id: int,
-    message_id: int,
-    file_id: int,
+    conversation_id: UUID,
+    message_id: UUID,
+    file_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -70,18 +71,18 @@ def _build_response(
 
 
 def sync_detailed(
-    conversation_id: int,
-    message_id: int,
-    file_id: int,
+    conversation_id: UUID,
+    message_id: UUID,
+    file_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ErrorResponse | File]:
     """读取私聊图片
 
     Args:
-        conversation_id (int):
-        message_id (int):
-        file_id (int):
+        conversation_id (UUID):
+        message_id (UUID):
+        file_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -105,18 +106,18 @@ def sync_detailed(
 
 
 def sync(
-    conversation_id: int,
-    message_id: int,
-    file_id: int,
+    conversation_id: UUID,
+    message_id: UUID,
+    file_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ErrorResponse | File | None:
     """读取私聊图片
 
     Args:
-        conversation_id (int):
-        message_id (int):
-        file_id (int):
+        conversation_id (UUID):
+        message_id (UUID):
+        file_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -135,18 +136,18 @@ def sync(
 
 
 async def asyncio_detailed(
-    conversation_id: int,
-    message_id: int,
-    file_id: int,
+    conversation_id: UUID,
+    message_id: UUID,
+    file_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ErrorResponse | File]:
     """读取私聊图片
 
     Args:
-        conversation_id (int):
-        message_id (int):
-        file_id (int):
+        conversation_id (UUID):
+        message_id (UUID):
+        file_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -168,18 +169,18 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    conversation_id: int,
-    message_id: int,
-    file_id: int,
+    conversation_id: UUID,
+    message_id: UUID,
+    file_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ErrorResponse | File | None:
     """读取私聊图片
 
     Args:
-        conversation_id (int):
-        message_id (int):
-        file_id (int):
+        conversation_id (UUID):
+        message_id (UUID):
+        file_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

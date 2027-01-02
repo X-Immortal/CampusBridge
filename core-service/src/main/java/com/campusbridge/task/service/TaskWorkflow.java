@@ -11,33 +11,34 @@ import com.campusbridge.task.enums.TaskEventType;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 
 public interface TaskWorkflow {
-    Task lock(long id);
+    Task lock(UUID id);
 
     void recruitmentTime(Task task, LocalDateTime now);
-    void cancel(Task task, Long actor, CancellationReason reason, LocalDateTime now);
-    void complete(Task task, Long actor, TaskEventType event, LocalDateTime now, Long proofId);
+    void cancel(Task task, UUID actor, CancellationReason reason, LocalDateTime now);
+    void complete(Task task, UUID actor, TaskEventType event, LocalDateTime now, UUID proofId);
     void cancelApplications(Task task, List<TaskApplication> rows, LocalDateTime now);
     boolean expireNegotiation(Task task, NegotiationExpiry reason, LocalDateTime now,
-                                     Long actor, Long expectedId);
+                                     UUID actor, UUID expectedId);
     boolean remindDelivery(Task task, LocalDateTime now);
     void save(Task task, TaskStatus expected);
 
-    default void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note,
+    default void record(Task task, TaskStatus before, UUID actor, TaskEventType event, String note,
                         LocalDateTime now) {
         record(task, before, actor, event, note, now, null, null);
     }
 
-    void record(Task task, TaskStatus before, Long actor, TaskEventType event, String note, LocalDateTime now,
-                Long negotiationId, LocalDateTime originalDeadline);
+    void record(Task task, TaskStatus before, UUID actor, TaskEventType event, String note, LocalDateTime now,
+                UUID negotiationId, LocalDateTime originalDeadline);
 
-    void notify(Task task, Long actor, long recipient, NotificationType event, String title, Long detailId);
+    void notify(Task task, UUID actor, UUID recipient, NotificationType event, String title, UUID detailId);
 
-    void disputeNotice(Task task, Long actor, long recipient, NotificationType type, String title, long disputeId);
+    void disputeNotice(Task task, UUID actor, UUID recipient, NotificationType type, String title, UUID disputeId);
 
-    static void owner(long actual, long expected) {
-        if (actual != expected) {
+    static void owner(UUID actual, UUID expected) {
+        if (!actual.equals(expected)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
         }
     }

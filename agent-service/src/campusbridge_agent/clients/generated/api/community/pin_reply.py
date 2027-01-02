@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,8 +13,8 @@ from ...types import Response
 
 
 def _get_kwargs(
-    post_id: int,
-    reply_id: int,
+    post_id: UUID,
+    reply_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -58,16 +59,16 @@ def _build_response(
 
 
 def sync_detailed(
-    post_id: int,
-    reply_id: int,
+    post_id: UUID,
+    reply_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponsePinnedReplyView | ErrorResponse]:
     """置顶帖子回复
 
     Args:
-        post_id (int):
-        reply_id (int):
+        post_id (UUID):
+        reply_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -90,16 +91,16 @@ def sync_detailed(
 
 
 def sync(
-    post_id: int,
-    reply_id: int,
+    post_id: UUID,
+    reply_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponsePinnedReplyView | ErrorResponse | None:
     """置顶帖子回复
 
     Args:
-        post_id (int):
-        reply_id (int):
+        post_id (UUID):
+        reply_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -117,16 +118,16 @@ def sync(
 
 
 async def asyncio_detailed(
-    post_id: int,
-    reply_id: int,
+    post_id: UUID,
+    reply_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponsePinnedReplyView | ErrorResponse]:
     """置顶帖子回复
 
     Args:
-        post_id (int):
-        reply_id (int):
+        post_id (UUID):
+        reply_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -147,16 +148,16 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    post_id: int,
-    reply_id: int,
+    post_id: UUID,
+    reply_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponsePinnedReplyView | ErrorResponse | None:
     """置顶帖子回复
 
     Args:
-        post_id (int):
-        reply_id (int):
+        post_id (UUID):
+        reply_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

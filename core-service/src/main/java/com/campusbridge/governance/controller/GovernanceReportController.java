@@ -12,7 +12,7 @@ import com.campusbridge.governance.dto.view.MyReport;
 import com.campusbridge.governance.dto.view.ReportDecisionView;
 import com.campusbridge.governance.service.ReportDecisionService;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -53,7 +53,7 @@ public class GovernanceReportController {
     @Operation(summary = "查询本人举报的结案结果")
     public ApiResponse<ReportDecisionView> result(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal viewer,
-            @PathVariable @Positive long id) {
+            @PathVariable UUID id) {
         return ApiResponse.success(reports.visibleDecision(id, viewer.getUserId()));
     }
 }

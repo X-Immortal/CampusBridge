@@ -7,7 +7,7 @@ from pydantic import JsonValue, StringConstraints
 
 from campusbridge_agent.errors import AgentError
 from campusbridge_agent.runtime import AgentToolRuntime
-from campusbridge_agent.schemas import Identifier, JsonObject, PositiveId
+from campusbridge_agent.schemas import JsonObject, PositiveVersion, ResourceId
 from campusbridge_agent.surfaces.service import Canvas, CanvasSummary, CanvasTitle, SurfaceService
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import component_update, emit_surface, patch_operation
@@ -49,7 +49,6 @@ async def _result(
 def surface_tools(service: SurfaceService) -> list[BaseTool]:
     @tool
     async def show_ui(
-        surface_id: Identifier,
         components: AgentComponents,
         data_model: JsonObject,
         runtime: AgentToolRuntime,
@@ -58,7 +57,7 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
         assert runtime.context.thread_id
         try:
             snapshot = await service.create_inline(
-                runtime.context.thread_id, surface_id, components, data_model
+                runtime.context.thread_id, components, data_model
             )
         except ValueError as exc:
             raise ToolException(str(exc)) from exc
@@ -77,14 +76,14 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
 
     @tool
     async def open_canvas(
-        surface_id: Identifier,
         runtime: AgentToolRuntime,
+        surface_id: ResourceId | None = None,
         components: AgentComponents | None = None,
         data_model: JsonObject | None = None,
         title: CanvasTitle | None = None,
         summary: CanvasSummary | None = None,
     ) -> JsonObject:
-        """新建画布须提供 surface_id、title、概括用途和主要内容的 summary、components，可给初始 data_model。打开或切换已有画布只传 surface_id。"""
+        """新建画布省略 surface_id，须提供 title、概括用途和主要内容的 summary、components，可给初始 data_model。打开或切换已有画布只传 surface_id。"""
         assert runtime.context.thread_id
         return await _result(
             service.open_canvas(
@@ -99,15 +98,15 @@ def surface_tools(service: SurfaceService) -> list[BaseTool]:
         )
 
     @tool
-    async def get_canvas(surface_id: Identifier, runtime: AgentToolRuntime) -> JsonObject:
+    async def get_canvas(surface_id: ResourceId, runtime: AgentToolRuntime) -> JsonObject:
         """查询指定 Canvas 最新的组件、绑定数据、修订号和打开状态。"""
         assert runtime.context.thread_id
         return await _result(service.get_canvas(runtime.context.thread_id, surface_id))
 
     @tool
     async def update_canvas(
-        surface_id: Identifier,
-        revision: PositiveId,
+        surface_id: ResourceId,
+        revision: PositiveVersion,
         runtime: AgentToolRuntime,
         data_path: Pointer | None = None,
         value: JsonValue = None,

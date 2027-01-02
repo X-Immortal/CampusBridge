@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.base import empty_checkpoint
 from scripted import PREFIX, create_thread, http_client, run, success, thread_detail
-from support import access_token, auth_headers
+from support import access_token, auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response import (
     ErrorResponse as CoreErrorResponse,
@@ -98,10 +98,12 @@ async def test_authenticated_session_directory_and_trace(app):
         thread_id = created.json()["data"]["threadId"]
         endpoint = f"{PREFIX}/threads/{thread_id}"
         for call in (client.get, client.delete):
-            forbidden = await call(endpoint, headers=auth_headers(102))
+            forbidden = await call(endpoint, headers=auth_headers(business_id(102)))
             assert forbidden.status_code == 404
             assert forbidden.json()["code"] == "RESOURCE_NOT_FOUND"
-        other_directory = await client.get(f"{PREFIX}/threads", headers=auth_headers(102))
+        other_directory = await client.get(
+            f"{PREFIX}/threads", headers=auth_headers(business_id(102))
+        )
         assert other_directory.json()["data"]["items"] == []
         visible = await client.get(endpoint, headers=headers)
         assert visible.json()["data"]["title"] == "测试会话"
@@ -120,7 +122,9 @@ async def test_thread_title_is_initialized_once_and_only_the_owner_can_rename(ag
         invalid = await client.patch(path, headers=auth_headers(), json={"title": title})
         assert invalid.status_code == 400
     change = {"title": "  周末安排  "}
-    assert (await client.patch(path, headers=auth_headers(102), json=change)).status_code == 404
+    assert (
+        await client.patch(path, headers=auth_headers(business_id(102)), json=change)
+    ).status_code == 404
     assert (await thread_detail(client, thread))["title"] == expected
     updated = await client.patch(path, headers=auth_headers(), json=change)
     assert updated.json()["data"]["title"] == "周末安排"
@@ -142,7 +146,9 @@ async def test_confirmation_mode_belongs_to_the_thread_and_only_its_owner_can_ch
         assert (await client.patch(path, headers=headers, json=body)).status_code == 400
     assert (await client.patch(path, headers=headers, json={})).status_code == 400
     change = {"confirmImportantActions": True}
-    assert (await client.patch(path, headers=auth_headers(102), json=change)).status_code == 404
+    assert (
+        await client.patch(path, headers=auth_headers(business_id(102)), json=change)
+    ).status_code == 404
     assert (await thread_detail(client, thread))["confirmImportantActions"] is False
     updated = await client.patch(path, headers=headers, json={"title": "新题"})
     assert updated.json()["data"]["confirmImportantActions"] is False
@@ -157,7 +163,9 @@ async def test_framework_checkpoint_roundtrip(app):
     database = app.state.services.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}
     checkpoint = empty_checkpoint()
-    checkpoint["channel_values"] = {"messages": [HumanMessage("看看[这条](cb://task/69)")]}
+    checkpoint["channel_values"] = {
+        "messages": [HumanMessage(f"看看[这条](cb://task/{business_id(69)})")]
+    }
     checkpoint["channel_versions"] = {"messages": "1"}
     new_config = await database.checkpointer.aput(
         config, checkpoint, {}, checkpoint["channel_versions"]
@@ -220,7 +228,7 @@ async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers
 async def test_thread_creation_accepts_title_and_leaves_references_to_messages(app):
     async with http_client(app) as client:
         response = await client.post(
-            f"{PREFIX}/threads", headers=auth_headers(), json={"taskId": 69}
+            f"{PREFIX}/threads", headers=auth_headers(), json={"taskId": business_id(69)}
         )
         assert response.status_code == 400
         assert response.json()["code"] == "VALIDATION_FAILED"

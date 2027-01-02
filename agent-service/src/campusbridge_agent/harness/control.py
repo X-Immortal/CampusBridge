@@ -58,7 +58,7 @@ class RunControl(AgentMiddleware[ConversationState, AgentRuntimeContext, Any]):
             return None
         return {
             "messages": [row.message for row in rows],
-            "input_offset": rows[-1].id,
+            "input_offset": rows[-1].sequence,
             "unfinished": True,
         }
 

@@ -49,7 +49,7 @@ export struct Points {
       const data = (await this.app.api.profile.frozenTasks(page, size)).data.data
       return {
         total: data?.total, items: data?.items?.map((v: FrozenTaskView): LedgerEntry => ({
-          id: v.taskId ?? 0, taskId: v.taskId, title: v.title ?? '', amount: v.amount + ' 积分',
+          id: v.taskId ?? '', taskId: v.taskId, title: v.title ?? '', amount: v.amount + ' 积分',
           income: false, createdAt: v.createdAt, after: ''
         }))
       }

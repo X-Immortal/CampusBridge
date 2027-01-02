@@ -13,6 +13,7 @@ import com.campusbridge.discovery.dto.view.ContentTitleView;
 import java.util.List;
 import com.campusbridge.discovery.service.ContentService;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -42,7 +43,7 @@ public class ContentController {
     public ApiResponse<PagedResult<ContentItemView>> listContent(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute ContentQuery query) {
-        Long viewerId = principal == null ? null : principal.getUserId();
+        UUID viewerId = principal == null ? null : principal.getUserId();
         return ApiResponse.success(contentService.listContent(query, viewerId));
     }
 }

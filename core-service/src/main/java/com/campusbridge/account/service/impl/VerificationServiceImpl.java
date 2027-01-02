@@ -19,13 +19,12 @@ import com.campusbridge.account.mapper.UserMapper;
 import com.campusbridge.file.service.FileService;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.dto.view.FileContent;
+import java.util.UUID;
 import org.springframework.web.multipart.MultipartFile;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
-
 import java.time.LocalDateTime;
 import java.util.Objects;
-
 import com.campusbridge.account.dto.view.VerificationDetail;
 import com.campusbridge.account.security.IdentityCipher;
 import com.campusbridge.common.event.FirstVerificationApproved;
@@ -49,7 +48,7 @@ public class VerificationServiceImpl implements VerificationService {
     @Override
     @Transactional
     public VerificationSubmissionView submitImage(
-            Long userId, CreateVerificationRequest request, MultipartFile file) {
+            UUID userId, CreateVerificationRequest request, MultipartFile file) {
         if (userMapper.selectByIdForUpdate(userId) == null) {
             throw new BusinessException(ErrorCode.USER_NOT_FOUND);
         }
@@ -73,7 +72,7 @@ public class VerificationServiceImpl implements VerificationService {
     }
 
     @Override
-    public FileContent readImage(Long userId, UserRole role, Long verificationId) {
+    public FileContent readImage(UUID userId, UserRole role, UUID verificationId) {
         CampusVerification entity = campusVerificationMapper.selectById(verificationId);
         if (entity == null) {
             throw new BusinessException(ErrorCode.VERIFICATION_NOT_FOUND);
@@ -89,7 +88,7 @@ public class VerificationServiceImpl implements VerificationService {
 
     @Override
     @Transactional
-    public VerificationCancelledView cancelPending(long userId, long verificationId) {
+    public VerificationCancelledView cancelPending(UUID userId, UUID verificationId) {
         if (campusVerificationMapper.deletePending(userId, verificationId) != 1) {
             throw new BusinessException(ErrorCode.VERIFICATION_CANCELLATION_NOT_ALLOWED);
         }
@@ -97,7 +96,7 @@ public class VerificationServiceImpl implements VerificationService {
     }
 
     @Override
-    public VerificationDetail getMyLatest(Long userId) {
+    public VerificationDetail getMyLatest(UUID userId) {
         var row = campusVerificationMapper.selectLatestByUserId(userId);
         return row == null ? null : detail(row);
     }
@@ -128,7 +127,7 @@ public class VerificationServiceImpl implements VerificationService {
 
     @Override
     @Transactional
-    public VerificationReviewView review(Long adminUserId, Long verificationId, boolean approved, String rejectReason) {
+    public VerificationReviewView review(UUID adminUserId, UUID verificationId, boolean approved, String rejectReason) {
         if (adminUserId == null || verificationId == null) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST);
         }

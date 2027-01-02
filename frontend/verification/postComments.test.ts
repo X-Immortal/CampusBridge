@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { reply } from './fixtures'
@@ -9,7 +10,7 @@ it('置顶评论只出现一次，保留列表里的回复预览、点赞状态�
   assert.deepEqual(commentThreads(rows, pinned.id, pinned), [rows[1], rows[0], rows[2]])
   assert.deepEqual(commentThreads(rows), rows)
   assert.deepEqual(commentThreads([rows[0]], pinned.id, rows[1]), [rows[1], rows[0]])
-  assert.deepEqual(commentThreads([rows[0]], 3, pinned), [rows[0]])
+  assert.deepEqual(commentThreads([rows[0]], uuid(3), pinned), [rows[0]])
 })
 
 it('收起时只显示前两条回复，展开和向前翻页时保留已显示的回复', () => {

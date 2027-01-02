@@ -22,43 +22,43 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
     @Test
     void cancellationOnlyRemovesThePendingVerificationSeenByItsOwner() throws Exception {
         String email = newEmail();
-        long student = register(email);
+        UUID student = register(email);
         String session = authorization(email);
         var request = new CreateVerificationRequest("测试同学", "12345678", "演示学校", null);
-        long first = verification.submitImage(student, request, png("file", "card.png")).id();
+        UUID first = verification.submitImage(student, request, png("file", "card.png")).id();
         String route = "/verifications/current";
-        mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
+        mvc.perform(delete(route).param("verificationId", first.toString()).header("Authorization", session))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.cancelled").value(true))
-                .andExpect(jsonPath("$.data.id").value(first));
+                .andExpect(jsonPath("$.data.id").value(first.toString()));
         assertThat(verification.getMyLatest(student)).isNull();
 
-        long replacement = verification.submitImage(student, request, png("file", "card.png")).id();
-        mvc.perform(delete(route).param("verificationId", Long.toString(first)).header("Authorization", session))
+        UUID replacement = verification.submitImage(student, request, png("file", "card.png")).id();
+        mvc.perform(delete(route).param("verificationId", first.toString()).header("Authorization", session))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("VERIFICATION_CANCELLATION_NOT_ALLOWED"));
 
         String other = newEmail();
         register(other);
-        mvc.perform(delete(route).param("verificationId", Long.toString(replacement))
+        mvc.perform(delete(route).param("verificationId", replacement.toString())
                         .header("Authorization", authorization(other)))
                 .andExpect(status().isConflict());
         mvc.perform(get("/verifications").header("Authorization", session))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data.id").value(replacement))
+                .andExpect(jsonPath("$.data.id").value(replacement.toString()))
                 .andExpect(jsonPath("$.data.status").value("PENDING"));
     }
 
     @Test
     void concurrentApprovalOfTheSameStudentNumberAwardsOnlyOneAccount() throws Exception {
         String number = String.valueOf(System.currentTimeMillis());
-        long first = register(newEmail());
-        long second = register(newEmail());
-        long admin = registerAdmin(newEmail());
+        UUID first = register(newEmail());
+        UUID second = register(newEmail());
+        UUID admin = registerAdmin(newEmail());
         var req = new CreateVerificationRequest("测试同学", number, "演示学校", null);
         var image = png("file", "card.png");
-        long firstRow = verification.submitImage(first, req, image).id();
-        long secondRow = verification.submitImage(second, req, image).id();
+        UUID firstRow = verification.submitImage(first, req, image).id();
+        UUID secondRow = verification.submitImage(second, req, image).id();
         assertThat(jdbc.queryForObject("SELECT student_number_cipher FROM campus_verifications WHERE id=?",
                 String.class, firstRow)).doesNotContain(number);
         assertSingleWinner(() -> verification.review(admin, firstRow, true, null),
@@ -73,13 +73,13 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
     @Test
     void verificationHistoryFiltersByStateSchoolDepartmentAndNickname() throws Exception {
         String adminEmail = newEmail();
-        long admin = registerAdmin(adminEmail);
+        UUID admin = registerAdmin(adminEmail);
         String adminSession = authorization(adminEmail);
-        long student = register(newEmail());
+        UUID student = register(newEmail());
         String keyword = "审核" + UUID.randomUUID().toString().substring(0, 8);
         jdbc.update("UPDATE user_profiles SET nickname = ? WHERE user_id = ?", keyword, student);
         String studentNumber = Long.toString(System.currentTimeMillis());
-        long review = verification.submitImage(student, new CreateVerificationRequest(
+        UUID review = verification.submitImage(student, new CreateVerificationRequest(
                 "测试同学", studentNumber, keyword + "大学", keyword + "学院"), png("file", "card.png")).id();
         verification.review(admin, review, false, "证明材料不清晰");
         String route = "/admin/verifications";
@@ -88,8 +88,8 @@ class VerificationIntegrationTest extends AccountIntegrationSupport {
                             .header("Authorization", adminSession))
                     .andExpect(status().isOk())
                     .andExpect(jsonPath("$.data.total").value(1))
-                    .andExpect(jsonPath("$.data.items[0].id").value(review))
-                    .andExpect(jsonPath("$.data.items[0].reviewerId").value(admin))
+                    .andExpect(jsonPath("$.data.items[0].id").value(review.toString()))
+                    .andExpect(jsonPath("$.data.items[0].reviewerId").value(admin.toString()))
                     .andExpect(jsonPath("$.data.items[0].reviewedAt").exists())
                     .andExpect(jsonPath("$.data.items[0].rejectReason").value("证明材料不清晰"));
         }

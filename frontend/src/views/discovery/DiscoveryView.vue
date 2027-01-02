@@ -22,7 +22,7 @@ provide(discoveryFollowsKey, useDiscoveryFollows())
 
 function toggleTopic(topic: string) {
   const tag = topic === route.query.tag ? undefined : topic
-  void router.push({ name: 'home', query: { ...discoveryQuery(route.query, 'posts'), tag } })
+  void router.push({ name: 'discovery', query: { ...discoveryQuery(route.query, 'posts'), tag } })
 }
 </script>
 

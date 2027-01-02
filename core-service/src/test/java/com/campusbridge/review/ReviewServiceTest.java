@@ -16,11 +16,13 @@ import com.campusbridge.review.service.impl.ReviewServiceImpl;
 import com.campusbridge.task.dto.view.TaskParticipants;
 import com.campusbridge.task.enums.TaskStatus;
 import com.campusbridge.task.service.TaskReadService;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.dao.DuplicateKeyException;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
@@ -38,43 +40,44 @@ class ReviewServiceTest {
 
     @Test
     void ruledCompletionAllowsEitherParticipantToReviewTheirCounterparty() {
-        when(tasks.participants(org.mockito.ArgumentMatchers.eq(10L),
-                    org.mockito.ArgumentMatchers.anyLong())).thenReturn(
-                new TaskParticipants(10, 1, 2L, TaskStatus.COMPLETED));
+        when(tasks.participants(org.mockito.ArgumentMatchers.eq(uid(10)),
+                    any(UUID.class))).thenReturn(
+                new TaskParticipants(uid(10), uid(1), uid(2), TaskStatus.COMPLETED));
         when(mapper.insert(any(Review.class))).thenAnswer(call -> {
-            ((Review) call.getArgument(0)).setId(30L);
+            ((Review) call.getArgument(0)).setId(uid(30));
             return 1;
         });
-        var review = service.createReview(2L, 10L, new CreateReviewRequest(4, "及时"));
-        assertThat(review.getRevieweeId()).isEqualTo(1L);
+        var review = service.createReview(uid(2), uid(10), new CreateReviewRequest(4, "及时"));
+        assertThat(review.getRevieweeId()).isEqualTo(uid(1));
         assertThat(review.getRevieweeRole()).isEqualTo(RevieweeRole.REQUESTER);
-        verify(events).publishEvent(new NotificationRequested(1, NotificationType.REVIEW_RECEIVED, "收到合作评价",
-                "对方给出了 4 星评价", RelatedType.TASK, 10L, 2L, null));
+        verify(events).publishEvent(new NotificationRequested(uid(1), NotificationType.REVIEW_RECEIVED, "收到合作评价",
+                "对方给出了 4 星评价", RelatedType.TASK, uid(10), uid(2), null));
     }
 
     @Test
     void onlyCompletedTaskParticipantsCanReview() {
         var request = new CreateReviewRequest(5, "公开文字");
-        when(tasks.participants(org.mockito.ArgumentMatchers.eq(10L),
-                    org.mockito.ArgumentMatchers.anyLong())).thenReturn(
-                new TaskParticipants(10, 1, 2L, TaskStatus.CANCELLED));
-        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> service.createReview(1L, 10L, request));
-        assertRejected(ErrorCode.ACCESS_DENIED, () -> service.createReview(3L, 10L, request));
+        when(tasks.participants(org.mockito.ArgumentMatchers.eq(uid(10)),
+                    any(UUID.class))).thenReturn(
+                new TaskParticipants(uid(10), uid(1), uid(2), TaskStatus.CANCELLED));
+        assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> service.createReview(uid(1), uid(10), request));
+        assertRejected(ErrorCode.ACCESS_DENIED, () -> service.createReview(uid(3), uid(10), request));
         verifyNoInteractions(events);
     }
 
     @Test
     void invalidCommentAndRepeatedReviewHaveNoNotificationEffects() {
-        when(tasks.participants(org.mockito.ArgumentMatchers.eq(10L),
-                    org.mockito.ArgumentMatchers.anyLong())).thenReturn(
-                new TaskParticipants(10, 1, 2L, TaskStatus.COMPLETED));
-        assertThatThrownBy(() -> service.createReview(1L, 10L, new CreateReviewRequest(2, " ")))
+        when(tasks.participants(org.mockito.ArgumentMatchers.eq(uid(10)),
+                    any(UUID.class))).thenReturn(
+                new TaskParticipants(uid(10), uid(1), uid(2), TaskStatus.COMPLETED));
+        assertThatThrownBy(() -> service.createReview(uid(1), uid(10), new CreateReviewRequest(2, " ")))
                 .isInstanceOfSatisfying(FieldValidationException.class,
                         ex -> assertThat(ex.getField()).isEqualTo("comment"));
         assertRejected(ErrorCode.CONTENT_BLOCKED,
-                () -> service.createReview(1L, 10L, new CreateReviewRequest(5, "联系ＱＱ")));
+                () -> service.createReview(uid(1), uid(10), new CreateReviewRequest(5, "联系ＱＱ")));
         when(mapper.insert(any(Review.class))).thenThrow(new DuplicateKeyException("duplicate"));
-        assertRejected(ErrorCode.DUPLICATE_REVIEW, () -> service.createReview(1L, 10L, new CreateReviewRequest(3, "")));
+        assertRejected(ErrorCode.DUPLICATE_REVIEW, () -> service.createReview(uid(1), uid(10),
+                new CreateReviewRequest(3, "")));
         verifyNoInteractions(events);
     }
 }

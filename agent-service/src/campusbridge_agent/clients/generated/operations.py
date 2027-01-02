@@ -1,6 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
 from typing import NamedTuple
+from uuid import UUID
 
 from ..business_api import Operation
 from .api.chat import list_conversations, list_messages, read_message_image
@@ -206,13 +207,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"userId": {"type": "string", "format": "uuid"}},
             "required": ["userId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_avatar.asyncio_detailed(
             client=client,
-            user_id=args["userId"],
+            user_id=UUID(args["userId"]),
         ),
     ),
     "list_conversations": Operation(
@@ -252,9 +253,19 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "conversationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "beforeId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "afterId": {"type": "integer", "format": "int64", "minimum": 0},
+                "conversationId": {"type": "string", "format": "uuid"},
+                "beforeSequence": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "向前翻页的会话内消息序号，不包含该条消息",
+                    "exclusiveMinimum": 0,
+                },
+                "afterSequence": {
+                    "type": "integer",
+                    "format": "int64",
+                    "description": "补拉该序号之后的消息，0 表示从首条开始",
+                    "minimum": 0,
+                },
                 "size": {"type": "integer", "format": "int32", "maximum": 100, "minimum": 1},
             },
             "required": ["conversationId"],
@@ -262,9 +273,9 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: list_messages.asyncio_detailed(
             client=client,
-            conversation_id=args["conversationId"],
-            before_id=args["beforeId"] if "beforeId" in args else UNSET,
-            after_id=args["afterId"] if "afterId" in args else UNSET,
+            conversation_id=UUID(args["conversationId"]),
+            before_sequence=args["beforeSequence"] if "beforeSequence" in args else UNSET,
+            after_sequence=args["afterSequence"] if "afterSequence" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
     ),
@@ -274,18 +285,18 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "conversationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "messageId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "conversationId": {"type": "string", "format": "uuid"},
+                "messageId": {"type": "string", "format": "uuid"},
+                "fileId": {"type": "string", "format": "uuid"},
             },
             "required": ["conversationId", "messageId", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_message_image.asyncio_detailed(
             client=client,
-            conversation_id=args["conversationId"],
-            message_id=args["messageId"],
-            file_id=args["fileId"],
+            conversation_id=UUID(args["conversationId"]),
+            message_id=UUID(args["messageId"]),
+            file_id=UUID(args["fileId"]),
         ),
     ),
     "read_post_image": Operation(
@@ -294,16 +305,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "postId": {"type": "string", "format": "uuid"},
+                "fileId": {"type": "string", "format": "uuid"},
             },
             "required": ["postId", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_image_1.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
-            file_id=args["fileId"],
+            post_id=UUID(args["postId"]),
+            file_id=UUID(args["fileId"]),
         ),
     ),
     "read_completion_image": Operation(
@@ -312,18 +323,18 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "proofId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
+                "proofId": {"type": "string", "format": "uuid"},
+                "fileId": {"type": "string", "format": "uuid"},
             },
             "required": ["taskId", "proofId", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_completion_image.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
-            proof_id=args["proofId"],
-            file_id=args["fileId"],
+            task_id=UUID(args["taskId"]),
+            proof_id=UUID(args["proofId"]),
+            file_id=UUID(args["fileId"]),
         ),
     ),
     "get_dispute_detail": Operation(
@@ -331,13 +342,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"id": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"id": {"type": "string", "format": "uuid"}},
             "required": ["id"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: detail.asyncio_detailed(
             client=client,
-            id=args["id"],
+            id=UUID(args["id"]),
         ),
     ),
     "read_dispute_image": Operation(
@@ -346,16 +357,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "id": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "fileId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "id": {"type": "string", "format": "uuid"},
+                "fileId": {"type": "string", "format": "uuid"},
             },
             "required": ["id", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: image.asyncio_detailed(
             client=client,
-            id=args["id"],
-            file_id=args["fileId"],
+            id=UUID(args["id"]),
+            file_id=UUID(args["fileId"]),
         ),
     ),
     "get_my_profile": Operation(
@@ -387,13 +398,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"userId": {"type": "string", "format": "uuid"}},
             "required": ["userId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: get_user_homepage.asyncio_detailed(
             client=client,
-            user_id=args["userId"],
+            user_id=UUID(args["userId"]),
         ),
     ),
     "list_user_following": Operation(
@@ -402,7 +413,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "userId": {"type": "string", "format": "uuid"},
                 "page": {
                     "type": "integer",
                     "format": "int32",
@@ -424,7 +435,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: following.asyncio_detailed(
             client=client,
-            user_id=args["userId"],
+            user_id=UUID(args["userId"]),
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
@@ -435,7 +446,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "userId": {"type": "string", "format": "uuid"},
                 "page": {
                     "type": "integer",
                     "format": "int32",
@@ -457,7 +468,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: followers.asyncio_detailed(
             client=client,
-            user_id=args["userId"],
+            user_id=UUID(args["userId"]),
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
@@ -468,7 +479,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "userId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "userId": {"type": "string", "format": "uuid"},
                 "page": {
                     "type": "integer",
                     "format": "int32",
@@ -490,7 +501,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: list_.asyncio_detailed(
             client=client,
-            user_id=args["userId"],
+            user_id=UUID(args["userId"]),
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
@@ -616,15 +627,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {
-                "notificationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}
-            },
+            "properties": {"notificationId": {"type": "string", "format": "uuid"}},
             "required": ["notificationId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: get_notification.asyncio_detailed(
             client=client,
-            notification_id=args["notificationId"],
+            notification_id=UUID(args["notificationId"]),
         ),
     ),
     "get_unread_count": Operation(
@@ -716,15 +725,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {
-                "draftId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}
-            },
+            "properties": {"draftId": {"type": "string", "format": "uuid"}},
             "required": ["draftId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: get_task_draft.asyncio_detailed(
             client=client,
-            draft_id=args["draftId"],
+            draft_id=UUID(args["draftId"]),
         ),
     ),
     "create_task_draft": Operation(
@@ -816,7 +823,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "draftId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "draftId": {"type": "string", "format": "uuid"},
                 "draftVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
                 "campus": {
                     "oneOf": [
@@ -892,7 +899,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: update_task_draft.asyncio_detailed(
             client=client,
-            draft_id=args["draftId"],
+            draft_id=UUID(args["draftId"]),
             draft_version=args["draftVersion"],
             body=update_task_draft.SaveTaskDraftRequest.from_dict(
                 {
@@ -913,7 +920,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "draftId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "draftId": {"type": "string", "format": "uuid"},
                 "draftVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
             },
             "required": ["draftId", "draftVersion"],
@@ -921,7 +928,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: delete_task_draft.asyncio_detailed(
             client=client,
-            draft_id=args["draftId"],
+            draft_id=UUID(args["draftId"]),
             draft_version=args["draftVersion"],
         ),
     ),
@@ -931,7 +938,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "draftId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "draftId": {"type": "string", "format": "uuid"},
                 "draftVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
                 "campus": {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
                 "category": {
@@ -1001,7 +1008,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: publish_task_draft.asyncio_detailed(
             client=client,
-            draft_id=args["draftId"],
+            draft_id=UUID(args["draftId"]),
             draft_version=args["draftVersion"],
             body=publish_task_draft.CreateTaskRequest.from_dict(
                 {
@@ -1097,7 +1104,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "campus": {"type": "string", "enum": ["仙林", "鼓楼", "浦口", "苏州"]},
                 "category": {
                     "type": "string",
@@ -1167,7 +1174,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: edit_task.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=edit_task.EditTaskRequest.from_dict(
                 {
                     key: value
@@ -1185,13 +1192,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=True,
         schema={
             "type": "object",
-            "properties": {"taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"taskId": {"type": "string", "format": "uuid"}},
             "required": ["taskId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: cancel_task.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
         ),
     ),
     "search_open_tasks": Operation(
@@ -1261,13 +1268,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"taskId": {"type": "string", "format": "uuid"}},
             "required": ["taskId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: get_task_detail.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
         ),
     ),
     "list_my_tasks": Operation(
@@ -1359,7 +1366,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
                     "type": "string",
                     "enum": ["PENDING", "ACCEPTED", "REJECTED", "WITHDRAWN", "CANCELLED"],
                 },
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "keyword": {"type": "string"},
                 "sortBy": {"type": "string", "enum": ["NEWEST", "OLDEST"]},
                 "page": {
@@ -1386,7 +1393,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             status=page_my_applications.PageMyApplicationsStatus(args["status"])
             if "status" in args
             else UNSET,
-            task_id=args["taskId"] if "taskId" in args else UNSET,
+            task_id=UUID(args["taskId"]) if "taskId" in args else UNSET,
             keyword=args["keyword"] if "keyword" in args else UNSET,
             sort_by=page_my_applications.PageMyApplicationsSortBy(args["sortBy"])
             if "sortBy" in args
@@ -1400,13 +1407,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"taskId": {"type": "string", "format": "uuid"}},
             "required": ["taskId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: list_applications.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
         ),
     ),
     "accept_task_directly": Operation(
@@ -1415,7 +1422,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "termsVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
             },
             "required": ["taskId", "termsVersion"],
@@ -1423,7 +1430,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: accept_direct.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=accept_direct.TaskVersionRequest.from_dict(
                 {
                     key: value
@@ -1442,7 +1449,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "message": {"type": "string", "maxLength": 300, "minLength": 1},
                 "termsVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
             },
@@ -1451,7 +1458,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: create_application.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=create_application.CreateTaskApplicationRequest.from_dict(
                 {
                     key: value
@@ -1469,15 +1476,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=True,
         schema={
             "type": "object",
-            "properties": {
-                "applicationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}
-            },
+            "properties": {"applicationId": {"type": "string", "format": "uuid"}},
             "required": ["applicationId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: withdraw_application.asyncio_detailed(
             client=client,
-            application_id=args["applicationId"],
+            application_id=UUID(args["applicationId"]),
         ),
     ),
     "select_task_applicant": Operation(
@@ -1486,8 +1491,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "applicationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
+                "applicationId": {"type": "string", "format": "uuid"},
                 "termsVersion": {"type": "integer", "format": "int32", "exclusiveMinimum": 0},
             },
             "required": ["taskId", "applicationId", "termsVersion"],
@@ -1495,8 +1500,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: accept_application.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
-            application_id=args["applicationId"],
+            task_id=UUID(args["taskId"]),
+            application_id=UUID(args["applicationId"]),
             body=accept_application.TaskVersionRequest.from_dict(
                 {
                     key: value
@@ -1516,7 +1521,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "deliveryDeadline": {"type": "string", "format": "date-time"},
             },
             "required": ["taskId", "deliveryDeadline"],
@@ -1524,7 +1529,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: extend_task.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=extend_task.ExtendTaskRequest.from_dict(
                 {
                     key: value
@@ -1543,7 +1548,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "description": {"type": "string", "maxLength": 1000, "minLength": 1},
             },
             "required": ["taskId", "description"],
@@ -1551,7 +1556,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: submit_completion_with_images.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=submit_completion_with_images.SubmitCompletionRequest.from_dict(
                 {
                     key: value
@@ -1570,15 +1575,15 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "proofId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
+                "proofId": {"type": "string", "format": "uuid"},
             },
             "required": ["taskId", "proofId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: confirm_completion.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=confirm_completion.ConfirmCompletionRequest.from_dict(
                 {
                     key: value
@@ -1597,8 +1602,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "proofId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
+                "proofId": {"type": "string", "format": "uuid"},
                 "reason": {"type": "string", "maxLength": 300, "minLength": 1},
             },
             "required": ["taskId", "proofId", "reason"],
@@ -1606,7 +1611,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: reject_completion.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=reject_completion.CompletionReasonRequest.from_dict(
                 {
                     key: value
@@ -1625,7 +1630,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "reason": {"type": "string", "maxLength": 300, "minLength": 1},
             },
             "required": ["taskId", "reason"],
@@ -1633,7 +1638,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: propose_negotiation.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=propose_negotiation.ProposeNegotiationRequest.from_dict(
                 {
                     key: value
@@ -1652,8 +1657,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "negotiationId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
+                "negotiationId": {"type": "string", "format": "uuid"},
                 "action": {"type": "string", "enum": ["ACCEPT", "REJECT", "WITHDRAW"]},
                 "rejectionReason": {"type": ["string", "null"], "maxLength": 300, "minLength": 0},
             },
@@ -1662,8 +1667,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: handle_negotiation.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
-            negotiation_id=args["negotiationId"],
+            task_id=UUID(args["taskId"]),
+            negotiation_id=UUID(args["negotiationId"]),
             body=handle_negotiation.HandleNegotiationRequest.from_dict(
                 {
                     key: value
@@ -1683,7 +1688,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "reason": {"type": "string", "maxLength": 500, "minLength": 1},
             },
             "required": ["taskId", "reason"],
@@ -1691,7 +1696,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: open_with_images.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=open_with_images.OpenDisputeRequest.from_dict(
                 {
                     key: value
@@ -1710,7 +1715,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "id": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "id": {"type": "string", "format": "uuid"},
                 "note": {"type": "string", "maxLength": 300, "minLength": 1},
             },
             "required": ["id", "note"],
@@ -1718,7 +1723,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: evidence.asyncio_detailed(
             client=client,
-            id=args["id"],
+            id=UUID(args["id"]),
             body=evidence.DisputeEvidenceRequest.from_dict(
                 {
                     key: value
@@ -1736,13 +1741,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"taskId": {"type": "string", "format": "uuid"}},
             "required": ["taskId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: list_reviews.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
         ),
     ),
     "submit_fulfillment_review": Operation(
@@ -1751,7 +1756,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "taskId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "taskId": {"type": "string", "format": "uuid"},
                 "comment": {"type": ["string", "null"], "maxLength": 500, "minLength": 0},
                 "rating": {"type": "integer", "format": "int32", "maximum": 5, "minimum": 1},
             },
@@ -1760,7 +1765,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: create_review.asyncio_detailed(
             client=client,
-            task_id=args["taskId"],
+            task_id=UUID(args["taskId"]),
             body=create_review.CreateReviewRequest.from_dict(
                 {
                     key: value
@@ -1826,13 +1831,13 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         writing=False,
         schema={
             "type": "object",
-            "properties": {"postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0}},
+            "properties": {"postId": {"type": "string", "format": "uuid"}},
             "required": ["postId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: get_post_detail.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
+            post_id=UUID(args["postId"]),
         ),
     ),
     "locate_post_reply": Operation(
@@ -1841,16 +1846,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "replyId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "postId": {"type": "string", "format": "uuid"},
+                "replyId": {"type": "string", "format": "uuid"},
             },
             "required": ["postId", "replyId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: locate_reply.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
-            reply_id=args["replyId"],
+            post_id=UUID(args["postId"]),
+            reply_id=UUID(args["replyId"]),
         ),
     ),
     "list_post_replies": Operation(
@@ -1859,7 +1864,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "postId": {"type": "string", "format": "uuid"},
                 "page": {
                     "type": "integer",
                     "format": "int32",
@@ -1881,7 +1886,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: list_replies.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
+            post_id=UUID(args["postId"]),
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
@@ -1892,8 +1897,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
-                "rootReplyId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "postId": {"type": "string", "format": "uuid"},
+                "rootReplyId": {"type": "string", "format": "uuid"},
                 "page": {
                     "type": "integer",
                     "format": "int32",
@@ -1915,8 +1920,8 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         },
         invoke=lambda client, args: list_children.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
-            root_reply_id=args["rootReplyId"],
+            post_id=UUID(args["postId"]),
+            root_reply_id=UUID(args["rootReplyId"]),
             page=args["page"] if "page" in args else UNSET,
             size=args["size"] if "size" in args else UNSET,
         ),
@@ -1951,20 +1956,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         schema={
             "type": "object",
             "properties": {
-                "postId": {"type": "integer", "format": "int64", "exclusiveMinimum": 0},
+                "postId": {"type": "string", "format": "uuid"},
                 "content": {"type": "string", "maxLength": 2000, "minLength": 1},
-                "parentReplyId": {
-                    "type": ["integer", "null"],
-                    "format": "int64",
-                    "exclusiveMinimum": 0,
-                },
+                "parentReplyId": {"type": ["string", "null"], "format": "uuid"},
             },
             "required": ["postId", "content"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: create_reply.asyncio_detailed(
             client=client,
-            post_id=args["postId"],
+            post_id=UUID(args["postId"]),
             body=create_reply.CreateReplyRequest.from_dict(
                 {
                     key: value

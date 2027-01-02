@@ -19,8 +19,8 @@ import com.campusbridge.community.service.PostService;
 import com.campusbridge.community.service.ReplyService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 import org.springframework.core.io.Resource;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
@@ -55,7 +55,7 @@ public class PostController {
     public ApiResponse<PostView> createPost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @RequestBody CreatePostRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(postService.createPost(currentUserId, request));
     }
 
@@ -77,8 +77,8 @@ public class PostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ResponseEntity<Resource> readImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
-            @PathVariable @Positive Long fileId) {
+            @PathVariable UUID postId,
+            @PathVariable UUID fileId) {
         return postService.readImage(postId, fileId, principal == null ? null : principal.getUserId()).toResponse();
     }
 
@@ -95,7 +95,7 @@ public class PostController {
     public ApiResponse<PagedResult<MyReplyPostView>> listMyRepliedPosts(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @Valid @ModelAttribute PostQuery query) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(postService.listPostsRepliedByUser(
                 currentUserId, query.getKeyword(), query.getTag(), query.getStatus(),
                 query.getPage(), query.getSize()));
@@ -111,8 +111,8 @@ public class PostController {
     @Operation(summary = "读取帖子详情")
     public ApiResponse<PostDetailView> getPostDetail(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId) {
-        Long currentUserId = principal == null ? null : principal.getUserId();
+            @PathVariable UUID postId) {
+        UUID currentUserId = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.detail(postId, currentUserId, false));
     }
 
@@ -120,9 +120,9 @@ public class PostController {
     @Operation(operationId = "updatePost", summary = "编辑帖子文案、话题标签与配图")
     public ApiResponse<PostView> updatePost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @Valid @RequestBody UpdatePostRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(postService.updatePost(currentUserId, postId, request));
     }
 
@@ -130,7 +130,7 @@ public class PostController {
     @Operation(operationId = "updatePost", summary = "编辑帖子文案、话题标签与配图")
     public ApiResponse<PostView> updatePostWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @Valid @RequestPart("data") UpdatePostRequest request,
             @RequestPart(value = "files", required = false) @Size(max = 9) List<MultipartFile> files) {
         return ApiResponse.success(postService.updatePost(principal.getUserId(), postId, request, files));
@@ -144,7 +144,7 @@ public class PostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<PostView> closePost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-                                           @PathVariable @Positive Long postId) {
+                                           @PathVariable UUID postId) {
         return ApiResponse.success(postService.closePost(principal.getUserId(), postId));
     }
 
@@ -156,7 +156,7 @@ public class PostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "409")
     public ApiResponse<PostView> reopenPost(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-                                            @PathVariable @Positive Long postId) {
+                                            @PathVariable UUID postId) {
         return ApiResponse.success(postService.reopenPost(principal.getUserId(), postId));
     }
 
@@ -165,8 +165,8 @@ public class PostController {
     @Operation(summary = "删除本人帖子")
     public ApiResponse<Void> deletePost(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId) {
-        Long currentUserId = principal.getUserId();
+            @PathVariable UUID postId) {
+        UUID currentUserId = principal.getUserId();
         postService.deletePost(currentUserId, postId);
         return ApiResponse.success();
     }
@@ -178,16 +178,16 @@ public class PostController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<PagedResult<ReplyView>> listReplies(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @Valid @ModelAttribute PageQuery query) {
-        Long viewer = principal == null ? null : principal.getUserId();
+        UUID viewer = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.listReplies(postId, viewer, query.getPage(), query.getSize(), false));
     }
 
     @GetMapping("/{postId}/replies/{replyId}/location")
     @Operation(summary = "定位公开讨论中的一级回复与楼内回复")
     public ApiResponse<ReplyLocation> locateReply(
-            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+            @PathVariable UUID postId, @PathVariable UUID replyId) {
         return ApiResponse.success(postService.locateReply(postId, replyId));
     }
 
@@ -195,9 +195,9 @@ public class PostController {
     @Operation(summary = "分页读取楼中楼回复")
     public ApiResponse<PagedResult<ReplyView>> listChildren(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId, @PathVariable @Positive Long rootReplyId,
+            @PathVariable UUID postId, @PathVariable UUID rootReplyId,
             @Valid @ModelAttribute PageQuery query) {
-        Long viewer = principal == null ? null : principal.getUserId();
+        UUID viewer = principal == null ? null : principal.getUserId();
         return ApiResponse.success(postService.listChildren(postId, rootReplyId, viewer,
                 query.getPage(), query.getSize()));
     }
@@ -207,7 +207,7 @@ public class PostController {
     @Operation(summary = "删除本人回复")
     public void deleteReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId, @PathVariable @Positive Long replyId) {
+            @PathVariable UUID postId, @PathVariable UUID replyId) {
         replyService.deleteReply(principal.getUserId(), postId, replyId);
     }
 
@@ -216,9 +216,9 @@ public class PostController {
     @Operation(summary = "提交帖子回复")
     public ApiResponse<ReplyView> createReply(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long postId,
+            @PathVariable UUID postId,
             @Valid @RequestBody CreateReplyRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(replyService.createReply(currentUserId, postId, request));
     }
 }

@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import * as sample from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -21,18 +22,18 @@ function client(body: unknown = { code: 'SUCCESS', data: null }) {
 
 test('原生页发起会话只发送业务引用，历史游标原样传给分页接口', async () => {
   const { api, requests } = client()
-  const task = { taskId: 9, title: '  归还图书  ', termsVersion: 2, proofId: 4,
+  const task = { taskId: uuid(9), title: '  归还图书  ', termsVersion: 2, proofId: uuid(4),
     routeHint: '仅履约双方可见', imageUrls: ['private.jpg'] }
   await api.create(task)
-  await api.create({ draftId: 3, draftVersion: 7 })
+  await api.create({ draftId: uuid(3), draftVersion: 7 })
   await api.create()
   await api.threads(3)
   const cursor = '2026-12-23T00:01:23+00:00|message:1'
   await api.thread('th/3', cursor)
   await api.threads(1, 40)
   assert.deepEqual(requests[0], { method: 'POST', url: '/api/agent/v1/threads',
-    data: { taskId: 9, title: '归还图书', termsVersion: 2, proofId: 4 } })
-  assert.deepEqual(requests[1].data, { draftId: 3, draftVersion: 7 })
+    data: { taskId: uuid(9), title: '归还图书', termsVersion: 2, proofId: uuid(4) } })
+  assert.deepEqual(requests[1].data, { draftId: uuid(3), draftVersion: 7 })
   assert.deepEqual(requests[2].data, {})
   assert.deepEqual(requests[3].params, { page: 3, size: 20 })
   assert.deepEqual(requests[4], { method: 'GET', url: '/api/agent/v1/threads/th%2F3',
@@ -90,18 +91,18 @@ test('刷新最新页保留向前翻阅的位置，移除已答复的问题，�
 })
 
 test('从业务页咨询只带当前版本和本轮凭证编号，切换对象后撤掉原引用', () => {
-  const task = { ...sample.taskDetail, id: 91, termsVersion: 5, title: '帮取图书', routeHint: '门牌', myRole: 'REQUESTER' as const,
-    submissions: [{ proof: { ...sample.completionProof, id: 704, description: '说明' }, attachments: [{ ...sample.file, id: 1 }] }, { proof: { ...sample.completionProof, id: 703 }, attachments: [] }] }
-  const source = taskSource({ ...task, status: 'PENDING_CONFIRMATION' }, new Set([1]))
-  assert.deepEqual(source, { title: task.title, taskId: 91, termsVersion: 5, proofId: 704 })
-  assert.equal(taskSource({ ...task, status: 'IN_PROGRESS' }, new Set([1])).proofId, undefined)
-  assert.equal(taskSource({ ...task, status: 'PENDING_CONFIRMATION', myRole: null }, new Set([1])).proofId, undefined)
-  const saved = draftSource({ ...sample.taskDraft, title: '', id: 4, draftVersion: 2, routeHint: '门牌' })
-  assert.deepEqual(saved, { title: '未命名草稿', draftId: 4, draftVersion: 2 })
-  const current = { ...thread(), activeDraftId: 4, activeDraftVersion: 3 }
+  const task = { ...sample.taskDetail, id: uuid(91), termsVersion: 5, title: '帮取图书', routeHint: '门牌', myRole: 'REQUESTER' as const,
+    submissions: [{ proof: { ...sample.completionProof, id: uuid(704), description: '说明' }, attachments: [{ ...sample.file, id: uuid(1) }] }, { proof: { ...sample.completionProof, id: uuid(703) }, attachments: [] }] }
+  const source = taskSource({ ...task, status: 'PENDING_CONFIRMATION' }, new Set([uuid(1)]))
+  assert.deepEqual(source, { title: task.title, taskId: uuid(91), termsVersion: 5, proofId: uuid(704) })
+  assert.equal(taskSource({ ...task, status: 'IN_PROGRESS' }, new Set([uuid(1)])).proofId, undefined)
+  assert.equal(taskSource({ ...task, status: 'PENDING_CONFIRMATION', myRole: null }, new Set([uuid(1)])).proofId, undefined)
+  const saved = draftSource({ ...sample.taskDraft, title: '', id: uuid(4), draftVersion: 2, routeHint: '门牌' })
+  assert.deepEqual(saved, { title: '未命名草稿', draftId: uuid(4), draftVersion: 2 })
+  const current = { ...thread(), activeDraftId: uuid(4), activeDraftVersion: 3 }
   assert.equal(stillRelevant(saved, current), true)
   assert.equal(stillRelevant(source, current), false)
-  assert.equal(stillRelevant(saved, { ...current, activeDraftId: 8 }), false)
+  assert.equal(stillRelevant(saved, { ...current, activeDraftId: uuid(8) }), false)
 })
 
 function dialogue() {
@@ -148,12 +149,12 @@ test('确认只使用本轮服务端审批标识，普通文字和错误编号�
   await chat.dispose()
 })
 test('带图凭证在原生页显示本轮全部附件后才可交给助手核对', () => {
-  const task = { ...sample.taskDetail, id: 91, myRole: 'REQUESTER' as const, status: 'PENDING_CONFIRMATION' as const, submissions: [
-    { proof: { ...sample.completionProof, id: 13 }, attachments: [{ ...sample.file, id: 52 }, { ...sample.file, id: 53 }] },
-    { proof: { ...sample.completionProof, id: 12 }, attachments: [{ ...sample.file, id: 51 }] }
+  const task = { ...sample.taskDetail, id: uuid(91), myRole: 'REQUESTER' as const, status: 'PENDING_CONFIRMATION' as const, submissions: [
+    { proof: { ...sample.completionProof, id: uuid(13) }, attachments: [{ ...sample.file, id: uuid(52) }, { ...sample.file, id: uuid(53) }] },
+    { proof: { ...sample.completionProof, id: uuid(12) }, attachments: [{ ...sample.file, id: uuid(51) }] }
   ] }
   assert.equal(taskSource(task).proofId, undefined)
-  assert.equal(taskSource(task, new Set([51, 52])).proofId, undefined)
-  assert.equal(taskSource(task, new Set([52, 53])).proofId, 13)
-  assert.equal(taskSource({ ...task, submissions: [{ proof: { ...sample.completionProof, id: 14 }, attachments: [] }] }).proofId, 14)
+  assert.equal(taskSource(task, new Set([uuid(51), uuid(52)])).proofId, undefined)
+  assert.equal(taskSource(task, new Set([uuid(52), uuid(53)])).proofId, uuid(13))
+  assert.equal(taskSource({ ...task, submissions: [{ proof: { ...sample.completionProof, id: uuid(14) }, attachments: [] }] }).proofId, uuid(14))
 })

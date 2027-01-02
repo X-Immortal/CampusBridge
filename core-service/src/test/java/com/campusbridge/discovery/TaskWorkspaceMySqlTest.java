@@ -1,8 +1,10 @@
 package com.campusbridge.discovery;
 
 import com.campusbridge.account.enums.UserRole;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 
+import static com.campusbridge.support.TestIds.newId;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -11,19 +13,21 @@ class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
     @Test
     void applicationPagesFilterBeforePagingAndOnlyExposeTheApplicantsRecords() throws Exception {
         String path = "/task-applications/mine/page";
-        long first = task("first", "OPEN", 24);
-        long second = task("second", "OPEN", 24);
-        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES "
-                + "(?,?,'周五协助'),(?,?,'周六协助'),(?,?,'其他人协助')", first, provider, second, provider,
-                first, insertUser());
+        UUID first = task("first", "OPEN", 24);
+        UUID second = task("second", "OPEN", 24);
+        jdbc.update("""
+                INSERT INTO task_applications(id,task_id,applicant_id,message)
+                VALUES (?,?,?,'周五协助'),(?,?,?,'周六协助'),(?,?,?,'其他人协助')
+                """,
+                newId(), first, provider, newId(), second, provider, newId(), first, insertUser());
         mvc.perform(get(path).param("size", "1").param("page", "2").param("keyword", "协助")
                         .param("status", "PENDING").header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
-                .andExpect(jsonPath("$.data.items[0].task.id").value(first))
+                .andExpect(jsonPath("$.data.items[0].task.id").value(first.toString()))
                 .andExpect(jsonPath("$.data.items[0].task.routeHint").doesNotHaveJsonPath());
         mvc.perform(get(path).param("sortBy", "OLDEST").param("keyword", prefix)
                         .header("Authorization", bearer(provider)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].task.id").value(first));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].task.id").value(first.toString()));
         mvc.perform(get(path).param("taskId", String.valueOf(second)).header("Authorization", bearer(provider)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(1))
                 .andExpect(jsonPath("$.data.items[0].application.message").value("周六协助"));
@@ -38,9 +42,10 @@ class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
     @Test
     void draftPagesSearchTitleAndDescriptionWithinTheOwnerAndSortByEditTime() throws Exception {
         String path = "/task-drafts/page";
-        jdbc.update("INSERT INTO task_drafts(requester_id,title) VALUES(?,?)", owner, prefix + "draft");
-        jdbc.update("INSERT INTO task_drafts(requester_id,description) VALUES (?,?),(?,?)",
-                owner, prefix, provider, prefix);
+        jdbc.update("INSERT INTO task_drafts(id,requester_id,title) VALUES(?,?,?)",
+                newId(), owner, prefix + "draft");
+        jdbc.update("INSERT INTO task_drafts(id,requester_id,description) VALUES (?,?,?),(?,?,?)",
+                newId(), owner, prefix, newId(), provider, prefix);
         mvc.perform(get(path).param("keyword", prefix).param("size", "1").param("sortBy", "OLDEST")
                         .header("Authorization", bearer(owner)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(2))
@@ -71,18 +76,19 @@ class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
 
     @Test
     void candidateListIncludesReputationAndCancelledApplicationOmitsTheRouteHint() throws Exception {
-        long taskId = task("application", "OPEN", 12);
-        jdbc.update("INSERT INTO user_profiles(user_id,nickname) VALUES(?,'申请者')", provider);
+        UUID taskId = task("application", "OPEN", 12);
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES(?,?,'申请者')", newId(), provider);
         insertVerification(provider);
-        jdbc.update("INSERT INTO task_applications(task_id,applicant_id,message) VALUES (?,?,'可以协助')",
-                taskId, provider);
-        long cancelled = task("breach", "CANCELLED", 12);
-        long handler = insertUser(UserRole.ADMIN);
+        jdbc.update("INSERT INTO task_applications(id,task_id,applicant_id,message) VALUES (?,?,?,'可以协助')",
+                newId(), taskId, provider);
+        UUID cancelled = task("breach", "CANCELLED", 12);
+        UUID handler = insertUser(UserRole.ADMIN);
         jdbc.update("UPDATE tasks SET cancellation_reason='BREACH_REFUND' WHERE id=?", cancelled);
-        jdbc.update("INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,"
-                + "status,ruling,ruling_note,handler_id,handled_at) "
-                + "VALUES(?,?,'REQUESTER','未交付','RESOLVED','PROVIDER_BREACH','核实未交付',?,NOW())",
-                cancelled, owner, handler);
+        jdbc.update("""
+                INSERT INTO task_disputes(id,task_id,initiator_id,initiator_role,reason,status,ruling,
+                        ruling_note,handler_id,handled_at)
+                VALUES(?,?,?,'REQUESTER','未交付','RESOLVED','PROVIDER_BREACH','核实未交付',?,NOW())
+                """, newId(), cancelled, owner, handler);
         mvc.perform(get("/users/{id}/profile", provider))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.reviewSummary.providerBreachCount").value(1))
@@ -90,14 +96,14 @@ class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
                 .andExpect(jsonPath("$.data.reviewSummary.providerReviewCount").value(0))
                 .andExpect(jsonPath("$.data.reviewSummary.averageRating").value(0))
                 .andExpect(jsonPath("$..ruling").isEmpty());
-        long active = task("active", "IN_PROGRESS", 24);
+        UUID active = task("active", "IN_PROGRESS", 24);
         mvc.perform(get("/tasks/{id}", active))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.providerReputation.verified").value(true))
                 .andExpect(jsonPath("$..providerBreachCount").isEmpty());
         mvc.perform(get("/tasks/{id}/applications", taskId).header("Authorization", bearer(owner)))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.data[0].applicantId").value(provider))
+                .andExpect(jsonPath("$.data[0].applicantId").value(provider.toString()))
                 .andExpect(jsonPath("$.data[0].verified").value(true))
                 .andExpect(jsonPath("$..providerBreachCount").isEmpty())
                 .andExpect(jsonPath("$.data[0].reviewCount").value(0));
@@ -144,7 +150,7 @@ class TaskWorkspaceMySqlTest extends TaskBrowseMySqlSupport {
         mvc.perform(get("/users/me/tasks").param("role", "invalid").header("Authorization", bearer(owner)))
                 .andExpect(status().isBadRequest());
         mvc.perform(get("/users/me/tasks").param("keyword", prefix)
-                        .param("workspaceUserId", Long.toString(owner)).header("Authorization", bearer(insertUser())))
+                        .param("workspaceUserId", owner.toString()).header("Authorization", bearer(insertUser())))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.total").value(0));
     }
 }

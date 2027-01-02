@@ -4,7 +4,7 @@ import { confirmAction, Ink, toast } from '../ui/Common'
 @ComponentV2
 export struct Follow {
   @Require @Param app: Campus
-  @Require @Param userId: number
+  @Require @Param userId: string
   @Param followed: boolean = false
   @Param mutual: boolean = false
   @Param compact: boolean = false

@@ -1,4 +1,6 @@
 package com.campusbridge.common.event;
 
-public record FirstVerificationApproved(long userId, long verificationId) {
+import java.util.UUID;
+
+public record FirstVerificationApproved(UUID userId, UUID verificationId) {
 }

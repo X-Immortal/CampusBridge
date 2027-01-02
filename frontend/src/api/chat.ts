@@ -5,15 +5,15 @@ export function getBlockedUsers() {
   return request<Result<'getBlockedUsers'>>({ method: 'GET', url: '/blocks' })
 }
 
-export function checkBlock(targetUserId: number) {
+export function checkBlock(targetUserId: string) {
   return request<Result<'checkBlock'>>({ method: 'GET', url: `/blocks/check/${targetUserId}` })
 }
 
-export function unblockUser(blockedUserId: number) {
+export function unblockUser(blockedUserId: string) {
   return request<Result<'unblockUser'>>({ method: 'DELETE', url: `/blocks/${blockedUserId}` })
 }
 
-export function blockUser(blockedUserId: number) {
+export function blockUser(blockedUserId: string) {
   return request<Result<'blockUser'>>({ method: 'POST', url: `/blocks/${blockedUserId}` })
 }
 
@@ -37,17 +37,17 @@ export function getUnreadSummary() {
   return request<Result<'getUnreadSummary'>>({ method: 'GET', url: '/conversations/unread-count' })
 }
 
-export function listMessages(conversationId: number, params?: Query<'listMessages'>) {
+export function listMessages(conversationId: string, params?: Query<'listMessages'>) {
   return request<Result<'listMessages'>>({ method: 'GET', url: `/conversations/${conversationId}/messages`, params })
 }
 
-export function sendMessage(conversationId: number, data: JsonBody<'sendMessageWithImages'>, files: readonly File[]) {
+export function sendMessage(conversationId: string, data: JsonBody<'sendMessageWithImages'>, files: readonly File[]) {
   return request<Result<'sendMessageWithImages'>>({
     method: 'POST', url: '/conversations/' + conversationId + '/messages',
     data: files.length ? multipart({ data: jsonPart(data), files }) : data
   })
 }
 
-export function markConversationRead(conversationId: number) {
+export function markConversationRead(conversationId: string) {
   return request<Result<'markConversationRead'>>({ method: 'POST', url: `/conversations/${conversationId}/read` })
 }

@@ -9,7 +9,7 @@ import { useSessionStore } from '@/stores/session'
 type Message = Schema<'MessageView'>
 const pageSize = 30
 
-export function useChatThread(id: number) {
+export function useChatThread(id: string) {
   const session = useSessionStore()
   const connection = useChatConnection()
   const inbox = useInboxStore()
@@ -19,7 +19,7 @@ export function useChatThread(id: number) {
   const hasOlder = ref(false)
   const historyError = ref('')
   const syncError = ref('')
-  const peerReadId = ref(0)
+  const peerReadSequence = ref(0)
   const peerOnline = ref<boolean>()
   const peerTyping = ref(false)
   const typingLabel = computed(() => peerTyping.value ? '正在输入…' : peerOnline.value ? '在线' : peerOnline.value === false ? '离线' : '')
@@ -37,21 +37,21 @@ export function useChatThread(id: number) {
     if (!active()) return
     const entries = new Map(messages.value.map(message => [message.id, message]))
     for (const item of items) if (item.id) entries.set(item.id, item)
-    messages.value = [...entries.values()].sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+    messages.value = [...entries.values()].sort((a, b) => a.sequence - b.sequence)
   }
 
   async function history() {
     if (historyLoading.value || !active()) return
-    const beforeId = initialized ? messages.value[0]?.id : undefined
-    if (initialized && (!beforeId || !hasOlder.value)) return
+    const beforeSequence = initialized ? messages.value[0]?.sequence : undefined
+    if (initialized && (!beforeSequence || !hasOlder.value)) return
     historyLoading.value = true
     historyError.value = ''
     try {
-      const result = await listMessages(id, { beforeId, size: pageSize })
+      const result = await listMessages(id, { beforeSequence, size: pageSize })
       if (!active()) return
       const items = result.items ?? []
       merge(items)
-      if (!initialized) syncedThrough = items.at(-1)?.id ?? 0
+      if (!initialized) syncedThrough = items.at(-1)?.sequence ?? 0
       initialized = true
       hasOlder.value = result.hasMore ?? false
       if (pendingUpdates) void catchUp()
@@ -73,11 +73,11 @@ export function useChatThread(id: number) {
         pendingUpdates = false
         let more = true
         while (more && active()) {
-          const result = await listMessages(id, { afterId: syncedThrough, size: pageSize })
+          const result = await listMessages(id, { afterSequence: syncedThrough, size: pageSize })
           if (!active()) return
           const items = result.items ?? []
           merge(items)
-          const last = items.at(-1)?.id ?? syncedThrough
+          const last = items.at(-1)?.sequence ?? syncedThrough
           more = Boolean(result.hasMore && last > syncedThrough)
           syncedThrough = last
         }
@@ -116,7 +116,7 @@ export function useChatThread(id: number) {
       merge([frame.message])
       void catchUp()
     }
-    if (frame.type === 'READ') peerReadId.value = Math.max(peerReadId.value, frame.messageId)
+    if (frame.type === 'READ') peerReadSequence.value = Math.max(peerReadSequence.value, frame.sequence)
     if (frame.type === 'PRESENCE') peerOnline.value = frame.online
     if (frame.type === 'TYPING') {
       clearTimeout(peerTypingTimeout)
@@ -158,7 +158,7 @@ export function useChatThread(id: number) {
   })
 
   return {
-    messages, historyLoading, hasOlder, historyError, syncError, peerReadId, peerOnline, typingLabel,
+    messages, historyLoading, hasOlder, historyError, syncError, peerReadSequence, peerOnline, typingLabel,
     merge, history, catchUp, inspectPresence, indicateTyping, finishTyping
   }
 }

@@ -4,13 +4,13 @@ import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.enums.NotificationType;
 import com.campusbridge.community.dto.view.PostView;
 import java.util.List;
-
 import com.campusbridge.community.enums.InteractionTargetType;
 import com.campusbridge.community.enums.ReplyStatus;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.event.NotificationRequested;
 import com.campusbridge.common.spi.RelatedType;
+import java.util.UUID;
 import org.springframework.context.ApplicationEventPublisher;
 import com.campusbridge.community.dto.request.CreatePostInteractionRequest;
 import com.campusbridge.community.dto.view.PinnedReplyView;
@@ -28,7 +28,6 @@ import org.springframework.dao.DuplicateKeyException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-
 @Transactional
 @Service
 @RequiredArgsConstructor
@@ -42,7 +41,7 @@ public class InteractionServiceImpl implements InteractionService {
 
     @Override
     public PostInteractionView createInteraction(
-            Long userId, Long postId, CreatePostInteractionRequest request) {
+            UUID userId, UUID postId, CreatePostInteractionRequest request) {
         PostInteractionType type = request.type();
 
         Post post = requirePostExists(postId);
@@ -53,14 +52,14 @@ public class InteractionServiceImpl implements InteractionService {
     }
 
     @Override
-    public void cancelInteraction(Long userId, Long postId, PostInteractionType type) {
+    public void cancelInteraction(UUID userId, UUID postId, PostInteractionType type) {
         Post post = requirePostExists(postId);
         deleteInteraction(userId, InteractionTargetType.POST, postId, type);
         updatePostCount(post, type, -1);
     }
 
     @Override
-    public PinnedReplyView pinReply(Long userId, Long postId, Long replyId) {
+    public PinnedReplyView pinReply(UUID userId, UUID postId, UUID replyId) {
         Post post = requireOwnPost(userId, postId);
         Reply reply = requirePublishedReply(postId, replyId);
         if (reply.getRootReplyId() != null) {
@@ -78,7 +77,7 @@ public class InteractionServiceImpl implements InteractionService {
     }
 
     @Override
-    public void unpinReply(Long userId, Long postId) {
+    public void unpinReply(UUID userId, UUID postId) {
         Post post = requireOwnPost(userId, postId);
         if (post.getPinnedReplyId() != null) {
             writePin(postId, null);
@@ -86,7 +85,7 @@ public class InteractionServiceImpl implements InteractionService {
     }
 
     @Override
-    public PostInteractionView likeReply(Long userId, Long postId, Long replyId) {
+    public PostInteractionView likeReply(UUID userId, UUID postId, UUID replyId) {
         requirePostExists(postId);
         requirePublishedReply(postId, replyId);
         var interaction = insertInteraction(userId, InteractionTargetType.REPLY, replyId, PostInteractionType.LIKE);
@@ -95,14 +94,14 @@ public class InteractionServiceImpl implements InteractionService {
     }
 
     @Override
-    public void unlikeReply(Long userId, Long postId, Long replyId) {
+    public void unlikeReply(UUID userId, UUID postId, UUID replyId) {
         requirePostExists(postId);
         requirePublishedReply(postId, replyId);
         deleteInteraction(userId, InteractionTargetType.REPLY, replyId, PostInteractionType.LIKE);
         updateReplyLikeCount(replyId, -1);
     }
 
-    private PostInteractionView insertInteraction(long userId, InteractionTargetType targetType, long targetId,
+    private PostInteractionView insertInteraction(UUID userId, InteractionTargetType targetType, UUID targetId,
                                                   PostInteractionType type) {
         PostInteraction interaction = new PostInteraction();
         interaction.setUserId(userId);
@@ -119,20 +118,20 @@ public class InteractionServiceImpl implements InteractionService {
         return PostInteractionView.from(interaction);
     }
 
-    private void deleteInteraction(long userId, InteractionTargetType targetType, long targetId,
+    private void deleteInteraction(UUID userId, InteractionTargetType targetType, UUID targetId,
                                    PostInteractionType type) {
         if (interactionMapper.deleteByUserTargetType(userId, targetType, targetId, type) != 1) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "互动记录不存在");
         }
     }
 
-    private void updateReplyLikeCount(long replyId, int delta) {
+    private void updateReplyLikeCount(UUID replyId, int delta) {
         if (replyMapper.adjustLikeCount(replyId, delta) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 
-    private Reply requirePublishedReply(Long postId, long replyId) {
+    private Reply requirePublishedReply(UUID postId, UUID replyId) {
         Reply reply = replyMapper.lock(replyId);
         if (reply == null || !postId.equals(reply.getPostId()) || reply.getStatus() != ReplyStatus.PUBLISHED
                 || (reply.getRootReplyId() != null
@@ -142,7 +141,7 @@ public class InteractionServiceImpl implements InteractionService {
         return reply;
     }
 
-    private Post requireOwnPost(Long userId, Long postId) {
+    private Post requireOwnPost(UUID userId, UUID postId) {
         Post post = requirePostExists(postId);
         if (!userId.equals(post.getAuthorId())) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED);
@@ -150,13 +149,13 @@ public class InteractionServiceImpl implements InteractionService {
         return post;
     }
 
-    private void writePin(Long postId, Long replyId) {
+    private void writePin(UUID postId, UUID replyId) {
         if (postMapper.updatePinnedReply(postId, replyId) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
     }
 
-    private Post requirePostExists(Long postId) {
+    private Post requirePostExists(UUID postId) {
         Post post = postMapper.lock(postId);
         if (post == null || !post.getStatus().isPubliclyVisible()) {
             throw new BusinessException(ErrorCode.POST_NOT_FOUND);
@@ -170,7 +169,7 @@ public class InteractionServiceImpl implements InteractionService {
         }
     }
     @Override
-    public List<PostView> getMarkedPosts(Long userId, String tag) {
+    public List<PostView> getMarkedPosts(UUID userId, String tag) {
         return postMapper.selectMarkedByUser(userId, tag == null || tag.isBlank() ? null : tag.strip()).stream()
                 .map(row -> row.toView(apiPaths)).toList();
     }

@@ -40,8 +40,8 @@ const { busy, run } = useAction()
 
 const imageCount = computed(() => keptImages.value.length + files.value.length)
 const imagesChanged = computed(() => {
-  const initialIds = (props.existingImages ?? []).map(img => img.id).filter((id): id is number => Boolean(id))
-  const currentIds = keptImages.value.map(img => img.id).filter((id): id is number => Boolean(id))
+  const initialIds = (props.existingImages ?? []).map(img => img.id).filter((id): id is string => Boolean(id))
+  const currentIds = keptImages.value.map(img => img.id).filter((id): id is string => Boolean(id))
   return files.value.length > 0
     || initialIds.length !== currentIds.length
     || initialIds.some((id, idx) => id !== currentIds[idx])
@@ -76,7 +76,7 @@ async function save(): Promise<Schema<'PostView'> | undefined> {
   await run(async () => {
     if (props.post?.id) {
       const updateBody: Schema<'UpdatePostRequest'> = imagesChanged.value
-        ? { ...baseBody, keepFileIds: keptImages.value.map(img => img.id).filter((id): id is number => Boolean(id)) }
+        ? { ...baseBody, keepFileIds: keptImages.value.map(img => img.id).filter((id): id is string => Boolean(id)) }
         : baseBody
       saved = await updatePost(props.post.id, updateBody, files.value)
     } else {

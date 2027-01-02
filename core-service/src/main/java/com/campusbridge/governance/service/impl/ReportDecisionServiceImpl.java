@@ -32,6 +32,7 @@ import java.time.LocalDateTime;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.context.ApplicationEventPublisher;
@@ -62,9 +63,9 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Transactional
     @Override
-    public MyReport submit(long userId, CreateReport body) {
+    public MyReport submit(UUID userId, CreateReport body) {
         var evidence = handler(body.targetType()).snapshot(body.targetId(), userId);
-        if (evidence.ownerId() == userId) {
+        if (evidence.ownerId().equals(userId)) {
             throw new BusinessException(ErrorCode.ACCESS_DENIED, "不能举报本人或本人发布的内容");
         }
         files.lockEvidenceFiles(evidence.fileIds());
@@ -86,7 +87,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Transactional
     @Override
-    public ModerationDecision dismiss(long reportId, long admin, DismissReportRequest request) {
+    public ModerationDecision dismiss(UUID reportId, UUID admin, DismissReportRequest request) {
         String decisionNote = request.decisionNote();
         String note = decisionNote == null || decisionNote.isBlank() ? "举报未成立" : decisionNote;
         return resolve(reportId, admin, request.scope(), DecisionAction.DISMISSED, null, note, false, null);
@@ -94,7 +95,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Transactional
     @Override
-    public ModerationDecision punish(long reportId, long admin, PunishReportRequest request) {
+    public ModerationDecision punish(UUID reportId, UUID admin, PunishReportRequest request) {
         if (request.disableAccount() && !request.severity().allowsAccountDisable()) {
             throw new BusinessException(ErrorCode.INVALID_REQUEST, "仅严重违规可封禁账号");
         }
@@ -105,11 +106,11 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
                 request.decisionNote(), request.disableAccount(), request.disableDays());
     }
 
-    private ModerationDecision resolve(long reportId, long admin, ReportScope scope, DecisionAction action,
+    private ModerationDecision resolve(UUID reportId, UUID admin, ReportScope scope, DecisionAction action,
                                        Severity severity,
                                        String decisionNote, boolean disableAccount, Integer disableDays) {
         var report = get(reportId);
-        List<Long> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
+        List<UUID> pending = reports.lockPending(report.getTargetType(), report.getTargetId());
         if (!pending.contains(reportId)) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT, "举报已经结案");
         }
@@ -145,19 +146,19 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
         if (changed != pending.size()) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
-        var notified = new HashSet<Long>();
+        var notified = new HashSet<UUID>();
         for (var row : group) {
-            if (row.getReporterId() != admin && notified.add(row.getReporterId())) {
+            if (!row.getReporterId().equals(admin) && notified.add(row.getReporterId())) {
                 notify(row.getReporterId(), row.getId(), decision.getDecisionNote());
             }
         }
-        if (punish && report.getTargetOwnerId() != admin && notified.add(report.getTargetOwnerId())) {
+        if (punish && !report.getTargetOwnerId().equals(admin) && notified.add(report.getTargetOwnerId())) {
             notify(report.getTargetOwnerId(), reportId, decision.getDecisionNote());
         }
         return decision;
     }
 
-    private void notify(long receiverId, long reportId, String note) {
+    private void notify(UUID receiverId, UUID reportId, String note) {
         events.publishEvent(new NotificationRequested(receiverId, NotificationType.REPORT_RESOLVED,
                 "举报处置结果", note, RelatedType.REPORT, reportId));
     }
@@ -172,7 +173,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ReportView detail(long id) {
+    public ReportView detail(UUID id) {
         var row = get(id);
         var scope = row.getStatus() == ReportState.PENDING
                 ? reports.pendingScope(row.getTargetType(), row.getTargetId()) : null;
@@ -180,7 +181,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     @Override
-    public ContentReport get(long id) {
+    public ContentReport get(UUID id) {
         var row = reports.selectById(id);
         if (row == null) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
@@ -189,7 +190,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     }
 
     @Override
-    public FileContent image(long id, long fileId) {
+    public FileContent image(UUID id, UUID fileId) {
         var ids = get(id).getEvidenceFileIds();
         if (ids == null || !ids.contains(fileId)) {
             throw new BusinessException(ErrorCode.FILE_NOT_FOUND);
@@ -199,13 +200,13 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<MyReport> mine(long userId, ReportState status, int page, int size) {
+    public PagedResult<MyReport> mine(UUID userId, ReportState status, int page, int size) {
         return list(userId, status, null, null, page, size).map(MyReport::from);
     }
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<ContentReport> list(Long reporter, ReportState status, ReportTarget type, Long targetId,
+    public PagedResult<ContentReport> list(UUID reporter, ReportState status, ReportTarget type, UUID targetId,
                                           int page, int size) {
         var rows = reports.pageReports(new Page<>(page, size), reporter, status, type, targetId);
         return new PagedResult<>(rows.getRecords(), page, size, rows.getTotal());
@@ -216,7 +217,7 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
     public PagedResult<ReportGroup> groups(ReportState status, ReportTarget type, int page, int size) {
         var rows = reports.groups(new Page<>(page, size), status, type);
         var latestIds = rows.getRecords().stream().map(ReportGroup.Row::latestReportId).toList();
-        Map<Long, ContentReport> latest = latestIds.isEmpty() ? Map.of()
+        Map<UUID, ContentReport> latest = latestIds.isEmpty() ? Map.of()
                 : reports.selectByIds(latestIds).stream()
                         .collect(Collectors.toMap(ContentReport::getId, Function.identity()));
         var groups = rows.getRecords().stream()
@@ -227,17 +228,17 @@ public class ReportDecisionServiceImpl implements ReportDecisionService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public ReportDecisionView visibleDecision(long reportId, long viewer) {
+    public ReportDecisionView visibleDecision(UUID reportId, UUID viewer) {
         var report = get(reportId);
-        boolean responsible = report.getStatus() == ReportState.PUNISHED && report.getTargetOwnerId() == viewer;
-        if (report.getModerationDecisionId() == null || (report.getReporterId() != viewer && !responsible)) {
+        boolean responsible = report.getStatus() == ReportState.PUNISHED && report.getTargetOwnerId().equals(viewer);
+        if (report.getModerationDecisionId() == null || (!report.getReporterId().equals(viewer) && !responsible)) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND);
         }
         return ReportDecisionView.from(report, decision(report.getModerationDecisionId()));
     }
 
     @Override
-    public ModerationDecision decision(long id) {
+    public ModerationDecision decision(UUID id) {
         var row = decisions.selectById(id);
         if (row == null) {
             throw new BusinessException(ErrorCode.REPORT_NOT_FOUND, "治理决定不存在");

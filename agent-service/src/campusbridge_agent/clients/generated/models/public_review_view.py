@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,27 +19,27 @@ class PublicReviewView:
     Attributes:
         comment (None | str):
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         rating (int):
         reviewee_role (PublicReviewViewRevieweeRole):
         reviewer_avatar_url (None | str):
-        reviewer_id (int):
+        reviewer_id (UUID):
         reviewer_nickname (str):
         reviewer_verified (bool):
-        task_id (int):
+        task_id (UUID):
         task_title (str):
     """
 
     comment: None | str
     created_at: datetime.datetime
-    id: int
+    id: UUID
     rating: int
     reviewee_role: PublicReviewViewRevieweeRole
     reviewer_avatar_url: None | str
-    reviewer_id: int
+    reviewer_id: UUID
     reviewer_nickname: str
     reviewer_verified: bool
-    task_id: int
+    task_id: UUID
     task_title: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -48,7 +49,7 @@ class PublicReviewView:
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         rating = self.rating
 
@@ -57,13 +58,13 @@ class PublicReviewView:
         reviewer_avatar_url: None | str
         reviewer_avatar_url = self.reviewer_avatar_url
 
-        reviewer_id = self.reviewer_id
+        reviewer_id = str(self.reviewer_id)
 
         reviewer_nickname = self.reviewer_nickname
 
         reviewer_verified = self.reviewer_verified
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         task_title = self.task_title
 
@@ -100,7 +101,7 @@ class PublicReviewView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         rating = d.pop("rating")
 
@@ -113,13 +114,13 @@ class PublicReviewView:
 
         reviewer_avatar_url = _parse_reviewer_avatar_url(d.pop("reviewerAvatarUrl"))
 
-        reviewer_id = d.pop("reviewerId")
+        reviewer_id = UUID(d.pop("reviewerId"))
 
         reviewer_nickname = d.pop("reviewerNickname")
 
         reviewer_verified = d.pop("reviewerVerified")
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         task_title = d.pop("taskTitle")
 

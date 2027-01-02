@@ -1,7 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -14,17 +15,20 @@ class ReadAllNotificationsView:
     """
     Attributes:
         updated_count (int):
-        updated_ids (list[int]):
+        updated_ids (list[UUID]):
     """
 
     updated_count: int
-    updated_ids: list[int]
+    updated_ids: list[UUID]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         updated_count = self.updated_count
 
-        updated_ids = self.updated_ids
+        updated_ids = []
+        for updated_ids_item_data in self.updated_ids:
+            updated_ids_item = str(updated_ids_item_data)
+            updated_ids.append(updated_ids_item)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -42,7 +46,12 @@ class ReadAllNotificationsView:
         d = dict(src_dict)
         updated_count = d.pop("updatedCount")
 
-        updated_ids = cast(list[int], d.pop("updatedIds"))
+        updated_ids = []
+        _updated_ids = d.pop("updatedIds")
+        for updated_ids_item_data in _updated_ids:
+            updated_ids_item = UUID(updated_ids_item_data)
+
+            updated_ids.append(updated_ids_item)
 
         read_all_notifications_view = cls(
             updated_count=updated_count,

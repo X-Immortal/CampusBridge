@@ -1,5 +1,6 @@
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import httpx2
 
@@ -14,12 +15,13 @@ from ...types import UNSET, Response
 
 def _get_kwargs(
     *,
-    verification_id: int,
+    verification_id: UUID,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
 
-    params["verificationId"] = verification_id
+    json_verification_id = str(verification_id)
+    params["verificationId"] = json_verification_id
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -80,12 +82,12 @@ def _build_response(
 def sync_detailed(
     *,
     client: AuthenticatedClient,
-    verification_id: int,
+    verification_id: UUID,
 ) -> Response[ApiResponseVerificationCancelledView | ErrorResponse]:
     """撤回本人指定的待审实名申请
 
     Args:
-        verification_id (int):
+        verification_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -109,12 +111,12 @@ def sync_detailed(
 def sync(
     *,
     client: AuthenticatedClient,
-    verification_id: int,
+    verification_id: UUID,
 ) -> ApiResponseVerificationCancelledView | ErrorResponse | None:
     """撤回本人指定的待审实名申请
 
     Args:
-        verification_id (int):
+        verification_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -133,12 +135,12 @@ def sync(
 async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
-    verification_id: int,
+    verification_id: UUID,
 ) -> Response[ApiResponseVerificationCancelledView | ErrorResponse]:
     """撤回本人指定的待审实名申请
 
     Args:
-        verification_id (int):
+        verification_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -160,12 +162,12 @@ async def asyncio_detailed(
 async def asyncio(
     *,
     client: AuthenticatedClient,
-    verification_id: int,
+    verification_id: UUID,
 ) -> ApiResponseVerificationCancelledView | ErrorResponse | None:
     """撤回本人指定的待审实名申请
 
     Args:
-        verification_id (int):
+        verification_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

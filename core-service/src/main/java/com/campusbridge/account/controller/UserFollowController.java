@@ -10,7 +10,7 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -33,7 +33,7 @@ public class UserFollowController {
     @PostMapping("/follow")
     @Operation(summary = "关注用户")
     public ApiResponse<Void> follow(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-                                    @PathVariable @Positive long userId) {
+                                    @PathVariable UUID userId) {
         follows.follow(principal.getUserId(), userId);
         return ApiResponse.success();
     }
@@ -42,20 +42,20 @@ public class UserFollowController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     @Operation(summary = "取消关注用户")
     public void unfollow(@Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-                         @PathVariable @Positive long userId) {
+                         @PathVariable UUID userId) {
         follows.unfollow(principal.getUserId(), userId);
     }
 
     @GetMapping("/following")
     @Operation(summary = "分页查询用户关注列表")
-    public ApiResponse<PagedResult<UserFollowView>> following(@PathVariable @Positive long userId,
+    public ApiResponse<PagedResult<UserFollowView>> following(@PathVariable UUID userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(follows.following(userId, query.getPage(), query.getSize()));
     }
 
     @GetMapping("/followers")
     @Operation(summary = "分页查询用户粉丝列表")
-    public ApiResponse<PagedResult<UserFollowView>> followers(@PathVariable @Positive long userId,
+    public ApiResponse<PagedResult<UserFollowView>> followers(@PathVariable UUID userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(follows.followers(userId, query.getPage(), query.getSize()));
     }

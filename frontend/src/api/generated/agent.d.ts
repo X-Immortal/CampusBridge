@@ -379,10 +379,16 @@ export interface components {
              * @enum {string}
              */
             type: "application";
-            /** Taskid */
-            taskId: number;
-            /** Applicationid */
-            applicationId: number;
+            /**
+             * Taskid
+             * Format: uuid
+             */
+            taskId: string;
+            /**
+             * Applicationid
+             * Format: uuid
+             */
+            applicationId: string;
             /** Label */
             label: string;
         };
@@ -677,8 +683,11 @@ export interface components {
              * @enum {string}
              */
             type: "draft";
-            /** Draftid */
-            draftId: number;
+            /**
+             * Draftid
+             * Format: uuid
+             */
+            draftId: string;
             /** Label */
             label: string;
         };
@@ -855,10 +864,16 @@ export interface components {
              * @enum {string}
              */
             type: "negotiation";
-            /** Taskid */
-            taskId: number;
-            /** Negotiationid */
-            negotiationId: number;
+            /**
+             * Taskid
+             * Format: uuid
+             */
+            taskId: string;
+            /**
+             * Negotiationid
+             * Format: uuid
+             */
+            negotiationId: string;
             /** Label */
             label: string;
         };
@@ -890,8 +905,11 @@ export interface components {
              * @enum {string}
              */
             type: "post";
-            /** Postid */
-            postId: number;
+            /**
+             * Postid
+             * Format: uuid
+             */
+            postId: string;
             /** Label */
             label: string;
         };
@@ -902,10 +920,16 @@ export interface components {
              * @enum {string}
              */
             type: "proof";
-            /** Taskid */
-            taskId: number;
-            /** Proofid */
-            proofId: number;
+            /**
+             * Taskid
+             * Format: uuid
+             */
+            taskId: string;
+            /**
+             * Proofid
+             * Format: uuid
+             */
+            proofId: string;
             /** Label */
             label: string;
         };
@@ -993,10 +1017,16 @@ export interface components {
              * @enum {string}
              */
             type: "reply";
-            /** Postid */
-            postId: number;
-            /** Replyid */
-            replyId: number;
+            /**
+             * Postid
+             * Format: uuid
+             */
+            postId: string;
+            /**
+             * Replyid
+             * Format: uuid
+             */
+            replyId: string;
             /** Label */
             label: string;
         };
@@ -1112,8 +1142,11 @@ export interface components {
              * @enum {string}
              */
             type: "task";
-            /** Taskid */
-            taskId: number;
+            /**
+             * Taskid
+             * Format: uuid
+             */
+            taskId: string;
             /** Label */
             label: string;
         };
@@ -1421,10 +1454,7 @@ export interface components {
              * @description The name of the action, taken from the component's action.event.name property.
              */
             name: string;
-            /**
-             * Surfaceid
-             * @description The id of the surface where the event originated.
-             */
+            /** Surfaceid */
             surfaceId: string;
             /**
              * Sourcecomponentid

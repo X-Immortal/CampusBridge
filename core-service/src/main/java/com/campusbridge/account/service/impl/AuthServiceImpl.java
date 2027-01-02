@@ -31,6 +31,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.security.authentication.AuthenticationManager;
@@ -60,7 +61,7 @@ public class AuthServiceImpl implements AuthService {
     private final TransactionTemplate transactions;
 
     @Override
-    public void sendCode(CodePurpose purpose, long actorId, String email, String ip) {
+    public void sendCode(CodePurpose purpose, UUID actorId, String email, String ip) {
         email = normalizedEmail(email);
         User existing = users.byEmail(email);
         if (purpose == CodePurpose.RESET_PASSWORD && existing == null) {
@@ -81,7 +82,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public long confirmRegistration(ConfirmRegistrationRequest request) {
+    public UUID confirmRegistration(ConfirmRegistrationRequest request) {
         String email = availableEmail(request.email());
         String nickname = registrationNickname(request.nickname());
         if (!codes.consumeRegistrationToken(email, request.registrationToken())) {
@@ -92,10 +93,10 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public long register(RegisterRequest request) {
+    public UUID register(RegisterRequest request) {
         String email = availableEmail(request.email());
         String nickname = registrationNickname(request.nickname());
-        codes.verify(CodePurpose.REGISTER, 0, email, request.code());
+        codes.verify(CodePurpose.REGISTER, null, email, request.code());
         return createAccount(email, request.password(), nickname);
     }
 
@@ -114,7 +115,7 @@ public class AuthServiceImpl implements AuthService {
         return nickname;
     }
 
-    private long createAccount(String email, String password, String nickname) {
+    private UUID createAccount(String email, String password, String nickname) {
         var user = new User();
         user.setEmail(email);
         user.setPasswordHash(passwords.encode(password));
@@ -218,13 +219,13 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    public Instant requireActiveSession(String sid, long userId) {
+    public Instant requireActiveSession(String sid, UUID userId) {
         return sessions.requireActive(userId, sid);
     }
 
     @Override
     @Transactional
-    public void changePassword(long userId, String currentSid, String oldPassword, String newPassword) {
+    public void changePassword(UUID userId, String currentSid, String oldPassword, String newPassword) {
         User user = users.selectByIdForUpdate(userId);
         requireEnabled(user);
         if (!passwords.matches(oldPassword, user.getPasswordHash())) {
@@ -260,11 +261,11 @@ public class AuthServiceImpl implements AuthService {
         email = normalizedEmail(email);
         User user = users.byEmailLocked(email);
         requireEnabled(user);
-        codes.verify(CodePurpose.RESET_PASSWORD, 0, email, code);
+        codes.verify(CodePurpose.RESET_PASSWORD, null, email, code);
         updatePassword(user.getId(), null, newPassword, true);
     }
 
-    private void updatePassword(long userId, String preserveSid, String newPassword, boolean resetThrottle) {
+    private void updatePassword(UUID userId, String preserveSid, String newPassword, boolean resetThrottle) {
         if (users.updatePassword(userId, passwords.encode(newPassword), LocalDateTime.now()) != 1) {
             throw new BusinessException(ErrorCode.RESOURCE_CONFLICT);
         }
@@ -273,7 +274,7 @@ public class AuthServiceImpl implements AuthService {
 
     @Override
     @Transactional
-    public void changeEmail(long userId, String email, String code) {
+    public void changeEmail(UUID userId, String email, String code) {
         email = normalizedEmail(email);
         requireEnabled(users.selectByIdForUpdate(userId));
         if (users.byEmail(email) != null) {

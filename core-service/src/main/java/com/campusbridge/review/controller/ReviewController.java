@@ -9,8 +9,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -40,9 +40,9 @@ public class ReviewController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "422")
     public ApiResponse<ReviewView> createReview(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Valid @RequestBody CreateReviewRequest request) {
-        Long currentUserId = principal.getUserId();
+        UUID currentUserId = principal.getUserId();
         return ApiResponse.success(ReviewView.from(reviewService.createReview(currentUserId, taskId, request)));
     }
 
@@ -53,7 +53,7 @@ public class ReviewController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<List<ReviewView>> listReviews(
-            @PathVariable @Positive Long taskId,
+            @PathVariable UUID taskId,
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal) {
         return ApiResponse.success(reviewService.listReviews(taskId, principal.getUserId()));
     }

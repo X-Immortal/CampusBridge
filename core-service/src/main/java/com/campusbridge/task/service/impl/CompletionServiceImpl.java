@@ -19,6 +19,7 @@ import com.campusbridge.task.service.CompletionService;
 import com.campusbridge.task.service.TaskWorkflow;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -34,12 +35,12 @@ public class CompletionServiceImpl implements CompletionService {
     private final FileService files;
 
     @Override
-    public CompletionProof submitCompletionProof(Long user, Long id, SubmitCompletionRequest form) {
+    public CompletionProof submitCompletionProof(UUID user, UUID id, SubmitCompletionRequest form) {
         return submitCompletionProof(user, id, form, List.of());
     }
 
     @Override
-    public CompletionProof submitCompletionProof(Long user, Long id, SubmitCompletionRequest form,
+    public CompletionProof submitCompletionProof(UUID user, UUID id, SubmitCompletionRequest form,
                                                 List<MultipartFile> attachments) {
         Task task = workflow.lock(id);
         TaskWorkflow.require(task.getStatus() == TaskStatus.IN_PROGRESS);
@@ -67,31 +68,31 @@ public class CompletionServiceImpl implements CompletionService {
     }
 
     @Override
-    public FileContent readImage(Long user, Long id, Long proofId, Long fileId) {
+    public FileContent readImage(UUID user, UUID id, UUID proofId, UUID fileId) {
         if (!images.canRead(id, proofId, fileId, user, CurrentCaller.isAdmin(user))) {
             throw new BusinessException(ErrorCode.TASK_NOT_FOUND);
         }
         return files.read(fileId);
     }
 
-    private CompletionProof pendingProof(Task task, long user, long proofId) {
+    private CompletionProof pendingProof(Task task, UUID user, UUID proofId) {
         TaskWorkflow.owner(user, task.getRequesterId());
         TaskWorkflow.require(task.getStatus() == TaskStatus.PENDING_CONFIRMATION);
         var proof = proofs.lockPending(task.getId());
-        TaskWorkflow.require(proof != null && proof.getId() == proofId
+        TaskWorkflow.require(proof != null && proof.getId().equals(proofId)
                 && LocalDateTime.now().isBefore(proof.confirmationAt()));
         return proof;
     }
 
     @Override
-    public void confirmCompletion(long user, long id, long proofId) {
+    public void confirmCompletion(UUID user, UUID id, UUID proofId) {
         Task task = workflow.lock(id);
         pendingProof(task, user, proofId);
         workflow.complete(task, user, TaskEventType.COMPLETION_CONFIRMED, LocalDateTime.now().withNano(0), proofId);
     }
 
     @Override
-    public void rejectCompletion(long user, long id, long proofId, String reason) {
+    public void rejectCompletion(UUID user, UUID id, UUID proofId, String reason) {
         Task task = workflow.lock(id);
         pendingProof(task, user, proofId);
         if (proofs.rejectedCount(id) >= 2) {

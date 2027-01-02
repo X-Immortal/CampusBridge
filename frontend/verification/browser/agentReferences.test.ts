@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { AgentSchema } from '@/api/agent'
 import { referenceParts } from '@/composables/references'
@@ -8,10 +9,10 @@ import { api, detail, message, respond, setup, stream, thread, url } from './age
 browserTest('从任务详情引用所见版本，追加帖子并移除多余引用，窄屏返回保留输入和顺序', async page => {
   const state = detail()
   await setup(page, state)
-  await page.route('**/api/v1/tasks/1', route => result(route, taskDetail({ termsVersion: 3 })))
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, taskDetail({ termsVersion: 3 })))
   await page.route('**/api/v1/content?*', route => {
     const itemType = new URL(route.request().url()).searchParams.get('itemTypes')
-    const item = itemType === 'TASK' ? { sourceId: 2, title: '另一份任务' } : { sourceId: 8, title: '求助帖' }
+    const item = itemType === 'TASK' ? { sourceId: uuid(2), title: '另一份任务' } : { sourceId: uuid(8), title: '求助帖' }
     return result(route, { items: [{ ...item, itemType }], total: 1, size: 8, page: 1 })
   })
   await page.route(api + '/threads', route => result(route, state))
@@ -20,7 +21,7 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
     sent = route.request().postDataJSON()
     return respond(route)
   })
-  await page.goto('/tasks/1')
+  await page.goto(`/tasks/${uuid(1)}`)
   await button(page, '问助手').click()
   await message(page).press('Control+End')
   await page.keyboard.insertText('这两条有关联吗？')
@@ -42,7 +43,7 @@ browserTest('从任务详情引用所见版本，追加帖子并移除多余引�
   await message(page).waitFor()
   assert.equal(await message(page).textContent(), '帮忙取件这两条有关联吗？求助帖')
   await Promise.all([page.waitForResponse('**/runs/stream'), button(page, '发送').click()])
-  assert.equal(sent?.messages[0].content, '[帮忙取件](cb://task/1?version=3)这两条有关联吗？[求助帖](cb://post/8)')
+  assert.equal(sent?.messages[0].content, `[帮忙取件](cb://task/${uuid(1)}?version=3)这两条有关联吗？[求助帖](cb://post/${uuid(8)})`)
   assert.equal(sent?.messages.length, 1)
 })
 
@@ -51,20 +52,20 @@ browserTest('加号面板与输入框等宽，按类型选择后按顺序发给�
   async function list(path: string, ...items: object[]) {
     await page.route('**/api/v1/' + path + '?*', route => result(route, { items, total: items.length, page: 1, size: 8 }))
   }
-  await list('users/search', { userId: 4, nickname: '小林' })
-  await list('notifications', { id: 7, title: '取件提醒' })
-  await list('task-drafts/page', { id: 9, title: '代取快递草稿', draftVersion: 5 })
-  await list('content', { itemType: 'POST', sourceId: 8, title: '自习室推荐' })
-  await list('posts/8/replies', { id: 21, content: '图书馆', childCount: 1 })
-  await list('posts/8/replies/21/children', { id: 22, content: '四楼还有座位' })
-  await list('users/me/tasks', { id: 3, title: '帮忙搬书', termsVersion: 4, candidateCount: 2 })
-  await list('task-applications/mine/page', { task: { title: '拼车' }, application: { taskId: 6, id: 20 } })
-  await page.route('**/api/v1/tasks/3/applications', route => result(route, [
-    { applicationId: 11, nickname: '小王' }, { applicationId: 12, nickname: '小赵' }
+  await list('users/search', { userId: uuid(4), nickname: '小林' })
+  await list('notifications', { id: uuid(7), title: '取件提醒' })
+  await list('task-drafts/page', { id: uuid(9), title: '代取快递草稿', draftVersion: 5 })
+  await list('content', { itemType: 'POST', sourceId: uuid(8), title: '自习室推荐' })
+  await list(`posts/${uuid(8)}/replies`, { id: uuid(21), content: '图书馆', childCount: 1 })
+  await list(`posts/${uuid(8)}/replies/${uuid(21)}/children`, { id: uuid(22), content: '四楼还有座位' })
+  await list('users/me/tasks', { id: uuid(3), title: '帮忙搬书', termsVersion: 4, candidateCount: 2 })
+  await list('task-applications/mine/page', { task: { title: '拼车' }, application: { taskId: uuid(6), id: uuid(20) } })
+  await page.route(`**/api/v1/tasks/${uuid(3)}/applications`, route => result(route, [
+    { applicationId: uuid(11), nickname: '小王' }, { applicationId: uuid(12), nickname: '小赵' }
   ]))
-  await page.route('**/api/v1/tasks/3', route => result(route, {
-    submissions: [{ proof: { id: 13, description: '已送到宿舍' } }],
-    negotiations: [{ id: 14, reason: '时间冲突' }]
+  await page.route(`**/api/v1/tasks/${uuid(3)}`, route => result(route, {
+    submissions: [{ proof: { id: uuid(13), description: '已送到宿舍' } }],
+    negotiations: [{ id: uuid(14), reason: '时间冲突' }]
   }))
   await page.route(stream, route => respond(route))
   await page.goto(url)
@@ -109,22 +110,22 @@ browserTest('加号面板与输入框等宽，按类型选择后按顺序发给�
     '帮忙搬书', '小林', '取件提醒', '代取快递草稿', '图书馆', '四楼还有座位', '小赵', '拼车', '已送到宿舍', '时间冲突'
   ])
   assert.deepEqual(refs.map(item => Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'label'))), [
-    { type: 'task', taskId: 3, termsVersion: 4 }, { type: 'user', userId: 4 }, { type: 'notification', notificationId: 7 },
-    { type: 'draft', draftId: 9, draftVersion: 5 }, { type: 'reply', postId: 8, replyId: 21 },
-    { type: 'reply', postId: 8, replyId: 22 }, { type: 'application', taskId: 3, applicationId: 12 },
-    { type: 'application', taskId: 6, applicationId: 20 }, { type: 'proof', taskId: 3, proofId: 13 },
-    { type: 'negotiation', taskId: 3, negotiationId: 14 }
+    { type: 'task', taskId: uuid(3), termsVersion: 4 }, { type: 'user', userId: uuid(4) }, { type: 'notification', notificationId: uuid(7) },
+    { type: 'draft', draftId: uuid(9), draftVersion: 5 }, { type: 'reply', postId: uuid(8), replyId: uuid(21) },
+    { type: 'reply', postId: uuid(8), replyId: uuid(22) }, { type: 'application', taskId: uuid(3), applicationId: uuid(12) },
+    { type: 'application', taskId: uuid(6), applicationId: uuid(20) }, { type: 'proof', taskId: uuid(3), proofId: uuid(13) },
+    { type: 'negotiation', taskId: uuid(3), negotiationId: uuid(14) }
   ])
 })
 
 browserTest('重新打开聊天时显示保存的名称，缺少名称的记录仅显示类型，链接仍指向原记录', async page => {
   await setup(page, detail({ timeline: [{
-    kind: 'message', role: 'user', itemId: 'message:old', content: '看看[代取包裹](cb://task/101?version=3)和[](cb://post/28)'
+    kind: 'message', role: 'user', itemId: 'message:old', content: `看看[代取包裹](cb://task/${uuid(101)}?version=3)和[](cb://post/${uuid(28)})`
   }] }))
   await page.goto(url)
   const row = page.locator('article.user')
-  assert.equal(await row.getByRole('link', { name: '代取包裹' }).getAttribute('href'), '/tasks/101')
-  assert.equal(await row.getByRole('link', { name: '帖子' }).getAttribute('href'), '/posts/28')
+  assert.equal(await row.getByRole('link', { name: '代取包裹' }).getAttribute('href'), `/tasks/${uuid(101)}`)
+  assert.equal(await row.getByRole('link', { name: '帖子' }).getAttribute('href'), `/posts/${uuid(28)}`)
   assert.doesNotMatch(await row.innerText(), /#|编号|第.*版|101|28/)
 })
 
@@ -178,8 +179,8 @@ browserTest('同名同学可分别勾选，选择跨搜索和视图保留，取�
 
 browserTest('编辑草稿时问助手只引用已保存版本，原标签页保留未提交内容', async page => {
   await setup(page, detail())
-  await page.route('**/api/v1/task-drafts/5', route => result(route, { ...taskDetail(), id: 5, draftVersion: 6 }))
-  await page.goto('/workspace/drafts/5')
+  await page.route(`**/api/v1/task-drafts/${uuid(5)}`, route => result(route, { ...taskDetail(), id: uuid(5), draftVersion: 6 }))
+  await page.goto(`/drafts/${uuid(5)}`)
   const title = page.getByLabel('任务标题')
   await title.fill('刚改过的标题')
   const [assistant] = await Promise.all([page.context().waitForEvent('page'), button(page, '问助手').click()])
@@ -192,7 +193,7 @@ browserTest('编辑草稿时问助手只引用已保存版本，原标签页保�
 browserTest('句中 @ 搜索支持键盘插入、退格和撤销，重复引用按正文顺序发送', async page => {
   await setup(page, detail())
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 2, nickname: '小林' }, { userId: 3, nickname: '林[一]' }], total: 2, page: 1, size: 2
+    items: [{ userId: uuid(2), nickname: '小林' }, { userId: uuid(3), nickname: '林[一]' }], total: 2, page: 1, size: 2
   }))
   await page.route(stream, route => respond(route))
   await page.goto(url)
@@ -214,7 +215,7 @@ browserTest('句中 @ 搜索支持键盘插入、退格和撤销，重复引用�
   await page.keyboard.insertText('？@林')
   await menu.getByText('林[一]').click()
   const [sent] = await Promise.all([page.waitForRequest(stream), input.press('Enter')])
-  const link = '[林\\[一\\]](cb://user/3)'
+  const link = `[林\\[一\\]](cb://user/${uuid(3)})`
   assert.equal(sent.postDataJSON().messages[0].content, '请问' + link + '能帮忙吗？' + link)
   await page.locator('article.user a').last().waitFor()
   assert.equal(await page.locator('article.user a').count(), 2)
@@ -225,7 +226,7 @@ browserTest('句中 @ 搜索支持键盘插入、退格和撤销，重复引用�
 browserTest('运行中可以单独发送行内引用，退出搜索后保留输入', async page => {
   await setup(page, detail({ executionState: 'running', isInitiator: true }))
   await page.route('**/api/v1/task-drafts/page?*', route => result(route, {
-    items: [{ id: 9, title: '取件', draftVersion: 5 }], total: 1, page: 1, size: 2
+    items: [{ id: uuid(9), title: '取件', draftVersion: 5 }], total: 1, page: 1, size: 2
   }))
   await page.route(thread + '/steer', route => result(route, { accepted: true }))
   await page.goto(url)
@@ -240,14 +241,14 @@ browserTest('运行中可以单独发送行内引用，退出搜索后保留输�
   await page.keyboard.insertText('@取件')
   await menu.getByText('取件').click()
   const [sent] = await Promise.all([page.waitForRequest(thread + '/steer'), button(page, '发送').click()])
-  assert.equal(sent.postDataJSON().messages[0].content, '[取件](cb://draft/9?version=5)')
+  assert.equal(sent.postDataJSON().messages[0].content, `[取件](cb://draft/${uuid(9)}?version=5)`)
   await button(page, '停止').waitFor()
 })
 
 browserTest('加号多选插入原光标位置，一次撤销整批选择，粘贴保留换行和引用', async page => {
   await setup(page, detail())
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 2, nickname: '小林' }, { userId: 3, nickname: '小赵' }], total: 2, page: 1, size: 2
+    items: [{ userId: uuid(2), nickname: '小林' }, { userId: uuid(3), nickname: '小赵' }], total: 2, page: 1, size: 2
   }))
   await page.route(stream, route => respond(route))
   await page.goto(url)
@@ -264,23 +265,23 @@ browserTest('加号多选插入原光标位置，一次撤销整批选择，粘�
   assert.equal(await input.textContent(), '请小赵小林来')
   await input.press('Control+z')
   assert.equal(await input.textContent(), '请来')
-  await input.evaluate(el => {
+  await input.evaluate((el, taskId) => {
     const data = new DataTransfer()
-    data.setData('text/plain', '看[代取快递](cb://task/9?version=2)\n明天再')
+    data.setData('text/plain', `看[代取快递](cb://task/${taskId}?version=2)\n明天再`)
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }))
-  })
+  }, uuid(9))
   await input.getByRole('link', { name: '代取快递' }).waitFor()
   const beforeConfirm = await input.innerText()
   await input.dispatchEvent('keydown', { key: 'Enter', isComposing: true })
   assert.equal(await input.innerText(), beforeConfirm)
   const [sent] = await Promise.all([page.waitForRequest(stream), input.press('Enter')])
-  assert.equal(sent.postDataJSON().messages[0].content, '请看[代取快递](cb://task/9?version=2)\n明天再来')
+  assert.equal(sent.postDataJSON().messages[0].content, `请看[代取快递](cb://task/${uuid(9)}?version=2)\n明天再来`)
 })
 
 browserTest('@ 与加号共用添加面板，从分类多选后只替换光标处的 @', async page => {
   await setup(page, detail())
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 2, nickname: '小林' }, { userId: 3, nickname: '小赵' }], total: 2, page: 1, size: 2
+    items: [{ userId: uuid(2), nickname: '小林' }, { userId: uuid(3), nickname: '小赵' }], total: 2, page: 1, size: 2
   }))
   await page.goto(url)
   const input = message(page)
@@ -313,11 +314,11 @@ browserTest('@ 关键词同时匹配分类和记录，方向键跨过分组标�
   await setup(page, detail())
   await page.route('**/api/v1/content?*', route => {
     const itemType = new URL(route.request().url()).searchParams.get('itemTypes')
-    const item = itemType === 'TASK' ? { sourceId: 2, title: '取件任务' } : { sourceId: 8, title: '任务发布指南' }
+    const item = itemType === 'TASK' ? { sourceId: uuid(2), title: '取件任务' } : { sourceId: uuid(8), title: '任务发布指南' }
     return result(route, { items: [{ ...item, itemType }], total: 1, size: 2, page: 1 })
   })
   await page.route('**/api/v1/task-drafts/page?*', route => result(route, {
-    items: [{ id: 9, title: '搬书任务', draftVersion: 2 }], total: 1, page: 1, size: 2
+    items: [{ id: uuid(9), title: '搬书任务', draftVersion: 2 }], total: 1, page: 1, size: 2
   }))
   await page.goto(url)
   const input = message(page)
@@ -346,7 +347,7 @@ browserTest('@ 关键词同时匹配分类和记录，方向键跨过分组标�
 browserTest('拒收恢复草稿后，选择同学不会覆盖恢复的原文', async page => {
   await setup(page, detail())
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 4, nickname: '小林' }], total: 1, page: 1, size: 2
+    items: [{ userId: uuid(4), nickname: '小林' }], total: 1, page: 1, size: 2
   }))
   let reject!: () => void
   const gate = new Promise<void>(resolve => { reject = resolve })
@@ -368,7 +369,7 @@ browserTest('拒收恢复草稿后，选择同学不会覆盖恢复的原文', a
   await dialog.waitFor({ state: 'hidden' })
   await page.route(stream, route => respond(route))
   const [sent] = await Promise.all([page.waitForRequest(stream), input.press('Enter')])
-  assert.equal(sent.postDataJSON().messages[0].content, '原来的要求\n后来@[小林](cb://user/4)')
+  assert.equal(sent.postDataJSON().messages[0].content, `原来的要求\n后来@[小林](cb://user/${uuid(4)})`)
 })
 
 browserTest('@ 搜索区分请求失败和没有结果，部分失败时仍能选择其余结果', async page => {
@@ -383,7 +384,7 @@ browserTest('@ 搜索区分请求失败和没有结果，部分失败时仍能�
   await input.fill('@小赵')
   await menu.getByText('搜索失败，请稍后再试').waitFor()
   await page.route('**/api/v1/users/search?*', route => result(route, {
-    items: [{ userId: 4, nickname: '小林' }], total: 1, page: 1, size: 2
+    items: [{ userId: uuid(4), nickname: '小林' }], total: 1, page: 1, size: 2
   }))
   await input.fill('@小')
   await menu.getByText('部分内容搜索失败').waitFor()

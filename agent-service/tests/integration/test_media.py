@@ -19,7 +19,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import PNG, auth_headers
+from support import PNG, auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.main import create_app
@@ -38,7 +38,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
 ):
     model, entered, release = paused_model()
     app = app_with_model(settings, model, BusinessStub())
-    parts = [text("[代取包裹](cb://task/69)的地点"), PHOTO, text("对比"), PHOTO]
+    parts = [text(f"[代取包裹](cb://task/{business_id(69)})的地点"), PHOTO, text("对比"), PHOTO]
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
         queue = app.state.services.threads
@@ -76,7 +76,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         assert turns[1].id == loaded[1]
         assert turns[0].content[-1] == BLOCK
         assert turns[1].content[1:] == [
-            text("[代取包裹](cb://task/69)的地点"),
+            text(f"[代取包裹](cb://task/{business_id(69)})的地点"),
             BLOCK,
             text("对比"),
             BLOCK,
@@ -113,10 +113,10 @@ async def test_invalid_media_and_total_text_limit_rejected_before_inference(agen
 async def test_business_response_with_a_non_image_content_type_is_an_error(agent):
     client, model, business = agent
     thread = await create_thread(client)
-    business.routes[("GET", "/users/42/avatar")] = httpx2.Response(
+    business.routes[("GET", f"/users/{business_id(42)}/avatar")] = httpx2.Response(
         200, content=b"not an image", headers={"Content-Type": "text/html"}
     )
-    model.enqueue(tool_call("read_user_avatar", {"userId": 42}, "image"))
+    model.enqueue(tool_call("read_user_avatar", {"userId": business_id(42)}, "image"))
     _, events = await run(client, thread, "头像里有什么？")
     result = next(e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT")
     assert json.loads(result)["code"] == "BUSINESS_API_INVALID_RESPONSE"
@@ -129,23 +129,37 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
     cases = [
         (
             "read_completion_image",
-            {"taskId": 69, "proofId": 52, "fileId": 17},
-            "tasks/69/completion/52/images/17",
-            "cb://proof/69/52/image/17",
+            {"taskId": business_id(69), "proofId": business_id(52), "fileId": business_id(17)},
+            f"tasks/{business_id(69)}/completion/{business_id(52)}/images/{business_id(17)}",
+            f"cb://proof/{business_id(69)}/{business_id(52)}/image/{business_id(17)}",
         ),
-        ("read_post_image", {"postId": 2, "fileId": 9}, "posts/2/images/9", "cb://post/2/image/9"),
-        ("read_user_avatar", {"userId": 42}, "users/42/avatar", "cb://user/42/avatar"),
+        (
+            "read_post_image",
+            {"postId": business_id(2), "fileId": business_id(9)},
+            f"posts/{business_id(2)}/images/{business_id(9)}",
+            f"cb://post/{business_id(2)}/image/{business_id(9)}",
+        ),
+        (
+            "read_user_avatar",
+            {"userId": business_id(42)},
+            f"users/{business_id(42)}/avatar",
+            f"cb://user/{business_id(42)}/avatar",
+        ),
         (
             "read_dispute_image",
-            {"id": 4, "fileId": 91},
-            "disputes/4/images/91",
-            "cb://dispute/4/image/91",
+            {"id": business_id(4), "fileId": business_id(91)},
+            f"disputes/{business_id(4)}/images/{business_id(91)}",
+            f"cb://dispute/{business_id(4)}/image/{business_id(91)}",
         ),
         (
             "read_message_image",
-            {"conversationId": 78, "messageId": 7, "fileId": 31},
-            "conversations/78/messages/7/images/31",
-            "cb://message/78/7/image/31",
+            {
+                "conversationId": business_id(78),
+                "messageId": business_id(7),
+                "fileId": business_id(31),
+            },
+            f"conversations/{business_id(78)}/messages/{business_id(7)}/images/{business_id(31)}",
+            f"cb://message/{business_id(78)}/{business_id(7)}/image/{business_id(31)}",
         ),
     ]
     calls = []
@@ -153,14 +167,14 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
     def respond(request):
         assert request.headers["Authorization"] == headers["Authorization"]
         calls.append(request.url.path)
-        if request.url.path.endswith("/99/avatar"):
+        if request.url.path.endswith(f"/{business_id(99)}/avatar"):
             return error_response(404, ErrorResponseCode.USER_NOT_FOUND, "头像文件不存在")
         return httpx2.Response(200, content=b64decode(PNG), headers={"Content-Type": "image/png"})
 
     model = ScriptedModel()
     model.enqueue(
         *(tool_call(tool, args, tool) for tool, args, _, _ in cases),
-        tool_call("read_user_avatar", {"userId": 99}, "missing"),
+        tool_call("read_user_avatar", {"userId": business_id(99)}, "missing"),
     )
     app = create_app(
         settings,
@@ -171,7 +185,9 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         thread = await create_thread(client, headers)
         _, events = await run(client, thread, "核对这几张照片", headers=headers)
         assert events[-1]["type"] == "RUN_FINISHED"
-        assert calls == ["/api/v1/" + p for _, _, p, _ in cases] + ["/api/v1/users/99/avatar"]
+        assert calls == ["/api/v1/" + p for _, _, p, _ in cases] + [
+            f"/api/v1/users/{business_id(99)}/avatar"
+        ]
         timeline = (await thread_detail(client, thread))["timeline"]
         assert PNG not in str(events) and PNG not in str(timeline)
         results = {e["toolCallId"]: e["content"] for e in events if e["type"] == "TOOL_CALL_RESULT"}

@@ -22,7 +22,7 @@ export struct TaskDetail {
   private deferred: boolean = false
   private seen: boolean = false
   private located: boolean = false
-  private displayed: Set<number> = new Set()
+  private displayed: Set<string> = new Set()
   private reported: boolean = false
   private scroller: Scroller = new Scroller()
 
@@ -57,7 +57,7 @@ export struct TaskDetail {
     this.deferred = false
     const previous = this.model.task?.status
     this.now = Date.now()
-    await this.model.load(this.app, this.route.id ?? 0)
+    await this.model.load(this.app, this.route.id ?? '')
     if (previous && this.model.task && this.model.task.status !== previous) this.scroller.scrollEdge(Edge.Top)
     this.refreshing = false
   }
@@ -151,7 +151,7 @@ export struct TaskDetail {
   publisher() {
     Divider().color(Ink.line)
     Row({ space: 11 }) {
-      Avatar({ name: this.model.task?.requesterName ?? '', userId: this.model.task?.requesterId ?? 0,
+      Avatar({ name: this.model.task?.requesterName ?? '', userId: this.model.task?.requesterId ?? '',
         url: '/api/v1/users/' + this.model.task?.requesterId +
         '/avatar', diameter: 42 })
       Column({ space: 6 }) {
@@ -239,7 +239,7 @@ export struct TaskDetail {
           }
           if (this.working()) {
             TaskProgress({ app: this.app, task: this.model.task!, model: this.model, now: this.now, route: this.route,
-              photoReady: (id: number) => {
+              photoReady: (id: string) => {
                 this.displayed.add(id)
                 this.reportProof()
               } })

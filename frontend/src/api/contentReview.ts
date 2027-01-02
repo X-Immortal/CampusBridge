@@ -4,6 +4,6 @@ import type { Result } from './types'
 
 export type ReviewTarget = operations['getMyContentReview']['parameters']['path']['targetType']
 
-export function getMyContentReview(type: ReviewTarget, id: number) {
+export function getMyContentReview(type: ReviewTarget, id: string) {
   return request<Result<'getMyContentReview'>>({ method: 'GET', url: `/users/me/content-reviews/${type}/${id}` })
 }

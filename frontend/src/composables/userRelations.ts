@@ -6,13 +6,13 @@ import type { Result } from '@/api/types'
 import { announceChange, onTabChange } from './tabChanges'
 import { useRequest, type useAction } from './useRequest'
 
-export async function setUserFollowing(userId: number, following: boolean) {
+export async function setUserFollowing(userId: string, following: boolean) {
   if (following) await followUser(userId)
   else await unfollowUser(userId)
   announceChange({ kind: 'follow', userId, following })
 }
 
-export async function setUserBlocked(userId: number, blocked: boolean) {
+export async function setUserBlocked(userId: string, blocked: boolean) {
   if (blocked) {
     const status = await blockUser(userId)
     if (!status.blocked) return
@@ -23,7 +23,7 @@ export async function setUserBlocked(userId: number, blocked: boolean) {
   announceChange({ kind: 'block', userId, blocked })
 }
 
-export function useUserBlock(userId: () => number | undefined, run: ReturnType<typeof useAction>['run']) {
+export function useUserBlock(userId: () => string | undefined, run: ReturnType<typeof useAction>['run']) {
   const { data, load, reset } = useRequest<Result<'checkBlock'>>()
   const blocked = computed(() => !!data.value?.blocked)
 

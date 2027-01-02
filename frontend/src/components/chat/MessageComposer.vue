@@ -22,7 +22,7 @@ import { useAction } from '@/composables/useRequest'
 import { useChatDraftsStore } from '@/stores/chatDrafts'
 
 const props = defineProps<{
-  conversationId: number
+  conversationId: string
   source?: ChatSource
   sourceTitle?: string | null
   blocked: boolean

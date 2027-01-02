@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import type { Schema } from '@/api/types'
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
@@ -7,8 +8,8 @@ import { preview, type PreviewServer } from 'vite'
 let server: PreviewServer
 let browser: Browser
 
-export const me = { id: 2, userId: 2, role: 'USER', nickname: '小陈', verified: true }
-export const token = 'test.' + btoa(JSON.stringify({ sub: '2', sid: 'test', role: me.role, verified: true })) + '.test'
+export const me = { id: uuid(2), userId: uuid(2), role: 'USER', nickname: '小陈', verified: true }
+export const token = 'test.' + btoa(JSON.stringify({ sub: uuid(2), sid: 'test', role: me.role, verified: true })) + '.test'
 export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
 
 export function imageTransfer(page: Page, ...images: Buffer[]) {
@@ -27,7 +28,7 @@ export async function pasteImage(input: Locator, file: Buffer = image) {
 }
 
 export const post = {
-  id: 1, authorId: 2, authorName: me.nickname, authorAvatarUrl: null, title: '同学们在哪里自习', content: '有没有推荐的地方？',
+  id: uuid(1), authorId: uuid(2), authorName: me.nickname, authorAvatarUrl: null, title: '同学们在哪里自习', content: '有没有推荐的地方？',
   status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0,
   coverUrl: null, imageCount: 0, tags: [], pinnedReplyId: null,
   createdAt: '2026-12-13T12:00:00', updatedAt: '2026-12-13T12:00:00'
@@ -37,7 +38,7 @@ export const result = (route: Route, data: unknown) => route.fulfill({
 })
 const fixtures: Record<string, unknown> = {
   '/auth/refresh': { accessToken: token }, '/auth/csrf': 'test', '/users/me': me,
-  '/users/me/profile': me, '/users/2/profile': me, '/users/2': me, '/chat/ws-ticket': { ticket: 'test' },
+  '/users/me/profile': me, [`/users/${uuid(2)}/profile`]: me, [`/users/${uuid(2)}`]: me, '/chat/ws-ticket': { ticket: 'test' },
   '/posts/tags/recommended': [], '/points': { balance: 80, frozenBalance: 0 }
 }
 
@@ -78,10 +79,10 @@ export function browserTest(name: string, run: (page: Page) => Promise<void>, op
 }
 
 export async function mockOpenDispute(page: Page) {
-  const detail = { dispute: { id: 3, taskId: 1, status: 'OPEN', handlerId: 9 }, latestEvidenceId: 4 }
-  await page.route('**/api/v1/disputes/3', route => result(route, detail))
-  await page.route('**/api/v1/tasks/1', route => result(route, {
-    id: 1, title: '帮忙搬桌子', requesterId: 2, myRole: 'REQUESTER', providerId: 4, providerName: '小林',
+  const detail = { dispute: { id: uuid(3), taskId: uuid(1), status: 'OPEN', handlerId: uuid(9) }, evidenceVersion: 4 }
+  await page.route(`**/api/v1/disputes/${uuid(3)}`, route => result(route, detail))
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, {
+    id: uuid(1), title: '帮忙搬桌子', requesterId: uuid(2), myRole: 'REQUESTER', providerId: uuid(4), providerName: '小林',
     rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'DISPUTED'
   }))
   return detail

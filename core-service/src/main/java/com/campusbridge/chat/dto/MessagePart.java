@@ -6,8 +6,8 @@ import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import io.swagger.v3.oas.annotations.media.Schema;
 import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
+import java.util.UUID;
 
 @Schema(description = "私信正文片段，引用只传对象标识", oneOf = {
         MessagePart.Text.class, MessagePart.Task.class, MessagePart.Post.class,
@@ -32,7 +32,7 @@ public sealed interface MessagePart {
 
     @Schema(name = "MessageImage")
     @JsonInclude(JsonInclude.Include.NON_NULL)
-    record Image(@NotNull @Positive Long fileId,
+    record Image(@NotNull UUID fileId,
                  @Schema(requiredMode = Schema.RequiredMode.REQUIRED) String imageUrl) implements MessagePart {
         @JsonProperty("type")
         @Schema(allowableValues = "image", requiredMode = Schema.RequiredMode.REQUIRED)
@@ -53,7 +53,7 @@ public sealed interface MessagePart {
     }
 
     @Schema(name = "MessageTask")
-    record Task(@NotNull @Positive Long taskId) implements Inline {
+    record Task(@NotNull UUID taskId) implements Inline {
         @JsonProperty("type")
         @Schema(allowableValues = "task", requiredMode = Schema.RequiredMode.REQUIRED)
         public String type() { return "task"; }
@@ -63,7 +63,7 @@ public sealed interface MessagePart {
     }
 
     @Schema(name = "MessagePost")
-    record Post(@NotNull @Positive Long postId) implements Inline {
+    record Post(@NotNull UUID postId) implements Inline {
         @JsonProperty("type")
         @Schema(allowableValues = "post", requiredMode = Schema.RequiredMode.REQUIRED)
         public String type() { return "post"; }
@@ -73,7 +73,7 @@ public sealed interface MessagePart {
     }
 
     @Schema(name = "MessageUser")
-    record User(@NotNull @Positive Long userId) implements Inline {
+    record User(@NotNull UUID userId) implements Inline {
         @JsonProperty("type")
         @Schema(allowableValues = "user", requiredMode = Schema.RequiredMode.REQUIRED)
         public String type() { return "user"; }
@@ -83,7 +83,7 @@ public sealed interface MessagePart {
     }
 
     @Schema(name = "MessageReply")
-    record Reply(@NotNull @Positive Long postId, @NotNull @Positive Long replyId) implements Inline {
+    record Reply(@NotNull UUID postId, @NotNull UUID replyId) implements Inline {
         @JsonProperty("type")
         @Schema(allowableValues = "reply", requiredMode = Schema.RequiredMode.REQUIRED)
         public String type() { return "reply"; }

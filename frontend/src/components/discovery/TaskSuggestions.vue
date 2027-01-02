@@ -11,7 +11,7 @@ import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{
   filters: Query<'listContent'>
-  exclude: number[]
+  exclude: string[]
   mixed: boolean
 }>()
 const { data, load } = useRequest<Result<'listContent'>>()
@@ -47,7 +47,7 @@ const tasks = computed(() => data.value?.items?.filter(item => {
   <section v-if="tasks?.length" class="paper-surface suggestions" :aria-label="urgent ? '即将截止' : '最新发布'">
     <header>
       <h2>{{ urgent ? '即将截止' : '最新发布' }}</h2>
-      <router-link v-if="mixed" :to="{ name: 'home', query: { view: 'tasks', scope: filters.followingOnly ? 'following' : undefined } }">
+      <router-link v-if="mixed" :to="{ name: 'discovery', query: { tab: 'tasks', scope: filters.followingOnly ? 'following' : undefined } }">
         全部 <ArrowUpRight :size="13" aria-hidden="true" />
       </router-link>
     </header>

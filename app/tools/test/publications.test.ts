@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import * as sample from './fixtures'
 import assert from 'node:assert/strict'
 import test from 'node:test'
@@ -5,7 +6,7 @@ import { profilePost, profileTask, reputation } from '../../entry/src/main/ets/a
 import { canInteract, updateReaction } from '../../entry/src/main/ets/community/posts'
 
 test('公开发单只在招募中展示截止时间，其他状态仍能查看履约信息', () => {
-  const task = { id: 14, deadline: '2027-01-01', rewardAmount: 16, title: '发单' }
+  const task = { id: uuid(14), deadline: '2027-01-01', rewardAmount: 16, title: '发单' }
   assert.equal(profileTask({ ...sample.publicTaskSummary, ...task, status: 'OPEN' }).card?.deadline, task.deadline)
   const item = profileTask({ ...sample.publicTaskSummary, ...task, status: 'IN_PROGRESS' })
   assert.equal(item.card?.deadline, undefined)
@@ -16,11 +17,11 @@ test('公开发单只在招募中展示截止时间，其他状态仍能查看�
 test('仅已发布和关闭评论的帖子显示互动，取消收藏同步更新原帖且不修改同编号的任务', () => {
   assert.deepEqual(['PUBLISHED', 'CLOSED', 'PENDING_REVIEW', 'HIDDEN', 'REJECTED'].map(canInteract),
     [true, true, false, false, false])
-  const item = profilePost({ ...sample.post, id: 1, markCount: 5, coverUrl: '/cover', tags: [] }, true)
-  const task = profileTask({ ...sample.publicTaskSummary, id: 1, status: 'OPEN' })
+  const item = profilePost({ ...sample.post, id: uuid(1), markCount: 5, coverUrl: '/cover', tags: [] }, true)
+  const task = profileTask({ ...sample.publicTaskSummary, id: uuid(1), status: 'OPEN' })
   assert.equal(item.card?.viewerMarked, true)
   assert.deepEqual(item.card?.images, ['/cover'])
-  const cancel = { postId: 1, active: false, like: false, count: 4 }
+  const cancel = { postId: uuid(1), active: false, like: false, count: 4 }
   updateReaction(item.card, cancel)
   updateReaction(task.card, cancel)
   assert.equal(item.card?.viewerMarked, false)

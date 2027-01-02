@@ -11,6 +11,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.context.ApplicationEventPublisher;
 
 import static com.campusbridge.support.BusinessAssertions.assertRejected;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.verifyNoInteractions;
@@ -33,11 +34,11 @@ class VerificationSafetyTest {
         var service = new VerificationServiceImpl(rows, null, null, new IdentityCipher("test"), events,
                 new ApiPaths("/api/v1"));
         var row = new CampusVerification();
-        row.setId(3L);
-        row.setUserId(7L);
+        row.setId(uid(3));
+        row.setUserId(uid(7));
         row.setStatus(VerificationStatus.PENDING);
-        when(rows.selectById(3L)).thenReturn(row);
-        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.review(1L, 3L, true, null));
+        when(rows.selectById(uid(3))).thenReturn(row);
+        assertRejected(ErrorCode.RESOURCE_CONFLICT, () -> service.review(uid(1), uid(3), true, null));
         verifyNoInteractions(events);
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, defineAsyncComponent } from 'vue'
 import HelpTip from '@/components/shared/HelpTip.vue'
 import { useRoute } from 'vue-router'
 import ProfileEditor from '@/components/account/ProfileEditor.vue'
@@ -8,18 +8,22 @@ import SecuritySettings from '@/components/account/SecuritySettings.vue'
 import BlockList from '@/components/chat/BlockList.vue'
 import MyShell from '@/components/account/MyShell.vue'
 
+const PointsView = defineAsyncComponent(() => import('./PointsView.vue'))
+const ReportCenterView = defineAsyncComponent(() => import('@/views/report/ReportCenterView.vue'))
 const route = useRoute()
-const section = computed(() => route.query.section)
+const tab = computed(() => route.query.tab)
 </script>
 
 <template>
   <MyShell>
-    <VerificationPanel v-if="section === 'verification'" />
-    <template v-else-if="section === 'email' || section === 'password' || section === 'security'">
+    <PointsView v-if="tab === 'points'" />
+    <ReportCenterView v-else-if="tab === 'reports'" />
+    <VerificationPanel v-else-if="tab === 'verification'" />
+    <template v-else-if="tab === 'security'">
       <h1 class="mine-head__title">账号安全</h1>
       <SecuritySettings />
     </template>
-    <BlockList v-else-if="section === 'blocks'">
+    <BlockList v-else-if="tab === 'blocks'">
       <template #heading="{ count }">
         <h1 class="mine-head__title">黑名单 <span v-if="count" class="block-count">{{ count }} 人</span></h1>
       </template>

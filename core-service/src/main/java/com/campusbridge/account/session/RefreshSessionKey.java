@@ -1,4 +1,6 @@
 package com.campusbridge.account.session;
 
-public record RefreshSessionKey(long userId, String sid, String digest) {
+import java.util.UUID;
+
+public record RefreshSessionKey(UUID userId, String sid, String digest) {
 }

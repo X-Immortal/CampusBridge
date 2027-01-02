@@ -167,21 +167,26 @@ async def test_notification_reference_uses_the_callers_account(services):
 
 
 async def test_locate_nested_reply_and_read_its_page_against_core(services):
-    client, model, _, headers = services
+    client, model, core, headers = services
     thread = await create_thread(client, headers)
-    args = {"postId": 1, "replyId": 302}
+    page = await core.get("/notifications", params={"types": "POST_REPLY", "size": 100})
+    notice = next(
+        item for item in page.json()["data"]["items"] if item["reply"] and item["reply"]["parentId"]
+    )
+    args = {"postId": notice["relatedId"], "replyId": notice["reply"]["id"]}
+    uri = f"cb://reply/{args['postId']}/{args['replyId']}"
     model.enqueue(tool_call("locate_post_reply", args, "locate"))
     _, events = await run(
         client,
         thread,
-        "[这条评论](cb://reply/1/302)在哪一楼？",
+        f"[这条评论]({uri})在哪一楼？",
         headers=headers,
     )
     location = result(events)
-    assert location["rootId"] == 301
+    assert location["rootId"] == notice["reply"]["rootId"]
     assert location["rootOffset"] >= 0
     page = {
-        "postId": 1,
+        "postId": notice["relatedId"],
         "rootReplyId": location["rootId"],
         "page": location["childOffset"] + 1,
         "size": 1,
@@ -189,7 +194,7 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
     model.enqueue(tool_call("list_reply_children", page, "read"))
     _, events = await run(client, thread, "看看这条评论的内容", headers=headers)
     (reply,) = result(events)["items"]
-    assert reply["uri"] == "cb://reply/1/302"
+    assert reply["uri"] == uri
     assert reply["id"] == args["replyId"] and reply["content"]
 
 
@@ -233,7 +238,6 @@ async def test_account_and_fulfillments_match_business_api(services):
         tool_call(
             "show_ui",
             {
-                "surface_id": "tasks",
                 "components": [
                     {
                         "id": "root",
@@ -511,7 +515,9 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
         _, events = await run(client, thread, "查看相关记录", headers=owner)
         return result(events)
 
-    task = await query("get_task_detail", {"taskId": 2})
+    tasks = await query("list_my_tasks", {"role": "REQUESTER", "status": "DISPUTED"})
+    (disputed,) = tasks["items"]
+    task = await query("get_task_detail", {"taskId": disputed["id"]})
     dispute_id = task["dispute"]["id"]
     dispute = await query("get_dispute_detail", {"id": dispute_id})
     evidence = {"id": dispute_id, "fileId": dispute["images"][0]["file"]["id"]}
@@ -523,10 +529,11 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
         **evidence,
     }
 
+    peer_id = (await core.get("/users/me/profile")).json()["data"]["userId"]
     chats = await query("list_conversations", {"size": 100})
-    chat = next(row for row in chats["items"] if row["peerUserId"] == 2)
+    chat = next(row for row in chats["items"] if row["peerUserId"] == peer_id)
     parts = [
-        {"type": "task", "taskId": 2},
+        {"type": "task", "taskId": task["id"]},
         {"type": "image", "index": 0},
         {"type": "text", "text": "第二张是细节"},
         {"type": "image", "index": 1},
@@ -545,7 +552,7 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
     messages = await query("list_messages", {"conversationId": chat["id"]})
     message = next(msg for msg in messages["items"] if msg["id"] == posted["id"])
     task_ref, full, text, photo = message["content"]
-    assert task_ref["taskId"] == 2 and text == parts[2]
+    assert task_ref["taskId"] == task["id"] and text == parts[2]
     assert full["fileId"] != photo["fileId"] == posted["content"][3]["fileId"]
     ids = {"conversationId": chat["id"], "messageId": message["id"], "fileId": photo["fileId"]}
     assert photo["uri"] == f"cb://message/{chat['id']}/{message['id']}/image/{photo['fileId']}"
@@ -554,6 +561,13 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
         "uri": photo["uri"],
         **ids,
     }
+    latest = messages["items"][-1]
+    assert latest["sequence"] == chat["lastSequence"] + 1
+    page = await query(
+        "list_messages",
+        {"conversationId": chat["id"], "afterSequence": latest["sequence"] - 1},
+    )
+    assert page["items"] == [latest] and not page["hasMore"]
     for name in ("read_dispute_image", "read_message_image"):
         result_message = next(
             m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == name

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,24 +25,24 @@ class ModerationDecisionView:
         action (ModerationDecisionViewAction):
         decision_note (str):
         handled_at (datetime.datetime):
-        handler_id (int):
-        id (int):
+        handler_id (UUID):
+        id (UUID):
         severity (None | Severity):
-        target_id (int):
+        target_id (UUID):
         target_type (ModerationDecisionViewTargetType):
-        target_user_id (int | None):
+        target_user_id (None | UUID):
     """
 
     account_disabled: bool
     action: ModerationDecisionViewAction
     decision_note: str
     handled_at: datetime.datetime
-    handler_id: int
-    id: int
+    handler_id: UUID
+    id: UUID
     severity: None | Severity
-    target_id: int
+    target_id: UUID
     target_type: ModerationDecisionViewTargetType
-    target_user_id: int | None
+    target_user_id: None | UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -53,9 +54,9 @@ class ModerationDecisionView:
 
         handled_at = self.handled_at.isoformat()
 
-        handler_id = self.handler_id
+        handler_id = str(self.handler_id)
 
-        id = self.id
+        id = str(self.id)
 
         severity: None | str
         if isinstance(self.severity, Severity):
@@ -63,12 +64,15 @@ class ModerationDecisionView:
         else:
             severity = self.severity
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
         target_type = self.target_type.value
 
-        target_user_id: int | None
-        target_user_id = self.target_user_id
+        target_user_id: None | str
+        if isinstance(self.target_user_id, UUID):
+            target_user_id = str(self.target_user_id)
+        else:
+            target_user_id = self.target_user_id
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -100,9 +104,9 @@ class ModerationDecisionView:
 
         handled_at = datetime.datetime.fromisoformat(d.pop("handledAt"))
 
-        handler_id = d.pop("handlerId")
+        handler_id = UUID(d.pop("handlerId"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         def _parse_severity(data: object) -> None | Severity:
             if data is None:
@@ -119,14 +123,22 @@ class ModerationDecisionView:
 
         severity = _parse_severity(d.pop("severity"))
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
         target_type = ModerationDecisionViewTargetType(d.pop("targetType"))
 
-        def _parse_target_user_id(data: object) -> int | None:
+        def _parse_target_user_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                target_user_id_type_0 = UUID(data)
+
+                return target_user_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         target_user_id = _parse_target_user_id(d.pop("targetUserId"))
 

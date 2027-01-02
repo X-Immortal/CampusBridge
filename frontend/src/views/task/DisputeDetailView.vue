@@ -25,7 +25,7 @@ import DisputeEvidenceAction from '@/components/task/DisputeEvidenceAction.vue'
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
-const id = computed(() => Number(route.params.disputeId))
+const id = computed(() => String(route.params.disputeId ?? ''))
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'>>()
 const { data: taskDetail, error: taskError, load: loadTaskDetail } = useRequest<Schema<'TaskDetailView'>>()
 const dispute = computed(() => data.value?.dispute)
@@ -44,8 +44,8 @@ const evidence = computed(() => data.value?.history?.filter(item => item.eventTy
 const images = computed(() => data.value?.images?.map(image => evidence.value?.some(record =>
   record.operatorId === image.uploaderId && record.note === image.note) ? { ...image, note: null } : image))
 
-const userNames = computed<Record<number, string>>(() => {
-  const map: Record<number, string> = {}
+const userNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
   if (task.value?.requesterId && task.value.requesterName) {
     map[task.value.requesterId] = task.value.requesterName
   }

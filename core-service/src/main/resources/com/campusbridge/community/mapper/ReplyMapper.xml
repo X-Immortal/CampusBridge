@@ -17,7 +17,7 @@
     LEFT JOIN user_profiles author ON author.user_id = r.author_id
     LEFT JOIN user_profiles parent_author ON parent_author.user_id = parent.author_id
     LEFT JOIN post_interactions liked ON liked.target_type = 'REPLY' AND liked.target_id = r.id
-      AND liked.type = 'LIKE' AND liked.user_id = #{viewer,jdbcType=BIGINT}
+      AND liked.type = 'LIKE' AND liked.user_id = #{viewer,jdbcType=BINARY}
   </sql>
 
   <sql id="viewJoins">

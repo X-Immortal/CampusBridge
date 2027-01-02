@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -15,7 +16,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    id: int,
+    id: UUID,
     *,
     body: ReasonRequest,
 ) -> dict[str, Any]:
@@ -92,7 +93,7 @@ def _build_response(
 
 
 def sync_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: ReasonRequest,
@@ -102,7 +103,7 @@ def sync_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         body (ReasonRequest):
 
     Raises:
@@ -126,7 +127,7 @@ def sync_detailed(
 
 
 def sync(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: ReasonRequest,
@@ -136,7 +137,7 @@ def sync(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         body (ReasonRequest):
 
     Raises:
@@ -155,7 +156,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: ReasonRequest,
@@ -165,7 +166,7 @@ async def asyncio_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         body (ReasonRequest):
 
     Raises:
@@ -187,7 +188,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: ReasonRequest,
@@ -197,7 +198,7 @@ async def asyncio(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
         body (ReasonRequest):
 
     Raises:

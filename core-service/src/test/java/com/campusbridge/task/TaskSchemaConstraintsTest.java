@@ -9,6 +9,7 @@ import org.springframework.dao.DataAccessException;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.TestIds.newId;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
@@ -16,8 +17,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 class TaskSchemaConstraintsTest extends MySqlTestSupport {
     @Test
     void draftAllowsMissingTermsAndStartsAtVersionOne() {
-        long user = insertUser();
-        jdbc.update("INSERT INTO task_drafts(requester_id) VALUES(?)", user);
+        UUID user = insertUser();
+        jdbc.update("INSERT INTO task_drafts(id,requester_id) VALUES(?,?)", newId(), user);
         assertThat(jdbc.queryForObject("SELECT draft_version FROM task_drafts WHERE requester_id=?",
                 Integer.class, user)).isOne();
         assertThat(jdbc.queryForObject("SELECT title FROM task_drafts WHERE requester_id=?", String.class, user))
@@ -28,10 +29,10 @@ class TaskSchemaConstraintsTest extends MySqlTestSupport {
 
     @Test
     void formalTaskRequiresCompleteTermsAndAValidStatus() {
-        long user = insertUser();
-        assertThatThrownBy(() -> jdbc.update("INSERT INTO tasks(requester_id) VALUES(?)", user))
+        UUID user = insertUser();
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO tasks(id,requester_id) VALUES(?,?)", newId(), user))
                 .isInstanceOf(DataAccessException.class);
-        long task = createTask(user);
+        UUID task = createTask(user);
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET status='DRAFT' WHERE id=?", task))
                 .isInstanceOf(DataAccessException.class);
     }
@@ -47,51 +48,51 @@ class TaskSchemaConstraintsTest extends MySqlTestSupport {
             status='IN_PROGRESS',provider_id=requester_id,accepted_at=NOW() | ck_tasks_provider
             """)
     void inconsistentTaskViolatesTheExpectedConstraint(String update, String constraint) {
-        long task = createTask(insertUser());
+        UUID task = createTask(insertUser());
         assertThatThrownBy(() -> jdbc.update("UPDATE tasks SET " + update + " WHERE id=?", task))
                 .isInstanceOf(DataAccessException.class).hasMessageContaining(constraint);
     }
 
     @Test
     void onlyOnePendingApplicationProofAndNegotiationAreAllowed() {
-        long user = insertUser();
-        long task = createTask(user);
-        String application = "INSERT INTO task_applications(task_id,applicant_id,message) VALUES(?,?,'申请')";
-        jdbc.update(application, task, user);
-        assertThatThrownBy(() -> jdbc.update(application, task, user))
+        UUID user = insertUser();
+        UUID task = createTask(user);
+        String application = "INSERT INTO task_applications(id,task_id,applicant_id,message) VALUES(?,?,?,'申请')";
+        jdbc.update(application, newId(), task, user);
+        assertThatThrownBy(() -> jdbc.update(application, newId(), task, user))
                 .isInstanceOf(DuplicateKeyException.class).hasMessageContaining("uk_task_applications_pending");
         jdbc.update("UPDATE task_applications SET status='WITHDRAWN',handled_at=NOW() WHERE task_id=?", task);
-        jdbc.update(application, task, user);
-        String proof = "INSERT INTO completion_proofs(task_id,submitter_id,description,delivery_deadline)"
-                + " VALUES(?,?,'说明',NOW())";
-        jdbc.update(proof, task, user);
-        assertThatThrownBy(() -> jdbc.update(proof, task, user))
+        jdbc.update(application, newId(), task, user);
+        String proof = "INSERT INTO completion_proofs(id,task_id,submitter_id,description,delivery_deadline) "
+                + "VALUES(?,?,?,'说明',NOW())";
+        jdbc.update(proof, newId(), task, user);
+        assertThatThrownBy(() -> jdbc.update(proof, newId(), task, user))
                 .isInstanceOf(DuplicateKeyException.class).hasMessageContaining("uk_proofs_pending");
-        String release = "INSERT INTO task_negotiations(task_id,initiator_id,reason,created_at,expires_at,status)"
-                + " VALUES(?,?,'原因',NOW(),NOW()+INTERVAL 1 DAY,'PENDING')";
-        jdbc.update(release, task, user);
-        assertThatThrownBy(() -> jdbc.update(release, task, user))
+        String release = "INSERT INTO task_negotiations(id,task_id,initiator_id,reason,created_at,expires_at,status) "
+                + "VALUES(?,?,?,'原因',NOW(),NOW()+INTERVAL 1 DAY,'PENDING')";
+        jdbc.update(release, newId(), task, user);
+        assertThatThrownBy(() -> jdbc.update(release, newId(), task, user))
                 .isInstanceOf(DuplicateKeyException.class).hasMessageContaining("uk_negotiation_pending");
     }
 
     @Test
     void refundedTaskCannotReceiveAnotherEscrowOrder() {
-        long user = insertUser();
-        long task = createTask(user);
-        String payment = "INSERT INTO payment_orders(order_no,biz_type,biz_id,payer_id,amount,status)"
-                + " VALUES(?,'TASK_ESCROW',?,?,10,?)";
-        jdbc.update(payment, UUID.randomUUID().toString(), task, user, "REFUNDED");
-        assertThatThrownBy(() -> jdbc.update(payment, UUID.randomUUID().toString(), task, user, "FROZEN"))
+        UUID user = insertUser();
+        UUID task = createTask(user);
+        String payment = "INSERT INTO payment_orders(id,order_no,biz_type,biz_id,payer_id,amount,status) "
+                + "VALUES(?,?,'TASK_ESCROW',?,?,10,?)";
+        jdbc.update(payment, newId(), UUID.randomUUID().toString(), task, user, "REFUNDED");
+        assertThatThrownBy(() -> jdbc.update(payment, newId(), UUID.randomUUID().toString(), task, user, "FROZEN"))
                 .isInstanceOf(DuplicateKeyException.class).hasMessageContaining("uk_payment_orders_biz");
     }
 
-    private long createTask(long user) {
+    private UUID createTask(UUID user) {
         jdbc.update("""
-                INSERT INTO tasks(requester_id,category,matching_mode,title,description,campus,location,deadline,
+                INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
                     delivery_deadline,reward_type,reward_amount,completion_standard)
-                VALUES(?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','仙林','Gate',NOW(),
+                VALUES(?,?,'ERRAND','DIRECT_ACCEPT','Fixture','Fixture','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'ONLINE',10,'Deliver')
-                """, user);
-        return jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", Long.class, user);
+                """, newId(), user);
+        return jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", UUID.class, user);
     }
 }

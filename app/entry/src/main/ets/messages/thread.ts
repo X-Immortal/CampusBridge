@@ -11,7 +11,7 @@ export class ThreadHistory {
   private pending = false
   private updating = false
 
-  constructor(private id: number, private api: ChatApi, private active: () => boolean,
+  constructor(private id: string, private api: ChatApi, private active: () => boolean,
     private changed: (messages: MessageView[], prepend: number) => void) {}
 
   merge(items: MessageView[], older = false) {
@@ -22,12 +22,12 @@ export class ThreadHistory {
 
   async history() {
     if (!this.active()) return
-    const before = this.cursor === undefined ? undefined : this.messages[0]?.id
+    const before = this.cursor === undefined ? undefined : this.messages[0]?.sequence
     const result = (await this.api.listMessages(this.id, before, undefined, pageSize)).data.data
     if (!this.active()) return
     const items = result?.items ?? []
     this.hasOlder = !!result?.hasMore
-    this.cursor ??= items[items.length - 1]?.id ?? 0
+    this.cursor ??= items[items.length - 1]?.sequence ?? 0
     this.merge(items, !!before)
     if (this.pending) await this.catchUp()
   }
@@ -45,7 +45,7 @@ export class ThreadHistory {
         if (!this.active()) return false
         const items = page?.items ?? []
         this.merge(items)
-        const last: number = items[items.length - 1]?.id ?? cursor
+        const last: number = items[items.length - 1]?.sequence ?? cursor
         if (last > cursor) {
           this.cursor = last
           if (page?.hasMore) this.pending = true
@@ -58,7 +58,7 @@ export class ThreadHistory {
   }
 }
 
-export async function deliver(api: ChatApi, id: number, text: string, file: UploadFile | undefined,
+export async function deliver(api: ChatApi, id: string, text: string, file: UploadFile | undefined,
   context: MessageContext | undefined, sent: (message: MessageView, image: boolean) => boolean) {
   if (file) {
     const message = (await api.sendImageMessage(id, file, context)).data.data

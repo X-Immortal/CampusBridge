@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -14,17 +15,17 @@ class VerificationCancelledView:
     """
     Attributes:
         cancelled (bool):
-        id (int):
+        id (UUID):
     """
 
     cancelled: bool
-    id: int
+    id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         cancelled = self.cancelled
 
-        id = self.id
+        id = str(self.id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -42,7 +43,7 @@ class VerificationCancelledView:
         d = dict(src_dict)
         cancelled = d.pop("cancelled")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         verification_cancelled_view = cls(
             cancelled=cancelled,

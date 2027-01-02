@@ -5,7 +5,7 @@ import httpx2
 
 from ... import errors
 from ...client import AuthenticatedClient, Client
-from ...models.api_response_long import ApiResponseLong
+from ...models.api_response_uuid import ApiResponseUUID
 from ...models.error_response import ErrorResponse
 from ...models.register_request import RegisterRequest
 from ...types import Response
@@ -32,9 +32,9 @@ def _get_kwargs(
 
 def _parse_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> ApiResponseLong | ErrorResponse | None:
+) -> ApiResponseUUID | ErrorResponse | None:
     if response.status_code == 201:
-        response_201 = ApiResponseLong.from_dict(response.json())
+        response_201 = ApiResponseUUID.from_dict(response.json())
 
         return response_201
 
@@ -71,7 +71,7 @@ def _parse_response(
 
 def _build_response(
     *, client: AuthenticatedClient | Client, response: httpx2.Response
-) -> Response[ApiResponseLong | ErrorResponse]:
+) -> Response[ApiResponseUUID | ErrorResponse]:
     return Response(
         status_code=HTTPStatus(response.status_code),
         content=response.content,
@@ -84,7 +84,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient | Client,
     body: RegisterRequest,
-) -> Response[ApiResponseLong | ErrorResponse]:
+) -> Response[ApiResponseUUID | ErrorResponse]:
     """注册账号
 
     Args:
@@ -95,7 +95,7 @@ def sync_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseLong | ErrorResponse]
+        Response[ApiResponseUUID | ErrorResponse]
     """
 
     kwargs = _get_kwargs(
@@ -113,7 +113,7 @@ def sync(
     *,
     client: AuthenticatedClient | Client,
     body: RegisterRequest,
-) -> ApiResponseLong | ErrorResponse | None:
+) -> ApiResponseUUID | ErrorResponse | None:
     """注册账号
 
     Args:
@@ -124,7 +124,7 @@ def sync(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseLong | ErrorResponse
+        ApiResponseUUID | ErrorResponse
     """
 
     return sync_detailed(
@@ -137,7 +137,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient | Client,
     body: RegisterRequest,
-) -> Response[ApiResponseLong | ErrorResponse]:
+) -> Response[ApiResponseUUID | ErrorResponse]:
     """注册账号
 
     Args:
@@ -148,7 +148,7 @@ async def asyncio_detailed(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        Response[ApiResponseLong | ErrorResponse]
+        Response[ApiResponseUUID | ErrorResponse]
     """
 
     kwargs = _get_kwargs(
@@ -164,7 +164,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient | Client,
     body: RegisterRequest,
-) -> ApiResponseLong | ErrorResponse | None:
+) -> ApiResponseUUID | ErrorResponse | None:
     """注册账号
 
     Args:
@@ -175,7 +175,7 @@ async def asyncio(
         httpx2.TimeoutException: If the request takes longer than Client.timeout.
 
     Returns:
-        ApiResponseLong | ErrorResponse
+        ApiResponseUUID | ErrorResponse
     """
 
     return (

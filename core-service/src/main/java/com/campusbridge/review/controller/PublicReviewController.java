@@ -8,8 +8,8 @@ import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.review.dto.view.PublicReviewView;
 import com.campusbridge.review.dto.view.ReviewSummary;
 import com.campusbridge.review.service.ReviewService;
-import jakarta.validation.constraints.Positive;
 import jakarta.validation.Valid;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,7 +29,7 @@ public class PublicReviewController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<PagedResult<PublicReviewView>> list(@PathVariable @Positive long userId,
+    public ApiResponse<PagedResult<PublicReviewView>> list(@PathVariable UUID userId,
             @Valid @ModelAttribute PageQuery query) {
         return ApiResponse.success(reviews.publicReviews(userId, query.getPage(), query.getSize()));
     }
@@ -38,7 +38,7 @@ public class PublicReviewController {
     @Operation(summary = "查询用户履约评价摘要")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<ReviewSummary> summary(@PathVariable @Positive long userId) {
+    public ApiResponse<ReviewSummary> summary(@PathVariable UUID userId) {
         return ApiResponse.success(reviews.publicSummary(userId));
     }
 }

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,13 +17,13 @@ class FrozenTaskView:
     Attributes:
         amount (int):
         created_at (datetime.datetime):
-        task_id (int):
+        task_id (UUID):
         title (str):
     """
 
     amount: int
     created_at: datetime.datetime
-    task_id: int
+    task_id: UUID
     title: str
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -31,7 +32,7 @@ class FrozenTaskView:
 
         created_at = self.created_at.isoformat()
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         title = self.title
 
@@ -55,7 +56,7 @@ class FrozenTaskView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         title = d.pop("title")
 

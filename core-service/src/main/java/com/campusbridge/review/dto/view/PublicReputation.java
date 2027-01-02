@@ -1,5 +1,7 @@
 package com.campusbridge.review.dto.view;
 
-public record PublicReputation(long userId, boolean verified,
+import java.util.UUID;
+
+public record PublicReputation(UUID userId, boolean verified,
                                RatingSummary reviewSummary) {
 }

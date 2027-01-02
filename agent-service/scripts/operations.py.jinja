@@ -1,6 +1,7 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
 from typing import NamedTuple
+from uuid import UUID
 
 from ..business_api import Operation
 from .types import UNSET
@@ -45,7 +46,9 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             {% for _, param in endpoint.iter_all_parameters() %}
             {% set key = param.name.get_untrusted_value()|repr %}
             {{ param.python_name }}=
-                {% if param.class_info is defined %}
+                {% if schema.properties[param.name.get_untrusted_value()].get('format') == 'uuid' %}
+                UUID(args[{{ key }}])
+                {% elif param.class_info is defined %}
                 {{ endpoint.name }}.{{ param.class_info.name }}(args[{{ key }}])
                 {% elif param.inner_property is defined and param.inner_property.class_info is defined %}
                 [{{ endpoint.name }}.{{ param.inner_property.class_info.name }}(item) for item in args[{{ key }}]]

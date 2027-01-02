@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,16 +19,16 @@ class PostView:
 
     Attributes:
         author_avatar_url (None | str):
-        author_id (int):
+        author_id (UUID):
         author_name (None | str):
         content (str):
         cover_url (None | str): 首图地址，按图片顺序取第一张；无配图时为空
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         image_count (int): 配图数量
         like_count (int):
         mark_count (int):
-        pinned_reply_id (int | None):
+        pinned_reply_id (None | UUID):
         reply_count (int):
         status (PostViewStatus): 帖子可见性与状态
         tags (list[str]):
@@ -38,16 +39,16 @@ class PostView:
     """
 
     author_avatar_url: None | str
-    author_id: int
+    author_id: UUID
     author_name: None | str
     content: str
     cover_url: None | str
     created_at: datetime.datetime
-    id: int
+    id: UUID
     image_count: int
     like_count: int
     mark_count: int
-    pinned_reply_id: int | None
+    pinned_reply_id: None | UUID
     reply_count: int
     status: PostViewStatus
     tags: list[str]
@@ -61,7 +62,7 @@ class PostView:
         author_avatar_url: None | str
         author_avatar_url = self.author_avatar_url
 
-        author_id = self.author_id
+        author_id = str(self.author_id)
 
         author_name: None | str
         author_name = self.author_name
@@ -73,7 +74,7 @@ class PostView:
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         image_count = self.image_count
 
@@ -81,8 +82,11 @@ class PostView:
 
         mark_count = self.mark_count
 
-        pinned_reply_id: int | None
-        pinned_reply_id = self.pinned_reply_id
+        pinned_reply_id: None | str
+        if isinstance(self.pinned_reply_id, UUID):
+            pinned_reply_id = str(self.pinned_reply_id)
+        else:
+            pinned_reply_id = self.pinned_reply_id
 
         reply_count = self.reply_count
 
@@ -138,7 +142,7 @@ class PostView:
 
         author_avatar_url = _parse_author_avatar_url(d.pop("authorAvatarUrl"))
 
-        author_id = d.pop("authorId")
+        author_id = UUID(d.pop("authorId"))
 
         def _parse_author_name(data: object) -> None | str:
             if data is None:
@@ -158,7 +162,7 @@ class PostView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         image_count = d.pop("imageCount")
 
@@ -166,10 +170,18 @@ class PostView:
 
         mark_count = d.pop("markCount")
 
-        def _parse_pinned_reply_id(data: object) -> int | None:
+        def _parse_pinned_reply_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                pinned_reply_id_type_0 = UUID(data)
+
+                return pinned_reply_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         pinned_reply_id = _parse_pinned_reply_id(d.pop("pinnedReplyId"))
 

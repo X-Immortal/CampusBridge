@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,13 +22,13 @@ class Evidence:
         created_at (datetime.datetime):
         file (FileView):
         note (None | str):
-        uploader_id (int):
+        uploader_id (UUID):
     """
 
     created_at: datetime.datetime
     file: FileView
     note: None | str
-    uploader_id: int
+    uploader_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -38,7 +39,7 @@ class Evidence:
         note: None | str
         note = self.note
 
-        uploader_id = self.uploader_id
+        uploader_id = str(self.uploader_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -69,7 +70,7 @@ class Evidence:
 
         note = _parse_note(d.pop("note"))
 
-        uploader_id = d.pop("uploaderId")
+        uploader_id = UUID(d.pop("uploaderId"))
 
         evidence = cls(
             created_at=created_at,

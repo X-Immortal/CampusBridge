@@ -53,7 +53,8 @@ from campusbridge_agent.schemas import (
     ApiInput,
     Identifier,
     JsonObject,
-    PositiveId,
+    PositiveVersion,
+    ResourceId,
 )
 
 USER_TEXT = TypeAdapter(
@@ -64,6 +65,7 @@ USER_TEXT = TypeAdapter(
 class UserAction(A2uiClientAction):
     """Clients may omit the action timestamp and empty context."""
 
+    surface_id: ResourceId = Field(alias="surfaceId")
     timestamp: str = ""
     context: JsonObject = Field(default_factory=dict)
 
@@ -83,7 +85,7 @@ class ForwardedProps(ApiInput):
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
-    canvas_revisions: dict[Identifier, PositiveId] = Field(default_factory=dict, max_length=1)
+    canvas_revisions: dict[ResourceId, PositiveVersion] = Field(default_factory=dict, max_length=1)
     continuing: StrictBool = Field(default=False, alias="continue")
 
     @model_validator(mode="after")
@@ -107,6 +109,7 @@ class SteerInput(ApiInput):
 
 
 class StreamInput(RunAgentInput):
+    thread_id: ResourceId
     run_id: Identifier
     messages: list[Message] = Field(max_length=1)
     forwarded_props: ForwardedProps | None = None

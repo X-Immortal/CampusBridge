@@ -6,7 +6,7 @@ import { useAction } from '@/composables/useRequest'
 import { useSessionStore } from '@/stores/session'
 
 const props = withDefaults(defineProps<{
-  peerId?: number
+  peerId?: string
   source?: ChatSource
   size?: 'small' | 'default' | 'large'
   link?: boolean

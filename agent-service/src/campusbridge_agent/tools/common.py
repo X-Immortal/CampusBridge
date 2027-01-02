@@ -3,6 +3,7 @@
 import json
 from base64 import b64encode
 from datetime import date, datetime
+from uuid import UUID
 
 import attrs
 from langchain_core.messages import ToolMessage
@@ -40,12 +41,14 @@ def _fields(value: object) -> dict[str, object]:
     }
 
 
-def _image(file: FileView, tool: str, **parent: int) -> dict[str, object]:
+def _image(file: FileView, tool: str, **parent: UUID) -> dict[str, object]:
     return {"id": file.id, "uri": IMAGE_TOOLS[tool].uri.format(fileId=file.id, **parent)}
 
 
 def _wire_value(value: object, task_id: JsonValue) -> object:
     """Serialize declared SDK fields, retaining the 1.0 time zone and file references."""
+    if isinstance(value, UUID):
+        return str(value)
     if isinstance(value, datetime):
         return business_timestamp(value)
     if isinstance(value, date):

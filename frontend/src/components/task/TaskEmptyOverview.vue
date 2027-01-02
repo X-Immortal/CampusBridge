@@ -35,11 +35,11 @@ watch(() => overview.revision, reload, { immediate: true })
           <TaskWorkRow v-for="record in data" :key="record.item.taskId" :record="record" recent
             :to="{ name: 'task-detail', params: { taskId: record.item.taskId } }" />
         </template>
-        <router-link v-else class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
+        <router-link v-else class="action-link" :to="{ name: 'discovery', query: { tab: 'tasks' } }">去找任务</router-link>
       </LoadState>
       <nav v-if="data?.length || error">
-        <router-link class="action-link" :to="{ name: 'my-tasks', query: { board: 'accepted' } }">查看接单记录</router-link>
-        <router-link class="action-link" :to="{ name: 'my-tasks', query: { board: 'published' } }">查看发布记录</router-link>
+        <router-link class="action-link" :to="{ name: 'my-tasks', query: { tab: 'accepted' } }">查看接单记录</router-link>
+        <router-link class="action-link" :to="{ name: 'my-tasks', query: { tab: 'published' } }">查看发布记录</router-link>
       </nav>
     </section>
   </div>

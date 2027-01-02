@@ -2,6 +2,7 @@ import asyncio
 from collections.abc import Callable
 from datetime import datetime
 from typing import NamedTuple
+from uuid import UUID
 from weakref import WeakValueDictionary
 
 from sqlalchemy import case, func, select
@@ -20,14 +21,14 @@ class MemorySettings(NamedTuple):
 class AccountSettings:
     def __init__(self, engine: AsyncEngine) -> None:
         self.engine = engine
-        self.on_memory_disabled: Callable[[int], None] | None = None
-        self._locks: WeakValueDictionary[int, asyncio.Lock] = WeakValueDictionary()
+        self.on_memory_disabled: Callable[[UUID], None] | None = None
+        self._locks: WeakValueDictionary[UUID, asyncio.Lock] = WeakValueDictionary()
 
-    def memory_lock(self, user_id: int) -> asyncio.Lock:
+    def memory_lock(self, user_id: UUID) -> asyncio.Lock:
         """Serialize a user's Mem0 writes with clear and switch changes."""
         return self._locks.setdefault(user_id, asyncio.Lock())
 
-    async def get(self, user_id: int) -> AssistantSettings:
+    async def get(self, user_id: UUID) -> AssistantSettings:
         query = select(account_settings).where(account_settings.c.user_id == user_id)
         async with self.engine.connect() as connection:
             row = (await connection.execute(query)).one_or_none()
@@ -37,14 +38,14 @@ class AccountSettings:
             else AssistantSettings()
         )
 
-    async def memory(self, user_id: int) -> MemorySettings:
+    async def memory(self, user_id: UUID) -> MemorySettings:
         c = account_settings.c
         query = select(c.memory_enabled, c.memory_since).where(c.user_id == user_id)
         async with self.engine.connect() as connection:
             row = (await connection.execute(query)).one_or_none()
         return MemorySettings(*row) if row else MemorySettings()
 
-    async def update(self, user_id: int, patch: AssistantSettings) -> AssistantSettings:
+    async def update(self, user_id: UUID, patch: AssistantSettings) -> AssistantSettings:
         fields = patch.model_dump(exclude_unset=True)
         if not fields:
             return await self.get(user_id)
@@ -66,7 +67,7 @@ class AccountSettings:
             self.on_memory_disabled(user_id)
         return AssistantSettings.model_validate(row, from_attributes=True)
 
-    async def mark_memory_cleared(self, user_id: int) -> None:
+    async def mark_memory_cleared(self, user_id: UUID) -> None:
         statement = (
             insert(account_settings)
             .values(user_id=user_id, memory_since=func.now())

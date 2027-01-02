@@ -6,7 +6,7 @@ import { useInboxStore } from './inbox'
 import { useSessionStore } from './session'
 
 type Notice = Pick<Schema<'NotificationView'>, 'id' | 'readAt'>
-type VisitMarks = Map<number, 'new' | 'seen'>
+type VisitMarks = Map<string, 'new' | 'seen'>
 
 export const useNotificationVisitStore = defineStore('notification-visit', () => {
   const session = useSessionStore()
@@ -53,7 +53,7 @@ export const useNotificationVisitStore = defineStore('notification-visit', () =>
     return !!notice.id && (marks.value.get(notice.id) === 'new' || needsRead(notice))
   }
 
-  function dismiss(id: number) {
+  function dismiss(id: string) {
     marks.value.set(id, 'seen')
   }
 

@@ -9,6 +9,7 @@ import com.campusbridge.task.dto.view.TaskApplicationCandidateView;
 import com.campusbridge.task.dto.view.TaskView;
 import java.util.HashSet;
 import java.util.List;
+import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -23,7 +24,7 @@ public class TaskReputationsImpl implements TaskReputations {
         if (tasks.isEmpty()) {
             return List.of();
         }
-        var users = new HashSet<Long>();
+        var users = new HashSet<UUID>();
         for (TaskView task : tasks) {
             users.add(task.requesterId());
             if (task.providerId() != null) {

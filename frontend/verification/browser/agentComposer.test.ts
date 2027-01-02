@@ -1,10 +1,11 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { browserTest, button, image, imageTransfer, pasteImage } from './fixture'
 import { detail, message, respond, setup, stream, url } from './agentFixture'
 
 browserTest('已发送图片在气泡上方，悬停可复制文字和引用名称', async page => {
   const picture = { type: 'image', source: { type: 'data', mimeType: 'image/png', value: image.toString('base64') } } as const
-  const text = '看看[代取包裹](cb://task/101?version=3)'
+  const text = `看看[代取包裹](cb://task/${uuid(101)}?version=3)`
   await setup(page, detail({ timeline: [
     { kind: 'message', role: 'user', itemId: 'pic', content: [picture] },
     { kind: 'message', role: 'user', itemId: 'mixed', content: [{ type: 'text', text }, picture, picture] }
@@ -33,7 +34,7 @@ browserTest('服务端明确拒收后移除回显并恢复图文和原引用', a
   const state = detail()
   await setup(page, state)
   await page.route(stream, route => route.fulfill({ status: 400, json: { code: 'VALIDATION_FAILED', message: '图片不符合要求' } }))
-  await page.goto(url + '?draft=5&version=3')
+  await page.goto(url + '?draft=' + uuid(5) + '&version=3')
   await button(page, '移除任务草稿').waitFor()
   await page.locator('.composer .entry.expanded').waitFor()
   assert.equal(await message(page).getAttribute('placeholder'), '输入你的问题…')

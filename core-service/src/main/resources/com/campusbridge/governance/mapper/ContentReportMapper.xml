@@ -2,14 +2,18 @@
 <!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "https://mybatis.org/dtd/mybatis-3-mapper.dtd">
 <mapper namespace="com.campusbridge.governance.mapper.ContentReportMapper">
     <select id="groups" resultType="com.campusbridge.governance.dto.view.ReportGroup$Row">
-        SELECT target_type, target_id, COUNT(*) AS report_count, MAX(id) AS latest_report_id,
-               MAX(created_at) AS last_reported_at
-        FROM reports
-        <where>
-            <if test="state != null">status = #{state}</if>
-            <if test="type != null">AND target_type = #{type}</if>
-        </where>
-        GROUP BY target_type, target_id
+        SELECT target_type, target_id, report_count, id AS latest_report_id, created_at AS last_reported_at
+        FROM (
+            SELECT target_type, target_id, id, created_at,
+                   COUNT(*) OVER (PARTITION BY target_type, target_id) AS report_count,
+                   ROW_NUMBER() OVER (PARTITION BY target_type, target_id ORDER BY created_at DESC, id DESC) AS position_in_group
+            FROM reports
+            <where>
+                <if test="state != null">status = #{state}</if>
+                <if test="type != null">AND target_type = #{type}</if>
+            </where>
+        ) ranked
+        WHERE position_in_group = 1
         ORDER BY last_reported_at DESC, latest_report_id DESC
     </select>
 </mapper>

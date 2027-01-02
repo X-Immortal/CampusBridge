@@ -20,6 +20,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.transaction.annotation.Transactional;
 
+import static com.campusbridge.support.TestIds.newId;
+import static com.campusbridge.support.TestIds.uid;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 
@@ -27,7 +29,7 @@ import static org.assertj.core.api.Assertions.tuple;
 class AdminDashboardMySqlTest extends ContentMySqlSupport {
     @Test
     void emptyDashboardReturnsZeroCountsWithoutInventingDistributionRows() {
-        jdbc.update("DELETE FROM users WHERE id IN (1,2)");
+        jdbc.update("DELETE FROM users WHERE id IN (?,?)", uid(1), uid(2));
         var dashboard = new AdminDashboardServiceImpl(session.getMapper(AdminDashboardMapper.class));
         var summary = dashboard.getSummary();
         assertThat(summary).isEqualTo(new DashboardSummary(
@@ -69,53 +71,58 @@ class AdminDashboardMySqlTest extends ContentMySqlSupport {
     }
 
     private void seedDashboardRows(LocalDateTime firstDay, LocalDateTime lastDay) {
-        jdbc.update("UPDATE users SET created_at=? WHERE id=1", firstDay);
-        jdbc.update("UPDATE users SET created_at=? WHERE id=2", lastDay);
-        jdbc.update("UPDATE posts SET created_at=? WHERE id=10", firstDay);
+        jdbc.update("UPDATE users SET created_at=? WHERE id=?", firstDay, uid(1));
+        jdbc.update("UPDATE users SET created_at=? WHERE id=?", lastDay, uid(2));
+        jdbc.update("UPDATE posts SET created_at=? WHERE id=?", firstDay, uid(10));
         jdbc.update("""
                 INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at)
-                VALUES (11,1,'Closed','Body','PUBLISHED',TRUE,?), (12,1,'Deleted','Body','DELETED',FALSE,?)
-                """, lastDay, lastDay);
+                VALUES (?,?,'Closed','Body','PUBLISHED',TRUE,?), (?,?,'Deleted','Body','DELETED',FALSE,?)
+                """, uid(11), uid(1), lastDay, uid(12), uid(1), lastDay);
         jdbc.update("""
                 INSERT INTO tasks(id,requester_id,category,matching_mode,title,description,campus,location,deadline,
                     delivery_deadline,reward_type,completion_standard,status,created_at,
                     provider_id,accepted_at,cancelled_at,cancellation_reason)
-                VALUES (20,1,'ERRAND','DIRECT_ACCEPT','Open','Body','仙林','Gate',NOW(),
+                VALUES (?,?,'ERRAND','DIRECT_ACCEPT','Open','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver','OPEN',?,NULL,NULL,NULL,NULL),
-                    (21,1,'ERRAND','DIRECT_ACCEPT','Active','Body','仙林','Gate',NOW(),
+                    (?,?,'ERRAND','DIRECT_ACCEPT','Active','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',
-                        'DISPUTED',?,2,NOW(),NULL,NULL),
-                    (22,1,'ERRAND','DIRECT_ACCEPT','Done','Body','仙林','Gate',NOW(),
-                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','COMPLETED',?,2,NOW(),NULL,NULL),
-                    (23,1,'ERRAND','DIRECT_ACCEPT','Closed','Body','仙林','Gate',NOW(),
+                        'DISPUTED',?,?,NOW(),NULL,NULL),
+                    (?,?,'ERRAND','DIRECT_ACCEPT','Done','Body','仙林','Gate',NOW(),
+                    NOW()+INTERVAL 1 DAY,'FREE','Deliver','COMPLETED',?,?,NOW(),NULL,NULL),
+                    (?,?,'ERRAND','DIRECT_ACCEPT','Closed','Body','仙林','Gate',NOW(),
                     NOW()+INTERVAL 1 DAY,'FREE','Deliver',
                         'CANCELLED',?,NULL,NULL,NOW(),'REQUESTER_CANCELLED')
-                """, firstDay, firstDay, lastDay, firstDay.minusDays(1));
+                """,
+                uid(20), uid(1), firstDay, uid(21), uid(1), firstDay, uid(2), uid(22), uid(1), lastDay, uid(2),
+                        uid(23), uid(1), firstDay.minusDays(1));
         jdbc.update("""
-                INSERT INTO task_disputes(task_id,initiator_id,initiator_role,reason,status)
-                VALUES (21,1,'REQUESTER','Test','OPEN'), (22,1,'REQUESTER','Test','RESOLVED')
-                """);
+                INSERT INTO task_disputes(id,task_id,initiator_id,initiator_role,reason,status)
+                VALUES (?,?,?,'REQUESTER','Test','OPEN'), (?,?,?,'REQUESTER','Test','RESOLVED')
+                """, newId(), uid(21), uid(1), newId(), uid(22), uid(1));
         jdbc.update("""
                 INSERT INTO files(id,uploader_id,purpose,relative_path,file_name,content_type,size)
-                VALUES (40,1,'VERIFICATION','dashboard-proof.png','proof.png','image/png',1)
-                """);
+                VALUES (?,?,'VERIFICATION','dashboard-proof.png','proof.png','image/png',1)
+                """, uid(40), uid(1));
         jdbc.update("""
-                INSERT INTO campus_verifications(user_id,real_name_cipher,student_number_cipher,student_number_hash,
+                INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_cipher,student_number_hash,
                     school,evidence_file_id,status)
-                VALUES (1,'fixture','fixture',SHA2('dashboard-1',256),'School',40,'VERIFIED'),
-                    (1,'fixture','fixture',SHA2('dashboard-2',256),'School',40,'REJECTED'),
-                    (2,'fixture','fixture',SHA2('dashboard-3',256),'School',40,'PENDING')
-                """);
+                VALUES (?,?,'fixture','fixture',SHA2('dashboard-1',256),'School',?,'VERIFIED'),
+                    (?,?,'fixture','fixture',SHA2('dashboard-2',256),'School',?,'REJECTED'),
+                    (?,?,'fixture','fixture',SHA2('dashboard-3',256),'School',?,'PENDING')
+                """,
+                newId(), uid(1), uid(40), newId(), uid(1), uid(40), newId(), uid(2), uid(40));
         jdbc.update("""
-                INSERT INTO reports(reporter_id,target_type,target_id,reason,description,evidence_snapshot,status)
-                VALUES (2,'POST',10,'Test','Check the post',JSON_OBJECT(),'PENDING'),
-                    (2,'TASK',20,'Test','Check the task',JSON_OBJECT(),'PENDING'),
-                    (2,'TASK',23,'Test','Check the task',JSON_OBJECT(),'DISMISSED')
-                """);
+                INSERT INTO reports(id,reporter_id,target_type,target_id,reason,description,evidence_snapshot,status)
+                VALUES (?,?,'POST',?,'Test','Check the post',JSON_OBJECT(),'PENDING'),
+                    (?,?,'TASK',?,'Test','Check the task',JSON_OBJECT(),'PENDING'),
+                    (?,?,'TASK',?,'Test','Check the task',JSON_OBJECT(),'DISMISSED')
+                """,
+                newId(), uid(2), uid(10), newId(), uid(2), uid(20), newId(), uid(2), uid(23));
         jdbc.update("""
-                INSERT INTO content_review_tickets(target_type,target_id,author_id,text_snapshot,hit_reason,status)
-                VALUES ('POST',10,1,JSON_OBJECT(),'Test','APPROVED'), ('POST',10,1,JSON_OBJECT(),'Test','PENDING'),
-                    ('POST',11,1,JSON_OBJECT(),'Test','PENDING'), ('TASK',20,1,JSON_OBJECT(),'Test','PENDING')
-                """);
+                INSERT INTO content_review_tickets(id,target_type,target_id,author_id,text_snapshot,hit_reason,status)
+                VALUES (?,'POST',?,?,JSON_OBJECT(),'Test','APPROVED'), (?,'POST',?,?,JSON_OBJECT(),'Test','PENDING'),
+                    (?,'POST',?,?,JSON_OBJECT(),'Test','PENDING'), (?,'TASK',?,?,JSON_OBJECT(),'Test','PENDING')
+                """,
+                newId(), uid(10), uid(1), newId(), uid(10), uid(1), newId(), uid(11), uid(1), newId(), uid(20), uid(1));
     }
 }

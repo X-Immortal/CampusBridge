@@ -15,6 +15,7 @@ import com.campusbridge.governance.enums.ReportState;
 import com.campusbridge.task.enums.TaskStatus;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -27,6 +28,7 @@ import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.springframework.test.web.servlet.MockMvc;
 
 import static com.campusbridge.support.TestCaller.SESSION;
+import static com.campusbridge.support.TestIds.uid;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -37,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 class AdminDashboardControllerIntegrationTest {
 
-    private static final Long ADMIN_ID = 99L;
+    private static final UUID ADMIN_ID = uid(99);
     @Autowired private MockMvc mockMvc;
     @Autowired private JwtTokenIssuer tokens;
     @MockitoBean private AdminDashboardService adminDashboardService;

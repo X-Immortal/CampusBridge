@@ -21,6 +21,7 @@ import com.campusbridge.task.service.NegotiationService;
 import com.campusbridge.task.service.TaskReadService;
 import com.campusbridge.task.spi.TaskReportHandler;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
@@ -43,8 +44,8 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
     @ParameterizedTest
     @ValueSource(booleans = {false, true})
     void cancellingRecruitmentKeepsTheApplicationVisibleToItsApplicant(boolean report) {
-        long id = recruiting();
-        long application = apply(id, provider);
+        UUID id = recruiting();
+        UUID application = apply(id, provider);
         if (report) {
             reports.punish(id, fundedUser(UserRole.ADMIN), "举报成立");
         } else {
@@ -54,7 +55,7 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
         assertThat(tasks.getTaskDetail(id, provider).routeHint()).isNull();
     }
 
-    private void assertCancelledApplication(long applicant, long applicationId, TaskStatus status) {
+    private void assertCancelledApplication(UUID applicant, UUID applicationId, TaskStatus status) {
         assertThat(matching.listMyApplications(applicant)).singleElement().satisfies(view -> {
             assertThat(view.application().id()).isEqualTo(applicationId);
             assertThat(view.application().status()).isEqualTo(ApplicationStatus.CANCELLED);
@@ -68,10 +69,10 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
 
     @Test
     void validCandidatesFollowBansAndApplicationsKeepIndependentIds() {
-        long id = recruiting();
-        long first = apply(id, provider);
+        UUID id = recruiting();
+        UUID first = apply(id, provider);
         matching.withdrawApplication(provider, first);
-        long second = apply(id, provider);
+        UUID second = apply(id, provider);
         assertThat(second).isNotEqualTo(first);
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> matching.acceptApplication(owner, id, first, 1));
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.edit(asVerified(owner), id, edit("修改", 1, 12)));
@@ -106,10 +107,10 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
 
     @Test
     void banOnEitherParticipantBlocksBothMatchingModesButKeepsSelectionPending() {
-        long direct = tasks.createTask(asVerified(owner), form()).id();
-        long id = recruiting();
-        long application = apply(id, provider);
-        for (long banned : List.of(owner, provider)) {
+        UUID direct = tasks.createTask(asVerified(owner), form()).id();
+        UUID id = recruiting();
+        UUID application = apply(id, provider);
+        for (UUID banned : List.of(owner, provider)) {
             jdbc.update("UPDATE users SET enabled=0 WHERE id=?", banned);
             assertThat(tasks.pendingCount(owner)).isEqualTo(banned == owner ? 1 : 0);
             assertRejected(ErrorCode.ACCESS_DENIED, () -> matching.acceptDirect(asVerified(provider), direct, 1));
@@ -124,13 +125,13 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
 
     @Test
     void editsRaceWithApplicationsAndDirectAcceptance() throws Exception {
-        long id = recruiting();
+        UUID id = recruiting();
         assertSingleWinner(() -> tasks.edit(asVerified(owner), id, edit("新约定", 1, 12)),
                 () -> apply(id, provider),
                 ErrorCode.TASK_STATE_CONFLICT);
         var task = tasks.getTaskDetail(id, owner);
         assertThat(task.candidateCount()).isEqualTo(task.termsVersion() == 1 ? 1 : 0);
-        long direct = tasks.createTask(asVerified(owner), form()).id();
+        UUID direct = tasks.createTask(asVerified(owner), form()).id();
         assertSingleWinner(() -> tasks.edit(asVerified(owner), direct, edit("新约定", 1, 12)),
                 () -> matching.acceptDirect(asVerified(provider), direct, 1),
                 ErrorCode.TASK_STATE_CONFLICT);
@@ -140,19 +141,19 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
 
     @Test
     void simultaneousDirectAcceptConfirmationAndReviewsHaveOneWinnerEach() throws Exception {
-        long rival = verifiedUser();
-        long id = tasks.createTask(asVerified(owner), form()).id();
+        UUID rival = verifiedUser();
+        UUID id = tasks.createTask(asVerified(owner), form()).id();
         assertRejected(ErrorCode.INVALID_REQUEST, () -> matching.acceptDirect(asVerified(owner), id, 1));
         assertRejected(ErrorCode.VERIFICATION_REQUIRED,
                 () -> matching.acceptDirect(asCaller(rival, UserRole.USER, false), id, 1));
         assertSingleWinner(() -> matching.acceptDirect(asVerified(provider), id, 1),
                 () -> matching.acceptDirect(asVerified(rival), id, 1),
                 ErrorCode.TASK_STATE_CONFLICT);
-        long winner = count("SELECT provider_id FROM tasks WHERE id=?", id);
+        UUID winner = jdbc.queryForObject("SELECT provider_id FROM tasks WHERE id=?", UUID.class, id);
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> tasks.cancelTask(owner, id));
         assertRejected(ErrorCode.ACCESS_DENIED,
                 () -> completion.submitCompletionProof(owner, id, new SubmitCompletionRequest("越权")));
-        long proof = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("已送到")).getId();
+        UUID proof = completion.submitCompletionProof(winner, id, new SubmitCompletionRequest("已送到")).getId();
         assertRejected(ErrorCode.ACCESS_DENIED, () -> completion.confirmCompletion(winner, id, proof));
         assertSingleWinner(() -> completion.confirmCompletion(owner, id, proof),
                 () -> completion.confirmCompletion(owner, id, proof),
@@ -170,10 +171,10 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
 
     @Test
     void selectionCountsTasksBeforePagingAndReleaseNeverReopensRecruitment() throws Exception {
-        long id = recruiting();
-        long other = verifiedUser();
-        long first = apply(id, provider);
-        long second = apply(id, other);
+        UUID id = recruiting();
+        UUID other = verifiedUser();
+        UUID first = apply(id, provider);
+        UUID second = apply(id, other);
         var page = new PageQuery();
         page.setSize(1);
         assertThat(tasks.pending(owner, page).items()).singleElement().satisfies(row -> {
@@ -184,7 +185,7 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
         assertSingleWinner(() -> matching.acceptApplication(owner, id, first, 1),
                 () -> matching.acceptApplication(owner, id, second, 1),
                 ErrorCode.TASK_STATE_CONFLICT);
-        long winner = count("SELECT provider_id FROM tasks WHERE id=?", id);
+        UUID winner = jdbc.queryForObject("SELECT provider_id FROM tasks WHERE id=?", UUID.class, id);
         assertThat(count("SELECT COUNT(*) FROM task_applications WHERE task_id=? AND status='REJECTED'", id)).isOne();
         var release = negotiations.propose(owner, id, new ProposeNegotiationRequest("无法继续"));
         assertThat(tasks.pending(winner, page).items()).singleElement().satisfies(row -> {
@@ -196,12 +197,12 @@ class TaskMatchingMySqlTest extends TaskMySqlSupport {
         assertThat(order(id)).isEqualTo("REFUNDED");
         assertThat(state(id)).isEqualTo("CANCELLED");
         assertThat(tasks.getTaskDetail(id, winner).routeHint()).isNull();
-        long notSelected = winner == provider ? other : provider;
+        UUID notSelected = winner.equals(provider) ? other : provider;
         assertThat(tasks.getTaskDetail(id, notSelected).cancellationReason()).isNull();
         assertThat(records.visibleRecord(id, notSelected)).isNull();
         await().untilAsserted(() -> {
             assertThat(count("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND application_id=?"
-                    + " AND type='APPLICATION_ACCEPTED'", winner, winner == provider ? first : second)).isOne();
+                    + " AND type='APPLICATION_ACCEPTED'", winner, winner.equals(provider) ? first : second)).isOne();
             assertThat(count("SELECT COUNT(*) FROM notifications WHERE receiver_id=? AND negotiation_id=?"
                     + " AND type='NEGOTIATION_ACCEPTED'", owner, release.id())).isOne();
         });

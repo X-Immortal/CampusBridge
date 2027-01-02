@@ -33,6 +33,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
 
+import static com.campusbridge.support.TestIds.uid;
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -45,7 +46,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @ActiveProfiles("test")
 @EnabledIfSystemProperty(named = "exportOpenApi", matches = "true")
 class OpenApiExportTest {
-    private static final Path CONTRACT = Path.of("../docs/openapi.yaml");
+    private static final Path CONTRACT = Path.of(System.getProperty("openApiPath", "../docs/openapi.yaml"));
 
     @Autowired private MockMvc mvc;
     @Autowired private ObjectMapper json;
@@ -85,6 +86,11 @@ class OpenApiExportTest {
             assertTrue(endpoint.path("parameters").valueStream().anyMatch(param ->
                     param.path("name").asText().equals("draftVersion") && param.path("required").asBoolean()));
         }
+        for (String view : List.of("MessageView", "ConversationView", "TaskView", "PostView")) {
+            assertEquals("uuid", schemas.path(view).at("/properties/id/format").asText(), view);
+        }
+        assertEquals("integer", schemas.at("/MessageView/properties/sequence/type").asText());
+        assertEquals("integer", schemas.at("/ConversationView/properties/lastReadSequence/type").asText());
         assertNewSuccessResponses(contract);
         assertSuccessMediaTypes(contract);
         assertTokenAuthContract(contract);
@@ -146,8 +152,8 @@ class OpenApiExportTest {
 
     private void assertViewFields(JsonNode schemas) {
         var draft = new TaskDraft();
-        draft.setId(1L);
-        draft.setRequesterId(2L);
+        draft.setId(uid(1));
+        draft.setRequesterId(uid(2));
         draft.setRequiresProof(false);
         draft.setCreatedAt(LocalDateTime.now());
         draft.setUpdatedAt(draft.getCreatedAt());
@@ -163,7 +169,7 @@ class OpenApiExportTest {
         assertEquals("null", fields.at("/category/oneOf/1/type").asText());
         assertTrue(strings(schemas.at("/TaskCategory/enum")).contains("ERRAND"));
 
-        var reply = new ReplyView(1L, 2L, 3L, null, null, "回复", ReplyStatus.PUBLISHED, 0,
+        var reply = new ReplyView(uid(1), uid(2), uid(3), null, null, "回复", ReplyStatus.PUBLISHED, 0,
                 LocalDateTime.now(), "作者", null, null, false);
         assertRequiredKeys(schemas.path("ReplyView"), json.valueToTree(reply), "ReplyView");
         assertEquals("string", schemas.at("/ReplyView/properties/parentContentPreview/type").asText());
@@ -173,13 +179,13 @@ class OpenApiExportTest {
         var dispute = schemas.path("TaskDisputeView");
         var summary = List.of("initiatorId", "initiatorRole", "reason");
         assertTrue(strings(dispute.path("required")).containsAll(summary));
-        assertEquals(List.of("integer", "null"), strings(dispute.at("/properties/initiatorId/type")));
+        assertEquals(List.of("string", "null"), strings(dispute.at("/properties/initiatorId/type")));
         assertEquals("null", dispute.at("/properties/initiatorRole/oneOf/1/type").asText());
         assertEquals(List.of("string", "null"), strings(dispute.at("/properties/reason/type")));
     }
 
     private void assertTaskVisibility(JsonNode schemas) {
-        var task = new TaskListItemView(TaskView.from(new Task()), new TaskReputation(1, false, 0, 0, 0), null);
+        var task = new TaskListItemView(TaskView.from(new Task()), new TaskReputation(uid(1), false, 0, 0, 0), null);
         var guest = json.valueToTree(new TaskDetailView(task, null, null));
         var record = new TaskRecordView(List.of(), List.of(), List.of(), null, null, null, null);
         var owner = json.valueToTree(new TaskDetailView(task, TaskRole.REQUESTER, record));
@@ -193,7 +199,7 @@ class OpenApiExportTest {
         assertEquals("array", detail.at("/properties/history/type").asText());
         assertEquals("null", detail.at("/properties/dispute/oneOf/1/type").asText());
         assertEquals("null", detail.at("/properties/providerReputation/oneOf/1/type").asText());
-        assertEquals(List.of("integer", "null"), strings(detail.at("/properties/providerId/type")));
+        assertEquals(List.of("string", "null"), strings(detail.at("/properties/providerId/type")));
     }
 
     private static void assertRequiredKeys(JsonNode schema, JsonNode sample, String name) {
@@ -369,8 +375,8 @@ class OpenApiExportTest {
         var ids = post.at("/properties/keepFileIds");
         assertEquals(List.of("array", "null"), strings(ids.path("type")));
         assertEquals(9, ids.path("maxItems").asInt());
-        assertEquals("integer", ids.at("/items/type").asText());
-        assertEquals(0, ids.at("/items/exclusiveMinimum").asInt(-1));
+        assertEquals("string", ids.at("/items/type").asText());
+        assertEquals("uuid", ids.at("/items/format").asText());
         var request = json.readValue("""
                 {"title":"标题","content":"正文","tags":[],"keepFileIds":null}
                 """, UpdatePostRequest.class);
@@ -418,7 +424,7 @@ class OpenApiExportTest {
         assertTrue(cancel.path("responses").has("409"));
         assertTrue(cancel.path("parameters").valueStream().anyMatch(param ->
                 param.path("name").asText().equals("verificationId") && param.path("in").asText().equals("query")
-                        && param.path("required").asBoolean() && param.at("/schema/exclusiveMinimum").asInt(-1) == 0));
+                        && param.path("required").asBoolean() && param.at("/schema/format").asText().equals("uuid")));
         var update = paths.path("/posts/{postId}").path("put");
         assertEquals("updatePost", update.path("operationId").asText());
         assertTrue(update.at("/requestBody/content").has("application/json"));

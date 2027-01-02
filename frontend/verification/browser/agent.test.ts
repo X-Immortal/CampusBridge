@@ -190,7 +190,7 @@ browserTest('首条消息立即显示，正常结束只用流式回复和工具�
       { type: 'TEXT_MESSAGE_END', messageId: 'reply' }
     ])
   })
-  await page.goto('/workspace/agent')
+  await page.goto('/agent')
   await message(page).fill('帮我查通知')
   await message(page).press('Enter')
   await page.locator('article.user').getByText('帮我查通知').waitFor()
@@ -395,7 +395,7 @@ browserTest('两个窗口同步执行权，停止后保留输出并可继续，�
     assert.ok(address && typeof address === 'object')
     await page.route(stream, route => {
       owner = header(route)
-      return route.continue({ url: 'http://127.0.0.1:' + address.port + '/stream' })
+      return route.continue({ url: `http://127.0.0.1:` + address.port + '/stream' })
     })
     await page.context().route(thread + '?*', route => result(route, { ...state, isInitiator: state.executionState === 'running' && header(route) === owner }))
     await page.route(thread + '/stop', route => {
@@ -501,7 +501,7 @@ browserTest('执行中登录过期时先续期再核对历史，已受理的输�
   })
   await page.goto(url)
   await message(page).fill('帮我看看')
-  await Promise.all([page.waitForResponse('**/threads/conversation?*'), button(page, '发送').click()])
+  await Promise.all([page.waitForResponse(thread + '?*'), button(page, '发送').click()])
   await page.getByText('登录需要续期').waitFor()
   await button(page, '继续').waitFor()
   assert.equal(tokens.at(-1), 'Bearer ' + token + '2')

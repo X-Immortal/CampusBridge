@@ -59,7 +59,7 @@ function choose(key: typeof taskFilters[number]['key'] | 'sort' | 'tag', value?:
 }
 
 function reset() {
-  void router.replace({ query: { q: search.keyword, view: search.view, scope: route.query.scope } })
+  void router.replace({ query: { q: search.keyword, tab: search.view, scope: route.query.scope } })
 }
 </script>
 

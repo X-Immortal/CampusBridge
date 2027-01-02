@@ -1,5 +1,6 @@
 from http import HTTPStatus
 from typing import Any
+from uuid import UUID
 
 import httpx2
 
@@ -17,7 +18,7 @@ from ...types import UNSET, Response, Unset
 def _get_kwargs(
     *,
     status: PageMyApplicationsStatus | Unset = UNSET,
-    task_id: int | Unset = UNSET,
+    task_id: UUID | Unset = UNSET,
     keyword: str | Unset = UNSET,
     sort_by: PageMyApplicationsSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -32,7 +33,10 @@ def _get_kwargs(
 
     params["status"] = json_status
 
-    params["taskId"] = task_id
+    json_task_id: str | Unset = UNSET
+    if not isinstance(task_id, Unset):
+        json_task_id = str(task_id)
+    params["taskId"] = json_task_id
 
     params["keyword"] = keyword
 
@@ -98,7 +102,7 @@ def sync_detailed(
     *,
     client: AuthenticatedClient,
     status: PageMyApplicationsStatus | Unset = UNSET,
-    task_id: int | Unset = UNSET,
+    task_id: UUID | Unset = UNSET,
     keyword: str | Unset = UNSET,
     sort_by: PageMyApplicationsSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -108,7 +112,7 @@ def sync_detailed(
 
     Args:
         status (PageMyApplicationsStatus | Unset):
-        task_id (int | Unset):
+        task_id (UUID | Unset):
         keyword (str | Unset):
         sort_by (PageMyApplicationsSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -142,7 +146,7 @@ def sync(
     *,
     client: AuthenticatedClient,
     status: PageMyApplicationsStatus | Unset = UNSET,
-    task_id: int | Unset = UNSET,
+    task_id: UUID | Unset = UNSET,
     keyword: str | Unset = UNSET,
     sort_by: PageMyApplicationsSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -152,7 +156,7 @@ def sync(
 
     Args:
         status (PageMyApplicationsStatus | Unset):
-        task_id (int | Unset):
+        task_id (UUID | Unset):
         keyword (str | Unset):
         sort_by (PageMyApplicationsSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -181,7 +185,7 @@ async def asyncio_detailed(
     *,
     client: AuthenticatedClient,
     status: PageMyApplicationsStatus | Unset = UNSET,
-    task_id: int | Unset = UNSET,
+    task_id: UUID | Unset = UNSET,
     keyword: str | Unset = UNSET,
     sort_by: PageMyApplicationsSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -191,7 +195,7 @@ async def asyncio_detailed(
 
     Args:
         status (PageMyApplicationsStatus | Unset):
-        task_id (int | Unset):
+        task_id (UUID | Unset):
         keyword (str | Unset):
         sort_by (PageMyApplicationsSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.
@@ -223,7 +227,7 @@ async def asyncio(
     *,
     client: AuthenticatedClient,
     status: PageMyApplicationsStatus | Unset = UNSET,
-    task_id: int | Unset = UNSET,
+    task_id: UUID | Unset = UNSET,
     keyword: str | Unset = UNSET,
     sort_by: PageMyApplicationsSortBy | Unset = UNSET,
     page: int | Unset = 1,
@@ -233,7 +237,7 @@ async def asyncio(
 
     Args:
         status (PageMyApplicationsStatus | Unset):
-        task_id (int | Unset):
+        task_id (UUID | Unset):
         keyword (str | Unset):
         sort_by (PageMyApplicationsSortBy | Unset):
         page (int | Unset): 页码，从 1 开始 Default: 1.

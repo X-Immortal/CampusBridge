@@ -8,11 +8,12 @@ import com.campusbridge.task.enums.TaskCategory;
 import com.campusbridge.task.enums.TaskStatus;
 import io.swagger.v3.oas.annotations.media.Schema;
 import java.time.LocalDateTime;
+import java.util.UUID;
 import org.jspecify.annotations.Nullable;
 
 @Schema(description = "公开主页上的任务摘要")
 public record PublicTaskSummary(
-        long id,
+        UUID id,
         String title,
         @Schema(description = "任务描述前 120 个字符，超出时追加 ...") String summary,
         TaskCategory category,

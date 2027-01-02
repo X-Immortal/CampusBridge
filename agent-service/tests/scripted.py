@@ -19,7 +19,7 @@ from langchain_core.outputs import ChatGeneration, ChatGenerationChunk, ChatResu
 from langchain_core.tools import BaseTool
 from pydantic import PrivateAttr
 from starlette.types import ASGIApp
-from support import WINDOW_ID, auth_headers
+from support import WINDOW_ID, auth_headers, business_id
 
 from campusbridge_agent.api.dependencies import AppServices
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
@@ -175,7 +175,7 @@ class BusinessStub:
     def __init__(self) -> None:
         self.calls: list[tuple[str, str, WireObject, str]] = []
         self.queries: list[httpx2.QueryParams] = []
-        self.drafts: dict[int, WireObject] = {}
+        self.drafts: dict[str, WireObject] = {}
         self.publish_requests: list[WireObject] = []
         self.expire_publishes = 0
         self.balance = 50
@@ -185,7 +185,7 @@ class BusinessStub:
         ] = {}
         self.task: WireObject = task_item(myRole="REQUESTER")
 
-    def save(self, draft_id: int, fields: WireObject) -> WireObject:
+    def save(self, draft_id: str, fields: WireObject) -> WireObject:
         fields = {
             **draft_view(draft_id),
             **fields,
@@ -209,7 +209,7 @@ class BusinessStub:
         if path == "/notifications":
             return success({"items": [], "page": 1, "size": 20, "total": 0})
         if path == "/task-drafts" and method == "POST":
-            return success(self.save(100 + len(self.drafts), kwargs), status=201)
+            return success(self.save(business_id(100 + len(self.drafts)), kwargs), status=201)
         if path == "/task-drafts/page":
             return success(
                 {
@@ -220,7 +220,7 @@ class BusinessStub:
                 }
             )
         if path.startswith("/task-drafts/"):
-            draft_id = int(path.split("/")[2])
+            draft_id = path.split("/")[2]
             if draft_id not in self.drafts:
                 return error_response(404, ErrorResponseCode.TASK_NOT_FOUND, "任务不存在")
             if (
@@ -246,7 +246,7 @@ class BusinessStub:
         if path == "/points":
             return success(
                 {
-                    "userId": 101,
+                    "userId": business_id(101),
                     "balance": self.balance,
                     "recentCheckInDates": ["2026-12-12"],
                     "frozenBalance": 0,
@@ -256,7 +256,7 @@ class BusinessStub:
         if method == "POST" and path == "/tasks":
             self.publish_requests.append(kwargs)
             return success({**self.task, **kwargs}, status=201)
-        if path == "/tasks/69" and method == "PUT":
+        if path == f"/tasks/{business_id(69)}" and method == "PUT":
             if kwargs["termsVersion"] != self.task["termsVersion"]:
                 return error_response(409, ErrorResponseCode.TASK_STATE_CONFLICT, "约定已修改")
             self.task = {
@@ -266,9 +266,9 @@ class BusinessStub:
                 "status": "OPEN",
             }
             return success(self.task)
-        if path == "/tasks/69":
+        if path == f"/tasks/{business_id(69)}":
             return success(self.task)
-        if path == "/tasks/69/cancel":
+        if path == f"/tasks/{business_id(69)}/cancel":
             self.task["status"] = "CANCELLED"
             return httpx2.Response(204)
         raise AssertionError(f"Unexpected mock Business API call: {method} {path}")

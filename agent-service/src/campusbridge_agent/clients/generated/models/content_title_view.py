@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,23 +16,26 @@ T = TypeVar("T", bound="ContentTitleView")
 class ContentTitleView:
     """
     Attributes:
-        id (int):
-        post_id (int | None):
+        id (UUID):
+        post_id (None | UUID):
         title (str):
         type_ (ContentTitleViewType):
     """
 
-    id: int
-    post_id: int | None
+    id: UUID
+    post_id: None | UUID
     title: str
     type_: ContentTitleViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        id = self.id
+        id = str(self.id)
 
-        post_id: int | None
-        post_id = self.post_id
+        post_id: None | str
+        if isinstance(self.post_id, UUID):
+            post_id = str(self.post_id)
+        else:
+            post_id = self.post_id
 
         title = self.title
 
@@ -53,12 +57,20 @@ class ContentTitleView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_post_id(data: object) -> int | None:
+        def _parse_post_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                post_id_type_0 = UUID(data)
+
+                return post_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         post_id = _parse_post_id(d.pop("postId"))
 

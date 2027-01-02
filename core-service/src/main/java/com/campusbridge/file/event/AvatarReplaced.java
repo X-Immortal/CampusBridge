@@ -1,4 +1,6 @@
 package com.campusbridge.file.event;
 
-public record AvatarReplaced(long oldFileId) {
+import java.util.UUID;
+
+public record AvatarReplaced(UUID oldFileId) {
 }

@@ -21,6 +21,7 @@ import java.time.Instant;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.event.EventListener;
@@ -42,7 +43,7 @@ public class ChatSocket extends TextWebSocketHandler {
         private Instant expiresAt;
     }
 
-    private final Map<Long, Map<String, Connection>> connections = new HashMap<>();
+    private final Map<UUID, Map<String, Connection>> connections = new HashMap<>();
     private final AuthService auth;
     private final ChatAccess access;
     private final ObjectMapper json;
@@ -120,10 +121,10 @@ public class ChatSocket extends TextWebSocketHandler {
             return;
         }
 
-        long id = request.conversationId();
-        long user = caller.identity.userId();
+        UUID id = request.conversationId();
+        UUID user = caller.identity.userId();
         try {
-            long peer = access.owned(id, user).peer(user);
+            UUID peer = access.owned(id, user).peer(user);
             access.checkBlocks(user, peer);
             if (request.type() == ChatSignalType.PRESENCE) {
                 send(caller, new ChatSignalResponse.Presence(id, peer, !forUser(peer).isEmpty()));
@@ -169,7 +170,7 @@ public class ChatSocket extends TextWebSocketHandler {
         });
     }
 
-    private List<Connection> forUser(long userId) {
+    private List<Connection> forUser(UUID userId) {
         synchronized (connections) {
             return connections.getOrDefault(userId, Map.of()).values().stream()
                     .filter(connection -> connection.expiresAt != null).toList();

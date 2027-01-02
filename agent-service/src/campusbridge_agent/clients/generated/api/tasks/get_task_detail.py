@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,7 +13,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    task_id: int,
+    task_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -61,14 +62,14 @@ def _build_response(
 
 
 def sync_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[ApiResponseTaskDetailView | ErrorResponse]:
     """读取任务详情
 
     Args:
-        task_id (int):
+        task_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -90,14 +91,14 @@ def sync_detailed(
 
 
 def sync(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient | Client,
 ) -> ApiResponseTaskDetailView | ErrorResponse | None:
     """读取任务详情
 
     Args:
-        task_id (int):
+        task_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -114,14 +115,14 @@ def sync(
 
 
 async def asyncio_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient | Client,
 ) -> Response[ApiResponseTaskDetailView | ErrorResponse]:
     """读取任务详情
 
     Args:
-        task_id (int):
+        task_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -141,14 +142,14 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient | Client,
 ) -> ApiResponseTaskDetailView | ErrorResponse | None:
     """读取任务详情
 
     Args:
-        task_id (int):
+        task_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

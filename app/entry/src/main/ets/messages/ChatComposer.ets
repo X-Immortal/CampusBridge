@@ -12,7 +12,7 @@ import { deliver } from './thread'
 export struct ChatComposer {
   @Require @Param app: Campus
   @Require @Param route: Route
-  @Require @Param conversationId: number
+  @Require @Param conversationId: string
   @Param blocked: boolean = false
   @Param choosingReport: boolean = false
   @Event exitReport: () => void = () => {}

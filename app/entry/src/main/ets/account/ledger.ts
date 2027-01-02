@@ -7,8 +7,8 @@ export interface CheckInDay {
 }
 
 export interface LedgerEntry {
-  id: number
-  taskId?: number
+  id: string
+  taskId?: string
   title: string
   amount: string
   income: boolean
@@ -45,7 +45,7 @@ export function transaction(item: PointTransactionView): LedgerEntry {
     amount = income ? '+' + balanceDelta : String(balanceDelta ?? '—')
   }
   return {
-    id: item.id ?? 0, taskId: item.bizType === 'TASK' ? item.bizId ?? undefined : undefined,
+    id: item.id ?? '', taskId: item.bizType === 'TASK' ? item.bizId ?? undefined : undefined,
     title: type ? labels[type] : '积分变动', amount, income,
     after: after.join(' · '), createdAt: item.createdAt
   }

@@ -1,3 +1,5 @@
+import { useSessionStore } from '@/stores/session'
+import { isUuid } from '@/api/uuid'
 import type { Component } from 'vue'
 import {
   Ban, Bell, CalendarClock, CircleAlert, ClipboardList, Coins, FilePenLine, FileText, FolderOpen,
@@ -95,9 +97,6 @@ function isData(value: unknown): value is Data {
   return !!value && typeof value === 'object' && !Array.isArray(value)
 }
 
-function isId(value: unknown): value is number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-}
 
 function relatedRecord(name: string, data: Data) {
   const record = name === 'get_post_detail' && isData(data.post) ? data.post : data
@@ -110,12 +109,12 @@ function relatedRecord(name: string, data: Data) {
 }
 
 function recordRoute(name: string, data: Data): RouteLocationRaw {
-  if (isId(data.taskId)) return referenceRoute({ type: 'task', taskId: data.taskId })
-  if (isId(data.postId)) return referenceRoute({ type: 'post', postId: data.postId })
-  if (name === 'add_dispute_evidence' && isId(data.id)) return { name: 'dispute-detail', params: { disputeId: data.id } }
-  if (name.includes('draft')) return { name: 'task-drafts' }
-  if (name.includes('post')) return { name: 'my-posts' }
-  if (name.includes('application')) return { name: 'task-applications' }
+  if (isUuid(data.taskId)) return referenceRoute({ type: 'task', taskId: data.taskId })
+  if (isUuid(data.postId)) return referenceRoute({ type: 'post', postId: data.postId })
+  if (name === 'add_dispute_evidence' && isUuid(data.id)) return { name: 'dispute-detail', params: { disputeId: data.id } }
+  if (name.includes('draft')) return { name: 'my-tasks', query: { tab: 'drafts' } }
+  if (name.includes('post')) return { name: 'user-profile', params: { userId: useSessionStore().identity?.id }, query: { tab: 'posts' } }
+  if (name.includes('application')) return { name: 'my-tasks', query: { tab: 'accepted' } }
   return { name: 'my-tasks' }
 }
 

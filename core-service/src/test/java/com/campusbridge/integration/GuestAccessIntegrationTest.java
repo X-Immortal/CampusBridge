@@ -26,14 +26,15 @@ class GuestAccessIntegrationTest {
     @MockitoBean private PostService posts;
 
     @ParameterizedTest
-    @ValueSource(strings = {"/tasks", "/tasks/10", "/posts/20"})
+    @ValueSource(strings = {"/tasks", "/tasks/01950000-0000-7000-8000-00000000000a",
+            "/posts/01950000-0000-7000-8000-000000000014"})
     void publicReadsAcceptAnonymousRequests(String path) throws Exception {
         mvc.perform(get(path)).andExpect(status().isOk()).andExpect(jsonPath("$.code").value("SUCCESS"));
     }
 
     @ParameterizedTest
     @ValueSource(strings = {
-        "/posts/replied", "/posts/marked", "/users/me/profile", "/tasks/10/reviews",
+        "/posts/replied", "/posts/marked", "/users/me/profile", "/tasks/01950000-0000-7000-8000-00000000000a/reviews",
         "/users/me/tasks", "/users/me/tasks/pending", "/users/me/tasks/pending-count",
         "/users/me/frozen-tasks", "/task-applications/mine/page", "/task-drafts/page", "/content/titles?taskIds=1"
     })

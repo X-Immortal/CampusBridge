@@ -3,6 +3,8 @@ import { Conversation } from './conversation'
 import type { StreamPort } from './stream'
 import type { RunAgentInput } from '@ag-ui/core'
 
+const taskId = '01950000-0000-7010-8000-000000000007'
+
 export function sample(port: StreamPort, encode: (value: string) => ArrayBuffer, view: Projection): Conversation {
   const local: StreamPort = {
     id: () => port.id(),
@@ -26,9 +28,9 @@ export function sample(port: StreamPort, encode: (value: string) => ArrayBuffer,
           { version: 'v0.9', createSurface: { surfaceId, catalogId } },
           { version: 'v0.9', updateComponents: { surfaceId, components: [
             { id: 'root', component: 'Column', children: ['task', 'ask'] },
-            { id: 'task', component: 'TaskCard', taskId: 7, title: { path: '/title' } },
+            { id: 'task', component: 'TaskCard', taskId, title: { path: '/title' } },
             { id: 'ask', component: 'Button', child: 'label',
-              action: { event: { name: 'askTask', context: { taskId: 7 } } } },
+              action: { event: { name: 'askTask', context: { taskId } } } },
             { id: 'label', component: 'Text', text: '了解任务' }
           ] } },
           { version: 'v0.9', updateDataModel: { surfaceId, path: '', value: { title: '帮忙归还图书' } } }

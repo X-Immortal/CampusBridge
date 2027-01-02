@@ -19,7 +19,7 @@ interface DraftHost {
 export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof useAction>) {
   const router = useRouter()
   const route = useRoute()
-  const draftId = computed(() => host.embeddedDraft()?.id || Number(route.params.draftId) || undefined)
+  const draftId = computed(() => host.embeddedDraft()?.id || String(route.params.draftId ?? '') || undefined)
   const form = ref(draftFields())
   const editing = ref<Draft>()
   const conflict = ref(false)
@@ -53,7 +53,7 @@ export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof u
     savedSnapshot.value = ''
   }
 
-  async function loadDraft(id: number) {
+  async function loadDraft(id: string) {
     const draft = await getTaskDraft(id)
     if (draftId.value === id) openDraft(draft)
   }
@@ -117,8 +117,8 @@ export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof u
     else {
       const back = router.options.history.state.back
       const previous = typeof back === 'string' && router.resolve(back)
-      if (previous && previous.name === 'my-tasks' && previous.query.board === 'drafts') router.back()
-      else await router.replace({ name: 'task-drafts' })
+      if (previous && previous.name === 'my-tasks' && previous.query.tab === 'drafts') router.back()
+      else await router.replace({ name: 'my-tasks', query: { tab: 'drafts' } })
     }
   }
 

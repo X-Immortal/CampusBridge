@@ -12,7 +12,7 @@ defineProps<{ item: Reference; removable?: boolean; removeLabel?: string; wrap?:
 defineEmits<{ remove: [] }>()
 const visible = ref(false)
 const { data, load, error, loading } = useRequest<Awaited<ReturnType<typeof getNotification>>>()
-function previewNotification(id: number) {
+function previewNotification(id: string) {
   visible.value = true
   void load(() => getNotification(id))
 }

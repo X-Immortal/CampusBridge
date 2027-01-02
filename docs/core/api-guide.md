@@ -1,6 +1,6 @@
 # CampusBridge 1.0 接口使用说明
 
-**版本：** 1.28 · **更新日期：** 2026-12-31
+**版本：** 1.29 · **更新日期：** 2027-01-02
 
 HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误契约、认证调用顺序、文件与动态载荷约定、版本防冲突机制及实时通道协议；业务规则见 [SRS](srs.md)，全部端点路径、请求参数、字段校验与响应模型以代码导出的 [OpenAPI](../openapi.yaml) 为唯一权威来源。
 
@@ -9,7 +9,8 @@ HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误�
 - **成功 JSON 响应**始终包含 `code`（`SUCCESS`）、`message`、`data` 与 `meta`。没有业务数据时返回 `"data": null`。错误响应始终包含 `code`、`message`、`errors` 与 `meta`。`meta.requestId` 与响应头 `X-Trace-Id` 一致，`meta.timestamp` 为服务端生成响应的时间。HTTP `204` 无响应体。图片读取返回对应媒体字节，通知流使用 `text/event-stream`。
 - **字段缺失与空值**在 OpenAPI 中分别由 `required` 和字段的取值类型表达。未填写标题的草稿仍返回 `"title": null`。任务详情仅在调用者有权查看履约记录时返回 `history`、`submissions` 等履约字段。
 - **严格类型序列化**：整数字段（星级、积分、金额等）仅接受整数，枚举字段仅接受名称字符串；传入小数或数字枚举返回 HTTP `400`。认证相关接口返回 `Cache-Control: no-store`。
-- **分页与游标**：常规列表返回 `PagedResult`（`items`、`page`、`size`、`total`）；私聊消息使用 `beforeId`（向前翻页）与 `afterId`（向后增量补拉）互斥游标，返回 `items` 与 `hasMore`。
+- **业务 ID** 使用 UUID 字符串。路径、查询参数、JSON、WebSocket 信令与 JWT 的 `sub` 均保留完整字符串。版本号、消息序号和数量仍为整数。
+- **分页与游标**。常规列表返回 `PagedResult`（`items`、`page`、`size`、`total`）。私聊消息按会话内的 `sequence` 升序返回 `items` 和 `hasMore`。首次不传游标时取最新一页，向前翻页传 `beforeSequence`，增量补拉传 `afterSequence`。两个游标互斥，均不含边界消息。`afterSequence=0` 从首条开始。
 
 | HTTP 状态 | 典型错误码与客户端处理约定 |
 | --- | --- |
@@ -64,7 +65,7 @@ HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误�
 | 更新、删除或发布任务草稿 | 查询参数 `draftVersion` | 防止多标签页或跨端覆盖较新的草稿内容 |
 | 招募期编辑、抢单、申请、选人 | 请求体 `termsVersion` | 确保操作基于用户实际核对过的任务约定 |
 | 发布者确认验收或退回补交 | 请求体 `proofId` | 防止对已被补交替换的旧凭证执行验收或退回 |
-| 管理员提交争议终局裁决 | 请求体 `latestEvidenceId`（无补证为 `0`） | 防止忽略查阅后新增的双方举证材料 |
+| 管理员提交争议终局裁决 | 请求体 `evidenceVersion`（每次补证加一，初始为 `0`） | 防止忽略查阅后新增的双方举证材料 |
 | 管理员合并驳回或处分举报 | 请求体 `scope`（`reportCount`、`latestReportId`） | 防止忽略查阅后新增的同目标举报 |
 
 ## 5. 实时通道协议
@@ -73,7 +74,8 @@ HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误�
 
 1. **短效票据建连**：客户端凭有效访问令牌调用 `POST /chat/ws-ticket` 换取 30 秒有效的一次性票据，以 `/api/v1/ws/chat?ticket=…` 建连；服务端建连时核验刷新会话一次，并每 20 秒清理到期连接。
 2. **读写分工与信令**：发送消息、上传图片与标记已读均走 HTTP 接口；WebSocket 推送对方新消息与已读回执，并支持携带 `conversationId` 的 `PRESENCE`（在线状态）与 `TYPING`（正在输入）瞬态信令。
-3. **断线恢复**：断线后重新申请票据。建连成功后，以该会话上次同步到的消息编号作为 `afterId`，通过 HTTP 补拉遗漏消息，与实时推送按消息编号合并去重。
+3. **消息与已读回执**。`MESSAGE` 携带 `message` 及其 `sequence`，`READ` 的 `sequence` 是对方已读的最大序号。会话列表中 `lastSequence` 表示最新消息序号，`lastReadSequence` 表示当前用户已读的最大序号。空会话两者均为 `0`。
+4. **断线恢复**。重新申请票据并建连后，把该会话上次通过 HTTP 连续同步到的序号作为 `afterSequence`，逐页补拉到 `hasMore` 为 `false`。与实时推送按消息 `id` 去重，按 `sequence` 排序。提前到达的推送不推进补拉游标。
 
 ### 5.2 站内通知 SSE（`/api/v1/notifications/stream`）
 

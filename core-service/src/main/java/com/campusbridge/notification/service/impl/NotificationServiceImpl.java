@@ -17,6 +17,7 @@ import com.campusbridge.notification.mapper.NotificationMapper;
 import com.campusbridge.notification.service.NotificationService;
 import java.time.LocalDateTime;
 import java.util.EnumMap;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -33,7 +34,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
-    public PagedResult<NotificationView> list(Long userId, NotificationQuery query) {
+    public PagedResult<NotificationView> list(UUID userId, NotificationQuery query) {
         var result = notificationMapper.listForReceiver(Page.of(query.getPage(), query.getSize()), userId, query);
         return new PagedResult<>(result.getRecords().stream().map(row -> row.toView(paths)).toList(),
                 query.getPage(), query.getSize(), result.getTotal());
@@ -41,7 +42,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional(readOnly = true)
-    public NotificationUnreadView countUnread(Long userId) {
+    public NotificationUnreadView countUnread(UUID userId) {
         var counts = new EnumMap<NotificationCategory, Long>(NotificationCategory.class);
         for (var row : notificationMapper.unreadTotals(userId)) {
             counts.merge(NotificationCategory.of(row.type()), row.total(), Long::sum);
@@ -54,7 +55,7 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional(readOnly = true)
-    public NotificationView get(Long userId, Long notificationId) {
+    public NotificationView get(UUID userId, UUID notificationId) {
         var notification = notificationMapper.findForReceiver(userId, notificationId);
         if (notification == null) {
             throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
@@ -63,14 +64,14 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public void delete(Long userId, Long notificationId) {
+    public void delete(UUID userId, UUID notificationId) {
         if (notificationMapper.deleteForReceiver(userId, notificationId) != 1) {
             throw new BusinessException(ErrorCode.NOTIFICATION_NOT_FOUND);
         }
     }
 
     @Override
-    public NotificationView markRead(Long userId, Long notificationId) {
+    public NotificationView markRead(UUID userId, UUID notificationId) {
         int updated = notificationMapper.markRead(userId, notificationId, LocalDateTime.now());
         NotificationView view = get(userId, notificationId);
         if (updated == 1) {
@@ -80,7 +81,7 @@ public class NotificationServiceImpl implements NotificationService {
     }
 
     @Override
-    public ReadAllNotificationsView markAllRead(Long userId) {
+    public ReadAllNotificationsView markAllRead(UUID userId) {
         var ids = notificationMapper.lockUnreadIds(userId);
         if (ids.isEmpty()) {
             return new ReadAllNotificationsView(0, ids);

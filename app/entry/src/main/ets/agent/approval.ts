@@ -1,7 +1,7 @@
 import { category, clock, mode, reward, taskState } from '../business/format'
 import { Operation } from '../tasks/workflow'
 import type { Approval, ThreadDetail } from './assistantApi'
-import { fields, identifier } from './cards'
+import { fields, identifier, positiveInteger } from './cards'
 
 export interface Proposal {
   interruptId: string
@@ -16,13 +16,13 @@ export interface ReviewRow {
 }
 
 export interface ReviewTarget {
-  taskId?: number
-  draftId?: number
-  applicationId?: number
-  proofId?: number
-  negotiationId?: number
-  postId?: number
-  replyId?: number
+  taskId?: string
+  draftId?: string
+  applicationId?: string
+  proofId?: string
+  negotiationId?: string
+  postId?: string
+  replyId?: string
 }
 
 export function proposal(detail: ThreadDetail): Proposal | undefined {
@@ -125,7 +125,7 @@ export function receipt(value: Approval, tool: string, content: string): Receipt
   const id = identifier(result.id)
   const taskId = identifier(result.taskId)
   if (tool === 'publish_task' && id && (result.status === 'OPEN' || result.status === 'PENDING_REVIEW')) {
-    const amount = identifier(result.rewardAmount)
+    const amount = positiveInteger(result.rewardAmount)
     const payment = result.rewardType === 'ONLINE' && amount ? ' · 已冻结 ' + amount + ' 积分' : ''
     return { text: taskState(result.status) + payment, label: '查看任务', target: { taskId: id } }
   }
@@ -177,7 +177,7 @@ export function reviewRows(value: Approval): ReviewRow[] {
   put('原交付截止', clock(word(data.originalDeadline)))
   put(data.originalDeadline ? '新交付截止' : '交付截止', clock(word(data.deliveryDeadline)))
   if (data.rewardType) {
-    const amount = identifier(data.rewardAmount)
+    const amount = positiveInteger(data.rewardAmount)
     put('任务报酬', reward(word(data.rewardType), amount) +
       (amount && data.rewardType === 'ONLINE' ? '（' + amount + ' 积分）' : ''))
   }
@@ -185,12 +185,12 @@ export function reviewRows(value: Approval): ReviewRow[] {
   if (data.prefillNewDraft) put('另存草稿', '取消后另存一份新草稿')
   if (proof) put('完成说明', data.description)
   put('提交时间', clock(word(data.submittedAt)))
-  if (identifier(data.attachmentCount)) put('凭证图片', data.attachmentCount + ' 张，在履约详情中查看')
+  if (positiveInteger(data.attachmentCount)) put('凭证图片', data.attachmentCount + ' 张，在履约详情中查看')
   put(proof ? '退回原因' : '取消原因', data.reason)
   put('答复截止', clock(word(data.expiresAt)))
   put('拒绝理由', data.rejectionReason)
   put(data.mode === 'add_evidence' ? '补充材料' : '介入原因', data.text)
-  if (identifier(data.rating)) put('我的评分', data.rating + ' 星')
+  if (positiveInteger(data.rating)) put('我的评分', data.rating + ' 星')
   put('评语', data.comment)
   put(data.mode === 'post' ? '正文' : '回复内容', data.content)
   if (Array.isArray(data.tags)) put('话题', data.tags.map((name: unknown) => '#' + word(name)).join('  '))

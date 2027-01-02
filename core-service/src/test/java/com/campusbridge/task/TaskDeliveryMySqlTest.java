@@ -18,6 +18,7 @@ import com.campusbridge.task.service.TaskTimeoutService;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.UUID;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
@@ -38,8 +39,8 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void paymentFailureRollsBackConfirmationAndHistory() {
-        long id = startTask();
-        long proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已送到")).getId();
+        UUID id = startTask();
+        UUID proof = completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("已送到")).getId();
         jdbc.update("UPDATE point_accounts SET frozen_balance=0 WHERE user_id=?", owner);
         assertRejected(ErrorCode.INSUFFICIENT_POINTS, () -> completion.confirmCompletion(owner, id, proof));
         assertThat(state(id)).isEqualTo("PENDING_CONFIRMATION");
@@ -52,13 +53,13 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void resubmissionRestartsConfirmationAndDelayedRemindersDoNotMoveIt() {
-        long id = startTask();
+        UUID id = startTask();
         var request = new SubmitCompletionRequest("交付");
-        long first = completion.submitCompletionProof(provider, id, request).getId();
+        UUID first = completion.submitCompletionProof(provider, id, request).getId();
         completion.rejectCompletion(owner, id, first, "补充说明");
         assertThat(tasks.pending(provider, new PageQuery()).items().get(0).nextAction())
                 .isEqualTo(TaskNextAction.RESUBMIT);
-        long second = completion.submitCompletionProof(provider, id, request).getId();
+        UUID second = completion.submitCompletionProof(provider, id, request).getId();
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.confirmCompletion(owner, id, first));
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.rejectCompletion(owner, id, first, "旧凭证"));
         jdbc.update("UPDATE completion_proofs SET submitted_at=NOW()-INTERVAL 30 HOUR WHERE id=?", second);
@@ -79,7 +80,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
     @Test
     void requesterCanExtendDuringGracePeriodWithoutEndingNegotiation() {
         var task = tasks.createTask(asVerified(owner), form());
-        long id = task.id();
+        UUID id = task.id();
         matching.acceptDirect(asVerified(provider), id, 1);
         var next = task.createdAt().plusDays(30);
         assertRejected(ErrorCode.ACCESS_DENIED, () -> tasks.extend(provider, id, next));
@@ -95,7 +96,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void expiredRequestsLeaveTheOverviewImmediatelyAndCannotBlockNewRequests() {
-        long id = startTask();
+        UUID id = startTask();
         var release = new ProposeNegotiationRequest("没有时间");
         var first = negotiations.propose(provider, id, release);
         assertThat(tasks.pendingCount(owner)).isOne();
@@ -116,7 +117,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void submissionInvalidatesNegotiationAndOnlyTwoReturnsAreAllowed() {
-        long id = startTask();
+        UUID id = startTask();
         var release = new ProposeNegotiationRequest("临时有事");
         negotiations.propose(provider, id, release);
         jdbc.update("UPDATE tasks SET delivery_deadline=NOW()-INTERVAL 1 HOUR WHERE id=?", id);
@@ -133,9 +134,9 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
         assertThat(detail.negotiations().get(0).expiryReason()).isEqualTo(NegotiationExpiry.SUBMITTED);
         assertThat(tasks.getTaskDetail(id, provider).deliveryDeadline())
                 .isEqualTo(detail.submissions().get(0).proof().rejectedAt().plusHours(24));
-        long second = completion.submitCompletionProof(provider, id, proof).getId();
+        UUID second = completion.submitCompletionProof(provider, id, proof).getId();
         completion.rejectCompletion(owner, id, second, "请补说明");
-        long third = completion.submitCompletionProof(provider, id, proof).getId();
+        UUID third = completion.submitCompletionProof(provider, id, proof).getId();
         assertRejected(ErrorCode.TASK_STATE_CONFLICT, () -> completion.rejectCompletion(owner, id, third, "再补充"));
         completion.confirmCompletion(owner, id, third);
         assertThat(order(id)).isEqualTo("SETTLED");
@@ -143,13 +144,13 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void concurrentProposalsAndReleaseVersusSubmissionHaveOnlyOneWinner() throws Exception {
-        long id = startTask();
+        UUID id = startTask();
         var release = new ProposeNegotiationRequest("无法交接");
         assertSingleWinner(() -> negotiations.propose(owner, id, release),
                 () -> negotiations.propose(provider, id, release),
                 ErrorCode.TASK_STATE_CONFLICT);
         var pending = records.readRecord(id, owner).negotiations().get(0);
-        long responder = pending.initiatorId() == owner ? provider : owner;
+        UUID responder = pending.initiatorId().equals(owner) ? provider : owner;
         var agree = new HandleNegotiationRequest(NegotiationAction.ACCEPT, null);
         assertSingleWinner(() -> negotiations.handle(responder, id, pending.id(), agree),
                 () -> completion.submitCompletionProof(provider, id, new SubmitCompletionRequest("完成")),
@@ -163,7 +164,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void deliveryRemindersAreOncePerRoundAndTimeoutRefundsOnce() {
-        long id = tasks.createTask(asVerified(owner), form()).id();
+        UUID id = tasks.createTask(asVerified(owner), form()).id();
         var now = LocalDateTime.now().withNano(0);
         jdbc.update("UPDATE tasks SET deadline=?,delivery_deadline=? WHERE id=?",
                 now.plusMinutes(10), now.plusMinutes(20), id);
@@ -199,7 +200,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
     @ParameterizedTest
     @CsvSource({"-1,CANCELLED", "0,TIMEOUT", "1,TIMEOUT"})
     void delayedScanPreservesTheFirstExpiry(int offsetHours, NegotiationExpiry reason) {
-        long id = startTask();
+        UUID id = startTask();
         var release = negotiations.propose(provider, id, new ProposeNegotiationRequest("无法继续"));
         var now = LocalDateTime.now().withNano(0);
         var expires = now.minusHours(2);
@@ -220,7 +221,7 @@ class TaskDeliveryMySqlTest extends TaskMySqlSupport {
 
     @Test
     void delayedScanCannotAllowActionsAfterTheCancellationDeadline() {
-        long id = startTask();
+        UUID id = startTask();
         var form = new ProposeNegotiationRequest("无法继续");
         var request = negotiations.propose(provider, id, form);
         jdbc.update("UPDATE tasks SET delivery_deadline=NOW()-INTERVAL 1 DAY WHERE id=?", id);

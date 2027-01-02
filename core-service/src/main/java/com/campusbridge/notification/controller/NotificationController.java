@@ -12,7 +12,7 @@ import com.campusbridge.notification.dto.view.NotificationUnreadView;
 import com.campusbridge.notification.service.NotificationService;
 import com.campusbridge.account.security.UserPrincipal;
 import jakarta.validation.Valid;
-import jakarta.validation.constraints.Positive;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -57,7 +57,7 @@ public class NotificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<NotificationView> getNotification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long notificationId) {
+            @PathVariable UUID notificationId) {
         return ApiResponse.success(notificationService.get(principal.getUserId(), notificationId));
     }
 
@@ -69,7 +69,7 @@ public class NotificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public void deleteNotification(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long notificationId) {
+            @PathVariable UUID notificationId) {
         notificationService.delete(principal.getUserId(), notificationId);
     }
 
@@ -80,7 +80,7 @@ public class NotificationController {
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
     public ApiResponse<NotificationView> markRead(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
-            @PathVariable @Positive Long notificationId) {
+            @PathVariable UUID notificationId) {
         return ApiResponse.success(notificationService.markRead(
                 principal.getUserId(), notificationId));
     }

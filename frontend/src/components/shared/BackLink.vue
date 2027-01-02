@@ -21,9 +21,11 @@ const previousLabel = computed(() => {
   const labels: Record<string, string> = {
     'my-tasks': '我的任务', 'task-detail': '任务详情', 'task-candidates': '申请人',
     'dispute-detail': '平台处理详情',
-    'message-notifications': '通知', agent: '校园助手', home: '发现'
+    discovery: '发现', agent: '校园助手'
   }
-  return labels[String(router.resolve(previous.value).name)] || '上一页'
+  const target = router.resolve(previous.value)
+  if (target.name === 'messages') return target.query.tab === 'notifications' ? '通知' : '私信'
+  return labels[String(target.name)] || '上一页'
 })
 
 function goBack(event: MouseEvent) {

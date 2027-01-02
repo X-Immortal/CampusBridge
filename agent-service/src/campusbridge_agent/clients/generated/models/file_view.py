@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,14 +17,14 @@ class FileView:
         content_type (str):
         file_name (str):
         file_url (str):
-        id (int):
+        id (UUID):
         size (int):
     """
 
     content_type: str
     file_name: str
     file_url: str
-    id: int
+    id: UUID
     size: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -34,7 +35,7 @@ class FileView:
 
         file_url = self.file_url
 
-        id = self.id
+        id = str(self.id)
 
         size = self.size
 
@@ -61,7 +62,7 @@ class FileView:
 
         file_url = d.pop("fileUrl")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         size = d.pop("size")
 

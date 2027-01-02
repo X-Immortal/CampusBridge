@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,22 +17,22 @@ class CompletionProofView:
     Attributes:
         delivery_deadline (datetime.datetime):
         description (str):
-        id (int):
+        id (UUID):
         reject_reason (None | str):
         rejected_at (datetime.datetime | None):
         submitted_at (datetime.datetime):
-        submitter_id (int):
-        task_id (int):
+        submitter_id (UUID):
+        task_id (UUID):
     """
 
     delivery_deadline: datetime.datetime
     description: str
-    id: int
+    id: UUID
     reject_reason: None | str
     rejected_at: datetime.datetime | None
     submitted_at: datetime.datetime
-    submitter_id: int
-    task_id: int
+    submitter_id: UUID
+    task_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -39,7 +40,7 @@ class CompletionProofView:
 
         description = self.description
 
-        id = self.id
+        id = str(self.id)
 
         reject_reason: None | str
         reject_reason = self.reject_reason
@@ -52,9 +53,9 @@ class CompletionProofView:
 
         submitted_at = self.submitted_at.isoformat()
 
-        submitter_id = self.submitter_id
+        submitter_id = str(self.submitter_id)
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -80,7 +81,7 @@ class CompletionProofView:
 
         description = d.pop("description")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         def _parse_reject_reason(data: object) -> None | str:
             if data is None:
@@ -106,9 +107,9 @@ class CompletionProofView:
 
         submitted_at = datetime.datetime.fromisoformat(d.pop("submittedAt"))
 
-        submitter_id = d.pop("submitterId")
+        submitter_id = UUID(d.pop("submitterId"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         completion_proof_view = cls(
             delivery_deadline=delivery_deadline,
