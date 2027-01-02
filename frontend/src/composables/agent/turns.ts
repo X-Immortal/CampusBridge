@@ -3,6 +3,8 @@ import { formResult } from './form'
 import { isBusinessAction } from './receipt'
 import type { Pending, Timeline } from './timeline'
 
+export type PendingApproval = Pending & { approval: AgentSchema<'ApprovalDetail'> }
+
 export type TurnTimer = {
   kind: 'timer'
   itemId: string
@@ -21,6 +23,7 @@ export function indexTimeline(log: Timeline) {
   const questions = new Map<string, AgentSchema<'QuestionCard'>>()
   const submitted = new Set<string>()
   const pendingQuestions = new Map<string, Pending & { question: AgentSchema<'QuestionCard'> }>()
+  const approvals: PendingApproval[] = []
   const durations = new Map<string, number>()
   let latestInput: TimelineItem | undefined
 
@@ -50,6 +53,7 @@ export function indexTimeline(log: Timeline) {
   // 同步问题可能在当前历史页之外，仍可通过中断信息回答。
   for (const pending of log.pending) {
     if (pending.question) pendingQuestions.set(pending.question.questionId, { ...pending, question: pending.question })
+    if (pending.approval) approvals.push({ ...pending, approval: pending.approval })
   }
 
   function reply({ payload }: AgentSchema<'FormReply'>) {
@@ -57,7 +61,7 @@ export function indexTimeline(log: Timeline) {
     return formResult(payload, id ? log.surfaces.get(id) : undefined)
   }
 
-  return { calls, completedCalls, questions, pendingQuestions, submitted, durations, latestInput, reply }
+  return { calls, completedCalls, questions, pendingQuestions, approvals, submitted, durations, latestInput, reply }
 }
 
 function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {

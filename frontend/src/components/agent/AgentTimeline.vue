@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, provide, ref, watch } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
-import { ArrowDown, MessageCircleQuestionMark } from '@lucide/vue'
+import { ArrowDown, Hand, MessageCircleQuestionMark } from '@lucide/vue'
 import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
 import { questionAnswers } from '@/composables/agent/form'
@@ -88,7 +88,15 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
             </button>
             <small v-else-if="item.status === 'cancelled'" class="muted">已跳过</small>
           </section>
-          <ApprovalPanel v-else-if="item.kind === 'decision'" :approval="item.approval" :decision="item.decision" />
+          <details v-else-if="item.kind === 'decision'" class="decision tool-step">
+            <summary>
+              <Hand :size="15" aria-hidden="true" />
+              <span>{{ item.decision === 'approve' ? '已同意' : '已拒绝' }}</span>
+              {{ item.approval.actionTitle }}
+            </summary>
+            <AgentFields v-if="Object.keys(item.approval.summary).length" :data="item.approval.summary" />
+            <small class="muted">{{ item.approval.riskSummary }}</small>
+          </details>
           <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />
           <small v-else-if="item.kind === 'tool_call' && log.state !== 'waiting' && !index.completedCalls.has(item.toolCallId)" class="tool-step muted"
             :class="{ running }">
@@ -97,10 +105,10 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
           </small>
         </template>
         <RunActivity v-if="!log.startedAt && (view.busy || running)" :label="activity" />
-        <template v-for="pending in log.pending" :key="pending.interruptId">
-          <ApprovalPanel v-if="pending.approval" :approval="pending.approval" :disabled="!controls.canResume"
-            :allowed="pending.allowedDecisions" @decide="send({ type: 'resume', interrupt: pending, payload: { type: $event } })" />
-        </template>
+        <button v-if="activeQuestion && index.approvals.length" class="quiet-control review" type="button"
+          @click="activeQuestion = undefined">
+          <Hand :size="15" />查看待确认操作（{{ index.approvals.length }}）
+        </button>
       </div>
       <div ref="space" class="reply-space" aria-hidden="true" />
     </div>
@@ -109,6 +117,8 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
   <QuestionCard v-for="[id, interrupt] in index.pendingQuestions" :key="id" :card="interrupt.question"
     :open="activeQuestion === id" :disabled="!controls.canResume" @close="activeQuestion = undefined"
     @answer="send({ type: 'resume', interrupt, payload: $event })" />
+  <ApprovalPanel v-if="!activeQuestion && index.approvals.length" :requests="index.approvals" :disabled="!controls.canResume"
+    @decide="(interrupt, type) => send({ type: 'resume', interrupt, payload: { type } })" />
 </template>
 
 <style scoped>
@@ -120,7 +130,9 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 .answer + .answer { margin-top: 12px; }
 .prompts { display: grid; justify-items: start; gap: 10px; }
 .prompts p { margin: 0; line-height: 1.75; }
-.prompts button { border-radius: var(--radius-pill); }
+.prompts button, .review { align-self: flex-start; border-radius: var(--radius-pill); }
+.decision summary::before { order: 1; }
+.decision summary:not(:hover) { color: var(--color-text-muted); }
 .reply-space { transition-property: none; }
 .user + .timer, .user + .activity { margin-top: 2px; }
 .moving .user[data-anchor] + :is(.timer, .activity) { opacity: 0; }

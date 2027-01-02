@@ -159,6 +159,48 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
   }
 })
 
+browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，决定可展开复查', async page => {
+  await page.setViewportSize({ width: 375, height: 700 })
+  const publish = { toolCallId: 'publish', actionName: 'publish_task', actionTitle: '发布任务',
+    summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
+  const content = '校园开放日的活动安排。'.repeat(20)
+  const reply = { toolCallId: 'reply', actionName: 'reply_to_post', actionTitle: '回复社区帖子',
+    summary: { content, postId: 42 }, riskSummary: '回复将公开展示。' }
+  await setup(page, detail({
+    executionState: 'waiting',
+    pendingInterrupts: [publish, reply].map(approval => ({
+      interruptId: 'confirm-' + approval.toolCallId, reason: 'tool_approval', message: '', approval
+    }))
+  }))
+  const calls: AgentSchema<'StreamInput'>[] = []
+  await page.route(stream, route => {
+    const input = route.request().postDataJSON()
+    calls.push(input)
+    return respond(route, [{ type: 'RUN_FINISHED', threadId, runId: input.runId,
+      outcome: { type: 'interrupt', interrupts: [{ id: 'confirm-publish', reason: 'tool_approval',
+        metadata: { ...publish, allowedDecisions: ['reject'] } }] } }], false)
+  })
+  await page.goto(url)
+  const card = page.getByRole('region', { name: '操作确认' })
+  await card.getByText('将冻结 10 积分').waitFor()
+  await button(card, '下一项').click()
+  await card.getByText('回复将公开展示。').waitFor()
+  await button(card, '展开全部').click()
+  await card.getByText(content, { exact: true }).waitFor()
+  assert.equal(await card.evaluate(el => el.scrollWidth > el.clientWidth), false)
+  await button(card, '拒绝').click()
+  await card.getByText('将冻结 10 积分').waitFor()
+  assert.equal(await button(card, '同意').count(), 0)
+  assert.equal(await button(card, '下一项').count(), 0)
+  assert.deepEqual(calls.map(input => input.resume), [
+    [{ interruptId: 'confirm-reply', status: 'resolved', payload: { type: 'reject' } }]
+  ])
+  const decision = page.locator('.decision')
+  assert.equal(await decision.getByText(content).isVisible(), false)
+  await decision.getByText('已拒绝').click()
+  await decision.getByText(content, { exact: true }).waitFor()
+})
+
 browserTest('已同意的调用单独展示不确定结果，只有查看原图时才请求受保护的业务图片', async page => {
   const approval = { toolCallId: 'save', actionName: 'publish_task', actionTitle: '发布任务', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
   const state = detail({ timeline: [
