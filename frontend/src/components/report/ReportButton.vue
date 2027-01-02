@@ -11,7 +11,7 @@ import { useBrowsing } from '@/stores/browsing'
 
 const props = defineProps<{
   targetType: Schema<'CreateReport'>['targetType']
-  targetId?: number
+  targetId?: string
   summary?: string | null
   isReply?: boolean
   hideTrigger?: boolean

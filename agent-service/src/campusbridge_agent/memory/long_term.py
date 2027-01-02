@@ -128,7 +128,7 @@ class MemoryService:
                 self._extraction = None
                 scheduler.stop()
 
-    async def enabled(self, user_id: int) -> bool:
+    async def enabled(self, user_id: UUID) -> bool:
         try:
             return (await self.accounts.memory(user_id)).enabled
         except Exception as exc:
@@ -146,7 +146,7 @@ class MemoryService:
             raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "长期记忆尚未配置")
         return self.client
 
-    async def _search(self, user_id: int, query: str, *, top_k: int) -> list[MemoryView]:
+    async def _search(self, user_id: UUID, query: str, *, top_k: int) -> list[MemoryView]:
         result = await memory_request(
             self.configured().search(query, filters={"user_id": str(user_id)}, top_k=top_k)
         )
@@ -156,12 +156,12 @@ class MemoryService:
             if row["user_id"] == str(user_id)
         ]
 
-    async def recall(self, user_id: int) -> list[MemoryView]:
+    async def recall(self, user_id: UUID) -> list[MemoryView]:
         if not self.client or not await self.enabled(user_id):
             return []
         return await self._search(user_id, BACKGROUND_QUERY, top_k=10)
 
-    async def clear(self, user_id: int) -> None:
+    async def clear(self, user_id: UUID) -> None:
         client = self.configured()
         async with self.accounts.memory_lock(user_id):
             await client.delete_all(user_id=str(user_id))
@@ -173,12 +173,12 @@ class MemoryService:
             if remaining["results"]:
                 raise AgentError(AgentErrorCode.SERVICE_UNAVAILABLE, "部分长期记忆未能清空，请重试")
 
-    async def _require_enabled(self, user_id: int) -> "AsyncMemory":
+    async def _require_enabled(self, user_id: UUID) -> "AsyncMemory":
         if not (await self.accounts.memory(user_id)).enabled:
             raise ToolException("账号已关闭长期记忆")
         return self.configured()
 
-    async def _owned(self, user_id: int, key: str) -> "AsyncMemory":
+    async def _owned(self, user_id: UUID, key: str) -> "AsyncMemory":
         client = await self._require_enabled(user_id)
         row = await memory_request(client.get(key))
         if not row or row["user_id"] != str(user_id):

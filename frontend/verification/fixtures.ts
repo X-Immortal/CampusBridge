@@ -1,9 +1,10 @@
+import { uuid } from './uuid'
 import type { Schema } from '@/api/types'
 
 export function taskDetail(fields: Partial<Schema<'TaskDetailView'>> = {}): Schema<'TaskDetailView'> {
-  const requesterId = fields.requesterId ?? 2
+  const requesterId = fields.requesterId ?? uuid(2)
   return {
-    id: 1, title: '帮忙取件', requesterId, requesterName: '小陈', providerId: null, providerName: null,
+    id: uuid(1), title: '帮忙取件', requesterId, requesterName: '小陈', providerId: null, providerName: null,
     requesterReputation: { userId: requesterId, verified: true, completedCount: 0, positiveRate: 0, reviewCount: 0 },
     providerReputation: null, myRole: null, termsVersion: 1, status: 'OPEN', candidateCount: 0,
     category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT', campus: '仙林', location: '驿站', deliveryLocation: null,
@@ -16,9 +17,9 @@ export function taskDetail(fields: Partial<Schema<'TaskDetailView'>> = {}): Sche
   }
 }
 
-export function reply(id: number, fields: Partial<Schema<'ReplyView'>> = {}): Schema<'ReplyView'> {
+export function reply(index: number, fields: Partial<Schema<'ReplyView'>> = {}): Schema<'ReplyView'> {
   return {
-    id, postId: 1, authorId: 2, authorName: '小陈', authorAvatarUrl: null,
+    id: uuid(index), postId: uuid(1), authorId: uuid(2), authorName: '小陈', authorAvatarUrl: null,
     content: '图书馆三楼', createdAt: '2026-12-13T12:00:00', status: 'PUBLISHED',
     rootReplyId: null, parentReplyId: null, parentAuthorName: null, childCount: 0, childPreview: [],
     likedByCurrentUser: false, likeCount: 0, ...fields

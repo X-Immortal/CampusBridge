@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -20,12 +21,12 @@ class CreateConversationRequest:
     """新建或打开私聊的请求
 
     Attributes:
-        peer_user_id (int):
+        peer_user_id (UUID):
         context (MessageContext | None | Unset):
         initial_message (None | str | Unset):
     """
 
-    peer_user_id: int
+    peer_user_id: UUID
     context: MessageContext | None | Unset = UNSET
     initial_message: None | str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -33,7 +34,7 @@ class CreateConversationRequest:
     def to_dict(self) -> dict[str, Any]:
         from ..models.message_context import MessageContext
 
-        peer_user_id = self.peer_user_id
+        peer_user_id = str(self.peer_user_id)
 
         context: dict[str, Any] | None | Unset
         if isinstance(self.context, Unset):
@@ -68,7 +69,7 @@ class CreateConversationRequest:
         from ..models.message_context import MessageContext
 
         d = dict(src_dict)
-        peer_user_id = d.pop("peerUserId")
+        peer_user_id = UUID(d.pop("peerUserId"))
 
         def _parse_context(data: object) -> MessageContext | None | Unset:
             if data is None:

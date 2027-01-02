@@ -36,7 +36,7 @@ const drafts = useTaskDraft({
 const { form, editing, draftId, conflict, isDirty, leaveDialogOpen, finishLeave, saveAndLeave } = drafts
 const { loading, error, load } = useRequest<Schema<'SaveTaskDraftRequest'>>()
 const points = usePointsStore()
-const previousTaskId = computed(() => Number(route.params.taskId) || undefined)
+const previousTaskId = computed(() => String(route.params.taskId ?? '') || undefined)
 const editingTask = computed(() => route.name === 'task-edit')
 const original = ref<Schema<'TaskDetailView'>>()
 const { data: latest, error: refreshError, loading: refreshingTask, load: refreshTask } = useRequest<Schema<'TaskDetailView'>>()
@@ -106,7 +106,7 @@ async function updateTerms(body: Schema<'CreateTaskRequest'>) {
 }
 
 async function publish(body: Schema<'CreateTaskRequest'>) {
-  let taskId: number | undefined
+  let taskId: string | undefined
   const ok = await run(async () => {
     const task = editingTask.value ? await updateTerms(body) : await drafts.publish(body)
     taskId = task?.id

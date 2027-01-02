@@ -21,7 +21,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.schemas import INPUT_LIMIT
 
@@ -118,12 +118,16 @@ async def test_running_thread_can_be_cancelled_and_concurrent_run_is_refused(set
             await asyncio.wait_for(entered.wait(), timeout=10)
             response, _ = await run(client, thread, "重复运行")
             assert response.status_code == 409, response.text
-            outsider, _ = await run(client, thread, "查看", headers=auth_headers(102))
+            outsider, _ = await run(client, thread, "查看", headers=auth_headers(business_id(102)))
             assert outsider.status_code == 404
-            archived = await client.delete(f"{PREFIX}/threads/{thread}", headers=auth_headers(102))
+            archived = await client.delete(
+                f"{PREFIX}/threads/{thread}", headers=auth_headers(business_id(102))
+            )
             assert archived.status_code == 404
             path = f"{PREFIX}/threads/{thread}/stop"
-            assert (await client.post(path, headers=auth_headers(102))).status_code == 404
+            assert (
+                await client.post(path, headers=auth_headers(business_id(102)))
+            ).status_code == 404
             assert (await client.post(path, headers=auth_headers())).status_code == 200
             await asyncio.wait_for(stopped.wait(), timeout=10)
             _, events = await asyncio.wait_for(running, timeout=10)
@@ -183,7 +187,10 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
                     "components": [
                         {"id": "root", "component": "Text", "text": {"path": "/items/0/title"}}
                     ],
-                    "data_model": {"items": [{"taskId": 69, "title": "old"}], "total": 1},
+                    "data_model": {
+                        "items": [{"taskId": business_id(69), "title": "old"}],
+                        "total": 1,
+                    },
                 },
             )
         )
@@ -222,7 +229,7 @@ async def test_timeline_pages_retain_the_original_inline_surface(settings):
         ops = whole[1]["operations"]
         assert ops == snapshot["content"]["a2ui_operations"]
         assert len(ops) == 3 and ops[-1]["updateDataModel"]["value"] == {
-            "items": [{"taskId": 69, "title": "old"}],
+            "items": [{"taskId": business_id(69), "title": "old"}],
             "total": 1,
         }
         assert "new" not in str(ops)
@@ -291,7 +298,7 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
                         {"id": "label", "component": "Text", "text": {"path": "/items/0/title"}},
                     ],
                     "data_model": {
-                        "items": [{"taskId": 69, "title": "代取快递"}],
+                        "items": [{"taskId": business_id(69), "title": "代取快递"}],
                         "total": 1,
                         **extra,
                     },
@@ -302,8 +309,8 @@ async def test_user_action_is_a_structured_message_and_preserves_preview(setting
         assert finished(first)
 
         action = button_action(first)
-        refs = [{"type": "post", "postId": 125}]
-        assert action["context"] == {"task_id": 69, **extra}
+        refs = [{"type": "post", "postId": business_id(125)}]
+        assert action["context"] == {"task_id": business_id(69), **extra}
         response, events = await run(
             client,
             thread,
@@ -342,7 +349,7 @@ async def test_run_input_rejects_ambiguous_or_history_only_triggers(settings):
             "name": "open_detail",
             "surfaceId": "tasks",
             "sourceComponentId": "root",
-            "context": {"taskId": 69},
+            "context": {"taskId": business_id(69)},
         }
         resume = [{"interruptId": "int-1", "status": "resolved", "payload": {"ok": True}}]
 
@@ -399,7 +406,9 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
     model = ScriptedModel()
     stub.task["requesterId"] = 202
     model.enqueue(
-        tool_call("accept_task_directly", {"taskId": 69, "termsVersion": 3}, "call_accept")
+        tool_call(
+            "accept_task_directly", {"taskId": business_id(69), "termsVersion": 3}, "call_accept"
+        )
     )
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -411,7 +420,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
             "name": "open_detail",
             "surfaceId": "tasks",
             "sourceComponentId": "root",
-            "context": {"taskId": 69},
+            "context": {"taskId": business_id(69)},
         }
         blocked_text, _ = await run(client, thread, "算了，先查查余额")
         assert blocked_text.status_code == 409
@@ -454,7 +463,7 @@ async def test_pending_interrupt_rejects_non_resume_inputs_without_polluting_pre
 async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):
     client, model, _ = agent
     thread = await create_thread(client)
-    event = {"name": "view", "context": {"taskId": 69, "note": '地点\n"东门"'}}
+    event = {"name": "view", "context": {"taskId": business_id(69), "note": '地点\n"东门"'}}
     action = {**event, "surfaceId": "tasks", "sourceComponentId": "root"}
     length = len(json.dumps(action, ensure_ascii=False, separators=(",", ":")))
     event["context"]["note"] += "甲" * (INPUT_LIMIT - length)
@@ -466,7 +475,10 @@ async def test_button_submits_bound_content_up_to_the_user_message_limit(agent):
                 "component": "Button",
                 "child": "caption",
                 "action": {
-                    "event": {"name": "view", "context": {"taskId": 69, "note": {"path": "/note"}}}
+                    "event": {
+                        "name": "view",
+                        "context": {"taskId": business_id(69), "note": {"path": "/note"}},
+                    }
                 },
             },
             {"id": "caption", "component": "Text", "text": "查看"},
@@ -516,10 +528,13 @@ async def test_invalid_component_returns_a_tool_error_and_allows_correction(agen
 async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["GET", "/tasks/69/applications"] = [
-        {**candidate(7, 202, "小桥", "下午有空"), "createdAt": "2026-05-07T12:00:00Z"}
+    stub.routes["GET", f"/tasks/{business_id(69)}/applications"] = [
+        {
+            **candidate(business_id(7), business_id(202), "小桥", "下午有空"),
+            "createdAt": "2026-05-07T12:00:00Z",
+        }
     ]
-    model.enqueue(tool_call("list_task_applications", {"taskId": 69}, "people"))
+    model.enqueue(tool_call("list_task_applications", {"taskId": business_id(69)}, "people"))
     _, listed = await run(client, thread, "有哪些人申请了？")
     people = next(json.loads(e["content"]) for e in listed if e["type"] == "TOOL_CALL_RESULT")
     assert people[0]["college"] == "软件学院" and people[0]["bio"] == "周末有空"
@@ -573,18 +588,18 @@ async def test_model_can_bind_selected_fields_and_preserve_the_inline_snapshot(a
 async def test_invalid_business_references_are_rejected_before_execution(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    task = {"type": "task", "taskId": 69}
+    task = {"type": "task", "taskId": business_id(69)}
     for refs in (
-        {"taskId": 69},
-        [{"taskId": 69}],
-        [{"type": "unknown", "taskId": 69}],
-        [task, {"type": "application", "applicationId": 21}],
-        [{"type": "proof", "proofId": 3}],
-        [{"type": "reply", "replyId": 7}],
+        {"taskId": business_id(69)},
+        [{"taskId": business_id(69)}],
+        [{"type": "unknown", "taskId": business_id(69)}],
+        [task, {"type": "application", "applicationId": business_id(21)}],
+        [{"type": "proof", "proofId": business_id(3)}],
+        [{"type": "reply", "replyId": business_id(7)}],
         [{"type": "draft", "draftVersion": 4}],
         [{"type": "task", "termsVersion": 5}],
         [{**task, "termsVersion": 0}],
-        [{**task, "draftId": 4}],
+        [{**task, "draftId": business_id(4)}],
     ):
         response, _ = await run(client, thread, "查看", forwardedProps={"references": refs})
         assert response.status_code == 400, refs
@@ -597,12 +612,12 @@ async def test_business_references_stay_in_order_on_their_own_message(agent):
     client, model, stub = agent
     thread = await create_thread(client)
     refs = [
-        {"type": "task", "taskId": 72, "termsVersion": 1},
-        {"type": "task", "taskId": 69, "termsVersion": 3},
-        {"type": "post", "postId": 125},
-        {"type": "draft", "draftId": 18},
-        {"type": "application", "taskId": 69, "applicationId": 21},
-        {"type": "application", "taskId": 69, "applicationId": 8},
+        {"type": "task", "taskId": business_id(72), "termsVersion": 1},
+        {"type": "task", "taskId": business_id(69), "termsVersion": 3},
+        {"type": "post", "postId": business_id(125)},
+        {"type": "draft", "draftId": business_id(18)},
+        {"type": "application", "taskId": business_id(69), "applicationId": business_id(21)},
+        {"type": "application", "taskId": business_id(69), "applicationId": business_id(8)},
     ]
     _, events = await run(
         client, thread, "先不用查询，看看这条引用", forwardedProps={"references": refs}

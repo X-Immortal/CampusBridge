@@ -11,7 +11,7 @@ import { useSessionStore } from '@/stores/session'
 import { useAction } from '@/composables/useRequest'
 import ProfileLandscape from './ProfileLandscape.vue'
 
-const props = defineProps<{ userId: number; profile: Result<'getUserHomepage'>; isSelf: boolean }>()
+const props = defineProps<{ userId: string; profile: Result<'getUserHomepage'>; isSelf: boolean }>()
 const emit = defineEmits<{ refresh: []; people: [kind: 'following' | 'followers'] }>()
 const session = useSessionStore()
 const browsing = useBrowsing()

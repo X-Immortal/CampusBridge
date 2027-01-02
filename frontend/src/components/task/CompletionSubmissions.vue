@@ -12,7 +12,7 @@ const props = defineProps<{
   title?: string
   submissions?: Schema<'CompletionSubmissionView'>[]
   showAuthors?: boolean
-  userNames?: Record<number, string>
+  userNames?: Record<string, string>
 }>()
 
 const route = useRoute()
@@ -22,7 +22,7 @@ const visible = computed(() => {
   return route.meta.admin || expanded.value || items.length <= 3 ? items : items.slice(0, 2)
 })
 
-function authorLabel(userId?: number) {
+function authorLabel(userId?: string) {
   if (!userId) return ''
   return props.userNames?.[userId] || `用户 #${userId}`
 }
@@ -38,9 +38,9 @@ function authorLabel(userId?: number) {
     <EmptyState v-if="!submissions?.length" text="暂无提交记录" />
     <div v-else class="submission-list">
       <article v-for="{ proof, attachments } in visible" :key="proof?.id" class="submission-item"
-        :data-notice-target="proof?.id === Number(route.query.proof) || undefined">
+        :data-notice-target="proof?.id === route.query.proof || undefined">
         <div class="submission-item__meta tabular">
-          <strong v-if="proof?.id === Number(route.query.proof)">这条通知对应的提交</strong>
+          <strong v-if="proof?.id === route.query.proof">这条通知对应的提交</strong>
           <template v-if="showAuthors && proof?.submitterId">
             <BrowseLink
               class="link-title"

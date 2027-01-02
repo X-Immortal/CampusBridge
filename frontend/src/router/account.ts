@@ -1,3 +1,4 @@
+import { uuidPattern } from '@/api/uuid'
 import type { RouteRecordRaw } from 'vue-router'
 import AuthLayout from '@/layouts/AuthLayout.vue'
 
@@ -35,9 +36,9 @@ export default [
     meta: { title: '积分账户', auth: true, section: 'account' }
   },
   {
-    path: 'users/:userId(\\d+)', name: 'user-profile',
+    path: `users/:userId(${uuidPattern})`, name: 'user-profile',
     component: () => import('@/views/account/PublicProfileView.vue'),
-    props: route => ({ userId: Number(route.params.userId) }),
+    props: route => ({ userId: String(route.params.userId ?? '') }),
     meta: { title: '个人主页', section: 'account', layout: 'profile' }
   }
 ] satisfies RouteRecordRaw[]

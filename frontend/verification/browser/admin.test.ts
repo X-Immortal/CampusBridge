@@ -1,9 +1,10 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import type { Page } from 'playwright'
 import { browserTest, button, conflict, me, mockOpenDispute, result } from './fixture'
 
 async function signInAdmin(page: Page) {
-  const accessToken = 'test.' + btoa(JSON.stringify({ sub: '9', sid: 'admin', role: 'ADMIN' })) + '.test'
+  const accessToken = 'test.' + btoa(JSON.stringify({ sub: uuid(9), sid: 'admin', role: 'ADMIN' })) + '.test'
   await page.route('**/api/v1/auth/refresh', route => result(route, { accessToken }))
   await page.route('**/api/v1/admin/dashboard/todos', route => result(route, []))
 }
@@ -12,7 +13,7 @@ browserTest('用户封禁只在限时封禁时提交天数，再次打开恢复�
   await signInAdmin(page)
   await page.route('**/api/v1/admin/users?*', route => result(route, { items: [{ ...me, enabled: true }], total: 1 }))
   const payloads: unknown[] = []
-  await page.route('**/api/v1/admin/users/2/disable', route => {
+  await page.route(`**/api/v1/admin/users/${uuid(2)}/disable`, route => {
     payloads.push(route.request().postDataJSON())
     return result(route, null)
   })
@@ -32,12 +33,12 @@ browserTest('用户封禁只在限时封禁时提交天数，再次打开恢复�
 browserTest('举报列表只请求当前视图，返回时刷新原页，切换视图后回到第一页', async page => {
   await signInAdmin(page)
   const queries: string[] = []
-  const report = { id: 7, targetType: 'POST', targetId: 10, status: 'PENDING', reason: '重复信息' }
-  await page.route('**/api/v1/admin/reports/7', route => result(route, report))
+  const report = { id: uuid(7), targetType: 'POST', targetId: uuid(10), status: 'PENDING', reason: '重复信息' }
+  await page.route(`**/api/v1/admin/reports/${uuid(7)}`, route => result(route, report))
   await page.route('**/api/v1/admin/reports/targets?*', route => {
     const params = new URL(route.request().url()).searchParams
     queries.push(`对象/${params.get('page')}`)
-    const group = { targetType: 'POST', targetId: 10, reportCount: 1, latestReportId: 7, targetSummary: '帖子摘要' }
+    const group = { targetType: 'POST', targetId: uuid(10), reportCount: 1, latestReportId: uuid(7), targetSummary: '帖子摘要' }
     return result(route, { items: [group], total: 1, size: 20 })
   })
   await page.route('**/api/v1/admin/reports?*', route => {
@@ -53,7 +54,7 @@ browserTest('举报列表只请求当前视图，返回时刷新原页，切换�
   await page.locator('.el-pager').getByText('2', { exact: true }).click()
   await page.getByText('工单内容 3').waitFor()
   await page.getByRole('link', { name: '处理工单' }).click()
-  await page.getByRole('heading', { name: '举报工单 #7' }).waitFor()
+  await page.getByRole('heading', { name: `举报工单 #${uuid(7)}` }).waitFor()
   await page.goBack()
   await page.getByText('工单内容 4').waitFor()
   await page.setViewportSize({ width: 390, height: 780 })
@@ -130,16 +131,16 @@ browserTest('实名审核只提交确认的关键词，切换状态保留搜索�
 
 browserTest('合并处分携带原举报范围，取消封禁后不再提交天数', async page => {
   await signInAdmin(page)
-  const scope = { latestReportId: 8, reportCount: 2 }
-  await page.route('**/api/v1/admin/reports/7', route => result(route, {
-    id: 7, targetType: 'POST', targetId: 10, targetOwnerId: 4, status: 'PENDING', scope
+  const scope = { latestReportId: uuid(8), reportCount: 2 }
+  await page.route(`**/api/v1/admin/reports/${uuid(7)}`, route => result(route, {
+    id: uuid(7), targetType: 'POST', targetId: uuid(10), targetOwnerId: uuid(4), status: 'PENDING', scope
   }))
   let submitted: unknown
-  await page.route('**/api/v1/admin/reports/7/punish', route => {
+  await page.route(`**/api/v1/admin/reports/${uuid(7)}/punish`, route => {
     submitted = route.request().postDataJSON()
     return result(route, null)
   })
-  await page.goto('/admin/reports/7')
+  await page.goto(`/admin/reports/${uuid(7)}`)
   await page.getByRole('button', { name: '合并处分' }).click()
   const dialog = page.getByRole('dialog', { name: '合并处分' })
   await dialog.getByText('一般', { exact: true }).click()
@@ -161,15 +162,15 @@ browserTest('裁决时发现新材料，保留说明并按最新材料重新选�
   await signInAdmin(page)
   const detail = await mockOpenDispute(page)
   const submissions: unknown[] = []
-  await page.route('**/api/v1/admin/disputes/3/ruling', route => {
+  await page.route(`**/api/v1/admin/disputes/${uuid(3)}/ruling`, route => {
     submissions.push(route.request().postDataJSON())
     if (submissions.length === 1) {
-      detail.latestEvidenceId = 5
+      detail.evidenceVersion = 5
       return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '有新的补充材料' } })
     }
     return result(route, null)
   })
-  await page.goto('/admin/disputes/3')
+  await page.goto(`/admin/disputes/${uuid(3)}`)
   const open = page.getByRole('button', { name: '提交裁决' })
   const dialog = page.getByRole('dialog', { name: '处理任务争议' })
   const explanation = dialog.getByRole('textbox')
@@ -183,7 +184,7 @@ browserTest('裁决时发现新材料，保留说明并按最新材料重新选�
     await dialog.getByRole('button', { name: '提交最终裁决' }).click()
     await dialog.waitFor({ state: 'hidden' })
   }
-  assert.deepEqual(submissions, [4, 5].map(latestEvidenceId => ({ ruling: 'FAVOR_PROVIDER', note, latestEvidenceId })))
+  assert.deepEqual(submissions, [4, 5].map(evidenceVersion => ({ ruling: 'FAVOR_PROVIDER', note, evidenceVersion })))
 })
 
 for (const queue of ['verifications', 'content-reviews']) {
@@ -195,17 +196,17 @@ for (const queue of ['verifications', 'content-reviews']) {
       const path = '/admin/' + queue
       const api = '**/api/v1' + path
       const item = verification
-        ? { id: 47, status: 'PENDING', studentNumber: '12345678', realName: '测试同学', school: '测试大学' }
-        : { id: 47, status: 'PENDING', targetType: 'POST', targetId: 2, textSnapshot: { title: '测试标题' } }
+        ? { id: uuid(47), status: 'PENDING', studentNumber: '12345678', realName: '测试同学', school: '测试大学' }
+        : { id: uuid(47), status: 'PENDING', targetType: 'POST', targetId: uuid(2), textSnapshot: { title: '测试标题' } }
       const writes: unknown[] = []
       await page.route(api + '?*', route => result(route, { items: writes.length ? [] : [item], total: writes.length ? 0 : 1 }))
-      await page.route(api + '/47', route => result(route, item))
-      await page.route(api + '/47/' + (approve ? 'approve' : 'reject'), route => {
+      await page.route(api + `/${uuid(47)}`, route => result(route, item))
+      await page.route(api + `/${uuid(47)}/` + (approve ? 'approve' : 'reject'), route => {
         const req = route.request()
         writes.push([req.method(), req.postDataJSON()])
         return result(route, null)
       })
-      await page.goto(verification ? path : path + '/47')
+      await page.goto(verification ? path : path + `/${uuid(47)}`)
       if (verification) await button(page, '审核').click()
       if (approve) {
         await button(page, '通过').click()
@@ -231,9 +232,9 @@ browserTest('争议被其他管理员抢先认领时刷新队列并收起认领�
   await signInAdmin(page)
   let attempts = 0
   await page.route('**/api/v1/admin/disputes?*', route => result(route, {
-    total: 1, items: [{ id: 3, taskId: 1, status: 'OPEN', handlerId: attempts ? 8 : undefined }]
+    total: 1, items: [{ id: uuid(3), taskId: uuid(1), status: 'OPEN', handlerId: attempts ? 8 : undefined }]
   }))
-  await page.route('**/api/v1/admin/disputes/3/claim', route => {
+  await page.route(`**/api/v1/admin/disputes/${uuid(3)}/claim`, route => {
     attempts++
     return conflict(route)
   })
@@ -248,16 +249,16 @@ browserTest('争议被其他管理员抢先认领时刷新队列并收起认领�
 
 browserTest('合并驳回携带已核对的举报范围和说明，不附带处分字段', async page => {
   await signInAdmin(page)
-  const scope = { latestReportId: 8, reportCount: 2 }
-  await page.route('**/api/v1/admin/reports/7', route => result(route, {
-    id: 7, targetType: 'POST', targetId: 10, targetOwnerId: 4, status: 'PENDING', scope
+  const scope = { latestReportId: uuid(8), reportCount: 2 }
+  await page.route(`**/api/v1/admin/reports/${uuid(7)}`, route => result(route, {
+    id: uuid(7), targetType: 'POST', targetId: uuid(10), targetOwnerId: uuid(4), status: 'PENDING', scope
   }))
   const writes: unknown[] = []
-  await page.route('**/api/v1/admin/reports/7/dismiss', route => {
+  await page.route(`**/api/v1/admin/reports/${uuid(7)}/dismiss`, route => {
     writes.push(route.request().postDataJSON())
     return result(route, null)
   })
-  await page.goto('/admin/reports/7')
+  await page.goto(`/admin/reports/${uuid(7)}`)
   await button(page, '合并驳回').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox').fill('  证据不足  ')
@@ -271,7 +272,7 @@ browserTest('解禁二次确认后刷新账号状态', async page => {
   const writes: string[] = []
   await page.route('**/api/v1/admin/users?*', route =>
     result(route, { items: [{ ...me, enabled: writes.length > 0 }], total: 1 }))
-  await page.route('**/api/v1/admin/users/2/enable', route => {
+  await page.route(`**/api/v1/admin/users/${uuid(2)}/enable`, route => {
     writes.push(route.request().method())
     return result(route, null)
   })
@@ -298,11 +299,11 @@ browserTest('普通用户直达管理页面时回到发现，不查询管理数�
 browserTest('管理员直达普通用户任务页时转到运营看板，不读取任务详情', async page => {
   await signInAdmin(page)
   const requests: string[] = []
-  await page.route('**/api/v1/tasks/1', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => {
     requests.push(route.request().url())
     return result(route, null)
   })
-  await page.goto('/tasks/1')
+  await page.goto(`/tasks/${uuid(1)}`)
   await page.waitForURL('/admin')
   await page.getByRole('heading', { name: '运营看板' }).waitFor()
   assert.deepEqual(requests, [])

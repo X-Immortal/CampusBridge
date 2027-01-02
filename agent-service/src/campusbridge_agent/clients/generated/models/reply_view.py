@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,37 +20,37 @@ class ReplyView:
 
     Attributes:
         author_avatar_url (None | str):
-        author_id (int):
+        author_id (UUID):
         author_name (None | str):
         child_count (int):
         child_preview (list[ReplyView]):
         content (str):
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         like_count (int):
         liked_by_current_user (bool):
         parent_author_name (None | str):
-        parent_reply_id (int | None):
-        post_id (int):
-        root_reply_id (int | None):
+        parent_reply_id (None | UUID):
+        post_id (UUID):
+        root_reply_id (None | UUID):
         status (ReplyViewStatus):
         parent_content_preview (str | Unset): 我的回复中直接引用的可见评论摘要
     """
 
     author_avatar_url: None | str
-    author_id: int
+    author_id: UUID
     author_name: None | str
     child_count: int
     child_preview: list[ReplyView]
     content: str
     created_at: datetime.datetime
-    id: int
+    id: UUID
     like_count: int
     liked_by_current_user: bool
     parent_author_name: None | str
-    parent_reply_id: int | None
-    post_id: int
-    root_reply_id: int | None
+    parent_reply_id: None | UUID
+    post_id: UUID
+    root_reply_id: None | UUID
     status: ReplyViewStatus
     parent_content_preview: str | Unset = UNSET
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -58,7 +59,7 @@ class ReplyView:
         author_avatar_url: None | str
         author_avatar_url = self.author_avatar_url
 
-        author_id = self.author_id
+        author_id = str(self.author_id)
 
         author_name: None | str
         author_name = self.author_name
@@ -74,7 +75,7 @@ class ReplyView:
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         like_count = self.like_count
 
@@ -83,13 +84,19 @@ class ReplyView:
         parent_author_name: None | str
         parent_author_name = self.parent_author_name
 
-        parent_reply_id: int | None
-        parent_reply_id = self.parent_reply_id
+        parent_reply_id: None | str
+        if isinstance(self.parent_reply_id, UUID):
+            parent_reply_id = str(self.parent_reply_id)
+        else:
+            parent_reply_id = self.parent_reply_id
 
-        post_id = self.post_id
+        post_id = str(self.post_id)
 
-        root_reply_id: int | None
-        root_reply_id = self.root_reply_id
+        root_reply_id: None | str
+        if isinstance(self.root_reply_id, UUID):
+            root_reply_id = str(self.root_reply_id)
+        else:
+            root_reply_id = self.root_reply_id
 
         status = self.status.value
 
@@ -132,7 +139,7 @@ class ReplyView:
 
         author_avatar_url = _parse_author_avatar_url(d.pop("authorAvatarUrl"))
 
-        author_id = d.pop("authorId")
+        author_id = UUID(d.pop("authorId"))
 
         def _parse_author_name(data: object) -> None | str:
             if data is None:
@@ -154,7 +161,7 @@ class ReplyView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         like_count = d.pop("likeCount")
 
@@ -167,19 +174,35 @@ class ReplyView:
 
         parent_author_name = _parse_parent_author_name(d.pop("parentAuthorName"))
 
-        def _parse_parent_reply_id(data: object) -> int | None:
+        def _parse_parent_reply_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                parent_reply_id_type_0 = UUID(data)
+
+                return parent_reply_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         parent_reply_id = _parse_parent_reply_id(d.pop("parentReplyId"))
 
-        post_id = d.pop("postId")
+        post_id = UUID(d.pop("postId"))
 
-        def _parse_root_reply_id(data: object) -> int | None:
+        def _parse_root_reply_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                root_reply_id_type_0 = UUID(data)
+
+                return root_reply_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         root_reply_id = _parse_root_reply_id(d.pop("rootReplyId"))
 

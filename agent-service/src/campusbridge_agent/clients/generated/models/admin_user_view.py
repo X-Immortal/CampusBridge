@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,7 +25,7 @@ class AdminUserView:
         enabled (bool):
         nickname (None | str):
         role (AdminUserViewRole):
-        user_id (int):
+        user_id (UUID):
         verified (bool):
     """
 
@@ -36,7 +37,7 @@ class AdminUserView:
     enabled: bool
     nickname: None | str
     role: AdminUserViewRole
-    user_id: int
+    user_id: UUID
     verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -64,7 +65,7 @@ class AdminUserView:
 
         role = self.role.value
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         verified = self.verified
 
@@ -135,7 +136,7 @@ class AdminUserView:
 
         role = AdminUserViewRole(d.pop("role"))
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         verified = d.pop("verified")
 

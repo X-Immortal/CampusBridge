@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -17,8 +18,8 @@ T = TypeVar("T", bound="TaskCandidateView")
 class TaskCandidateView:
     """
     Attributes:
-        applicant_id (int):
-        application_id (int):
+        applicant_id (UUID):
+        application_id (UUID):
         avatar_url (None | str):
         bio (None | str):
         campus (Campus | None):
@@ -33,8 +34,8 @@ class TaskCandidateView:
         verified (bool):
     """
 
-    applicant_id: int
-    application_id: int
+    applicant_id: UUID
+    application_id: UUID
     avatar_url: None | str
     bio: None | str
     campus: Campus | None
@@ -50,9 +51,9 @@ class TaskCandidateView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        applicant_id = self.applicant_id
+        applicant_id = str(self.applicant_id)
 
-        application_id = self.application_id
+        application_id = str(self.application_id)
 
         avatar_url: None | str
         avatar_url = self.avatar_url
@@ -112,9 +113,9 @@ class TaskCandidateView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        applicant_id = d.pop("applicantId")
+        applicant_id = UUID(d.pop("applicantId"))
 
-        application_id = d.pop("applicationId")
+        application_id = UUID(d.pop("applicationId"))
 
         def _parse_avatar_url(data: object) -> None | str:
             if data is None:

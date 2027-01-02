@@ -1,3 +1,4 @@
+import { uuidPattern } from '@/api/uuid'
 import type { RouteRecordRaw } from 'vue-router'
 
 const messages = () => import('@/views/chat/MessagesView.vue')
@@ -18,10 +19,10 @@ export default [
     redirect: to => ({ name: 'message-notifications', query: { ...to.query, kind: to.params.channel } })
   },
   {
-    path: 'workspace/messages/:conversationId(\\d+)', name: 'message-thread',
+    path: `workspace/messages/:conversationId(${uuidPattern})`, name: 'message-thread',
     component: messages, meta: { title: '私信', auth: true, section: 'messages', layout: 'thread' }
   },
   {
-    path: 'conversations/:conversationId(\\d+)', redirect: to => ({ name: 'message-thread', params: to.params })
+    path: `conversations/:conversationId(${uuidPattern})`, redirect: to => ({ name: 'message-thread', params: to.params })
   }
 ] satisfies RouteRecordRaw[]

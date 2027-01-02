@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    id: int,
+    id: UUID,
     *,
     body: DisputeEvidenceRequest,
 ) -> dict[str, Any]:
@@ -85,7 +86,7 @@ def _build_response(
 
 
 def sync_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisputeEvidenceRequest,
@@ -93,7 +94,7 @@ def sync_detailed(
     """提交文字举证
 
     Args:
-        id (int):
+        id (UUID):
         body (DisputeEvidenceRequest): 补充举证的文字说明
 
     Raises:
@@ -117,7 +118,7 @@ def sync_detailed(
 
 
 def sync(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisputeEvidenceRequest,
@@ -125,7 +126,7 @@ def sync(
     """提交文字举证
 
     Args:
-        id (int):
+        id (UUID):
         body (DisputeEvidenceRequest): 补充举证的文字说明
 
     Raises:
@@ -144,7 +145,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisputeEvidenceRequest,
@@ -152,7 +153,7 @@ async def asyncio_detailed(
     """提交文字举证
 
     Args:
-        id (int):
+        id (UUID):
         body (DisputeEvidenceRequest): 补充举证的文字说明
 
     Raises:
@@ -174,7 +175,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisputeEvidenceRequest,
@@ -182,7 +183,7 @@ async def asyncio(
     """提交文字举证
 
     Args:
-        id (int):
+        id (UUID):
         body (DisputeEvidenceRequest): 补充举证的文字说明
 
     Raises:

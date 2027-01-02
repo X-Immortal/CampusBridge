@@ -12,7 +12,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 
-const props = defineProps<{ userId: number; kind: 'following' | 'followers' }>()
+const props = defineProps<{ userId: string; kind: 'following' | 'followers' }>()
 const page = ref(1)
 const { data, loading, error, load } = useRequest<Schema<'PagedResultUserFollowView'>>()
 

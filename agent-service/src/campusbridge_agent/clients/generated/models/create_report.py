@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -17,13 +18,13 @@ class CreateReport:
     Attributes:
         description (str):
         reason (str):
-        target_id (int):
+        target_id (UUID):
         target_type (CreateReportTargetType):
     """
 
     description: str
     reason: str
-    target_id: int
+    target_id: UUID
     target_type: CreateReportTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -32,7 +33,7 @@ class CreateReport:
 
         reason = self.reason
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
         target_type = self.target_type.value
 
@@ -56,7 +57,7 @@ class CreateReport:
 
         reason = d.pop("reason")
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
         target_type = CreateReportTargetType(d.pop("targetType"))
 

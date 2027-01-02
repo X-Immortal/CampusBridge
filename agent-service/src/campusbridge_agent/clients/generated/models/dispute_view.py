@@ -21,21 +21,23 @@ class DisputeView:
     """
     Attributes:
         dispute (TaskDisputeView): 履约争议。管理列表仅返回摘要，发起人、发起角色和原因均为 null
+        evidence_version (int): 双方累计补证次数，裁决时用于校验是否新增证据
         history (list[TaskHistoryView]):
         images (list[Evidence]):
-        latest_evidence_id (int): 最新补证的任务历史编号，无补证为 0
         submissions (list[CompletionSubmissionView]):
     """
 
     dispute: TaskDisputeView
+    evidence_version: int
     history: list[TaskHistoryView]
     images: list[Evidence]
-    latest_evidence_id: int
     submissions: list[CompletionSubmissionView]
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         dispute = self.dispute.to_dict()
+
+        evidence_version = self.evidence_version
 
         history = []
         for history_item_data in self.history:
@@ -47,8 +49,6 @@ class DisputeView:
             images_item = images_item_data.to_dict()
             images.append(images_item)
 
-        latest_evidence_id = self.latest_evidence_id
-
         submissions = []
         for submissions_item_data in self.submissions:
             submissions_item = submissions_item_data.to_dict()
@@ -59,9 +59,9 @@ class DisputeView:
         field_dict.update(
             {
                 "dispute": dispute,
+                "evidenceVersion": evidence_version,
                 "history": history,
                 "images": images,
-                "latestEvidenceId": latest_evidence_id,
                 "submissions": submissions,
             }
         )
@@ -78,6 +78,8 @@ class DisputeView:
         d = dict(src_dict)
         dispute = TaskDisputeView.from_dict(d.pop("dispute"))
 
+        evidence_version = d.pop("evidenceVersion")
+
         history = []
         _history = d.pop("history")
         for history_item_data in _history:
@@ -92,8 +94,6 @@ class DisputeView:
 
             images.append(images_item)
 
-        latest_evidence_id = d.pop("latestEvidenceId")
-
         submissions = []
         _submissions = d.pop("submissions")
         for submissions_item_data in _submissions:
@@ -103,9 +103,9 @@ class DisputeView:
 
         dispute_view = cls(
             dispute=dispute,
+            evidence_version=evidence_version,
             history=history,
             images=images,
-            latest_evidence_id=latest_evidence_id,
             submissions=submissions,
         )
 

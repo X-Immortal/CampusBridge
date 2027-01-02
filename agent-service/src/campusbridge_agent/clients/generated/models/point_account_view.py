@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,14 +19,14 @@ class PointAccountView:
         checked_in_today (bool):
         frozen_balance (int):
         recent_check_in_dates (list[datetime.date]): 最近 7 天内已签到的日期，倒序
-        user_id (int):
+        user_id (UUID):
     """
 
     balance: int
     checked_in_today: bool
     frozen_balance: int
     recent_check_in_dates: list[datetime.date]
-    user_id: int
+    user_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -40,7 +41,7 @@ class PointAccountView:
             recent_check_in_dates_item = recent_check_in_dates_item_data.isoformat()
             recent_check_in_dates.append(recent_check_in_dates_item)
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -74,7 +75,7 @@ class PointAccountView:
 
             recent_check_in_dates.append(recent_check_in_dates_item)
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         point_account_view = cls(
             balance=balance,

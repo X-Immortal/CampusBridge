@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -14,7 +15,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    id: int,
+    id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -83,7 +84,7 @@ def _build_response(
 
 
 def sync_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseVerificationReviewView | ErrorResponse]:
@@ -92,7 +93,7 @@ def sync_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -114,7 +115,7 @@ def sync_detailed(
 
 
 def sync(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseVerificationReviewView | ErrorResponse | None:
@@ -123,7 +124,7 @@ def sync(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -140,7 +141,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[ApiResponseVerificationReviewView | ErrorResponse]:
@@ -149,7 +150,7 @@ async def asyncio_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -169,7 +170,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    id: int,
+    id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> ApiResponseVerificationReviewView | ErrorResponse | None:
@@ -178,7 +179,7 @@ async def asyncio(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        id (int):
+        id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

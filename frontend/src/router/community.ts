@@ -1,3 +1,4 @@
+import { uuidPattern } from '@/api/uuid'
 import { useSessionStore } from '@/stores/session'
 import type { RouteRecordRaw } from 'vue-router'
 
@@ -12,12 +13,12 @@ export default [
     meta: { title: '发布帖子', auth: true, layout: 'post-editor' }
   },
   {
-    path: 'posts/:postId(\\d+)/edit', name: 'post-edit',
+    path: `posts/:postId(${uuidPattern})/edit`, name: 'post-edit',
     component: postEditor,
     meta: { title: '编辑帖子', auth: true, layout: 'post-editor' }
   },
   {
-    path: 'posts/:postId(\\d+)', name: 'post-detail',
+    path: `posts/:postId(${uuidPattern})`, name: 'post-detail',
     component: () => import('@/views/community/PostDetailView.vue'),
     meta: { title: '帖子详情', section: 'home', inheritSection: true, layout: 'post' }
   },
@@ -39,7 +40,7 @@ export default [
     meta: { title: '我的举报', auth: true, section: 'account' }
   },
   {
-    path: 'workspace/reports/:reportId(\\d+)/decision', name: 'report-decision',
+    path: `workspace/reports/:reportId(${uuidPattern})/decision`, name: 'report-decision',
     component: () => import('@/views/report/ReportDecisionView.vue'),
     meta: { title: '举报处理结果', auth: true, section: 'messages' }
   }

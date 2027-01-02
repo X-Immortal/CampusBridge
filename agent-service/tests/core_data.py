@@ -2,6 +2,7 @@
 
 import httpx2
 from pydantic import JsonValue
+from support import business_id
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 from campusbridge_agent.schemas import JsonObject
@@ -30,10 +31,10 @@ def envelope(data: object) -> dict[str, object]:
     }
 
 
-def draft_view(draft_id: int, **fields: JsonValue) -> JsonObject:
+def draft_view(draft_id: str, **fields: JsonValue) -> JsonObject:
     return {
         "id": draft_id,
-        "requesterId": 101,
+        "requesterId": business_id(101),
         "draftVersion": 1,
         "title": None,
         "category": None,
@@ -56,7 +57,7 @@ def draft_view(draft_id: int, **fields: JsonValue) -> JsonObject:
     }
 
 
-def reputation(user_id: int, **fields: JsonValue) -> JsonObject:
+def reputation(user_id: str, **fields: JsonValue) -> JsonObject:
     return {
         "userId": user_id,
         "verified": True,
@@ -69,7 +70,7 @@ def reputation(user_id: int, **fields: JsonValue) -> JsonObject:
 
 def applied_task(**fields: JsonValue) -> JsonObject:
     return {
-        "id": 69,
+        "id": business_id(69),
         "termsVersion": 3,
         "title": "代取快递",
         "status": "OPEN",
@@ -84,9 +85,9 @@ def applied_task(**fields: JsonValue) -> JsonObject:
         "rewardType": "ONLINE",
         "rewardAmount": 10,
         "rewardDescription": None,
-        "requesterId": 101,
+        "requesterId": business_id(101),
         "requesterName": "小陈",
-        "requesterReputation": reputation(101),
+        "requesterReputation": reputation(business_id(101)),
         "providerId": None,
         "providerName": None,
         "providerReputation": None,
@@ -112,7 +113,7 @@ def task_item(**fields: JsonValue) -> JsonObject:
     }
 
 
-def candidate(application_id: int, applicant_id: int, nickname: str, message: str) -> JsonObject:
+def candidate(application_id: str, applicant_id: str, nickname: str, message: str) -> JsonObject:
     return {
         "applicationId": application_id,
         "applicantId": applicant_id,
@@ -132,11 +133,11 @@ def candidate(application_id: int, applicant_id: int, nickname: str, message: st
 
 
 def application(
-    application_id: int, applicant_id: int, message: str, *, accepted: bool = False
+    application_id: str, applicant_id: str, message: str, *, accepted: bool = False
 ) -> JsonObject:
     return {
         "id": application_id,
-        "taskId": 69,
+        "taskId": business_id(69),
         "applicantId": applicant_id,
         "message": message,
         "status": "ACCEPTED" if accepted else "PENDING",
@@ -146,7 +147,7 @@ def application(
     }
 
 
-def negotiation(negotiation_id: int, initiator_id: int) -> JsonObject:
+def negotiation(negotiation_id: str, initiator_id: str) -> JsonObject:
     return {
         "id": negotiation_id,
         "initiatorId": initiator_id,
@@ -161,12 +162,12 @@ def negotiation(negotiation_id: int, initiator_id: int) -> JsonObject:
     }
 
 
-def proof(proof_id: int, task_id: int, description: str, **fields: JsonValue) -> JsonObject:
+def proof(proof_id: str, task_id: str, description: str, **fields: JsonValue) -> JsonObject:
     return {
         "id": proof_id,
         "taskId": task_id,
         "description": description,
-        "submitterId": 202,
+        "submitterId": business_id(202),
         "submittedAt": CREATED_AT,
         "deliveryDeadline": "2026-12-12T11:00:00+08:00",
         "rejectReason": None,

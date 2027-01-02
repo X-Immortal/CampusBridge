@@ -1,5 +1,6 @@
 import hashlib
 from datetime import UTC, datetime, timedelta
+from uuid import UUID
 
 import jwt
 from langchain_core.embeddings import Embeddings
@@ -12,6 +13,13 @@ PNG = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY4
 WINDOW_ID = "55ca2086-9464-4ea0-9142-8dd2ed8e2ab9"
 
 JWT_SECRET = "test-only-jwt-secret-for-campusbridge"
+
+
+def business_id(index: int) -> str:
+    return f"01950000-0000-7000-8000-{index:012x}"
+
+
+DEFAULT_USER_ID = business_id(101)
 
 
 class OfflineSettings(Settings):
@@ -40,7 +48,7 @@ def offline_settings(**overrides: object) -> OfflineSettings:
 
 
 def access_token(
-    user_id: int = 101,
+    user_id: UUID | str = DEFAULT_USER_ID,
     *,
     secret: str = JWT_SECRET,
     seconds: int = 900,
@@ -62,7 +70,7 @@ def access_token(
 
 
 def auth_headers(
-    user_id: int = 101, *, verified: bool = True, sid: str = "test-session"
+    user_id: UUID | str = DEFAULT_USER_ID, *, verified: bool = True, sid: str = "test-session"
 ) -> dict[str, str]:
     return {
         "Authorization": f"Bearer {access_token(user_id, verified=verified, sid=sid)}",

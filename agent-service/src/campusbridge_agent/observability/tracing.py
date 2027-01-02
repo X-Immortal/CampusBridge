@@ -139,7 +139,7 @@ class Tracing:
             )
 
     def callbacks(
-        self, trace_id: str, thread_id: str | None, user_id: int
+        self, trace_id: str, thread_id: str | None, user_id: UUID
     ) -> list[BaseCallbackHandler]:
         if self.client is None:
             return []

@@ -4,7 +4,7 @@ import { Ink, toast } from '../ui/Common'
 @ComponentV2
 export struct PostActions {
   @Require @Param app: Campus
-  @Require @Param postId: number
+  @Require @Param postId: string
   @Param likes: number = 0
   @Param marks: number = 0
   @Param replies: number = 0

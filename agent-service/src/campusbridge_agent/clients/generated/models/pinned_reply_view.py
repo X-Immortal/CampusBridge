@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -13,18 +14,18 @@ T = TypeVar("T", bound="PinnedReplyView")
 class PinnedReplyView:
     """
     Attributes:
-        pinned_reply_id (int):
-        post_id (int):
+        pinned_reply_id (UUID):
+        post_id (UUID):
     """
 
-    pinned_reply_id: int
-    post_id: int
+    pinned_reply_id: UUID
+    post_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        pinned_reply_id = self.pinned_reply_id
+        pinned_reply_id = str(self.pinned_reply_id)
 
-        post_id = self.post_id
+        post_id = str(self.post_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -40,9 +41,9 @@ class PinnedReplyView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        pinned_reply_id = d.pop("pinnedReplyId")
+        pinned_reply_id = UUID(d.pop("pinnedReplyId"))
 
-        post_id = d.pop("postId")
+        post_id = UUID(d.pop("postId"))
 
         pinned_reply_view = cls(
             pinned_reply_id=pinned_reply_id,

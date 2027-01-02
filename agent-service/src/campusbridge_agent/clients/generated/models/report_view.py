@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,33 +25,33 @@ class ReportView:
     Attributes:
         created_at (datetime.datetime):
         description (None | str):
-        evidence_file_ids (list[int] | None):
+        evidence_file_ids (list[UUID] | None):
         evidence_snapshot (ReportViewEvidenceSnapshot):
         handled_at (datetime.datetime | None):
-        id (int):
-        moderation_decision_id (int | None):
+        id (UUID):
+        moderation_decision_id (None | UUID):
         reason (str):
-        reporter_id (int):
+        reporter_id (UUID):
         scope (None | ReportScope):
         status (ReportViewStatus): 举报的处理状态
-        target_id (int):
-        target_owner_id (int | None):
+        target_id (UUID):
+        target_owner_id (None | UUID):
         target_type (ReportViewTargetType):
     """
 
     created_at: datetime.datetime
     description: None | str
-    evidence_file_ids: list[int] | None
+    evidence_file_ids: list[UUID] | None
     evidence_snapshot: ReportViewEvidenceSnapshot
     handled_at: datetime.datetime | None
-    id: int
-    moderation_decision_id: int | None
+    id: UUID
+    moderation_decision_id: None | UUID
     reason: str
-    reporter_id: int
+    reporter_id: UUID
     scope: None | ReportScope
     status: ReportViewStatus
-    target_id: int
-    target_owner_id: int | None
+    target_id: UUID
+    target_owner_id: None | UUID
     target_type: ReportViewTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -62,9 +63,12 @@ class ReportView:
         description: None | str
         description = self.description
 
-        evidence_file_ids: list[int] | None
+        evidence_file_ids: list[str] | None
         if isinstance(self.evidence_file_ids, list):
-            evidence_file_ids = self.evidence_file_ids
+            evidence_file_ids = []
+            for evidence_file_ids_type_0_item_data in self.evidence_file_ids:
+                evidence_file_ids_type_0_item = str(evidence_file_ids_type_0_item_data)
+                evidence_file_ids.append(evidence_file_ids_type_0_item)
 
         else:
             evidence_file_ids = self.evidence_file_ids
@@ -77,14 +81,17 @@ class ReportView:
         else:
             handled_at = self.handled_at
 
-        id = self.id
+        id = str(self.id)
 
-        moderation_decision_id: int | None
-        moderation_decision_id = self.moderation_decision_id
+        moderation_decision_id: None | str
+        if isinstance(self.moderation_decision_id, UUID):
+            moderation_decision_id = str(self.moderation_decision_id)
+        else:
+            moderation_decision_id = self.moderation_decision_id
 
         reason = self.reason
 
-        reporter_id = self.reporter_id
+        reporter_id = str(self.reporter_id)
 
         scope: dict[str, Any] | None
         if isinstance(self.scope, ReportScope):
@@ -94,10 +101,13 @@ class ReportView:
 
         status = self.status.value
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
-        target_owner_id: int | None
-        target_owner_id = self.target_owner_id
+        target_owner_id: None | str
+        if isinstance(self.target_owner_id, UUID):
+            target_owner_id = str(self.target_owner_id)
+        else:
+            target_owner_id = self.target_owner_id
 
         target_type = self.target_type.value
 
@@ -139,18 +149,25 @@ class ReportView:
 
         description = _parse_description(d.pop("description"))
 
-        def _parse_evidence_file_ids(data: object) -> list[int] | None:
+        def _parse_evidence_file_ids(data: object) -> list[UUID] | None:
             if data is None:
                 return data
             try:
                 if not isinstance(data, list):
                     raise TypeError()
-                evidence_file_ids_type_0 = cast(list[int], data)
+                evidence_file_ids_type_0 = []
+                _evidence_file_ids_type_0 = data
+                for evidence_file_ids_type_0_item_data in _evidence_file_ids_type_0:
+                    evidence_file_ids_type_0_item = UUID(
+                        evidence_file_ids_type_0_item_data
+                    )
+
+                    evidence_file_ids_type_0.append(evidence_file_ids_type_0_item)
 
                 return evidence_file_ids_type_0
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
-            return cast(list[int] | None, data)
+            return cast(list[UUID] | None, data)
 
         evidence_file_ids = _parse_evidence_file_ids(d.pop("evidenceFileIds"))
 
@@ -173,12 +190,20 @@ class ReportView:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_moderation_decision_id(data: object) -> int | None:
+        def _parse_moderation_decision_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                moderation_decision_id_type_0 = UUID(data)
+
+                return moderation_decision_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         moderation_decision_id = _parse_moderation_decision_id(
             d.pop("moderationDecisionId")
@@ -186,7 +211,7 @@ class ReportView:
 
         reason = d.pop("reason")
 
-        reporter_id = d.pop("reporterId")
+        reporter_id = UUID(d.pop("reporterId"))
 
         def _parse_scope(data: object) -> None | ReportScope:
             if data is None:
@@ -205,12 +230,20 @@ class ReportView:
 
         status = ReportViewStatus(d.pop("status"))
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
-        def _parse_target_owner_id(data: object) -> int | None:
+        def _parse_target_owner_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                target_owner_id_type_0 = UUID(data)
+
+                return target_owner_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         target_owner_id = _parse_target_owner_id(d.pop("targetOwnerId"))
 

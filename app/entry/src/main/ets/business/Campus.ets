@@ -36,23 +36,23 @@ export enum Page {
 }
 
 export interface CommentChange {
-  postId: number
+  postId: string
   total: number
 }
 
 export interface Route {
   source?: ThreadSource
-  id?: number
+  id?: string
   target?: CreateReportTargetTypeEnum
-  postId?: number
+  postId?: string
   compose?: boolean
-  conversationId?: number
-  taskId?: number
-  applicationId?: number
-  negotiationId?: number
-  proofId?: number
+  conversationId?: string
+  taskId?: string
+  applicationId?: string
+  negotiationId?: string
+  proofId?: string
   focus?: string
-  replyId?: number
+  replyId?: string
   text?: string
   index?: number
   images?: string[]
@@ -71,7 +71,7 @@ export class Campus {
   readonly codeResend: CodeResend = new CodeResend()
   readonly paths: NavPathStack = new NavPathStack()
   readonly api: Services = services()
-  @Trace drafts: Map<number, string> = new Map()
+  @Trace drafts: Map<string, string> = new Map()
   @Trace live: LiveChannels = new LiveChannels(this.api, (chat: boolean): void => {
     if (!this.userId) return
     if (chat) this.chatVersion++
@@ -91,16 +91,16 @@ export class Campus {
   @Trace findTasks: number = 0
   @Trace pointsVersion: number = 0
   @Trace taskVersion: number = 0
-  @Trace userId: number = 0
+  @Trace userId: string = ''
   @Trace profile?: UserProfileView
   @Trace email: string = ''
   @Trace reportVersion: number = 0
   @Trace chatVersion: number = 0
   @Trace alertVersion: number = 0
   @Trace relationsVersion: number = 0
-  @Trace blocked: Map<number, boolean> = new Map()
-  @Trace following: Map<number, boolean> = new Map()
-  @Trace pendingFollows: Set<number> = new Set()
+  @Trace blocked: Map<string, boolean> = new Map()
+  @Trace following: Map<string, boolean> = new Map()
+  @Trace pendingFollows: Set<string> = new Set()
   @Trace recentSearches: string[] = []
   @Trace avatarVersion: number = 0
   @Trace tasks: number = 0
@@ -175,7 +175,7 @@ export class Campus {
     this.destination = undefined
     this.selection = undefined
     this.epoch++
-    this.userId = 0
+    this.userId = ''
     this.email = ''
     this.profile = undefined
     this.avatarVersion = 0
@@ -233,7 +233,7 @@ export class Campus {
     this.paths.pushPath({ name: page, param: route })
   }
 
-  report(target: CreateReportTargetTypeEnum, id?: number | null, text?: string | null): void {
+  report(target: CreateReportTargetTypeEnum, id?: string | null, text?: string | null): void {
     if (id) this.signedIn(() => this.open(Page.Report, { id, text: text ?? '', target }))
   }
 
@@ -248,7 +248,7 @@ export class Campus {
     })
   }
 
-  async follow(id: number, active: boolean): Promise<void> {
+  async follow(id: string, active: boolean): Promise<void> {
     if (!id || id === this.userId || this.pendingFollows.has(id)) return
     const owner = this.userId
     this.pendingFollows.add(id)

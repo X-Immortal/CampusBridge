@@ -11,7 +11,7 @@ import { useAction } from '@/composables/useRequest'
 import { useTaskOverviewStore } from '@/stores/task-overview'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 
-const props = defineProps<{ taskId: number }>()
+const props = defineProps<{ taskId: string }>()
 const emit = defineEmits<{ updated: [] }>()
 const { busy, run } = useAction()
 const formRef = ref<FormInstance>()

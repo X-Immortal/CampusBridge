@@ -19,7 +19,7 @@ interface DraftHost {
 export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof useAction>) {
   const router = useRouter()
   const route = useRoute()
-  const draftId = computed(() => host.embeddedDraft()?.id || Number(route.params.draftId) || undefined)
+  const draftId = computed(() => host.embeddedDraft()?.id || String(route.params.draftId ?? '') || undefined)
   const form = ref(draftFields())
   const editing = ref<Draft>()
   const conflict = ref(false)
@@ -53,7 +53,7 @@ export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof u
     savedSnapshot.value = ''
   }
 
-  async function loadDraft(id: number) {
+  async function loadDraft(id: string) {
     const draft = await getTaskDraft(id)
     if (draftId.value === id) openDraft(draft)
   }

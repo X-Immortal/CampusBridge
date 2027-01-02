@@ -32,7 +32,7 @@ const router = useRouter()
 const browsing = useBrowsing()
 const route = useRoute()
 const session = useSessionStore()
-const id = computed(() => Number(route.params.postId))
+const id = computed(() => String(route.params.postId ?? ''))
 const { data, loading, error, errorStatus, notFound, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
 const { busy, run } = useAction()
 const post = computed(() => data.value?.post)
@@ -110,7 +110,7 @@ const gallery = ref<HTMLElement>()
 const images = computed(() => data.value?.images?.flatMap(image => image.fileUrl || []) ?? [])
 const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
 
-async function locateComment(replyId?: number) {
+async function locateComment(replyId?: string) {
   const target = document.getElementById(replyId ? `reply-${replyId}` : 'post-replies')
   // 单图的实际高度在图片载入后才确定。
   const image = gallery.value?.querySelector('img')

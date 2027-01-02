@@ -4,12 +4,12 @@ import { clearFeedMemory } from './feedMemory'
 export type TabChange =
   | { kind: 'profile' }
   | { kind: 'check-in' }
-  | { kind: 'reaction'; postId: number; type: 'LIKE' | 'MARK'; active: boolean; count: number }
-  | { kind: 'block'; userId: number; blocked: boolean }
-  | { kind: 'follow'; userId: number; following: boolean }
-  | { kind: 'post'; postId: number; action: 'created' | 'edited' | 'deleted' | 'status' }
-  | { kind: 'comments'; postId: number; action: 'created' | 'deleted' | 'pin' | 'like' }
-  | { kind: 'task'; taskId: number; action: 'published' | 'updated' | 'reviewed' }
+  | { kind: 'reaction'; postId: string; type: 'LIKE' | 'MARK'; active: boolean; count: number }
+  | { kind: 'block'; userId: string; blocked: boolean }
+  | { kind: 'follow'; userId: string; following: boolean }
+  | { kind: 'post'; postId: string; action: 'created' | 'edited' | 'deleted' | 'status' }
+  | { kind: 'comments'; postId: string; action: 'created' | 'deleted' | 'pin' | 'like' }
+  | { kind: 'task'; taskId: string; action: 'published' | 'updated' | 'reviewed' }
 
 type Listener = (change: TabChange) => void
 const listeners = new Set<Listener>()
@@ -17,7 +17,7 @@ const visible = ref(true)
 let channel: BroadcastChannel | undefined
 
 // 登录版本与会话同步共用，切换账号后丢弃旧标签页在途的通知。
-export function connectTabChanges(userId: number, version: string) {
+export function connectTabChanges(userId: string, version: string) {
   if (typeof BroadcastChannel === 'undefined') return
   const source = new BroadcastChannel(`campusbridge:changes:${userId}:${version}`)
   channel = source

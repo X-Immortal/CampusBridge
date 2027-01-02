@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { AxiosInstance, FormData, InternalAxiosRequestConfig } from '@ohos/axios'
@@ -39,7 +40,7 @@ function fixture(refreshFails = false) {
       }
       if (headers.get('Authorization') === 'Bearer old') return fail()
       assert.equal(headers.get('Authorization'), 'Bearer fresh')
-      return { data: { data: { id: 7 } } }
+      return { data: { data: { id: uuid(7) } } }
     }
   }
   const services = new Services(http as unknown as AxiosInstance, {
@@ -56,8 +57,8 @@ function fixture(refreshFails = false) {
 test('游客可读发现与详情，邮件验证无需令牌，登录后的公开请求附带身份', async () => {
   const { services, requests } = fixture()
   await services.discovery.listContent()
-  await services.tasks.getTaskDetail(10)
-  await services.posts.getPostDetail(8)
+  await services.tasks.getTaskDetail(uuid(10))
+  await services.posts.getPostDetail(uuid(8))
   await services.auth.registrationCode({ email: 'sample@example.invalid' })
   await services.auth.resetCode({ email: 'sample@example.invalid' })
   assert.equal(requests.length, 5)
@@ -133,8 +134,8 @@ test('完成凭证上传保留 JSON 部件和同名文件数组', async () => {
   await services.tokens.refresh(await services.tokens.access())
   const file = { bytes: new ArrayBuffer(2), filename: 'book.jpg', type: 'image/jpeg' }
   const data = { description: '已归还' }
-  await services.tasks.submitCompletionWithImages(7, data, [file, file])
-  assert.equal(requests.at(-1)?.url, '/api/v1/tasks/7/completion')
+  await services.tasks.submitCompletionWithImages(uuid(7), data, [file, file])
+  assert.equal(requests.at(-1)?.url, `/api/v1/tasks/${uuid(7)}/completion`)
   assert.deepEqual(parts.map(part => part[0]), ['data', 'files', 'files'])
   assert.deepEqual(parts[0][2], { filename: 'data.json', type: 'application/json' })
   assert.equal(new TextDecoder().decode(parts[0][1] as ArrayBuffer), JSON.stringify(data))

@@ -6,7 +6,7 @@ from pydantic import StrictBool, model_validator
 from campusbridge_agent.api.dependencies import LockedThread, OwnedThread, Services
 from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
 from campusbridge_agent.canvas.service import Canvas
-from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject, PositiveId
+from campusbridge_agent.schemas import ApiInput, Identifier, JsonObject, PositiveVersion
 from campusbridge_agent.ui.operations import patch_operation
 
 router = APIRouter(prefix="/threads/{threadId}/canvases", tags=["canvases"])
@@ -14,7 +14,7 @@ SurfaceId = Annotated[Identifier, Path(alias="surfaceId")]
 
 
 class CanvasChange(ApiInput):
-    revision: PositiveId
+    revision: PositiveVersion
     data: JsonObject | None = None
     open: StrictBool | None = None
 

@@ -20,7 +20,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response_code import ErrorResponseCode
 
@@ -58,7 +58,10 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
         assert failed["outcome"] == "unknown"
         assert "可能已生效" in failed["message"] and "建议查询" in failed["message"]
         assert failed["message"] in str(model.calls[1])
-        assert [json.loads(r["content"])["id"] for r in receipts[1:]] == [101, 102]
+        assert [json.loads(r["content"])["id"] for r in receipts[1:]] == [
+            business_id(101),
+            business_id(102),
+        ]
 
 
 @pytest.mark.parametrize(
@@ -71,10 +74,10 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
 )
 async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, failure):
     client, model, stub = agent
-    path = "/tasks/69/cancel"
+    path = f"/tasks/{business_id(69)}/cancel"
     stub.routes["POST", path] = failure
     thread = await create_thread(client)
-    model.enqueue(tool_call("cancel_task", {"taskId": 69}, "cancel"))
+    model.enqueue(tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"))
     _, panel = await run(client, thread, "取消任务")
     _, done = await run(client, thread, resume=approval(panel))
     assert finished(done)
@@ -99,7 +102,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     [
         {key: value for key, value in envelope(None).items() if key != "data"},
         envelope(None),
-        envelope({"id": 69}),
+        envelope({"id": business_id(69)}),
     ],
     ids=["missing-data", "null-data", "incomplete-object"],
 )
@@ -153,22 +156,22 @@ def assert_paired_tool_messages(messages):
 async def test_unapproved_call_reports_authentication_from_status(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.routes["GET", "/task-drafts/7"] = error_response(
+    stub.routes["GET", f"/task-drafts/{business_id(7)}"] = error_response(
         401, ErrorResponseCode.AUTHENTICATION_REQUIRED, "请重新登录"
     )
-    model.enqueue(tool_call("get_task_draft", {"draftId": 7}))
+    model.enqueue(tool_call("get_task_draft", {"draftId": business_id(7)}))
     _, events = await run(client, thread, "查看草稿")
     assert events[-1]["type"] == "RUN_ERROR"
     assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
-    del stub.routes["GET", "/task-drafts/7"]
-    model.enqueue(tool_call("get_task_detail", {"taskId": 69}, "new-read"))
+    del stub.routes["GET", f"/task-drafts/{business_id(7)}"]
+    model.enqueue(tool_call("get_task_detail", {"taskId": business_id(69)}, "new-read"))
     _, done = await run(
         client, thread, forwardedProps={"continue": True}, headers=auth_headers(sid="refreshed")
     )
     assert finished(done), done[-1]
     assert_paired_tool_messages(model.calls[-2])
     assert any(
-        m.tool_call_id == "new-read" and "69" in m.text
+        m.tool_call_id == "new-read" and business_id(69) in m.text
         for m in model.calls[-1]
         if isinstance(m, ToolMessage)
     )
@@ -196,9 +199,9 @@ async def test_approved_write_401_records_error_and_continue_reasons_again(agent
     client, model, stub = agent
     thread = await create_thread(client)
     fields = task_fields()
-    stub.save(7, fields)
+    stub.save(business_id(7), fields)
     stub.expire_publishes = 1
-    args = {**fields, "draftId": 7, "draftVersion": 1}
+    args = {**fields, "draftId": business_id(7), "draftVersion": 1}
     model.enqueue(tool_call("publish_task_draft", args, "first"))
     _, start = await run(client, thread, "发出去")
     _, failed = await run(client, thread, resume=approval(start))
@@ -236,7 +239,7 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         calls = [
             tool_call("publish_task", task_fields(), "publish"),
             question_call("where"),
-            tool_call("cancel_task", {"taskId": 69}, "cancel"),
+            tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
             tool_call("open_canvas", canvas, "open"),
         ]
         model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
@@ -269,9 +272,9 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
 
 async def test_empty_reviews_return_a_structured_result(agent):
     client, model, stub = agent
-    stub.routes["GET", "/tasks/69/reviews"] = []
+    stub.routes["GET", f"/tasks/{business_id(69)}/reviews"] = []
     thread = await create_thread(client)
-    model.enqueue(tool_call("get_task_reviews", {"taskId": 69}))
+    model.enqueue(tool_call("get_task_reviews", {"taskId": business_id(69)}))
     await run(client, thread, "查看评价")
     result = next(m for m in model.calls[-1] if isinstance(m, ToolMessage))
     assert json.loads(result.text) == []

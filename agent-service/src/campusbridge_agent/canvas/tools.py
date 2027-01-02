@@ -8,7 +8,7 @@ from pydantic import JsonValue, StringConstraints
 from campusbridge_agent.canvas.service import Canvas, CanvasService
 from campusbridge_agent.errors import AgentError
 from campusbridge_agent.runtime import AgentToolRuntime
-from campusbridge_agent.schemas import Identifier, JsonObject, PositiveId
+from campusbridge_agent.schemas import Identifier, JsonObject, PositiveVersion
 from campusbridge_agent.ui.catalog import AgentComponents
 from campusbridge_agent.ui.operations import component_update, emit_surface, patch_operation
 
@@ -75,7 +75,7 @@ def canvas_tools(service: CanvasService) -> list[BaseTool]:
     @tool
     async def update_canvas(
         surface_id: Identifier,
-        revision: PositiveId,
+        revision: PositiveVersion,
         runtime: AgentToolRuntime,
         data_path: Pointer | None = None,
         value: JsonValue = None,

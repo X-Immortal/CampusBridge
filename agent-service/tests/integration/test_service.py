@@ -6,7 +6,7 @@ import pytest
 from langchain_core.messages import HumanMessage
 from langgraph.checkpoint.base import empty_checkpoint
 from scripted import PREFIX, create_thread, http_client, run, success
-from support import access_token, auth_headers
+from support import access_token, auth_headers, business_id
 
 from campusbridge_agent.clients.generated.models.error_response import (
     ErrorResponse as CoreErrorResponse,
@@ -98,10 +98,12 @@ async def test_authenticated_session_directory_and_trace(app):
         thread_id = created.json()["data"]["threadId"]
         endpoint = f"{PREFIX}/threads/{thread_id}"
         for call in (client.get, client.delete):
-            forbidden = await call(endpoint, headers=auth_headers(102))
+            forbidden = await call(endpoint, headers=auth_headers(business_id(102)))
             assert forbidden.status_code == 404
             assert forbidden.json()["code"] == "RESOURCE_NOT_FOUND"
-        other_directory = await client.get(f"{PREFIX}/threads", headers=auth_headers(102))
+        other_directory = await client.get(
+            f"{PREFIX}/threads", headers=auth_headers(business_id(102))
+        )
         assert other_directory.json()["data"]["items"] == []
         visible = await client.get(endpoint, headers=headers)
         assert visible.json()["data"]["title"] == "测试会话"
@@ -116,7 +118,8 @@ async def test_framework_checkpoint_roundtrip(app):
     checkpoint["channel_values"] = {
         "messages": [
             HumanMessage(
-                "看看这条", response_metadata={"references": [{"type": "task", "taskId": 69}]}
+                "看看这条",
+                response_metadata={"references": [{"type": "task", "taskId": business_id(69)}]},
             )
         ]
     }
@@ -182,7 +185,7 @@ async def test_route_dependencies_reject_invalid_credentials_and_run_identifiers
 async def test_thread_creation_accepts_title_and_leaves_references_to_messages(app):
     async with http_client(app) as client:
         response = await client.post(
-            f"{PREFIX}/threads", headers=auth_headers(), json={"taskId": 69}
+            f"{PREFIX}/threads", headers=auth_headers(), json={"taskId": business_id(69)}
         )
         assert response.status_code == 400
         assert response.json()["code"] == "VALIDATION_FAILED"

@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -23,7 +24,7 @@ class PostDetailView:
         liked_by_current_user (bool):
         marked_by_current_user (bool):
         pinned_reply (None | ReplyView):
-        pinned_reply_id (int | None):
+        pinned_reply_id (None | UUID):
         post (PostView): 帖子视图
     """
 
@@ -31,7 +32,7 @@ class PostDetailView:
     liked_by_current_user: bool
     marked_by_current_user: bool
     pinned_reply: None | ReplyView
-    pinned_reply_id: int | None
+    pinned_reply_id: None | UUID
     post: PostView
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -53,8 +54,11 @@ class PostDetailView:
         else:
             pinned_reply = self.pinned_reply
 
-        pinned_reply_id: int | None
-        pinned_reply_id = self.pinned_reply_id
+        pinned_reply_id: None | str
+        if isinstance(self.pinned_reply_id, UUID):
+            pinned_reply_id = str(self.pinned_reply_id)
+        else:
+            pinned_reply_id = self.pinned_reply_id
 
         post = self.post.to_dict()
 
@@ -106,10 +110,18 @@ class PostDetailView:
 
         pinned_reply = _parse_pinned_reply(d.pop("pinnedReply"))
 
-        def _parse_pinned_reply_id(data: object) -> int | None:
+        def _parse_pinned_reply_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                pinned_reply_id_type_0 = UUID(data)
+
+                return pinned_reply_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         pinned_reply_id = _parse_pinned_reply_id(d.pop("pinnedReplyId"))
 

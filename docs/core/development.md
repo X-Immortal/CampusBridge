@@ -1,6 +1,6 @@
 # 开发、配置与验证
 
-**版本：** 1.13 · **更新日期：** 2026-12-31
+**版本：** 1.14 · **更新日期：** 2027-01-02
 
 ## 本地运行
 
@@ -32,6 +32,8 @@ cp deploy/demo-files/* core-service/runtime/uploads/demo/
 服务器演示部署见 [服务器部署说明](../../deploy/prod/README.md)。生产编排位于 `deploy/prod`，可接入独立或共享 MySQL（按 `campusbridge` 专属库与最小权限账号隔离）；升级前自动执行单库 `mysqldump` 备份，启动时由 Flyway 执行迁移，宿主机 Nginx 终止 TLS 且 Cookie 固定启用 `Secure`，不开启启动期演示数据自动导入。
 
 ### 账号与数据
+
+UUID 版以 `V1__init_schema.sql` 为建库基线。使用自增主键的开发库需重建，演示数据重灌只替换数据。
 
 首次空库启动 `core-service` 时，Flyway 执行 [数据库迁移脚本](../../core-service/src/main/resources/db/migration/) 建表；本地开发与容器测试在配置 `campusbridge.demo-seed.script` 且 `users` 表为空时自动导入 [演示数据脚本](../../deploy/mysql/reseed_demo_data.sql)。所有演示账号均为虚构测试数据，统一登录密码为 `password`，发布时间与任务期限随导入时间动态偏移。
 

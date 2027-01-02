@@ -18,7 +18,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import PNG
+from support import PNG, business_id
 
 from campusbridge_agent.config import ChatModelSettings
 from campusbridge_agent.models import registry
@@ -87,7 +87,7 @@ def chat_completions(tool):
             {
                 "tool_calls": [
                     {"index": 0, "function": {"arguments": "2}"}},
-                    {"index": 1, "function": {"arguments": "69}"}},
+                    {"index": 1, "function": {"arguments": json.dumps(business_id(69)) + "}"}},
                 ]
             },
         ]
@@ -168,12 +168,12 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
             _, events = await run(client, thread, "帮我看两条草稿和任务 69")
 
     assert events[-1]["type"] == "RUN_FINISHED", events[-1]
-    expected = {CALL_ID: {"size": 2}}
+    expected: dict[str, dict[str, int | str]] = {CALL_ID: {"size": 2}}
     paths = ["/task-drafts/page"]
     if provider == "openai":
         # A single SSE frame may carry argument fragments for parallel tools.
-        expected["task_lookup"] = {"taskId": 69}
-        paths.append("/tasks/69")
+        expected["task_lookup"] = {"taskId": business_id(69)}
+        paths.append(f"/tasks/{business_id(69)}")
     assert sorted((method, path) for method, path, *_ in stub.calls) == [
         ("GET", path) for path in paths
     ]
@@ -264,7 +264,7 @@ async def test_provider_sdk_encodes_both_user_and_tool_images(provider, monkeypa
         result = await model.ainvoke(
             [
                 HumanMessage(content_blocks=[{"type": "text", "text": "比较两张照片"}, image]),
-                tool_call("read_user_avatar", {"userId": 42}, CALL_ID),
+                tool_call("read_user_avatar", {"userId": business_id(42)}, CALL_ID),
                 ToolMessage(
                     content_blocks=[{"type": "text", "text": "已查看用户头像"}, image],
                     tool_call_id=CALL_ID,

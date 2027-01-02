@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any, cast
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,7 +13,7 @@ from ...types import UNSET, Response
 
 
 def _get_kwargs(
-    post_id: int,
+    post_id: UUID,
     *,
     type_: CancelInteractionType,
 ) -> dict[str, Any]:
@@ -65,7 +66,7 @@ def _build_response(
 
 
 def sync_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     type_: CancelInteractionType,
@@ -73,7 +74,7 @@ def sync_detailed(
     """取消帖子点赞或收藏
 
     Args:
-        post_id (int):
+        post_id (UUID):
         type_ (CancelInteractionType):
 
     Raises:
@@ -97,7 +98,7 @@ def sync_detailed(
 
 
 def sync(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     type_: CancelInteractionType,
@@ -105,7 +106,7 @@ def sync(
     """取消帖子点赞或收藏
 
     Args:
-        post_id (int):
+        post_id (UUID):
         type_ (CancelInteractionType):
 
     Raises:
@@ -124,7 +125,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     type_: CancelInteractionType,
@@ -132,7 +133,7 @@ async def asyncio_detailed(
     """取消帖子点赞或收藏
 
     Args:
-        post_id (int):
+        post_id (UUID):
         type_ (CancelInteractionType):
 
     Raises:
@@ -154,7 +155,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    post_id: int,
+    post_id: UUID,
     *,
     client: AuthenticatedClient,
     type_: CancelInteractionType,
@@ -162,7 +163,7 @@ async def asyncio(
     """取消帖子点赞或收藏
 
     Args:
-        post_id (int):
+        post_id (UUID):
         type_ (CancelInteractionType):
 
     Raises:

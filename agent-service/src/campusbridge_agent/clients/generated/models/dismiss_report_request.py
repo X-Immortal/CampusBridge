@@ -20,7 +20,7 @@ class DismissReportRequest:
     """驳回举报的范围与可选说明
 
     Attributes:
-        scope (ReportScope): 同一目标下待处理举报的数量和最大编号
+        scope (ReportScope): 同一目标下待处理举报的数量和最新举报 ID
         decision_note (None | str | Unset):
     """
 

@@ -7,7 +7,7 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const route = useRoute()
 defineProps<{
-  userId?: number
+  userId?: string
   name?: string | null
   avatarUrl?: string | null
   verified?: boolean

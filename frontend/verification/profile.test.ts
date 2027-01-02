@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { it } from 'node:test'
 import { mergeProfile, profileFields } from '@/composables/profileForm'
@@ -76,7 +77,7 @@ it('尚未收到评价时不展示零分，保留已经完成的任务数', () =
 
 it('主页任务保留首页的摘要、路线和接单方式，仅招募中的任务显示招募截止时间', () => {
   const task = {
-    id: 10, title: '送书', summary: '送三本书到交换摊。', category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT',
+    id: uuid(10), title: '送书', summary: '送三本书到交换摊。', category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT',
     campus: '仙林', location: '文学院资料室', deliveryLocation: '图书馆西连廊',
     createdAt: '2026-12-27T16:00:00', deadline: '2026-12-29T16:00:00', deliveryDeadline: '2026-12-30T16:00:00',
     rewardType: 'ONLINE', rewardAmount: 10, rewardDescription: null
@@ -99,12 +100,12 @@ it('主页任务保留首页的摘要、路线和接单方式，仅招募中的�
 
 it('关闭评论的公开帖子保留配图、互动计数和当前用户的互动状态', () => {
   const card = profilePost({
-    id: 7, title: '工具借用', content: '已经归还', tags: ['维修'], status: 'CLOSED',
-    authorId: 2, authorName: '小陈', authorAvatarUrl: null, imageCount: 1, pinnedReplyId: null,
+    id: uuid(7), title: '工具借用', content: '已经归还', tags: ['维修'], status: 'CLOSED',
+    authorId: uuid(2), authorName: '小陈', authorAvatarUrl: null, imageCount: 1, pinnedReplyId: null,
     createdAt: '2026-12-13T12:00:00', updatedAt: '2026-12-13T12:00:00',
     coverUrl: '/cover.png', viewerLiked: false, viewerMarked: true, replyCount: 3, likeCount: 2, markCount: 10
   })
-  assert.equal(card.sourceId, 7)
+  assert.equal(card.sourceId, uuid(7))
   assert.equal(card.summary, '已经归还')
   assert.deepEqual(card.images, ['/cover.png'])
   assert.equal(card.status, 'CLOSED')

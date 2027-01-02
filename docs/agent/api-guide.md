@@ -53,7 +53,7 @@
 | `user` | 用户 | `userId` | — |
 | `notification` | 站内通知 | `notificationId` | — |
 
-每项必填 `type`，编号和版本均为正整数。例如，同一任务的两份申请各自携带 `taskId` 和不同的 `applicationId`。任务和草稿有可用的版本号时，附上用户当时所见的版本。
+每项必填 `type`，业务对象编号为 UUID 字符串，版本为正整数。例如，同一任务的两份申请各自携带 `taskId` 和不同的 `applicationId`。任务和草稿有可用的版本号时，附上用户当时所见的版本。
 
 下面的消息依次引用两条任务和一篇帖子。
 
@@ -64,15 +64,15 @@
   "messages": [{"id": "msg_1", "role": "user", "content": "这两个任务哪个更符合这篇帖子里的需求？"}],
   "forwardedProps": {
     "references": [
-      {"type": "task", "taskId": 69, "termsVersion": 3},
-      {"type": "task", "taskId": 72, "termsVersion": 1},
-      {"type": "post", "postId": 125}
+      {"type": "task", "taskId": "01950000-0000-7000-8000-000000000045", "termsVersion": 3},
+      {"type": "task", "taskId": "01950000-0000-7000-8000-000000000048", "termsVersion": 1},
+      {"type": "post", "postId": "01950000-0000-7000-8000-00000000007d"}
     ]
   }
 }
 ```
 
-后续发言只附上本次选择的对象。例如，用户接着问“第二个任务还招人吗”，助手可以根据原消息的引用顺序定位任务 72。
+后续发言只附上本次选择的对象。例如，用户接着问“第二个任务还招人吗”，助手可以根据原消息的引用顺序定位第二条任务。
 
 ### 2.2 执行控制
 
@@ -131,9 +131,9 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 ```json
 {
   "message": "已查看交付凭证图片",
-  "taskId": 69,
-  "proofId": 52,
-  "fileId": 17
+  "taskId": "01950000-0000-7000-8000-000000000045",
+  "proofId": "01950000-0000-7000-8000-000000000034",
+  "fileId": "01950000-0000-7000-8000-000000000011"
 }
 ```
 
@@ -222,14 +222,14 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 内嵌界面使用 `presentation: inline`，`sendDataModel` 关闭。`building: true` 是构建中的预览，最终快照随回复保存。用户提交时，`forwardedProps.userAction` 中的 `surfaceId` 和 `sourceComponentId` 分别标识来源界面和组件，可选的 `timestamp` 记录操作时间。客户端在提交时解析绑定，`context` 原样携带所选内容或填写的字段值。这条消息表达用户选择，工具确认另由执行层发起。
 
-例如，用户查看的是任务 69 的第 3 版约定，选中了申请 8。`userAction` 携带当时所见的版本和申请编号。
+例如，用户查看第一条任务的第 3 版约定后，选中了其中一份申请。`userAction` 携带当时所见的版本和申请编号。
 
 ```json
 {
   "name": "select",
   "surfaceId": "candidates",
   "sourceComponentId": "list",
-  "context": {"taskId": 69, "termsVersion": 3, "applicationId": 8}
+  "context": {"taskId": "01950000-0000-7000-8000-000000000045", "termsVersion": 3, "applicationId": "01950000-0000-7000-8000-000000000008"}
 }
 ```
 

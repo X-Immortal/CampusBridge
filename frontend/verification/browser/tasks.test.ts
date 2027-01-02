@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { taskDetail } from '../fixtures'
 import type { Page } from 'playwright'
@@ -6,25 +7,25 @@ import { browserTest, button, conflict, formData, image, mockOpenDispute, result
 
 type Task = Schema<'TaskDetailView'>
 const open = taskDetail({
-  requesterId: 4, requesterName: '小林', termsVersion: 3, rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN'
+  requesterId: uuid(4), requesterName: '小林', termsVersion: 3, rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN'
 })
 const working = {
-  ...open, myRole: 'PROVIDER', providerId: 2, providerName: '小陈',
+  ...open, myRole: 'PROVIDER', providerId: uuid(2), providerName: '小陈',
   status: 'IN_PROGRESS', cancellationAt: '2099-03-06T12:00:00'
 } satisfies Task
-const owner = { myRole: 'REQUESTER', requesterId: 2, requesterName: '小陈' } as const
+const owner = { myRole: 'REQUESTER', requesterId: uuid(2), requesterName: '小陈' } as const
 const proof: Schema<'CompletionProofView'> = {
-  id: 8, taskId: 1, submitterId: 4, description: '包裹已送到', submittedAt: '2099-03-04T14:00:00',
+  id: uuid(8), taskId: uuid(1), submitterId: uuid(4), description: '包裹已送到', submittedAt: '2099-03-04T14:00:00',
   deliveryDeadline: open.deliveryDeadline, rejectedAt: null, rejectReason: null
 }
 const checking = {
-  ...open, ...owner, providerId: 4, providerName: '小林', status: 'PENDING_CONFIRMATION',
+  ...open, ...owner, providerId: uuid(4), providerName: '小林', status: 'PENDING_CONFIRMATION',
   submissions: [{ proof, attachments: [] }], autoConfirmAt: '2099-03-06T14:00:00'
 } satisfies Task
 
 async function detail(page: Page, task: Task) {
-  await page.route('**/api/v1/tasks/1', route => result(route, task))
-  await page.goto('/tasks/1')
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, task))
+  await page.goto(`/tasks/${uuid(1)}`)
 }
 
 browserTest('新任务核对冻结额，余额不足时禁止发布，确认后进入新任务', async page => {
@@ -32,9 +33,9 @@ browserTest('新任务核对冻结额，余额不足时禁止发布，确认后�
   const writes: unknown[] = []
   await page.route('**/api/v1/tasks', route => {
     writes.push(route.request().postDataJSON())
-    return result(route, { id: 1 })
+    return result(route, { id: uuid(1) })
   })
-  await page.route('**/api/v1/tasks/1', route => result(route, { ...open, ...owner }))
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, { ...open, ...owner }))
   await page.goto('/tasks/new')
   await page.getByText('跑腿取送', { exact: true }).click()
   await page.getByLabel('任务标题').fill(open.title)
@@ -60,7 +61,7 @@ browserTest('新任务核对冻结额，余额不足时禁止发布，确认后�
   await page.getByRole('dialog').getByText(/冻结 10 积分，还可用 70 积分/).waitFor()
   assert.deepEqual(writes, [])
   await button(page, '确认发布任务').click()
-  await page.waitForURL('/tasks/1')
+  await page.waitForURL(`/tasks/${uuid(1)}`)
   assert.deepEqual(writes, [{
     title: open.title, category: 'ERRAND', matchingMode: 'DIRECT_ACCEPT', description: open.description,
     campus: '仙林', location: open.location, completionStandard: open.completionStandard, requiresProof: false,
@@ -71,14 +72,14 @@ browserTest('新任务核对冻结额，余额不足时禁止发布，确认后�
 browserTest('编辑约定遇到冲突时保留本地修改，禁止用旧版本重复保存', async page => {
   await page.clock.install({ time: new Date('2099-03-03T10:00:00+08:00') })
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}`, route => {
     if (route.request().method() === 'PUT') {
       writes.push(route.request().postDataJSON())
       return conflict(route)
     }
     return result(route, { ...open, ...owner, ...(writes.length && { termsVersion: 4, title: '改到南门' }) })
   })
-  await page.goto('/tasks/1/edit')
+  await page.goto(`/tasks/${uuid(1)}/edit`)
   const title = page.getByPlaceholder('任务标题')
   await title.fill('改到北门')
   await button(page, '核对修改').click()
@@ -92,7 +93,7 @@ browserTest('编辑约定遇到冲突时保留本地修改，禁止用旧版本�
 browserTest('直接接单遇到约定冲突，刷新后须重新确认新版本', async page => {
   const task: Task = { ...open }
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1/accept', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/accept`, route => {
     writes.push(route.request().postDataJSON())
     if (writes.length === 1) {
       task.termsVersion = 4
@@ -118,15 +119,15 @@ browserTest('提交申请后按申请编号撤回，恢复重新申请入口', a
   let application: Schema<'TaskApplicationView'> | undefined
   await page.route('**/api/v1/task-applications/mine/page?*', route =>
     result(route, { items: application ? [{ task, application }] : [] }))
-  await page.route('**/api/v1/tasks/1/applications', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/applications`, route => {
     writes.push(route.request().postDataJSON())
     application = {
-      id: 31, taskId: task.id, termsVersion: task.termsVersion, applicantId: 2, status: 'PENDING',
+      id: uuid(31), taskId: task.id, termsVersion: task.termsVersion, applicantId: uuid(2), status: 'PENDING',
       message: '我有空', createdAt: '2099-03-02T12:00:00', handledAt: null
     }
     return result(route, application)
   })
-  await page.route('**/api/v1/task-applications/31', route => {
+  await page.route(`**/api/v1/task-applications/${uuid(31)}`, route => {
     writes.push(route.request().method())
     assert.ok(application)
     application = { ...application, status: 'WITHDRAWN', handledAt: '2099-03-02T12:05:00' }
@@ -147,13 +148,13 @@ browserTest('提交申请后按申请编号撤回，恢复重新申请入口', a
 browserTest('选人时按留言核对接单人，提交申请编号与当前约定版本', async page => {
   const task: Task = { ...open, ...owner, matchingMode: 'APPLICATION', candidateCount: 2 }
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1/applications', route => result(route, [
-    { applicantId: 5, applicationId: 30, nickname: '小张', message: '明天可以' },
-    { applicantId: 4, applicationId: 31, nickname: '小林', message: '现在可以' }
+  await page.route(`**/api/v1/tasks/${uuid(1)}/applications`, route => result(route, [
+    { applicantId: uuid(5), applicationId: uuid(30), nickname: '小张', message: '明天可以' },
+    { applicantId: uuid(4), applicationId: uuid(31), nickname: '小林', message: '现在可以' }
   ]))
-  await page.route('**/api/v1/tasks/1/applications/31/accept', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/applications/${uuid(31)}/accept`, route => {
     writes.push(route.request().postDataJSON())
-    Object.assign(task, { status: 'IN_PROGRESS', providerId: 4, providerName: '小林', cancellationAt: working.cancellationAt })
+    Object.assign(task, { status: 'IN_PROGRESS', providerId: uuid(4), providerName: '小林', cancellationAt: working.cancellationAt })
     return result(route, task)
   })
   await detail(page, task)
@@ -168,7 +169,7 @@ browserTest('选人时按留言核对接单人，提交申请编号与当前约�
 browserTest('接单人上传交付凭证，失败后保留说明和图片，重试后进入待验收', async page => {
   const task: Task = { ...working }
   const attempts: FormData[] = []
-  await page.route('**/api/v1/tasks/1/completion', async route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/completion`, async route => {
     attempts.push(await formData(route.request()))
     if (attempts.length === 1) return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '上传失败' } })
     Object.assign(task, { status: checking.status, submissions: checking.submissions, autoConfirmAt: checking.autoConfirmAt })
@@ -202,7 +203,7 @@ browserTest('接单人上传交付凭证，失败后保留说明和图片，重�
 browserTest('发布人退回当前凭证须填写原因，退回后等待补交', async page => {
   const task: Task = { ...checking }
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1/completion/reject', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/completion/reject`, route => {
     writes.push(route.request().postDataJSON())
     task.status = 'IN_PROGRESS'
     task.cancellationAt = working.cancellationAt
@@ -218,20 +219,20 @@ browserTest('发布人退回当前凭证须填写原因，退回后等待补交'
   await page.getByText('等对方补交').waitFor()
   await page.getByText('请补图', { exact: true }).waitFor()
   assert.equal(await button(page, '确认验收').count(), 0)
-  assert.deepEqual(writes, [{ proofId: 8, reason: '请补图' }])
+  assert.deepEqual(writes, [{ proofId: uuid(8), reason: '请补图' }])
 })
 
 browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确认新凭证并评价', async page => {
   const task: Task = { ...checking }
   const confirmations: unknown[] = []
   const reviews: Schema<'ReviewView'>[] = []
-  await page.route('**/api/v1/tasks/1/completion/confirm', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/completion/confirm`, route => {
     confirmations.push(route.request().postDataJSON())
     if (confirmations.length === 1) {
       task.submissions = [
-        { attachments: [], proof: { ...proof, id: 9, description: '补交的新凭证' } },
+        { attachments: [], proof: { ...proof, id: uuid(9), description: '补交的新凭证' } },
         { attachments: [], proof: { ...proof, rejectedAt: '2099-03-04T15:00:00' } },
-        { attachments: [], proof: { ...proof, id: 7, rejectedAt: '2099-03-04T13:00:00' } }
+        { attachments: [], proof: { ...proof, id: uuid(7), rejectedAt: '2099-03-04T13:00:00' } }
       ]
       return conflict(route)
     }
@@ -239,9 +240,9 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
     task.escrowStatus = 'SETTLED'
     return result(route, null)
   })
-  await page.route('**/api/v1/tasks/1/reviews', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/reviews`, route => {
     if (route.request().method() === 'GET') return result(route, reviews)
-    reviews.push({ reviewerId: 2, ...route.request().postDataJSON() })
+    reviews.push({ reviewerId: uuid(2), ...route.request().postDataJSON() })
     return result(route, reviews[0])
   })
   await detail(page, task)
@@ -250,7 +251,7 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
     if (description !== proof.description) {
       assert.equal(await button(page, '退回修改').count(), 0)
       await button(page, '申请平台介入').waitFor()
-      assert.deepEqual(confirmations, [{ proofId: 8 }])
+      assert.deepEqual(confirmations, [{ proofId: uuid(8) }])
     }
     await button(page, '确认验收').click()
     const dialog = page.getByRole('dialog')
@@ -259,7 +260,7 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
     await dialog.waitFor({ state: 'hidden' })
   }
   await page.getByText('已向接单人支付 10 积分').waitFor()
-  assert.deepEqual(confirmations, [{ proofId: 8 }, { proofId: 9 }])
+  assert.deepEqual(confirmations, [{ proofId: uuid(8) }, { proofId: uuid(9) }])
   const rate = page.getByRole('slider')
   await rate.press('ArrowRight')
   await button(page, '提交评价').click()
@@ -269,22 +270,22 @@ browserTest('旧凭证验收冲突后重新核对，已退回两次时仍可确�
   await button(page, '提交评价').click()
   await page.getByText('我给对方').waitFor()
   assert.equal(await button(page, '提交评价').count(), 0)
-  assert.deepEqual(reviews, [{ reviewerId: 2, rating: 1, comment: '未按时送达' }])
+  assert.deepEqual(reviews, [{ reviewerId: uuid(2), rating: 1, comment: '未按时送达' }])
 })
 
 browserTest('接单人答复取消申请前仍能交付，同意后显示退款且不可评价', async page => {
   const pending: Schema<'NegotiationView'> = {
-    id: 45, status: 'PENDING', initiatorId: 4, expiresAt: '2099-03-05T10:00:00', reason: '不需要了',
+    id: uuid(45), status: 'PENDING', initiatorId: uuid(4), expiresAt: '2099-03-05T10:00:00', reason: '不需要了',
     createdAt: '2099-03-04T10:00:00', expiryReason: null, handledAt: null, handlerId: null, rejectionReason: null
   }
   const task: Task = { ...working, negotiations: [pending] }
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1/negotiations/45/decision', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/negotiations/${uuid(45)}/decision`, route => {
     writes.push(route.request().postDataJSON())
     task.status = 'CANCELLED'
     task.cancellationReason = 'MUTUAL_RELEASE'
     task.escrowStatus = 'REFUNDED'
-    task.negotiations = [{ ...pending, status: 'ACCEPTED', handlerId: 2, handledAt: '2099-03-04T11:00:00' }]
+    task.negotiations = [{ ...pending, status: 'ACCEPTED', handlerId: uuid(2), handledAt: '2099-03-04T11:00:00' }]
     return result(route, null)
   })
   await detail(page, task)
@@ -299,21 +300,21 @@ browserTest('接单人答复取消申请前仍能交付，同意后显示退款�
 
 browserTest('发布草稿用当前输入和原版本，冲突后加载新版本再删除', async page => {
   await page.clock.install({ time: new Date('2099-03-03T10:00:00+08:00') })
-  const draft = { ...open, id: 5, draftVersion: 6 }
+  const draft = { ...open, id: uuid(5), draftVersion: 6 }
   const writes: unknown[] = []
-  await page.route('**/api/v1/task-drafts/5', route => result(route, draft))
-  await page.route('**/api/v1/task-drafts/5/publish?*', route => {
+  await page.route(`**/api/v1/task-drafts/${uuid(5)}`, route => result(route, draft))
+  await page.route(`**/api/v1/task-drafts/${uuid(5)}/publish?*`, route => {
     const request = route.request()
     writes.push([request.method(), new URL(request.url()).search, request.postDataJSON().title])
     draft.draftVersion++
     draft.title = '最新草稿'
     return conflict(route)
   })
-  await page.route('**/api/v1/task-drafts/5?*', route => {
+  await page.route(`**/api/v1/task-drafts/${uuid(5)}?*`, route => {
     writes.push([route.request().method(), new URL(route.request().url()).search])
     return result(route, null)
   })
-  await page.goto('/workspace/drafts/5')
+  await page.goto(`/workspace/drafts/${uuid(5)}`)
   const title = page.getByPlaceholder('任务标题')
   await title.fill('本次修改')
   await button(page, '核对并发布').click()
@@ -332,9 +333,9 @@ browserTest('发布草稿用当前输入和原版本，冲突后加载新版本�
 
 browserTest('发布人只能延长交付期限，保存后显示新的截止时间', async page => {
   await page.clock.install({ time: new Date('2099-03-03T10:00:00+08:00') })
-  const task: Task = { ...working, ...owner, providerId: 4, providerName: '小林' }
+  const task: Task = { ...working, ...owner, providerId: uuid(4), providerName: '小林' }
   const writes: unknown[] = []
-  await page.route('**/api/v1/tasks/1/extend', route => {
+  await page.route(`**/api/v1/tasks/${uuid(1)}/extend`, route => {
     writes.push(route.request().postDataJSON())
     task.deliveryDeadline = '2099-03-05T17:30:00'
     return result(route, task)
@@ -356,11 +357,11 @@ browserTest('发布人只能延长交付期限，保存后显示新的截止时�
 browserTest('争议补证仅填写说明时提交文字且不上传图片', async page => {
   await mockOpenDispute(page)
   const writes: unknown[] = []
-  await page.route('**/api/v1/disputes/3/evidence', route => {
+  await page.route(`**/api/v1/disputes/${uuid(3)}/evidence`, route => {
     writes.push(route.request().postDataJSON())
     return result(route, null)
   })
-  await page.goto('/disputes/3')
+  await page.goto(`/disputes/${uuid(3)}`)
   await button(page, '补充材料').click()
   const dialog = page.getByRole('dialog')
   await dialog.getByRole('textbox').fill('  已当面交接  ')

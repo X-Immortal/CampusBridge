@@ -29,7 +29,7 @@ export struct CandidateIdentity {
 
   build() {
     Row({ space: 10 }) {
-      Avatar({ name: this.person.nickname ?? '', userId: this.person.applicantId ?? 0, url: this.person.avatarUrl })
+      Avatar({ name: this.person.nickname ?? '', userId: this.person.applicantId ?? '', url: this.person.avatarUrl })
       Column({ space: 4 }) {
         Row({ space: 5 }) {
           Text(this.person.nickname).fontSize(16).fontColor(Ink.text).fontWeight(FontWeight.Medium)
@@ -50,7 +50,7 @@ export struct Candidates {
   @Require @Param app: Campus
   @Require @Param model: TaskModel
   @Require @Param task: TaskDetailView
-  @Param selected: number | undefined = undefined
+  @Param selected: string | undefined = undefined
 
   private async choose(person: TaskCandidateView): Promise<void> {
     const version = this.task.termsVersion
@@ -219,7 +219,7 @@ export struct Recruitment {
         this.app.open(Page.Conversation, { id: this.task.requesterId, text: this.task.requesterName ?? '', taskId: this.task.id })
       }))
     if (this.model.relatedError) {
-      Action({ label: '刷新申请状态', action: () => this.model.load(this.app, this.task.id ?? 0) }).layoutWeight(2)
+      Action({ label: '刷新申请状态', action: () => this.model.load(this.app, this.task.id ?? '') }).layoutWeight(2)
     } else if (this.model.application?.status === 'PENDING') {
       Action({ label: '撤回申请', action: () => this.withdraw() }).layoutWeight(2)
     } else {
@@ -227,7 +227,7 @@ export struct Recruitment {
         (this.task.matchingMode === 'DIRECT_ACCEPT' ? '直接接单' : '申请接单'),
         action: () => {
           if (!this.app.userId || !this.app.profile?.verified) {
-            this.app.verified(() => this.model.load(this.app, this.task.id ?? 0))
+            this.app.verified(() => this.model.load(this.app, this.task.id ?? ''))
           } else if (this.task.matchingMode === 'DIRECT_ACCEPT') {
             this.accept()
           } else {

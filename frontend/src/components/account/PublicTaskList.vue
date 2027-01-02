@@ -7,7 +7,7 @@ import FeedCard from '@/components/discovery/FeedCard.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
-const props = defineProps<{ userId: number }>()
+const props = defineProps<{ userId: string }>()
 const page = defineModel<number>('page', { required: true })
 const { data, loading, error, reload } = useProfilePage(() => props.userId, page, publicTasks)
 const tasks = computed(() => data.value?.items?.map(profileTask))

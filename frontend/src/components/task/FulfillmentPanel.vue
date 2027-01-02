@@ -48,7 +48,7 @@ const isRequester = computed(() => props.task.myRole === 'REQUESTER')
 const peer = computed(() => collaborationPeer(props.task))
 const controls = ref<InstanceType<typeof FulfillmentActions>>()
 const latest = computed(() => props.task.submissions?.[0]?.proof)
-const linkedSubmission = computed(() => props.task.submissions?.find(item => item.proof?.id === Number(route.query.proof)))
+const linkedSubmission = computed(() => props.task.submissions?.find(item => item.proof?.id === route.query.proof))
 const remainingReturns = computed(() => Math.max(0, 2 - (props.task.submissions?.filter(item => item.proof?.rejectedAt).length ?? 0)))
 const working = computed(() => props.task.status === 'IN_PROGRESS')
 const checking = computed(() => props.task.status === 'PENDING_CONFIRMATION')
@@ -64,7 +64,7 @@ const location = computed(() => {
 })
 const showAgreement = computed(() => working.value && !pending.value && !latest.value?.rejectedAt)
 const release = computed(() => props.task.negotiations?.find(item => item.status === 'ACCEPTED'))
-const previous = computed(() => props.task.negotiations?.find(item => item.id === Number(route.query.negotiation) && item.status !== 'PENDING'))
+const previous = computed(() => props.task.negotiations?.find(item => item.id === route.query.negotiation && item.status !== 'PENDING'))
 const evidence = computed(() => props.task.history?.filter(item => item.eventType === 'DISPUTE_EVIDENCE_ADDED').at(-1))
 const settlement = computed(() => settlementNote(props.task))
 const negotiations = ref<InstanceType<typeof FulfillmentNegotiations>>()
@@ -86,15 +86,15 @@ watch([id, () => linkedSubmission.value?.proof?.id, checking, showAgreement], ()
 const { data: reviews, error: reviewError, load: loadReviews } = useRequest<Schema<'ReviewView'>[]>()
 const reviewed = computed(() => reviews.value?.some(item => item.reviewerId === session.identity?.id))
 
-const userNames = computed<Record<number, string>>(() => {
-  const map: Record<number, string> = {}
+const userNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
   const { requesterId, requesterName, providerId, providerName } = props.task
   if (requesterId && requesterName) map[requesterId] = requesterName
   if (providerId && providerName) map[providerId] = providerName
   return map
 })
 
-function author(user?: number | null) {
+function author(user?: string | null) {
   if (user === session.identity?.id) return '我'
   return user && userNames.value[user] || '对方'
 }
@@ -172,7 +172,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
       </ActionWarning>
       <section v-if="permissions.negotiate" v-show="pending" class="negotiation inset">
         <template v-if="pending">
-          <NegotiationSummary :item="pending" :data-notice-target="pending.id === Number(route.query.negotiation) || undefined" :initiator="author(pending.initiatorId)" />
+          <NegotiationSummary :item="pending" :data-notice-target="pending.id === route.query.negotiation || undefined" :initiator="author(pending.initiatorId)" />
           <p v-if="!overdue">交付截止 {{ formatDeadlineMoment(task.deliveryDeadline) }}</p>
           <ActionWarning v-if="!composing">同意后，{{ releaseEffect(task) }}</ActionWarning>
         </template>
@@ -190,7 +190,7 @@ watch([elapsed, pending], ([expired, current], [wasExpired, old]) => {
         :revision="!!latest?.rejectedAt" @cancel="composing = false" @updated="afterUpdate" />
 
       <div v-if="(working || checking) && !composing" v-show="checking || permissions?.submit" class="review">
-        <section v-if="checking" class="comparison" :data-notice-target="latest?.id === Number(route.query.proof) || undefined">
+        <section v-if="checking" class="comparison" :data-notice-target="latest?.id === route.query.proof || undefined">
           <DeliveryReceipt v-if="task.submissions?.length" :submissions="task.submissions" />
           <div v-if="task.completionStandard || latest?.deliveryDeadline" class="criteria inset">
             <h2 v-if="task.completionStandard">验收要求</h2>

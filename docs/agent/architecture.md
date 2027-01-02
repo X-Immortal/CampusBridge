@@ -90,7 +90,7 @@ Web 与鸿蒙使用同一份[组件目录](../../agent-service/src/campusbridge_
 ### 2.1 登录与身份透传
 
 - **客户端登录**。Web 通过 1.0 登录，使用 HttpOnly Cookie 与 CSRF 凭据刷新会话。鸿蒙端调用 `/api/v1/auth/token/{login,refresh,logout}`。两端复用 Redis 刷新会话、原子轮换与重放撤销。鸿蒙端将刷新令牌存入 Asset Store Kit。两端的访问令牌仅驻留内存，并发续期共用一次刷新。
-- **身份透传**。Agent Service 用共享的 `JWT_SECRET` 本地校验 HS256 JWT，将 `user_id`、`session_id`、`role`、`verified` 与 Bearer 令牌注入运行时。调用 1.0 时透传原令牌。令牌仅供当前请求及其发起的执行任务使用，排除在检查点、记忆和日志之外。
+- **身份透传**。Agent Service 用共享的 `JWT_SECRET` 本地校验 HS256 JWT，从 `sub` 解析账号 UUID，将 `user_id`、`session_id`、`role`、`verified` 与 Bearer 令牌注入运行时。会话与账号设置使用 PostgreSQL 的 `uuid` 列记录归属，长期记忆按同一 UUID 的标准字符串隔离。调用 1.0 时透传原令牌。令牌仅供当前请求及其发起的执行任务使用，排除在检查点、记忆和日志之外。
 
 ### 2.2 从用户委托到业务结果
 

@@ -1,14 +1,15 @@
+import { isUuid } from '../business/uuid'
 import { createParser } from 'eventsource-parser'
 import type { DiscoveryApi, MessageContext, MessageView } from '../business/api'
 import { divider } from './presentation'
 
 export interface Frame {
   type: 'MESSAGE' | 'READ' | 'PRESENCE' | 'TYPING' | 'ERROR'
-  conversationId?: number
-  messageId?: number
+  conversationId?: string
+  sequence?: number
   message?: MessageView
-  userId?: number
-  actorId?: number
+  userId?: string
+  actorId?: string
   online?: boolean
   typing?: boolean
   code?: string
@@ -19,9 +20,10 @@ export function parseFrame(text: string): Frame | undefined {
     const frame = JSON.parse(text) as Frame | null
     if (!frame) return
     if (frame.type === 'ERROR') return frame
-    if (!frame.conversationId || !Number.isSafeInteger(frame.conversationId)) return
-    if (frame.type === 'MESSAGE' && frame.message?.id && frame.message.conversationId === frame.conversationId) return frame
-    if (frame.type === 'READ' && frame.messageId) return frame
+    if (!isUuid(frame.conversationId)) return
+    if (frame.type === 'MESSAGE' && frame.message && isUuid(frame.message.id) && frame.message.conversationId === frame.conversationId &&
+      Number.isSafeInteger(frame.message.sequence) && frame.message.sequence > 0) return frame
+    if (frame.type === 'READ' && Number.isSafeInteger(frame.sequence) && (frame.sequence ?? 0) > 0) return frame
     if (frame.type === 'PRESENCE' && typeof frame.online === 'boolean') return frame
     if (frame.type === 'TYPING' && typeof frame.typing === 'boolean') return frame
   } catch {
@@ -51,24 +53,24 @@ export interface ChatLine {
   time: string
 }
 
-export function mergeMessages(current: MessageView[], incoming: MessageView[], conversation: number): MessageView[] {
+export function mergeMessages(current: MessageView[], incoming: MessageView[], conversation: string): MessageView[] {
   const map = new Map(current.map(item => [item.id, item]))
   for (const item of incoming) {
     if (item.id && item.conversationId === conversation) map.set(item.id, item)
   }
-  return Array.from(map.values()).sort((a, b) => (a.id ?? 0) - (b.id ?? 0))
+  return Array.from(map.values()).sort((a, b) => a.sequence - b.sequence)
 }
 
 export function chatLines(messages: MessageView[], now = Date.now()): ChatLine[] {
   return messages.map((message, i) => ({ message, time: divider(message.createdAt, messages[i - 1]?.createdAt, now) }))
 }
 
-export function source(type?: string | null, id?: number | null): MessageContext | undefined {
+export function source(type?: string | null, id?: string | null): MessageContext | undefined {
   if (!id || (type !== 'TASK' && type !== 'POST')) return
   return { type, id }
 }
 
-export function sourceKey(type?: string, id?: number): string {
+export function sourceKey(type?: string, id?: string): string {
   return type && id ? type + ':' + id : ''
 }
 

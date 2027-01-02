@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { taskDetail } from './fixtures'
 import { describe, it } from 'node:test'
@@ -98,43 +99,43 @@ describe('1.0 任务契约', () => {
 describe('我的任务列表与详情', () => {
   it('草稿独立选中，保留搜索和分页，重新查询时清除选择', () => {
     const filters = { board: 'drafts', q: '旧书', page: '2', sort: 'OLDEST' }
-    const query = { ...filters, draft: '7' }
-    assert.equal(recordSelection(query, 'draft'), 7)
+    const query = { ...filters, draft: uuid(7) }
+    assert.equal(recordSelection(query, 'draft'), uuid(7))
     assert.equal(recordSelection(query), undefined)
     assert.equal(recordSelection({ draft: ['7', '8'] }, 'draft'), undefined)
-    assert.deepEqual(draftRecordQuery({ ...filters, expandedTask: '7', application: '9' }, 8),
-      { ...filters, draft: 8, expandedTask: undefined, application: undefined })
+    assert.deepEqual(draftRecordQuery({ ...filters, expandedTask: uuid(7), application: uuid(9) }, uuid(8)),
+      { ...filters, draft: uuid(8), expandedTask: undefined, application: undefined })
     assert.deepEqual(taskRecordQuery(query), { ...filters, expandedTask: undefined, application: undefined })
   })
 
   it('按任务编号恢复选择，刷新待办或改变顺序时不会误选下一项', () => {
-    const first = { item: { taskId: 12 } }
-    const other = { item: { taskId: 21 } }
-    const query = { page: '2', expandedTask: '12' }
+    const first = { item: { taskId: uuid(12) } }
+    const other = { item: { taskId: uuid(21) } }
+    const query = { page: '2', expandedTask: uuid(12) }
     assert.equal(selectedRecord([other, first], query), first)
     assert.equal(selectedRecord([other], query), undefined)
-    assert.equal(recordSelection(query), 12)
-    assert.deepEqual(taskRecordQuery(query, other), { page: '2', expandedTask: 21, application: undefined })
+    assert.equal(recordSelection(query), uuid(12))
+    assert.deepEqual(taskRecordQuery(query, other), { page: '2', expandedTask: uuid(21), application: undefined })
     for (const expandedTask of ['0', '-1', '3.5', '1e2', '9007199254740992', ['12', '21'], null]) {
       assert.equal(recordSelection({ expandedTask }), undefined)
     }
   })
 
   it('同一任务的不同申请分别选中，清除选中项时保留列表条件', () => {
-    const item = { taskId: 8 }
-    const recent = { item, application: { id: 41 } }
-    const previous = { item, application: { id: 40 } }
+    const item = { taskId: uuid(8) }
+    const recent = { item, application: { id: uuid(41) } }
+    const previous = { item, application: { id: uuid(40) } }
     const filters = { board: 'applications', q: '版面', sort: 'OLDEST', page: '2' }
-    const query = { ...filters, expandedTask: '8', application: '40' }
+    const query = { ...filters, expandedTask: uuid(8), application: uuid(40) }
     assert.equal(selectedRecord([recent, previous], query), previous)
     assert.equal(selectedRecord([recent], query), undefined)
-    assert.deepEqual(taskRecordQuery(query, recent), { ...filters, expandedTask: 8, application: 41 })
+    assert.deepEqual(taskRecordQuery(query, recent), { ...filters, expandedTask: uuid(8), application: uuid(41) })
     assert.deepEqual(taskRecordQuery(query), { ...filters, expandedTask: undefined, application: undefined })
   })
 
   it('最近的接单与发布显示各自的对方和时间，不推导待办动作', () => {
     const task = taskDetail({
-      id: 10, requesterName: '陈月', providerName: '梁帆', status: 'PENDING_CONFIRMATION',
+      id: uuid(10), requesterName: '陈月', providerName: '梁帆', status: 'PENDING_CONFIRMATION',
       createdAt: '2026-12-18T08:00:00', acceptedAt: '2026-12-18T09:00:00'
     })
     const accepted = roleRecord(task, 'PROVIDER')
@@ -152,12 +153,12 @@ describe('我的任务列表与详情', () => {
 describe('任务进展与时限', () => {
   const now = Date.parse('2026-12-18T08:00:00Z')
   const working = taskDetail({
-    id: 10, status: 'IN_PROGRESS', myRole: 'PROVIDER', requesterId: 2, providerId: 3, providerName: '梁帆',
+    id: uuid(10), status: 'IN_PROGRESS', myRole: 'PROVIDER', requesterId: uuid(2), providerId: uuid(3), providerName: '梁帆',
     createdAt: '2026-12-17T08:00:00', deadline: '2026-12-18T10:00:00', acceptedAt: '2026-12-17T09:00:00',
     deliveryDeadline: '2026-12-18T15:00:00', cancellationAt: '2026-12-19T15:00:00'
   })
   const proof: Schema<'CompletionProofView'> = {
-    id: 9, taskId: 10, submitterId: 3, submittedAt: '2026-12-18T16:00:00', description: '材料已送达',
+    id: uuid(9), taskId: uuid(10), submitterId: uuid(3), submittedAt: '2026-12-18T16:00:00', description: '材料已送达',
     rejectedAt: null, rejectReason: null, deliveryDeadline: working.deliveryDeadline
   }
   const rejected = { proof: { ...proof, rejectedAt: '2026-12-18T16:30:00', rejectReason: '需要补图' }, attachments: [] }
@@ -184,9 +185,9 @@ describe('任务进展与时限', () => {
     context.mock.method(Date, 'now', () => now)
     const pending: Schema<'TaskOverviewItem'> = {
       taskId: working.id, title: working.title, taskStatus: 'IN_PROGRESS', myRole: 'PROVIDER',
-      peerId: 2, peerName: working.requesterName, candidateCount: 0, updatedAt: working.updatedAt,
+      peerId: uuid(2), peerName: working.requesterName, candidateCount: 0, updatedAt: working.updatedAt,
       deadline: working.deadline, rewardType: working.rewardType, rewardAmount: null, rewardDescription: null,
-      submittedAt: null, cancellationAt: null, negotiationId: 5, proofId: null,
+      submittedAt: null, cancellationAt: null, negotiationId: uuid(5), proofId: null,
       nextAction: 'RESPOND', dueAt: '2026-12-18T21:35:00',
       deliveryDeadline: '2026-12-19T10:00:00'
     }
@@ -196,18 +197,18 @@ describe('任务进展与时限', () => {
     assert.match(overdue.context ?? '', /15:00 自动取消/)
     const revision = { ...working, submissions: [rejected] }
     const request: Schema<'TaskDetailView'> = { ...revision, negotiations: [{
-      id: 5, status: 'PENDING', initiatorId: 2, expiresAt: pending.dueAt, reason: '行程变更',
+      id: uuid(5), status: 'PENDING', initiatorId: uuid(2), expiresAt: pending.dueAt, reason: '行程变更',
       createdAt: '2026-12-18T12:00:00', expiryReason: null, handledAt: null, handlerId: null, rejectionReason: null
     }] }
-    assert.equal(collaborationStage(request, 3, now), '待处理取消申请')
-    assert.equal(collaborationStage(request, 2, now), '等待对方答复')
+    assert.equal(collaborationStage(request, uuid(3), now), '待处理取消申请')
+    assert.equal(collaborationStage(request, uuid(2), now), '等待对方答复')
     assert.ok(taskActions(request, now).submit)
     assert.ok(!taskActions(request, now).extend)
     assert.ok(taskActions({ ...request, myRole: 'REQUESTER' }, now).extend)
     const later = Date.parse('2026-12-18T22:00:00+08:00')
     assert.equal(pendingRelease(request, later), undefined)
-    assert.equal(collaborationStage(request, 3, later), '待我补交')
-    assert.match(collaborationTiming(request, 3, later).deadline ?? '', /15:00 自动取消/)
+    assert.equal(collaborationStage(request, uuid(3), later), '待我补交')
+    assert.match(collaborationTiming(request, uuid(3), later).deadline ?? '', /15:00 自动取消/)
     assert.match(releaseEffect({ rewardType: 'ONLINE', rewardAmount: null, myRole: 'PROVIDER' }), /任务将取消.*退回/)
     assert.equal(releaseEffect(working), '任务将取消，双方不能互评。')
   })
@@ -219,8 +220,8 @@ describe('任务进展与时限', () => {
     assert.ok(!taskActions(working, cutoff).negotiate)
     assert.ok(!taskActions(working, cutoff).dispute)
     assert.ok(!taskActions({ ...working, myRole: 'REQUESTER' }, cutoff).extend)
-    assert.equal(collaborationStage(working, 3, cutoff), '正在取消')
-    assert.equal(collaborationStage({ ...working, status: 'CANCELLED', cancellationReason: 'DELIVERY_TIMEOUT' }, 3, cutoff), '超时取消')
+    assert.equal(collaborationStage(working, uuid(3), cutoff), '正在取消')
+    assert.equal(collaborationStage({ ...working, status: 'CANCELLED', cancellationReason: 'DELIVERY_TIMEOUT' }, uuid(3), cutoff), '超时取消')
   })
 
   it('验收以服务端自动验收时点为界，争议期间停止交付与结算', () => {
@@ -229,10 +230,10 @@ describe('任务进展与时限', () => {
     assert.ok(!taskActions(checking, cutoff).confirm)
     assert.ok(!taskActions({ ...checking, myRole: 'PROVIDER' }, now).confirm)
     assert.ok(taskActions({ ...checking, myRole: 'PROVIDER' }, now).dispute)
-    assert.equal(collaborationStage(checking, 2, now), '待我验收')
-    assert.match(collaborationTiming(checking, 2, now).time ?? '', /16:00 提交/)
+    assert.equal(collaborationStage(checking, uuid(2), now), '待我验收')
+    assert.match(collaborationTiming(checking, uuid(2), now).time ?? '', /16:00 提交/)
     const disputed = { ...checking, status: 'DISPUTED' as const }
-    assert.equal(collaborationStage(disputed, 2, now), '平台处理中')
+    assert.equal(collaborationStage(disputed, uuid(2), now), '平台处理中')
     assert.ok(!Object.values(taskActions(disputed, now)).some(Boolean))
     assert.deepEqual(collaborationTiming(disputed), {})
   })
@@ -268,36 +269,36 @@ describe('任务进展与时限', () => {
     assert.equal(settlementNote({ ...task, escrowStatus: 'REFUNDED', myRole: 'PROVIDER' }), '12 积分已退回发布人')
     assert.equal(settlementNote({ ...task, rewardType: 'OFFLINE' }), undefined)
     assert.ok(taskActions(task).review)
-    assert.equal(collaborationPeer(task)?.id, 3)
+    assert.equal(collaborationPeer(task)?.id, uuid(3))
     assert.ok(!taskActions({ ...task, status: 'CANCELLED' }).review)
     assert.ok(!taskActions({ ...task, myRole: null }).review)
     assert.equal(collaborationPeer({ ...task, myRole: null }), undefined)
   })
 
   it('列表、评价与通知使用任务编号，按申请、凭证或解除申请定位', () => {
-    const inline = { name: 'my-tasks', query: { board: 'accepted', page: '2', expandedTask: '12' }, params: {} }
-    const page = { name: 'task-detail', query: {}, params: { taskId: '12' } }
+    const inline = { name: 'my-tasks', query: { board: 'accepted', page: '2', expandedTask: uuid(12) }, params: {} }
+    const page = { name: 'task-detail', query: {}, params: { taskId: uuid(12) } }
     for (const route of [inline, page, { ...page, name: 'task-candidates' }]) {
-      assert.ok(isCollaborationLocation(route, 12))
-      assert.ok(!isCollaborationLocation(route, 7))
+      assert.ok(isCollaborationLocation(route, uuid(12)))
+      assert.ok(!isCollaborationLocation(route, uuid(7)))
       assert.ok(!isCollaborationLocation(route, undefined))
     }
     const notice: Schema<'NotificationView'> = {
-      id: 1, relatedType: 'TASK', relatedId: 12, type: 'DIRECT_ACCEPTED', title: '任务已接单', content: '请查看任务',
+      id: uuid(1), relatedType: 'TASK', relatedId: uuid(12), type: 'DIRECT_ACCEPTED', title: '任务已接单', content: '请查看任务',
       createdAt: '2026-12-18T10:00:00', readAt: null, subjectTitle: null, actor: null, reply: null,
       proofId: null, applicationId: null, negotiationId: null, targetUnavailable: false
     }
-    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_CREATED', applicationId: 32,
-      actor: { id: 9, avatarUrl: null, nickname: '梁帆', canFollow: true, following: false, followsYou: false } }),
-      { name: 'task-candidates', params: { taskId: 12 }, query: { application: 32 } })
-    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_REJECTED' }), taskDestination(12))
+    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_CREATED', applicationId: uuid(32),
+      actor: { id: uuid(9), avatarUrl: null, nickname: '梁帆', canFollow: true, following: false, followsYou: false } }),
+      { name: 'task-candidates', params: { taskId: uuid(12) }, query: { application: uuid(32) } })
+    assert.deepEqual(taskNoticeDestination({ ...notice, type: 'APPLICATION_REJECTED' }), taskDestination(uuid(12)))
     for (const [event, query] of [
-      [{ proofId: 45 }, { proof: 45, negotiation: undefined, focus: undefined }],
-      [{ negotiationId: 30 }, { proof: undefined, negotiation: 30, focus: undefined }],
+      [{ proofId: uuid(45) }, { proof: uuid(45), negotiation: undefined, focus: undefined }],
+      [{ negotiationId: uuid(30) }, { proof: undefined, negotiation: uuid(30), focus: undefined }],
       [{ type: 'REVIEW_RECEIVED' }, { proof: undefined, negotiation: undefined, focus: 'reviews' }]
     ] as const) {
       assert.deepEqual(taskNoticeDestination({ ...notice, ...event }), {
-        ...taskDestination(12), query
+        ...taskDestination(uuid(12)), query
       })
     }
     assert.equal(taskNoticeDestination({ ...notice, targetUnavailable: true }), undefined)
@@ -311,17 +312,17 @@ describe('任务 HTTP 请求', () => {
     context.after(() => { http.defaults.adapter = adapter })
     http.defaults.adapter = async config => {
       requests.push([config.method, http.getUri(config)])
-      return { config, data: { code: 'SUCCESS', data: { id: 7, draftVersion: 4 } }, status: 200, statusText: '200', headers: {} }
+      return { config, data: { code: 'SUCCESS', data: { id: uuid(7), draftVersion: 4 } }, status: 200, statusText: '200', headers: {} }
     }
     await pageTaskDrafts({ page: 2, size: 12, sortBy: 'OLDEST' })
-    const saved = await updateTaskDraft(7, 3, toDraftRequest(baseDraft))
-    await publishTaskDraft(7, saved.draftVersion, toCreateTaskRequest(baseDraft)!)
-    await deleteTaskDraft(9, 2)
+    const saved = await updateTaskDraft(uuid(7), 3, toDraftRequest(baseDraft))
+    await publishTaskDraft(uuid(7), saved.draftVersion, toCreateTaskRequest(baseDraft)!)
+    await deleteTaskDraft(uuid(9), 2)
     assert.deepEqual(requests, [
       ['get', '/api/v1/task-drafts/page?page=2&size=12&sortBy=OLDEST'],
-      ['put', '/api/v1/task-drafts/7?draftVersion=3'],
-      ['post', '/api/v1/task-drafts/7/publish?draftVersion=4'],
-      ['delete', '/api/v1/task-drafts/9?draftVersion=2']
+      ['put', `/api/v1/task-drafts/${uuid(7)}?draftVersion=3`],
+      ['post', `/api/v1/task-drafts/${uuid(7)}/publish?draftVersion=4`],
+      ['delete', `/api/v1/task-drafts/${uuid(9)}?draftVersion=2`]
     ])
   })
 
@@ -336,21 +337,21 @@ describe('任务 HTTP 请求', () => {
     const terms = { ...toCreateTaskRequest(baseDraft)!, termsVersion: 4 }
     await listPendingTasks({ page: 1, size: 12 })
     await listMyTasks({ role: 'PROVIDER', status: 'DISPUTED', sortBy: 'OLDEST' })
-    await getTaskDetail(10)
-    await editTask(10, terms)
-    await acceptDirect(10, { termsVersion: 4 })
-    await createApplication(10, { termsVersion: 4, message: '我可以' })
-    await acceptApplication(10, 31, { termsVersion: 4 })
-    await extendTask(10, { deliveryDeadline: terms.deliveryDeadline })
-    await proposeNegotiation(10, { reason: '协商解除' })
-    await handleNegotiation(10, 77, { action: 'REJECT', rejectionReason: '仍可继续' })
-    await submitCompletion(10, { description: '已送到' })
-    await rejectCompletion(10, { proofId: 6, reason: '请补图' })
-    await confirmCompletion(10, { proofId: 8 })
-    await openDispute(11, { reason: '交接数量不符' })
-    await listReviews(10)
-    await createReview(10, { rating: 5 })
-    const url = '/api/v1/tasks/10'
+    await getTaskDetail(uuid(10))
+    await editTask(uuid(10), terms)
+    await acceptDirect(uuid(10), { termsVersion: 4 })
+    await createApplication(uuid(10), { termsVersion: 4, message: '我可以' })
+    await acceptApplication(uuid(10), uuid(31), { termsVersion: 4 })
+    await extendTask(uuid(10), { deliveryDeadline: terms.deliveryDeadline })
+    await proposeNegotiation(uuid(10), { reason: '协商解除' })
+    await handleNegotiation(uuid(10), uuid(77), { action: 'REJECT', rejectionReason: '仍可继续' })
+    await submitCompletion(uuid(10), { description: '已送到' })
+    await rejectCompletion(uuid(10), { proofId: uuid(6), reason: '请补图' })
+    await confirmCompletion(uuid(10), { proofId: uuid(8) })
+    await openDispute(uuid(11), { reason: '交接数量不符' })
+    await listReviews(uuid(10))
+    await createReview(uuid(10), { rating: 5 })
+    const url = `/api/v1/tasks/${uuid(10)}`
     assert.deepEqual(requests, [
       ['get', '/api/v1/users/me/tasks/pending?page=1&size=12', undefined],
       ['get', '/api/v1/users/me/tasks?role=PROVIDER&status=DISPUTED&sortBy=OLDEST', undefined],
@@ -358,14 +359,14 @@ describe('任务 HTTP 请求', () => {
       ['put', url, JSON.parse(JSON.stringify(terms))],
       ['post', url + '/accept', { termsVersion: 4 }],
       ['post', url + '/applications', { termsVersion: 4, message: '我可以' }],
-      ['post', url + '/applications/31/accept', { termsVersion: 4 }],
+      ['post', url + `/applications/${uuid(31)}/accept`, { termsVersion: 4 }],
       ['post', url + '/extend', { deliveryDeadline: terms.deliveryDeadline }],
       ['post', url + '/negotiations', { reason: '协商解除' }],
-      ['post', url + '/negotiations/77/decision', { action: 'REJECT', rejectionReason: '仍可继续' }],
+      ['post', url + `/negotiations/${uuid(77)}/decision`, { action: 'REJECT', rejectionReason: '仍可继续' }],
       ['post', url + '/completion', { description: '已送到' }],
-      ['post', url + '/completion/reject', { proofId: 6, reason: '请补图' }],
-      ['post', url + '/completion/confirm', { proofId: 8 }],
-      ['post', '/api/v1/tasks/11/disputes', { reason: '交接数量不符' }],
+      ['post', url + '/completion/reject', { proofId: uuid(6), reason: '请补图' }],
+      ['post', url + '/completion/confirm', { proofId: uuid(8) }],
+      ['post', `/api/v1/tasks/${uuid(11)}/disputes`, { reason: '交接数量不符' }],
       ['get', url + '/reviews', undefined],
       ['post', url + '/reviews', { rating: 5 }]
     ])

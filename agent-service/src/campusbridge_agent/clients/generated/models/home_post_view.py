@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -14,22 +15,22 @@ T = TypeVar("T", bound="HomePostView")
 class HomePostView:
     """
     Attributes:
-        author_id (int):
+        author_id (UUID):
         author_name (None | str):
         content (str):
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         like_count (int):
         reply_count (int):
         tags (list[str]):
         title (str):
     """
 
-    author_id: int
+    author_id: UUID
     author_name: None | str
     content: str
     created_at: datetime.datetime
-    id: int
+    id: UUID
     like_count: int
     reply_count: int
     tags: list[str]
@@ -37,7 +38,7 @@ class HomePostView:
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        author_id = self.author_id
+        author_id = str(self.author_id)
 
         author_name: None | str
         author_name = self.author_name
@@ -46,7 +47,7 @@ class HomePostView:
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         like_count = self.like_count
 
@@ -77,7 +78,7 @@ class HomePostView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        author_id = d.pop("authorId")
+        author_id = UUID(d.pop("authorId"))
 
         def _parse_author_name(data: object) -> None | str:
             if data is None:
@@ -90,7 +91,7 @@ class HomePostView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         like_count = d.pop("likeCount")
 

@@ -22,7 +22,7 @@ type Subject =
 const route = useRoute()
 const { data, loading, error, load } = useRequest<Subject>()
 const names = computed(() => {
-  const result: Record<number, string> = {}
+  const result: Record<string, string> = {}
   const f = data.value && 'task' in data.value ? data.value.task : undefined
   if (f?.requesterId && f.requesterName) result[f.requesterId] = f.requesterName
   if (f?.providerId && f.providerName) result[f.providerId] = f.providerName
@@ -33,8 +33,8 @@ function reload() {
   data.value = undefined
   const { userId, taskId } = route.params
   return load(async () => {
-    if (userId) return { user: await getUserHomepage(Number(userId)) }
-    return { task: await getTaskDetail(Number(taskId)) }
+    if (userId) return { user: await getUserHomepage(String(userId ?? '')) }
+    return { task: await getTaskDetail(String(taskId ?? '')) }
   })
 }
 

@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -16,7 +17,7 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    task_id: int,
+    task_id: UUID,
     *,
     body: SubmitCompletionRequest | SubmitCompletionWithImagesFilesBody | Unset = UNSET,
 ) -> dict[str, Any]:
@@ -96,7 +97,7 @@ def _build_response(
 
 
 def sync_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SubmitCompletionRequest | SubmitCompletionWithImagesFilesBody | Unset = UNSET,
@@ -104,7 +105,7 @@ def sync_detailed(
     """提交文字完成凭证
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (SubmitCompletionRequest):
         body (SubmitCompletionWithImagesFilesBody):
 
@@ -129,7 +130,7 @@ def sync_detailed(
 
 
 def sync(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SubmitCompletionRequest | SubmitCompletionWithImagesFilesBody | Unset = UNSET,
@@ -137,7 +138,7 @@ def sync(
     """提交文字完成凭证
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (SubmitCompletionRequest):
         body (SubmitCompletionWithImagesFilesBody):
 
@@ -157,7 +158,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SubmitCompletionRequest | SubmitCompletionWithImagesFilesBody | Unset = UNSET,
@@ -165,7 +166,7 @@ async def asyncio_detailed(
     """提交文字完成凭证
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (SubmitCompletionRequest):
         body (SubmitCompletionWithImagesFilesBody):
 
@@ -188,7 +189,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: SubmitCompletionRequest | SubmitCompletionWithImagesFilesBody | Unset = UNSET,
@@ -196,7 +197,7 @@ async def asyncio(
     """提交文字完成凭证
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (SubmitCompletionRequest):
         body (SubmitCompletionWithImagesFilesBody):
 

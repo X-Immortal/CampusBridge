@@ -23,7 +23,7 @@ const frozen = useRequest<Result<'frozenTasks'>>()
 const loadFrozen = () => frozen.load(() => frozenTasks({ page: page.value, size: 10 }))
 watch([panel, page], () => { if (panel.value === 'frozen') void loadFrozen() }, { immediate: true })
 
-const cursors = ref<(number | undefined)[]>([undefined])
+const cursors = ref<(string | undefined)[]>([undefined])
 const before = computed(() => cursors.value.at(-1))
 const points = usePointsStore()
 const { account, loading: accountLoading, error: accountError, checkingIn: busy } = storeToRefs(points)

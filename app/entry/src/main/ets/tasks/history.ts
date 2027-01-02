@@ -13,11 +13,11 @@ const events: Record<TaskHistoryView['eventType'], string> = {
 }
 
 export interface HistoryRow {
-  id?: number
+  id?: string
   title: string
   time: string
   detail: string
-  negotiationId?: number
+  negotiationId?: string
 }
 
 export interface TaskHistory {
@@ -46,7 +46,7 @@ function note(entry: TaskHistoryView, request?: NegotiationView): string {
   }
 }
 
-export function taskHistory(task: TaskDetailView, all: boolean, target?: number): TaskHistory {
+export function taskHistory(task: TaskDetailView, all: boolean, target?: string): TaskHistory {
   const entries = task.history ?? []
   const linked = target && entries.some(entry => entry.negotiationId === target)
   const earlier = !all && !linked && entries.length > 5 ? entries.length - 4 : 0

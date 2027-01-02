@@ -6,6 +6,7 @@ import logging
 from collections.abc import Sequence
 from datetime import datetime
 from typing import TYPE_CHECKING, NamedTuple
+from uuid import UUID
 
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
 
@@ -76,7 +77,7 @@ class MemoryExtraction:
         self.tasks = tasks
         self.turns = settings.memory_extraction_turns
         self.idle = settings.memory_idle_seconds
-        self.pending: dict[tuple[int, str], PendingBatch] = {}
+        self.pending: dict[tuple[UUID, str], PendingBatch] = {}
 
     async def on_finish(self, run: PreparedRun) -> None:
         user_id, thread_id = run.context.user_id, run.input.thread_id
@@ -93,11 +94,11 @@ class MemoryExtraction:
             timer = asyncio.get_running_loop().call_later(self.idle, self._idle, key)
             self.pending[key] = PendingBatch(turns, timer)
 
-    def _idle(self, key: tuple[int, str]) -> None:
+    def _idle(self, key: tuple[UUID, str]) -> None:
         self.pending.pop(key)
         self.tasks.create_task(self._extract(*key))
 
-    def discard(self, user_id: int) -> None:
+    def discard(self, user_id: UUID) -> None:
         for key in list(self.pending):
             if key[0] == user_id:
                 self.pending.pop(key).timer.cancel()
@@ -107,7 +108,7 @@ class MemoryExtraction:
             batch.timer.cancel()
         self.pending.clear()
 
-    async def _extract(self, user_id: int, thread_id: str) -> None:
+    async def _extract(self, user_id: UUID, thread_id: str) -> None:
         try:
             accounts = self.memories.accounts
             async with accounts.memory_lock(user_id):

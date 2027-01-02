@@ -3,6 +3,7 @@ import json
 import pytest
 from langchain_core.messages import HumanMessage, ToolMessage
 from langgraph.types import Interrupt
+from support import business_id
 
 from campusbridge_agent.memory.extraction import dialogue
 from campusbridge_agent.messages import MessageContext, MessageMetadata, interrupt_value
@@ -24,7 +25,7 @@ def test_saved_input_retains_context_and_keeps_provider_fields_out_of_model_head
     context = {
         "createdAt": TIMESTAMP,
         "verified": False,
-        "references": [{"type": "draft", "draftId": 42}],
+        "references": [{"type": "draft", "draftId": business_id(42)}],
         "canvases": {"draft": {"revision": 2, "data": {"campus": None}}},
     }
     stored = {**context, "steer": True, "questionId": "q_site", "answer": "仙林"}

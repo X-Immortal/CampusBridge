@@ -90,7 +90,7 @@ async function follow(notice: Notification) {
   notifications.synchronize()
 }
 
-async function removeNotice(id: number) {
+async function removeNotice(id: string) {
   const confirmed = await ElMessageBox.confirm('删除这条通知？相关记录会保留。', '删除通知', {
     confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
   }).then(() => true, () => false)

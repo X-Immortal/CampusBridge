@@ -5,19 +5,19 @@ export function listContentReviews(params?: Query<'tickets'>) {
   return request<Result<'tickets'>>({ method: 'GET', url: '/admin/content-reviews', params })
 }
 
-export function getContentReview(id: number) {
+export function getContentReview(id: string) {
   return request<Result<'ticket'>>({ method: 'GET', url: `/admin/content-reviews/${id}` })
 }
 
-export function approveContentReview(id: number) {
+export function approveContentReview(id: string) {
   return request<Result<'approve'>>({ method: 'POST', url: `/admin/content-reviews/${id}/approve` })
 }
 
-export function contentReviewImageUrl(id: number, fileId: number) {
+export function contentReviewImageUrl(id: string, fileId: string) {
   return `${apiPrefix}/admin/content-reviews/${id}/images/${fileId}`
 }
 
-export function rejectContentReview(id: number, data: JsonBody<'reject'>) {
+export function rejectContentReview(id: string, data: JsonBody<'reject'>) {
   return request<Result<'reject'>>({ method: 'POST', url: `/admin/content-reviews/${id}/reject`, data })
 }
 
@@ -49,23 +49,23 @@ export function listDisputes(params?: Query<'list_2'>) {
   return request<Result<'list_2'>>({ method: 'GET', url: '/admin/disputes', params })
 }
 
-export function claimDispute(id: number) {
+export function claimDispute(id: string) {
   return request<Result<'claim'>>({ method: 'POST', url: `/admin/disputes/${id}/claim` })
 }
 
-export function ruleDispute(id: number, data: JsonBody<'resolve'>) {
+export function ruleDispute(id: string, data: JsonBody<'resolve'>) {
   return request<Result<'resolve'>>({ method: 'POST', url: `/admin/disputes/${id}/ruling`, data })
 }
 
-export function getModerationDecision(id: number) {
+export function getModerationDecision(id: string) {
   return request<Result<'decision'>>({ method: 'GET', url: `/admin/moderation-decisions/${id}` })
 }
 
-export function getArchivedPost(id: number) {
+export function getArchivedPost(id: string) {
   return request<Result<'archive'>>({ method: 'GET', url: `/admin/posts/${id}` })
 }
 
-export function listArchivedReplies(id: number, params?: Query<'replies'>) {
+export function listArchivedReplies(id: string, params?: Query<'replies'>) {
   return request<Result<'replies'>>({ method: 'GET', url: `/admin/posts/${id}/replies`, params })
 }
 
@@ -77,19 +77,19 @@ export function listReportTargets(params?: Query<'groups'>) {
   return request<Result<'groups'>>({ method: 'GET', url: '/admin/reports/targets', params })
 }
 
-export function getReport(id: number) {
+export function getReport(id: string) {
   return request<Result<'report'>>({ method: 'GET', url: `/admin/reports/${id}` })
 }
 
-export function dismissReport(id: number, data: JsonBody<'dismiss'>) {
+export function dismissReport(id: string, data: JsonBody<'dismiss'>) {
   return request<Result<'dismiss'>>({ method: 'POST', url: `/admin/reports/${id}/dismiss`, data })
 }
 
-export function reportImageUrl(id: number, fileId: number) {
+export function reportImageUrl(id: string, fileId: string) {
   return `${apiPrefix}/admin/reports/${id}/images/${fileId}`
 }
 
-export function punishReport(id: number, data: JsonBody<'punish'>) {
+export function punishReport(id: string, data: JsonBody<'punish'>) {
   return request<Result<'punish'>>({ method: 'POST', url: `/admin/reports/${id}/punish`, data })
 }
 
@@ -97,11 +97,11 @@ export function listVerifications(params?: Query<'listVerifications'>) {
   return request<Result<'listVerifications'>>({ method: 'GET', url: '/admin/verifications', params })
 }
 
-export function approveVerification(id: number) {
+export function approveVerification(id: string) {
   return request<Result<'approveVerification'>>({ method: 'POST', url: `/admin/verifications/${id}/approve` })
 }
 
-export function rejectVerification(id: number, data: JsonBody<'rejectVerification'>) {
+export function rejectVerification(id: string, data: JsonBody<'rejectVerification'>) {
   return request<Result<'rejectVerification'>>({ method: 'POST', url: `/admin/verifications/${id}/reject`, data })
 }
 
@@ -109,10 +109,10 @@ export function listAdminUsers(params?: Query<'listAdminUsers'>) {
   return request<Result<'listAdminUsers'>>({ method: 'GET', url: '/admin/users', params })
 }
 
-export function disableAdminUser(userId: number, data: JsonBody<'disableUser'> = {}) {
+export function disableAdminUser(userId: string, data: JsonBody<'disableUser'> = {}) {
   return request<Result<'disableUser'>>({ method: 'POST', url: `/admin/users/${userId}/disable`, data })
 }
 
-export function enableAdminUser(userId: number) {
+export function enableAdminUser(userId: string) {
   return request<Result<'enableUser'>>({ method: 'POST', url: `/admin/users/${userId}/enable` })
 }

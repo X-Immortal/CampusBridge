@@ -8,7 +8,7 @@ import type { Services } from '../business/session'
 export enum ProfileTab { Posts, Tasks, Reviews, Comments, Bookmarks }
 
 export interface Publication {
-  id: number
+  id: string
   card?: FeedItem
   status?: string
   comments?: MyReplyPostView
@@ -17,7 +17,7 @@ export interface Publication {
 
 export function profilePost(post: PostView, marked = false): Publication {
   return {
-    id: post.id ?? 0, status: post.status,
+    id: post.id ?? '', status: post.status,
     card: {
       itemType: 'POST', sourceId: post.id, title: post.title, summary: post.content, createdAt: post.createdAt,
       authorName: post.authorName, authorId: post.authorId, authorAvatarUrl: post.authorAvatarUrl,
@@ -31,7 +31,7 @@ export function profilePost(post: PostView, marked = false): Publication {
 export function profileTask(item: PublicTaskSummary): Publication {
   const { id, status, ...data } = item
   return {
-    id: id ?? 0, status,
+    id: id ?? '', status,
     card: { ...data, tags: [], itemType: 'TASK', sourceId: id, deadline: status === 'OPEN' ? item.deadline : undefined }
   }
 }
@@ -41,7 +41,7 @@ export interface PageData {
   total?: number
 }
 
-export async function publications(api: Services, id: number, self: boolean, tab: ProfileTab, page: number,
+export async function publications(api: Services, id: string, self: boolean, tab: ProfileTab, page: number,
   query = '', topic = '', filter = 0, size = 12): Promise<PageData> {
   const tag = topic || undefined
   const keyword = query.trim() || undefined
@@ -51,11 +51,11 @@ export async function publications(api: Services, id: number, self: boolean, tab
   }
   if (tab === ProfileTab.Reviews) {
     const value = (await api.publicReviews.list(id, page, size)).data.data
-    return { items: value?.items?.map(review => ({ id: review.id ?? 0, review })), total: value?.total }
+    return { items: value?.items?.map(review => ({ id: review.id ?? '', review })), total: value?.total }
   }
   if (self && tab === ProfileTab.Comments) {
     const value = (await api.posts.listMyRepliedPosts(keyword, tag, undefined, page, size)).data.data
-    return { items: value?.items?.map(comments => ({ id: comments.post?.id ?? 0, comments })), total: value?.total }
+    return { items: value?.items?.map(comments => ({ id: comments.post?.id ?? '', comments })), total: value?.total }
   }
   if (self && tab === ProfileTab.Bookmarks) {
     const value = (await api.posts.getMarkedPosts(tag)).data.data ?? []

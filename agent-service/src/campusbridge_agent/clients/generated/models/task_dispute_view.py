@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -22,29 +23,29 @@ class TaskDisputeView:
     Attributes:
         created_at (datetime.datetime):
         handled_at (datetime.datetime | None):
-        handler_id (int | None):
-        id (int):
-        initiator_id (int | None):
+        handler_id (None | UUID):
+        id (UUID):
+        initiator_id (None | UUID):
         initiator_role (None | TaskRole):
         reason (None | str):
         ruling (DisputeRuling | None):
         ruling_note (None | str):
         status (TaskDisputeViewStatus):
-        task_id (int):
+        task_id (UUID):
         task_status (None | TaskStatus):
     """
 
     created_at: datetime.datetime
     handled_at: datetime.datetime | None
-    handler_id: int | None
-    id: int
-    initiator_id: int | None
+    handler_id: None | UUID
+    id: UUID
+    initiator_id: None | UUID
     initiator_role: None | TaskRole
     reason: None | str
     ruling: DisputeRuling | None
     ruling_note: None | str
     status: TaskDisputeViewStatus
-    task_id: int
+    task_id: UUID
     task_status: None | TaskStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -57,13 +58,19 @@ class TaskDisputeView:
         else:
             handled_at = self.handled_at
 
-        handler_id: int | None
-        handler_id = self.handler_id
+        handler_id: None | str
+        if isinstance(self.handler_id, UUID):
+            handler_id = str(self.handler_id)
+        else:
+            handler_id = self.handler_id
 
-        id = self.id
+        id = str(self.id)
 
-        initiator_id: int | None
-        initiator_id = self.initiator_id
+        initiator_id: None | str
+        if isinstance(self.initiator_id, UUID):
+            initiator_id = str(self.initiator_id)
+        else:
+            initiator_id = self.initiator_id
 
         initiator_role: None | str
         if isinstance(self.initiator_role, TaskRole):
@@ -85,7 +92,7 @@ class TaskDisputeView:
 
         status = self.status.value
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         task_status: None | str
         if isinstance(self.task_status, TaskStatus):
@@ -134,19 +141,35 @@ class TaskDisputeView:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        def _parse_handler_id(data: object) -> int | None:
+        def _parse_handler_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handler_id_type_0 = UUID(data)
+
+                return handler_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         handler_id = _parse_handler_id(d.pop("handlerId"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_initiator_id(data: object) -> int | None:
+        def _parse_initiator_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                initiator_id_type_0 = UUID(data)
+
+                return initiator_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         initiator_id = _parse_initiator_id(d.pop("initiatorId"))
 
@@ -196,7 +219,7 @@ class TaskDisputeView:
 
         status = TaskDisputeViewStatus(d.pop("status"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         def _parse_task_status(data: object) -> None | TaskStatus:
             if data is None:

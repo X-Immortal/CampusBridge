@@ -65,35 +65,35 @@ export function searchUsers(params?: Query<'searchUsers'>) {
   return request<Result<'searchUsers'>>({ method: 'GET', url: '/users/search', params })
 }
 
-export function getUserHomepage(userId: number) {
+export function getUserHomepage(userId: string) {
   return request<Result<'getUserHomepage'>>({ method: 'GET', url: `/users/${userId}/profile` })
 }
 
-export function followUser(userId: number) {
+export function followUser(userId: string) {
   return request<Result<'follow'>>({ method: 'POST', url: `/users/${userId}/follow` })
 }
 
-export function unfollowUser(userId: number) {
+export function unfollowUser(userId: string) {
   return request<Result<'unfollow'>>({ method: 'DELETE', url: `/users/${userId}/follow` })
 }
 
-export function listUserFollowing(userId: number, params?: Query<'following'>) {
+export function listUserFollowing(userId: string, params?: Query<'following'>) {
   return request<Result<'following'>>({ method: 'GET', url: `/users/${userId}/following`, params })
 }
 
-export function listUserFollowers(userId: number, params?: Query<'followers'>) {
+export function listUserFollowers(userId: string, params?: Query<'followers'>) {
   return request<Result<'followers'>>({ method: 'GET', url: `/users/${userId}/followers`, params })
 }
 
-export function listUserPosts(userId: number, params?: Query<'publicPosts'>) {
+export function listUserPosts(userId: string, params?: Query<'publicPosts'>) {
   return request<Result<'publicPosts'>>({ method: 'GET', url: `/users/${userId}/posts`, params })
 }
 
-export function listUserReviews(userId: number, params?: Query<'list'>) {
+export function listUserReviews(userId: string, params?: Query<'list'>) {
   return request<Result<'list'>>({ method: 'GET', url: `/users/${userId}/reviews`, params })
 }
 
-export function publicTasks(userId: number, params?: Query<'publicTasks'>) {
+export function publicTasks(userId: string, params?: Query<'publicTasks'>) {
   return request<Result<'publicTasks'>>({ method: 'GET', url: `/users/${userId}/tasks`, params })
 }
 
@@ -110,6 +110,6 @@ export function submitVerification(data: Schema<'CreateVerificationRequest'>, fi
   return request<Result<'submitVerificationImage'>>({ method: 'POST', url: '/verifications', data: multipart({ data: jsonPart(data), file }) })
 }
 
-export function cancelCurrentVerification(verificationId: number) {
+export function cancelCurrentVerification(verificationId: string) {
   return request<Result<'cancelCurrentVerification'>>({ method: 'DELETE', url: '/verifications/current', params: { verificationId } })
 }

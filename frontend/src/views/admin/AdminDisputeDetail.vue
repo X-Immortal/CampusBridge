@@ -21,7 +21,7 @@ const route = useRoute()
 const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-disputes')
 const session = useSessionStore()
-const id = computed(() => Number(route.params.id))
+const id = computed(() => String(route.params.id ?? ''))
 const retainedNote = ref('')
 const { data, loading, error, load } = useRequest<Schema<'DisputeView'> & {
   task: Awaited<ReturnType<typeof getTaskDetail>>
@@ -32,8 +32,8 @@ const reload = () => load(async () => {
   return { ...detail, task: await getTaskDetail(detail.dispute.taskId) }
 })
 const dispute = computed(() => data.value?.dispute)
-const userNames = computed<Record<number, string>>(() => {
-  const map: Record<number, string> = {}
+const userNames = computed<Record<string, string>>(() => {
+  const map: Record<string, string> = {}
   const task = data.value?.task
   if (task?.requesterId && task.requesterName) map[task.requesterId] = task.requesterName
   if (task?.providerId && task.providerName) map[task.providerId] = task.providerName
@@ -109,7 +109,7 @@ watch(id, () => {
         <CompletionSubmissions :submissions="data.submissions" show-authors :user-names="userNames" />
         <FulfillmentHistory :negotiations="data.task.negotiations" :history="data.history" show-authors :user-names="userNames" />
         <div v-if="dispute.status === 'OPEN' && dispute.handlerId === session.identity?.id" class="admin-decision-bar">
-          <DisputeRulingDialog :id="id" :latest-evidence-id="data.latestEvidenceId" :initial-note="retainedNote"
+          <DisputeRulingDialog :id="id" :evidence-version="data.evidenceVersion" :initial-note="retainedNote"
             :reward-type="data.task.rewardType" @decided="returnToQueue" @conflict="reviewEvidence" />
         </div>
       </div>

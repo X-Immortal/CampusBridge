@@ -9,6 +9,6 @@ export function submitReport(data: JsonBody<'submit'>) {
   return request<Result<'submit'>>({ method: 'POST', url: '/reports', data })
 }
 
-export function getReportDecision(id: number) {
+export function getReportDecision(id: string) {
   return request<Result<'result'>>({ method: 'GET', url: `/reports/${id}/decision` })
 }

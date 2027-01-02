@@ -23,7 +23,7 @@ class Retry {
 
 interface Signal {
   type: string
-  conversationId: number
+  conversationId: string
   typing?: boolean
 }
 
@@ -83,7 +83,7 @@ export class LiveChannels {
     }
   }
 
-  async signal(conversationId: number, typing?: boolean): Promise<void> {
+  async signal(conversationId: string, typing?: boolean): Promise<void> {
     const socket = this.socket
     if (!this.connected || !socket) return
     const signal: Signal = { type: typing === undefined ? 'PRESENCE' : 'TYPING', conversationId, typing }

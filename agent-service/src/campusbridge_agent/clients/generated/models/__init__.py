@@ -270,6 +270,8 @@ from .api_response_user_profile_view import ApiResponseUserProfileView
 from .api_response_user_profile_view_code import ApiResponseUserProfileViewCode
 from .api_response_user_view import ApiResponseUserView
 from .api_response_user_view_code import ApiResponseUserViewCode
+from .api_response_uuid import ApiResponseUUID
+from .api_response_uuid_code import ApiResponseUUIDCode
 from .api_response_verification_cancelled_view import (
     ApiResponseVerificationCancelledView,
 )
@@ -739,6 +741,8 @@ __all__ = (
     "ApiResponseTaskViewCode",
     "ApiResponseTokenLoginView",
     "ApiResponseTokenLoginViewCode",
+    "ApiResponseUUID",
+    "ApiResponseUUIDCode",
     "ApiResponseUnreadCountView",
     "ApiResponseUnreadCountViewCode",
     "ApiResponseUserHomepageView",

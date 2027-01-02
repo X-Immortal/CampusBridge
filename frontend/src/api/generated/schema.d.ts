@@ -2493,8 +2493,8 @@ export interface components {
             nickname: string | null;
             /** @enum {string} */
             role: "USER" | "ADMIN";
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         /** @description 接口成功响应 */
@@ -3115,6 +3115,15 @@ export interface components {
             meta: components["schemas"]["ResponseMeta"];
         };
         /** @description 接口成功响应 */
+        ApiResponseUUID: {
+            /** @enum {string} */
+            code: "SUCCESS";
+            /** Format: uuid */
+            data: string;
+            message: string;
+            meta: components["schemas"]["ResponseMeta"];
+        };
+        /** @description 接口成功响应 */
         ApiResponseUnreadCountView: {
             /** @enum {string} */
             code: "SUCCESS";
@@ -3203,20 +3212,20 @@ export interface components {
             deliveryDeadline: string;
             deliveryLocation: string | null;
             description: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
             matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
-            /** Format: int64 */
-            providerId: number | null;
+            /** Format: uuid */
+            providerId: string | null;
             providerName: string | null;
             providerReputation: components["schemas"]["TaskReputation"] | null;
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requesterName: string | null;
             requesterReputation: components["schemas"]["TaskReputation"];
             requiresProof: boolean;
@@ -3268,21 +3277,21 @@ export interface components {
             /** Format: date-time */
             deliveryDeadline: string;
             description: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             rejectReason: string | null;
             /** Format: date-time */
             rejectedAt: string | null;
             /** Format: date-time */
             submittedAt: string;
-            /** Format: int64 */
-            submitterId: number;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            submitterId: string;
+            /** Format: uuid */
+            taskId: string;
         };
         CompletionReasonRequest: {
-            /** Format: int64 */
-            proofId: number;
+            /** Format: uuid */
+            proofId: string;
             reason: string;
         };
         CompletionSubmissionView: {
@@ -3290,8 +3299,8 @@ export interface components {
             proof: components["schemas"]["CompletionProofView"];
         };
         ConfirmCompletionRequest: {
-            /** Format: int64 */
-            proofId: number;
+            /** Format: uuid */
+            proofId: string;
         };
         ConfirmPasswordResetRequest: {
             /** Format: email */
@@ -3311,8 +3320,8 @@ export interface components {
         ContentItemView: {
             /** @description 作者头像地址，未设置时为 null */
             authorAvatarUrl: string | null;
-            /** Format: int64 */
-            authorId: number;
+            /** Format: uuid */
+            authorId: string;
             authorName: string | null;
             /** @description 任务所在校区，帖子条目为 null */
             campus: components["schemas"]["Campus"] | null;
@@ -3359,8 +3368,8 @@ export interface components {
             rewardType: components["schemas"]["RewardType"] | null;
             /** Format: date-time */
             sortTime: string | null;
-            /** Format: int64 */
-            sourceId: number;
+            /** Format: uuid */
+            sourceId: string;
             /**
              * @description 公开内容流中的帖子与任务状态
              * @enum {string}
@@ -3377,8 +3386,8 @@ export interface components {
             viewerMarked: boolean;
         };
         ContentTitleView: {
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             title: string;
             /** @enum {string} */
             type: "POST" | "TASK";
@@ -3386,21 +3395,21 @@ export interface components {
         ConversationView: {
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: date-time */
             lastMessageAt: string | null;
-            /** Format: int64 */
-            lastMessageId: number | null;
             lastMessagePreview: string | null;
             /** Format: date-time */
             lastReadAt: string | null;
             /** Format: int64 */
-            lastReadMessageId: number;
+            lastReadSequence: number;
+            /** Format: int64 */
+            lastSequence: number;
             peerAvatarUrl: string | null;
             peerNickname: string | null;
-            /** Format: int64 */
-            peerUserId: number;
+            /** Format: uuid */
+            peerUserId: string;
             /** Format: int32 */
             unreadCount: number;
         };
@@ -3408,8 +3417,8 @@ export interface components {
         CreateConversationRequest: {
             context?: components["schemas"]["MessageContext"] | null;
             initialMessage?: string | null;
-            /** Format: int64 */
-            peerUserId: number;
+            /** Format: uuid */
+            peerUserId: string;
         };
         CreatePostInteractionRequest: {
             /** @enum {string} */
@@ -3425,14 +3434,14 @@ export interface components {
         /** @description 帖子回复字段 */
         CreateReplyRequest: {
             content: string;
-            /** Format: int64 */
-            parentReplyId?: number | null;
+            /** Format: uuid */
+            parentReplyId?: string | null;
         };
         CreateReport: {
             description: string;
             reason: string;
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
@@ -3549,13 +3558,13 @@ export interface components {
         DisputeRuling: "FAVOR_PROVIDER" | "PROVIDER_BREACH" | "REQUESTER_BREACH_SETTLED" | "REQUESTER_BREACH_REFUNDED" | "NO_FAULT_RELEASE";
         DisputeView: {
             dispute: components["schemas"]["TaskDisputeView"];
-            history: components["schemas"]["TaskHistoryView"][];
-            images: components["schemas"]["Evidence"][];
             /**
              * Format: int64
-             * @description 最新补证的任务历史编号，无补证为 0
+             * @description 双方累计补证次数，裁决时用于校验是否新增证据
              */
-            latestEvidenceId: number;
+            evidenceVersion: number;
+            history: components["schemas"]["TaskHistoryView"][];
+            images: components["schemas"]["Evidence"][];
             submissions: components["schemas"]["CompletionSubmissionView"][];
         };
         /** @description 招募期编辑字段 */
@@ -3620,8 +3629,8 @@ export interface components {
             createdAt: string;
             file: components["schemas"]["FileView"];
             note: string | null;
-            /** Format: int64 */
-            uploaderId: number;
+            /** Format: uuid */
+            uploaderId: string;
         };
         ExtendTaskRequest: {
             /** Format: date-time */
@@ -3631,8 +3640,8 @@ export interface components {
             contentType: string;
             fileName: string;
             fileUrl: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: int64 */
             size: number;
         };
@@ -3641,8 +3650,8 @@ export interface components {
             amount: number;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             title: string;
         };
         HandleNegotiationRequest: {
@@ -3651,14 +3660,14 @@ export interface components {
             rejectionReason?: string | null;
         };
         HomePostView: {
-            /** Format: int64 */
-            authorId: number;
+            /** Format: uuid */
+            authorId: string;
             authorName: string | null;
             content: string;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: int32 */
             likeCount: number;
             /** Format: int32 */
@@ -3684,16 +3693,16 @@ export interface components {
             deliveryDeadline: string;
             deliveryLocation: string | null;
             description: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
             matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requesterReputation: components["schemas"]["TaskReputation"];
             /** Format: int32 */
             rewardAmount: number | null;
@@ -3723,8 +3732,8 @@ export interface components {
         MatchingMode: "DIRECT_ACCEPT" | "APPLICATION";
         /** @description 消息关联的来源对象 */
         MessageContext: {
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
             type: "POST" | "TASK";
         };
@@ -3737,20 +3746,25 @@ export interface components {
         /** @description 已保存的私聊消息 */
         MessageView: {
             content: string;
-            /** Format: int64 */
-            contextId: number | null;
+            /** Format: uuid */
+            contextId: string | null;
             contextType: components["schemas"]["MessageContextType"] | null;
-            /** Format: int64 */
-            conversationId: number;
+            /** Format: uuid */
+            conversationId: string;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            fileId: number | null;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            fileId: string | null;
+            /** Format: uuid */
+            id: string;
             imageUrl: string | null;
-            /** Format: int64 */
-            senderId: number;
+            /** Format: uuid */
+            senderId: string;
+            /**
+             * Format: int64
+             * @description 从 1 开始的会话内消息序号
+             */
+            sequence: number;
             /** @enum {string} */
             type: "TEXT" | "IMAGE";
         };
@@ -3761,17 +3775,17 @@ export interface components {
             decisionNote: string;
             /** Format: date-time */
             handledAt: string;
-            /** Format: int64 */
-            handlerId: number;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            handlerId: string;
+            /** Format: uuid */
+            id: string;
             severity: components["schemas"]["Severity"] | null;
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
-            /** Format: int64 */
-            targetUserId: number | null;
+            /** Format: uuid */
+            targetUserId: string | null;
         };
         MyReplyPostView: {
             /** Format: date-time */
@@ -3787,18 +3801,18 @@ export interface components {
             description: string | null;
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            moderationDecisionId: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            moderationDecisionId: string | null;
             reason: string;
             /**
              * @description 举报的处理状态
              * @enum {string}
              */
             status: "PENDING" | "DISMISSED" | "PUNISHED";
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             targetSummary: string | null;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
@@ -3817,12 +3831,12 @@ export interface components {
             expiryReason: components["schemas"]["NegotiationExpiry"] | null;
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            handlerId: number | null;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            initiatorId: number;
+            /** Format: uuid */
+            handlerId: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            initiatorId: string;
             reason: string;
             rejectionReason: string | null;
             /** @enum {string} */
@@ -3833,20 +3847,20 @@ export interface components {
             canFollow: boolean;
             following: boolean;
             followsYou: boolean;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             nickname: string;
         };
         NotificationReply: {
             canReply: boolean;
             content: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             parentContent: string | null;
-            /** Format: int64 */
-            parentId: number | null;
-            /** Format: int64 */
-            rootId: number;
+            /** Format: uuid */
+            parentId: string | null;
+            /** Format: uuid */
+            rootId: string;
             thumbnailUrl: string | null;
         };
         NotificationUnreadView: {
@@ -3862,21 +3876,21 @@ export interface components {
         /** @description 站内通知 */
         NotificationView: {
             actor: components["schemas"]["NotificationActor"] | null;
-            /** Format: int64 */
-            applicationId: number | null;
+            /** Format: uuid */
+            applicationId: string | null;
             content: string;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            negotiationId: number | null;
-            /** Format: int64 */
-            proofId: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            negotiationId: string | null;
+            /** Format: uuid */
+            proofId: string | null;
             /** Format: date-time */
             readAt: string | null;
-            /** Format: int64 */
-            relatedId: number | null;
+            /** Format: uuid */
+            relatedId: string | null;
             /** @enum {string} */
             relatedType: "USER" | "VERIFICATION" | "POST" | "TASK" | "DISPUTE" | "REVIEW" | "REPORT" | "CONTENT_REVIEW";
             reply: components["schemas"]["NotificationReply"] | null;
@@ -4128,10 +4142,10 @@ export interface components {
             resetToken: string;
         };
         PinnedReplyView: {
-            /** Format: int64 */
-            pinnedReplyId: number;
-            /** Format: int64 */
-            postId: number;
+            /** Format: uuid */
+            pinnedReplyId: string;
+            /** Format: uuid */
+            postId: string;
         };
         PointAccountView: {
             /** Format: int32 */
@@ -4141,8 +4155,8 @@ export interface components {
             frozenBalance: number;
             /** @description 最近 7 天内已签到的日期，倒序 */
             recentCheckInDates: string[];
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
         };
         /**
          * @description 积分流水关联的业务类型
@@ -4154,8 +4168,8 @@ export interface components {
             balanceAfter: number;
             /** Format: int32 */
             balanceDelta: number;
-            /** Format: int64 */
-            bizId: number | null;
+            /** Format: uuid */
+            bizId: string | null;
             bizType: components["schemas"]["PointBizType"] | null;
             /** Format: date-time */
             createdAt: string;
@@ -4163,10 +4177,10 @@ export interface components {
             frozenAfter: number;
             /** Format: int32 */
             frozenDelta: number;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            paymentOrderId: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            paymentOrderId: string | null;
             remark: string;
             /** @enum {string} */
             type: "INITIAL_VERIFICATION" | "DAILY_CHECK_IN" | "ESCROW_FREEZE" | "ESCROW_SETTLE" | "ESCROW_REFUND";
@@ -4176,37 +4190,37 @@ export interface components {
             likedByCurrentUser: boolean;
             markedByCurrentUser: boolean;
             pinnedReply: components["schemas"]["ReplyView"] | null;
-            /** Format: int64 */
-            pinnedReplyId: number | null;
+            /** Format: uuid */
+            pinnedReplyId: string | null;
             post: components["schemas"]["PostView"];
         };
         PostInteractionView: {
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            targetId: string;
             /** @enum {string} */
             targetType: "POST" | "REPLY";
             /** @enum {string} */
             type: "LIKE" | "MARK";
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
         };
         /** @description 帖子视图 */
         PostView: {
             authorAvatarUrl: string | null;
-            /** Format: int64 */
-            authorId: number;
+            /** Format: uuid */
+            authorId: string;
             authorName: string | null;
             content: string;
             /** @description 首图地址，按图片顺序取第一张；无配图时为空 */
             coverUrl: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /**
              * Format: int32
              * @description 配图数量
@@ -4216,8 +4230,8 @@ export interface components {
             likeCount: number;
             /** Format: int32 */
             markCount: number;
-            /** Format: int64 */
-            pinnedReplyId: number | null;
+            /** Format: uuid */
+            pinnedReplyId: string | null;
             /** Format: int32 */
             replyCount: number;
             /**
@@ -4239,19 +4253,19 @@ export interface components {
             comment: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: int32 */
             rating: number;
             /** @enum {string} */
             revieweeRole: "REQUESTER" | "PROVIDER";
             reviewerAvatarUrl: string | null;
-            /** Format: int64 */
-            reviewerId: number;
+            /** Format: uuid */
+            reviewerId: string;
             reviewerNickname: string;
             reviewerVerified: boolean;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             taskTitle: string;
         };
         /** @description 公开主页上的任务摘要 */
@@ -4270,8 +4284,8 @@ export interface components {
             /** Format: date-time */
             deliveryDeadline: string;
             deliveryLocation: string | null;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
@@ -4328,7 +4342,7 @@ export interface components {
         ReadAllNotificationsView: {
             /** Format: int32 */
             updatedCount: number;
-            updatedIds: number[];
+            updatedIds: string[];
         };
         ReasonRequest: {
             reason: string;
@@ -4350,16 +4364,16 @@ export interface components {
         ReplyLocation: {
             /** Format: int64 */
             childOffset: number | null;
-            /** Format: int64 */
-            rootId: number;
+            /** Format: uuid */
+            rootId: string;
             /** Format: int64 */
             rootOffset: number;
         };
         /** @description 帖子回复 */
         ReplyView: {
             authorAvatarUrl: string | null;
-            /** Format: int64 */
-            authorId: number;
+            /** Format: uuid */
+            authorId: string;
             authorName: string | null;
             /** Format: int64 */
             childCount: number;
@@ -4367,20 +4381,20 @@ export interface components {
             content: string;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: int32 */
             likeCount: number;
             likedByCurrentUser: boolean;
             parentAuthorName: string | null;
             /** @description 我的回复中直接引用的可见评论摘要 */
             parentContentPreview?: string;
-            /** Format: int64 */
-            parentReplyId: number | null;
-            /** Format: int64 */
-            postId: number;
-            /** Format: int64 */
-            rootReplyId: number | null;
+            /** Format: uuid */
+            parentReplyId: string | null;
+            /** Format: uuid */
+            postId: string;
+            /** Format: uuid */
+            rootReplyId: string | null;
             /** @enum {string} */
             status: "PUBLISHED" | "HIDDEN" | "DELETED";
         };
@@ -4391,36 +4405,36 @@ export interface components {
             decisionNote: string;
             /** Format: date-time */
             handledAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             severity: components["schemas"]["Severity"] | null;
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             targetSummary: string | null;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
-            /** Format: int64 */
-            targetUserId: number | null;
+            /** Format: uuid */
+            targetUserId: string | null;
         };
         /** @description 同一举报目标下待处理工单的聚合 */
         ReportGroup: {
             /** Format: date-time */
             lastReportedAt: string;
-            /** Format: int64 */
-            latestReportId: number;
+            /** Format: uuid */
+            latestReportId: string;
             /** Format: int64 */
             reportCount: number;
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             /** @description 最近一次举报记录的目标摘要 */
             targetSummary: string | null;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
-        /** @description 同一目标下待处理举报的数量和最大编号 */
+        /** @description 同一目标下待处理举报的数量和最新举报 ID */
         ReportScope: {
-            /** Format: int64 */
-            latestReportId: number;
+            /** Format: uuid */
+            latestReportId: string;
             /** Format: int64 */
             reportCount: number;
         };
@@ -4443,29 +4457,29 @@ export interface components {
             /** Format: date-time */
             createdAt: string;
             description: string | null;
-            evidenceFileIds: number[] | null;
+            evidenceFileIds: string[] | null;
             evidenceSnapshot: {
                 [key: string]: unknown;
             };
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            moderationDecisionId: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            moderationDecisionId: string | null;
             reason: string;
-            /** Format: int64 */
-            reporterId: number;
+            /** Format: uuid */
+            reporterId: string;
             scope: components["schemas"]["ReportScope"] | null;
             /**
              * @description 举报的处理状态
              * @enum {string}
              */
             status: "PENDING" | "DISMISSED" | "PUNISHED";
-            /** Format: int64 */
-            targetId: number;
-            /** Format: int64 */
-            targetOwnerId: number | null;
+            /** Format: uuid */
+            targetId: string;
+            /** Format: uuid */
+            targetOwnerId: string | null;
             /** @enum {string} */
             targetType: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
         };
@@ -4477,8 +4491,11 @@ export interface components {
         };
         /** @description 履约争议的裁决与理由 */
         ResolveDisputeRequest: {
-            /** Format: int64 */
-            latestEvidenceId: number;
+            /**
+             * Format: int64
+             * @description 裁决者查看争议详情时的补证版本
+             */
+            evidenceVersion: number;
             note: string;
             /**
              * @description 履约争议裁决结果
@@ -4515,23 +4532,23 @@ export interface components {
             requesterReviewCount: number;
         };
         ReviewTicketView: {
-            /** Format: int64 */
-            authorId: number;
+            /** Format: uuid */
+            authorId: string;
             /** Format: date-time */
             createdAt: string;
             decisionNote: string | null;
-            fileIds: number[] | null;
+            fileIds: string[] | null;
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            handlerId: number | null;
+            /** Format: uuid */
+            handlerId: string | null;
             hitReason: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
             status: "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED";
-            /** Format: int64 */
-            targetId: number;
+            /** Format: uuid */
+            targetId: string;
             /** @enum {string} */
             targetType: "POST" | "TASK";
             textSnapshot: {
@@ -4543,18 +4560,18 @@ export interface components {
             comment: string | null;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: int32 */
             rating: number;
-            /** Format: int64 */
-            revieweeId: number;
+            /** Format: uuid */
+            revieweeId: string;
             /** @enum {string} */
             revieweeRole: "REQUESTER" | "PROVIDER";
-            /** Format: int64 */
-            reviewerId: number;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            reviewerId: string;
+            /** Format: uuid */
+            taskId: string;
         };
         /**
          * @description 任务报酬方式（FREE 无偿，ONLINE 线上支付，OFFLINE 线下协商）
@@ -4602,27 +4619,27 @@ export interface components {
             description: string;
         };
         TaskApplicationView: {
-            /** Format: int64 */
-            applicantId: number;
+            /** Format: uuid */
+            applicantId: string;
             /** Format: date-time */
             createdAt: string;
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             message: string;
             /** @enum {string} */
             status: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             /** Format: int32 */
             termsVersion: number;
         };
         TaskCandidateView: {
-            /** Format: int64 */
-            applicantId: number;
-            /** Format: int64 */
-            applicationId: number;
+            /** Format: uuid */
+            applicantId: string;
+            /** Format: uuid */
+            applicationId: string;
             avatarUrl: string | null;
             bio: string | null;
             campus: components["schemas"]["Campus"] | null;
@@ -4679,8 +4696,8 @@ export interface components {
             dispute?: components["schemas"]["TaskDisputeView"] | null;
             escrowStatus?: components["schemas"]["EscrowStatus"] | null;
             history?: components["schemas"]["TaskHistoryView"][];
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
@@ -4689,13 +4706,13 @@ export interface components {
             matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
             myRole: components["schemas"]["TaskRole"] | null;
             negotiations?: components["schemas"]["NegotiationView"][];
-            /** Format: int64 */
-            providerId: number | null;
+            /** Format: uuid */
+            providerId: string | null;
             providerName: string | null;
             providerReputation: components["schemas"]["TaskReputation"] | null;
             rejectionReason: string | null;
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requesterName: string | null;
             requesterReputation: components["schemas"]["TaskReputation"];
             requiresProof: boolean;
@@ -4729,20 +4746,20 @@ export interface components {
             createdAt: string;
             /** Format: date-time */
             handledAt: string | null;
-            /** Format: int64 */
-            handlerId: number | null;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            initiatorId: number | null;
+            /** Format: uuid */
+            handlerId: string | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            initiatorId: string | null;
             initiatorRole: components["schemas"]["TaskRole"] | null;
             reason: string | null;
             ruling: components["schemas"]["DisputeRuling"] | null;
             rulingNote: string | null;
             /** @enum {string} */
             status: "OPEN" | "RESOLVED";
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             taskStatus: components["schemas"]["TaskStatus"] | null;
         };
         TaskDraftView: {
@@ -4759,12 +4776,12 @@ export interface components {
             description: string | null;
             /** Format: int32 */
             draftVersion: number;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string | null;
             matchingMode: components["schemas"]["MatchingMode"] | null;
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requiresProof: boolean;
             /**
              * Format: int32
@@ -4786,19 +4803,19 @@ export interface components {
             eventType: "CREATED" | "EDITED" | "APPROVED" | "REJECTED" | "CANCELLED" | "DIRECT_ACCEPTED" | "APPLICATION_ACCEPTED" | "PROOF_SUBMITTED" | "COMPLETION_REJECTED" | "COMPLETION_CONFIRMED" | "CONFIRMATION_TIMEOUT_COMPLETED" | "DISPUTE_OPENED" | "DISPUTE_EVIDENCE_ADDED" | "DISPUTE_RESOLVED" | "NEGOTIATION_REQUESTED" | "NEGOTIATION_ACCEPTED" | "NEGOTIATION_REJECTED" | "NEGOTIATION_WITHDRAWN" | "NEGOTIATION_EXPIRED" | "EXTENDED";
             /** @description 首次发布时为空 */
             fromStatus: components["schemas"]["TaskStatus"] | null;
-            /** Format: int64 */
-            id: number;
-            /** Format: int64 */
-            negotiationId: number | null;
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            negotiationId: string | null;
             /** Format: date-time */
             newDeadline: string | null;
             note: string | null;
-            /** Format: int64 */
-            operatorId: number | null;
+            /** Format: uuid */
+            operatorId: string | null;
             /** Format: date-time */
             originalDeadline: string | null;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             /**
              * @description 任务状态
              * @enum {string}
@@ -4832,21 +4849,21 @@ export interface components {
             deliveryDeadline: string;
             deliveryLocation: string | null;
             description: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
             matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
-            /** Format: int64 */
-            providerId: number | null;
+            /** Format: uuid */
+            providerId: string | null;
             providerName: string | null;
             providerReputation: components["schemas"]["TaskReputation"] | null;
             rejectionReason: string | null;
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requesterName: string | null;
             requesterReputation: components["schemas"]["TaskReputation"];
             requiresProof: boolean;
@@ -4886,15 +4903,15 @@ export interface components {
             dueAt: string;
             /** @enum {string} */
             myRole: "REQUESTER" | "PROVIDER";
-            /** Format: int64 */
-            negotiationId: number | null;
+            /** Format: uuid */
+            negotiationId: string | null;
             /** @enum {string} */
             nextAction: "SELECT_PROVIDER" | "SUBMIT" | "RESUBMIT" | "RESPOND" | "CONFIRM";
-            /** Format: int64 */
-            peerId: number | null;
+            /** Format: uuid */
+            peerId: string | null;
             peerName: string | null;
-            /** Format: int64 */
-            proofId: number | null;
+            /** Format: uuid */
+            proofId: string | null;
             /** Format: int32 */
             rewardAmount: number | null;
             rewardDescription: string | null;
@@ -4905,8 +4922,8 @@ export interface components {
             rewardType: "FREE" | "ONLINE" | "OFFLINE";
             /** Format: date-time */
             submittedAt: string | null;
-            /** Format: int64 */
-            taskId: number;
+            /** Format: uuid */
+            taskId: string;
             /**
              * @description 任务状态
              * @enum {string}
@@ -4923,8 +4940,8 @@ export interface components {
             positiveRate: number;
             /** Format: int64 */
             reviewCount: number;
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         /** @enum {string} */
@@ -4974,20 +4991,20 @@ export interface components {
             deliveryDeadline: string;
             deliveryLocation: string | null;
             description: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             location: string;
             /**
              * @description 接单模式
              * @enum {string}
              */
             matchingMode: "DIRECT_ACCEPT" | "APPLICATION";
-            /** Format: int64 */
-            providerId: number | null;
+            /** Format: uuid */
+            providerId: string | null;
             providerName: string | null;
             rejectionReason: string | null;
-            /** Format: int64 */
-            requesterId: number;
+            /** Format: uuid */
+            requesterId: string;
             requesterName: string | null;
             requiresProof: boolean;
             /**
@@ -5045,7 +5062,7 @@ export interface components {
         UpdatePostRequest: {
             content: string;
             /** @description 按显示顺序保留的本帖图片编号 */
-            keepFileIds?: number[] | null;
+            keepFileIds?: string[] | null;
             /** @description 话题标签，去除首尾空白并去重 */
             tags: string[];
             title: string;
@@ -5061,15 +5078,15 @@ export interface components {
         };
         UserBlockView: {
             blockedAvatarUrl: string | null;
-            /** Format: int64 */
-            blockedId: number;
+            /** Format: uuid */
+            blockedId: string;
             blockedNickname: string | null;
-            /** Format: int64 */
-            blockerId: number;
+            /** Format: uuid */
+            blockerId: string;
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
         };
         UserFollowView: {
             avatarUrl: string | null;
@@ -5077,8 +5094,8 @@ export interface components {
             followedAt: string;
             mutualFollow: boolean;
             nickname: string;
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         UserHomepageView: {
@@ -5096,8 +5113,8 @@ export interface components {
             nickname: string;
             reviewSummary: components["schemas"]["ReviewSummary"];
             skillTags: string[];
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         UserProfileView: {
@@ -5109,8 +5126,8 @@ export interface components {
             maskedStudentNumber: string | null;
             nickname: string;
             skillTags: string[];
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         UserSearchView: {
@@ -5120,8 +5137,8 @@ export interface components {
             college: string | null;
             followedByCurrentUser: boolean;
             nickname: string;
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
             verified: boolean;
         };
         UserView: {
@@ -5129,8 +5146,8 @@ export interface components {
             createdAt: string;
             email: string;
             enabled: boolean;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** @enum {string} */
             role: "USER" | "ADMIN";
         };
@@ -5141,22 +5158,22 @@ export interface components {
         };
         VerificationCancelledView: {
             cancelled: boolean;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
         };
         VerificationDetail: {
             /** Format: date-time */
             createdAt: string;
             department: string | null;
             evidenceUrl: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             realName: string;
             rejectReason: string | null;
             /** Format: date-time */
             reviewedAt: string | null;
-            /** Format: int64 */
-            reviewerId: number | null;
+            /** Format: uuid */
+            reviewerId: string | null;
             school: string;
             /**
              * @description 实名认证审核状态
@@ -5164,16 +5181,16 @@ export interface components {
              */
             status: "PENDING" | "VERIFIED" | "REJECTED";
             studentNumber: string;
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
         };
         VerificationReviewView: {
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /** Format: date-time */
             reviewedAt: string;
-            /** Format: int64 */
-            reviewerId: number;
+            /** Format: uuid */
+            reviewerId: string;
             /**
              * @description 实名认证审核状态
              * @enum {string}
@@ -5183,15 +5200,15 @@ export interface components {
         VerificationSubmissionView: {
             /** Format: date-time */
             createdAt: string;
-            /** Format: int64 */
-            id: number;
+            /** Format: uuid */
+            id: string;
             /**
              * @description 实名认证审核状态
              * @enum {string}
              */
             status: "PENDING" | "VERIFIED" | "REJECTED";
-            /** Format: int64 */
-            userId: number;
+            /** Format: uuid */
+            userId: string;
         };
     };
     responses: never;
@@ -5407,7 +5424,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5447,7 +5464,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5487,8 +5504,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
-                fileId: number;
+                id: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -5528,7 +5545,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5855,7 +5872,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5895,7 +5912,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5957,7 +5974,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -5997,7 +6014,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6060,7 +6077,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6118,7 +6135,7 @@ export interface operations {
             query?: {
                 status?: "PENDING" | "DISMISSED" | "PUNISHED";
                 targetType?: "POST" | "REPLY" | "TASK" | "USER" | "MESSAGE";
-                targetId?: number;
+                targetId?: string;
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -6209,7 +6226,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6249,7 +6266,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6320,8 +6337,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
-                fileId: number;
+                id: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -6361,7 +6378,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6478,7 +6495,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -6522,7 +6539,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -6650,7 +6667,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -6726,7 +6743,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -7191,7 +7208,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseLong"];
+                    "application/json": components["schemas"]["ApiResponseUUID"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7260,7 +7277,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ApiResponseLong"];
+                    "application/json": components["schemas"]["ApiResponseUUID"];
                 };
             };
             /** @description 请求参数错误 */
@@ -7616,7 +7633,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                targetUserId: number;
+                targetUserId: string;
             };
             cookie?: never;
         };
@@ -7647,7 +7664,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                blockedUserId: number;
+                blockedUserId: string;
             };
             cookie?: never;
         };
@@ -7678,7 +7695,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                blockedUserId: number;
+                blockedUserId: string;
             };
             cookie?: never;
         };
@@ -7790,8 +7807,8 @@ export interface operations {
     contentTitles: {
         parameters: {
             query?: {
-                taskIds?: number[];
-                postIds?: number[];
+                taskIds?: string[];
+                postIds?: string[];
             };
             header?: never;
             path?: never;
@@ -7949,7 +7966,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversationId: number;
+                conversationId: string;
             };
             cookie?: never;
         };
@@ -7978,13 +7995,15 @@ export interface operations {
     listMessages: {
         parameters: {
             query?: {
-                beforeId?: number;
-                afterId?: number;
+                /** @description 向前翻页的会话内消息序号，不包含该条消息 */
+                beforeSequence?: number;
+                /** @description 补拉该序号之后的消息，0 表示从首条开始 */
+                afterSequence?: number;
                 size?: number;
             };
             header?: never;
             path: {
-                conversationId: number;
+                conversationId: string;
             };
             cookie?: never;
         };
@@ -8042,7 +8061,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversationId: number;
+                conversationId: string;
             };
             cookie?: never;
         };
@@ -8104,7 +8123,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversationId: number;
+                conversationId: string;
             };
             cookie?: never;
         };
@@ -8179,8 +8198,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversationId: number;
-                messageId: number;
+                conversationId: string;
+                messageId: string;
             };
             cookie?: never;
         };
@@ -8229,7 +8248,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                conversationId: number;
+                conversationId: string;
             };
             cookie?: never;
         };
@@ -8260,7 +8279,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -8291,7 +8310,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -8362,7 +8381,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -8445,8 +8464,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
-                fileId: number;
+                id: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -8667,7 +8686,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notificationId: number;
+                notificationId: string;
             };
             cookie?: never;
         };
@@ -8716,7 +8735,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notificationId: number;
+                notificationId: string;
             };
             cookie?: never;
         };
@@ -8763,7 +8782,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                notificationId: number;
+                notificationId: string;
             };
             cookie?: never;
         };
@@ -8868,7 +8887,7 @@ export interface operations {
     transactions: {
         parameters: {
             query?: {
-                before?: number;
+                before?: string;
                 /** @description 页码，从 1 开始 */
                 page?: number;
                 /** @description 每页条数 */
@@ -9079,7 +9098,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9101,7 +9120,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9149,7 +9168,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9178,7 +9197,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9245,8 +9264,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                fileId: number;
+                postId: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -9286,7 +9305,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9323,7 +9342,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9352,7 +9371,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9381,7 +9400,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9453,7 +9472,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9493,7 +9512,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
+                postId: string;
             };
             cookie?: never;
         };
@@ -9528,8 +9547,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                replyId: number;
+                postId: string;
+                replyId: string;
             };
             cookie?: never;
         };
@@ -9558,8 +9577,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                replyId: number;
+                postId: string;
+                replyId: string;
             };
             cookie?: never;
         };
@@ -9599,8 +9618,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                replyId: number;
+                postId: string;
+                replyId: string;
             };
             cookie?: never;
         };
@@ -9629,8 +9648,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                replyId: number;
+                postId: string;
+                replyId: string;
             };
             cookie?: never;
         };
@@ -9652,8 +9671,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                postId: number;
-                replyId: number;
+                postId: string;
+                replyId: string;
             };
             cookie?: never;
         };
@@ -9689,8 +9708,8 @@ export interface operations {
             };
             header?: never;
             path: {
-                postId: number;
-                rootReplyId: number;
+                postId: string;
+                rootReplyId: string;
             };
             cookie?: never;
         };
@@ -9780,7 +9799,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                id: number;
+                id: string;
             };
             cookie?: never;
         };
@@ -9839,7 +9858,7 @@ export interface operations {
         parameters: {
             query?: {
                 status?: "PENDING" | "ACCEPTED" | "REJECTED" | "WITHDRAWN" | "CANCELLED";
-                taskId?: number;
+                taskId?: string;
                 keyword?: string;
                 sortBy?: "NEWEST" | "OLDEST";
                 /** @description 页码，从 1 开始 */
@@ -9887,7 +9906,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                applicationId: number;
+                applicationId: string;
             };
             cookie?: never;
         };
@@ -10061,7 +10080,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                draftId: number;
+                draftId: string;
             };
             cookie?: never;
         };
@@ -10121,7 +10140,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                draftId: number;
+                draftId: string;
             };
             cookie?: never;
         };
@@ -10194,7 +10213,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                draftId: number;
+                draftId: string;
             };
             cookie?: never;
         };
@@ -10261,7 +10280,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                draftId: number;
+                draftId: string;
             };
             cookie?: never;
         };
@@ -10440,7 +10459,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10480,7 +10499,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10560,7 +10579,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10631,7 +10650,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10689,7 +10708,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10760,8 +10779,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
-                applicationId: number;
+                taskId: string;
+                applicationId: string;
             };
             cookie?: never;
         };
@@ -10832,7 +10851,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10897,7 +10916,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -10981,7 +11000,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11034,7 +11053,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11087,9 +11106,9 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
-                proofId: number;
-                fileId: number;
+                taskId: string;
+                proofId: string;
+                fileId: string;
             };
             cookie?: never;
         };
@@ -11138,7 +11157,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11186,7 +11205,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11257,7 +11276,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11328,8 +11347,8 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
-                negotiationId: number;
+                taskId: string;
+                negotiationId: string;
             };
             cookie?: never;
         };
@@ -11400,7 +11419,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11458,7 +11477,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                taskId: number;
+                taskId: string;
             };
             cookie?: never;
         };
@@ -11613,7 +11632,7 @@ export interface operations {
             header?: never;
             path: {
                 targetType: "POST" | "TASK";
-                targetId: number;
+                targetId: string;
             };
             cookie?: never;
         };
@@ -11926,7 +11945,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -11966,7 +11985,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -11997,7 +12016,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12031,7 +12050,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12058,7 +12077,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12089,7 +12108,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12111,7 +12130,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12151,7 +12170,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12187,7 +12206,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12232,7 +12251,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                userId: number;
+                userId: string;
             };
             cookie?: never;
         };
@@ -12381,7 +12400,7 @@ export interface operations {
     cancelCurrentVerification: {
         parameters: {
             query: {
-                verificationId: number;
+                verificationId: string;
             };
             header?: never;
             path?: never;
@@ -12441,7 +12460,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                verificationId: number;
+                verificationId: string;
             };
             cookie?: never;
         };

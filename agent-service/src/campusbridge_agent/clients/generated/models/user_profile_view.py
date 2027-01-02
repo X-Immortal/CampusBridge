@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -23,7 +24,7 @@ class UserProfileView:
         masked_student_number (None | str):
         nickname (str):
         skill_tags (list[str]):
-        user_id (int):
+        user_id (UUID):
         verified (bool):
     """
 
@@ -35,7 +36,7 @@ class UserProfileView:
     masked_student_number: None | str
     nickname: str
     skill_tags: list[str]
-    user_id: int
+    user_id: UUID
     verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -64,7 +65,7 @@ class UserProfileView:
 
         skill_tags = self.skill_tags
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         verified = self.verified
 
@@ -142,7 +143,7 @@ class UserProfileView:
 
         skill_tags = cast(list[str], d.pop("skillTags"))
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         verified = d.pop("verified")
 

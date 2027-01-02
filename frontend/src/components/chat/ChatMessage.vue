@@ -14,7 +14,7 @@ const props = defineProps<{
   avatar?: string | null
   contextTitle?: string | null
 }>()
-defineEmits<{ report: [id: number] }>()
+defineEmits<{ report: [id: string] }>()
 
 const contextTarget = computed(() => {
   const { contextType, contextId } = props.message

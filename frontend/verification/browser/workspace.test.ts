@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { browserTest, image, mockOpenDispute, post, result } from './fixture'
 
@@ -16,15 +17,15 @@ browserTest('直接进入消息页只查一次两类未读数，仅有通知时�
 browserTest('在主页拉黑、从黑名单解除时同步其他标签页的私信和主页', async page => {
   const context = page.context()
   let blocked = false
-  await context.route('**/api/v1/users/4/profile', route => result(route, { userId: 4, nickname: '小林' }))
-  await context.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
-  await context.route('**/api/v1/blocks/check/4', route => result(route, { blocked }))
-  await context.route('**/api/v1/blocks', route => result(route, blocked ? [{ blockedId: 4, blockedNickname: '小林' }] : []))
-  await context.route('**/api/v1/blocks/4', route => {
+  await context.route(`**/api/v1/users/${uuid(4)}/profile`, route => result(route, { userId: uuid(4), nickname: '小林' }))
+  await context.route(`**/api/v1/conversations/${uuid(3)}/read`, route => result(route, { id: uuid(3), peerUserId: uuid(4), peerNickname: '小林' }))
+  await context.route(`**/api/v1/blocks/check/${uuid(4)}`, route => result(route, { blocked }))
+  await context.route('**/api/v1/blocks', route => result(route, blocked ? [{ blockedId: uuid(4), blockedNickname: '小林' }] : []))
+  await context.route(`**/api/v1/blocks/${uuid(4)}`, route => {
     blocked = route.request().method() === 'POST'
     return result(route, { blocked })
   })
-  await page.goto('/workspace/messages/3')
+  await page.goto(`/workspace/messages/${uuid(3)}`)
   const editor = page.getByRole('textbox', { name: '私信消息' })
   await editor.waitFor()
   const list = await context.newPage()
@@ -32,7 +33,7 @@ browserTest('在主页拉黑、从黑名单解除时同步其他标签页的私�
   const empty = list.getByText('当前没有拉黑的用户')
   await empty.waitFor()
   const profile = await context.newPage()
-  await profile.goto('/users/4')
+  await profile.goto(`/users/${uuid(4)}`)
   await profile.getByRole('button', { name: '更多操作' }).click()
   await profile.getByText('拉黑该用户', { exact: true }).click()
   await profile.getByRole('button', { name: '确认拉黑' }).click()
@@ -48,10 +49,10 @@ browserTest('在主页拉黑、从黑名单解除时同步其他标签页的私�
 })
 
 browserTest('私信拉黑后收起输入框，解除后恢复输入', async page => {
-  await page.route('**/api/v1/conversations/3/read', route => result(route, { id: 3, peerUserId: 4, peerNickname: '小林' }))
-  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
-  await page.route('**/api/v1/blocks/4', route => result(route, { blocked: route.request().method() === 'POST' }))
-  await page.goto('/workspace/messages/3')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/read`, route => result(route, { id: uuid(3), peerUserId: uuid(4), peerNickname: '小林' }))
+  await page.route(`**/api/v1/blocks/check/${uuid(4)}`, route => result(route, { blocked: false }))
+  await page.route(`**/api/v1/blocks/${uuid(4)}`, route => result(route, { blocked: route.request().method() === 'POST' }))
+  await page.goto(`/workspace/messages/${uuid(3)}`)
   const editor = page.getByRole('textbox', { name: '私信消息' })
   const menu = page.getByRole('button', { name: '更多会话操作' })
   await editor.waitFor()
@@ -70,7 +71,7 @@ browserTest('私信搜索按回车只查一次，更换关键词后立即移除�
   await page.route('**/api/v1/users/search?*', route => {
     const keyword = new URL(route.request().url()).searchParams.get('keyword')!
     queries.push(keyword)
-    return result(route, { items: [{ userId: 4, nickname: keyword + '同学' }], total: 1 })
+    return result(route, { items: [{ userId: uuid(4), nickname: keyword + '同学' }], total: 1 })
   })
   await page.goto('/workspace/messages?tab=private')
   const field = page.getByPlaceholder('搜索同学昵称')
@@ -91,7 +92,7 @@ browserTest('切换私信和通知时分别保留栏宽，通知页按分类检�
   await page.route('**/api/v1/notifications?*', route => {
     const query = new URL(route.request().url()).searchParams
     const match = query.get('category') === 'TASK' && query.get('keyword') === '取书'
-    const items = match ? [{ id: 1, title: '取书任务已完成', relatedType: 'TASK', relatedId: 7 }] : []
+    const items = match ? [{ id: uuid(1), title: '取书任务已完成', relatedType: 'TASK', relatedId: uuid(7) }] : []
     return result(route, { items, total: items.length })
   })
   await page.goto('/workspace/messages?tab=private')
@@ -123,20 +124,20 @@ browserTest('切换私信和通知时分别保留栏宽，通知页按分类检�
 })
 
 browserTest('保存草稿使用当前版本，冲突后保留输入并可另存为新草稿', async page => {
-  const saved = { id: 4, draftVersion: 3, title: '帮我打印' }
+  const saved = { id: uuid(4), draftVersion: 3, title: '帮我打印' }
   let version: string | null = null
-  await page.route('**/api/v1/task-drafts/4', route => result(route, saved))
-  await page.route('**/api/v1/task-drafts/4?*', route => {
+  await page.route(`**/api/v1/task-drafts/${uuid(4)}`, route => result(route, saved))
+  await page.route(`**/api/v1/task-drafts/${uuid(4)}?*`, route => {
     version = new URL(route.request().url()).searchParams.get('draftVersion')
     return route.fulfill({ status: 409, json: { code: 'RESOURCE_CONFLICT', message: '草稿已更新' } })
   })
   let copy: typeof saved
   await page.route('**/api/v1/task-drafts', route => {
-    copy = { ...route.request().postDataJSON(), id: 5, draftVersion: 1 }
+    copy = { ...route.request().postDataJSON(), id: uuid(5), draftVersion: 1 }
     return result(route, copy)
   })
-  await page.route('**/api/v1/task-drafts/5', route => result(route, copy))
-  await page.goto('/workspace/drafts/4')
+  await page.route(`**/api/v1/task-drafts/${uuid(5)}`, route => result(route, copy))
+  await page.goto(`/workspace/drafts/${uuid(4)}`)
   const title = page.getByPlaceholder('任务标题')
   await title.fill('帮我打印三份讲义')
   await page.getByRole('button', { name: '保存草稿' }).click()
@@ -145,7 +146,7 @@ browserTest('保存草稿使用当前版本，冲突后保留输入并可另存�
   assert.equal(version, '3')
   assert.equal(await title.inputValue(), '帮我打印三份讲义')
   await saveCopy.click()
-  await page.waitForURL('**/workspace/drafts/5')
+  await page.waitForURL(`**/workspace/drafts/${uuid(5)}`)
   assert.equal(await title.inputValue(), '帮我打印三份讲义')
 })
 
@@ -154,7 +155,7 @@ browserTest('新任务离开时可继续编辑，再选择保存并离开只保�
   await page.route('**/api/v1/task-drafts', route => {
     const body = route.request().postDataJSON()
     titles.push(body.title)
-    return result(route, { ...body, id: 9, draftVersion: 1 })
+    return result(route, { ...body, id: uuid(9), draftVersion: 1 })
   })
   await page.goto('/tasks/new')
   const title = page.getByPlaceholder('任务标题')
@@ -170,45 +171,45 @@ browserTest('新任务离开时可继续编辑，再选择保存并离开只保�
 })
 
 browserTest('从帖子和同学搜索进入同一会话，只有帖子入口带上引用', async page => {
-  const conversation = { id: 3, peerUserId: 4, peerNickname: '小林' }
+  const conversation = { id: uuid(3), peerUserId: uuid(4), peerNickname: '小林' }
   const requests: unknown[] = []
   await page.route('**/api/v1/conversations', route => {
     requests.push(route.request().postDataJSON())
     return result(route, conversation)
   })
-  await page.route('**/api/v1/conversations/3/read', route => result(route, conversation))
-  await page.route('**/api/v1/blocks/check/4', route => result(route, { blocked: false }))
-  await page.route('**/api/v1/posts/1', route => result(route, { post: { ...post, authorId: 4, authorName: '小林' } }))
-  await page.route('**/api/v1/users/search?*', route => result(route, { items: [{ userId: 4, nickname: '小林同学' }], total: 1 }))
-  await page.goto('/posts/1')
+  await page.route(`**/api/v1/conversations/${uuid(3)}/read`, route => result(route, conversation))
+  await page.route(`**/api/v1/blocks/check/${uuid(4)}`, route => result(route, { blocked: false }))
+  await page.route(`**/api/v1/posts/${uuid(1)}`, route => result(route, { post: { ...post, authorId: uuid(4), authorName: '小林' } }))
+  await page.route('**/api/v1/users/search?*', route => result(route, { items: [{ userId: uuid(4), nickname: '小林同学' }], total: 1 }))
+  await page.goto(`/posts/${uuid(1)}`)
   await page.getByRole('button', { name: '私信', exact: true }).click()
   const quote = page.getByRole('button', { name: '取消引用' })
   await quote.waitFor()
-  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { contextType: 'POST', contextId: '1' })
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { contextType: 'POST', contextId: uuid(1) })
   const search = page.getByPlaceholder('搜索同学昵称')
   await search.fill('小林')
   await search.press('Enter')
   await page.getByRole('button', { name: /小林同学/ }).click()
-  await page.waitForURL('/workspace/messages/3')
+  await page.waitForURL(`/workspace/messages/${uuid(3)}`)
   assert.equal(await search.inputValue(), '')
   assert.equal(await quote.count(), 0)
-  assert.deepEqual(requests, [{ peerUserId: 4 }, { peerUserId: 4 }])
+  assert.deepEqual(requests, [{ peerUserId: uuid(4) }, { peerUserId: uuid(4) }])
 })
 
 for (const [title, endpoint] of [['申请取消任务', 'negotiations'], ['申请平台介入', 'disputes']]) {
   browserTest(`${title}只提交当前弹窗中的原因`, async page => {
-    await page.route('**/api/v1/tasks/1', route => result(route, {
-      id: 1, title: '帮忙搬桌子', requesterId: 2, myRole: 'REQUESTER', providerId: 4, providerName: '小林',
+    await page.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, {
+      id: uuid(1), title: '帮忙搬桌子', requesterId: uuid(2), myRole: 'REQUESTER', providerId: uuid(4), providerName: '小林',
       rewardType: 'ONLINE', rewardAmount: 10, escrowStatus: 'FROZEN', status: 'IN_PROGRESS',
       deliveryDeadline: '2099-03-05T12:00:00', cancellationAt: '2099-03-06T12:00:00'
     }))
     const requests: unknown[] = []
-    await page.route('**/api/v1/tasks/1/{negotiations,disputes}', route => {
+    await page.route(`**/api/v1/tasks/${uuid(1)}/{negotiations,disputes}`, route => {
       const request = route.request()
       requests.push([new URL(request.url()).pathname, request.postDataJSON()])
-      return result(route, { id: 3 })
+      return result(route, { id: uuid(3) })
     })
-    await page.goto('/tasks/1')
+    await page.goto(`/tasks/${uuid(1)}`)
     await page.getByRole('button', { name: '更多任务操作' }).click()
     await page.getByRole('menuitem', { name: title }).click()
     const dialog = page.getByRole('dialog', { name: title })
@@ -219,15 +220,15 @@ for (const [title, endpoint] of [['申请取消任务', 'negotiations'], ['申�
     await dialog.getByRole('textbox').fill('  活动时间有变  ')
     await submit.click()
     await dialog.waitFor({ state: 'hidden' })
-    assert.deepEqual(requests, [[`/api/v1/tasks/1/${endpoint}`, { reason: '活动时间有变' }]])
+    assert.deepEqual(requests, [[`/api/v1/tasks/${uuid(1)}/${endpoint}`, { reason: '活动时间有变' }]])
   })
 }
 
 browserTest('平台介入后可仅上传图片补充材料', async page => {
   await mockOpenDispute(page)
-  const endpoint = '**/api/v1/disputes/3/evidence/images'
+  const endpoint = `**/api/v1/disputes/${uuid(3)}/evidence/images`
   await page.route(endpoint, route => result(route, null))
-  await page.goto('/disputes/3')
+  await page.goto(`/disputes/${uuid(3)}`)
   await page.getByRole('button', { name: '补充材料' }).click()
   const dialog = page.getByRole('dialog', { name: '补充材料' })
   const submit = dialog.getByRole('button', { name: '提交材料' })

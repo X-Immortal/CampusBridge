@@ -3,6 +3,7 @@
 import json
 from base64 import b64encode
 from datetime import date, datetime
+from uuid import UUID
 
 import attrs
 from langchain_core.messages import ToolMessage
@@ -27,6 +28,8 @@ IMAGE_RECEIPTS = {
 
 def _wire_value(value: object) -> object:
     """Serialize declared SDK fields, retaining the 1.0 time zone and file references."""
+    if isinstance(value, UUID):
+        return str(value)
     if isinstance(value, datetime):
         return business_timestamp(value)
     if isinstance(value, date):

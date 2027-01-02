@@ -7,9 +7,9 @@ import { messageTypes } from '@/constants/inbox'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = defineProps<{
-  reportId: number
+  reportId: string
   snapshot: Schema<'ReportView'>['evidenceSnapshot']
-  files?: number[] | null
+  files?: string[] | null
 }>()
 
 function record(value: unknown): value is Record<string, unknown> {
@@ -21,14 +21,14 @@ const messages = computed(() => {
   const items: unknown = props.snapshot.messages
   if (!Array.isArray(items)) return []
   return items.filter(record).map(item => ({
-    id: typeof item.id === 'number' ? item.id : undefined,
-    senderId: typeof item.senderId === 'number' ? item.senderId : undefined,
+    id: typeof item.id === 'string' ? item.id : undefined,
+    senderId: typeof item.senderId === 'string' ? item.senderId : undefined,
     time: typeof item.createdAt === 'string' ? formatDateTime(item.createdAt) : undefined,
     text: typeof item.content === 'string' ? item.content : undefined,
     media: typeof item.type === 'string' ? media.get(item.type) : undefined,
     isTarget: item.id === props.snapshot.targetMessageId,
-    fileId: typeof item.fileId === 'number' && props.files?.includes(item.fileId) ? item.fileId : undefined,
-    context: typeof item.contextId === 'number' && (item.contextType === 'TASK' || item.contextType === 'POST')
+    fileId: typeof item.fileId === 'string' && props.files?.includes(item.fileId) ? item.fileId : undefined,
+    context: typeof item.contextId === 'string' && (item.contextType === 'TASK' || item.contextType === 'POST')
       ? `${item.contextType === 'TASK' ? '任务' : '帖子'} #${item.contextId}` : undefined
   }))
 })

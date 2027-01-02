@@ -4,7 +4,7 @@ import { getMyContentReview, type ReviewTarget } from '@/api/contentReview'
 import type { Result } from '@/api/types'
 import { useRequest } from '@/composables/useRequest'
 
-const props = defineProps<{ type: ReviewTarget; id: number }>()
+const props = defineProps<{ type: ReviewTarget; id: string }>()
 const { data, error, load } = useRequest<Result<'getMyContentReview'>>()
 
 function reload() {

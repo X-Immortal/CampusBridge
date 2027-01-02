@@ -13,7 +13,7 @@ import { useAction } from '@/composables/useRequest'
 import { useChatDraftsStore } from '@/stores/chatDrafts'
 
 const props = defineProps<{
-  conversationId: number
+  conversationId: string
   context?: Schema<'MessageContext'>
   contextTitle?: string | null
   blocked: boolean

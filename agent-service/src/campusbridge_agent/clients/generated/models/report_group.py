@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -18,17 +19,17 @@ class ReportGroup:
 
     Attributes:
         last_reported_at (datetime.datetime):
-        latest_report_id (int):
+        latest_report_id (UUID):
         report_count (int):
-        target_id (int):
+        target_id (UUID):
         target_summary (None | str): 最近一次举报记录的目标摘要
         target_type (ReportGroupTargetType):
     """
 
     last_reported_at: datetime.datetime
-    latest_report_id: int
+    latest_report_id: UUID
     report_count: int
-    target_id: int
+    target_id: UUID
     target_summary: None | str
     target_type: ReportGroupTargetType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
@@ -36,11 +37,11 @@ class ReportGroup:
     def to_dict(self) -> dict[str, Any]:
         last_reported_at = self.last_reported_at.isoformat()
 
-        latest_report_id = self.latest_report_id
+        latest_report_id = str(self.latest_report_id)
 
         report_count = self.report_count
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
         target_summary: None | str
         target_summary = self.target_summary
@@ -67,11 +68,11 @@ class ReportGroup:
         d = dict(src_dict)
         last_reported_at = datetime.datetime.fromisoformat(d.pop("lastReportedAt"))
 
-        latest_report_id = d.pop("latestReportId")
+        latest_report_id = UUID(d.pop("latestReportId"))
 
         report_count = d.pop("reportCount")
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
         def _parse_target_summary(data: object) -> None | str:
             if data is None:

@@ -48,7 +48,7 @@ from campusbridge_agent.schemas import (
     BusinessReference,
     Identifier,
     JsonObject,
-    PositiveId,
+    PositiveVersion,
 )
 
 USER_TEXT = TypeAdapter(
@@ -79,7 +79,7 @@ class ForwardedProps(ApiInput):
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
-    canvas_revisions: dict[Identifier, PositiveId] = Field(default_factory=dict)
+    canvas_revisions: dict[Identifier, PositiveVersion] = Field(default_factory=dict)
     continuing: StrictBool = Field(default=False, alias="continue")
 
     @model_validator(mode="after")

@@ -43,7 +43,7 @@ function reloadApplications() {
   }
 }
 
-function updated(taskId: number) {
+function updated(taskId: string) {
   announceChange({ kind: 'task', taskId, action: 'updated' })
   emit('updated')
 }

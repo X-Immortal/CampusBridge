@@ -12,6 +12,7 @@ from scripted import (
     run,
     thread_detail,
 )
+from support import business_id
 
 QUESTIONS = [
     {"id": "site", "prompt": "哪个校区？", "options": ["仙林", "鼓楼"], "allowFreeText": False},
@@ -179,7 +180,7 @@ async def test_card_answer_only_references_the_question(agent, mode):
         (card,) = cards(events)
     resume = answer(events, "北门") if mode == "sync" else None
     props = reply(card, "北门") if mode == "async" else {}
-    invalid = {**props, "references": [{"type": "task", "taskId": 69}]}
+    invalid = {**props, "references": [{"type": "task", "taskId": business_id(69)}]}
     response, _ = await run(client, thread, resume=resume, forwardedProps=invalid)
     assert response.status_code == 400
     assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"

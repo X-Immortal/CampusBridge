@@ -1,6 +1,7 @@
 import pytest
 import pytest_asyncio
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from support import business_id
 
 from campusbridge_agent.clients.business_api import BusinessApi
 from campusbridge_agent.tools.registry import ToolRegistry
@@ -25,15 +26,20 @@ async def registry():
         ("create_task_draft", {"requiresProof": "yes"}),
         ("create_task_draft", {"deadline": 3}),
         ("create_task_draft", {"deliveryDeadline": "1780000000"}),
-        ("extend_task_deadline", {"taskId": 69, "deliveryDeadline": "2026-12-12T11:00:00"}),
-        ("accept_task_directly", {"taskId": 69, "termsVersion": "3"}),
+        (
+            "extend_task_deadline",
+            {"taskId": business_id(69), "deliveryDeadline": "2026-12-12T11:00:00"},
+        ),
+        ("accept_task_directly", {"taskId": business_id(69), "termsVersion": "3"}),
         ("search_open_tasks", {"page": True}),
         ("list_notifications", {"size": 101}),
         ("list_notifications", {"types": ["unknown"]}),
-        ("create_task_draft", {"draftId": 1}),
-        ("get_my_points", {"userId": 1}),
-        ("get_my_profile", {"userId": 1}),
+        ("create_task_draft", {"draftId": business_id(1)}),
+        ("get_my_points", {"userId": business_id(1)}),
+        ("get_my_profile", {"userId": business_id(1)}),
         ("get_task_draft", {"draftId": 7.5}),
+        ("get_task_draft", {"draftId": 7}),
+        ("get_task_draft", {"draftId": "7"}),
     ],
 )
 async def test_openapi_input_rejects_invalid_arguments(registry, name, arguments):

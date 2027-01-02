@@ -105,7 +105,7 @@ export struct Inbox {
 @ComponentV2
 struct Conversations {
   @Require @Param app: Campus
-  @Local entries: Rows<ConversationView> = new Rows<ConversationView>(20, (row: ConversationView) => row.id ?? 0)
+  @Local entries: Rows<ConversationView> = new Rows<ConversationView>(20, (row: ConversationView) => row.id ?? '')
   @Local users: Rows<UserSearchView> = new Rows<UserSearchView>(20)
   @Local query: string = ''
   private timer: number = -1
@@ -153,7 +153,7 @@ struct Conversations {
   @Builder
   person(user: UserSearchView) {
     Row({ space: 12 }) {
-      Avatar({ name: user.nickname ?? '同学', userId: user.userId ?? 0, url: user.avatarUrl, diameter: 48 })
+      Avatar({ name: user.nickname ?? '同学', userId: user.userId ?? '', url: user.avatarUrl, diameter: 48 })
         .onClick(() => this.app.open(Page.Profile, { id: user.userId }))
       Column({ space: 6 }) {
         Text(user.nickname || '同学').fontColor(Ink.text).fontSize(16).fontWeight(FontWeight.Bold)
@@ -185,7 +185,7 @@ struct Conversations {
   @Builder
   preview(chat: ConversationView) {
     Row({ space: 12 }) {
-      Avatar({ name: chat.peerNickname || '同学', userId: chat.peerUserId ?? 0, url: chat.peerAvatarUrl, diameter: 48 })
+      Avatar({ name: chat.peerNickname || '同学', userId: chat.peerUserId ?? '', url: chat.peerAvatarUrl, diameter: 48 })
         .onClick(() => this.app.open(Page.Profile, { id: chat.peerUserId }))
       Column({ space: 8 }) {
         Row({ space: 9 }) {
@@ -195,9 +195,9 @@ struct Conversations {
         }.width('100%')
         Row({ space: 10 }) {
           Text() {
-            if (this.app.drafts.get(chat.id ?? 0)?.trim()) {
+            if (this.app.drafts.get(chat.id ?? '')?.trim()) {
               Span('[草稿] ').fontColor(Ink.red)
-              Span(this.app.drafts.get(chat.id ?? 0)?.trim() || '')
+              Span(this.app.drafts.get(chat.id ?? '')?.trim() || '')
             } else {
               Span(chat.lastMessagePreview || '')
             }

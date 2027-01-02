@@ -96,7 +96,7 @@ struct BusinessCard {
         const items = (await this.app.api.applications.listApplications(data.taskId)).data.data ?? []
         if (request === this.request) this.candidates = items.filter((person: TaskCandidateView) =>
           person.status === 'PENDING' && (!data.applicationIds.length ||
-          data.applicationIds.includes(person.applicationId ?? 0)))
+          data.applicationIds.includes(person.applicationId ?? '')))
       } else if ((kind === 'FulfillmentTracker' || kind === 'TaskCard') && data.taskId) {
         const detail = (await this.app.api.tasks.getTaskDetail(data.taskId)).data.data
         if (request === this.request) {

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,24 +17,24 @@ T = TypeVar("T", bound="VerificationReviewView")
 class VerificationReviewView:
     """
     Attributes:
-        id (int):
+        id (UUID):
         reviewed_at (datetime.datetime):
-        reviewer_id (int):
+        reviewer_id (UUID):
         status (VerificationReviewViewStatus): 实名认证审核状态
     """
 
-    id: int
+    id: UUID
     reviewed_at: datetime.datetime
-    reviewer_id: int
+    reviewer_id: UUID
     status: VerificationReviewViewStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        id = self.id
+        id = str(self.id)
 
         reviewed_at = self.reviewed_at.isoformat()
 
-        reviewer_id = self.reviewer_id
+        reviewer_id = str(self.reviewer_id)
 
         status = self.status.value
 
@@ -53,11 +54,11 @@ class VerificationReviewView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         reviewed_at = datetime.datetime.fromisoformat(d.pop("reviewedAt"))
 
-        reviewer_id = d.pop("reviewerId")
+        reviewer_id = UUID(d.pop("reviewerId"))
 
         status = VerificationReviewViewStatus(d.pop("status"))
 

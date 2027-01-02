@@ -9,7 +9,7 @@ import { useAction } from '@/composables/useRequest'
 import { useUnsavedChanges } from '@/composables/useUnsavedChanges'
 import ImagePicker from '@/components/shared/ImagePicker.vue'
 
-const props = defineProps<{ taskId: number; revision: boolean; pending: boolean; expired: boolean; requiresProof?: boolean }>()
+const props = defineProps<{ taskId: string; revision: boolean; pending: boolean; expired: boolean; requiresProof?: boolean }>()
 const emit = defineEmits<{ cancel: []; updated: [] }>()
 const description = ref('')
 const files = ref<File[]>([])

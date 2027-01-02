@@ -99,14 +99,14 @@ export function noticeLine(notice: NotificationView, now = Date.now()): NoticeLi
 }
 
 // 进入栏目后批量已读只影响服务端未读数。本次访问仍要区分点开过和未点开的条目。
-export function addVisitMarks(marks: Map<number, boolean>, ids: number[]): void {
+export function addVisitMarks(marks: Map<string, boolean>, ids: string[]): void {
   for (const id of ids) if (!marks.has(id)) marks.set(id, true)
 }
 
-export function needsRead(notice: NotificationView, marks: Map<number, boolean>): boolean {
+export function needsRead(notice: NotificationView, marks: Map<string, boolean>): boolean {
   return !!notice.id && !notice.readAt && !marks.has(notice.id)
 }
 
-export function highlighted(notice: NotificationView, marks: Map<number, boolean>): boolean {
+export function highlighted(notice: NotificationView, marks: Map<string, boolean>): boolean {
   return !!notice.id && (marks.get(notice.id) ?? !notice.readAt)
 }

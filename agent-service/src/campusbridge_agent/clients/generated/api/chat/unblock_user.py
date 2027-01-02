@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any, cast
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -11,7 +12,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    blocked_user_id: int,
+    blocked_user_id: UUID,
 ) -> dict[str, Any]:
 
     _kwargs: dict[str, Any] = {
@@ -54,14 +55,14 @@ def _build_response(
 
 
 def sync_detailed(
-    blocked_user_id: int,
+    blocked_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[Any | ErrorResponse]:
     """解除拉黑
 
     Args:
-        blocked_user_id (int):
+        blocked_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -83,14 +84,14 @@ def sync_detailed(
 
 
 def sync(
-    blocked_user_id: int,
+    blocked_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Any | ErrorResponse | None:
     """解除拉黑
 
     Args:
-        blocked_user_id (int):
+        blocked_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -107,14 +108,14 @@ def sync(
 
 
 async def asyncio_detailed(
-    blocked_user_id: int,
+    blocked_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Response[Any | ErrorResponse]:
     """解除拉黑
 
     Args:
-        blocked_user_id (int):
+        blocked_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -134,14 +135,14 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    blocked_user_id: int,
+    blocked_user_id: UUID,
     *,
     client: AuthenticatedClient,
 ) -> Any | ErrorResponse | None:
     """解除拉黑
 
     Args:
-        blocked_user_id (int):
+        blocked_user_id (UUID):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.

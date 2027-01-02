@@ -8,7 +8,7 @@ import { moderationActions, reportSeverities } from '@/constants/governance'
 import DisplayLabel from '@/components/shared/DisplayLabel.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 
-const props = defineProps<{ id: number }>()
+const props = defineProps<{ id: string }>()
 const { data, loading, error, load } = useRequest<Schema<'ModerationDecisionView'>>()
 const reload = () => load(() => getModerationDecision(props.id))
 

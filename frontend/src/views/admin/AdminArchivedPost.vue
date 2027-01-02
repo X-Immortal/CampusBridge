@@ -14,7 +14,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 
 const route = useRoute()
-const id = computed(() => Number(route.params.id))
+const id = computed(() => String(route.params.id ?? ''))
 const { data, error, loading, load } = useRequest<Schema<'PostDetailView'>>()
 const replies = useAdminPage(page => listArchivedReplies(id.value, { page }))
 const reloadPost = () => load(() => getArchivedPost(id.value))

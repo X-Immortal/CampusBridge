@@ -25,7 +25,7 @@ export struct FeedCard {
   byline() {
     Row({ space: 10 }) {
       if (!this.hideAuthor) {
-        Avatar({ userId: this.item.authorId ?? 0, name: this.item.authorName ?? '', url: this.item.authorAvatarUrl, diameter: 38 })
+        Avatar({ userId: this.item.authorId ?? '', name: this.item.authorName ?? '', url: this.item.authorAvatarUrl, diameter: 38 })
           .onClick(() => this.app.open(Page.Profile, { id: this.item.authorId }))
       }
       Column({ space: 3 }) {
@@ -95,7 +95,7 @@ export struct FeedCard {
     if (this.item.images?.length) {
       if (this.status && !canInteract(this.status)) {
         PrivatePhoto({ app: this.app, read: async () => (await this.app.api.posts.readImage1(
-          this.item.sourceId!, Number(this.item.images![0].split('/').pop()))).data }).margin({ top: 12 })
+          this.item.sourceId!, this.item.images![0].split('/').pop()!)).data }).margin({ top: 12 })
       } else {
         Photos({ app: this.app, images: this.item.images ?? [] }).margin({ top: 12 })
       }
@@ -112,7 +112,7 @@ export struct FeedCard {
         }, (tag: string) => tag)
       }.layoutWeight(1)
       if (!this.status || canInteract(this.status)) {
-        PostActions({ app: this.app, postId: this.item.sourceId ?? 0, likes: this.item.likeCount ?? 0,
+        PostActions({ app: this.app, postId: this.item.sourceId ?? '', likes: this.item.likeCount ?? 0,
           replies: this.item.replyCount ?? 0, marks: this.item.markCount ?? 0, liked: this.item.viewerLiked,
           marked: this.item.viewerMarked, discuss: () => {
             this.app.open(Page.Post, { id: this.item.sourceId, text: 'discussion' })

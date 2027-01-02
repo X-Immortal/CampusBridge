@@ -12,6 +12,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
+from support import business_id
 
 
 async def test_read_two_drafts_and_edit_the_first_twice(agent):
@@ -22,20 +23,20 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
         "description": "请按清单核对物品。" * 150,
         "routeHint": "柜号 12，口令 72",
     }
-    stub.save(7, original)
-    other = stub.save(8, {"title": "另一份草稿"})
+    stub.save(business_id(7), original)
+    other = stub.save(business_id(8), {"title": "另一份草稿"})
     model.enqueue(
-        tool_call("get_task_draft", {"draftId": 7}, "a"),
-        tool_call("get_task_draft", {"draftId": 8}, "b"),
+        tool_call("get_task_draft", {"draftId": business_id(7)}, "a"),
+        tool_call("get_task_draft", {"draftId": business_id(8)}, "b"),
         tool_call(
             "update_task_draft",
-            {"draftId": 7, "draftVersion": 1, **original, "rewardAmount": 15},
+            {"draftId": business_id(7), "draftVersion": 1, **original, "rewardAmount": 15},
             "raise",
         ),
         tool_call(
             "update_task_draft",
             {
-                "draftId": 7,
+                "draftId": business_id(7),
                 "draftVersion": 2,
                 **original,
                 "rewardAmount": 15,
@@ -50,17 +51,17 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
         "比较两份，给甲加五块，地点再改成北门",
         forwardedProps={
             "references": [
-                {"type": "draft", "draftId": 7, "draftVersion": 1},
-                {"type": "draft", "draftId": 8, "draftVersion": 1},
+                {"type": "draft", "draftId": business_id(7), "draftVersion": 1},
+                {"type": "draft", "draftId": business_id(8), "draftVersion": 1},
             ]
         },
     )
     assert finished(events), events
     assert [(m, path) for m, path, *_ in stub.calls] == [
-        ("GET", "/task-drafts/7"),
-        ("GET", "/task-drafts/8"),
-        ("PUT", "/task-drafts/7"),
-        ("PUT", "/task-drafts/7"),
+        ("GET", f"/task-drafts/{business_id(7)}"),
+        ("GET", f"/task-drafts/{business_id(8)}"),
+        ("PUT", f"/task-drafts/{business_id(7)}"),
+        ("PUT", f"/task-drafts/{business_id(7)}"),
     ]
     results = {
         m.tool_call_id: json.loads(m.text) for m in model.calls[-1] if isinstance(m, ToolMessage)
@@ -68,14 +69,17 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
     assert results["a"]["description"] == original["description"]
     assert results["a"]["routeHint"] == original["routeHint"]
     assert [results[key]["draftVersion"] for key in ("a", "raise", "move")] == [1, 2, 3]
-    assert stub.drafts[7]["rewardAmount"] == 15 and stub.drafts[7]["location"] == "北门"
-    assert stub.drafts[7]["routeHint"] == original["routeHint"]
-    assert stub.drafts[8] == other
+    assert (
+        stub.drafts[business_id(7)]["rewardAmount"] == 15
+        and stub.drafts[business_id(7)]["location"] == "北门"
+    )
+    assert stub.drafts[business_id(7)]["routeHint"] == original["routeHint"]
+    assert stub.drafts[business_id(8)] == other
 
 
 async def test_replace_only_sends_the_model_supplied_content(agent):
     client, model, stub = agent
-    stub.save(7, {**task_fields(), "routeHint": "旧取件码"})
+    stub.save(business_id(7), {**task_fields(), "routeHint": "旧取件码"})
     thread = await create_thread(client)
     fields = {
         "title": "只留标题",
@@ -84,10 +88,12 @@ async def test_replace_only_sends_the_model_supplied_content(agent):
         "deadline": None,
         "category": None,
     }
-    model.enqueue(tool_call("update_task_draft", {"draftId": 7, "draftVersion": 1, **fields}))
+    model.enqueue(
+        tool_call("update_task_draft", {"draftId": business_id(7), "draftVersion": 1, **fields})
+    )
     _, events = await run(client, thread, "把原来的内容清掉")
     assert finished(events)
-    assert [call[:3] for call in stub.calls] == [("PUT", "/task-drafts/7", fields)]
+    assert [call[:3] for call in stub.calls] == [("PUT", f"/task-drafts/{business_id(7)}", fields)]
     (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
     assert result["title"] == fields["title"]
     assert result["category"] is result["deadline"] is result["rewardAmount"] is None
@@ -106,19 +112,19 @@ async def test_sdk_receives_local_time_and_returns_the_offset_to_the_model(agent
 async def test_draft_conflict_is_returned_to_model_before_any_new_lookup(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.save(7, {"title": "取件", "rewardAmount": 10})
-    stub.save(7, {"title": "取件", "rewardAmount": 10, "location": "北门"})
+    stub.save(business_id(7), {"title": "取件", "rewardAmount": 10})
+    stub.save(business_id(7), {"title": "取件", "rewardAmount": 10, "location": "北门"})
     model.enqueue(
         tool_call(
             "update_task_draft",
-            {"draftId": 7, "draftVersion": 1, "title": "取件", "rewardAmount": 15},
+            {"draftId": business_id(7), "draftVersion": 1, "title": "取件", "rewardAmount": 15},
             "old",
         ),
-        tool_call("get_task_draft", {"draftId": 7}, "read"),
+        tool_call("get_task_draft", {"draftId": business_id(7)}, "read"),
         tool_call(
             "update_task_draft",
             {
-                "draftId": 7,
+                "draftId": business_id(7),
                 "draftVersion": 2,
                 "title": "取件",
                 "rewardAmount": 15,
@@ -131,7 +137,10 @@ async def test_draft_conflict_is_returned_to_model_before_any_new_lookup(agent):
     assert finished(done)
     assert "RESOURCE_CONFLICT" in model.calls[1][-2].text
     assert [c[0] for c in stub.calls] == ["PUT", "GET", "PUT"]
-    assert stub.drafts[7]["location"] == "北门" and stub.drafts[7]["rewardAmount"] == 15
+    assert (
+        stub.drafts[business_id(7)]["location"] == "北门"
+        and stub.drafts[business_id(7)]["rewardAmount"] == 15
+    )
 
 
 @pytest.mark.parametrize("parallel", [True, False])
@@ -156,19 +165,19 @@ async def test_identical_draft_saves_are_independent_calls(agent, parallel):
         if i["kind"] == "tool_result"
     }
     assert results.keys() == {"a", "b"}
-    assert set(results.values()) == {100, 101}
+    assert set(results.values()) == {business_id(100), business_id(101)}
 
 
 async def test_question_reply_can_refer_to_another_draft(agent):
     client, model, stub = agent
     thread = await create_thread(client)
-    stub.save(7, {"title": "旧稿"})
-    stub.save(8, {"title": "新稿"})
+    stub.save(business_id(7), {"title": "旧稿"})
+    stub.save(business_id(8), {"title": "新稿"})
     model.enqueue(
         question_call(),
         tool_call(
             "update_task_draft",
-            {"draftId": 8, "draftVersion": 1, "title": "新稿", "campus": "鼓楼"},
+            {"draftId": business_id(8), "draftVersion": 1, "title": "新稿", "campus": "鼓楼"},
             "edit",
         ),
     )
@@ -176,17 +185,24 @@ async def test_question_reply_can_refer_to_another_draft(agent):
         client,
         thread,
         "改一下校区",
-        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
+        forwardedProps={
+            "references": [{"type": "draft", "draftId": business_id(7), "draftVersion": 1}]
+        },
     )
     _, events = await run(client, thread, resume=answer(asked, "改的是 8 号草稿，鼓楼"))
     assert finished(events), events
-    assert [c[:2] for c in stub.calls] == [("PUT", "/task-drafts/8")]
-    assert stub.drafts[8]["campus"] == "鼓楼"
-    assert any("改一下校区" in m.text and '"draftId": 7' in m.text for m in model.calls[-1])
+    assert [c[:2] for c in stub.calls] == [("PUT", f"/task-drafts/{business_id(8)}")]
+    assert stub.drafts[business_id(8)]["campus"] == "鼓楼"
+    assert any("改一下校区" in m.text and business_id(7) in m.text for m in model.calls[-1])
 
 
 @pytest.mark.parametrize(
-    "args", [{"draftId": 7}, {"draftVersion": 1}, {"draftId": 7, "draftVersion": "1"}]
+    "args",
+    [
+        {"draftId": business_id(7)},
+        {"draftVersion": 1},
+        {"draftId": business_id(7), "draftVersion": "1"},
+    ],
 )
 async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
     client, model, stub = agent
@@ -196,7 +212,9 @@ async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
         client,
         thread,
         "更新草稿",
-        forwardedProps={"references": [{"type": "draft", "draftId": 7, "draftVersion": 1}]},
+        forwardedProps={
+            "references": [{"type": "draft", "draftId": business_id(7), "draftVersion": 1}]
+        },
     )
     assert finished(events), events
     assert not stub.calls

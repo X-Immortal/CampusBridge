@@ -1,3 +1,4 @@
+import { isUuid } from '../business/uuid'
 import { type FeedItem, campuses, categories, rewardTypes, taskState } from '../business/format'
 import type { UserAction } from './HarmonyAgent'
 
@@ -28,16 +29,20 @@ function text(value: unknown): string {
   return typeof value === 'string' ? value.trim() : ''
 }
 
-export function identifier(value: unknown): number | undefined {
-  const id = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
-  return typeof id === 'number' && id > 0 && Number.isSafeInteger(id) ? id : undefined
+export function identifier(value: unknown): string | undefined {
+  return isUuid(value) ? value : undefined
+}
+
+export function positiveInteger(value: unknown): number | undefined {
+  const parsed = typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value
+  return typeof parsed === 'number' && parsed > 0 && Number.isSafeInteger(parsed) ? parsed : undefined
 }
 
 export interface NativeTarget {
   page: string
-  taskId?: number
-  userId?: number
-  proofId?: number
+  taskId?: string
+  userId?: string
+  proofId?: string
 }
 
 export function nativeTarget(action: UserAction): NativeTarget | undefined {
@@ -162,7 +167,7 @@ export function taskBrief(raw: unknown, reason = ''): TaskBrief | undefined {
       matchingMode: matchingMode === 'APPLICATION' || matchingMode === 'DIRECT_ACCEPT' ? matchingMode : undefined,
       location: text(data.location), deliveryLocation: text(data.deliveryLocation),
       deadline: !status || status === 'OPEN' ? text(data.deadline) : undefined,
-      rewardType, rewardAmount: rewardType === 'ONLINE' ? identifier(data.rewardAmount) : undefined,
+      rewardType, rewardAmount: rewardType === 'ONLINE' ? positiveInteger(data.rewardAmount) : undefined,
       rewardDescription: text(data.rewardDescription)
     },
     status, reason: reason || text(data.matchReason)
@@ -170,16 +175,16 @@ export function taskBrief(raw: unknown, reason = ''): TaskBrief | undefined {
 }
 
 export interface CardData {
-  taskId?: number
-  userId?: number
-  proofId?: number
-  draftId?: number
+  taskId?: string
+  userId?: string
+  proofId?: string
+  draftId?: string
   draftVersion?: number
   interruptId?: string
   approvalId?: string
   tasks: TaskBrief[]
   hasMore: boolean
-  applicationIds: number[]
+  applicationIds: string[]
 }
 
 export function cardData(type: string, raw: object): CardData {
@@ -192,10 +197,10 @@ export function cardData(type: string, raw: object): CardData {
     if (brief && !tasks.some(existing => existing.item.sourceId === brief.item.sourceId)) tasks.push(brief)
   }
   const applicationIds = list(data.applicants).map(item => identifier(fields(item).applicationId))
-    .filter((id): id is number => id !== undefined)
+    .filter((id): id is string => id !== undefined)
   return {
     taskId: identifier(data.taskId), userId: identifier(data.userId), proofId: identifier(data.proofId),
-    draftId: identifier(data.draftId), draftVersion: identifier(data.draftVersion),
+    draftId: identifier(data.draftId), draftVersion: positiveInteger(data.draftVersion),
     interruptId: text(data.interruptId) || undefined, approvalId: text(data.approvalId) || undefined,
     tasks, hasMore: data.hasMore === true, applicationIds
   }

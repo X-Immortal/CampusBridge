@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -22,26 +23,26 @@ class TaskHistoryView:
         created_at (datetime.datetime):
         event_type (TaskHistoryViewEventType):
         from_status (None | TaskStatus): 首次发布时为空
-        id (int):
-        negotiation_id (int | None):
+        id (UUID):
+        negotiation_id (None | UUID):
         new_deadline (datetime.datetime | None):
         note (None | str):
-        operator_id (int | None):
+        operator_id (None | UUID):
         original_deadline (datetime.datetime | None):
-        task_id (int):
+        task_id (UUID):
         to_status (TaskHistoryViewToStatus): 任务状态
     """
 
     created_at: datetime.datetime
     event_type: TaskHistoryViewEventType
     from_status: None | TaskStatus
-    id: int
-    negotiation_id: int | None
+    id: UUID
+    negotiation_id: None | UUID
     new_deadline: datetime.datetime | None
     note: None | str
-    operator_id: int | None
+    operator_id: None | UUID
     original_deadline: datetime.datetime | None
-    task_id: int
+    task_id: UUID
     to_status: TaskHistoryViewToStatus
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -56,10 +57,13 @@ class TaskHistoryView:
         else:
             from_status = self.from_status
 
-        id = self.id
+        id = str(self.id)
 
-        negotiation_id: int | None
-        negotiation_id = self.negotiation_id
+        negotiation_id: None | str
+        if isinstance(self.negotiation_id, UUID):
+            negotiation_id = str(self.negotiation_id)
+        else:
+            negotiation_id = self.negotiation_id
 
         new_deadline: None | str
         if isinstance(self.new_deadline, datetime.datetime):
@@ -70,8 +74,11 @@ class TaskHistoryView:
         note: None | str
         note = self.note
 
-        operator_id: int | None
-        operator_id = self.operator_id
+        operator_id: None | str
+        if isinstance(self.operator_id, UUID):
+            operator_id = str(self.operator_id)
+        else:
+            operator_id = self.operator_id
 
         original_deadline: None | str
         if isinstance(self.original_deadline, datetime.datetime):
@@ -79,7 +86,7 @@ class TaskHistoryView:
         else:
             original_deadline = self.original_deadline
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         to_status = self.to_status.value
 
@@ -125,12 +132,20 @@ class TaskHistoryView:
 
         from_status = _parse_from_status(d.pop("fromStatus"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_negotiation_id(data: object) -> int | None:
+        def _parse_negotiation_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                negotiation_id_type_0 = UUID(data)
+
+                return negotiation_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         negotiation_id = _parse_negotiation_id(d.pop("negotiationId"))
 
@@ -156,10 +171,18 @@ class TaskHistoryView:
 
         note = _parse_note(d.pop("note"))
 
-        def _parse_operator_id(data: object) -> int | None:
+        def _parse_operator_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                operator_id_type_0 = UUID(data)
+
+                return operator_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         operator_id = _parse_operator_id(d.pop("operatorId"))
 
@@ -178,7 +201,7 @@ class TaskHistoryView:
 
         original_deadline = _parse_original_deadline(d.pop("originalDeadline"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         to_status = TaskHistoryViewToStatus(d.pop("toStatus"))
 

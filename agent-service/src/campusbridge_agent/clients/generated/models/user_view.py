@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,14 +20,14 @@ class UserView:
         created_at (datetime.datetime):
         email (str):
         enabled (bool):
-        id (int):
+        id (UUID):
         role (UserViewRole):
     """
 
     created_at: datetime.datetime
     email: str
     enabled: bool
-    id: int
+    id: UUID
     role: UserViewRole
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -37,7 +38,7 @@ class UserView:
 
         enabled = self.enabled
 
-        id = self.id
+        id = str(self.id)
 
         role = self.role.value
 
@@ -64,7 +65,7 @@ class UserView:
 
         enabled = d.pop("enabled")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         role = UserViewRole(d.pop("role"))
 

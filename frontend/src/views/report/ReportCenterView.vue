@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isUuid } from '@/api/uuid'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { computed, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
@@ -23,7 +24,7 @@ const route = useRoute()
 const router = useRouter()
 const status = useQueryChoice('status', Object.keys(myReportStatuses) as Status[])
 const page = useQueryPage(() => ({ status: status.value }))
-const expandedId = computed(() => Number(route.query.expanded) || 0)
+const expandedId = computed(() => isUuid(route.query.expanded) ? route.query.expanded : '')
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
 const reload = () => load(() => listMyReports({ status: status.value, page: page.value }))
@@ -45,7 +46,7 @@ const reports = computed(() => (data.value?.items ?? []).map(row => {
   return { ...row, source, expandable }
 }))
 
-function showList(filter?: Status, current = 1, expanded?: number) {
+function showList(filter?: Status, current = 1, expanded?: string) {
   void router.replace({ name: 'reports', query: { status: filter, page: current > 1 ? current : undefined, expanded } })
 }
 </script>

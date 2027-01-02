@@ -16,18 +16,18 @@ class ResolveDisputeRequest:
     """履约争议的裁决与理由
 
     Attributes:
-        latest_evidence_id (int):
+        evidence_version (int): 裁决者查看争议详情时的补证版本
         note (str):
         ruling (ResolveDisputeRequestRuling): 履约争议裁决结果
     """
 
-    latest_evidence_id: int
+    evidence_version: int
     note: str
     ruling: ResolveDisputeRequestRuling
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        latest_evidence_id = self.latest_evidence_id
+        evidence_version = self.evidence_version
 
         note = self.note
 
@@ -37,7 +37,7 @@ class ResolveDisputeRequest:
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
-                "latestEvidenceId": latest_evidence_id,
+                "evidenceVersion": evidence_version,
                 "note": note,
                 "ruling": ruling,
             }
@@ -48,14 +48,14 @@ class ResolveDisputeRequest:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        latest_evidence_id = d.pop("latestEvidenceId")
+        evidence_version = d.pop("evidenceVersion")
 
         note = d.pop("note")
 
         ruling = ResolveDisputeRequestRuling(d.pop("ruling"))
 
         resolve_dispute_request = cls(
-            latest_evidence_id=latest_evidence_id,
+            evidence_version=evidence_version,
             note=note,
             ruling=ruling,
         )

@@ -7,6 +7,7 @@ from a2ui.core.basic_catalog.v0_9 import BasicCatalog
 from a2ui.core.resolution.data_context import DataContext
 from a2ui.utils.renderer_state import RendererState
 from langchain_core.utils.function_calling import convert_to_openai_tool
+from support import business_id
 
 from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.inputs import UserAction
@@ -102,7 +103,7 @@ def test_catalog_checks_functions_and_accepts_dynamic_event_context():
         name="choose",
         surfaceId="demo",
         sourceComponentId="root",
-        context={"proofId": 7, "extra": {"ids": [8, 9]}},
+        context={"proofId": business_id(7), "extra": {"ids": [8, 9]}},
     )
     assert json.loads(submitted.content)["context"] == submitted.context
 

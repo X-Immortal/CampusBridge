@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -15,35 +16,35 @@ class UserBlockView:
     """
     Attributes:
         blocked_avatar_url (None | str):
-        blocked_id (int):
+        blocked_id (UUID):
         blocked_nickname (None | str):
-        blocker_id (int):
+        blocker_id (UUID):
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
     """
 
     blocked_avatar_url: None | str
-    blocked_id: int
+    blocked_id: UUID
     blocked_nickname: None | str
-    blocker_id: int
+    blocker_id: UUID
     created_at: datetime.datetime
-    id: int
+    id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         blocked_avatar_url: None | str
         blocked_avatar_url = self.blocked_avatar_url
 
-        blocked_id = self.blocked_id
+        blocked_id = str(self.blocked_id)
 
         blocked_nickname: None | str
         blocked_nickname = self.blocked_nickname
 
-        blocker_id = self.blocker_id
+        blocker_id = str(self.blocker_id)
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -71,7 +72,7 @@ class UserBlockView:
 
         blocked_avatar_url = _parse_blocked_avatar_url(d.pop("blockedAvatarUrl"))
 
-        blocked_id = d.pop("blockedId")
+        blocked_id = UUID(d.pop("blockedId"))
 
         def _parse_blocked_nickname(data: object) -> None | str:
             if data is None:
@@ -80,11 +81,11 @@ class UserBlockView:
 
         blocked_nickname = _parse_blocked_nickname(d.pop("blockedNickname"))
 
-        blocker_id = d.pop("blockerId")
+        blocker_id = UUID(d.pop("blockerId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         user_block_view = cls(
             blocked_avatar_url=blocked_avatar_url,

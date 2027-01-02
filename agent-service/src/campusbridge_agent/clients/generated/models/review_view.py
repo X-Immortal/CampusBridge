@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,22 +20,22 @@ class ReviewView:
     Attributes:
         comment (None | str):
         created_at (datetime.datetime):
-        id (int):
+        id (UUID):
         rating (int):
-        reviewee_id (int):
+        reviewee_id (UUID):
         reviewee_role (ReviewViewRevieweeRole):
-        reviewer_id (int):
-        task_id (int):
+        reviewer_id (UUID):
+        task_id (UUID):
     """
 
     comment: None | str
     created_at: datetime.datetime
-    id: int
+    id: UUID
     rating: int
-    reviewee_id: int
+    reviewee_id: UUID
     reviewee_role: ReviewViewRevieweeRole
-    reviewer_id: int
-    task_id: int
+    reviewer_id: UUID
+    task_id: UUID
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
@@ -43,17 +44,17 @@ class ReviewView:
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
         rating = self.rating
 
-        reviewee_id = self.reviewee_id
+        reviewee_id = str(self.reviewee_id)
 
         reviewee_role = self.reviewee_role.value
 
-        reviewer_id = self.reviewer_id
+        reviewer_id = str(self.reviewer_id)
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
@@ -85,17 +86,17 @@ class ReviewView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         rating = d.pop("rating")
 
-        reviewee_id = d.pop("revieweeId")
+        reviewee_id = UUID(d.pop("revieweeId"))
 
         reviewee_role = ReviewViewRevieweeRole(d.pop("revieweeRole"))
 
-        reviewer_id = d.pop("reviewerId")
+        reviewer_id = UUID(d.pop("reviewerId"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         review_view = cls(
             comment=comment,

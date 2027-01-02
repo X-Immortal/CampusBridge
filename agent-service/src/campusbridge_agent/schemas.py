@@ -1,6 +1,7 @@
 from datetime import datetime
 from enum import StrEnum
 from typing import Annotated, Literal
+from uuid import UUID
 from zoneinfo import ZoneInfo
 
 from pydantic import (
@@ -44,7 +45,7 @@ class AssistantSettings(ApiInput):
 
 INPUT_LIMIT = 8_000
 Identifier = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,80}$")]
-PositiveId = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
+PositiveVersion = Annotated[int, Field(gt=0, lt=2**63, strict=True)]
 BUSINESS_ZONE = ZoneInfo("Asia/Shanghai")
 
 
@@ -72,53 +73,53 @@ Deadline = Annotated[AwareDatetime, BeforeValidator(_parse_deadline)]
 
 class TaskReference(ApiInput):
     type: Literal["task"]
-    task_id: PositiveId
-    terms_version: PositiveId | None = None
+    task_id: UUID
+    terms_version: PositiveVersion | None = None
 
 
 class DraftReference(ApiInput):
     type: Literal["draft"]
-    draft_id: PositiveId
-    draft_version: PositiveId | None = None
+    draft_id: UUID
+    draft_version: PositiveVersion | None = None
 
 
 class ApplicationReference(ApiInput):
     type: Literal["application"]
-    task_id: PositiveId
-    application_id: PositiveId
+    task_id: UUID
+    application_id: UUID
 
 
 class ProofReference(ApiInput):
     type: Literal["proof"]
-    task_id: PositiveId
-    proof_id: PositiveId
+    task_id: UUID
+    proof_id: UUID
 
 
 class NegotiationReference(ApiInput):
     type: Literal["negotiation"]
-    task_id: PositiveId
-    negotiation_id: PositiveId
+    task_id: UUID
+    negotiation_id: UUID
 
 
 class PostReference(ApiInput):
     type: Literal["post"]
-    post_id: PositiveId
+    post_id: UUID
 
 
 class ReplyReference(ApiInput):
     type: Literal["reply"]
-    post_id: PositiveId
-    reply_id: PositiveId
+    post_id: UUID
+    reply_id: UUID
 
 
 class UserReference(ApiInput):
     type: Literal["user"]
-    user_id: PositiveId
+    user_id: UUID
 
 
 class NotificationReference(ApiInput):
     type: Literal["notification"]
-    notification_id: PositiveId
+    notification_id: UUID
 
 
 type BusinessReference = Annotated[

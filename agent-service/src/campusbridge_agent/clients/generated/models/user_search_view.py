@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,7 +22,7 @@ class UserSearchView:
         college (None | str):
         followed_by_current_user (bool):
         nickname (str):
-        user_id (int):
+        user_id (UUID):
         verified (bool):
     """
 
@@ -31,7 +32,7 @@ class UserSearchView:
     college: None | str
     followed_by_current_user: bool
     nickname: str
-    user_id: int
+    user_id: UUID
     verified: bool
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
@@ -55,7 +56,7 @@ class UserSearchView:
 
         nickname = self.nickname
 
-        user_id = self.user_id
+        user_id = str(self.user_id)
 
         verified = self.verified
 
@@ -120,7 +121,7 @@ class UserSearchView:
 
         nickname = d.pop("nickname")
 
-        user_id = d.pop("userId")
+        user_id = UUID(d.pop("userId"))
 
         verified = d.pop("verified")
 

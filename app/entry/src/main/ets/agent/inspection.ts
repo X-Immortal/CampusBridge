@@ -6,7 +6,7 @@ import { draft, fromTask, validation } from '../tasks/form'
 import { checkResponse, Operation, operations, pending } from '../tasks/workflow'
 import type { Approval } from './assistantApi'
 import { fulfillmentOp, ReviewRow, reviewTarget, ReviewTarget, reviewTitle, word } from './approval'
-import { identifier } from './cards'
+import { identifier, positiveInteger } from './cards'
 
 export interface Inspection {
   target: ReviewTarget
@@ -33,7 +33,7 @@ function sameTerms(data: Approval['summary'], item: TaskDraftView | TaskDetailVi
   })
 }
 
-async function draftCheck(api: Services, value: Approval, id: number, user: number, now: number): Promise<string> {
+async function draftCheck(api: Services, value: Approval, id: string, user: string, now: number): Promise<string> {
   const data = value.summary
   const item = (await api.tasks.getTaskDraft(id)).data.data
   if (!item || item.requesterId !== user || item.id !== id) return '草稿已发布或删除'
@@ -46,7 +46,7 @@ async function draftCheck(api: Services, value: Approval, id: number, user: numb
   return validation(draft(fromTask(item)), false, balance, undefined, now)?.message ?? ''
 }
 
-async function withdrawal(api: Services, item: Inspection, user: number): Promise<string> {
+async function withdrawal(api: Services, item: Inspection, user: string): Promise<string> {
   const id = item.target.applicationId
   if (!id) return changed
   let page = 1
@@ -82,7 +82,7 @@ async function community(api: Services, item: Inspection, value: Approval): Prom
   return ''
 }
 
-async function recruitment(api: Services, value: Approval, task: TaskDetailView, user: number, now: number): Promise<string> {
+async function recruitment(api: Services, value: Approval, task: TaskDetailView, user: string, now: number): Promise<string> {
   const data = value.summary
   const name = value.actionName
   const id = task.id
@@ -115,7 +115,7 @@ async function recruitment(api: Services, value: Approval, task: TaskDetailView,
 }
 
 async function fulfillment(api: Services, item: Inspection, value: Approval, op: Operation,
-  task: TaskDetailView, user: number, now: number): Promise<string> {
+  task: TaskDetailView, user: string, now: number): Promise<string> {
   const data = value.summary
   const mine = op === Operation.Review && (await api.reviews.listReviews(task.id!)).data.data?.some(r => r.reviewerId === user)
   if (!operations(task, user, !!mine, now).includes(op)) {
@@ -157,11 +157,11 @@ async function fulfillment(api: Services, item: Inspection, value: Approval, op:
     op === Operation.Review ? data.comment : op === Operation.Dispute || op === Operation.Evidence ? data.text :
     op === Operation.Reject || op === Operation.Release ? data.reason : ''
   return checkResponse(task, op, {
-    text: word(text), rating: identifier(data.rating) ?? 0, deadline: word(data.deliveryDeadline), pictures: 0
+    text: word(text), rating: positiveInteger(data.rating) ?? 0, deadline: word(data.deliveryDeadline), pictures: 0
   }, now)
 }
 
-export async function inspectApproval(api: Services, value: Approval, user: number, now = Date.now()): Promise<Inspection> {
+export async function inspectApproval(api: Services, value: Approval, user: string, now = Date.now()): Promise<Inspection> {
   const item: Inspection = { target: reviewTarget(value), context: [], stale: '' }
   const target = item.target
   if (!user || !reviewTitle(value)) item.stale = unavailable

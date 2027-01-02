@@ -5,15 +5,15 @@ export function getBlockedUsers() {
   return request<Result<'getBlockedUsers'>>({ method: 'GET', url: '/blocks' })
 }
 
-export function checkBlock(targetUserId: number) {
+export function checkBlock(targetUserId: string) {
   return request<Result<'checkBlock'>>({ method: 'GET', url: `/blocks/check/${targetUserId}` })
 }
 
-export function unblockUser(blockedUserId: number) {
+export function unblockUser(blockedUserId: string) {
   return request<Result<'unblockUser'>>({ method: 'DELETE', url: `/blocks/${blockedUserId}` })
 }
 
-export function blockUser(blockedUserId: number) {
+export function blockUser(blockedUserId: string) {
   return request<Result<'blockUser'>>({ method: 'POST', url: `/blocks/${blockedUserId}` })
 }
 
@@ -37,18 +37,18 @@ export function getUnreadSummary() {
   return request<Result<'getUnreadSummary'>>({ method: 'GET', url: '/conversations/unread-count' })
 }
 
-export function listMessages(conversationId: number, params?: Query<'listMessages'>) {
+export function listMessages(conversationId: string, params?: Query<'listMessages'>) {
   return request<Result<'listMessages'>>({ method: 'GET', url: `/conversations/${conversationId}/messages`, params })
 }
 
-export function sendMessage(conversationId: number, data: JsonBody<'sendMessage'>) {
+export function sendMessage(conversationId: string, data: JsonBody<'sendMessage'>) {
   return request<Result<'sendMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages`, data })
 }
 
-export function sendImageMessage(conversationId: number, file: File, context?: Schema<'MessageContext'>) {
+export function sendImageMessage(conversationId: string, file: File, context?: Schema<'MessageContext'>) {
   return request<Result<'sendImageMessage'>>({ method: 'POST', url: `/conversations/${conversationId}/messages/image`, data: multipart({ file, context: context && jsonPart(context) }) })
 }
 
-export function markConversationRead(conversationId: number) {
+export function markConversationRead(conversationId: string) {
   return request<Result<'markConversationRead'>>({ method: 'POST', url: `/conversations/${conversationId}/read` })
 }

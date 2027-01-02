@@ -9,7 +9,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.harness.state import graph_config
 
@@ -69,8 +69,8 @@ async def test_question_stays_at_its_call_across_partial_resume_and_pagination(a
     thread = await create_thread(client)
     calls = [
         question_call("site"),
-        tool_call("cancel_task", {"taskId": 69}, "cancel"),
-        tool_call("get_task_detail", {"taskId": 69}, "detail"),
+        tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
+        tool_call("get_task_detail", {"taskId": business_id(69)}, "detail"),
     ]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     _, events = await run(client, thread, "先核对任务")

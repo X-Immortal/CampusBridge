@@ -19,7 +19,7 @@ export struct TaskProgress {
   @Require @Param model: TaskModel
   @Require @Param now: number
   @Require @Param route: Route
-  @Event photoReady: (id: number) => void = () => {}
+  @Event photoReady: (id: string) => void = () => {}
   @Local panel: TaskSection = TaskSection.None
   @Local showEarlier: boolean = false
 
@@ -45,9 +45,9 @@ export struct TaskProgress {
     this.panel = TaskSection.None
   }
 
-  private peerId(): number {
+  private peerId(): string {
     const id = this.task.myRole === 'REQUESTER' ? this.task.providerId : this.task.requesterId
-    return id ?? 0
+    return id ?? ''
   }
 
   private peer(): string {
@@ -128,7 +128,7 @@ export struct TaskProgress {
       .id('negotiation-' + item.id)
   }
 
-  private author(user?: number): string {
+  private author(user?: string): string {
     if (user && user === this.task.requesterId) return this.task.requesterName || '发布人'
     if (user && user === this.task.providerId) return this.task.providerName || '接单人'
     return '参与者'
@@ -153,11 +153,11 @@ export struct TaskProgress {
           }
           if (item.files.length) {
             Flex({ wrap: FlexWrap.Wrap }) {
-              ForEach(item.files, (file: number) => {
+              ForEach(item.files, (file: string) => {
                 PrivatePhoto({ app: this.app, read: async (): Promise<ArrayBuffer> =>
                   (await this.app.api.disputes.image(this.task.dispute!.id!, file)).data })
                   .margin({ right: 7, bottom: 7 })
-              }, (file: number) => String(file))
+              }, (file: string) => String(file))
             }.width('100%')
           }
         }.alignItems(HorizontalAlign.Start).width('100%')
@@ -340,7 +340,7 @@ export struct TaskProgress {
       }
       if (this.model.relatedError) {
         Text(this.model.relatedError + '，点击重试').fontColor(Ink.red).fontSize(14)
-          .onClick(() => this.model.load(this.app, this.task.id ?? 0))
+          .onClick(() => this.model.load(this.app, this.task.id ?? ''))
       }
       this.details()
     }.width('100%').alignItems(HorizontalAlign.Start)

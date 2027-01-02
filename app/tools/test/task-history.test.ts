@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import * as sample from './fixtures'
 import test from 'node:test'
 import assert from 'node:assert/strict'
@@ -6,25 +7,25 @@ import { taskHistory } from '../../entry/src/main/ets/tasks/history'
 
 const task: TaskDetailView = {
   ...sample.taskDetail, history: [
-    { ...sample.taskHistory, id: 1, eventType: 'CREATED', toStatus: 'PENDING_REVIEW' },
-    { ...sample.taskHistory, id: 2, eventType: 'APPROVED', toStatus: 'OPEN' },
-    { ...sample.taskHistory, id: 3, eventType: 'DIRECT_ACCEPTED', toStatus: 'IN_PROGRESS' },
-    { ...sample.taskHistory, id: 4, eventType: 'NEGOTIATION_REQUESTED', toStatus: 'IN_PROGRESS', negotiationId: 1, note: '临时改期' },
-    { ...sample.taskHistory, id: 5, eventType: 'NEGOTIATION_REJECTED', toStatus: 'IN_PROGRESS', negotiationId: 1, note: '已出发' },
-    { ...sample.taskHistory, id: 6, eventType: 'NEGOTIATION_REQUESTED', toStatus: 'IN_PROGRESS', negotiationId: 2, note: '活动已取消' },
-    { ...sample.taskHistory, id: 7, eventType: 'NEGOTIATION_EXPIRED', toStatus: 'IN_PROGRESS', negotiationId: 2, note: 'SUBMITTED' },
-    { ...sample.taskHistory, id: 8, eventType: 'PROOF_SUBMITTED', toStatus: 'PENDING_CONFIRMATION' }
+    { ...sample.taskHistory, id: uuid(1), eventType: 'CREATED', toStatus: 'PENDING_REVIEW' },
+    { ...sample.taskHistory, id: uuid(2), eventType: 'APPROVED', toStatus: 'OPEN' },
+    { ...sample.taskHistory, id: uuid(3), eventType: 'DIRECT_ACCEPTED', toStatus: 'IN_PROGRESS' },
+    { ...sample.taskHistory, id: uuid(4), eventType: 'NEGOTIATION_REQUESTED', toStatus: 'IN_PROGRESS', negotiationId: uuid(1), note: '临时改期' },
+    { ...sample.taskHistory, id: uuid(5), eventType: 'NEGOTIATION_REJECTED', toStatus: 'IN_PROGRESS', negotiationId: uuid(1), note: '已出发' },
+    { ...sample.taskHistory, id: uuid(6), eventType: 'NEGOTIATION_REQUESTED', toStatus: 'IN_PROGRESS', negotiationId: uuid(2), note: '活动已取消' },
+    { ...sample.taskHistory, id: uuid(7), eventType: 'NEGOTIATION_EXPIRED', toStatus: 'IN_PROGRESS', negotiationId: uuid(2), note: 'SUBMITTED' },
+    { ...sample.taskHistory, id: uuid(8), eventType: 'PROOF_SUBMITTED', toStatus: 'PENDING_CONFIRMATION' }
   ],
   negotiations: [
-    { ...sample.negotiation, id: 2, reason: '活动已取消', status: 'EXPIRED', expiryReason: 'SUBMITTED' },
-    { ...sample.negotiation, id: 1, reason: '临时改期', status: 'REJECTED', rejectionReason: '已出发' }
+    { ...sample.negotiation, id: uuid(2), reason: '活动已取消', status: 'EXPIRED', expiryReason: 'SUBMITTED' },
+    { ...sample.negotiation, id: uuid(1), reason: '临时改期', status: 'REJECTED', rejectionReason: '已出发' }
   ]
 }
 
 test('任务进度默认展示最近四条，协商原因和答复在同一时间线只出现一次', () => {
   const { earlier, rows } = taskHistory(task, false)
   assert.equal(earlier, 4)
-  assert.deepEqual(rows.map(row => row.id), [5, 6, 7, 8])
+  assert.deepEqual(rows.map(row => row.id), [uuid(5), uuid(6), uuid(7), uuid(8)])
   assert.equal(rows[0].detail, '取消原因 · 临时改期\n拒绝理由 · 已出发')
   assert.equal(rows[1].detail, '活动已取消')
   assert.equal(rows[2].detail, '接单人已提交完成说明')
@@ -32,11 +33,11 @@ test('任务进度默认展示最近四条，协商原因和答复在同一时�
 })
 
 test('从协商通知进入时展示完整进度，只定位对应答复', () => {
-  const { earlier, rows } = taskHistory(task, false, 1)
+  const { earlier, rows } = taskHistory(task, false, uuid(1))
   assert.equal(earlier, 0)
   assert.equal(rows[0].title, '提交审核')
-  assert.deepEqual(rows.filter(row => row.negotiationId === 1).map(row => row.id), [5])
-  assert.equal(taskHistory(task, false, 90).earlier, 4)
+  assert.deepEqual(rows.filter(row => row.negotiationId === uuid(1)).map(row => row.id), [uuid(5)])
+  assert.equal(taskHistory(task, false, uuid(90)).earlier, 4)
 })
 
 test('进度只转换系统写入的原因代码，保留用户输入和双方约定的期限变化', () => {

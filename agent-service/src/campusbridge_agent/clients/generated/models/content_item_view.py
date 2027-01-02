@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,7 +25,7 @@ class ContentItemView:
 
     Attributes:
         author_avatar_url (None | str): 作者头像地址，未设置时为 null
-        author_id (int):
+        author_id (UUID):
         author_name (None | str):
         campus (Campus | None): 任务所在校区，帖子条目为 null
         created_at (datetime.datetime):
@@ -42,7 +43,7 @@ class ContentItemView:
         reward_description (None | str):
         reward_type (None | RewardType):
         sort_time (datetime.datetime | None):
-        source_id (int):
+        source_id (UUID):
         status (ContentItemViewStatus): 公开内容流中的帖子与任务状态
         summary (str):
         tags (list[str]):
@@ -54,7 +55,7 @@ class ContentItemView:
     """
 
     author_avatar_url: None | str
-    author_id: int
+    author_id: UUID
     author_name: None | str
     campus: Campus | None
     created_at: datetime.datetime
@@ -72,7 +73,7 @@ class ContentItemView:
     reward_description: None | str
     reward_type: None | RewardType
     sort_time: datetime.datetime | None
-    source_id: int
+    source_id: UUID
     status: ContentItemViewStatus
     summary: str
     tags: list[str]
@@ -87,7 +88,7 @@ class ContentItemView:
         author_avatar_url: None | str
         author_avatar_url = self.author_avatar_url
 
-        author_id = self.author_id
+        author_id = str(self.author_id)
 
         author_name: None | str
         author_name = self.author_name
@@ -148,7 +149,7 @@ class ContentItemView:
         else:
             sort_time = self.sort_time
 
-        source_id = self.source_id
+        source_id = str(self.source_id)
 
         status = self.status.value
 
@@ -217,7 +218,7 @@ class ContentItemView:
 
         author_avatar_url = _parse_author_avatar_url(d.pop("authorAvatarUrl"))
 
-        author_id = d.pop("authorId")
+        author_id = UUID(d.pop("authorId"))
 
         def _parse_author_name(data: object) -> None | str:
             if data is None:
@@ -343,7 +344,7 @@ class ContentItemView:
 
         sort_time = _parse_sort_time(d.pop("sortTime"))
 
-        source_id = d.pop("sourceId")
+        source_id = UUID(d.pop("sourceId"))
 
         status = ContentItemViewStatus(d.pop("status"))
 

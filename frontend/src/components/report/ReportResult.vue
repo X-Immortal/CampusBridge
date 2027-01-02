@@ -8,7 +8,7 @@ import { useRequest } from '@/composables/useRequest'
 import { moderationActions, myReportStatuses, reportSeverities, reportTargets } from '@/constants/governance'
 import { useSessionStore } from '@/stores/session'
 
-const props = defineProps<{ reportId: number; standalone?: boolean }>()
+const props = defineProps<{ reportId: string; standalone?: boolean }>()
 const session = useSessionStore()
 const { data, loading, error, load } = useRequest<Schema<'ReportDecisionView'>>()
 const reload = () => load(() => getReportDecision(props.reportId))

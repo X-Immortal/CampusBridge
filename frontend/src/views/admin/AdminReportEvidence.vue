@@ -19,7 +19,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 const route = useRoute()
 const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-reports')
-const id = computed(() => Number(route.params.id))
+const id = computed(() => String(route.params.id ?? ''))
 const { data, error, loading, load } = useRequest<Schema<'ReportView'>>()
 const reload = () => load(() => getReport(id.value))
 const targetLabel = computed(() => {
@@ -30,7 +30,7 @@ const targetLabel = computed(() => {
 const archiveId = computed(() => {
   if (data.value?.targetType === 'POST') return data.value.targetId
   const postId = data.value?.evidenceSnapshot?.postId
-  if (data.value?.targetType === 'REPLY' && typeof postId === 'number') return postId
+  if (data.value?.targetType === 'REPLY' && typeof postId === 'string') return postId
   return undefined
 })
 

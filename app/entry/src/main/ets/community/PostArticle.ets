@@ -69,7 +69,7 @@ export struct PostHeader {
     Row() {
       IconButton({ icon: $r('sys.symbol.chevron_left'), label: '返回', action: this.back })
       Row({ space: 8 }) {
-        Avatar({ name: this.post.authorName || '同学', userId: this.post.authorId ?? 0, url: this.post.authorAvatarUrl, diameter: 36 })
+        Avatar({ name: this.post.authorName || '同学', userId: this.post.authorId ?? '', url: this.post.authorAvatarUrl, diameter: 36 })
         Column({ space: 2 }) {
           Row({ space: 4 }) {
             Text(this.post.authorName || '同学').fontSize(15).fontColor(Ink.text).fontWeight(FontWeight.Bold)

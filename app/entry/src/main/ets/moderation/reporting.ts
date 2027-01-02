@@ -14,7 +14,7 @@ export function statusLabel(status?: MyReport['status']): string {
   return status ? labels[status] : ''
 }
 
-export function report(targetType: CreateReportTargetTypeEnum, targetId: number, choice: number,
+export function report(targetType: CreateReportTargetTypeEnum, targetId: string, choice: number,
   custom: string, details: string): CreateReport | string {
   if (!targetId) return '没有找到举报对象'
   if (!reasons[choice]) return '请选择举报原因'
@@ -33,7 +33,7 @@ export function source(row: MyReport): string {
   return ''
 }
 
-export function verdict(result: ReportDecisionView, user: number): string {
+export function verdict(result: ReportDecisionView, user: string): string {
   const affected = result.targetUserId === user
   const severity = result.severity === 'SEVERE' ? '严重违规' : result.severity === 'MODERATE' ? '一般违规' : ''
   return [severity, result.accountDisabled && (affected ? '你的账号已被封禁' : '被举报的账号已被封禁'),

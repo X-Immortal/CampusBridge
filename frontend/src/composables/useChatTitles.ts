@@ -8,7 +8,7 @@ type Message = Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>
 export function useChatTitles(messages: Readonly<Ref<Message[]>>, draft: Ref<Context | undefined>) {
   const titles = reactive(new Map<string, string | null>())
   const pending = new Set<string>()
-  const key = (type: Context['type'], id: number) => type + ':' + id
+  const key = (type: Context['type'], id: string) => type + ':' + id
 
   watch([messages, draft], async ([items, context]) => {
     const missing: Context[] = []

@@ -9,7 +9,7 @@ import { Action, InfoRow, Ink, SectionTitle } from '../ui/Common'
 @ComponentV2
 export struct DraftCard {
   @Require @Param app: Campus
-  @Require @Param draftId: number
+  @Require @Param draftId: string
   @Param version: number | undefined = undefined
   @Local saved?: TaskDraftView
   @Local gaps: string[] = []

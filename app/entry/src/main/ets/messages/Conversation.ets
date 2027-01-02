@@ -32,7 +32,7 @@ export struct Conversation {
   private typingTimer: number = -1
   private scroller: Scroller = new Scroller()
   private atEnd: boolean = true
-  private owner: number = 0
+  private owner: string = ''
   private disposed: boolean = false
   private ready: boolean = false
 
@@ -105,7 +105,7 @@ export struct Conversation {
       this.history?.merge([frame.message])
       this.catchUp()
     } else if (frame.type === 'READ') {
-      this.readThrough = Math.max(this.readThrough, frame.messageId ?? 0)
+      this.readThrough = Math.max(this.readThrough, frame.sequence ?? 0)
     } else if (frame.type === 'PRESENCE') {
       this.online = frame.online
     } else if (frame.type === 'TYPING') {
@@ -314,7 +314,7 @@ export struct Conversation {
                 Text(line.time).fontSize(12).fontColor(Ink.muted).lineHeight(20)
               }
               ChatBubble({ app: this.app, message: line.message, name: this.name(), avatar: this.chat?.peerAvatarUrl,
-                read: this.readThrough >= (line.message.id ?? 0),
+                read: this.readThrough >= line.message.sequence,
                 choosingReport: this.choosingReport, exitReport: () => { this.choosingReport = false },
                 title: this.titles.get(sourceKey(line.message.contextType, line.message.contextId)) })
             }.width('100%')

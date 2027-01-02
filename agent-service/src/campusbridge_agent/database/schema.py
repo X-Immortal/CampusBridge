@@ -11,6 +11,7 @@ from sqlalchemy import (
     MetaData,
     String,
     Table,
+    Uuid,
     func,
 )
 from sqlalchemy.dialects.postgresql import JSONB
@@ -25,7 +26,7 @@ metadata = MetaData()
 account_settings = Table(
     "agent_account_settings",
     metadata,
-    Column("user_id", BigInteger, primary_key=True, autoincrement=False),
+    Column("user_id", Uuid, primary_key=True, autoincrement=False),
     Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
     Column("memory_enabled", Boolean, nullable=False, server_default="true"),
     Column("memory_since", DateTime(timezone=True)),
@@ -34,7 +35,7 @@ threads = Table(
     "agent_threads",
     metadata,
     Column("thread_id", String(64), primary_key=True),
-    Column("user_id", BigInteger, nullable=False),
+    Column("user_id", Uuid, nullable=False),
     Column("title", String(120)),
     Column(
         "status",

@@ -4,7 +4,7 @@ import { addEvidence, addEvidenceImages } from '@/api/task'
 import { useAction } from '@/composables/useRequest'
 import TextAndImagesDialog from './TextAndImagesDialog.vue'
 
-const props = defineProps<{ disputeId: number }>()
+const props = defineProps<{ disputeId: string }>()
 const emit = defineEmits<{ updated: [] }>()
 const { busy, run } = useAction()
 const dialog = ref(false)

@@ -1,3 +1,5 @@
+from uuid import UUID
+
 import jwt
 
 from campusbridge_agent.clients.generated.models.user_view_role import UserViewRole
@@ -14,12 +16,12 @@ def authenticate(token: str | None, secret: str, trace_id: str) -> AgentRuntimeC
         options={"require": ["exp", "sub", "sid", "role", "verified"]},
     )
     try:
-        user_id = int(claims["sub"])
+        user_id = UUID(claims["sub"])
         role = UserViewRole(claims["role"])
     except (TypeError, ValueError) as exc:
         raise jwt.InvalidTokenError("Invalid subject or role") from exc
     if (
-        not 0 < user_id < 2**63
+        str(user_id) != claims["sub"]
         or not isinstance(claims["sid"], str)
         or not claims["sid"]
         or not isinstance(claims["verified"], bool)

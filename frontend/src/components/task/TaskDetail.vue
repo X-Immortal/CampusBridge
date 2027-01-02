@@ -32,7 +32,7 @@ import TaskMatchingActions from '@/components/task/TaskMatchingActions.vue'
 import TaskOptions from '@/components/task/TaskOptions.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
 
-const props = defineProps<{ taskId: number; embedded?: boolean }>()
+const props = defineProps<{ taskId: string; embedded?: boolean }>()
 const emit = defineEmits<{ loaded: [] }>()
 const route = useRoute()
 const router = useRouter()

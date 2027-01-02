@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    task_id: int,
+    task_id: UUID,
     *,
     body: ExtendTaskRequest,
 ) -> dict[str, Any]:
@@ -85,7 +86,7 @@ def _build_response(
 
 
 def sync_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ExtendTaskRequest,
@@ -93,7 +94,7 @@ def sync_detailed(
     """延长交付期限
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ExtendTaskRequest):
 
     Raises:
@@ -117,7 +118,7 @@ def sync_detailed(
 
 
 def sync(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ExtendTaskRequest,
@@ -125,7 +126,7 @@ def sync(
     """延长交付期限
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ExtendTaskRequest):
 
     Raises:
@@ -144,7 +145,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ExtendTaskRequest,
@@ -152,7 +153,7 @@ async def asyncio_detailed(
     """延长交付期限
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ExtendTaskRequest):
 
     Raises:
@@ -174,7 +175,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    task_id: int,
+    task_id: UUID,
     *,
     client: AuthenticatedClient,
     body: ExtendTaskRequest,
@@ -182,7 +183,7 @@ async def asyncio(
     """延长交付期限
 
     Args:
-        task_id (int):
+        task_id (UUID):
         body (ExtendTaskRequest):
 
     Raises:

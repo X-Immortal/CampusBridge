@@ -31,7 +31,7 @@ const session = useSessionStore()
 const inbox = useInboxStore()
 const socket = useChatConnection()
 
-const conversationId = computed(() => Number(route.params.conversationId) || 0)
+const conversationId = computed(() => String(route.params.conversationId ?? ''))
 const channel = computed<Channel>(() => route.name === 'message-notifications' ? 'notifications' : 'messages')
 const category = computed(() => {
   const kind = route.query.kind
@@ -106,7 +106,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
 
       <div v-if="channel === 'messages'" class="thread-stage">
         <ChatThread
-          v-if="conversationId > 0"
+          v-if="conversationId"
           :key="`${session.sessionVersion}:${conversationId}`"
           :conversation-id="conversationId"
           @changed="conversationList?.synchronize()"

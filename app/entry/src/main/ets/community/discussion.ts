@@ -46,7 +46,7 @@ export function rows(threads: Thread[]): DiscussionRow[] {
   return result
 }
 
-export async function children(api: PostsApi, postId: number, thread: Thread, page: number): Promise<Thread> {
+export async function children(api: PostsApi, postId: string, thread: Thread, page: number): Promise<Thread> {
   const result = (await api.listChildren(postId, thread.root.id!, page, pageSize)).data.data
   const old = thread.last ? thread.children : []
   const ids = new Set(old.map(reply => reply.id))
@@ -67,7 +67,7 @@ async function visible<T>(read: () => Promise<T>): Promise<T | undefined> {
 }
 
 // 定位接口返回从零开始的偏移。一级评论和楼内回复各自分页，置顶只影响显示顺序。
-export async function discussion(api: PostsApi, postId: number, pin?: ReplyView, page = 1, targetId?: number): Promise<Discussion> {
+export async function discussion(api: PostsApi, postId: string, pin?: ReplyView, page = 1, targetId?: string): Promise<Discussion> {
   let location: ReplyLocation | undefined
   if (targetId) {
     location = await visible(async () => (await api.locateReply(postId, targetId)).data.data)

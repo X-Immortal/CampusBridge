@@ -18,7 +18,7 @@ import LoadState from '@/components/shared/LoadState.vue'
 const route = useRoute()
 const columns = useCaseColumns()
 const returnToQueue = useAdminQueue('admin-content-reviews')
-const id = computed(() => Number(route.params.id))
+const id = computed(() => String(route.params.id ?? ''))
 const { data, error, loading, load } = useRequest<Schema<'ReviewTicketView'>>()
 const { busy, run } = useAction()
 

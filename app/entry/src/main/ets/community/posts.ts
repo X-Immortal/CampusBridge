@@ -17,7 +17,7 @@ export function canInteract(status?: string): boolean {
 }
 
 export interface Reaction {
-  postId: number
+  postId: string
   like: boolean
   active: boolean
   count: number
@@ -35,7 +35,7 @@ export function updateReaction(item: FeedItem | undefined, change: Reaction): vo
   }
 }
 
-export function editable(post: PostView, owner: number): boolean {
+export function editable(post: PostView, owner: string): boolean {
   return !!owner && post.authorId === owner && (canInteract(post.status) || post.status === 'REJECTED')
 }
 
@@ -76,7 +76,7 @@ export interface PostSubmission {
 export function submission(title: string, content: string, tags: string[], saved: FileView[], paths: string[]): PostSubmission {
   const data: UpdatePostRequest = { title: title.trim(), content: content.trim(), tags }
   const original = new Map(saved.map(file => [file.fileUrl, file.id]))
-  const ids: number[] = []
+  const ids: string[] = []
   const uploads: string[] = []
   for (const path of paths) {
     const id = original.get(path)

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,45 +22,48 @@ T = TypeVar("T", bound="ReviewTicketView")
 class ReviewTicketView:
     """
     Attributes:
-        author_id (int):
+        author_id (UUID):
         created_at (datetime.datetime):
         decision_note (None | str):
-        file_ids (list[int] | None):
+        file_ids (list[UUID] | None):
         handled_at (datetime.datetime | None):
-        handler_id (int | None):
+        handler_id (None | UUID):
         hit_reason (str):
-        id (int):
+        id (UUID):
         status (ReviewTicketViewStatus):
-        target_id (int):
+        target_id (UUID):
         target_type (ReviewTicketViewTargetType):
         text_snapshot (ReviewTicketViewTextSnapshot):
     """
 
-    author_id: int
+    author_id: UUID
     created_at: datetime.datetime
     decision_note: None | str
-    file_ids: list[int] | None
+    file_ids: list[UUID] | None
     handled_at: datetime.datetime | None
-    handler_id: int | None
+    handler_id: None | UUID
     hit_reason: str
-    id: int
+    id: UUID
     status: ReviewTicketViewStatus
-    target_id: int
+    target_id: UUID
     target_type: ReviewTicketViewTargetType
     text_snapshot: ReviewTicketViewTextSnapshot
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        author_id = self.author_id
+        author_id = str(self.author_id)
 
         created_at = self.created_at.isoformat()
 
         decision_note: None | str
         decision_note = self.decision_note
 
-        file_ids: list[int] | None
+        file_ids: list[str] | None
         if isinstance(self.file_ids, list):
-            file_ids = self.file_ids
+            file_ids = []
+            for file_ids_type_0_item_data in self.file_ids:
+                file_ids_type_0_item = str(file_ids_type_0_item_data)
+                file_ids.append(file_ids_type_0_item)
 
         else:
             file_ids = self.file_ids
@@ -70,16 +74,19 @@ class ReviewTicketView:
         else:
             handled_at = self.handled_at
 
-        handler_id: int | None
-        handler_id = self.handler_id
+        handler_id: None | str
+        if isinstance(self.handler_id, UUID):
+            handler_id = str(self.handler_id)
+        else:
+            handler_id = self.handler_id
 
         hit_reason = self.hit_reason
 
-        id = self.id
+        id = str(self.id)
 
         status = self.status.value
 
-        target_id = self.target_id
+        target_id = str(self.target_id)
 
         target_type = self.target_type.value
 
@@ -113,7 +120,7 @@ class ReviewTicketView:
         )
 
         d = dict(src_dict)
-        author_id = d.pop("authorId")
+        author_id = UUID(d.pop("authorId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
@@ -124,18 +131,23 @@ class ReviewTicketView:
 
         decision_note = _parse_decision_note(d.pop("decisionNote"))
 
-        def _parse_file_ids(data: object) -> list[int] | None:
+        def _parse_file_ids(data: object) -> list[UUID] | None:
             if data is None:
                 return data
             try:
                 if not isinstance(data, list):
                     raise TypeError()
-                file_ids_type_0 = cast(list[int], data)
+                file_ids_type_0 = []
+                _file_ids_type_0 = data
+                for file_ids_type_0_item_data in _file_ids_type_0:
+                    file_ids_type_0_item = UUID(file_ids_type_0_item_data)
+
+                    file_ids_type_0.append(file_ids_type_0_item)
 
                 return file_ids_type_0
             except (TypeError, ValueError, AttributeError, KeyError):
                 pass
-            return cast(list[int] | None, data)
+            return cast(list[UUID] | None, data)
 
         file_ids = _parse_file_ids(d.pop("fileIds"))
 
@@ -154,20 +166,28 @@ class ReviewTicketView:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        def _parse_handler_id(data: object) -> int | None:
+        def _parse_handler_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handler_id_type_0 = UUID(data)
+
+                return handler_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         handler_id = _parse_handler_id(d.pop("handlerId"))
 
         hit_reason = d.pop("hitReason")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         status = ReviewTicketViewStatus(d.pop("status"))
 
-        target_id = d.pop("targetId")
+        target_id = UUID(d.pop("targetId"))
 
         target_type = ReviewTicketViewTargetType(d.pop("targetType"))
 

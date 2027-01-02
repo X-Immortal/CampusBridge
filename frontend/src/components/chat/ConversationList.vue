@@ -15,7 +15,7 @@ import PagePagination from '@/components/shared/PagePagination.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import ChatAvatar from '@/components/chat/ChatAvatar.vue'
 
-defineProps<{ conversationId: number }>()
+defineProps<{ conversationId: string }>()
 const emit = defineEmits<{ blocks: [] }>()
 const page = defineModel<number>('page', { required: true })
 const searchKeyword = defineModel<string>('searchKeyword', { required: true })

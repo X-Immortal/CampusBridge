@@ -11,7 +11,7 @@ import { useAction } from '@/composables/useRequest'
 import HelpTip from '@/components/shared/HelpTip.vue'
 
 type Ruling = Schema<'ResolveDisputeRequest'>
-const props = defineProps<{ id: number; latestEvidenceId: number; initialNote: string; rewardType?: Schema<'TaskView'>['rewardType'] }>()
+const props = defineProps<{ id: string; evidenceVersion: number; initialNote: string; rewardType?: Schema<'TaskView'>['rewardType'] }>()
 const emit = defineEmits<{ decided: []; conflict: [note: string] }>()
 const visible = ref(false)
 const form = ref<FormInstance>()
@@ -52,7 +52,7 @@ async function submit() {
   if (!await form.value?.validate().catch(() => false)) return
   const { ruling, note } = model
   if (!ruling || !note?.trim()) return
-  if (await run(() => ruleDispute(id, { ruling, note: note.trim(), latestEvidenceId: props.latestEvidenceId }).catch(error => {
+  if (await run(() => ruleDispute(id, { ruling, note: note.trim(), evidenceVersion: props.evidenceVersion }).catch(error => {
     if (error instanceof ApiError && error.status === 409) {
       visible.value = false
       emit('conflict', note)

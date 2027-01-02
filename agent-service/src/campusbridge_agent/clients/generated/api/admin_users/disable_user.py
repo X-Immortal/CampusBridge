@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -13,7 +14,7 @@ from ...types import Response
 
 
 def _get_kwargs(
-    user_id: int,
+    user_id: UUID,
     *,
     body: DisableAccountRequest,
 ) -> dict[str, Any]:
@@ -70,7 +71,7 @@ def _build_response(
 
 
 def sync_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisableAccountRequest,
@@ -80,7 +81,7 @@ def sync_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        user_id (int):
+        user_id (UUID):
         body (DisableAccountRequest):
 
     Raises:
@@ -104,7 +105,7 @@ def sync_detailed(
 
 
 def sync(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisableAccountRequest,
@@ -114,7 +115,7 @@ def sync(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        user_id (int):
+        user_id (UUID):
         body (DisableAccountRequest):
 
     Raises:
@@ -133,7 +134,7 @@ def sync(
 
 
 async def asyncio_detailed(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisableAccountRequest,
@@ -143,7 +144,7 @@ async def asyncio_detailed(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        user_id (int):
+        user_id (UUID):
         body (DisableAccountRequest):
 
     Raises:
@@ -165,7 +166,7 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    user_id: int,
+    user_id: UUID,
     *,
     client: AuthenticatedClient,
     body: DisableAccountRequest,
@@ -175,7 +176,7 @@ async def asyncio(
      需要当前账号具有 ADMIN 角色。
 
     Args:
-        user_id (int):
+        user_id (UUID):
         body (DisableAccountRequest):
 
     Raises:

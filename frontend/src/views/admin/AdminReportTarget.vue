@@ -19,7 +19,7 @@ type Target = NonNullable<Query<'reports'>['targetType']>
 const route = useRoute()
 const compact = useCompactReportList()
 const targetType = computed(() => String(route.params.targetType).toUpperCase() as Target)
-const targetId = computed(() => Number(route.params.targetId))
+const targetId = computed(() => String(route.params.targetId ?? ''))
 const queryStatus = computed<Status>(() => {
   const status = route.query.status
   return typeof status === 'string' && Object.hasOwn(reportStatuses, status) ? status as Status : undefined

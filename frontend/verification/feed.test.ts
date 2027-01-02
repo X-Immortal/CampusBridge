@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import assert from 'node:assert/strict'
 import { beforeEach, describe, it } from 'node:test'
 import type { InternalAxiosRequestConfig } from 'axios'
@@ -11,7 +12,7 @@ import { useDiscoveryFollows } from '@/composables/useDiscoveryFollows'
 import { useInfiniteFeed } from '@/composables/useInfiniteFeed'
 import { clearFeedMemory, feedRevision, getFeedSnapshot, saveFeedSnapshot } from '@/composables/feedMemory'
 
-const snapshot = { items: [{ id: 1 }, { id: 2 }], total: 6, page: 2, hasMore: true }
+const snapshot = { items: [{ id: uuid(1) }, { id: uuid(2) }], total: 6, page: 2, hasMore: true }
 beforeEach(() => clearFeedMemory())
 
 function followResponse(config: InternalAxiosRequestConfig) {
@@ -27,8 +28,8 @@ it('关注成功返回显式 null，取消关注的 204 响应没有返回值', 
   context.after(() => { http.defaults.adapter = adapter })
   http.defaults.adapter = async config => followResponse(config)
 
-  const followed: null = await followUser(9)
-  const unfollowed: undefined = await unfollowUser(9)
+  const followed: null = await followUser(uuid(9))
+  const unfollowed: undefined = await unfollowUser(uuid(9))
   assert.equal(followed, null)
   assert.equal(unfollowed, undefined)
 })
@@ -42,15 +43,15 @@ it('关注按作者同步，重复点击只发一次请求，取消关注后覆�
     return followResponse(config)
   }
   const follows = useDiscoveryFollows()
-  const first = follows.setFollowing(9, true)
-  assert.ok(follows.pending.has(9))
-  await Promise.all([first, follows.setFollowing(9, true)])
+  const first = follows.setFollowing(uuid(9), true)
+  assert.ok(follows.pending.has(uuid(9)))
+  await Promise.all([first, follows.setFollowing(uuid(9), true)])
   assert.equal(follows.pending.size, 0)
-  assert.equal(follows.following(9, false), true)
-  assert.equal(follows.following(8, false), false)
-  await follows.setFollowing(9, false)
-  assert.equal(follows.following(9, true), false)
-  assert.deepEqual(calls, ['post /users/9/follow', 'delete /users/9/follow'])
+  assert.equal(follows.following(uuid(9), false), true)
+  assert.equal(follows.following(uuid(8), false), false)
+  await follows.setFollowing(uuid(9), false)
+  assert.equal(follows.following(uuid(9), true), false)
+  assert.deepEqual(calls, [`post /users/${uuid(9)}/follow`, `delete /users/${uuid(9)}/follow`])
 })
 
 describe('浏览列表恢复', () => {
@@ -63,22 +64,22 @@ describe('浏览列表恢复', () => {
     announceChange({ kind: 'check-in' })
     assert.equal(feedRevision(), before)
     const tasks = feedRevision('TASK')
-    announceChange({ kind: 'reaction', postId: 1, type: 'MARK', active: true, count: 1 })
+    announceChange({ kind: 'reaction', postId: uuid(1), type: 'MARK', active: true, count: 1 })
     assert.equal(getFeedSnapshot('posts'), undefined)
     assert.equal(getFeedSnapshot('all'), undefined)
     assert.equal(feedRevision('TASK'), tasks)
     assert.equal(getFeedSnapshot('tasks'), snapshot)
-    announceChange({ kind: 'task', taskId: 1, action: 'updated' })
+    announceChange({ kind: 'task', taskId: uuid(1), action: 'updated' })
     assert.equal(getFeedSnapshot('tasks'), undefined)
   })
 
   it('关注后加载下一页不会把第一页的旧关注状态写回缓存', async () => {
     setActivePinia(createPinia())
     let following = false
-    const feed = useInfiniteFeed<{ id: number; following: boolean }>({
+    const feed = useInfiniteFeed<{ id: string; following: boolean }>({
       cacheKey: () => 'discovery',
       getKey: item => item.id,
-      fetchPage: async page => ({ items: [{ id: page, following }], total: 2 })
+      fetchPage: async page => ({ items: [{ id: uuid(page), following }], total: 2 })
     })
     await feed.restore()
     following = true
@@ -86,7 +87,7 @@ describe('浏览列表恢复', () => {
     await feed.loadMore()
     assert.equal(feed.items.value.length, 2)
     await feed.restore()
-    assert.deepEqual(feed.items.value, [{ id: 1, following: true }])
+    assert.deepEqual(feed.items.value, [{ id: uuid(1), following: true }])
   })
   it('已加载页与筛选独立保留，用户会话不串用', () => {
     saveFeedSnapshot('user-a:tasks:free', snapshot)

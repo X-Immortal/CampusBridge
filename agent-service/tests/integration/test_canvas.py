@@ -18,7 +18,7 @@ from scripted import (
     thread_detail,
     tool_call,
 )
-from support import auth_headers
+from support import auth_headers, business_id
 
 from campusbridge_agent.harness.state import graph_config
 
@@ -172,7 +172,10 @@ async def test_saved_canvas_and_model_patch_survive_restart_without_a_checkpoint
         model.enqueue(tool_call("create_task_draft", UPDATED, "save"))
         _, saved = await run(client, thread, "保存到草稿箱")
         assert finished(saved), saved
-        assert stub.drafts[100]["location"] == "北门" and stub.drafts[100]["rewardAmount"] == 15
+        assert (
+            stub.drafts[business_id(100)]["location"] == "北门"
+            and stub.drafts[business_id(100)]["rewardAmount"] == 15
+        )
 
 
 async def test_action_and_continue_carry_context_without_writing_canvas(agent):
@@ -252,9 +255,11 @@ async def test_canvas_is_scoped_to_an_owned_active_thread(agent):
     thread = await create_thread(client)
     await open_editor(client, model, thread)
     path = canvas_url(thread)
-    assert (await client.get(path, headers=auth_headers(202))).status_code == 404
+    assert (await client.get(path, headers=auth_headers(business_id(202)))).status_code == 404
     edit = {"revision": 1, "open": False}
-    assert (await client.patch(path, headers=auth_headers(202), json=edit)).status_code == 404
+    assert (
+        await client.patch(path, headers=auth_headers(business_id(202)), json=edit)
+    ).status_code == 404
     other = await create_thread(client)
     assert (await client.get(canvas_url(other), headers=auth_headers())).status_code == 404
     await open_editor(client, model, other)
@@ -389,7 +394,7 @@ async def test_canvas_access_follows_thread_state_across_restart_and_steer(setti
         if pause == "question":
             model.enqueue(question_call())
         if pause == "approval":
-            model.enqueue(tool_call("cancel_task", {"taskId": 69}))
+            model.enqueue(tool_call("cancel_task", {"taskId": business_id(69)}))
         running = asyncio.create_task(run(client, thread, "核对地点", runId="editing"))
         await entered.wait()
         path = f"{PREFIX}/threads/{thread}"

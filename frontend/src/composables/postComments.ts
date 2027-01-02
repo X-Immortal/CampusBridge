@@ -4,7 +4,7 @@ type Reply = Schema<'ReplyView'>
 
 export const previewSize = 2
 
-export function commentThreads(items: Reply[], pinnedId?: number, extra?: Reply) {
+export function commentThreads(items: Reply[], pinnedId?: string, extra?: Reply) {
   if (!pinnedId) return items
   const first = items.find(row => row.id === pinnedId) ?? extra
   if (first?.id !== pinnedId) return items

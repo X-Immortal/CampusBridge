@@ -1,3 +1,4 @@
+import { uuid } from '../uuid'
 import assert from 'node:assert/strict'
 import { browserTest, button, image, me, result, token } from './fixture'
 
@@ -83,10 +84,10 @@ browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨�
     return result(route, profile)
   })
   await context.route('**/api/v1/users/me/avatar', route => {
-    profile.avatarUrl = '/api/v1/users/2/avatar'
+    profile.avatarUrl = `/api/v1/users/${uuid(2)}/avatar`
     return result(route, { avatarUrl: profile.avatarUrl })
   })
-  await context.route('**/api/v1/users/2/avatar', route => route.fulfill({ body: image, contentType: 'image/png' }))
+  await context.route(`**/api/v1/users/${uuid(2)}/avatar`, route => route.fulfill({ body: image, contentType: 'image/png' }))
   await page.goto('/workspace/profile')
   const nickname = page.getByRole('textbox', { name: '昵称' })
   await nickname.fill('还在编辑')
@@ -149,12 +150,12 @@ browserTest('在另一标签页取消招募后，积分页和头像卡片显示�
   const context = page.context()
   let frozen = 10
   await context.route('**/api/v1/points', route => result(route, { balance: 80 - frozen, frozenBalance: frozen }))
-  await context.route('**/api/v1/tasks/1', route => result(route, {
-    id: 1, title: '帮忙搬桌子', category: 'ERRAND', requesterId: 2, myRole: 'REQUESTER',
+  await context.route(`**/api/v1/tasks/${uuid(1)}`, route => result(route, {
+    id: uuid(1), title: '帮忙搬桌子', category: 'ERRAND', requesterId: uuid(2), myRole: 'REQUESTER',
     rewardType: 'ONLINE', rewardAmount: 10, matchingMode: 'DIRECT_ACCEPT', deadline: '2099-03-05T12:00:00',
     escrowStatus: frozen ? 'FROZEN' : 'REFUNDED', status: frozen ? 'OPEN' : 'CANCELLED'
   }))
-  await context.route('**/api/v1/tasks/1/cancel', route => {
+  await context.route(`**/api/v1/tasks/${uuid(1)}/cancel`, route => {
     frozen = 0
     return result(route, null)
   })
@@ -167,7 +168,7 @@ browserTest('在另一标签页取消招募后，积分页和头像卡片显示�
   const wallet = page.getByLabel('积分余额')
   await wallet.getByText('70', { exact: true }).waitFor()
   const other = await context.newPage()
-  await other.goto('/tasks/1')
+  await other.goto(`/tasks/${uuid(1)}`)
   await other.getByLabel('更多任务操作').first().click()
   await other.getByText('取消招募', { exact: true }).first().click()
   await other.getByRole('button', { name: '取消招募', exact: true }).last().click()

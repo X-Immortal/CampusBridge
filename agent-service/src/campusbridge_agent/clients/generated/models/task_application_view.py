@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -16,28 +17,28 @@ T = TypeVar("T", bound="TaskApplicationView")
 class TaskApplicationView:
     """
     Attributes:
-        applicant_id (int):
+        applicant_id (UUID):
         created_at (datetime.datetime):
         handled_at (datetime.datetime | None):
-        id (int):
+        id (UUID):
         message (str):
         status (TaskApplicationViewStatus):
-        task_id (int):
+        task_id (UUID):
         terms_version (int):
     """
 
-    applicant_id: int
+    applicant_id: UUID
     created_at: datetime.datetime
     handled_at: datetime.datetime | None
-    id: int
+    id: UUID
     message: str
     status: TaskApplicationViewStatus
-    task_id: int
+    task_id: UUID
     terms_version: int
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        applicant_id = self.applicant_id
+        applicant_id = str(self.applicant_id)
 
         created_at = self.created_at.isoformat()
 
@@ -47,13 +48,13 @@ class TaskApplicationView:
         else:
             handled_at = self.handled_at
 
-        id = self.id
+        id = str(self.id)
 
         message = self.message
 
         status = self.status.value
 
-        task_id = self.task_id
+        task_id = str(self.task_id)
 
         terms_version = self.terms_version
 
@@ -77,7 +78,7 @@ class TaskApplicationView:
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
         d = dict(src_dict)
-        applicant_id = d.pop("applicantId")
+        applicant_id = UUID(d.pop("applicantId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
@@ -96,13 +97,13 @@ class TaskApplicationView:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         message = d.pop("message")
 
         status = TaskApplicationViewStatus(d.pop("status"))
 
-        task_id = d.pop("taskId")
+        task_id = UUID(d.pop("taskId"))
 
         terms_version = d.pop("termsVersion")
 

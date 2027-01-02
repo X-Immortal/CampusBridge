@@ -28,14 +28,14 @@ import PostCommentComposer from './PostCommentComposer.vue'
 type Reply = Schema<'ReplyView'>
 
 const props = defineProps<{ post: Schema<'PostView'>; pinnedReply?: Reply }>()
-const emit = defineEmits<{ changed: []; locate: [id?: number] }>()
+const emit = defineEmits<{ changed: []; locate: [id?: string] }>()
 const session = useSessionStore()
 const account = useProfileStore()
 const route = useRoute()
 const browsing = useBrowsing()
-const mainEditor = 0
+const mainEditor = 'main'
 const commentDraft = ref('')
-const replyDrafts = reactive(new Map<number, { rootId: Reply['rootReplyId']; text: string }>())
+const replyDrafts = reactive(new Map<string, { rootId: Reply['rootReplyId']; text: string }>())
 const { busy, run } = useAction()
 const editing = computed(() => !!commentDraft.value.trim() || [...replyDrafts.values()].some(draft => !!draft.text.trim()))
 defineExpose({ editing })

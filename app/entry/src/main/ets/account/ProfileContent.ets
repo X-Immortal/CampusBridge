@@ -19,7 +19,7 @@ export struct ReplyHistory {
       .some((r: ReplyView) => !!r.content?.toLocaleLowerCase().includes(key))
   }
 
-  private open(replyId?: number): void {
+  private open(replyId?: string): void {
     this.app.open(Page.Post, { id: this.group.post?.id, replyId })
   }
 

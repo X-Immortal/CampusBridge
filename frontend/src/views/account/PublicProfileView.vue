@@ -33,7 +33,7 @@ const privateTabs = [
 type ProfileTab = (typeof tabs | typeof privateTabs)[number]['key']
 type People = 'following' | 'followers'
 
-const props = defineProps<{ userId: number }>()
+const props = defineProps<{ userId: string }>()
 const session = useSessionStore()
 const route = useRoute()
 const router = useRouter()

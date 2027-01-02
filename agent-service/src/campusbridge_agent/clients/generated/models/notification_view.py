@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import TYPE_CHECKING, Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -24,14 +25,14 @@ class NotificationView:
 
     Attributes:
         actor (None | NotificationActor):
-        application_id (int | None):
+        application_id (None | UUID):
         content (str):
         created_at (datetime.datetime):
-        id (int):
-        negotiation_id (int | None):
-        proof_id (int | None):
+        id (UUID):
+        negotiation_id (None | UUID):
+        proof_id (None | UUID):
         read_at (datetime.datetime | None):
-        related_id (int | None):
+        related_id (None | UUID):
         related_type (NotificationViewRelatedType):
         reply (None | NotificationReply):
         subject_title (None | str):
@@ -41,14 +42,14 @@ class NotificationView:
     """
 
     actor: None | NotificationActor
-    application_id: int | None
+    application_id: None | UUID
     content: str
     created_at: datetime.datetime
-    id: int
-    negotiation_id: int | None
-    proof_id: int | None
+    id: UUID
+    negotiation_id: None | UUID
+    proof_id: None | UUID
     read_at: datetime.datetime | None
-    related_id: int | None
+    related_id: None | UUID
     related_type: NotificationViewRelatedType
     reply: None | NotificationReply
     subject_title: None | str
@@ -67,20 +68,29 @@ class NotificationView:
         else:
             actor = self.actor
 
-        application_id: int | None
-        application_id = self.application_id
+        application_id: None | str
+        if isinstance(self.application_id, UUID):
+            application_id = str(self.application_id)
+        else:
+            application_id = self.application_id
 
         content = self.content
 
         created_at = self.created_at.isoformat()
 
-        id = self.id
+        id = str(self.id)
 
-        negotiation_id: int | None
-        negotiation_id = self.negotiation_id
+        negotiation_id: None | str
+        if isinstance(self.negotiation_id, UUID):
+            negotiation_id = str(self.negotiation_id)
+        else:
+            negotiation_id = self.negotiation_id
 
-        proof_id: int | None
-        proof_id = self.proof_id
+        proof_id: None | str
+        if isinstance(self.proof_id, UUID):
+            proof_id = str(self.proof_id)
+        else:
+            proof_id = self.proof_id
 
         read_at: None | str
         if isinstance(self.read_at, datetime.datetime):
@@ -88,8 +98,11 @@ class NotificationView:
         else:
             read_at = self.read_at
 
-        related_id: int | None
-        related_id = self.related_id
+        related_id: None | str
+        if isinstance(self.related_id, UUID):
+            related_id = str(self.related_id)
+        else:
+            related_id = self.related_id
 
         related_type = self.related_type.value
 
@@ -154,10 +167,18 @@ class NotificationView:
 
         actor = _parse_actor(d.pop("actor"))
 
-        def _parse_application_id(data: object) -> int | None:
+        def _parse_application_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                application_id_type_0 = UUID(data)
+
+                return application_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         application_id = _parse_application_id(d.pop("applicationId"))
 
@@ -165,19 +186,35 @@ class NotificationView:
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        def _parse_negotiation_id(data: object) -> int | None:
+        def _parse_negotiation_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                negotiation_id_type_0 = UUID(data)
+
+                return negotiation_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         negotiation_id = _parse_negotiation_id(d.pop("negotiationId"))
 
-        def _parse_proof_id(data: object) -> int | None:
+        def _parse_proof_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                proof_id_type_0 = UUID(data)
+
+                return proof_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         proof_id = _parse_proof_id(d.pop("proofId"))
 
@@ -196,10 +233,18 @@ class NotificationView:
 
         read_at = _parse_read_at(d.pop("readAt"))
 
-        def _parse_related_id(data: object) -> int | None:
+        def _parse_related_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                related_id_type_0 = UUID(data)
+
+                return related_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         related_id = _parse_related_id(d.pop("relatedId"))
 

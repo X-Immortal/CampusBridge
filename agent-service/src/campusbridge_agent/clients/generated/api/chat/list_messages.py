@@ -1,6 +1,7 @@
 from http import HTTPStatus
 from typing import Any
 from urllib.parse import quote
+from uuid import UUID
 
 import httpx2
 
@@ -12,18 +13,18 @@ from ...types import UNSET, Response, Unset
 
 
 def _get_kwargs(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
-    before_id: int | Unset = UNSET,
-    after_id: int | Unset = UNSET,
+    before_sequence: int | Unset = UNSET,
+    after_sequence: int | Unset = UNSET,
     size: int | Unset = UNSET,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
 
-    params["beforeId"] = before_id
+    params["beforeSequence"] = before_sequence
 
-    params["afterId"] = after_id
+    params["afterSequence"] = after_sequence
 
     params["size"] = size
 
@@ -86,19 +87,19 @@ def _build_response(
 
 
 def sync_detailed(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
-    before_id: int | Unset = UNSET,
-    after_id: int | Unset = UNSET,
+    before_sequence: int | Unset = UNSET,
+    after_sequence: int | Unset = UNSET,
     size: int | Unset = UNSET,
 ) -> Response[ApiResponseMessagePage | ErrorResponse]:
     """按游标查询会话消息
 
     Args:
-        conversation_id (int):
-        before_id (int | Unset):
-        after_id (int | Unset):
+        conversation_id (UUID):
+        before_sequence (int | Unset): 向前翻页的会话内消息序号，不包含该条消息
+        after_sequence (int | Unset): 补拉该序号之后的消息，0 表示从首条开始
         size (int | Unset):
 
     Raises:
@@ -111,8 +112,8 @@ def sync_detailed(
 
     kwargs = _get_kwargs(
         conversation_id=conversation_id,
-        before_id=before_id,
-        after_id=after_id,
+        before_sequence=before_sequence,
+        after_sequence=after_sequence,
         size=size,
     )
 
@@ -124,19 +125,19 @@ def sync_detailed(
 
 
 def sync(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
-    before_id: int | Unset = UNSET,
-    after_id: int | Unset = UNSET,
+    before_sequence: int | Unset = UNSET,
+    after_sequence: int | Unset = UNSET,
     size: int | Unset = UNSET,
 ) -> ApiResponseMessagePage | ErrorResponse | None:
     """按游标查询会话消息
 
     Args:
-        conversation_id (int):
-        before_id (int | Unset):
-        after_id (int | Unset):
+        conversation_id (UUID):
+        before_sequence (int | Unset): 向前翻页的会话内消息序号，不包含该条消息
+        after_sequence (int | Unset): 补拉该序号之后的消息，0 表示从首条开始
         size (int | Unset):
 
     Raises:
@@ -150,26 +151,26 @@ def sync(
     return sync_detailed(
         conversation_id=conversation_id,
         client=client,
-        before_id=before_id,
-        after_id=after_id,
+        before_sequence=before_sequence,
+        after_sequence=after_sequence,
         size=size,
     ).parsed
 
 
 async def asyncio_detailed(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
-    before_id: int | Unset = UNSET,
-    after_id: int | Unset = UNSET,
+    before_sequence: int | Unset = UNSET,
+    after_sequence: int | Unset = UNSET,
     size: int | Unset = UNSET,
 ) -> Response[ApiResponseMessagePage | ErrorResponse]:
     """按游标查询会话消息
 
     Args:
-        conversation_id (int):
-        before_id (int | Unset):
-        after_id (int | Unset):
+        conversation_id (UUID):
+        before_sequence (int | Unset): 向前翻页的会话内消息序号，不包含该条消息
+        after_sequence (int | Unset): 补拉该序号之后的消息，0 表示从首条开始
         size (int | Unset):
 
     Raises:
@@ -182,8 +183,8 @@ async def asyncio_detailed(
 
     kwargs = _get_kwargs(
         conversation_id=conversation_id,
-        before_id=before_id,
-        after_id=after_id,
+        before_sequence=before_sequence,
+        after_sequence=after_sequence,
         size=size,
     )
 
@@ -193,19 +194,19 @@ async def asyncio_detailed(
 
 
 async def asyncio(
-    conversation_id: int,
+    conversation_id: UUID,
     *,
     client: AuthenticatedClient,
-    before_id: int | Unset = UNSET,
-    after_id: int | Unset = UNSET,
+    before_sequence: int | Unset = UNSET,
+    after_sequence: int | Unset = UNSET,
     size: int | Unset = UNSET,
 ) -> ApiResponseMessagePage | ErrorResponse | None:
     """按游标查询会话消息
 
     Args:
-        conversation_id (int):
-        before_id (int | Unset):
-        after_id (int | Unset):
+        conversation_id (UUID):
+        before_sequence (int | Unset): 向前翻页的会话内消息序号，不包含该条消息
+        after_sequence (int | Unset): 补拉该序号之后的消息，0 表示从首条开始
         size (int | Unset):
 
     Raises:
@@ -220,8 +221,8 @@ async def asyncio(
         await asyncio_detailed(
             conversation_id=conversation_id,
             client=client,
-            before_id=before_id,
-            after_id=after_id,
+            before_sequence=before_sequence,
+            after_sequence=after_sequence,
             size=size,
         )
     ).parsed

@@ -12,10 +12,10 @@ import ChatStartButton from '@/components/chat/ChatStartButton.vue'
 import TaskOptions from './TaskOptions.vue'
 import TaskByline from './TaskByline.vue'
 
-const props = defineProps<{ taskId: number; termsVersion?: number; recruiting: boolean; items: Schema<'TaskCandidateView'>[] }>()
+const props = defineProps<{ taskId: string; termsVersion?: number; recruiting: boolean; items: Schema<'TaskCandidateView'>[] }>()
 const emit = defineEmits<{ selected: []; refresh: [] }>()
 const route = useRoute()
-const focusId = computed(() => Number(route.query.application))
+const focusId = computed(() => route.query.application)
 const { busy, run } = useAction()
 
 const waiting = computed(() => [...props.items].sort((a, b) =>

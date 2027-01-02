@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -35,13 +36,13 @@ class TaskView:
         delivery_deadline (datetime.datetime):
         delivery_location (None | str):
         description (str):
-        id (int):
+        id (UUID):
         location (str):
         matching_mode (TaskViewMatchingMode): 接单模式
-        provider_id (int | None):
+        provider_id (None | UUID):
         provider_name (None | str):
         rejection_reason (None | str):
-        requester_id (int):
+        requester_id (UUID):
         requester_name (None | str):
         requires_proof (bool):
         reward_amount (int | None): 线上支付报酬金额（元）
@@ -67,13 +68,13 @@ class TaskView:
     delivery_deadline: datetime.datetime
     delivery_location: None | str
     description: str
-    id: int
+    id: UUID
     location: str
     matching_mode: TaskViewMatchingMode
-    provider_id: int | None
+    provider_id: None | UUID
     provider_name: None | str
     rejection_reason: None | str
-    requester_id: int
+    requester_id: UUID
     requester_name: None | str
     requires_proof: bool
     reward_amount: int | None
@@ -131,14 +132,17 @@ class TaskView:
 
         description = self.description
 
-        id = self.id
+        id = str(self.id)
 
         location = self.location
 
         matching_mode = self.matching_mode.value
 
-        provider_id: int | None
-        provider_id = self.provider_id
+        provider_id: None | str
+        if isinstance(self.provider_id, UUID):
+            provider_id = str(self.provider_id)
+        else:
+            provider_id = self.provider_id
 
         provider_name: None | str
         provider_name = self.provider_name
@@ -146,7 +150,7 @@ class TaskView:
         rejection_reason: None | str
         rejection_reason = self.rejection_reason
 
-        requester_id = self.requester_id
+        requester_id = str(self.requester_id)
 
         requester_name: None | str
         requester_name = self.requester_name
@@ -303,16 +307,24 @@ class TaskView:
 
         description = d.pop("description")
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         location = d.pop("location")
 
         matching_mode = TaskViewMatchingMode(d.pop("matchingMode"))
 
-        def _parse_provider_id(data: object) -> int | None:
+        def _parse_provider_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                provider_id_type_0 = UUID(data)
+
+                return provider_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         provider_id = _parse_provider_id(d.pop("providerId"))
 
@@ -330,7 +342,7 @@ class TaskView:
 
         rejection_reason = _parse_rejection_reason(d.pop("rejectionReason"))
 
-        requester_id = d.pop("requesterId")
+        requester_id = UUID(d.pop("requesterId"))
 
         def _parse_requester_name(data: object) -> None | str:
             if data is None:

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { isUuid } from '@/api/uuid'
 import { useUserBlock } from '@/composables/userRelations'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
@@ -22,7 +23,7 @@ import { useProfileStore } from '@/stores/profile'
 import ContentSkeleton from '@/components/shared/ContentSkeleton.vue'
 import EmptyState from '@/components/shared/EmptyState.vue'
 
-const props = defineProps<{ conversationId: number }>()
+const props = defineProps<{ conversationId: string }>()
 const emit = defineEmits<{ changed: [] }>()
 const session = useSessionStore()
 const inbox = useInboxStore()
@@ -34,7 +35,7 @@ const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof mark
 const { busy, run } = useAction()
 const id = props.conversationId
 const {
-  messages, historyLoading, hasOlder, historyError, syncError, peerReadId, peerOnline, typingLabel,
+  messages, historyLoading, hasOlder, historyError, syncError, peerReadSequence, peerOnline, typingLabel,
   merge, history, catchUp, inspectPresence, indicateTyping
 } = useChatThread(id)
 const { blocked, refreshBlock, toggleBlock: changeBlock } = useUserBlock(() => data.value?.peerUserId, run)
@@ -44,8 +45,7 @@ const reportRef = ref<InstanceType<typeof ReportButton>>()
 
 const context = computed<Schema<'MessageContext'> | undefined>(() => {
   const { contextType, contextId } = route.query
-  const parsed = Number(contextId)
-  if ((contextType === 'POST' || contextType === 'TASK') && Number.isSafeInteger(parsed) && parsed > 0) return { type: contextType, id: parsed }
+  if ((contextType === 'POST' || contextType === 'TASK') && isUuid(contextId)) return { type: contextType, id: contextId }
   return undefined
 })
 
@@ -61,10 +61,10 @@ const rows = computed(() => {
   })
 })
 const messageReport = ref<InstanceType<typeof ReportButton>>()
-const reportedId = ref<number>()
+const reportedId = ref<string>()
 const reportedMessage = computed(() => messages.value.find(message => message.id === reportedId.value))
 
-async function reportMessage(messageId: number) {
+async function reportMessage(messageId: string) {
   reportedId.value = messageId
   await nextTick()
   messageReport.value?.open()
@@ -207,7 +207,7 @@ void reload()
             <ChatMessage
               :message="message" :context-title="titleFor(message.contextType, message.contextId)"
               :own="own" :name="name" :avatar="avatar"
-              :read="!!message.id && message.id <= peerReadId" @report="reportMessage"
+              :read="message.sequence <= peerReadSequence" @report="reportMessage"
             />
           </template>
         </div>

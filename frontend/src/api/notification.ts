@@ -13,10 +13,10 @@ export function notificationUnreadCount() {
   return request<Result<'unreadCount'>>({ method: 'GET', url: '/notifications/unread-count' })
 }
 
-export function markNotificationRead(notificationId: number) {
+export function markNotificationRead(notificationId: string) {
   return request<Result<'markRead'>>({ method: 'POST', url: `/notifications/${notificationId}/read` })
 }
 
-export function deleteNotification(notificationId: number) {
+export function deleteNotification(notificationId: string) {
   return request<Result<'deleteNotification'>>({ method: 'DELETE', url: `/notifications/${notificationId}` })
 }

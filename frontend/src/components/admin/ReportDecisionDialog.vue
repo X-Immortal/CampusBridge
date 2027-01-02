@@ -11,7 +11,7 @@ import FormDialog from '@/components/shared/FormDialog.vue'
 import { useAction } from '@/composables/useRequest'
 import { reportSeverities } from '@/constants/governance'
 
-const props = defineProps<{ id: number; targetLabel: string; targetType?: string; ownerId?: number | null; scope: Schema<'ReportScope'> }>()
+const props = defineProps<{ id: string; targetLabel: string; targetType?: string; ownerId?: string | null; scope: Schema<'ReportScope'> }>()
 const emit = defineEmits<{ decided: []; conflict: [] }>()
 type Decision = Pick<Schema<'PunishReportRequest'>, 'severity' | 'decisionNote'> & {
   disableAccount: boolean

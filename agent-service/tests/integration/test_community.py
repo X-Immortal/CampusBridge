@@ -11,16 +11,17 @@ from scripted import (
     success,
     tool_call,
 )
+from support import business_id
 
 
 def post_view(**fields):
     return {
-        "id": 73,
+        "id": business_id(73),
         "title": "图书馆开门时间",
         "content": "正文" * 500,
         "status": "PUBLISHED",
         "tags": ["图书馆"],
-        "authorId": 202,
+        "authorId": business_id(202),
         "authorAvatarUrl": None,
         "authorName": "小桥",
         "pinnedReplyId": None,
@@ -40,9 +41,9 @@ def post_view(**fields):
 def reply_view(reply_id, content, **fields):
     return {
         "id": reply_id,
-        "postId": 73,
+        "postId": business_id(73),
         "content": content,
-        "authorId": 101,
+        "authorId": business_id(101),
         "authorAvatarUrl": None,
         "authorName": "小陈",
         "createdAt": CREATED_AT,
@@ -60,41 +61,51 @@ def reply_view(reply_id, content, **fields):
 
 async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(settings):
     stub = BusinessStub()
-    post = post_view(pinnedReplyId=11, replyCount=2)
-    child = reply_view(12, "周末也开", rootReplyId=11, parentReplyId=11)
-    root = reply_view(11, "图书馆九点开门", childCount=1, childPreview=[child])
-    stub.routes[("GET", "/posts/73")] = {
+    post = post_view(pinnedReplyId=business_id(11), replyCount=2)
+    child = reply_view(
+        business_id(12), "周末也开", rootReplyId=business_id(11), parentReplyId=business_id(11)
+    )
+    root = reply_view(business_id(11), "图书馆九点开门", childCount=1, childPreview=[child])
+    stub.routes[("GET", f"/posts/{business_id(73)}")] = {
         "post": post,
         "pinnedReply": root,
-        "pinnedReplyId": 11,
+        "pinnedReplyId": business_id(11),
         "images": [],
         "likedByCurrentUser": False,
         "markedByCurrentUser": False,
     }
-    stub.routes[("GET", "/posts/73/replies")] = {"items": [root], "total": 1, "page": 1, "size": 20}
-    stub.routes[("GET", "/posts/73/replies/11/children")] = {
+    stub.routes[("GET", f"/posts/{business_id(73)}/replies")] = {
+        "items": [root],
+        "total": 1,
+        "page": 1,
+        "size": 20,
+    }
+    stub.routes[("GET", f"/posts/{business_id(73)}/replies/{business_id(11)}/children")] = {
         "items": [child],
         "total": 1,
         "page": 1,
         "size": 20,
     }
-    stub.routes[("POST", "/posts/73/replies")] = success(
-        reply_view(13, "多谢提醒", rootReplyId=11, parentReplyId=12), status=201
+    stub.routes[("POST", f"/posts/{business_id(73)}/replies")] = success(
+        reply_view(
+            business_id(13), "多谢提醒", rootReplyId=business_id(11), parentReplyId=business_id(12)
+        ),
+        status=201,
     )
     model = ScriptedModel()
     model.enqueue(
-        tool_call("get_post_detail", {"postId": 73}, "detail"),
-        tool_call("list_post_replies", {"postId": 73}, "replies"),
+        tool_call("get_post_detail", {"postId": business_id(73)}, "detail"),
+        tool_call("list_post_replies", {"postId": business_id(73)}, "replies"),
         tool_call(
             "list_reply_children",
-            {"postId": 73, "rootReplyId": 11},
+            {"postId": business_id(73), "rootReplyId": business_id(11)},
             "children",
         ),
         tool_call(
             "reply_to_post",
             {
-                "postId": 73,
-                "parentReplyId": 12,
+                "postId": business_id(73),
+                "parentReplyId": business_id(12),
                 "content": "多谢提醒",
             },
             "reply",
@@ -107,9 +118,9 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         assert "pinnedReply" in str(events) and "周末也开" in str(events)
         assert post["content"] in str(events)
         assert [c[1] for c in stub.calls] == [
-            "/posts/73",
-            "/posts/73/replies",
-            "/posts/73/replies/11/children",
+            f"/posts/{business_id(73)}",
+            f"/posts/{business_id(73)}/replies",
+            f"/posts/{business_id(73)}/replies/{business_id(11)}/children",
         ]
         _, final = await run(client, thread, resume=approval(events))
         assert finished(final)
@@ -119,14 +130,18 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         )
         writes = [call[:3] for call in stub.calls if call[0] == "POST"]
         assert writes == [
-            ("POST", "/posts/73/replies", {"content": "多谢提醒", "parentReplyId": 12})
+            (
+                "POST",
+                f"/posts/{business_id(73)}/replies",
+                {"content": "多谢提醒", "parentReplyId": business_id(12)},
+            )
         ]
 
 
 async def test_post_approval_preserves_arguments_including_duplicate_tags(settings):
     stub = BusinessStub()
     stub.routes["POST", "/posts"] = success(
-        post_view(id=74, title="咨询校车", content="周末是否开行", tags=[]), status=201
+        post_view(id=business_id(74), title="咨询校车", content="周末是否开行", tags=[]), status=201
     )
     model = ScriptedModel()
     app = app_with_model(settings, model, stub)

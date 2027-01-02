@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -19,34 +20,39 @@ class MessageView:
 
     Attributes:
         content (str):
-        context_id (int | None):
+        context_id (None | UUID):
         context_type (MessageContextType | None):
-        conversation_id (int):
+        conversation_id (UUID):
         created_at (datetime.datetime):
-        file_id (int | None):
-        id (int):
+        file_id (None | UUID):
+        id (UUID):
         image_url (None | str):
-        sender_id (int):
+        sender_id (UUID):
+        sequence (int): 从 1 开始的会话内消息序号
         type_ (MessageViewType):
     """
 
     content: str
-    context_id: int | None
+    context_id: None | UUID
     context_type: MessageContextType | None
-    conversation_id: int
+    conversation_id: UUID
     created_at: datetime.datetime
-    file_id: int | None
-    id: int
+    file_id: None | UUID
+    id: UUID
     image_url: None | str
-    sender_id: int
+    sender_id: UUID
+    sequence: int
     type_: MessageViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
         content = self.content
 
-        context_id: int | None
-        context_id = self.context_id
+        context_id: None | str
+        if isinstance(self.context_id, UUID):
+            context_id = str(self.context_id)
+        else:
+            context_id = self.context_id
 
         context_type: None | str
         if isinstance(self.context_type, MessageContextType):
@@ -54,19 +60,24 @@ class MessageView:
         else:
             context_type = self.context_type
 
-        conversation_id = self.conversation_id
+        conversation_id = str(self.conversation_id)
 
         created_at = self.created_at.isoformat()
 
-        file_id: int | None
-        file_id = self.file_id
+        file_id: None | str
+        if isinstance(self.file_id, UUID):
+            file_id = str(self.file_id)
+        else:
+            file_id = self.file_id
 
-        id = self.id
+        id = str(self.id)
 
         image_url: None | str
         image_url = self.image_url
 
-        sender_id = self.sender_id
+        sender_id = str(self.sender_id)
+
+        sequence = self.sequence
 
         type_ = self.type_.value
 
@@ -83,6 +94,7 @@ class MessageView:
                 "id": id,
                 "imageUrl": image_url,
                 "senderId": sender_id,
+                "sequence": sequence,
                 "type": type_,
             }
         )
@@ -94,10 +106,18 @@ class MessageView:
         d = dict(src_dict)
         content = d.pop("content")
 
-        def _parse_context_id(data: object) -> int | None:
+        def _parse_context_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                context_id_type_0 = UUID(data)
+
+                return context_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         context_id = _parse_context_id(d.pop("contextId"))
 
@@ -116,18 +136,26 @@ class MessageView:
 
         context_type = _parse_context_type(d.pop("contextType"))
 
-        conversation_id = d.pop("conversationId")
+        conversation_id = UUID(d.pop("conversationId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        def _parse_file_id(data: object) -> int | None:
+        def _parse_file_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                file_id_type_0 = UUID(data)
+
+                return file_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         file_id = _parse_file_id(d.pop("fileId"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
         def _parse_image_url(data: object) -> None | str:
             if data is None:
@@ -136,7 +164,9 @@ class MessageView:
 
         image_url = _parse_image_url(d.pop("imageUrl"))
 
-        sender_id = d.pop("senderId")
+        sender_id = UUID(d.pop("senderId"))
+
+        sequence = d.pop("sequence")
 
         type_ = MessageViewType(d.pop("type"))
 
@@ -150,6 +180,7 @@ class MessageView:
             id=id,
             image_url=image_url,
             sender_id=sender_id,
+            sequence=sequence,
             type_=type_,
         )
 

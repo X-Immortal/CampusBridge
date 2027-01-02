@@ -38,7 +38,7 @@ export struct CommentRow {
   build() {
     Row({ space: 10 }) {
       Avatar({ url: this.reply.authorAvatarUrl, name: this.reply.authorName || '同学',
-        userId: this.reply.authorId ?? 0, diameter: this.reply.rootReplyId ? 25 : 34 })
+        userId: this.reply.authorId ?? '', diameter: this.reply.rootReplyId ? 25 : 34 })
         .onClick(() => this.profile())
       Column() {
         Row({ space: 7 }) {

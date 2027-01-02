@@ -204,7 +204,7 @@ const avatarInks: string[] = ['#924C26', '#3D5486', '#27655E', '#794D10']
 export struct Avatar {
   @Param name: string = ''
   @Param url: string | null | undefined = undefined
-  @Param userId: number = 0
+  @Param userId: string = ''
   @Param diameter: number = 36
   @Local failed: boolean = false
 
@@ -220,13 +220,13 @@ export struct Avatar {
           .onError(() => { this.failed = true })
       } else if (this.name) {
         Text(String.fromCodePoint(this.name.codePointAt(0) ?? 0).toUpperCase())
-          .fontColor(this.userId ? avatarInks[this.userId % 4] : Ink.brand).maxFontScale(1.35)
+          .fontColor(this.userId ? avatarInks[Number.parseInt(this.userId.slice(-1), 16) % 4] : Ink.brand).maxFontScale(1.35)
           .fontSize(this.diameter * 0.39).fontWeight(FontWeight.Medium)
       } else {
         SymbolGlyph($r('sys.symbol.person_fill')).fontColor([Ink.brand]).fontSize(this.diameter * 0.54)
       }
     }.width(this.diameter).height(this.diameter)
-      .backgroundColor(this.url && !this.failed ? Ink.faint : this.userId ? avatarTints[this.userId % 4] : Ink.soft)
+      .backgroundColor(this.url && !this.failed ? Ink.faint : this.userId ? avatarTints[Number.parseInt(this.userId.slice(-1), 16) % 4] : Ink.soft)
       .borderRadius(this.diameter / 2).clip(true)
   }
 }

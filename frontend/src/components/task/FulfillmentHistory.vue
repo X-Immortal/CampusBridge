@@ -13,7 +13,7 @@ const props = defineProps<{
   history?: Schema<'TaskHistoryView'>[]
   negotiations?: Schema<'NegotiationView'>[]
   showAuthors?: boolean
-  userNames?: Record<number, string>
+  userNames?: Record<string, string>
 }>()
 
 const route = useRoute()
@@ -38,7 +38,7 @@ const visible = computed(() => {
   return route.meta.admin || expanded.value || items.length <= 5 ? items : items.slice(-4)
 })
 
-function operatorLabel(userId?: number) {
+function operatorLabel(userId?: string) {
   if (!userId) return ''
   return props.userNames?.[userId] || `用户 #${userId}`
 }

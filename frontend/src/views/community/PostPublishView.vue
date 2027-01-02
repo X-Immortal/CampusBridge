@@ -11,7 +11,7 @@ import PostEditor from '@/components/community/PostEditor.vue'
 
 const route = useRoute()
 const router = useRouter()
-const postId = computed(() => Number(route.params.postId) || undefined)
+const postId = computed(() => String(route.params.postId ?? '') || undefined)
 const { data, loading, error, load } = useRequest<Awaited<ReturnType<typeof getPostDetail>>>()
 const editor = ref<InstanceType<typeof PostEditor>>()
 

@@ -8,7 +8,7 @@ import UserAvatar from '@/components/shared/UserAvatar.vue'
 
 const props = defineProps<{
   role: 'REQUESTER' | 'PROVIDER' | 'APPLICANT'
-  userId?: number
+  userId?: string
   name?: string | null
   avatarUrl?: string | null
   reputation?: Omit<Schema<'TaskReputation'>, 'userId'>

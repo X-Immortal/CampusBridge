@@ -1093,14 +1093,12 @@ components:
           const: application
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         applicationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Applicationid
       additionalProperties: false
       type: object
@@ -1561,9 +1559,8 @@ components:
           const: draft
           title: Type
         draftId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Draftid
         draftVersion:
           anyOf:
@@ -1918,14 +1915,12 @@ components:
           const: negotiation
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         negotiationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Negotiationid
       additionalProperties: false
       type: object
@@ -1941,9 +1936,8 @@ components:
           const: notification
           title: Type
         notificationId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Notificationid
       additionalProperties: false
       type: object
@@ -2005,9 +1999,8 @@ components:
           const: post
           title: Type
         postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Postid
       additionalProperties: false
       type: object
@@ -2022,14 +2015,12 @@ components:
           const: proof
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         proofId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Proofid
       additionalProperties: false
       type: object
@@ -2205,14 +2196,12 @@ components:
           const: reply
           title: Type
         postId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Postid
         replyId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Replyid
       additionalProperties: false
       type: object
@@ -2458,9 +2447,8 @@ components:
           const: task
           title: Type
         taskId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Taskid
         termsVersion:
           anyOf:
@@ -3025,9 +3013,8 @@ components:
           const: user
           title: Type
         userId:
-          type: integer
-          exclusiveMaximum: 9.223372036854776e+18
-          exclusiveMinimum: 0.0
+          type: string
+          format: uuid
           title: Userid
       additionalProperties: false
       type: object

@@ -1,3 +1,4 @@
+import { uuid } from './uuid'
 import * as sample from './fixtures'
 import { localTime } from '../../entry/src/main/ets/business/format'
 import assert from 'node:assert/strict'
@@ -103,10 +104,10 @@ test('待办保留实际操作和报酬类型，区分退回提醒和普通的�
 test('任务列表按状态同时保留提交或交付时间及当前操作期限', () => {
   const deliveryDeadline = '2026-12-26T01:00:00'
   const dueAt = '2026-12-27T02:00:00'
-  const confirming = todo({ ...sample.taskOverviewItem, nextAction: 'CONFIRM', submittedAt: deliveryDeadline, dueAt, proofId: 12 }, now)
+  const confirming = todo({ ...sample.taskOverviewItem, nextAction: 'CONFIRM', submittedAt: deliveryDeadline, dueAt, proofId: uuid(12) }, now)
   assert.equal(confirming.note, '今天 01:00 提交')
   assert.equal(confirming.time, '明天 02:00 自动验收')
-  assert.equal(confirming.proofId, 12)
+  assert.equal(confirming.proofId, uuid(12))
   const reply = todo({ ...sample.taskOverviewItem, nextAction: 'RESPOND', deliveryDeadline, dueAt }, now)
   assert.equal(reply.note, '今天 01:00 前交付')
   assert.equal(reply.time, '明天 02:00 前答复')
@@ -119,11 +120,11 @@ test('没有待办时分别按接单和发布时间取最近一条，没有记�
     async listMyTasks(...args: Parameters<TasksApi['listMyTasks']>) {
       const accepted = args[1] === 'PROVIDER'
       assert.deepEqual(args.slice(6), [accepted ? 'NEWEST' : 'CREATED_AT_DESC', 1, 1])
-      const task = accepted ? { id: 5, title: '借书', requesterName: '同学甲' } : { id: 3, title: '寻找饭卡' }
+      const task = accepted ? { id: uuid(5), title: '借书', requesterName: '同学甲' } : { id: uuid(3), title: '寻找饭卡' }
       return { data: { data: { items: available ? [task] : [] } } }
     }
   } as unknown as TasksApi
-  assert.deepEqual((await latestRecords(api)).map(row => [row.id, row.context]), [[5, '发布人 同学甲'], [3, '我发布的']])
+  assert.deepEqual((await latestRecords(api)).map(row => [row.id, row.context]), [[uuid(5), '发布人 同学甲'], [uuid(3), '我发布的']])
   available = false
   assert.deepEqual(await latestRecords(api), [])
 })

@@ -24,7 +24,7 @@ const emit = defineEmits<{
   edit: [row: Reply, text: string]
   submit: [row: Reply]
 }>()
-const activeId = defineModel<number>('activeId')
+const activeId = defineModel<string>('activeId')
 const report = ref<InstanceType<typeof ReportButton>>()
 const session = useSessionStore()
 const interactive = computed(() => ['PUBLISHED', 'CLOSED'].includes(props.post.status ?? ''))

@@ -3,6 +3,7 @@ from __future__ import annotations
 import datetime
 from collections.abc import Mapping
 from typing import Any, Self, TypeVar, cast
+from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
@@ -21,9 +22,9 @@ class NegotiationView:
         expires_at (datetime.datetime):
         expiry_reason (NegotiationExpiry | None):
         handled_at (datetime.datetime | None):
-        handler_id (int | None):
-        id (int):
-        initiator_id (int):
+        handler_id (None | UUID):
+        id (UUID):
+        initiator_id (UUID):
         reason (str):
         rejection_reason (None | str):
         status (NegotiationViewStatus):
@@ -33,9 +34,9 @@ class NegotiationView:
     expires_at: datetime.datetime
     expiry_reason: NegotiationExpiry | None
     handled_at: datetime.datetime | None
-    handler_id: int | None
-    id: int
-    initiator_id: int
+    handler_id: None | UUID
+    id: UUID
+    initiator_id: UUID
     reason: str
     rejection_reason: None | str
     status: NegotiationViewStatus
@@ -58,12 +59,15 @@ class NegotiationView:
         else:
             handled_at = self.handled_at
 
-        handler_id: int | None
-        handler_id = self.handler_id
+        handler_id: None | str
+        if isinstance(self.handler_id, UUID):
+            handler_id = str(self.handler_id)
+        else:
+            handler_id = self.handler_id
 
-        id = self.id
+        id = str(self.id)
 
-        initiator_id = self.initiator_id
+        initiator_id = str(self.initiator_id)
 
         reason = self.reason
 
@@ -128,16 +132,24 @@ class NegotiationView:
 
         handled_at = _parse_handled_at(d.pop("handledAt"))
 
-        def _parse_handler_id(data: object) -> int | None:
+        def _parse_handler_id(data: object) -> None | UUID:
             if data is None:
                 return data
-            return cast(int | None, data)
+            try:
+                if not isinstance(data, str):
+                    raise TypeError()
+                handler_id_type_0 = UUID(data)
+
+                return handler_id_type_0
+            except (TypeError, ValueError, AttributeError, KeyError):
+                pass
+            return cast(None | UUID, data)
 
         handler_id = _parse_handler_id(d.pop("handlerId"))
 
-        id = d.pop("id")
+        id = UUID(d.pop("id"))
 
-        initiator_id = d.pop("initiatorId")
+        initiator_id = UUID(d.pop("initiatorId"))
 
         reason = d.pop("reason")
 

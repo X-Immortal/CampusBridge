@@ -11,7 +11,7 @@ import TaskReward from '@/components/task/TaskReward.vue'
 
 const props = defineProps<{
   filters: Query<'listContent'>
-  exclude: number[]
+  exclude: string[]
   mixed: boolean
 }>()
 const { data, load } = useRequest<Result<'listContent'>>()

@@ -31,7 +31,7 @@ export struct Discovery {
   @Local sheet: boolean = false
   @Local rows: Rows<ContentItemView> = new Rows<ContentItemView>(15,
     (row: ContentItemView) => row.itemType + ':' + row.sourceId)
-  @Local people: Rows<UserSearchView> = new Rows<UserSearchView>(15, (user: UserSearchView) => user.userId ?? 0)
+  @Local people: Rows<UserSearchView> = new Rows<UserSearchView>(15, (user: UserSearchView) => user.userId ?? '')
   private beforePeople: Query = new Query()
 
   aboutToAppear(): void {
@@ -364,8 +364,8 @@ export struct Discovery {
     return this.search && !!this.app.userId && !!this.keyword && !this.query.scoped
   }
 
-  private matchedUser(): number {
-    if (!this.preview() || this.rows.busy || this.rows.error || this.rows.items.length) return 0
+  private matchedUser(): string {
+    if (!this.preview() || this.rows.busy || this.rows.error || this.rows.items.length) return ''
     return exactPerson(this.people.items, this.people.total, this.keyword)
   }
 
@@ -373,7 +373,7 @@ export struct Discovery {
   person(user: UserSearchView) {
     Column({ space: 4 }) {
       Row({ space: 11 }) {
-        Avatar({ userId: user.userId ?? 0, name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
+        Avatar({ userId: user.userId ?? '', name: user.nickname ?? '', url: user.avatarUrl, diameter: 42 })
         Row({ space: 6 }) {
           Text() {
             ForEach(highlight(user.nickname || '同学', this.keyword), (part: Match) => {

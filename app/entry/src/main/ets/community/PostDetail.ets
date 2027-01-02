@@ -9,7 +9,7 @@ import { children, collapsed, discussion, DiscussionRow, likeComment, rows, RowK
 import { canInteract } from './posts'
 
 interface Draft {
-  root?: number
+  root?: string
   text: string
 }
 
@@ -27,15 +27,15 @@ export struct PostDetail {
   @Local pages: number = 1
   @Local revision: number = 0
   @Local missing: boolean = false
-  @Local focused: number = 0
+  @Local focused: string = ''
   @Local editing: boolean = false
   @Local input: string = ''
   @Local parent: ReplyView | undefined = undefined
-  @Local drafts: Map<number, Draft> = new Map()
+  @Local drafts: Map<string, Draft> = new Map()
   private scroller: Scroller = new Scroller()
   private request: number = 0
-  private retryId: number = 0
-  private pendingScroll: number = -1
+  private retryId: string = ''
+  private pendingScroll?: string
   private pendingImage: boolean = false
   private disposed: boolean = false
 
@@ -68,7 +68,7 @@ export struct PostDetail {
     return true
   }
 
-  private async load(page: number = 1, focus: number = 0, locate: boolean = false): Promise<void> {
+  private async load(page: number = 1, focus: string = '', locate: boolean = false): Promise<void> {
     if (!this.route.id || this.disposed) return
     const request = ++this.request
     this.error = ''
@@ -95,7 +95,7 @@ export struct PostDetail {
     }
   }
 
-  private async read(page: number, focus: number = 0, locate: boolean = true): Promise<void> {
+  private async read(page: number, focus: string = '', locate: boolean = true): Promise<void> {
     const request = ++this.request
     this.loading = true
     this.replyError = ''
@@ -107,7 +107,7 @@ export struct PostDetail {
       this.page = threadPage.page
       this.pages = threadPage.pages
       this.missing = threadPage.missing
-      this.focused = threadPage.target?.id ?? 0
+      this.focused = threadPage.target?.id ?? ''
       this.revision++
       if (locate) this.scroll(this.focused)
       if (threadPage.target && this.route.compose && this.route.replyId === focus) {
@@ -127,11 +127,11 @@ export struct PostDetail {
   private imageReady(): void {
     if (!this.pendingImage) return
     this.pendingImage = false
-    if (this.pendingScroll >= 0) this.scroll(this.pendingScroll)
+    if (this.pendingScroll !== undefined) this.scroll(this.pendingScroll)
   }
 
-  private scroll(target: number = 0): void {
-    this.pendingScroll = this.pendingImage ? target : -1
+  private scroll(target: string = ''): void {
+    this.pendingScroll = this.pendingImage ? target : undefined
     this.getUIContext().postFrameCallback(new NextFrame((): void => {
       if (this.disposed || !this.data?.post) return
       const i = target ? rows(this.threads).findIndex((row: DiscussionRow) => row.reply?.id === target) : -1
@@ -191,9 +191,9 @@ export struct PostDetail {
     }
     const open = this.editing
     this.parent = reply
-    this.input = this.drafts.get(reply?.id ?? 0)?.text ?? ''
+    this.input = this.drafts.get(reply?.id ?? '')?.text ?? ''
     this.editing = true
-    this.focused = reply?.id ?? 0
+    this.focused = reply?.id ?? ''
     if (open) this.focusComposer()
   }
 
@@ -213,7 +213,7 @@ export struct PostDetail {
 
   private type(value: string): void {
     this.input = value
-    const id = this.parent?.id ?? 0
+    const id = this.parent?.id ?? ''
     if (value.trim()) this.drafts.set(id, { text: value, root: this.parent?.rootReplyId ?? undefined })
     else this.drafts.delete(id)
   }
@@ -233,13 +233,13 @@ export struct PostDetail {
     this.act(async () => {
       const saved = (await this.app.api.posts.createReply(this.route.id!, { content: text, parentReplyId: target })).data.data
       if (this.disposed) return
-      this.drafts.delete(target ?? 0)
+      this.drafts.delete(target ?? '')
       this.collapseInput()
       await this.changed(saved?.id)
     })
   }
 
-  private async changed(focus: number = 0): Promise<void> {
+  private async changed(focus: string = ''): Promise<void> {
     await this.load(this.page, focus, !!focus)
     if (!this.disposed && this.data?.post) {
       this.app.commentChange = { postId: this.route.id!, total: this.data.post.replyCount ?? 0 }
@@ -273,7 +273,7 @@ export struct PostDetail {
       await this.app.api.posts.deleteReply(this.route.id!, reply.id!)
       if (this.disposed) return
       if (this.parent?.id === reply.id || this.parent?.rootReplyId === reply.id) this.collapseInput()
-      this.drafts.forEach((draft: Draft, id: number) => {
+      this.drafts.forEach((draft: Draft, id: string) => {
         if (id === reply.id || draft.root === reply.id) this.drafts.delete(id)
       })
       await this.changed(reply.rootReplyId ?? undefined)
@@ -358,7 +358,7 @@ export struct PostDetail {
       if (this.data?.post?.status === 'PUBLISHED') {
         Row({ space: 7 }) {
           SymbolGlyph($r('sys.symbol.pencil_line')).fontSize(17).fontColor([Ink.secondary])
-          Text(this.app.userId ? this.drafts.get(0)?.text || '写下你的评论…' : '登录后评论')
+          Text(this.app.userId ? this.drafts.get('')?.text || '写下你的评论…' : '登录后评论')
             .fontSize(14).fontColor(Ink.secondary).maxLines(1).layoutWeight(1)
             .textOverflow({ overflow: TextOverflow.Ellipsis })
         }.height(40).layoutWeight(1).backgroundColor(Ink.faint).borderRadius(22)
@@ -366,7 +366,7 @@ export struct PostDetail {
       } else {
         Text('作者已关闭评论').fontSize(14).fontColor(Ink.muted).layoutWeight(1)
       }
-      PostActions({ app: this.app, postId: this.data?.post?.id ?? 0, likes: this.data?.post?.likeCount ?? 0,
+      PostActions({ app: this.app, postId: this.data?.post?.id ?? '', likes: this.data?.post?.likeCount ?? 0,
         replies: this.data?.post?.replyCount ?? 0, marks: this.data?.post?.markCount ?? 0,
         liked: !!this.data?.likedByCurrentUser, marked: !!this.data?.markedByCurrentUser, discuss: () => this.scroll() })
     }.width('100%').padding({ top: 9, bottom: 9, left: 16, right: 12 })

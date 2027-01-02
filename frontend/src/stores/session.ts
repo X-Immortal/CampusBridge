@@ -14,7 +14,7 @@ function readIdentity(token: string | null) {
   const payload = token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/')
   // Claims control UI visibility. API authorization remains server-side.
   const { sub, sid, role, verified } = JSON.parse(atob(payload)) as { sub: string; sid: string; role: Role; verified: boolean }
-  return { id: Number(sub), sid, role, verified }
+  return { id: sub, sid, role, verified }
 }
 
 function storedVersion(fallback = '') {
