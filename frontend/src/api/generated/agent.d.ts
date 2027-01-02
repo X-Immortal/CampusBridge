@@ -37,8 +37,8 @@ export interface paths {
         delete: operations["archiveThread"];
         options?: never;
         head?: never;
-        /** Rename Thread */
-        patch: operations["renameThread"];
+        /** Update Thread */
+        patch: operations["updateThread"];
         trace?: never;
     };
     "/api/agent/v1/threads/{threadId}/canvases/{surfaceId}": {
@@ -438,11 +438,6 @@ export interface components {
         /** AssistantSettings */
         AssistantSettings: {
             /**
-             * Confirmimportantactions
-             * @default true
-             */
-            confirmImportantActions: boolean;
-            /**
              * Memoryenabled
              * @default true
              */
@@ -567,6 +562,11 @@ export interface components {
         CreateThread: {
             /** Title */
             title?: string | null;
+            /**
+             * Confirmimportantactions
+             * @default true
+             */
+            confirmImportantActions: boolean;
         };
         /**
          * DataSource
@@ -986,11 +986,6 @@ export interface components {
         } & {
             [key: string]: unknown;
         };
-        /** RenameThread */
-        RenameThread: {
-            /** Title */
-            title: string;
-        };
         /** ReplyTarget */
         ReplyTarget: {
             /**
@@ -1155,6 +1150,8 @@ export interface components {
             threadId: string;
             /** Title */
             title: string | null;
+            /** Confirmimportantactions */
+            confirmImportantActions: boolean;
             status: components["schemas"]["ThreadStatus"];
             /**
              * Createdat
@@ -1190,6 +1187,8 @@ export interface components {
             threadId: string;
             /** Title */
             title: string | null;
+            /** Confirmimportantactions */
+            confirmImportantActions: boolean;
             status: components["schemas"]["ThreadStatus"];
             /**
              * Createdat
@@ -1387,6 +1386,13 @@ export interface components {
              */
             version: "v0.9" | "v0.9.1";
             updateDataModel: components["schemas"]["UpdateDataModel"];
+        };
+        /** UpdateThread */
+        UpdateThread: {
+            /** Title */
+            title?: string | null;
+            /** Confirmimportantactions */
+            confirmImportantActions?: boolean | null;
         };
         /**
          * UrlSource
@@ -1790,7 +1796,7 @@ export interface operations {
             };
         };
     };
-    renameThread: {
+    updateThread: {
         parameters: {
             query?: never;
             header?: never;
@@ -1801,7 +1807,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["RenameThread"];
+                "application/json": components["schemas"]["UpdateThread"];
             };
         };
         responses: {

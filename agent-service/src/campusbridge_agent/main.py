@@ -117,7 +117,6 @@ def create_app(
                 models=registry,
                 business_tools=tools,
                 skills=skills,
-                accounts=accounts,
                 extra_middleware=memories.middleware(),
             )
             on_finish = await resources.enter_async_context(memories.background(resolved, graph))

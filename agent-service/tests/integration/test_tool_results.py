@@ -129,29 +129,19 @@ async def test_incomplete_write_response_reports_uncertainty(agent, payload):
 
 async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
     client, model, stub = agent
-    thread = await create_thread(client)
-    await client.patch(
-        f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": False}
-    )
-    try:
+    thread = await create_thread(client, confirmImportantActions=False)
 
-        def unexpected(*args, **kwargs):
-            raise AssertionError("Unexpected approval for a delegated tool")
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Unexpected approval for a delegated tool")
 
-        monkeypatch.setattr("campusbridge_agent.harness.approval.approval_detail", unexpected)
-        args = task_fields()
-        model.enqueue(
-            tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two")
-        )
-        _, events = await run(client, thread, "按相同内容各发一份")
-        assert finished(events), events
-        assert [c[:2] for c in stub.calls] == [("POST", "/tasks"), ("POST", "/tasks")]
-        history = (await thread_detail(client, thread))["timeline"]
-        assert not any(m["kind"] == "decision" for m in history)
-    finally:
-        await client.patch(
-            f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": True}
-        )
+    monkeypatch.setattr("campusbridge_agent.harness.approval.approval_detail", unexpected)
+    args = task_fields()
+    model.enqueue(tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two"))
+    _, events = await run(client, thread, "按相同内容各发一份")
+    assert finished(events), events
+    assert [c[:2] for c in stub.calls] == [("POST", "/tasks"), ("POST", "/tasks")]
+    history = (await thread_detail(client, thread))["timeline"]
+    assert not any(m["kind"] == "decision" for m in history)
 
 
 def assert_paired_tool_messages(messages):

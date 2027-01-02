@@ -23,7 +23,7 @@ Agent Service 将一次用户输入交给同一个主 Agent，由模型结合会
 | --- | --- | --- |
 | 技能与历史检索 | Deep Agents `SkillsMiddleware`、`FilesystemMiddleware` | 技能索引常驻。模型通过[只读文件工具](context-engineering.md#12-虚拟文件系统与历史检索)查找和阅读共享资料及本会话归档 |
 | 长对话 | Deep Agents `SummarizationMiddleware` | 消息及工具结果依次追加，接近输入上限时主模型生成[滚动摘要](context-engineering.md#2-单级滚动摘要)，框架按摘要覆盖位置恢复后续原文 |
-| 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按账号设置与工具范围逐次确认，`interrupt_mode="per_call"` |
+| 工具审批 | LangChain [`HumanInTheLoopMiddleware`](https://reference.langchain.com/python/langchain/agents/middleware/human_in_the_loop/HumanInTheLoopMiddleware) | 按会话的确认方式与工具范围逐次确认，`interrupt_mode="per_call"` |
 | 账号长期记忆 | `memory` 模块提供的 LangChain 中间件 | 按运行上下文中的账号配置提供记忆工具，首次召回的内容随会话保存。运行钩子将对话活动交给模块内部调度 |
 
 主模型推理或摘要请求失败时，本次执行直接返回错误。会话保留已输出的回复和实际工具结果，用户可以点击继续或发送新消息。
@@ -43,7 +43,7 @@ flowchart TB
     API -->|会话详情与 Canvas API| Surfaces["Surface Service"]
     Core -->|界面工具| Surfaces
     Surfaces --> A2UI["A2UI SDK"]
-    Core -->|授权设置| Settings
+    Core -->|操作确认方式| Threads
     Core --> History["LangGraph Checkpointer"]
     Core -->|业务工具| SDK["1.0 OpenAPI 客户端"]
     API -->|清空账号记忆| Memory
@@ -58,8 +58,8 @@ Agent Service 按业务领域和基础设施职责划分模块。简单模块可
 | --- | --- |
 | `api` | HTTP 契约、请求校验、身份与会话归属检查、依赖注入及流式响应 |
 | `config`、`database` | 前者解析配置与环境变量，后者管理连接池、初始化 Checkpointer 并集中定义应用表 |
-| `threads` | 会话目录、归属查询和归档，按会话追加、顺序读取和清理 Steer 消息 |
-| `settings` | 按账号读取和保存工具确认设置与记忆开关 |
+| `threads` | 会话目录、操作确认方式、归属查询和归档，按会话追加、顺序读取和清理 Steer 消息 |
+| `settings` | 按账号读取和保存长期记忆开关 |
 | `memory` | Mem0 接入、账号隔离、开关生效、记忆工具、首次召回与上下文注入、后台提取及调度 |
 | `surfaces` | 界面工具、内嵌快照与 Canvas 的读写、Canvas 修订号校验 |
 | `harness` | Agent 装配、执行任务与窗口互斥、运行控制及工具审批。中间件在推理边界追加消息并更新消费位点 |
@@ -142,7 +142,7 @@ A2UI SDK 的 `RendererState` 在提交时校验组件树并应用数据更新。
 
 工具描述沿用接口说明，补充适用条件和提交语义。例如，直接接单需要校园实名认证，更新草稿会全量替换原内容。模型结合用户委托、实名状态和已有业务信息选择工具并提供参数。
 
-中间件按工具定义校验参数，按账号设置检查本次调用的授权。生成的 SDK 按契约解析成功响应、错误响应及错误码。HTTP 客户端管理连接、注入当前账号凭据、识别认证失效并转换网络异常。1.0 根据账号资格、资源归属和业务状态裁决请求，工具将业务数据或错误信息作为结构化结果交还模型。
+中间件按工具定义校验参数，按当前会话的确认方式检查本次调用的授权。生成的 SDK 按契约解析成功响应、错误响应及错误码。HTTP 客户端管理连接、注入当前账号凭据、识别认证失效并转换网络异常。1.0 根据账号资格、资源归属和业务状态裁决请求，工具将业务数据或错误信息作为结构化结果交还模型。
 
 首次生成审批时，中间件从已校验的调用参数提取目标编号，以当前账号读取业务名称。无法获取名称时按对象类型和编号展示，认证失效时执行登录失效处理。结构化引用随中断保存，恢复执行和记录决定时复用同一份引用。审批展示数据与工具入参独立，业务写入只使用原调用参数。
 
@@ -285,11 +285,11 @@ AG-UI `ACTIVITY_SNAPSHOT` 的应用载荷包含 A2UI 操作和展示方式。首
 
 #### 授权与写入
 
-工具执行层按[用户委托与操作确认](../srs.md#51-用户委托与操作确认)检查每次调用。账号的“重要操作执行前确认”默认开启。免确认的调用直接执行。用户变更设置后，新调用适用新设置。
+工具执行层按[用户委托与操作确认](../srs.md#51-用户委托与操作确认)检查每次调用。每个会话在 `agent_threads.confirm_important_actions` 保存确认方式，默认逐项确认。中间件在重要工具调用前读取当前值，恢复已有中断时沿用该调用的审批流程。
 
 需要确认时，中间件为每次工具调用单独发出中断，LangGraph 检查点保留原调用和参数。服务端按登录账号和会话定位待答中断，通过 `interruptId` 恢复对应调用。用户选择 `approve` 时按原参数执行，选择 `reject` 时将拒绝信息交还模型并保存决定。客户端通过 `toolCallId` 关联调用和决定，只有实际执行的业务操作才产生办理回执。
 
-1.0 在写事务中核对权限、状态、目标和适用的版本。发生冲突时，工具返回业务拒绝原因。模型可在委托范围内读取最新记录、核对变化并决定是否重新提交。新调用按账号设置检查授权。
+1.0 在写事务中核对权限、状态、目标和适用的版本。发生冲突时，工具返回业务拒绝原因。模型可在委托范围内读取最新记录、核对变化并决定是否重新提交。新调用按当前会话的确认方式检查授权。
 
 | 写入结果 | 工具提供给模型的信息 |
 | --- | --- |

@@ -1,7 +1,7 @@
 import { useRouter } from 'vue-router'
 import { defineStore } from 'pinia'
 import { ref, shallowReactive, watch } from 'vue'
-import { archiveThread, createThread, listThreads, renameThread, type AgentSchema } from '@/api/agent'
+import { archiveThread, createThread, listThreads, updateThread, type AgentSchema } from '@/api/agent'
 import { createConversation, type Conversation } from '@/composables/agent/thread'
 import { errorMessage } from '@/composables/useRequest'
 import { useSessionStore } from './session'
@@ -70,9 +70,10 @@ export const useAgentStore = defineStore('agent', () => {
     return thread
   }
 
-  async function start() {
-    const entry = await createThread()
+  async function start(confirmImportantActions: boolean) {
+    const entry = await createThread({ confirmImportantActions })
     const thread = conversation(entry.threadId)
+    thread.view.confirmImportantActions = entry.confirmImportantActions
     thread.view.loaded = true
     threads.value.unshift(entry)
     drafts.assignNew(entry.threadId)
@@ -80,7 +81,7 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function rename(id: string, title: string) {
-    const updated = await renameThread(id, title)
+    const updated = await updateThread(id, { title })
     const entry = threads.value.find(item => item.threadId === id)
     if (entry) entry.title = updated.title
     const thread = conversations.get(id)

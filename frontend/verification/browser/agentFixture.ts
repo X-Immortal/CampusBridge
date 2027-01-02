@@ -30,7 +30,7 @@ export function canvasState(...items: Canvas[]) {
 
 export function detail(options: Partial<AgentSchema<'ThreadDetail'>> = {}): AgentSchema<'ThreadDetail'> {
   return {
-    threadId, title: '校园互助', status: 'ACTIVE', createdAt: '', updatedAt: '',
+    threadId, title: '校园互助', confirmImportantActions: true, status: 'ACTIVE', createdAt: '', updatedAt: '',
     executionState: 'idle', isInitiator: false, canContinue: false, pendingInterrupts: [], timeline: [], ...canvasState(), hasMore: false,
     nextBefore: null, ...options
   }

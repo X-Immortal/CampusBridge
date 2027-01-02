@@ -176,7 +176,8 @@ ViewModel (State Management V2) / ArkUI (FluidMarkdown + AGenUI)
 | 内嵌表单 | 默认 `sendDataModel=false`。用户提交时通过 `forwardedProps.userAction` 发送来源和值，显示为一条结构化用户消息 |
 | 同步提问 | 从中断的 `metadata` 读取提问卡，使用 `resume` 按中断标识提交答复 |
 | 工具审批 | 通过确认面板提交 `approve` 或 `reject`，服务端接受后显示用户决定。同意后另行展示工具执行结果 |
-| 助手设置 | 按账号读写操作确认与长期记忆开关，支持[清空全部记忆](../api-guide.md#6-账号设置与记忆) |
+| 操作确认方式 | 通过[会话接口](../api-guide.md#1-登录与会话)读写当前会话的 `confirmImportantActions` |
+| 助手设置 | 按账号读写长期记忆开关，支持[清空全部记忆](../api-guide.md#6-账号设置与记忆) |
 
 ViewModel 按[会话状态与窗口控制权](../architecture.md#23-会话执行与窗口控制)切换输入区、停止按钮和待答项。恢复执行后，提交答复的窗口接收新事件流。
 

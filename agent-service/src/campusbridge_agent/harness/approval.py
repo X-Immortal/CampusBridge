@@ -23,7 +23,7 @@ from campusbridge_agent.harness.targets import ApprovalTarget, approval_target
 from campusbridge_agent.messages import MessageMetadata, interrupt_value
 from campusbridge_agent.runtime import AgentRuntimeContext
 from campusbridge_agent.schemas import JsonObject, ToolStatus
-from campusbridge_agent.settings import AccountSettings
+from campusbridge_agent.threads import Threads
 from campusbridge_agent.tools.catalog import CONFIRMATIONS
 from campusbridge_agent.tools.common import result_message
 from campusbridge_agent.tools.registry import WRITE_TOOLS, ToolRegistry
@@ -86,9 +86,9 @@ def business_error(call_id: str, exc: BusinessApiError, *, writing: bool) -> Too
 
 
 class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, Any]):
-    def __init__(self, registry: ToolRegistry, accounts: AccountSettings) -> None:
+    def __init__(self, registry: ToolRegistry, threads: Threads) -> None:
         self.registry = registry
-        self.accounts = accounts
+        self.threads = threads
         super().__init__(
             interrupt_on={
                 name: {"allowed_decisions": ["approve", "reject"], "description": title}
@@ -115,8 +115,7 @@ class BusinessTools(HumanInTheLoopMiddleware[AgentState, AgentRuntimeContext, An
         try:
             self.registry.validate(name, call["args"])
             if pending or (
-                name in self.interrupt_on
-                and (await self.accounts.get(context.user_id)).confirm_important_actions
+                name in self.interrupt_on and await self.threads.requires_confirmation(context)
             ):
                 if not pending:
                     target = await approval_target(self.registry.business, context, call["args"])

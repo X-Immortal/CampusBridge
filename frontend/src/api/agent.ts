@@ -26,8 +26,8 @@ export function listThreads(page = 1) {
   return request<AgentSchema<'PageResult_ThreadView_'>>({ ...config, url: '/threads', params: { page } })
 }
 
-export function createThread() {
-  return request<AgentSchema<'ThreadView'>>({ ...config, url: '/threads', method: 'POST', data: {} })
+export function createThread(data: AgentSchema<'CreateThread'>) {
+  return request<AgentSchema<'ThreadView'>>({ ...config, url: '/threads', method: 'POST', data })
 }
 
 export function threadDetail(id: string) {
@@ -38,8 +38,8 @@ export function timelinePage(id: string, before: string) {
   return request<AgentSchema<'TimelinePage'>>({ ...config, url: threadPath(id), params: { before, limit: 100 } })
 }
 
-export function renameThread(id: string, title: string) {
-  return request<AgentSchema<'ThreadView'>>({ ...config, url: threadPath(id), method: 'PATCH', data: { title } })
+export function updateThread(id: string, data: AgentSchema<'UpdateThread'>) {
+  return request<AgentSchema<'ThreadView'>>({ ...config, url: threadPath(id), method: 'PATCH', data })
 }
 
 export function archiveThread(id: string) {

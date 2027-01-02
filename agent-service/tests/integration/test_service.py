@@ -130,6 +130,29 @@ async def test_thread_title_is_initialized_once_and_only_the_owner_can_rename(ag
     assert (await client.patch(path, headers=auth_headers(), json=change)).status_code == 404
 
 
+async def test_confirmation_mode_belongs_to_the_thread_and_only_its_owner_can_change_it(agent):
+    client, _, _ = agent
+    headers = auth_headers()
+    directory = f"{PREFIX}/threads"
+    thread = await create_thread(client, title="原题", confirmImportantActions=False)
+    path = f"{directory}/{thread}"
+    for bad in [None, 0, 1, "false"]:
+        body = {"confirmImportantActions": bad}
+        assert (await client.post(directory, headers=headers, json=body)).status_code == 400
+        assert (await client.patch(path, headers=headers, json=body)).status_code == 400
+    assert (await client.patch(path, headers=headers, json={})).status_code == 400
+    change = {"confirmImportantActions": True}
+    assert (await client.patch(path, headers=auth_headers(102), json=change)).status_code == 404
+    assert (await thread_detail(client, thread))["confirmImportantActions"] is False
+    updated = await client.patch(path, headers=headers, json={"title": "新题"})
+    assert updated.json()["data"]["confirmImportantActions"] is False
+    updated = await client.patch(path, headers=headers, json=change)
+    assert updated.json()["data"]["title"] == "新题"
+    assert (await thread_detail(client, thread))["confirmImportantActions"] is True
+    assert (await client.delete(path, headers=headers)).status_code == 200
+    assert (await client.patch(path, headers=headers, json=change)).status_code == 404
+
+
 async def test_framework_checkpoint_roundtrip(app):
     database = app.state.services.database
     config = {"configurable": {"thread_id": f"th_{uuid4().hex}", "checkpoint_ns": ""}}

@@ -83,24 +83,25 @@ async def memory_agent(settings, business_route):
         yield services
 
 
-async def test_account_preferences_are_private_strict_and_merge_concurrent_patches(app, uid):
+async def test_account_memory_setting_is_private_and_strict(app, uid):
     async with http_client(app) as client:
         alice, bob = auth_headers(uid), auth_headers(uid + 1)
-        defaults = {"confirmImportantActions": True, "memoryEnabled": True}
+        defaults = {"memoryEnabled": True}
         assert (await client.get(SETTINGS, headers=alice)).json()["data"] == defaults
         for bad in [None, 0, "false", 1]:
             assert (
-                await client.patch(SETTINGS, json={"confirmImportantActions": bad}, headers=alice)
+                await client.patch(SETTINGS, json={"memoryEnabled": bad}, headers=alice)
             ).status_code == 400
         assert (
             await client.patch(SETTINGS, json={"userId": 912}, headers=alice)
         ).status_code == 400
-        await asyncio.gather(
-            *(client.patch(SETTINGS, json={key: False}, headers=alice) for key in defaults)
-        )
-        assert (await client.get(SETTINGS, headers=alice)).json()["data"] == dict.fromkeys(
-            defaults, False
-        )
+        assert (
+            await client.patch(SETTINGS, json={"confirmImportantActions": False}, headers=alice)
+        ).status_code == 400
+        await client.patch(SETTINGS, json={"memoryEnabled": False}, headers=alice)
+        assert (await client.get(SETTINGS, headers=alice)).json()["data"] == {
+            "memoryEnabled": False
+        }
         assert (await client.get(SETTINGS, headers=bob)).json()["data"] == defaults
 
 

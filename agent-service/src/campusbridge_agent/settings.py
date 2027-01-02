@@ -1,6 +1,5 @@
 import asyncio
 from collections.abc import Callable
-from contextlib import nullcontext
 from datetime import datetime
 from typing import NamedTuple
 from weakref import WeakValueDictionary
@@ -61,8 +60,7 @@ class AccountSettings:
             .on_conflict_do_update(index_elements=[account_settings.c.user_id], set_=changes)
             .returning(account_settings)
         )
-        lock = self.memory_lock(user_id) if "memory_enabled" in fields else nullcontext()
-        async with lock, self.engine.begin() as connection:
+        async with self.memory_lock(user_id), self.engine.begin() as connection:
             row = (await connection.execute(statement)).one()
         if fields.get("memory_enabled") is False and self.on_memory_disabled:
             self.on_memory_disabled(user_id)

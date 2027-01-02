@@ -247,7 +247,7 @@ async def test_invalid_write_fields_do_not_open_an_approval(agent):
     assert not stub.calls
 
 
-async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(agent):
+async def test_thread_mode_applies_to_next_call_and_keeps_pending_decision(agent):
     client, model, stub = agent
     stub.save(100, task_fields())
     thread = await create_thread(client)
@@ -260,32 +260,37 @@ async def test_account_setting_applies_to_next_call_and_keeps_pending_decision(a
     )
     _, events = await run(client, thread, "发布")
     response = await client.patch(
-        f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": False}
+        f"{PREFIX}/threads/{thread}",
+        headers=auth_headers(),
+        json={"confirmImportantActions": False},
     )
     assert response.status_code == 200
-    try:
-        (pending,) = (await thread_detail(client, thread))["pendingInterrupts"]
-        assert pending["interruptId"] == events[-1]["outcome"]["interrupts"][0]["id"]
-        _, done = await run(client, thread, "同意")
-        assert finished(done) and not stub.publish_requests
-        rows = (await thread_detail(client, thread))["timeline"]
-        (decision,) = [item for item in rows if item["kind"] == "decision"]
-        assert decision["decision"] == "reject" and decision["toolCallId"] == "waiting"
-        model.enqueue(
-            tool_call(
-                "publish_task_draft",
-                {"draftId": 100, "draftVersion": 1, **task_fields()},
-                "delegated",
-            )
+    (pending,) = (await thread_detail(client, thread))["pendingInterrupts"]
+    assert pending["interruptId"] == events[-1]["outcome"]["interrupts"][0]["id"]
+    _, done = await run(client, thread, "同意")
+    assert finished(done) and not stub.publish_requests
+    rows = (await thread_detail(client, thread))["timeline"]
+    (decision,) = [item for item in rows if item["kind"] == "decision"]
+    assert decision["decision"] == "reject" and decision["toolCallId"] == "waiting"
+    model.enqueue(
+        tool_call(
+            "publish_task_draft",
+            {"draftId": 100, "draftVersion": 1, **task_fields()},
+            "delegated",
         )
-        _, direct = await run(client, thread, "直接发")
-        assert finished(direct), direct
-        assert len(stub.publish_requests) == 1
-        assert (await thread_detail(client, thread))["pendingInterrupts"] == []
-    finally:
-        await client.patch(
-            f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": True}
-        )
+    )
+    _, direct = await run(client, thread, "直接发")
+    assert finished(direct), direct
+    assert len(stub.publish_requests) == 1
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == []
+    other = await create_thread(client)
+    model.enqueue(tool_call("cancel_task", {"taskId": 69}, "separate"))
+    _, independent = await run(client, other, "取消任务")
+    approval(independent)
+    assert (await thread_detail(client, thread))["confirmImportantActions"] is False
+    await client.patch(
+        f"{PREFIX}/threads/{thread}", headers=auth_headers(), json={"confirmImportantActions": True}
+    )
     model.enqueue(tool_call("cancel_task", {"taskId": 69}, "again"))
     _, next_action = await run(client, thread, "取消任务")
     approval(next_action)
@@ -332,17 +337,18 @@ async def test_independent_approvals_do_not_block_reads_or_authorize_siblings(ag
 
     both = decide(first, "approve") + decide(second, "approve")
     assert (await run(client, thread, resume=both))[0].status_code == 400
-    settings = f"{PREFIX}/settings"
-    await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": False})
-    try:
-        _, partial = await run(client, thread, resume=decide(second, "approve"))
-        assert partial[-1]["outcome"]["type"] == "interrupt", partial
-        assert set(stub.drafts) == {100}
-        assert (await thread_detail(client, thread))["pendingInterrupts"] == [first]
-        assert (await run(client, thread, resume=decide(second, "approve")))[0].status_code == 409
-        _, done = await run(client, thread, resume=decide(first, "reject"))
-    finally:
-        await client.patch(settings, headers=auth_headers(), json={"confirmImportantActions": True})
+    changed = await client.patch(
+        f"{PREFIX}/threads/{thread}",
+        headers=auth_headers(),
+        json={"confirmImportantActions": False},
+    )
+    assert changed.status_code == 200
+    _, partial = await run(client, thread, resume=decide(second, "approve"))
+    assert partial[-1]["outcome"]["type"] == "interrupt", partial
+    assert set(stub.drafts) == {100}
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == [first]
+    assert (await run(client, thread, resume=decide(second, "approve")))[0].status_code == 409
+    _, done = await run(client, thread, resume=decide(first, "reject"))
     assert finished(done), done
     assert set(stub.drafts) == {100}
     assert sum(call[0] == "DELETE" for call in stub.calls) == 1

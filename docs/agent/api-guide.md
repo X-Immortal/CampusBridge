@@ -8,12 +8,14 @@
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `POST /threads` | 创建会话，可传 `title`。响应的 `data.threadId` 用于后续请求 |
+| `POST /threads` | 创建会话，可传 `title` 和 `confirmImportantActions`。响应的 `data.threadId` 用于后续请求 |
 | `GET /threads?page=1&size=20` | 按最近更新时间倒序返回 `items`、`page`、`size`、`hasMore`。每页最多 100 条 |
 | `GET /threads/{threadId}?limit=30` | 读取会话状态、最近一页消息、画布目录和当前画布。每页最多 100 项 |
 | `GET /threads/{threadId}?before={nextBefore}&limit=30` | 向前翻页，仅返回 `timeline`、`hasMore`、`nextBefore` 以及本页的 `referencedSurfaces` |
-| `PATCH /threads/{threadId}` | 提交 `title` 重命名会话，返回更新后的会话目录项 |
+| `PATCH /threads/{threadId}` | 提交 `title`、`confirmImportantActions` 中的一项或两项，返回更新后的会话目录项 |
 | `DELETE /threads/{threadId}` | 归档会话，移出当前账号的会话目录。执行中的会话返回 409 |
+
+会话目录项和详情中的 `confirmImportantActions` 表示本会话的重要操作确认方式。`true` 表示逐项确认（默认），`false` 表示直接办理。切换方式只影响本会话的后续调用，已有待确认调用仍需处理。
 
 标题去除首尾空白后为 1 至 120 个字符。未指定标题的会话在首条图文消息入队时，取合并连续空白后的前 120 个字符作为标题，业务引用取名称，名称为空时取类型名。纯图片使用“图片消息”。后续消息保留已有标题。
 
@@ -181,7 +183,7 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 }
 ```
 
-**工具确认**按账号设置和操作类型触发，使用 `reason: tool_approval`。每个中断对应一次工具调用。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。
+**工具确认**按当前会话的确认方式和操作类型触发，使用 `reason: tool_approval`。每个中断对应一次工具调用。客户端依据中断 `metadata` 中的 `actionTitle`、`summary`、`riskSummary` 和 `allowedDecisions` 渲染原生确认面板。
 
 操作指向可定位的已有业务记录时，`target` 提供结构化引用，例如 `{"type":"task","taskId":144,"label":"带包猫粮回三组团"}`。引用使用[业务对象引用](#21-业务对象引用)中的类型和定位字段，支持任务、草稿、帖子、回复、接单申请、交付凭证和解除申请。回复的 `replyId` 取本次调用的 `parentReplyId`。客户端直接展示 `label` 并按定位字段打开记录。待确认项和历史决定沿用生成审批时的名称。
 
@@ -290,7 +292,7 @@ Canvas 开启 [`sendDataModel`](https://a2ui.org/specification/v0.9.1-a2ui/#clie
 
 | 方法与路径 | 用法 |
 | --- | --- |
-| `GET /settings`、`PATCH /settings` | `confirmImportantActions` 与 `memoryEnabled` 均默认为 `true`。更新时只传变化的布尔字段。确认开关适用于后续调用，已有待确认调用可分别答复或随本次运行一起停止 |
+| `GET /settings`、`PATCH /settings` | 读取或更新账号的长期记忆开关 `memoryEnabled`，默认为 `true` |
 | `DELETE /memories` | 清空当前登录账号的全部长期记忆，无请求体。保留聊天记录和开关状态，`memoryEnabled` 为 `false` 时仍可调用 |
 
 用户通过普通对话查看、添加、纠正和删除记忆。客户端按[会话输入规则](#2-开始追加停止与继续)发送用户原话。关闭 `memoryEnabled` 后保留已有记忆，停用自动召回、记忆工具和后台提取。重新开启或清空后，自动提取从新对话开始。原会话保留已有消息和当时读入的内容。

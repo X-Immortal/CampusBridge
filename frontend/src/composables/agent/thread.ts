@@ -1,5 +1,5 @@
 import { markRaw, reactive } from 'vue'
-import { steer, stopRun, threadDetail, timelinePage, type AgentSchema } from '@/api/agent'
+import { steer, stopRun, threadDetail, timelinePage, updateThread, type AgentSchema } from '@/api/agent'
 import { streamRun, type RunInput } from '@/api/agent-stream'
 import { ApiError } from '@/api/http'
 import { useSessionStore } from '@/stores/session'
@@ -29,12 +29,12 @@ export function createConversation(id: string, directory: {
     streaming: new Set(), surfaces: new Map(), stopped: new Map()
   })
   const view = reactive({
-    id, title: '', loaded: false, loading: false, older: false, next: null as string | null,
+    id, title: '', confirmImportantActions: true, changingMode: false, loaded: false, loading: false, older: false, next: null as string | null,
     busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true, anchorId: ''
   })
 
   function available() {
-    return view.loaded && !view.loading && !view.error && !view.busy && !canvases.switching && !view.stopping && (!view.connected || log.state === 'running')
+    return view.loaded && !view.loading && !view.error && !view.busy && !view.changingMode && !canvases.switching && !view.stopping && (!view.connected || log.state === 'running')
   }
 
   const controls = {
@@ -64,7 +64,8 @@ export function createConversation(id: string, directory: {
     try {
       const detail = await threadDetail(id)
       if (!current() || request !== generation) return
-      // Returning to an in-flight conversation only needs to restore its editor.
+      view.confirmImportantActions = detail.confirmImportantActions
+      // Keep the live timeline while restoring the editor.
       if (streaming) {
         if (!canvases.directory.size) canvases.restore(detail.canvases, detail.activeCanvas)
         return
@@ -96,6 +97,21 @@ export function createConversation(id: string, directory: {
       if (current() && request === generation) view.error = errorMessage(error)
     } finally {
       if (request === generation) view.loading = false
+    }
+  }
+
+  async function changeMode(confirmImportantActions: boolean) {
+    if (!controls.canSend || view.confirmImportantActions === confirmImportantActions) return
+    view.changingMode = true
+    try {
+      const updated = await updateThread(id, { confirmImportantActions })
+      if (!current()) return
+      view.confirmImportantActions = updated.confirmImportantActions
+      announce()
+    } catch (error) {
+      if (current()) log.notice = errorMessage(error)
+    } finally {
+      view.changingMode = false
     }
   }
 
@@ -270,7 +286,7 @@ export function createConversation(id: string, directory: {
     canvases.dispose()
   }
 
-  return markRaw({ log, view, controls, canvases, refresh, loadOlder, send, stop, dispose })
+  return markRaw({ log, view, controls, canvases, refresh, changeMode, loadOlder, send, stop, dispose })
 }
 
 export type Conversation = ReturnType<typeof createConversation>

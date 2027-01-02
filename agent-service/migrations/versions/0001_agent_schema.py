@@ -13,7 +13,6 @@ def upgrade() -> None:
     op.create_table(
         "agent_account_settings",
         sa.Column("user_id", sa.BigInteger, primary_key=True, autoincrement=False),
-        sa.Column("confirm_important_actions", sa.Boolean, nullable=False, server_default="true"),
         sa.Column("memory_enabled", sa.Boolean, nullable=False, server_default="true"),
         sa.Column("memory_since", sa.DateTime(timezone=True)),
     )
@@ -22,6 +21,7 @@ def upgrade() -> None:
         sa.Column("thread_id", sa.String(64), primary_key=True),
         sa.Column("user_id", sa.BigInteger, nullable=False),
         sa.Column("title", sa.String(120)),
+        sa.Column("confirm_important_actions", sa.Boolean, nullable=False, server_default="true"),
         sa.Column("active_surface_id", sa.String(80)),
         sa.Column("status", sa.String(10), nullable=False, server_default="ACTIVE"),
         sa.Column(

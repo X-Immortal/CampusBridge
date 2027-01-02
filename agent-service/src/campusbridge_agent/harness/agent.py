@@ -30,7 +30,6 @@ from campusbridge_agent.messages import MessageContext, MessageMetadata
 from campusbridge_agent.models.registry import ModelRegistry
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import BUSINESS_ZONE
-from campusbridge_agent.settings import AccountSettings
 from campusbridge_agent.skills.catalog import read_only_files, skill_index
 from campusbridge_agent.surfaces.service import SurfaceService
 from campusbridge_agent.surfaces.tools import surface_tools
@@ -131,7 +130,6 @@ def build_agent(
     models: ModelRegistry,
     business_tools: ToolRegistry,
     skills: CompositeBackend,
-    accounts: AccountSettings,
     extra_middleware: Sequence[AgentMiddleware[Any, AgentRuntimeContext, Any]] = (),
 ) -> AgentGraph:
     tools = [
@@ -147,7 +145,7 @@ def build_agent(
         message_context,
         rolling_summary(model, skills),
         AnthropicPromptCachingMiddleware(unsupported_model_behavior="ignore"),
-        BusinessTools(business_tools, accounts),
+        BusinessTools(business_tools, threads),
     ]
     return create_agent(
         model=model,

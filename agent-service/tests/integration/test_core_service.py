@@ -340,7 +340,7 @@ async def test_two_identical_calls_create_distinct_drafts_against_core(services)
 
 async def test_direct_publication_and_account_visibility_against_core(services):
     client, model, core, headers = services
-    thread = await create_thread(client, headers)
+    thread = await create_thread(client, headers, confirmImportantActions=False)
     title = "代取图书" + token_hex(4)
     fields = {
         **free_task_fields(),
@@ -348,45 +348,39 @@ async def test_direct_publication_and_account_visibility_against_core(services):
         "deliveryLocation": "图书馆东门",
         "routeHint": "寄存柜口令七四",
     }
-    settings = f"{PREFIX}/settings"
-    change = await client.patch(settings, headers=headers, json={"confirmImportantActions": False})
-    assert change.json()["data"]["confirmImportantActions"] is False
-    try:
-        model.enqueue(tool_call("publish_task", fields, "direct"))
-        _, events = await run(client, thread, "直接发新任务", headers=headers)
-        task = result(events)
-        assert task["status"] == "OPEN", task
-        assert (await core.get("/task-drafts/page", params={"keyword": title})).json()["data"][
-            "total"
-        ] == 0
-        task_id = task["id"]
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "owner"))
-        _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
-        assert result(owner)["routeHint"] == fields["routeHint"]
-        other = await login(core, "liangfan")
-        other_thread = await create_thread(client, other)
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
-        _, visitor = await run(client, other_thread, "查看任务", headers=other)
-        visible = result(visitor)
-        assert visible["id"] == task_id and visible["routeHint"] is None
-        assert "submissions" not in visible and "history" not in visible
-        assert fields["routeHint"] not in str(visitor)
-        assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
-        model.enqueue(
-            tool_call(
-                "accept_task_directly",
-                {"taskId": task_id, "termsVersion": task["termsVersion"]},
-                "accept",
-            )
+    model.enqueue(tool_call("publish_task", fields, "direct"))
+    _, events = await run(client, thread, "直接发新任务", headers=headers)
+    task = result(events)
+    assert task["status"] == "OPEN", task
+    assert (await core.get("/task-drafts/page", params={"keyword": title})).json()["data"][
+        "total"
+    ] == 0
+    task_id = task["id"]
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "owner"))
+    _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
+    assert result(owner)["routeHint"] == fields["routeHint"]
+    other = await login(core, "liangfan")
+    other_thread = await create_thread(client, other)
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
+    _, visitor = await run(client, other_thread, "查看任务", headers=other)
+    visible = result(visitor)
+    assert visible["id"] == task_id and visible["routeHint"] is None
+    assert "submissions" not in visible and "history" not in visible
+    assert fields["routeHint"] not in str(visitor)
+    assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
+    model.enqueue(
+        tool_call(
+            "accept_task_directly",
+            {"taskId": task_id, "termsVersion": task["termsVersion"]},
+            "accept",
         )
-        _, panel = await run(client, other_thread, "接下这单", headers=other)
-        _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
-        assert result(accepted)["status"] == "IN_PROGRESS"
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "provider"))
-        _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
-        assert result(provider)["routeHint"] == fields["routeHint"]
-    finally:
-        await client.patch(settings, headers=headers, json={"confirmImportantActions": True})
+    )
+    _, panel = await run(client, other_thread, "接下这单", headers=other)
+    _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
+    assert result(accepted)["status"] == "IN_PROGRESS"
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "provider"))
+    _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
+    assert result(provider)["routeHint"] == fields["routeHint"]
 
 
 async def test_reprice_draft_and_edit_task_using_account_visible_content(services):

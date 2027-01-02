@@ -28,7 +28,6 @@ account_settings = Table(
     "agent_account_settings",
     metadata,
     Column("user_id", BigInteger, primary_key=True, autoincrement=False),
-    Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
     Column("memory_enabled", Boolean, nullable=False, server_default="true"),
     Column("memory_since", DateTime(timezone=True)),
 )
@@ -38,6 +37,7 @@ threads = Table(
     Column("thread_id", String(64), primary_key=True),
     Column("user_id", BigInteger, nullable=False),
     Column("title", String(120)),
+    Column("confirm_important_actions", Boolean, nullable=False, server_default="true"),
     Column("active_surface_id", String(80)),
     ForeignKeyConstraint(
         ["thread_id", "active_surface_id"],

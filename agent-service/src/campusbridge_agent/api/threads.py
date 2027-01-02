@@ -1,8 +1,8 @@
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import UUID
 
 from fastapi import APIRouter, Header, Query, Request
-from pydantic import Field, StringConstraints
+from pydantic import Field, StrictBool, StringConstraints, model_validator
 
 from campusbridge_agent.api.dependencies import LockedThread, Runtime, Services, ThreadRuntime
 from campusbridge_agent.api.responses import ApiResponse, error_responses, reply
@@ -23,10 +23,18 @@ ThreadTitle = Annotated[str, StringConstraints(strip_whitespace=True, min_length
 
 class CreateThread(ApiInput):
     title: ThreadTitle | None = None
+    confirm_important_actions: StrictBool = True
 
 
-class RenameThread(ApiInput):
-    title: ThreadTitle
+class UpdateThread(ApiInput):
+    title: ThreadTitle | None = None
+    confirm_important_actions: StrictBool | None = None
+
+    @model_validator(mode="after")
+    def check_change(self) -> Self:
+        if self.title is None and self.confirm_important_actions is None:
+            raise ValueError("请提供会话标题或操作确认方式")
+        return self
 
 
 class ThreadDetail(ThreadView, TimelinePage):
@@ -43,7 +51,8 @@ class ThreadDetail(ThreadView, TimelinePage):
 async def create_thread(
     request: Request, services: Services, context: Runtime, body: CreateThread | None = None
 ) -> ApiResponse[ThreadView]:
-    thread = await services.threads.create(context, body.title if body else None)
+    body = body or CreateThread()
+    thread = await services.threads.create(context, body.title, body.confirm_important_actions)
     return reply(request, thread)
 
 
@@ -107,10 +116,12 @@ async def get_thread(
 
 
 @router.patch("/{threadId}", responses=error_responses(404))
-async def rename_thread(
-    request: Request, services: Services, context: ThreadRuntime, body: RenameThread
+async def update_thread(
+    request: Request, services: Services, context: ThreadRuntime, body: UpdateThread
 ) -> ApiResponse[ThreadView]:
-    thread = await services.threads.rename(context, body.title)
+    thread = await services.threads.update(
+        context, title=body.title, confirm_important_actions=body.confirm_important_actions
+    )
     if thread is None:
         raise ApiError(AgentErrorCode.RESOURCE_NOT_FOUND, "会话不存在")
     return reply(request, thread)

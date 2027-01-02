@@ -10,12 +10,20 @@ import { imageAccept, imageError } from '@/constants/validation'
 import { notify } from '@/composables/notify'
 import ReferencePicker from './ReferencePicker.vue'
 import AgentAddMenu from './AgentAddMenu.vue'
+import AgentApprovalMode from './AgentApprovalMode.vue'
 import AgentEditor from './AgentEditor.vue'
 
 const props = defineProps<{ thread?: Conversation; draft: Draft; creating: boolean }>()
 const draft = toRef(props, 'draft')
 const editor = ref<InstanceType<typeof AgentEditor>>()
-const emit = defineEmits<{ send: [] }>()
+const emit = defineEmits<{ send: [confirmImportantActions: boolean] }>()
+const initialMode = ref(true)
+const confirmImportantActions = computed(() => props.thread ? props.thread.view.confirmImportantActions : initialMode.value)
+
+function changeMode(confirm: boolean) {
+  if (props.thread) void props.thread.changeMode(confirm)
+  else initialMode.value = confirm
+}
 const fileInput = ref<HTMLInputElement>()
 const menu = ref<InstanceType<typeof AgentAddMenu>>()
 const adding = ref(false)
@@ -122,7 +130,7 @@ function submit() {
   if (!ready.value) return
   closeMenu()
   editor.value?.focus()
-  emit('send')
+  emit('send', confirmImportantActions.value)
 }
 </script>
 
@@ -146,6 +154,8 @@ function submit() {
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
         <button type="button" class="tools" aria-label="添加内容" title="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
           @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
+        <AgentApprovalMode class="mode" :confirm="confirmImportantActions"
+          :disabled="!canSend" @open="closeMenu" @change="changeMode" />
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text || placeholder" />
         <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
           :placeholder="placeholder" />
@@ -173,12 +183,13 @@ function submit() {
 .status { margin: 0 4px 6px; }
 form { cursor: text; border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 1px var(--color-brand-glow), var(--shadow-sm); }
-.entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
+.entry { position: relative; display: grid; grid-template-columns: auto auto minmax(0, 1fr) 34px; align-items: center; column-gap: 10px; }
 .entry .tools { grid-area: 2 / 1; border-radius: var(--radius-pill); }
 .tools[aria-expanded="true"] { background: var(--color-surface-muted); }
-.entry small { grid-area: 2 / 2; justify-self: end; }
-.entry .send { grid-area: 2 / 3; }
-.entry .editor { grid-area: 2 / 2; }
+.entry .mode { grid-area: 2 / 2; }
+.entry small { grid-area: 2 / 3; justify-self: end; }
+.entry .send { grid-area: 2 / 4; }
+.entry .editor { grid-area: 2 / 3; }
 .expanded .editor { grid-area: 1 / 1 / 2 / -1; width: calc(100% - 20px); margin: 10px 10px 18px; }
 .measure, .entry :deep(.tiptap) {
   font: inherit;
@@ -190,7 +201,7 @@ form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 
 }
 .entry :deep(.tiptap) { outline: none; max-height: min(6lh, 30dvh); overflow-y: auto; }
 .expanded :deep(.tiptap) { min-height: 2lh; }
-.measure { grid-area: 2 / 2; position: absolute; inset: 0 0 auto; visibility: hidden; max-height: 2lh; overflow: hidden; }
+.measure { grid-area: 2 / 3 / 3 / 4; position: absolute; inset: 0 0 auto; visibility: hidden; max-height: 2lh; overflow: hidden; }
 .measure::before { content: attr(data-text) '\200b'; }
 button { display: inline-flex; align-items: center; justify-content: center; background: transparent; border: 0; padding: 6px; color: inherit; border-radius: var(--radius-control); }
 button:hover:not(:disabled) { color: var(--color-brand); background: var(--color-brand-soft); }

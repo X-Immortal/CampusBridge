@@ -38,7 +38,6 @@ class ApiInput(ApiModel):
 
 class AssistantSettings(ApiInput):
     model_config = ConfigDict(frozen=True)
-    confirm_important_actions: StrictBool = True
     memory_enabled: StrictBool = True
 
 

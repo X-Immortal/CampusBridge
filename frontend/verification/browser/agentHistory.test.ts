@@ -552,9 +552,51 @@ browserTest('跳过同步提问只结束当前卡片，不发送草稿或取消�
   }
 })
 
+browserTest('确认方式随首条消息创建会话，切换模式只更新当前会话，新对话仍默认逐项确认', async page => {
+  const state = detail()
+  await setup(page, state)
+  const writes: unknown[] = []
+  await page.route(api + '/threads?*', route => result(route, { items: writes.length ? [state] : [], page: 1, hasMore: false }))
+  await page.route(api + '/threads', route => {
+    const data = route.request().postDataJSON()
+    writes.push(data)
+    Object.assign(state, data)
+    return result(route, state)
+  })
+  await page.route(stream, route => respond(route))
+  await page.route(thread, route => {
+    const data = route.request().postDataJSON()
+    writes.push(data)
+    Object.assign(state, data)
+    return result(route, state)
+  })
+  await page.goto('/workspace/agent')
+  const mode = page.getByRole('button', { name: /^操作确认方式/ })
+  await mode.getByText('逐项确认').waitFor()
+  await mode.click()
+  await page.getByRole('menuitem', { name: /直接办理/ }).click()
+  await mode.getByText('直接办理').waitFor()
+  assert.equal(writes.length, 0)
+  await message(page).fill('查询任务')
+  await message(page).press('Enter')
+  await page.waitForURL('**' + url)
+  await mode.getByText('直接办理').waitFor()
+  assert.deepEqual(writes, [{ confirmImportantActions: false }])
+  await page.getByRole('link', { name: '新建对话' }).click()
+  await mode.getByText('逐项确认').waitFor()
+  await page.getByRole('link', { name: '校园互助' }).click()
+  await mode.getByText('直接办理').waitFor()
+  await mode.click()
+  await page.getByRole('menuitem', { name: /直接办理/ }).click()
+  await mode.click()
+  await page.getByRole('menuitem', { name: /逐项确认/ }).click()
+  await mode.getByText('逐项确认').waitFor()
+  assert.deepEqual(writes, [{ confirmImportantActions: false }, { confirmImportantActions: true }])
+})
+
 browserTest('助手设置只保存变更项，取消清空不删除记忆，关闭记忆后仍可清空', async page => {
   await setup(page, detail())
-  const settings = { confirmImportantActions: true, memoryEnabled: true }
+  const settings = { memoryEnabled: true }
   const changes: Partial<typeof settings>[] = []
   let clears = 0
   await page.route(api + '/settings', route => {
@@ -573,13 +615,8 @@ browserTest('助手设置只保存变更项，取消清空不删除记忆，关�
   await button(page, '助手设置').click()
   await page.getByRole('switch', { name: '长期记忆' }).press('Space')
   await page.getByRole('switch', { name: '长期记忆', checked: false }).waitFor({ state: 'attached' })
-  const approval = button(page, '重要操作确认')
-  await approval.click()
-  await page.getByRole('menuitem', { name: /逐项确认/ }).click()
-  await approval.click()
-  await page.getByRole('menuitem', { name: /直接办理/ }).click()
-  await approval.getByText('直接办理').waitFor()
-  assert.deepEqual(changes, [{ memoryEnabled: false }, { confirmImportantActions: false }])
+  assert.equal(await page.getByRole('dialog').getByText('逐项确认').count(), 0)
+  assert.deepEqual(changes, [{ memoryEnabled: false }])
   await button(page, '清空全部记忆').click()
   await button(page, '取消').click()
   assert.equal(clears, 0)

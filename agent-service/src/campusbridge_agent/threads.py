@@ -17,6 +17,7 @@ from campusbridge_agent.schemas import ApiModel, PageResult
 class ThreadView(ApiModel):
     thread_id: str
     title: str | None
+    confirm_important_actions: bool
     status: ThreadStatus
     created_at: datetime
     updated_at: datetime
@@ -72,13 +73,16 @@ class Threads:
             threads.c.status == ThreadStatus.ACTIVE,
         )
 
-    async def create(self, context: AgentRuntimeContext, title: str | None) -> ThreadView:
+    async def create(
+        self, context: AgentRuntimeContext, title: str | None, confirm_important_actions: bool
+    ) -> ThreadView:
         statement = (
             insert(threads)
             .values(
                 thread_id=f"th_{uuid4().hex}",
                 user_id=context.user_id,
                 title=title,
+                confirm_important_actions=confirm_important_actions,
             )
             .returning(threads)
         )
@@ -116,11 +120,29 @@ class Threads:
             row = (await connection.execute(statement)).mappings().one_or_none()
         return ThreadView.model_validate(row) if row else None
 
-    async def rename(self, context: AgentRuntimeContext, title: str) -> ThreadView | None:
+    async def requires_confirmation(self, context: AgentRuntimeContext) -> bool:
+        query = select(threads.c.confirm_important_actions).where(
+            *self._owned(context), threads.c.thread_id == context.thread_id
+        )
+        async with self.engine.connect() as connection:
+            return (await connection.execute(query)).scalar_one()
+
+    async def update(
+        self,
+        context: AgentRuntimeContext,
+        *,
+        title: str | None,
+        confirm_important_actions: bool | None,
+    ) -> ThreadView | None:
+        changes: dict[str, str | bool] = {}
+        if title is not None:
+            changes["title"] = title
+        if confirm_important_actions is not None:
+            changes["confirm_important_actions"] = confirm_important_actions
         statement = (
             update(threads)
             .where(*self._owned(context), threads.c.thread_id == context.thread_id)
-            .values(title=title)
+            .values(**changes)
             .returning(threads)
         )
         async with self.engine.begin() as connection:

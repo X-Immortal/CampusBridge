@@ -206,8 +206,8 @@ paths:
     patch:
       tags:
       - threads
-      summary: Rename Thread
-      operationId: renameThread
+      summary: Update Thread
+      operationId: updateThread
       security:
       - HTTPBearer: []
       parameters:
@@ -222,7 +222,7 @@ paths:
         content:
           application/json:
             schema:
-              $ref: '#/components/schemas/RenameThread'
+              $ref: '#/components/schemas/UpdateThread'
       responses:
         '200':
           description: Successful Response
@@ -1299,10 +1299,6 @@ components:
         only of tool calls.'
     AssistantSettings:
       properties:
-        confirmImportantActions:
-          type: boolean
-          title: Confirmimportantactions
-          default: true
         memoryEnabled:
           type: boolean
           title: Memoryenabled
@@ -1543,6 +1539,10 @@ components:
             minLength: 1
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
+          default: true
       additionalProperties: false
       type: object
       title: CreateThread
@@ -2317,18 +2317,6 @@ components:
         alone
 
         rather than composing BaseMessage, because it carries no name.'
-    RenameThread:
-      properties:
-        title:
-          type: string
-          maxLength: 120
-          minLength: 1
-          title: Title
-      additionalProperties: false
-      type: object
-      required:
-      - title
-      title: RenameThread
     ReplyTarget:
       properties:
         type:
@@ -2660,6 +2648,9 @@ components:
           - type: string
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
         status:
           $ref: '#/components/schemas/ThreadStatus'
         createdAt:
@@ -2704,6 +2695,7 @@ components:
       - nextBefore
       - threadId
       - title
+      - confirmImportantActions
       - status
       - createdAt
       - updatedAt
@@ -2730,6 +2722,9 @@ components:
           - type: string
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
         status:
           $ref: '#/components/schemas/ThreadStatus'
         createdAt:
@@ -2744,6 +2739,7 @@ components:
       required:
       - threadId
       - title
+      - confirmImportantActions
       - status
       - createdAt
       - updatedAt
@@ -3082,6 +3078,23 @@ components:
       - updateDataModel
       - version
       title: UpdateDataModelMessage
+    UpdateThread:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Title
+        confirmImportantActions:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Confirmimportantactions
+      additionalProperties: false
+      type: object
+      title: UpdateThread
     UrlSource:
       properties:
         type:

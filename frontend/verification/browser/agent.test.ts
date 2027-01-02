@@ -838,6 +838,7 @@ browserTest('输入框按可用宽度展开，长文在框内滚动，删短后�
   await input.fill('好的')
   await page.locator('.entry:not(.expanded)').waitFor()
   assert.equal((await entry.boundingBox())!.height, height)
+  assert.equal((await entry.locator('.measure').boundingBox())!.width, (await input.boundingBox())!.width)
 })
 
 browserTest('粘贴图片和文字换行共用展开布局，清空附件后恢复单行', async page => {

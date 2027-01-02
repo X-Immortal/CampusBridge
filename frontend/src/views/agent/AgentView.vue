@@ -39,7 +39,7 @@ const panel = computed(() => thread.value?.canvases.panel)
 const directory = useTemplateRef('directory')
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
 
-function send() {
+function send(confirmImportantActions: boolean) {
   void run(async () => {
     const input = takeDraft(draft.value)
     if (!input) return
@@ -49,7 +49,7 @@ function send() {
     }
     opening.value = input.message
     try {
-      const target = await store.start()
+      const target = await store.start(confirmImportantActions)
       void target.send(input)
     } catch (error) {
       opening.value = undefined
