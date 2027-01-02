@@ -157,6 +157,31 @@ browserTest('会话区拖入图片后在正文上方排序和剪贴，发送时�
   assert.deepEqual(content.slice(1).map((part: { source: { value: string } }) => 'data:image/png;base64,' + part.source.value), [b, a])
 })
 
+browserTest('助手连续粘贴时等待图片读完并按粘贴顺序发送', async page => {
+  await setup(page, detail())
+  await page.route(stream, route => respond(route))
+  await page.goto(url)
+  const input = message(page)
+  await input.fill('对比一下')
+  const second = await input.screenshot()
+  await page.evaluate(() => {
+    const read = FileReader.prototype.readAsDataURL
+    FileReader.prototype.readAsDataURL = function (file) {
+      FileReader.prototype.readAsDataURL = read
+      window.addEventListener('release-read', () => read.call(this, file), { once: true })
+    }
+  })
+  await pasteImage(input)
+  await pasteImage(input, second)
+  assert.ok(await button(page, '发送').isDisabled())
+  await page.evaluate(() => window.dispatchEvent(new Event('release-read')))
+  const request = page.waitForRequest(stream)
+  await button(page, '发送').click()
+  const { content } = (await request).postDataJSON().messages[0]
+  assert.deepEqual(content.slice(1).map((part: { source: { value: string } }) => part.source.value),
+    [image.toString('base64'), second.toString('base64')])
+})
+
 browserTest('等待接收时可以续写，拒收后保留原消息和新草稿', async page => {
   await setup(page, detail())
   let reject!: () => void

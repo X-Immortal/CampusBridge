@@ -4,7 +4,7 @@ import type { Message, Picture } from '@/composables/agent/input'
 import { referenceMarkdown, type Reference } from '@/composables/references'
 import { useSessionStore } from './session'
 
-export type Draft = { key: symbol; text: string; pictures: Picture[] }
+export type Draft = { key: symbol; text: string; pictures: Picture[]; pendingPictures?: Promise<void> }
 
 export function takeDraft(input: Draft) {
   const text = input.text.trim()

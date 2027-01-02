@@ -29,12 +29,11 @@ function changeMode(confirm: boolean) {
 const fileInput = ref<HTMLInputElement>()
 const { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey } = useReferenceMenu()
 
-const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
 const waiting = computed(() => props.thread?.log.state === 'waiting')
 const viewer = computed(() => props.thread?.controls.viewer)
 const sending = computed(() => props.creating || props.thread?.view.busy)
-const busy = computed(() => reading.value || props.creating)
+const busy = computed(() => !!draft.value.pendingPictures || props.creating)
 const canSend = computed(() => !busy.value && (props.thread?.controls.canSend ?? true))
 const hasMessage = computed(() => !!draft.value.text.trim() || !!draft.value.pictures.length)
 const ready = computed(() => canSend.value && hasMessage.value && draft.value.text.length <= 8000)
@@ -69,24 +68,32 @@ function read(file: File) {
   })
 }
 
-async function attach(input: FileList | null) {
-  if (!input?.length || reading.value) return
+function addPictures(items: File[] | Picture[]) {
+  const target = draft.value
+  const pending = (target.pendingPictures ?? Promise.resolve()).then(async () => {
+    try {
+      const pictures = await Promise.all(items.map(item => item instanceof File ? read(item) : item))
+      target.pictures.push(...pictures)
+    } catch { notify('error', '图片读取失败，请重新选择') }
+    finally {
+      if (target.pendingPictures === pending) target.pendingPictures = undefined
+    }
+  })
+  target.pendingPictures = pending
+  editor.value?.focus()
+}
+
+function attach(input: FileList | null) {
+  if (!input?.length) return
   const files = Array.from(input)
   const error = files.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
-  const target = draft.value
-  reading.value = true
-  try {
-    const pictures = await Promise.all(files.map(read))
-    target.pictures.push(...pictures)
-    editor.value?.focus()
-  } catch { notify('error', '图片读取失败，请重新选择') }
-  finally { reading.value = false }
+  addPictures(files)
 }
 
 function choose(event: Event) {
   const input = event.target as HTMLInputElement
-  void attach(input.files)
+  attach(input.files)
   input.value = ''
 }
 
@@ -104,13 +111,11 @@ function paste(event: ClipboardEvent) {
   if (!picture && !files?.length) return
   event.preventDefault()
   event.stopPropagation()
-  if (picture) {
-    draft.value.pictures.push(picture)
-    editor.value?.focus()
-  } else if (files) void attach(files)
+  if (picture) addPictures([picture])
+  else if (files) attach(files)
 }
 
-defineExpose({ attach, reading })
+defineExpose({ attach })
 
 function submit() {
   if (!ready.value) return
@@ -122,7 +127,7 @@ function submit() {
 
 <template>
   <div v-click-outside="closeMenu" class="composer">
-    <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" allow-image :reading="reading" @pick="pick"
+    <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" allow-image @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
     <form @submit.prevent="submit" @click.self="editor?.focus()" @paste.capture="paste">
       <AgentPictures v-if="draft.pictures.length" v-model="draft.pictures" @copy="copyPicture" @focus-editor="editor?.focus()" />

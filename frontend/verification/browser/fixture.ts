@@ -19,8 +19,8 @@ export function imageTransfer(page: Page, ...images: Buffer[]) {
   }, images.map(file => [...file]))
 }
 
-export async function pasteImage(input: Locator) {
-  const clipboard = await imageTransfer(input.page(), image)
+export async function pasteImage(input: Locator, file: Buffer = image) {
+  const clipboard = await imageTransfer(input.page(), file)
   await input.evaluate((el, clipboardData) => {
     el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
   }, clipboard)

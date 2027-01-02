@@ -125,7 +125,7 @@ onMounted(() => {
     </el-drawer>
     <ResizableColumns class="agent-main" name="agent-canvas" label="调整编辑区宽度" right
       :min="320" :initial="400" :max="720" :reserve="400" :disabled="overlay || !panel?.expanded">
-      <ImageDropZone class="conversation" :disabled="composer?.reading" @files="files => composer?.attach(files)">
+      <ImageDropZone class="conversation" @files="files => composer?.attach(files)">
         <button v-if="compact" class="history-toggle" type="button" aria-label="历史会话" data-tip="历史会话" @click="history = true">
           <History :size="19" />
         </button>

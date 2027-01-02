@@ -7,7 +7,6 @@ import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 
 const props = defineProps<{
   allowImage?: boolean
-  reading?: boolean
   kinds?: readonly Reference['type'][]
   suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean }
 }>()
@@ -40,7 +39,7 @@ const image = { choose: () => emit('image') }
 const showImage = computed(() => props.allowImage && !props.suggestion)
 const options = computed(() => {
   const rows = groups.value.flatMap(group => group.options)
-  return showImage.value && !props.reading ? [image, ...rows] : rows
+  return showImage.value ? [image, ...rows] : rows
 })
 const selected = computed(() => options.value[active.value])
 const status = computed(() => {
@@ -75,7 +74,7 @@ defineExpose({ navigate })
 
 <template>
   <div ref="panel" class="add-menu" role="menu" aria-label="添加内容" @mousedown.prevent>
-    <button v-if="showImage" type="button" tabindex="-1" role="menuitem" :disabled="reading" :class="{ active: selected === image }"
+    <button v-if="showImage" type="button" tabindex="-1" role="menuitem" :class="{ active: selected === image }"
       @mousemove="active = 0" @click="image.choose">
       <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
     </button>
@@ -124,7 +123,6 @@ button {
 .heading { padding: 8px 10px 3px; line-height: 20px; }
 .heading + button { scroll-margin-top: 31px; }
 button.active:enabled { color: var(--color-brand); background: var(--color-brand-soft); }
-button:disabled { opacity: .55; }
 svg { flex: none; color: var(--color-text-secondary); }
 .image-icon { color: var(--color-info); }
 .task, .proof { color: var(--color-success); }
