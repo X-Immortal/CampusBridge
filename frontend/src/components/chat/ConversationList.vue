@@ -95,7 +95,7 @@ async function readConversations() {
       <template #prefix><Search :size="16" aria-hidden="true" /></template>
     </el-input>
     <el-dropdown trigger="click" placement="bottom-end">
-      <button type="button" class="list-action" aria-label="更多私信操作"><MoreHorizontal :size="20" /></button>
+      <button type="button" class="list-action" aria-label="更多私信操作" data-tip="更多私信操作"><MoreHorizontal :size="20" /></button>
       <template #dropdown>
         <el-dropdown-menu>
           <el-dropdown-item :disabled="!inbox.messages || busy" @click="readConversations">
@@ -194,8 +194,8 @@ async function readConversations() {
   height: 32px;
   border-radius: var(--radius-control);
 }
-.list-action:enabled:hover { color: var(--color-brand); }
-.list-action:enabled:hover, .conversation-link:hover { background: var(--color-surface-hover); }
+.list-action:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--color-brand-soft); color: var(--color-brand); }
+.conversation-link:hover { background: var(--color-surface-hover); }
 .thread-sidebar__top { display: flex; align-items: center; gap: 7px; padding: 13px 10px 12px 14px; }
 .thread-sidebar__top .el-input { flex: 1; min-width: 0; }
 .thread-sidebar__top :deep(.el-dropdown) { flex: none; }

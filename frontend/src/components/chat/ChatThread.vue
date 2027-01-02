@@ -252,7 +252,7 @@ void reload()
 .peer-status.online::before { background: var(--color-success); }
 .thread-header__tools { display: flex; margin-left: auto; flex: none; }
 .thread-more-btn { background: none; border: none; color: var(--color-text-secondary); width: 34px; border-radius: 8px; }
-.thread-more-btn:hover { background: var(--color-surface-muted); }
+.thread-more-btn:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--color-brand-soft); color: var(--color-brand); }
 .menu-item-icon { margin-right: 7px; color: var(--color-text-muted); }
 .is-danger { color: var(--color-danger-text); }
 .thread-alert { border-radius: 0; border-inline: none; flex: none; }
@@ -260,9 +260,7 @@ void reload()
 .chat-log { display: flex; flex-direction: column; gap: 14px; padding: 17px 26px 18px; }
 .chat-time {
   align-self: center;
-  padding: 2px 9px;
-  border-radius: 12px;
-  background: #e2e5ed;
+  padding-block: 2px;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   line-height: 1.5;

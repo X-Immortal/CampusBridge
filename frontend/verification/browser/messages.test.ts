@@ -11,6 +11,25 @@ async function openThread(page: Page) {
   return editor
 }
 
+browserTest('私信换行时展开，删回短句或加宽到能放下一行时收起', async page => {
+  await page.setViewportSize({ width: 390, height: 844 })
+  const editor = await openThread(page)
+  const expanded = page.locator('form.expanded').filter({ has: editor })
+  await editor.fill('放一楼就好')
+  await editor.press('Shift+Enter')
+  await expanded.waitFor()
+  await editor.press('Backspace')
+  await expanded.waitFor({ state: 'hidden' })
+  assert.equal(await editor.inputValue(), '放一楼就好')
+
+  const message = '纸箱和文件袋放在一起，方便的话拍张照片发我，谢谢！'
+  await editor.fill(message)
+  await expanded.waitFor()
+  await page.setViewportSize({ width: 1280, height: 820 })
+  await expanded.waitFor({ state: 'hidden' })
+  assert.equal(await editor.inputValue(), message)
+})
+
 browserTest('私信图片已发送但文字失败时只重试文字，支持换行和回车发送', async page => {
   const photos: FormData[] = []
   const texts: unknown[] = []

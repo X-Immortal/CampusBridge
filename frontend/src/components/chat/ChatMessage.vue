@@ -100,7 +100,7 @@ a.msg-context:hover span { text-decoration: underline; }
   border: 0;
   padding: 0;
 }
-.msg-report:hover { color: var(--color-brand); }
+.msg-report:is(:hover, :focus-visible) { color: var(--color-brand); background: var(--color-brand-soft); border-radius: var(--radius-control); }
 @media (hover: hover) {
   .msg-row:not(:hover) .msg-report:not(:focus-visible) { opacity: 0; }
 }
