@@ -137,6 +137,28 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
                      AND NOT (pt.tag <=> JSON_UNQUOTE(JSON_EXTRACT(c.text_snapshot,CONCAT('$.tags[',pt.slot,']')))))
           OR NOT (JSON_LENGTH(c.file_ids) <=> (SELECT COUNT(*) FROM post_files WHERE post_id=p.id)))))
   AND (SELECT COUNT(DISTINCT target_type) FROM reports)=5
+  AND NOT EXISTS (SELECT 1 FROM reports WHERE handled_at<created_at)
+  AND NOT EXISTS (SELECT 1 FROM campus_verifications WHERE reviewed_at<created_at)
+  AND NOT EXISTS (SELECT 1 FROM notifications WHERE read_at<created_at OR read_at>NOW())
+  AND NOT EXISTS (
+    SELECT 1 FROM task_applications a JOIN tasks t ON t.id=a.task_id
+    WHERE 1<>(SELECT COUNT(*) FROM notifications n WHERE n.type='APPLICATION_CREATED'
+      AND n.application_id=a.id AND n.related_id=t.id AND n.receiver_id=t.requester_id
+      AND n.actor_id=a.applicant_id AND n.created_at=a.created_at))
+  AND NOT EXISTS (
+    SELECT 1 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
+    WHERE 1<>(SELECT COUNT(*) FROM notifications n WHERE n.type='PROOF_SUBMITTED'
+      AND n.proof_id=p.id AND n.related_id=t.id AND n.receiver_id=t.requester_id
+      AND n.actor_id=p.submitter_id AND n.created_at=p.submitted_at))
+  AND NOT EXISTS (
+    SELECT 1 FROM files f JOIN (
+      SELECT avatar_file_id file_id, updated_at used_at FROM user_profiles
+      UNION ALL SELECT evidence_file_id, created_at FROM campus_verifications
+      UNION ALL SELECT pf.file_id, p.created_at FROM post_files pf JOIN posts p ON p.id=pf.post_id
+      UNION ALL SELECT pf.file_id, p.submitted_at FROM completion_proof_files pf JOIN completion_proofs p ON p.id=pf.proof_id
+      UNION ALL SELECT file_id, created_at FROM task_dispute_files
+      UNION ALL SELECT file_id, created_at FROM messages
+    ) attachments ON attachments.file_id=f.id WHERE f.created_at>attachments.used_at)
   AND NOT EXISTS (
     SELECT 1 FROM tasks t
     WHERE NOT (t.status <=> (SELECT h.to_status FROM task_histories h WHERE h.task_id=t.id

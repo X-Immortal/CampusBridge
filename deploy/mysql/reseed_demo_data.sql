@@ -350,8 +350,12 @@ INSERT INTO campus_verifications(id,user_id,real_name_cipher,student_number_ciph
 
 UPDATE campus_verifications SET status='REJECTED',reviewer_id=X'01a2d609edca720f87b0a7b59f575e94',reviewed_at=@seed_time - INTERVAL 6 HOUR,
     reject_reason='证明照片右侧被裁掉了，学号最后两位看不清。请补拍完整卡面。' WHERE id=X'01a2d609eed9735ea5294b037842769d';
-UPDATE campus_verifications SET created_at=IF(status<>'VERIFIED',@seed_time - INTERVAL MOD(CRC32(user_id),30) HOUR,@seed_time - INTERVAL 30 DAY);
-UPDATE user_profiles p JOIN users u ON u.id=p.user_id SET p.created_at=u.created_at,p.updated_at=u.created_at;
+UPDATE campus_verifications SET created_at=CASE status
+    WHEN 'VERIFIED' THEN @seed_time - INTERVAL 30 DAY
+    WHEN 'REJECTED' THEN reviewed_at - INTERVAL 1 HOUR
+    ELSE @seed_time - INTERVAL 3 HOUR END;
+UPDATE user_profiles p JOIN users u ON u.id=p.user_id LEFT JOIN files f ON f.id=p.avatar_file_id
+SET p.created_at=u.created_at,p.updated_at=COALESCE(f.created_at,u.created_at);
 UPDATE files f JOIN campus_verifications v ON v.evidence_file_id=f.id SET f.created_at=v.created_at;
 
 INSERT INTO posts(id,author_id,title,content,status,comments_closed,created_at,updated_at) VALUES
@@ -1414,7 +1418,7 @@ INSERT INTO post_interactions(id,user_id,target_type,target_id,type,created_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), u.id,'POST',p.id,kind.action,
        TIMESTAMPADD(SECOND, TIMESTAMPDIFF(SECOND,p.created_at,@seed_time)*MOD(CRC32(u.id)*17+CRC32(p.id),97) DIV 100,p.created_at)
 FROM posts p CROSS JOIN users u CROSS JOIN (SELECT 'LIKE' action UNION ALL SELECT 'MARK') kind
-WHERE p.status='PUBLISHED' AND u.id>X'01a2d609edca720f87b0a7b59f575e94' AND u.id<>p.author_id
+WHERE p.status='PUBLISHED' AND u.role='USER' AND u.id<>p.author_id
   AND MOD(CRC32(CONCAT(p.id,kind.action,u.id)),100) <
       CASE WHEN p.id=X'01a2d609efa0720191cc893aa6b48d9b' THEN IF(kind.action='LIKE' AND u.id=X'01a2d609edee72fe9b4d9564a7f6437b',100,0)
            WHEN p.id=X'01a2d609efa1761f9829b7b4d710252d' THEN IF(kind.action='LIKE' AND u.id IN (X'01a2d609edd07742bfba8857867d0ebc',X'01a2d609edd577429fc65b0d484354fd',X'01a2d609edf771faa10fda5c8cf474ff'),100,0)
@@ -1426,7 +1430,7 @@ INSERT INTO post_interactions(id,user_id,target_type,target_id,type,created_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), u.id,'REPLY',r.id,'LIKE',
        TIMESTAMPADD(SECOND, TIMESTAMPDIFF(SECOND,r.created_at,@seed_time)*MOD(CRC32(u.id)*19+CRC32(r.id),97) DIV 100,r.created_at)
 FROM replies r CROSS JOIN users u
-WHERE u.id>X'01a2d609edca720f87b0a7b59f575e94' AND u.id<>r.author_id
+WHERE u.role='USER' AND u.id<>r.author_id
   AND MOD(CRC32(CONCAT(r.id,'/',u.id)),100)<IF(r.id IN (X'01a2d609f03f73d18b6b3197fbe915d8',X'01a2d609f05174f0a98133cc1a8e646d',X'01a2d609efb176b18ee013abe5951339',X'01a2d609efc375069fd4b865d6869df0',X'01a2d609efdc71f6b78f4b55fae02d32',X'01a2d609f0e373b4b16ab65376f59bb5'),18,MOD(CRC32(r.id),5));
 
 UPDATE replies r SET like_count=(
@@ -2187,23 +2191,28 @@ INSERT INTO conversation_participants(conversation_id,user_id,last_read_sequence
 
 INSERT INTO user_blocks(id,blocker_id,blocked_id) VALUES(X'01a2d609f396721cae1f5f74095a704a',X'01a2d609ede9701b9b59c44370d19158',X'01a2d609edea75ea99bd3cbe86dec8e0'),(X'01a2d609f39775d5bbe1c495e407d5cd',X'01a2d609edcb772e9ce66bd8403ac105',X'01a2d609edfa73ecb882137118107238');
 
-INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,decision_note,target_user_id)
-VALUES(X'01a2d609f2b87491b62baed156a78d95','POST',X'01a2d609eedf74c4bfaed947a90a764d',X'01a2d609edca720f87b0a7b59f575e94','DISMISSED','作者在楼内说明了画图时的朝向，已置顶插座开关的位置。',X'01a2d609edcb772e9ce66bd8403ac105');
+UPDATE files f JOIN completion_proof_files pf ON pf.file_id=f.id JOIN completion_proofs p ON p.id=pf.proof_id
+SET f.created_at=p.submitted_at;
+UPDATE files f JOIN task_dispute_files df ON df.file_id=f.id SET f.created_at=df.created_at;
+UPDATE files f JOIN messages m ON m.file_id=f.id SET f.created_at=m.created_at;
+
+INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,decision_note,target_user_id,handled_at)
+VALUES(X'01a2d609f2b87491b62baed156a78d95','POST',X'01a2d609eedf74c4bfaed947a90a764d',X'01a2d609edca720f87b0a7b59f575e94','DISMISSED','作者在楼内说明了画图时的朝向，已置顶插座开关的位置。',X'01a2d609edcb772e9ce66bd8403ac105',@seed_time);
 INSERT INTO reports(id,reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
-                    evidence_file_ids,status,moderation_decision_id,handled_at)
+                    evidence_file_ids,status,moderation_decision_id,created_at,handled_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), X'01a2d609edce714ba7ed95b0ef8a8f91','POST',p.id,p.author_id,'插座图画反了','从电梯出来靠窗那排应该在右边，担心会带错路。',
        JSON_OBJECT('title',p.title,'content',p.content,'tags',
                    (SELECT JSON_ARRAYAGG(tag) FROM post_tags WHERE post_id=p.id),'status',IF(p.comments_closed, 'CLOSED', p.status)),
-       JSON_ARRAY(BIN_TO_UUID(X'01a2d609ee1d7699a99f7271e9d850b5')),'DISMISSED',X'01a2d609f2b87491b62baed156a78d95',NOW()
+       JSON_ARRAY(BIN_TO_UUID(X'01a2d609ee1d7699a99f7271e9d850b5')),'DISMISSED',X'01a2d609f2b87491b62baed156a78d95',@seed_time - INTERVAL 1 HOUR,@seed_time
 FROM posts p WHERE p.id=X'01a2d609eedf74c4bfaed947a90a764d';
 INSERT INTO reports(id,reporter_id,target_type,target_id,target_owner_id,reason,description,evidence_snapshot,
-                    evidence_file_ids,status,moderation_decision_id,handled_at)
+                    evidence_file_ids,status,moderation_decision_id,created_at,handled_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), X'01a2d609edcb772e9ce66bd8403ac105','MESSAGE',m.id,m.sender_id,'反复推销','我明确拒绝了团购邀请，对方还在发广告。',
        JSON_OBJECT('conversationId',BIN_TO_UUID(m.conversation_id),'targetMessageId',BIN_TO_UUID(m.id),'targetContent',m.content,'messages',
                    (SELECT JSON_ARRAYAGG(JSON_OBJECT('id',BIN_TO_UUID(id),'senderId',BIN_TO_UUID(sender_id),'type',type,'content',content,
                           'contextType',context_type,'contextId',BIN_TO_UUID(context_id),'fileId',BIN_TO_UUID(file_id),'createdAt',DATE_FORMAT(created_at,'%Y-%m-%dT%H:%i:%s')))
                     FROM messages WHERE conversation_id=m.conversation_id)),
-       JSON_ARRAY(),'PENDING',NULL,NULL
+       JSON_ARRAY(),'PENDING',NULL,@seed_time,NULL
 FROM messages m JOIN conversations c ON c.id=m.conversation_id AND c.last_sequence=m.message_sequence WHERE c.id=X'01a2d609f2c973f38f87c862a5ca99cb';
 
 INSERT INTO moderation_decisions(id,target_type,target_id,handler_id,action,severity,decision_note,target_user_id,handled_at)
@@ -2285,36 +2294,24 @@ WHERE r.author_id <> IFNULL(parent.author_id,p.author_id);
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,reply_id,created_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), r.author_id,'REPLY_PINNED','回复已被置顶',p.title,'POST',p.id,p.author_id,r.id,r.created_at + INTERVAL 2 MINUTE
 FROM posts p JOIN replies r ON r.id=p.pinned_reply_id WHERE r.author_id<>p.author_id;
-INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,read_at,created_at)
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), provider_id,'COMPLETION_CONFIRMED','任务已完成',f.title,'TASK',f.id,f.requester_id,
-       @seed_time - INTERVAL 147 HOUR,f.completed_at FROM tasks f WHERE f.id=X'01a2d609f13b74c9b565252a68f6dfb2'
-UNION ALL
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), X'01a2d609edcc71aeb9ad416de5ad5f67','REVIEW_RECEIVED','收到合作评价','对方给出了 5 星评价','TASK',X'01a2d609f13b74c9b565252a68f6dfb2',X'01a2d609edcb772e9ce66bd8403ac105',
-       @seed_time - INTERVAL 143 HOUR,@seed_time - INTERVAL 145 HOUR
-UNION ALL
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.requester_id,'APPLICATION_CREATED','收到新的任务申请',t.title,'TASK',a.task_id,a.applicant_id,
-       IF(a.id=X'01a2d609f1d076bc8b2e28092fb1b2d7',@seed_time - INTERVAL 7 HOUR,a.handled_at),a.created_at
-FROM task_applications a JOIN tasks t ON t.id=a.task_id WHERE a.status<>'WITHDRAWN'
-UNION ALL
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), f.requester_id,'DIRECT_ACCEPTED','任务已确定接单者',f.title,'TASK',f.id,f.provider_id,NULL,f.accepted_at
-FROM tasks f WHERE f.matching_mode='DIRECT_ACCEPT' AND f.provider_id IS NOT NULL
-UNION ALL
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), f.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',f.title,'TASK',f.id,f.provider_id,IF(f.id=X'01a2d609f13c7063a31e5d6b7240ae13',f.updated_at,NULL),p.submitted_at
-FROM tasks f JOIN completion_proofs p ON p.task_id=f.id WHERE f.id IN (X'01a2d609f13c7063a31e5d6b7240ae13',X'01a2d609f1447376af14306dab6659d3');
+INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,application_id,created_at,read_at)
+SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.requester_id,'APPLICATION_CREATED','收到新的任务申请',t.title,'TASK',t.id,
+       a.applicant_id,a.id,a.created_at,a.handled_at
+FROM task_applications a JOIN tasks t ON t.id=a.task_id;
+
+INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,created_at)
+SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), requester_id,'DIRECT_ACCEPTED','任务已确定接单者',title,'TASK',id,provider_id,accepted_at
+FROM tasks WHERE matching_mode='DIRECT_ACCEPT' AND provider_id IS NOT NULL;
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), followee_id,'USER_FOLLOWED','新增关注','有同学关注了你。','USER',follower_id,follower_id,created_at,IF(created_at<@seed_time - INTERVAL 1 DAY,created_at+INTERVAL 1 HOUR,NULL)
 FROM user_follows;
-UPDATE notifications SET proof_id=X'01a2d609f20c761cbb0c15d56435d115' WHERE type='COMPLETION_CONFIRMED';
-UPDATE notifications SET proof_id=IF(related_id=X'01a2d609f13c7063a31e5d6b7240ae13',X'01a2d609f20d75d699fb900c4958394a',X'01a2d609f20e744ab46e192cda90e48b') WHERE type='PROOF_SUBMITTED';
-UPDATE notifications n JOIN task_applications a ON n.related_id=a.task_id AND n.actor_id=a.applicant_id
-SET n.application_id=a.id WHERE n.type='APPLICATION_CREATED';
 UPDATE notifications SET read_at=created_at + INTERVAL 30 MINUTE
 WHERE read_at IS NULL AND type IN ('DIRECT_ACCEPTED','APPLICATION_CREATED') AND created_at<@seed_time - INTERVAL 24 HOUR;
 
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,proof_id,created_at,read_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.requester_id,'PROOF_SUBMITTED','对方已提交完成说明，请验收',t.title,'TASK',t.id,t.provider_id,p.id,p.submitted_at,
        COALESCE(p.rejected_at,t.completed_at)
-FROM completion_proofs p JOIN tasks t ON t.id=p.task_id WHERE p.id>=X'01a2d609f20f72d2b206c569b81d94fd'
+FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
 UNION ALL
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.provider_id,'COMPLETION_REJECTED','请修改后重新提交',p.reject_reason,'TASK',t.id,t.requester_id,p.id,p.rejected_at,
        IF(t.status='PENDING_CONFIRMATION',p.rejected_at+INTERVAL 1 HOUR,NULL)
@@ -2323,7 +2320,7 @@ UNION ALL
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.provider_id,'COMPLETION_CONFIRMED','任务已完成',t.title,'TASK',t.id,t.requester_id,p.id,t.completed_at,
        t.completed_at+INTERVAL 1 HOUR
 FROM completion_proofs p JOIN tasks t ON t.id=p.task_id
-WHERE p.id>=X'01a2d609f20f72d2b206c569b81d94fd' AND t.status='COMPLETED' AND p.rejected_at IS NULL;
+WHERE t.status='COMPLETED' AND p.rejected_at IS NULL;
 
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,negotiation_id,created_at,read_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), IF(n.initiator_id=t.requester_id,t.provider_id,t.requester_id),'NEGOTIATION_REQUESTED','对方申请取消任务',
@@ -2338,12 +2335,13 @@ FROM task_negotiations n JOIN tasks t ON t.id=n.task_id WHERE n.status IN ('ACCE
 
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,created_at,read_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), reviewee_id,'REVIEW_RECEIVED','收到合作评价',CONCAT('对方给出了 ',rating,' 星评价'),
-       'TASK',task_id,reviewer_id,created_at,created_at+INTERVAL 1 HOUR FROM reviews WHERE id<>X'01a2d609f29974cc90843301e41a243d'
+       'TASK',task_id,reviewer_id,created_at,created_at+INTERVAL 1 HOUR FROM reviews
 UNION ALL
-SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), provider_id,'DELIVERY_EXTENDED','交付期限已延长',title,'TASK',id,requester_id,updated_at,NULL FROM tasks WHERE id=X'01a2d609f19b77beab457b320393c0ea'
+SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), t.provider_id,'DELIVERY_EXTENDED','交付期限已延长',t.title,'TASK',t.id,
+       t.requester_id,h.created_at,NULL FROM tasks t JOIN task_histories h ON h.task_id=t.id WHERE h.event_type='EXTENDED'
 UNION ALL
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), requester_id,'OPEN_TIMEOUT_CANCELLED','招募到期，任务已取消',title,'TASK',id,NULL,cancelled_at,
-       cancelled_at+INTERVAL 2 HOUR FROM tasks WHERE id=X'01a2d609f19e772881b751023dbcb0a6';
+       cancelled_at+INTERVAL 2 HOUR FROM tasks WHERE cancellation_reason='RECRUITMENT_TIMEOUT';
 
 INSERT INTO notifications(id,receiver_id,type,title,content,related_type,related_id,actor_id,application_id,created_at,read_at)
 SELECT CONCAT(@uuid_time, (RANDOM_BYTES(10) & @random_mask) | @version_variant), a.applicant_id,CONCAT('APPLICATION_',a.status),
