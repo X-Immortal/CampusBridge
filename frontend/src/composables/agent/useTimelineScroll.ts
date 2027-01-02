@@ -35,7 +35,8 @@ export function useTimelineScroll(thread: Conversation, reducedMotion: Ref<boole
     view.follow = true
     const el = scroller.value
     if (el) {
-      el.scrollTop = el.scrollHeight
+      // 收起动画的位移会暂时增大 scrollHeight，跟随实际排版的底部。
+      el.scrollTop = content.value!.offsetHeight + space.value!.offsetHeight - el.clientHeight
       view.top = el.scrollTop
     }
   }
@@ -50,6 +51,36 @@ export function useTimelineScroll(thread: Conversation, reducedMotion: Ref<boole
     }
     view.top = el.scrollTop
     view.follow = el.scrollHeight - el.scrollTop - el.clientHeight < 40
+  }
+
+  // 手动展开时保持阅读位置，按新布局判断是否还在底部。
+  async function changeLayout(change: () => void) {
+    interrupt()
+    const list = content.value!
+    const before = new Map<Element, number>()
+    if (!reducedMotion.value) {
+      for (const row of list.children) before.set(row, row.getBoundingClientRect().top)
+    }
+    change()
+    await nextTick()
+    const el = scroller.value
+    if (!el) return
+    reserveReplySpace()
+    view.top = el.scrollTop
+    view.follow = el.scrollHeight - view.top - el.clientHeight < 1
+    if (!before.size) return
+
+    const { top, bottom } = el.getBoundingClientRect()
+    const timing = { duration: 180, easing: 'cubic-bezier(.2,.75,.25,1)' }
+    for (const row of list.children) {
+      const rect = row.getBoundingClientRect()
+      const from = before.get(row)
+      if (from == null) {
+        if (rect.top < bottom) row.animate([{ opacity: 0 }, { opacity: 0, offset: 0.5 }, { opacity: 1 }], timing)
+      } else if (from !== rect.top && Math.min(from, rect.top) < bottom && Math.max(from, rect.top) + rect.height > top) {
+        row.animate([{ translate: '0 ' + (from - rect.top) + 'px' }, { translate: 'none' }], timing)
+      }
+    }
   }
 
   function showTurn() {
@@ -113,5 +144,5 @@ export function useTimelineScroll(thread: Conversation, reducedMotion: Ref<boole
     observer.disconnect()
   })
 
-  return { scroll, latest, earlier, interrupt, moving }
+  return { scroll, latest, earlier, interrupt, moving, changeLayout }
 }

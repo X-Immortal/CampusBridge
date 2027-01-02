@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, provide, ref, watch } from 'vue'
+import { computed, provide, ref, watch } from 'vue'
 import { useMediaQuery } from '@/composables/useMediaQuery'
 import { ArrowDown, Hand, MessageCircleQuestionMark } from '@lucide/vue'
 import type { Conversation } from '@/composables/agent/thread'
@@ -24,7 +24,7 @@ import ToolReceipt from './ToolReceipt.vue'
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, controls, send } = props.thread
-const { scroll, latest, earlier, interrupt, moving } = useTimelineScroll(props.thread, reducedMotion)
+const { scroll, latest, earlier, interrupt, moving, changeLayout } = useTimelineScroll(props.thread, reducedMotion)
 const running = computed(() => log.state === 'running' && view.connected && !view.error && !view.stopping)
 const index = computed(() => indexTimeline(log))
 const expanded = ref(new Set<string>())
@@ -41,10 +41,10 @@ provide(conversationSurfaces, {
   submit: action => { void send({ type: 'action', action }) }
 })
 
-async function toggle(start: string) {
-  if (!expanded.value.delete(start)) expanded.value.add(start)
-  await nextTick()
-  scroll()
+function toggle(start: string) {
+  void changeLayout(() => {
+    if (!expanded.value.delete(start)) expanded.value.add(start)
+  })
 }
 
 const activeQuestion = ref<string>()

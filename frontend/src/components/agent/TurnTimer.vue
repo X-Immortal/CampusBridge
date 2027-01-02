@@ -37,4 +37,7 @@ const label = computed(() => {
 button.timer { padding: 0; background: transparent; border: 0; cursor: pointer; }
 button.timer:hover { color: var(--color-brand); }
 button[aria-expanded="true"] svg { transform: rotate(90deg); }
+@media (prefers-reduced-motion: no-preference) {
+  button.timer svg { transition: transform 180ms ease-out; }
+}
 </style>

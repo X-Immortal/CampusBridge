@@ -180,6 +180,7 @@ browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采�
   const task = { id: 144, uri: 'cb://task/144', title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
   const turnStartedAt = new Date().toISOString()
   await setup(page, detail({ timeline: [
+    { kind: 'message', itemId: 'message:previous', role: 'user', content: '上一轮消息\n'.repeat(40) },
     { turnStartedAt, kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
     { turnStartedAt, kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
     { turnStartedAt, kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: 15 } },
@@ -189,7 +190,21 @@ browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采�
   await page.goto(url)
   await page.getByRole('link', { name: '我的草稿' }).waitFor()
   assert.equal(await page.locator('.tool-step').count(), 0)
-  await button(page, '已工作 10 秒').click()
+  const timer = button(page, '已工作 10 秒')
+  const positions = () => page.locator('.transcript').evaluate(async list => {
+    await new Promise(requestAnimationFrame)
+    await Promise.all(list.getAnimations({ subtree: true }).map(animation => animation.finished))
+    return ['.timer', '.assistant'].map(selector => list.querySelector(selector)!.getBoundingClientRect().top)
+  })
+  assert.ok(await page.locator('.timeline .scroll').evaluate(el => el.scrollTop > 0 && el.scrollHeight - el.clientHeight - el.scrollTop < 1))
+  const [start, answer] = await positions()
+  await timer.click()
+  const [expanded, pushed] = await positions()
+  assert.equal(expanded, start)
+  assert.ok(pushed > answer)
+  await timer.click()
+  assert.deepEqual(await positions(), [start, answer])
+  await timer.click()
   const draftLink = page.getByRole('link', { name: '查看草稿', exact: true })
   const taskLink = page.getByRole('link', { name: '查看任务', exact: true })
   assert.equal(await draftLink.getAttribute('href'), '/workspace/drafts/15')
