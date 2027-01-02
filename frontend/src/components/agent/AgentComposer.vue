@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, toRef } from 'vue'
+import { computed, ref, toRef } from 'vue'
 import { ClickOutside as vClickOutside } from 'element-plus'
 import { ArrowUp, LoaderCircle, Play, Plus, Square, X } from '@lucide/vue'
+import { useComposerWrap } from '@/composables/useComposerWrap'
 import { useReferenceMenu } from '@/composables/useReferenceMenu'
 import type { Picture } from '@/composables/agent/input'
 import type { Conversation } from '@/composables/agent/thread'
@@ -24,7 +25,7 @@ function changeMode(confirm: boolean) {
   else initialMode.value = confirm
 }
 const fileInput = ref<HTMLInputElement>()
-const { editor, adding, picking, menuOpen, closeMenu, pick, menuKey } = useReferenceMenu()
+const { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey } = useReferenceMenu()
 
 const reading = ref(false)
 const running = computed(() => props.thread?.log.state === 'running')
@@ -50,15 +51,8 @@ const showStop = computed(() => props.thread?.view.stopping
   || (!hasMessage.value && (waiting.value || (running.value && !viewer.value))))
 const stopLabel = computed(() => waiting.value ? '停止全部等待' : '停止')
 const showContinue = computed(() => props.thread?.view.canContinue && !hasMessage.value)
-const wrapped = ref(false)
+const wrapped = useComposerWrap()
 const expanded = computed(() => wrapped.value || !!draft.value.pictures.length || draft.value.text.includes('](cb://'))
-const measure = ref<HTMLElement>()
-// Measure against the compact row even when the editor spans the full width.
-const observer = new ResizeObserver(([entry]) => {
-  wrapped.value = entry.contentRect.height > Math.ceil(parseFloat(getComputedStyle(entry.target).lineHeight))
-})
-onMounted(() => observer.observe(measure.value!))
-onBeforeUnmount(() => observer.disconnect())
 
 const sources = computed(() => draft.value.pictures.map(({ source }) => 'data:' + source.mimeType + ';base64,' + source.value))
 
@@ -111,7 +105,7 @@ function submit() {
 
 <template>
   <div v-click-outside="closeMenu" class="composer">
-    <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
+    <ReferenceMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" allow-image :reading="reading" @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
     <form @submit.prevent="submit" @click.self="editor?.focus()">
       <div v-if="sources.length" class="pictures" @click.self="editor?.focus()">
@@ -146,7 +140,7 @@ function submit() {
       </div>
     </form>
     <ReferencePicker v-if="picking" :kind="picking"
-      @select="editor?.insert($event)" @close="picking = undefined; editor?.endPick(); editor?.focus()" />
+      @select="editor?.insert($event)" @close="closePicker" />
   </div>
 </template>
 

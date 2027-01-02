@@ -5,7 +5,12 @@ import type { ReferenceGroup } from '@/composables/referenceOptions'
 import { namedReference, referenceKinds, type Reference } from '@/composables/references'
 import LoadingIndicator from '@/components/shared/LoadingIndicator.vue'
 
-const props = defineProps<{ reading?: boolean; kinds?: readonly Reference['type'][]; suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean } }>()
+const props = defineProps<{
+  allowImage?: boolean
+  reading?: boolean
+  kinds?: readonly Reference['type'][]
+  suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean }
+}>()
 const emit = defineEmits<{ pick: [kind: Reference['type']]; select: [item: Reference]; image: [] }>()
 const panel = ref<HTMLElement>()
 const active = ref(0)
@@ -32,9 +37,10 @@ const groups = computed(() => {
   return groups.filter(group => group.options.length)
 })
 const image = { choose: () => emit('image') }
+const showImage = computed(() => props.allowImage && !props.suggestion)
 const options = computed(() => {
   const rows = groups.value.flatMap(group => group.options)
-  return props.suggestion || props.kinds || props.reading ? rows : [image, ...rows]
+  return showImage.value && !props.reading ? [image, ...rows] : rows
 })
 const selected = computed(() => options.value[active.value])
 const status = computed(() => {
@@ -69,7 +75,7 @@ defineExpose({ navigate })
 
 <template>
   <div ref="panel" class="add-menu" role="menu" aria-label="添加内容" @mousedown.prevent>
-    <button v-if="!suggestion && !props.kinds" type="button" tabindex="-1" role="menuitem" :disabled="reading" :class="{ active: selected === image }"
+    <button v-if="showImage" type="button" tabindex="-1" role="menuitem" :disabled="reading" :class="{ active: selected === image }"
       @mousemove="active = 0" @click="image.choose">
       <ImagePlus class="image-icon" :size="19" />添加图片<span>从设备中选择照片或截图</span>
     </button>

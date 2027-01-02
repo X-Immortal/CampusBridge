@@ -4,6 +4,7 @@ import ReferenceEditor from '@/components/references/ReferenceEditor.vue'
 import ReferenceMenu from '@/components/references/ReferenceMenu.vue'
 import ReferencePicker from '@/components/references/ReferencePicker.vue'
 import BusinessReference from '@/components/references/BusinessReference.vue'
+import { useComposerWrap } from '@/composables/useComposerWrap'
 import { useReferenceMenu } from '@/composables/useReferenceMenu'
 import { namedReference, type Reference } from '@/composables/references'
 import { sourceReference } from '@/composables/useChatTitles'
@@ -28,7 +29,7 @@ const props = defineProps<{
 }>()
 const emit = defineEmits<{ sent: [message: Schema<'MessageView'>]; typing: [value: string]; clearContext: [] }>()
 const drafts = useChatDraftsStore()
-const { editor, adding, picking, menuOpen, closeMenu, pick, menuKey } = useReferenceMenu()
+const { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey } = useReferenceMenu()
 const searchKinds = ['task', 'post', 'user'] as const
 const kinds = [...searchKinds, 'reply'] as const
 const draft = computed({
@@ -83,18 +84,8 @@ function paste(event: ClipboardEvent) {
   selectImage(event.clipboardData.files)
 }
 
-const wrapped = ref(false)
+const wrapped = useComposerWrap()
 const expanded = computed(() => wrapped.value || draft.value.some(item => typeof item !== 'string'))
-const measure = ref<HTMLElement>()
-// 展开后的输入框占满整行，收起条件始终按两侧按钮之间的宽度判断。
-watch(measure, (element, _, cleanup) => {
-  if (!element) return
-  const observer = new ResizeObserver(([entry]) => {
-    wrapped.value = entry.contentRect.height > parseFloat(getComputedStyle(element).lineHeight)
-  })
-  observer.observe(element)
-  cleanup(() => observer.disconnect())
-})
 
 useUnsavedChanges(() => !!image.value, () => busy.value, { preserveOnQueryChange: true })
 useBeforeUnload(() => !!text.value.trim())
@@ -130,7 +121,7 @@ async function send() {
     <ReferenceMenu v-if="menuOpen" ref="menu" :kinds="kinds" :suggestion="editor?.suggestion" @pick="pick"
       @select="editor?.insert([$event]); editor?.focus()" />
     <ReferencePicker v-if="picking" :kind="picking"
-      @select="editor?.insert($event)" @close="picking = undefined; editor?.endPick(); editor?.focus()" />
+      @select="editor?.insert($event)" @close="closePicker" />
     <form class="composer" :class="{ expanded }" @submit.prevent="send"
       @dragover.prevent @drop.prevent="selectImage($event.dataTransfer?.files)" @paste.capture="paste">
       <div v-if="context" class="draft-context">

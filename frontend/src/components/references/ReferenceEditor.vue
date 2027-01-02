@@ -33,9 +33,8 @@ function referenceNode(item: Reference): JSONContent {
   return { type: 'reference', attrs: { item } }
 }
 
-function inlineContent(value: string | (string | Reference)[]) {
+function inlineContent(parts: (string | Reference)[]) {
   const nodes: JSONContent[] = []
-  const parts = typeof value === 'string' ? structured ? [value] : referenceParts(value) : value
   for (const part of parts) {
     if (typeof part !== 'string') {
       nodes.push(referenceNode(part))
@@ -50,7 +49,8 @@ function inlineContent(value: string | (string | Reference)[]) {
 }
 
 function draftContent(value: typeof model.value) {
-  return { type: 'doc', content: [{ type: 'paragraph', content: inlineContent(value) }] }
+  const parts = typeof value === 'string' ? referenceParts(value) : value
+  return { type: 'doc', content: [{ type: 'paragraph', content: inlineContent(parts) }] }
 }
 
 function readParts(doc: import('@tiptap/pm/model').Node) {
@@ -129,7 +129,7 @@ const editor = useEditor({
     },
     handlePaste(_, event) {
       const value = event.clipboardData?.getData('text/plain')
-      if (value) editor.value?.commands.insertContent(inlineContent(value))
+      if (value) editor.value?.commands.insertContent(inlineContent(structured ? [value] : referenceParts(value)))
       return true
     }
   },

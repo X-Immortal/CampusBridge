@@ -21,6 +21,12 @@ export function useReferenceMenu() {
     editor.value?.beginPick()
   }
 
+  function closePicker() {
+    picking.value = undefined
+    editor.value?.endPick()
+    editor.value?.focus()
+  }
+
   function menuKey(event: KeyboardEvent) {
     if (!menu.value || event.isComposing || event.keyCode === 229 || event.shiftKey) return
     if (event.key === 'Escape' || event.key === 'Tab') closeMenu()
@@ -31,5 +37,5 @@ export function useReferenceMenu() {
     }
   }
 
-  return { editor, adding, picking, menuOpen, closeMenu, pick, menuKey }
+  return { editor, adding, picking, menuOpen, closeMenu, pick, closePicker, menuKey }
 }
