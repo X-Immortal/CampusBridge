@@ -12,7 +12,8 @@ import { exitSuggestion, Suggestion, type SuggestionProps } from '@tiptap/sugges
 import { EditorContent, useEditor, VueNodeViewRenderer } from '@tiptap/vue-3'
 import { searchReferences, type ReferenceGroup } from '@/composables/referenceOptions'
 import { referenceLabel, referenceMarkdown, referenceParts, type Reference } from '@/composables/references'
-import { draftImage } from './draftImage'
+import { createDraftImage, maxDraftImages } from './draftImage'
+import { structuredClipboard } from './structuredClipboard'
 import ReferenceNode from '@/components/references/ReferenceNode.vue'
 
 const props = defineProps<{
@@ -20,6 +21,7 @@ const props = defineProps<{
   label: string
   searchKinds?: readonly Reference['type'][]
   mobileNewline?: boolean
+  imageLimit?: number
 }>()
 const emit = defineEmits<{ submit: [] }>()
 type DraftPart = string | Reference | File
@@ -129,13 +131,17 @@ let lastUpdate: typeof model.value | undefined
 const editor = useEditor({
   extensions: [
     Document, Paragraph, Text, HardBreak, UndoRedo, reference,
-    ...(structured ? [draftImage, Dropcursor.configure({ width: 2, color: 'var(--color-brand)' })] : [])
+    ...(structured ? [
+      createDraftImage(() => props.imageLimit ?? maxDraftImages),
+      Dropcursor.configure({ width: 2, color: 'var(--color-brand)' })
+    ] : [])
   ],
   content: draftContent(model.value),
   onCreate: ({ editor }) => editor.commands.setTextSelection(editor.state.doc.content.size - 1),
   editorProps: {
     attributes: { role: 'textbox', 'aria-multiline': 'true', 'aria-label': props.label, placeholder: props.placeholder },
     handleDOMEvents: {
+      ...(structured ? structuredClipboard() : {}),
       // Leave IME confirmation to the browser, including when the editor has no active composition yet.
       keydown: (_, event) => event.isComposing || event.keyCode === 229
     },

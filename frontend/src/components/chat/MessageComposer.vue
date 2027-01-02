@@ -35,6 +35,8 @@ const kinds = [...searchKinds, 'reply'] as const
 const draft = shallowRef<(string | Reference | File)[]>(drafts.drafts[props.conversationId] ?? [])
 const inlineText = computed(() => draft.value.filter((part): part is string | Reference => !(part instanceof File)))
 watch(inlineText, parts => { drafts.drafts[props.conversationId] = parts })
+const uploading = ref(0)
+const imageLimit = computed(() => maxDraftImages - uploading.value)
 const imageCount = computed(() => draft.value.length - inlineText.value.length)
 const text = computed(() => inlineText.value.map(part => typeof part === 'string' ? part : '@').join(''))
 const picker = ref<HTMLInputElement>()
@@ -55,10 +57,11 @@ function messagePart(item: string | Reference): Schema<'MessageInput'> {
 
 const { busy, run } = useAction()
 const length = computed(() => text.value.length + (source.value ? 1 : 0))
-const canSend = computed(() => length.value <= 2000 && !busy.value && !props.blocked && (imageCount.value > 0 || !!text.value.trim()))
+const canSend = computed(() => !busy.value && !props.blocked && length.value <= 2000
+  && (imageCount.value > 0 || !!text.value.trim()))
 
 function selectImages(files?: FileList | null, drop?: DragEvent) {
-  if (!files?.length || busy.value) return
+  if (!files?.length) return
   const selected = Array.from(files)
   const error = selected.map(imageError).find(Boolean)
   if (error) return notify('warning', error)
@@ -90,21 +93,25 @@ async function send() {
   const files: File[] = []
   const content: Schema<'MessageInput'>[] = []
   if (source.value) content.push(source.value)
+  const imagesOnly = !text.value.trim()
   for (const part of current) {
     if (part instanceof File) {
       content.push({ type: 'image', index: files.length })
       files.push(part)
-    } else content.push(messagePart(part))
+    } else if (!imagesOnly) content.push(messagePart(part))
   }
-  await run(async () => {
+  if (!window.matchMedia('(pointer: coarse)').matches) editor.value?.focus()
+  uploading.value = files.length
+  draft.value = []
+  const sent = await run(async () => {
     emit('sent', await sendMessage(props.conversationId, { content }, files))
-    if (draft.value === current) draft.value = []
     if (props.source) emit('clearSource')
   })
-  if (!window.matchMedia('(pointer: coarse)').matches) editor.value?.focus()
+  uploading.value = 0
+  if (!sent) draft.value = draft.value.length ? [...current, '\n', ...draft.value] : current
 }
 
-defineExpose({ selectImages, busy })
+defineExpose({ selectImages })
 </script>
 
 <template>
@@ -116,15 +123,15 @@ defineExpose({ selectImages, busy })
       @select="editor?.insert($event)" @close="closePicker" />
     <form class="composer" :class="{ expanded }" @submit.prevent="send"
       @paste.capture="paste">
-      <div v-if="props.source" class="draft-source">
+      <div v-if="props.source && !busy" class="draft-source">
         <ActionWarning v-if="sourceTitle === null">{{ props.source.type === 'post' ? '帖子' : '任务' }}暂时无法引用，只会发送你的消息。</ActionWarning>
-        <BusinessReference v-if="source" :item="namedReference(source, sourceTitle)" :removable="!busy"
+        <BusinessReference v-if="source" :item="namedReference(source, sourceTitle)" removable
           remove-label="取消引用" @remove="emit('clearSource')" />
-        <button v-else type="button" :disabled="busy" aria-label="取消引用" data-tip="取消引用" @click="emit('clearSource')"><X :size="15" /></button>
+        <button v-else type="button" aria-label="取消引用" data-tip="取消引用" @click="emit('clearSource')"><X :size="15" /></button>
       </div>
       <input ref="picker" type="file" multiple :accept="imageAccept" hidden @change="pickImage" />
       <div class="tools">
-        <button type="button" :disabled="busy || imageCount >= maxDraftImages" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
+        <button type="button" :disabled="imageCount >= imageLimit" aria-label="选择图片" data-tip="选择图片，也可粘贴或拖入"
           @click="picker?.click()"><ImageIcon :size="21" :stroke-width="1.8" /></button>
         <button type="button" aria-label="添加引用" data-tip="添加引用，也可输入 @" aria-haspopup="menu"
           :aria-expanded="menuOpen" @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true">
@@ -132,7 +139,7 @@ defineExpose({ selectImages, busy })
         </button>
       </div>
       <span ref="measure" class="measure" aria-hidden="true" :data-text="text" />
-      <ReferenceEditor ref="editor" v-model="draft" class="editor" label="私信消息" placeholder="发消息…" mobile-newline
+      <ReferenceEditor ref="editor" v-model="draft" class="editor" label="私信消息" placeholder="发消息…" mobile-newline :image-limit="imageLimit"
         :search-kinds="searchKinds" @submit="send" @keydown.capture="menuKey" @focusin="adding = false" />
       <small v-if="length > 1900" class="muted">{{ length }} / 2000</small>
       <button class="send" type="submit" :disabled="!canSend" data-tip="Enter 发送，Shift + Enter 换行">{{ busy ? '发送中' : '发送' }}</button>

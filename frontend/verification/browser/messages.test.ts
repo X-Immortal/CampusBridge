@@ -2,6 +2,12 @@ import assert from 'node:assert/strict'
 import type { Page, WebSocketRoute } from 'playwright'
 import { browserTest, button, formData, image, result } from './fixture'
 
+async function messageData(form: FormData) {
+  const data = form.get('data')
+  assert.ok(data instanceof File)
+  return JSON.parse(await data.text())
+}
+
 async function waitForPhotos(page: Page, count: number) {
   await page.waitForFunction(expected => {
     const photos = document.querySelectorAll<HTMLImageElement>('img[alt="私信图片"]')
@@ -78,6 +84,10 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
   await page.keyboard.insertText('能不能帮忙@取件')
   await menu.getByText('图书馆取件').click()
   await page.keyboard.insertText('？')
+  await editor.press('Control+a')
+  await editor.press('Control+x')
+  await editor.press('Control+v')
+  assert.equal(await editor.getByRole('link').count(), 2)
   await editor.press('Enter')
   await page.getByText('该任务暂不可见').waitFor()
   await page.getByRole('link', { name: '林同学', exact: true }).waitFor()
@@ -86,6 +96,52 @@ browserTest('私信 @ 插入多种引用，只发送有序标识并按查看权�
     { type: 'text', text: '能不能帮忙' }, { type: 'task', taskId: 9 }, { type: 'text', text: '？' }
   ] }])
   assert.equal(await editor.textContent(), '')
+})
+
+browserTest('私信上传期间续写下一条，成功后只保留新草稿', async page => {
+  const editor = await openThread(page)
+  let finish!: () => void
+  const pending = new Promise<void>(resolve => { finish = resolve })
+  await page.route('**/api/v1/conversations/3/messages', async route => {
+    await pending
+    await result(route, { id: 2, senderId: 2, conversationId: 3, content: [{ type: 'text', text: '已送达' }] })
+  })
+  await editor.fill('已送达')
+  await page.locator('input[type=file]').setInputFiles({ name: 'photo.png', mimeType: 'image/png', buffer: image })
+  await editor.press('Enter')
+  await editor.pressSequentially('下一条')
+  finish()
+  await page.locator('.msg-bubble').getByText('已送达').waitFor()
+  assert.equal(await editor.textContent(), '下一条')
+  assert.equal(await editor.getByAltText('待发送图片').count(), 0)
+})
+
+browserTest('私信发送中的图片占用额度，失败后恢复原图和续写内容', async page => {
+  const editor = await openThread(page)
+  let fail!: () => void
+  const pending = new Promise<void>(resolve => { fail = resolve })
+  await page.route('**/api/v1/conversations/3/messages', async route => {
+    await pending
+    await route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '图文发送失败' } })
+  })
+  const picker = page.locator('input[type=file]')
+  const files = Array.from({ length: 9 }, (_, i) => ({ name: i + '.png', mimeType: 'image/png', buffer: image }))
+  await editor.fill('第一条')
+  await picker.setInputFiles(files)
+  await editor.press('Control+a')
+  await editor.press('Control+c')
+  await editor.press('End')
+  await editor.press('Enter')
+  assert.ok(await button(page, '选择图片').isDisabled())
+  await editor.pressSequentially('下一条')
+  await editor.press('Control+v')
+  await page.getByText('还有图片正在发送，请稍后再添加').waitFor()
+  assert.equal(await editor.getByAltText('待发送图片').count(), 0)
+  fail()
+  await page.getByText('图文发送失败').waitFor()
+  assert.equal(await editor.textContent(), '第一条下一条')
+  assert.equal(await editor.getByAltText('待发送图片').count(), 9)
+  assert.ok(await button(page, '发送').isEnabled())
 })
 
 browserTest('图文私信单次提交，发送失败后保留正文和全部图片供重试', async page => {
@@ -124,9 +180,7 @@ browserTest('图文私信单次提交，发送失败后保留正文和全部图�
   await waitForPhotos(page, 2)
   assert.equal(requests.length, 2)
   for (const form of requests) {
-    const data = form.get('data')
-    assert.ok(data instanceof File)
-    assert.deepEqual(JSON.parse(await data.text()), { content: [before, { type: 'image', index: 0 }, { type: 'image', index: 1 }, after] })
+    assert.deepEqual(await messageData(form), { content: [before, { type: 'image', index: 0 }, { type: 'image', index: 1 }, after] })
     assert.deepEqual(form.getAll('files').map(file => file instanceof File && file.name), ['a.png', 'c.png'])
   }
 })
@@ -199,9 +253,7 @@ browserTest('私信拖动、剪切粘贴图片后按新顺序发送原文件', a
   const request = page.waitForRequest('**/api/v1/conversations/3/messages')
   await button(page, '发送').click()
   const form = await formData(await request)
-  const data = form.get('data')
-  assert.ok(data instanceof File)
-  assert.deepEqual(JSON.parse(await data.text()), { content: [
+  assert.deepEqual(await messageData(form), { content: [
     { type: 'image', index: 0 }, { type: 'text', text: '图示' }, { type: 'image', index: 1 }
   ] })
   assert.deepEqual(form.getAll('files').map(file => file instanceof File && file.name), ['b.png', 'a.png'])
@@ -214,9 +266,11 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   await page.route('**/api/v1/conversations/3/messages', async route => {
     const form = await formData(route.request())
     assert.equal(form.getAll('files').length, 9)
+    assert.deepEqual((await messageData(form)).content, photos.map((_, index) => ({ type: 'image', index })))
     return result(route, { id: 2, senderId: 2, conversationId: 3, content: photos })
   })
-  await openThread(page)
+  const editor = await openThread(page)
+  await editor.fill('  ')
   const picker = page.locator('input[type=file]')
   const files = photos.map(({ fileId }) => ({ name: fileId + '.png', mimeType: 'image/png', buffer: image }))
   await picker.setInputFiles(files.slice(0, 8))
