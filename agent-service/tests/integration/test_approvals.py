@@ -221,7 +221,7 @@ async def test_each_release_decision_requires_approval(agent, action, initiator,
     _, done = await run(client, thread, resume=approval(events))
     assert [sent for _, url, sent, _ in stub.calls if url == path] == [body]
     result = next(json.loads(e["content"]) for e in done if e["type"] == "TOOL_CALL_RESULT")
-    assert result == handled
+    assert result == {**handled, "taskId": 69, "uri": "cb://negotiation/69/7"}
 
 
 async def test_invalid_write_fields_do_not_open_an_approval(agent):

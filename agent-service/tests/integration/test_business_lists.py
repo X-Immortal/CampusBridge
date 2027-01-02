@@ -105,6 +105,10 @@ async def test_my_applications_passes_filters_to_the_paged_endpoint(agent):
     model.enqueue(tool_call("list_my_applications", args))
     _, events = await run(client, await create_thread(client), "按申请时间正序看第二条快递申请")
     (result,) = [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
+    item = result["items"][0]
+    assert item["application"].pop("uri") == "cb://application/69/81"
+    assert item["task"].pop("uri") == "cb://task/69"
+    assert item["task"]["requesterReputation"].pop("uri") == "cb://user/101"
     assert result == page
     assert [call[:2] for call in stub.calls] == [("GET", path)]
     assert dict(stub.queries[0]) == {key: str(value) for key, value in args.items()}
@@ -139,6 +143,10 @@ async def test_fulfillments_use_one_page_of_business_summaries(settings):
         _, events = await run(client, thread, "查看我的履约")
         assert finished(events)
         page = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
+        for item in page["items"]:
+            assert item.pop("uri") == f"cb://task/{item['id']}"
+            assert item["requesterReputation"].pop("uri") == "cb://user/101"
+            assert item["providerReputation"].pop("uri") == "cb://user/11"
         assert page["items"] == rows
         assert [c[1] for c in stub.calls] == ["/users/me/tasks"]
         assert dict(stub.queries[-1]) == {
@@ -246,7 +254,8 @@ async def test_task_detail_reads_both_reputations_without_profile_requests(agent
     _, events = await run(client, thread, "看任务和双方的合作记录")
     assert [c[1] for c in stub.calls] == ["/tasks/69"]
     result = next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT")
-    assert result["requesterReputation"] == reputation(101, completedCount=5)
+    assert result["requesterReputation"] == reputation(101, completedCount=5, uri="cb://user/101")
+    assert result["providerReputation"].pop("uri") == "cb://user/202"
     assert result["providerReputation"] == stub.task["providerReputation"]
 
 
@@ -303,9 +312,10 @@ async def test_public_profile_and_reviews_are_independent_queries(agent):
     model.enqueue(tool_call("get_user_public_profile", {"userId": 202}))
     _, events = await run(client, thread, "她擅长什么？")
     assert [c[1] for c in stub.calls] == ["/users/202/profile"]
-    assert (
-        next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT") == profile
-    )
+    assert next(json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT") == {
+        **profile,
+        "uri": "cb://user/202",
+    }
     model.enqueue(tool_call("list_user_reviews", {"userId": 202, "page": 2, "size": 5}, "reviews"))
     _, events = await run(client, thread, "再看看第二页的合作评价")
     assert stub.calls[-1][1] == "/users/202/reviews"

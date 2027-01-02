@@ -42,7 +42,7 @@ Vue 3 和 Element Plus 承载会话、提问、确认面板与编辑区外壳。
 
 草稿按会话保存带行内引用的文字和图片。编辑器在文字与引用节点之间保留选区，加号菜单和 @ 搜索共用引用插入逻辑。用户气泡仅解释业务引用，其他文字按原样展示。
 
-进入助手页面时加载 Markdown 渲染器。Markstream 使用 [KaTeX](https://katex.org/) 排版助手正文中的行内公式和独立公式，代码中的公式保留原文。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#21-业务对象引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。业务图片通过 1.0 的受保护接口读取。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
+进入助手页面时加载 Markdown 渲染器。Markstream 使用 [KaTeX](https://katex.org/) 排版助手正文中的行内公式和独立公式，代码中的公式保留原文。按 `messageId` 将文本增量追加到对应消息，向 Markdown 组件传入累计正文。最新回复使用 Markstream 的平滑显示功能，长文本加速显示。历史消息、停止后的已有内容以及系统开启“减少动态效果”时的回复直接显示。流式与历史内容使用相同的[HTML 转义策略](https://markstream.simonhe.me/guide/security)，设置 `html-policy="escape"`。助手正文的链接节点将 [`cb:` 业务引用](../api-guide.md#21-业务对象引用)交给已有的引用组件，普通链接沿用 Markstream 渲染。链接节点、图片节点和工具回执共用[图片 URI](../api-guide.md#24-业务图片读取回执)解析规则。完整、有效的引用通过业务图片组件访问 1.0 接口，内嵌图片在渲染时加载，链接在点击后加载。工具回执的执行状态读取 `TOOL_CALL_RESULT.metadata.status`。提问、审批及工具回执使用独立的 Vue 组件，按问题编号或工具调用编号关联历史。
 
 从 `ACTIVITY_SNAPSHOT` 读取 `a2ui-surface` 界面事件。`presentation: inline` 的完整快照按 `surfaceId` 在当前会话中索引。历史页的 `referencedSurfaces` 写入同一索引。内嵌界面按 `surfaceId` 复用，提交后恢复只读快照。Canvas 冲突预览按 `surfaceId` 和 `revision` 更新。Markstream 解析到独立的[界面引用](../api-guide.md#51-内嵌界面)段落时，将对应快照交给 A2UI SDK 渲染。Vue 持有模型引用，绑定值由 Web Core 维护。
 

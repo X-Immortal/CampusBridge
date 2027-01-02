@@ -4,6 +4,7 @@ import {
   Image, MessageCircle, PanelRight, Search, Send, Star, Trash2, UserRound, Users, Wrench
 } from '@lucide/vue'
 import type { RouteLocationRaw } from 'vue-router'
+import { imagePath } from './imageReference'
 import { referenceRoute } from '../references'
 import type { AgentSchema } from '@/api/agent'
 
@@ -102,17 +103,6 @@ function isId(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
 }
 
-function imagePath(name: string, data: Data) {
-  const { userId, conversationId, messageId, postId, fileId, taskId, proofId, id } = data
-  switch (name) {
-    case 'read_user_avatar': return isId(userId) ? '/api/v1/users/' + userId + '/avatar' : undefined
-    case 'read_message_image': return [conversationId, messageId].every(isId) ? `/api/v1/conversations/${conversationId}/messages/${messageId}/image` : undefined
-    case 'read_post_image': return [postId, fileId].every(isId) ? `/api/v1/posts/${postId}/images/${fileId}` : undefined
-    case 'read_completion_image': return [taskId, proofId, fileId].every(isId) ? `/api/v1/tasks/${taskId}/completion/${proofId}/images/${fileId}` : undefined
-    case 'read_dispute_image': return [id, fileId].every(isId) ? `/api/v1/disputes/${id}/images/${fileId}` : undefined
-  }
-}
-
 function relatedRecord(name: string, data: Data): { label: string; to: RouteLocationRaw } | undefined {
   if (name === 'get_post_detail' && isData(data.post)) data = data.post
   const { id, postId, title } = data
@@ -194,7 +184,7 @@ export function receipt(result: AgentSchema<'ToolResultItem'>, call?: AgentSchem
     return { title: title + ' · 已完成', icon, record, fields: fields.length ? Object.fromEntries(fields) : undefined }
   }
 
-  const image = imagePath(name, data)
+  const image = imagePath(data.uri)
   const summary = image && typeof data.message === 'string' ? data.message
     : querySummary(name, value, data, call?.arguments.keyword)
   return { title: summary, icon, image, record }

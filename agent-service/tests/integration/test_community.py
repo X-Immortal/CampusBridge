@@ -1,3 +1,5 @@
+import json
+
 from core_data import CREATED_AT
 from scripted import (
     BusinessStub,
@@ -60,14 +62,24 @@ def reply_view(reply_id, content, **fields):
 
 async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(settings):
     stub = BusinessStub()
-    post = post_view(pinnedReplyId=11, replyCount=2)
+    post = post_view(
+        pinnedReplyId=11, replyCount=2, imageCount=1, authorAvatarUrl="/api/v1/users/202/avatar"
+    )
     child = reply_view(12, "周末也开", rootReplyId=11, parentReplyId=11)
     root = reply_view(11, "图书馆九点开门", childCount=1, childPreview=[child])
     stub.routes[("GET", "/posts/73")] = {
         "post": post,
         "pinnedReply": root,
         "pinnedReplyId": 11,
-        "images": [],
+        "images": [
+            {
+                "id": 7,
+                "fileName": "cat.png",
+                "size": 42,
+                "contentType": "image/png",
+                "fileUrl": "/api/v1/posts/73/images/7",
+            }
+        ],
         "likedByCurrentUser": False,
         "markedByCurrentUser": False,
     }
@@ -105,6 +117,15 @@ async def test_community_detail_retains_pinned_reply_and_approved_nested_reply(s
         thread = await create_thread(client)
         _, events = await run(client, thread, "查看置顶答复后回复楼中楼")
         assert "pinnedReply" in str(events) and "周末也开" in str(events)
+        detail = next(
+            json.loads(e["content"])
+            for e in events
+            if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "detail"
+        )
+        assert detail["post"]["uri"] == "cb://post/73"
+        assert detail["post"]["avatarUri"] == "cb://user/202/avatar"
+        assert detail["pinnedReply"]["childPreview"][0]["uri"] == "cb://reply/73/12"
+        assert detail["images"] == [{"id": 7, "uri": "cb://post/73/image/7"}]
         assert post["content"] in str(events)
         assert [c[1] for c in stub.calls] == [
             "/posts/73",

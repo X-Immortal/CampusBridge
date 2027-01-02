@@ -61,8 +61,8 @@ async def test_delivery_context_includes_authorized_text_and_keeps_attachments_i
         assert [row["routeHint"] for row in results] == [stub.task["routeHint"], secret]
         assert results[-1]["submissions"] == [
             {
-                "proof": submission,
-                "attachments": [{"id": 7}],
+                "proof": {**submission, "uri": "cb://proof/70/44"},
+                "attachments": [{"id": 7, "uri": "cb://proof/70/44/image/7"}],
             }
         ]
         cold = await client.get(f"/api/agent/v1/threads/{thread}", headers=auth_headers())

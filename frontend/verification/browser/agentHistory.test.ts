@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import type { AgentSchema, TimelineItem } from '@/api/agent'
 import { taskDetail } from '../fixtures'
-import { browserTest, button, post, result, token } from './fixture'
+import { browserTest, button, image, post, result, token } from './fixture'
 import { api, detail, message, respond, setup, stream, thread, threadId, url } from './agentFixture'
 
 browserTest('慢加载时先显示占位，历史消息加载失败后在原处重试', async page => {
@@ -157,7 +157,7 @@ browserTest('实时查询与历史回看都只显示搜索摘要、帖子链接�
   const calls = [
     { name: 'search_community_posts', args: { keyword: '自习' }, data: { items: [post], page: 1, size: 20, total: 181 } },
     { name: 'get_post_detail', args: { postId: post.id }, data: { post, likedByCurrentUser: false, markedByCurrentUser: true } },
-    { name: 'read_post_image', args: { postId: post.id, fileId: 17 }, data: { message: '已查看帖子图片', postId: post.id, fileId: 17 } },
+    { name: 'read_post_image', args: { postId: post.id, fileId: 17 }, data: { message: '已查看帖子图片', postId: post.id, fileId: 17, uri: 'cb://post/' + post.id + '/image/17' } },
     { name: 'get_unread_count', args: {}, data: { social: 0, system: 0, task: 0, unreadCount: 0 } }
   ]
   const state = detail()
@@ -270,6 +270,41 @@ browserTest('窄屏下逐项核对审批内容，拒绝只提交当前操作，�
   await decision.getByText(content, { exact: true }).waitFor()
 })
 
+browserTest('业务图片在助手正文中可内嵌或点击查看，流式和历史均按当前权限取图', async page => {
+  const state = detail()
+  await setup(page, state)
+  const content = '![校园猫咪](cb://post/73/image/7)\n\n[查看猫咪原图](cb://post/73/image/7)\n\n'
+    + '![越界](cb://post/73/image/9007199254740993) ![无效](cb://post/73/image/0) [多余路径](cb://user/9/avatar/a)'
+  const requested: string[] = []
+  await page.route('**/api/v1/posts/73/images/*', route => {
+    requested.push(route.request().url().split('/').pop()! + ' ' + route.request().headers().authorization)
+    return requested.length <= 2 ? route.fulfill({ contentType: 'image/png', body: image })
+      : route.fulfill({ status: 403, json: { code: 'FORBIDDEN', message: '无权访问' } })
+  })
+  await page.route(stream, route => {
+    const messageId = 'photo'
+    state.timeline = [{ kind: 'message', role: 'assistant', itemId: 'message:' + messageId, content }]
+    return respond(route, [
+      { type: 'TEXT_MESSAGE_START', messageId, role: 'assistant' },
+      ...content.match(/[\s\S]{1,5}/g)!.map(delta => ({ type: 'TEXT_MESSAGE_CONTENT', messageId, delta })),
+      { type: 'TEXT_MESSAGE_END', messageId }
+    ])
+  })
+  await page.goto(url)
+  await message(page).fill('给我看一下这张图')
+  await button(page, '发送').click()
+  const answer = page.locator('article.assistant')
+  await answer.getByRole('img', { name: '校园猫咪' }).waitFor()
+  await answer.getByText('多余路径', { exact: true }).waitFor()
+  assert.doesNotMatch(await answer.innerText(), /cb:\/\//)
+  assert.deepEqual(requested, ['7 Bearer ' + token])
+  await button(answer, '查看猫咪原图').click()
+  await page.getByRole('dialog').getByRole('img', { name: '查看猫咪原图' }).waitFor()
+  await page.reload()
+  await answer.getByText('图片不可用').waitFor()
+  assert.deepEqual(requested, Array(3).fill('7 Bearer ' + token))
+})
+
 browserTest('已同意的调用单独展示不确定结果，只有查看原图时才请求受保护的业务图片', async page => {
   const approval = { toolCallId: 'save', actionName: 'publish_task', actionTitle: '发布任务', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
   const state = detail({ timeline: [
@@ -278,7 +313,7 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
     { kind: 'tool_result', itemId: 'result:saved', toolCallId: 'save', status: 'error', content: JSON.stringify({ outcome: 'unknown' }) },
     { kind: 'tool_call', itemId: 'call:image', toolCallId: 'image', name: 'read_completion_image', arguments: {} },
     { kind: 'tool_result', itemId: 'result:image', toolCallId: 'image', status: 'success',
-      content: JSON.stringify({ message: '已查看交付凭证图片', taskId: 1, proofId: 52, fileId: 17 }) }
+      content: JSON.stringify({ message: '已查看交付凭证图片', taskId: 1, proofId: 52, fileId: 17, uri: 'cb://proof/1/52/image/17' }) }
   ] })
   await setup(page, state)
   const auth: string[] = []

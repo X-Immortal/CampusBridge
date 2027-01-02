@@ -76,7 +76,7 @@ uv run --locked uvicorn campusbridge_agent.main:app --host 127.0.0.1 --port 8000
 ### 3.1 生成文件
 
 - 修改助手 HTTP 接口后，运行 `uv run --locked python scripts/export_openapi.py` 导出[助手 OpenAPI](../openapi.yaml)，与接口实现一并提交。导出只读取 FastAPI 路由和模型，无需启动数据库或模型服务。
-- [业务接口定义](../../openapi.yaml)或[业务工具目录](../../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
+- [业务接口定义](../../openapi.yaml)、[业务工具目录](../../../agent-service/src/campusbridge_agent/tools/catalog.py)中的接口映射或[资源 URI 模板](../../../agent-service/scripts/generate_business_client.py)变化时，重新生成 Python 客户端和工具绑定。工具目录以 1.0 的 `operationId` 关联模型使用的工具名。
 - 调整 A2UI 组件后重新导出客户端目录和[模型可读的组件说明](../../../agent-service/skills/a2ui/SKILL.md)。两份生成物共用[组件目录定义](../../../agent-service/src/campusbridge_agent/ui/catalog.py)。
 
 ```bash

@@ -131,6 +131,9 @@ async def test_my_profile_and_verification_error_match_the_signed_in_account(ser
     model.enqueue(tool_call("get_my_profile", {}, "profile"))
     _, events = await run(client, thread, "我的个人资料是什么？", headers=headers)
     profile = (await core.get("/users/me/profile", headers=headers)).json()["data"]
+    profile["uri"] = f"cb://user/{profile['userId']}"
+    if profile["avatarUrl"]:
+        profile["avatarUri"] = profile["uri"] + "/avatar"
     assert result(events) == profile
     assert profile["verified"] is False
 
@@ -155,6 +158,7 @@ async def test_notification_reference_uses_the_callers_account(services):
         return result(events)
 
     visible = await read_notification(headers)
+    assert visible["uri"] == f"cb://notification/{notice['id']}"
     assert visible["id"] == notice["id"]
     assert visible["content"] == notice["content"]
     assert visible["reply"]["id"] == notice["reply"]["id"]
@@ -185,6 +189,7 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
     model.enqueue(tool_call("list_reply_children", page, "read"))
     _, events = await run(client, thread, "看看这条评论的内容", headers=headers)
     (reply,) = result(events)["items"]
+    assert reply["uri"] == "cb://reply/1/302"
     assert reply["id"] == args["replyId"] and reply["content"]
 
 
@@ -510,7 +515,10 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
     dispute_id = task["dispute"]["id"]
     dispute = await query("get_dispute_detail", {"id": dispute_id})
     evidence = {"id": dispute_id, "fileId": dispute["images"][0]["file"]["id"]}
+    uri = f"cb://dispute/{dispute_id}/image/{evidence['fileId']}"
+    assert dispute["images"][0]["file"]["uri"] == uri
     assert await query("read_dispute_image", evidence) == {
+        "uri": uri,
         "message": "已查看争议举证图片",
         **evidence,
     }
@@ -520,7 +528,12 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
     messages = await query("list_messages", {"conversationId": chat["id"]})
     photo = next(msg for msg in messages["items"] if msg["type"] == "IMAGE")
     ids = {"conversationId": photo["conversationId"], "messageId": photo["id"]}
-    assert await query("read_message_image", ids) == {"message": "已查看私聊图片", **ids}
+    assert photo["uri"] == f"cb://message/{chat['id']}/{photo['id']}/image"
+    assert await query("read_message_image", ids) == {
+        "message": "已查看私聊图片",
+        "uri": photo["uri"],
+        **ids,
+    }
     for name in ("read_dispute_image", "read_message_image"):
         result_message = next(
             m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == name
@@ -563,7 +576,9 @@ async def test_proof_image_permissions_and_receipt_match_core_service(services):
     ids = {"taskId": task_id, "proofId": submission["proof"]["id"], "fileId": image["id"]}
     model.enqueue(tool_call("read_completion_image", ids, "photo"))
     _, events = await run(client, thread, "照片上是什么？", headers=owner)
-    assert result(events) == {"message": "已查看交付凭证图片", **ids}
+    assert submission["proof"]["uri"] == f"cb://proof/{task_id}/{ids['proofId']}"
+    assert image["uri"] == f"{submission['proof']['uri']}/image/{image['id']}"
+    assert result(events) == {"message": "已查看交付凭证图片", "uri": image["uri"], **ids}
     assert PNG not in str(events)
     photo = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "photo"

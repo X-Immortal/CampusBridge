@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue'
+import AgentImageLink from './AgentImageLink.vue'
+import { imagePath } from '@/composables/agent/imageReference'
 import { useRouter } from 'vue-router'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
 import { LinkNode, type LinkNodeProps } from 'markstream-vue'
@@ -8,6 +10,7 @@ import BusinessReference from '@/components/references/BusinessReference.vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<Pick<LinkNodeProps, 'node' | 'indexKey'>>()
+const image = computed(() => imagePath(props.node.href))
 const reference = computed(() => {
   const item = parseReferenceLink(props.node.href)
   return item && namedReference(item, props.node.text)
@@ -28,6 +31,7 @@ const businessPage = computed(() => {
 
 <template>
   <span v-if="node.loading">{{ node.text }}</span>
+  <AgentImageLink v-else-if="image" :src="image" :label="node.text || '查看原图'" />
   <BusinessReference v-else-if="reference" :item="reference" />
   <span v-else-if="/^cb:/i.test(node.href)">{{ node.text }}</span>
   <BrowseLink v-else-if="businessPage" :to="businessPage">{{ node.text }}</BrowseLink>

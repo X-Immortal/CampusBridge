@@ -52,10 +52,17 @@ from .api.tasks import (
 from .api.users import get_my_profile, get_user_homepage, read_avatar, search_users
 from .api.verifications import get_my_verification
 from .models import (
+    AppliedTaskView,
     CompletionProofView,
+    ConversationView,
     DisputeView,
     MessagePage,
+    MessagePost,
+    MessageReply,
+    MessageTask,
+    MessageUser,
     NegotiationView,
+    NotificationActor,
     NotificationUnreadView,
     NotificationView,
     PagedResultConversationView,
@@ -72,6 +79,7 @@ from .models import (
     PointAccountView,
     PostDetailView,
     PostView,
+    PublicReviewView,
     ReplyLocation,
     ReplyView,
     ReviewView,
@@ -80,9 +88,14 @@ from .models import (
     TaskDetailView,
     TaskDisputeView,
     TaskDraftView,
+    TaskListItemView,
+    TaskOverviewItem,
+    TaskReputation,
     TaskView,
+    UserFollowView,
     UserHomepageView,
     UserProfileView,
+    UserSearchView,
     VerificationDetail,
 )
 from .types import UNSET
@@ -124,6 +137,55 @@ type BusinessResult = (
     | list[ReviewView]
     | list[TaskCandidateView]
 )
+
+RESOURCE_URIS: dict[type, str] = {
+    TaskView: "cb://task/{id}",
+    TaskDetailView: "cb://task/{id}",
+    TaskListItemView: "cb://task/{id}",
+    AppliedTaskView: "cb://task/{id}",
+    TaskOverviewItem: "cb://task/{taskId}",
+    MessageTask: "cb://task/{taskId}",
+    TaskDraftView: "cb://draft/{id}",
+    PostView: "cb://post/{id}",
+    MessagePost: "cb://post/{postId}",
+    UserProfileView: "cb://user/{userId}",
+    UserHomepageView: "cb://user/{userId}",
+    UserFollowView: "cb://user/{userId}",
+    UserSearchView: "cb://user/{userId}",
+    MessageUser: "cb://user/{userId}",
+    TaskReputation: "cb://user/{userId}",
+    NotificationActor: "cb://user/{id}",
+    NotificationView: "cb://notification/{id}",
+    ReplyView: "cb://reply/{postId}/{id}",
+    MessageReply: "cb://reply/{postId}/{replyId}",
+    TaskApplicationView: "cb://application/{taskId}/{id}",
+    TaskCandidateView: "cb://application/{taskId}/{applicationId}",
+    CompletionProofView: "cb://proof/{taskId}/{id}",
+    NegotiationView: "cb://negotiation/{taskId}/{id}",
+}
+TASK_SCOPED = (
+    TaskCandidateView,
+    NegotiationView,
+)
+AVATAR_FIELDS: dict[type, tuple[str, str]] = {
+    UserProfileView: ("avatarUrl", "userId"),
+    UserHomepageView: ("avatarUrl", "userId"),
+    UserSearchView: ("avatarUrl", "userId"),
+    UserFollowView: ("avatarUrl", "userId"),
+    NotificationActor: ("avatarUrl", "id"),
+    TaskCandidateView: ("avatarUrl", "applicantId"),
+    PostView: ("authorAvatarUrl", "authorId"),
+    ReplyView: ("authorAvatarUrl", "authorId"),
+    PublicReviewView: ("reviewerAvatarUrl", "reviewerId"),
+    ConversationView: ("peerAvatarUrl", "peerUserId"),
+}
+IMAGE_URIS: dict[str, str] = {
+    "read_user_avatar": "cb://user/{userId}/avatar",
+    "read_message_image": "cb://message/{conversationId}/{messageId}/image",
+    "read_post_image": "cb://post/{postId}/image/{fileId}",
+    "read_completion_image": "cb://proof/{taskId}/{proofId}/image/{fileId}",
+    "read_dispute_image": "cb://dispute/{id}/image/{fileId}",
+}
 
 OPERATIONS: dict[str, Operation[BusinessResult]] = {
     "read_user_avatar": Operation(

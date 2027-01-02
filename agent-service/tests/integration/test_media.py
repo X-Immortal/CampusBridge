@@ -173,10 +173,17 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         }
         messages = {m.tool_call_id: m for m in model.calls[-1] if isinstance(m, ToolMessage)}
         assert messages["missing"].status == "error" and "头像文件不存在" in results["missing"]
+        uris = {
+            "read_completion_image": "cb://proof/69/52/image/17",
+            "read_post_image": "cb://post/2/image/9",
+            "read_user_avatar": "cb://user/42/avatar",
+            "read_dispute_image": "cb://dispute/4/image/91",
+            "read_message_image": "cb://message/78/7/image",
+        }
         for name, args, _ in cases:
             assert messages[name].content == [text(results[name]), BLOCK]
             receipt = json.loads(results[name])
             assert receipt.pop("message").startswith("已查看")
-            assert receipt == args
+            assert receipt == {**args, "uri": uris[name]}
         stored = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         assert sum(PNG in str(m.content) for m in stored.values["messages"]) == len(cases)

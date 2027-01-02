@@ -7,9 +7,9 @@ import 'katex/dist/katex.min.css'
 // 进入助手页时开始加载，加载期间或失败时仍可直接阅读正文。
 const MarkdownRender = shallowRef<typeof import('markstream-vue').default>()
 void Promise.all([
-  import('markstream-vue'), import('./AgentMarkdownLink.vue'), import('./AgentMarkdownParagraph.vue')
-]).then(([markdown, link, paragraph]) => {
-  markdown.setCustomComponents('agent', { link: link.default, paragraph: paragraph.default })
+  import('markstream-vue'), import('./AgentMarkdownLink.vue'), import('./AgentMarkdownParagraph.vue'), import('./AgentMarkdownImage.vue')
+]).then(([markdown, link, paragraph, image]) => {
+  markdown.setCustomComponents('agent', { link: link.default, paragraph: paragraph.default, image: image.default })
   MarkdownRender.value = markdown.default
 }).catch(() => {})
 
@@ -35,7 +35,7 @@ const live = props.streaming
 const smooth = computed(() => live && !props.immediate)
 // 中断时保留未闭合链接的加载态，避免 Markdown 将截断的地址作为正文显示。
 const final = computed(() => !props.streaming && !/\]\(cb:[^\s)]*$/i.test(props.content))
-const plain = computed(() => props.content.replace(/\[([^\]\n]+)\]\(cb:[^)\s]*(?:\)|$)/gi, '$1'))
+const plain = computed(() => props.content.replace(/!?\[([^\]\n]*)\]\(cb:[^)\s]*(?:\)|$)/gi, '$1'))
 </script>
 
 <template>

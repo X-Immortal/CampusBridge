@@ -69,6 +69,10 @@
 帮我比较[取快递](cb://task/69?version=3)和[搬书](cb://task/72?version=1)，哪个更符合[这条回复](cb://reply/125/21)的要求？
 ```
 
+业务工具在可引用的记录上返回 `uri`，列表项、嵌套记录和单条记录使用相同的地址。模型调用工具时使用结构化编号和版本，回复时沿用返回的 URI。分页容器、计数和错误响应没有资源地址。
+
+助手可以用 `[查看照片](cb://post/134/image/17)` 提供查看入口，也可以用 `![校园猫咪](cb://post/134/image/17)` 将同一张图片放在正文中。客户端按[图片资源路径](#24-业务图片读取回执)取图。
+
 引用本身可以构成一条消息。图文消息在文字块中保留引用。内嵌表单通过 `userAction.context` 传递所选对象和字段，文本值可包含相同的引用。同步答复与审批沿用各自的结构化输入。
 
 流式文本与历史正文使用相同的 Markdown。客户端将引用解析为业务对象，按本端导航规则打开详情或预览，访问权限由业务服务校验。助手回复中无法识别的 `cb:` 链接只显示文字。
@@ -126,7 +130,15 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
 
 ### 2.4 业务图片读取回执
 
-[业务图片读取工具](service/architecture.md#41-业务工具与领域知识)通过 `toolCallId` 关联调用与结果。实时事件 `TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用相同的 JSON 字符串。读取成功时，回执包含简短说明和对应 1.0 接口的定位字段，图片数据留在服务端。读取失败时沿用工具错误回执。
+[业务图片读取工具](service/architecture.md#41-业务工具与领域知识)通过 `toolCallId` 关联调用与结果。实时事件 `TOOL_CALL_RESULT.content` 和历史项 `tool_result.content` 使用相同的 JSON 字符串。读取成功时，回执包含简短说明、结构化编号和图片 `uri`，图片数据留在服务端。读取失败时沿用工具错误回执。
+
+| 图片 | 查询结果中的引用 | URI |
+| --- | --- | --- |
+| 用户头像 | 带头像的记录中的 `avatarUri` | `cb://user/{userId}/avatar` |
+| 帖子配图 | `images[].uri` | `cb://post/{postId}/image/{fileId}` |
+| 交付凭证 | `attachments[].uri` | `cb://proof/{taskId}/{proofId}/image/{fileId}` |
+| 争议举证 | `images[].file.uri` | `cb://dispute/{id}/image/{fileId}` |
+| 图片私信 | 图片消息的 `uri` | `cb://message/{conversationId}/{messageId}/image` |
 
 例如，读取交付凭证照片成功后，`content` 解码后的内容如下。
 
@@ -135,11 +147,12 @@ Steer 和 Stop 由 `threadId` 定位当前工作。`runId` 只关联执行请求
   "message": "已查看交付凭证图片",
   "taskId": 69,
   "proofId": 52,
-  "fileId": 17
+  "fileId": 17,
+  "uri": "cb://proof/69/52/image/17"
 }
 ```
 
-用户点开图片引用时，客户端用回执中的编号调用 1.0 业务 SDK。当前账号已失去访问权限或图片已不可用时，客户端提示原图无法查看，历史回执仍反映助手当时的操作。
+客户端展示内嵌图片或用户点开图片链接时，按 URI 中的资源类型和编号调用对应的 1.0 图片接口。当前账号已失去访问权限或图片已不可用时，客户端提示原图无法查看，历史回执仍反映助手当时的操作。
 
 ### 2.5 文件工具回执
 

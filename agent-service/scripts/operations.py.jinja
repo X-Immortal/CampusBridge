@@ -9,6 +9,19 @@ from .api.{{ endpoint.tags[0] }} import {{ endpoint.name }}
 
 type BusinessResult = {{ results|join(" | ") }}
 
+RESOURCE_URIS: dict[type, str] = {
+{% for model, uri in resources.items() %}
+    {{ model }}: {{ uri|repr }},
+{% endfor %}
+}
+TASK_SCOPED = ({{ task_scoped|join(', ') }},)
+AVATAR_FIELDS: dict[type, tuple[str, str]] = {
+{% for model, fields in avatars.items() %}
+    {{ model }}: {{ fields|repr }},
+{% endfor %}
+}
+IMAGE_URIS: dict[str, str] = {{ images|repr }}
+
 OPERATIONS: dict[str, Operation[BusinessResult]] = {
 {% for name, (endpoint, schema, description) in operations.items() %}
     {{ name|repr }}: Operation(
