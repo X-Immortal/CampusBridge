@@ -15,7 +15,7 @@ function select(id: string) {
 <template>
   <nav aria-label="会话画布">
     <button v-for="item in directory.values()" :key="item.surfaceId" type="button"
-      :aria-current="item.surfaceId === panel.editor?.id" :disabled="item.surfaceId !== panel.editor?.id && !thread.controls.canEdit"
+      :aria-current="item.surfaceId === panel.editor?.id" :disabled="!thread.controls.canOpenCanvas(item.surfaceId)"
       @click="select(item.surfaceId)">
       <FileText :size="16" />
       <span>{{ item.title }}</span>

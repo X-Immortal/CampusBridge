@@ -15,12 +15,17 @@ export const campusCatalog = basicCatalog.derive({
   functions: []
 })
 
-export const inlineSurfaces: InjectionKey<{
-  get: (id: string) => AgentSchema<'SurfaceSnapshot'> | undefined
+export function surfaceLinkId(href: string) {
+  return /^cb:\/\/surface\/([A-Za-z0-9_-]{1,80})$/.exec(href)?.[1]
+}
+
+export const conversationSurfaces: InjectionKey<{
+  canvas: (id: string) => { disabled: boolean; open: () => Promise<void> } | undefined
+  inline: (id: string) => AgentSchema<'SurfaceSnapshot'> | undefined
   submitted: (id: string) => boolean
   readonly disabled: boolean
   submit: (action: AgentSchema<'UserAction'>) => void
-}> = Symbol('inlineSurfaces')
+}> = Symbol('conversationSurfaces')
 
 export type SurfaceFrame = Pick<Canvas, 'surfaceId'> & {
   a2ui_operations: Canvas['operations']

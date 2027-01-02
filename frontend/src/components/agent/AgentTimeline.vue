@@ -17,7 +17,7 @@ import AgentFields from './AgentFields.vue'
 import BusinessReference from '@/components/references/BusinessReference.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
-import { inlineSurfaces } from '@/composables/agent/surface'
+import { conversationSurfaces } from '@/composables/agent/surface'
 import ToolReceipt from './ToolReceipt.vue'
 
 const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
@@ -29,8 +29,12 @@ const index = computed(() => indexTimeline(log))
 const expanded = ref(new Set<string>())
 const rows = computed(() => turnRows(log, index.value, expanded.value))
 
-provide(inlineSurfaces, {
-  get: id => log.surfaces.get(id),
+provide(conversationSurfaces, {
+  canvas(id) {
+    const { directory, switchCanvas } = props.thread.canvases
+    if (directory.has(id)) return { disabled: !controls.canOpenCanvas(id), open: () => switchCanvas(id) }
+  },
+  inline: id => log.surfaces.get(id),
   submitted: id => index.value.submitted.has(id),
   get disabled() { return !controls.canSubmitForm },
   submit: action => { void send({ type: 'action', action }) }

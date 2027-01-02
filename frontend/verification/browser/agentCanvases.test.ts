@@ -9,6 +9,31 @@ function canvasResult(route: Route, item: Canvas) {
   return result(route, route.request().postDataJSON().open ? { ...info, operations } : info)
 }
 
+browserTest('正文引用可以打开会话画布，收起后再次展开沿用当前编辑器', async page => {
+  const draft = canvas('北门', 1, false)
+  const content = '[打开拟稿](cb://surface/draft)\n\n[失效引用](cb://surface/missing)'
+  await setup(page, detail({
+    ...canvasState(draft),
+    timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:draft', content }]
+  }))
+  let opens = 0
+  await page.route(thread + '/canvases/draft', route => {
+    opens++
+    return canvasResult(route, { ...draft, open: true })
+  })
+  await page.goto(url)
+  await page.getByText('失效引用', { exact: true }).waitFor()
+  assert.equal(await button(page, '失效引用').count(), 0)
+  const open = button(page, '打开拟稿')
+  await open.click()
+  const input = page.locator('.canvas input[type=text]')
+  assert.equal(await input.inputValue(), '北门')
+  await button(page, '收起编辑区').click()
+  await open.click()
+  await input.waitFor()
+  assert.equal(opens, 1)
+})
+
 browserTest('单独更新画布时可以展开用时，刷新后仍显示一次操作和最新画布', async page => {
   const state = detail(canvasState(canvas('东门', 1)))
   await setup(page, state)

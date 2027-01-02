@@ -44,6 +44,7 @@ export function createConversation(id: string, directory: {
     get canResume() { return available() && log.state === 'waiting' },
     get canStop() { return available() && log.state !== 'idle' && !this.viewer },
     get canEdit() { return available() && log.state === 'idle' },
+    canOpenCanvas(surfaceId: string) { return surfaceId === canvases.panel.editor?.id || this.canEdit },
     get canContinue() { return available() && log.state === 'idle' && view.canContinue }
   }
 

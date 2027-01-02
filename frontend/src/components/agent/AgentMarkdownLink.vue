@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { computed } from 'vue'
+import { computed, inject } from 'vue'
+import { PanelRightOpen } from '@lucide/vue'
+import { conversationSurfaces, surfaceLinkId } from '@/composables/agent/surface'
 import AgentImageLink from './AgentImageLink.vue'
 import { imagePath } from '@/composables/agent/imageReference'
 import { useRouter } from 'vue-router'
@@ -10,6 +12,11 @@ import BusinessReference from '@/components/references/BusinessReference.vue'
 
 defineOptions({ inheritAttrs: false })
 const props = defineProps<Pick<LinkNodeProps, 'node' | 'indexKey'>>()
+const surfaces = inject(conversationSurfaces)
+const canvas = computed(() => {
+  const id = surfaceLinkId(props.node.href)
+  return id && surfaces?.canvas(id)
+})
 const image = computed(() => imagePath(props.node.href))
 const reference = computed(() => {
   const item = parseReferenceLink(props.node.href)
@@ -33,7 +40,17 @@ const businessPage = computed(() => {
   <span v-if="node.loading">{{ node.text }}</span>
   <AgentImageLink v-else-if="image" :src="image" :label="node.text || '查看原图'" />
   <BusinessReference v-else-if="reference" :item="reference" />
+  <button v-else-if="canvas" type="button" class="canvas-link" :disabled="canvas.disabled" @click="canvas.open()">
+    <PanelRightOpen :size="15" aria-hidden="true" />{{ node.text }}
+  </button>
   <span v-else-if="/^cb:/i.test(node.href)">{{ node.text }}</span>
   <BrowseLink v-else-if="businessPage" :to="businessPage">{{ node.text }}</BrowseLink>
   <LinkNode v-else v-no-title :node="node" :index-key="indexKey" v-bind="$attrs" />
 </template>
+
+<style scoped>
+.canvas-link { padding: 0; border: 0; background: none; color: var(--color-brand); text-align: start; overflow-wrap: anywhere; }
+.canvas-link svg { margin-right: 4px; vertical-align: -0.1em; }
+.canvas-link:enabled:is(:hover, :focus-visible) { text-decoration: underline dashed 1px; text-underline-offset: 0.18em; }
+.canvas-link:disabled { color: var(--color-text-muted); }
+</style>
