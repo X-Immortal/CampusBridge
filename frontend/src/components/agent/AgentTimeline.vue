@@ -14,6 +14,7 @@ import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
 import AgentFields from './AgentFields.vue'
+import AgentFormReply from './AgentFormReply.vue'
 import BusinessReference from '@/components/references/BusinessReference.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
@@ -75,7 +76,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
                 <span>{{ answer.text }}</span>
               </div>
             </template>
-            <AgentFields v-else v-bind="index.reply(item)" />
+            <AgentFormReply v-else :payload="item.payload" />
           </AgentUserMessage>
           <AgentUserMessage v-else-if="item.kind === 'message' && item.role === 'user'" :data-anchor="item.itemId === view.anchorId || undefined"
             :content="item.content" />
@@ -131,7 +132,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 .earlier { display: grid; place-items: center; min-height: 30px; }
 .earlier > button { padding: 5px 12px; font-size: var(--font-size-sm); border: 0; border-radius: var(--radius-pill); color: var(--color-text-muted); background: transparent; }
 .earlier > button:hover { background: var(--color-surface-hover); }
-.timeline { flex: 1; min-height: 0; position: relative; }
+.timeline { flex: 1; min-height: 0; position: relative; container-type: inline-size; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0 clamp(44px, 9vh, 88px); overflow-wrap: anywhere; }
 .answer { white-space: pre-wrap; }

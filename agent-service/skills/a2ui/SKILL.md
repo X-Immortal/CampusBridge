@@ -11,6 +11,10 @@ description: "\u7528 show_ui \u7EC4\u5408\u5185\u5D4C\u754C\u9762\uFF0C\u7528 li
 用 get_canvas 查询指定 surface_id 的最新内容。update_canvas 传 surface_id 和所见 revision，用 components 修改组件，用 data_path 定位字段，提供 value 写入，省略 value 删除。画布用途变化时可同时更新 title 和 summary。
 按钮可以通过 event 发送结构化选择，context 中的路径在用户操作时读取。
 
+按用户要做的选择组织界面。标题说明要决定什么，用 Text 的 h2 层级。背景信息放在正文，界面只保留做决定时要对照的要点。时间、地点、费用等独立事实分行写，补充说明用 caption。
+用 Column 按阅读顺序排列相关字段，独立的一组内容才用 Card 包裹。Row 适合需要并排比较的短项。留白、对齐和窄屏换行由客户端处理。
+字段标签简短，选项写明单位，避免重复。短选项用 ChoicePicker 的 chips，长选项用 checkbox。按钮放在相关内容末尾，写清动作，只给主操作设置 primary。提交时沿用输入控件的绑定路径，便于回显用户填写的值。
+
 例如，以下 show_ui 参数让用户填写地点并提交。
 
 ```json
@@ -19,7 +23,7 @@ description: "\u7528 show_ui \u7EC4\u5408\u5185\u5D4C\u754C\u9762\uFF0C\u7528 li
   "components": [
     {"id": "root", "component": "Column", "children": ["location", "send"]},
     {"id": "location", "component": "TextField", "label": "取件地点", "value": {"path": "/location"}},
-    {"id": "send", "component": "Button", "child": "caption", "action": {"event": {"name": "submit", "context": {"location": {"path": "/location"}}}}},
+    {"id": "send", "component": "Button", "variant": "primary", "child": "caption", "action": {"event": {"name": "submit", "context": {"location": {"path": "/location"}}}}},
     {"id": "caption", "component": "Text", "text": "提交地点"}
   ],
   "data_model": {}

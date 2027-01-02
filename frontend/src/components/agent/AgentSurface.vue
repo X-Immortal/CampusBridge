@@ -15,6 +15,7 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   display: block;
   overflow: auto;
   overflow-wrap: anywhere;
+  container-type: inline-size;
   padding: 3px;
   color: var(--color-text);
   font: var(--font-size-base)/1.55 var(--font-sans);
@@ -56,16 +57,16 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   --a2ui-list-gap: 6px;
   --a2ui-list-padding: 1.5em;
   --a2ui-card-margin: 0;
-  --a2ui-card-padding: 16px;
+  --a2ui-card-padding: clamp(14px, 3cqi, 22px);
   --a2ui-card-background: transparent;
-  --a2ui-card-border-radius: var(--radius-card);
+  --a2ui-card-border-radius: 16px;
   --a2ui-card-border: var(--card-border);
   --a2ui-card-box-shadow: none;
   --a2ui-tabs-border: 1px solid var(--color-border);
   --a2ui-tabs-content-padding: 12px 0 0;
 
   --a2ui-spacing-xs: 6px;
-  --a2ui-label-font-weight: 500;
+  --a2ui-label-font-weight: 600;
   --a2ui-slider-label-font-weight: var(--a2ui-label-font-weight);
   --a2ui-datetimeinput-label-font-weight: var(--a2ui-label-font-weight);
   --a2ui-textfield-padding: 8px 11px;
@@ -74,7 +75,10 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   --a2ui-choicepicker-gap: 8px;
   --a2ui-choicepicker-filter-padding: var(--a2ui-textfield-padding);
   --a2ui-choicepicker-filter-margin-bottom: 0;
-  --a2ui-choicepicker-chip-padding: 6px 12px;
+  --a2ui-choicepicker-chip-padding: 7px clamp(4px, 1.3cqi, 10px);
+  --a2ui-choicepicker-chip-border-radius: 10px;
+  --a2ui-choicepicker-chip-background: var(--color-surface);
+  --a2ui-choicepicker-chip-background-selected: var(--color-brand-soft);
   --a2ui-choicepicker-chip-font-size: var(--font-size-sm);
   --a2ui-checkbox-margin: 0;
   --a2ui-checkbox-gap: 8px;
@@ -90,7 +94,7 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   --a2ui-button-margin: 0;
   --a2ui-button-padding: 7px 18px;
   --a2ui-button-background: var(--color-surface);
-  --a2ui-button-border-radius: var(--radius-control);
+  --a2ui-button-border-radius: var(--radius-pill);
   --a2ui-button-font-weight: 500;
 }
 
@@ -101,7 +105,23 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 .agent-surface :deep(a2ui-basic-column > a2ui-basic-text + a2ui-basic-text > .a2ui-text-caption) {
   margin-top: calc(6px - var(--a2ui-column-gap));
 }
-.agent-surface :deep(.a2ui-card) { --a2ui-column-gap: 10px; }
+.agent-surface :deep(.a2ui-card) {
+  --a2ui-font-size-xl: 1.125rem;
+}
+.agent-surface :deep(.a2ui-card .a2ui-card) { --a2ui-card-padding: 12px; }
+.agent-surface :deep(a2ui-basic-text:has(.a2ui-text-body) + :is(a2ui-choicepicker, a2ui-basic-textfield, a2ui-datetimeinput, a2ui-slider, a2ui-checkbox)) {
+  padding-top: 18px;
+  border-top: 1px solid var(--color-divider);
+}
+.agent-surface :deep(.a2ui-card a2ui-basic-column > a2ui-basic-text > .a2ui-text-body) {
+  color: var(--color-text-secondary);
+  font-size: var(--font-size-sm);
+  line-height: 1.75;
+}
+.agent-surface :deep(.a2ui-text-body strong) { color: var(--color-text); }
+.agent-surface :deep(a2ui-basic-text:has(:is(h1, h2, h3, h4, h5)) + a2ui-basic-text > .a2ui-text-body) {
+  margin-top: calc(7px - var(--a2ui-column-gap));
+}
 .agent-surface :deep(div.a2ui-list) { --a2ui-list-padding: 0; }
 .agent-surface :deep(.a2ui-list-horizontal) { flex-wrap: wrap; }
 .agent-surface :deep(.a2ui-list li::marker) { color: var(--color-text-muted); }
@@ -110,6 +130,7 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 /* 纵向内容末尾的连续按钮按可用宽度并排。 */
 .agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child)) {
   flex-flow: row wrap;
+  justify-content: flex-end;
   column-gap: 10px;
 }
 .agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child) > :not(a2ui-basic-button)) {
@@ -118,6 +139,10 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 }
 .agent-surface :deep(a2ui-basic-column:has(> a2ui-basic-button + a2ui-basic-button:last-child) > a2ui-basic-text) { display: block; }
 .agent-surface :deep(a2ui-basic-button) { max-width: 100%; }
+.agent-surface :deep(a2ui-basic-column > :not(a2ui-basic-button) + a2ui-basic-button:last-child) { text-align: end; }
+.agent-surface :deep(a2ui-basic-row:has(> a2ui-basic-button):not(:has(> :not(a2ui-basic-button)))) {
+  justify-content: flex-end;
+}
 
 /* 窄栏按整项换行，保留模型指定的权重和对齐方式。 */
 .agent-surface :deep(a2ui-basic-row) { align-items: center; flex-wrap: wrap; }
@@ -148,6 +173,36 @@ defineProps<{ surface: Surface; readonly: boolean }>()
   box-shadow: 0 0 0 3px var(--color-brand-glow);
 }
 .agent-surface :deep(textarea.a2ui-textfield) { resize: vertical; min-height: 5rem; }
+/* 按选择器实际宽度排列选项，窄栏和长选项可独占一行。 */
+.agent-surface :deep(a2ui-basic-column > a2ui-choicepicker:has(> label + .a2ui-chips-group)) {
+  flex-flow: row wrap;
+  align-items: center;
+  column-gap: 16px;
+}
+.agent-surface :deep(a2ui-choicepicker > label:has(+ .a2ui-chips-group)) {
+  flex: 1 1 10rem;
+  min-width: 0;
+  cursor: default;
+}
+.agent-surface :deep(.a2ui-chips-group) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, clamp(3.6rem, 19cqi, 9rem)), auto));
+  min-width: 0;
+}
+.agent-surface :deep(a2ui-basic-column > a2ui-choicepicker > label + .a2ui-chips-group) { flex: 3 1 28rem; }
+.agent-surface :deep(.a2ui-chip) {
+  min-height: 38px;
+  color: var(--color-text-secondary);
+  line-height: 1.5;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.agent-surface :deep(.a2ui-chip.a2ui-chip-selected) {
+  font-weight: 600;
+  color: var(--color-brand);
+  border-color: var(--color-brand);
+}
+.agent-surface :deep(.a2ui-chip[aria-pressed=false]:hover:enabled) { border-color: var(--color-brand-border); }
 .agent-surface :deep(.a2ui-options-group) { flex-flow: row wrap; }
 .agent-surface :deep(.a2ui-option-label) {
   padding: 6px 10px;
@@ -163,7 +218,7 @@ defineProps<{ surface: Surface; readonly: boolean }>()
 }
 .agent-surface :deep(input:is([type=checkbox], [type=radio], [type=range])) { margin: 0; flex: none; }
 .agent-surface :deep(.a2ui-slider-value) { color: var(--color-brand); font-variant-numeric: tabular-nums; }
-.agent-surface :deep(.a2ui-button) { min-height: 40px; max-width: 100%; }
+.agent-surface :deep(.a2ui-button) { min-height: 36px; max-width: 100%; white-space: normal; }
 .agent-surface :deep(.a2ui-button-borderless .a2ui-text) { color: var(--color-brand); }
 .agent-surface :deep(.a2ui-button .a2ui-text) { --a2ui-font-size-m: 0.875rem; }
 .agent-surface :deep(.a2ui-button .a2ui-icon) { color: inherit; }

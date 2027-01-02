@@ -124,6 +124,14 @@ browserTest('编辑区收窄时字段整项换行，重新拉宽后恢复并排�
   assert.equal(await fields.last().inputValue(), '南门')
 })
 
+function formThread(surfaceId: string, components: AgentSchema<'JsonObject'>[], value: AgentSchema<'JsonObject'> = {}) {
+  return detail({ referencedSurfaces: [{ surfaceId, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
+  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写表单](cb://surface/' + surfaceId + ')' }] })
+}
+
 browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡标出所选按钮', async page => {
   const surfaceId = 'review'
   const context = { draftId: 17, draftVersion: 1 }
@@ -135,10 +143,7 @@ browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡�
     { id: 'cancel', component: 'Button', child: 'no', action: { event: { name: 'cancel', context } } },
     { id: 'no', component: 'Text', text: '暂不提交，继续修改' }
   ]
-  await setup(page, detail({ referencedSurfaces: [{ surfaceId, operations: [
-    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
-    { version: 'v0.9.1', updateComponents: { surfaceId, components } }
-  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:review', content: '[核对](cb://surface/review)' }] }))
+  await setup(page, formThread(surfaceId, components))
   await page.route(stream, route => respond(route))
   await page.goto(url)
   const surface = page.locator('a2ui-surface')
@@ -154,8 +159,43 @@ browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡�
   assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
   await buttons.last().click()
   const reply = page.locator('article.user .bubble')
-  await reply.getByText('暂不提交，继续修改').waitFor()
-  assert.match(await reply.innerText(), /草稿编号\s*17\s*草稿版本\s*1/)
+  assert.equal(await reply.textContent(), '暂不提交，继续修改')
+})
+
+browserTest('选项随可用宽度排列，单一提交操作只回显字段和所选文案', async page => {
+  const surfaceId = 'terms'
+  const budget = { path: '/budget' }
+  const delivery = { path: '/delivery' }
+  const components = [
+    { id: 'root', component: 'Column', children: ['amount', 'time', 'send'] },
+    { id: 'amount', component: 'ChoicePicker', displayStyle: 'chips', label: '预算（元）', value: budget,
+      options: [{ label: '28元（参考原单）', value: '28' }, { label: '35元', value: '35' }, { label: '50元', value: '50' }] },
+    { id: 'time', component: 'ChoicePicker', displayStyle: 'chips', label: '交付时间（照片电子版）', value: delivery,
+      options: [{ label: '1月6日 22:00前', value: 'early' }, { label: '1月7日 12:00前', value: 'late' }] },
+    { id: 'send', component: 'Button', variant: 'primary', child: 'label', action: { event: { name: 'choose', context: { budget, delivery, draftId: { path: '/draftId' }, draftVersion: 1 } } } },
+    { id: 'label', component: 'Text', text: '确认选择' }
+  ]
+  await setup(page, formThread(surfaceId, components, { budget: [], delivery: [], draftId: 17 }))
+  await page.route(stream, route => respond(route))
+  await page.goto(url)
+  const surface = page.locator('a2ui-surface')
+  const label = surface.getByText('预算（元）')
+  const price = button(surface, '35元')
+  await price.click()
+  const top = () => price.evaluate(el => el.getBoundingClientRect().top)
+  const bottom = () => label.evaluate(el => el.getBoundingClientRect().bottom)
+  assert.ok(await top() < await bottom())
+  await page.setViewportSize({ width: 320, height: 820 })
+  assert.ok(await top() > await bottom())
+  assert.equal(await price.getAttribute('aria-pressed'), 'true')
+  assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
+  await button(surface, '1月7日 12:00前').click()
+  await button(surface, '确认选择').click()
+  const reply = page.locator('article.user .bubble')
+  await reply.waitFor()
+  assert.deepEqual(await reply.locator('dd').allTextContents(), ['35元', '1月7日 12:00前'])
+  assert.doesNotMatch(await reply.textContent() ?? '', /确认选择|draft|草稿|17/)
+  assert.ok(await reply.evaluate(el => el.scrollWidth <= el.clientWidth))
 })
 
 browserTest('共享目录所有控件都能渲染，提交后显示选择文案并保留原始快照', async page => {
@@ -184,11 +224,7 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   ]
   assert.deepEqual(new Set(components.map(c => c.component)), new Set(Object.keys(catalog.components)))
   const value = { location: '北门', flag: false, time: ['am'], day: '2027-01-02', amount: 15, items: [{ name: '包裹一' }, { name: '包裹二' }] }
-  const state = detail({ referencedSurfaces: [{ surfaceId, operations: [
-    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
-    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
-    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
-  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写地点](cb://surface/fields)' }] })
+  const state = formThread(surfaceId, components, value)
   await setup(page, state)
   await page.route('https://example.invalid/map.png', route => route.fulfill({ contentType: 'image/png', body: image }))
   let payload: AgentSchema<'UserAction'> | undefined
@@ -214,12 +250,11 @@ browserTest('共享目录所有控件都能渲染，提交后显示选择文案�
   await surface.locator('input[type=range]').press('ArrowRight')
   await surface.getByText('提交选择').click()
   await page.locator('article.user').getByText('下午').waitFor()
-  await page.locator('article.user').getByText('提交选择').waitFor()
   assert.equal(payload?.sourceComponentId, 'send')
   assert.deepEqual(payload?.context, { location: '西门', flag: true, time: ['pm'], day: '2027-01-05', amount: 16 })
   await page.reload()
   await page.locator('article.user').getByText('西门').waitFor()
-  await page.locator('article.user').getByText('提交选择').waitFor()
+  assert.equal(await page.locator('article.user').getByText('提交选择').count(), 0)
   assert.equal(await place.inputValue(), '北门')
   assert.ok(await surface.evaluate(el => (el as HTMLElement).inert))
 })

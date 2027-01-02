@@ -1,5 +1,5 @@
 import type { AgentSchema, TimelineItem } from '@/api/agent'
-import { formResult } from './form'
+import { formSurfaceId } from './form'
 import type { Pending, Timeline } from './timeline'
 
 export type PendingApproval = Pending & { approval: AgentSchema<'ApprovalDetail'> }
@@ -41,7 +41,8 @@ export function indexTimeline(log: Timeline) {
         break
       }
       case 'form_reply': {
-        const id = surfaceId(item.payload)
+        if (item.questionId) break
+        const id = formSurfaceId(item.payload)
         if (id) submitted.add(id)
       }
     }
@@ -53,18 +54,7 @@ export function indexTimeline(log: Timeline) {
     if (pending.approval) approvals.push({ ...pending, approval: pending.approval })
   }
 
-  function reply({ payload }: AgentSchema<'FormReply'>) {
-    const id = surfaceId(payload)
-    return formResult(payload, id ? log.surfaces.get(id) : undefined)
-  }
-
-  return { calls, completedCalls, questions, pendingQuestions, approvals, submitted, finalAnswers, reply }
-}
-
-function surfaceId(payload: AgentSchema<'FormReply'>['payload']) {
-  if (payload && typeof payload === 'object' && 'surfaceId' in payload && typeof payload.surfaceId === 'string') {
-    return payload.surfaceId
-  }
+  return { calls, completedCalls, questions, pendingQuestions, approvals, submitted, finalAnswers }
 }
 
 // 所有工具共用同一条折叠规则。中断时保留尚未写完的正文。
