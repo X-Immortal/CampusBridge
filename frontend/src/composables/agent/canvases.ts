@@ -50,7 +50,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
         if (panel.editor !== editor) return
         editor.dirty = true
         clearTimeout(editor.timer)
-        editor.timer = setTimeout(() => { void flush().catch(() => {}) }, 600)
+        editor.timer = setTimeout(() => { void flush() }, 600)
       })
     } catch {
       editor.error = '编辑区加载失败，请刷新会话'
@@ -118,11 +118,10 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
   }
 
   async function persist(editor: Editor, surface: Surface) {
-    const data = surface.data()
     editor.dirty = false
     editor.error = ''
     try {
-      const saved = await saveCanvas(threadId, editor.id, { revision: editor.revision, data })
+      const saved = await saveCanvas(threadId, editor.id, { revision: editor.revision, data: surface.data() })
       editor.revision = saved.revision
       remember(saved)
       announce()
@@ -141,22 +140,28 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
 
   async function flush() {
     const editor = panel.editor
-    if (!editor) return
+    if (!editor) return true
     while (editor.dirty || editor.saving) {
       clearTimeout(editor.timer)
       if (!editor.saving) {
         if (!editor.surface || editor.conflict) {
           panel.expanded = true
-          throw new Error('请先核对编辑区内容')
+          return false
         }
         editor.saving = persist(editor, editor.surface).finally(() => { editor.saving = undefined })
       }
-      await editor.saving
+      try {
+        await editor.saving
+      } catch {
+        // 保存失败或版本冲突由编辑区展示，调用方只需中止当前操作。
+        return false
+      }
     }
     if (syncPending && attached) {
       syncPending = false
       await refresh()
     }
+    return true
   }
 
   async function switchCanvas(id: string | null) {
@@ -166,7 +171,7 @@ export function createCanvases(threadId: string, submit: (action: AgentSchema<'U
     }
     await run(async () => {
       const current = panel.editor
-      await flush()
+      if (!await flush()) return
       if (!attached || panel.editor !== current) return
       const surfaceId = id ?? current?.id
       if (!surfaceId) return

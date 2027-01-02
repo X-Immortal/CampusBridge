@@ -11,7 +11,7 @@ const { busy, run } = useAction()
 
 async function rename(id: string, currentTitle: string) {
   const result = await ElMessageBox.prompt('对话标题', '重命名对话', {
-    inputValue: currentTitle, confirmButtonText: '保存', cancelButtonText: '取消',
+    inputValue: currentTitle, roundButton: true, confirmButtonText: '保存', cancelButtonText: '取消',
     inputValidator: value => {
       const title = value?.trim()
       if (!title) return '请输入对话标题'
@@ -25,9 +25,11 @@ async function rename(id: string, currentTitle: string) {
 
 async function remove(id: string) {
   const confirmed = await ElMessageBox.confirm('删除后，这段对话将从历史列表中移除，无法恢复。', '删除对话？', {
-    confirmButtonText: '删除', cancelButtonText: '取消', type: 'warning'
+    confirmButtonText: '删除', cancelButtonText: '取消', confirmButtonType: 'danger', roundButton: true
   }).catch(() => false)
-  if (confirmed && await run(() => store.archive(id), '对话已删除')) emit('removed')
+  if (confirmed) await run(async () => {
+    if (await store.archive(id)) emit('removed')
+  })
 }
 </script>
 

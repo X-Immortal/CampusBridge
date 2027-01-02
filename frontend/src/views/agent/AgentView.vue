@@ -19,7 +19,8 @@ import AgentComposer from '@/components/agent/AgentComposer.vue'
 import CanvasDirectory from '@/components/agent/CanvasDirectory.vue'
 import CanvasPanel from '@/components/agent/CanvasPanel.vue'
 import ResizableColumns from '@/components/shared/ResizableColumns.vue'
-import StatusBanner from '@/components/shared/StatusBanner.vue'
+import AgentNotice from '@/components/agent/AgentNotice.vue'
+import AgentLoading from '@/components/agent/AgentLoading.vue'
 import boat from '@/assets/illustrations/paper-boat.svg'
 
 const route = useRoute()
@@ -38,6 +39,17 @@ const draft = computed(() => drafts.draft(id.value || drafts.active))
 const panel = computed(() => thread.value?.canvases.panel)
 const directory = useTemplateRef('directory')
 const suggestions = ['今天还有哪些任务要处理？', '帮我起草一个代取快递的任务', '仙林校区有什么适合下课后接的任务？']
+
+const connectionNotice = computed(() => {
+  if (!thread.value) return undefined
+  const { view, log, controls } = thread.value
+  if (view.error) return { text: view.error, tone: 'error' } as const
+  if (view.steerUnconfirmed) return { text: '未能确认补充要求是否送达，请在执行结束后核对会话记录。', tone: 'warning' } as const
+  if (!view.connected && log.state === 'running') {
+    return { text: controls.viewer ? '其他窗口正在执行' : '助手正在执行', tone: 'info' } as const
+  }
+  return undefined
+})
 
 function send(confirmImportantActions: boolean) {
   void run(async () => {
@@ -63,7 +75,7 @@ function send(confirmImportantActions: boolean) {
 
 function saveBeforeLeave() {
   const canvases = thread.value?.canvases
-  if (canvases?.unsaved) return run(canvases.flush)
+  if (canvases?.unsaved) return canvases.flush()
 }
 
 onBeforeRouteLeave(saveBeforeLeave)
@@ -112,46 +124,39 @@ onMounted(() => {
     <ResizableColumns class="agent-main" name="agent-canvas" label="调整编辑区宽度" right
       :min="320" :initial="400" :max="720" :reserve="400" :disabled="overlay || !panel?.expanded">
       <div class="conversation">
-        <button v-if="compact" class="history-toggle" type="button" aria-label="历史会话" title="历史会话" @click="history = true">
+        <button v-if="compact" class="history-toggle" type="button" aria-label="历史会话" data-tip="历史会话" @click="history = true">
           <History :size="19" />
         </button>
         <header v-if="thread || opening">
           <h1>
             <AgentThreadMenu v-if="thread?.view.loaded" v-slot="{ busy }" :thread-id="id" :title="thread.view.title" placement="bottom-start">
-              <button type="button" class="title" :disabled="busy" :title="thread.view.title || '新对话'">
-                <span>{{ thread.view.title || '新对话' }}</span><ChevronDown :size="15" aria-hidden="true" />
+              <button type="button" class="title" :disabled="busy">
+                <span data-tip>{{ thread.view.title || '新对话' }}</span><ChevronDown :size="15" aria-hidden="true" />
               </button>
             </AgentThreadMenu>
-            <span v-else>{{ thread?.view.title || '新对话' }}</span>
+            <span v-else-if="opening">新对话</span>
           </h1>
           <router-link v-if="compact" :to="{ name: 'agent', params: { threadId: '' } }" aria-label="新建对话"><SquarePen :size="18" /></router-link>
           <template v-if="thread?.canvases.directory.size && panel">
             <el-popover v-if="panel.editor && (!panel.expanded || !overlay)" :key="id" ref="directory"
               trigger="click" placement="bottom-end" :show-arrow="false" :offset="5" :width="320" :popper-style="{ padding: '4px', borderRadius: '14px', maxWidth: '94vw' }">
               <template #reference>
-                <button type="button" class="panel-action" aria-label="画布列表" title="画布列表"><List :size="18" /></button>
+                <button type="button" class="panel-action" aria-label="画布列表" data-tip="画布列表"><List :size="18" /></button>
               </template>
               <CanvasDirectory class="floating" :thread="thread" @select="directory?.hide()" @keydown.esc="directory?.hide()" />
             </el-popover>
-            <button v-if="!panel.expanded" type="button" class="panel-action" aria-label="编辑区" title="展开编辑区"
+            <button v-if="!panel.expanded" type="button" class="panel-action" aria-label="编辑区" data-tip="展开编辑区"
               @click="panel.expanded = true"><PanelRightOpen :size="18" /></button>
           </template>
         </header>
-        <StatusBanner v-if="thread?.view.error" tone="danger" :text="thread.view.error">
-          <el-button link type="primary" :loading="thread.view.loading" @click="thread.refresh()">重新加载</el-button>
-        </StatusBanner>
-        <StatusBanner v-else-if="thread?.view.steerUnconfirmed" tone="warning" text="未能确认补充要求是否送达，请在执行结束后核对会话记录。">
-          <el-button v-if="!thread.view.connected" link type="primary" :loading="thread.view.loading" @click="thread.refresh()">重新加载</el-button>
-        </StatusBanner>
-        <StatusBanner v-else-if="thread && !thread.view.connected && thread.log.state === 'running'" tone="info" text="助手正在执行，稍后可重新加载查看进度。">
-          <el-button link type="primary" :loading="thread.view.loading" @click="thread.refresh()">重新加载</el-button>
-        </StatusBanner>
-        <AgentTimeline v-if="thread && (thread.log.items.length || thread.log.pending.length)" :key="id" :thread="thread" />
+        <AgentTimeline v-if="thread && (thread.log.items.length || thread.log.pending.length || thread.view.cancelled)" :key="id" :thread="thread" />
         <div v-else-if="opening && !thread" class="opening">
           <AgentUserMessage v-bind="opening" />
           <RunActivity />
         </div>
-        <div v-else-if="thread && !thread.view.loaded" class="empty">{{ thread.view.loading ? '正在读取对话…' : '' }}</div>
+        <div v-else-if="thread && !thread.view.loaded" class="opening">
+          <AgentLoading v-if="thread.view.loading" layout="messages" />
+        </div>
         <div v-else class="empty">
           <img :src="boat" width="168" alt="" />
           <h2>今天想办点什么？</h2>
@@ -159,9 +164,15 @@ onMounted(() => {
             {{ text }}<ArrowUpRight :size="16" />
           </button>
         </div>
-        <StatusBanner v-if="thread?.log.notice" tone="info" :text="thread.log.notice">
-          <el-button link type="primary" @click="thread.log.notice = ''">知道了</el-button>
-        </StatusBanner>
+        <template v-if="thread">
+          <AgentNotice v-if="connectionNotice" v-bind="connectionNotice">
+            <button v-if="!thread.view.connected" type="button" aria-label="重新加载" :disabled="thread.view.loading" @click="thread.refresh()">
+              <AgentLoading v-if="thread.view.loading" />
+              <template v-else>重新加载</template>
+            </button>
+          </AgentNotice>
+          <AgentNotice v-if="thread.log.notice && thread.log.notice !== thread.view.error" :text="thread.log.notice" dismissible @dismiss="thread.log.notice = ''" />
+        </template>
         <AgentComposer :key="draft.key" :draft="draft" :thread="thread" :creating="creating" @send="send" />
       </div>
       <template v-if="thread && panel && thread.canvases.directory.size">
@@ -227,7 +238,7 @@ h2 { margin: 12px 0 20px; padding-left: .45em; font-size: var(--font-size-xl); f
 @media (hover: hover) {
   .empty button:not(:hover, :focus-visible) svg { opacity: 0; }
 }
-.status-banner { width: min(100% - 32px, 760px); margin: 8px auto; }
+.notice { width: min(100% - 40px, 744px); margin: 0 auto 6px; }
 @media (max-width: 780px) {
   header { padding-right: 14px; }
   .empty img { width: 128px; }

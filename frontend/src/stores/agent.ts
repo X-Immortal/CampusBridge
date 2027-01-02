@@ -89,7 +89,8 @@ export const useAgentStore = defineStore('agent', () => {
   }
 
   async function archive(id: string) {
-    await conversations.get(id)?.canvases.flush()
+    const thread = conversations.get(id)
+    if (thread && !await thread.canvases.flush()) return false
     await archiveThread(id)
     if (router.currentRoute.value.params.threadId === id) {
       await router.replace({ name: 'agent', params: { threadId: '' } })
@@ -99,6 +100,7 @@ export const useAgentStore = defineStore('agent', () => {
     drafts.discard(id)
     if (drafts.active === id) drafts.active = ''
     await directory()
+    return true
   }
 
   function isRunning(id: string) {

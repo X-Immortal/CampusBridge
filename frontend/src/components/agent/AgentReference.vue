@@ -6,6 +6,7 @@ import { useRequest } from '@/composables/useRequest'
 import { X } from '@lucide/vue'
 import { referenceKinds, referenceLabel, referenceRoute, type Reference } from '@/composables/agent/references'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
+import AgentLoading from './AgentLoading.vue'
 
 defineProps<{ item: Reference; removable?: boolean; wrap?: boolean }>()
 defineEmits<{ remove: [] }>()
@@ -18,7 +19,7 @@ function previewNotification(id: number) {
 </script>
 
 <template>
-  <span class="reference" :class="{ wrap }" :title="removable ? referenceLabel(item) : undefined">
+  <span class="reference" :class="{ wrap }" :data-tip="removable ? referenceLabel(item) : undefined">
     <component :is="referenceKinds[item.type].icon" :size="16" :aria-label="referenceKinds[item.type].name" />
     <button v-if="item.type === 'notification'" class="name" type="button" @click="previewNotification(item.notificationId)">
       {{ referenceLabel(item) }}
@@ -27,7 +28,7 @@ function previewNotification(id: number) {
     <button v-if="removable" type="button" class="remove" :aria-label="'移除' + referenceLabel(item)" @click="$emit('remove')"><X :size="14" /></button>
   </span>
   <el-dialog v-if="visible" v-model="visible" title="通知详情" width="min(92vw, 440px)" append-to-body align-center>
-    <p v-if="loading">正在读取通知…</p>
+    <AgentLoading v-if="loading" layout="document" />
     <p v-else-if="error">{{ error }}</p>
     <template v-else-if="data">
       <strong>{{ data.title }}</strong>

@@ -1,13 +1,20 @@
 <script setup lang="ts">
-import { Copy } from '@lucide/vue'
+import { onBeforeUnmount, ref } from 'vue'
+import { Check, Copy } from '@lucide/vue'
 import { notify } from '@/composables/notify'
 
 const props = defineProps<{ text: string }>()
 
+const copied = ref(false)
+let timer: ReturnType<typeof setTimeout>
+onBeforeUnmount(() => clearTimeout(timer))
+
 async function copy() {
   try {
     await navigator.clipboard.writeText(props.text)
-    notify('success', '已复制')
+    copied.value = true
+    clearTimeout(timer)
+    timer = setTimeout(() => { copied.value = false }, 1500)
   } catch {
     notify('error', '复制失败，请选中文字后复制')
   }
@@ -15,7 +22,10 @@ async function copy() {
 </script>
 
 <template>
-  <button type="button" aria-label="复制文字" title="复制文字" @click="copy"><Copy :size="16" /></button>
+  <button type="button" :aria-label="copied ? '已复制' : '复制文字'" :data-tip="copied ? undefined : '复制文字'" @click="copy">
+    <Check v-if="copied" :size="16" />
+    <Copy v-else :size="16" />
+  </button>
 </template>
 
 <style scoped>

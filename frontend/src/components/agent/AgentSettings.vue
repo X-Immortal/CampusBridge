@@ -3,7 +3,8 @@ import { onMounted } from 'vue'
 import { ElMessageBox } from 'element-plus'
 import { assistantSettings, clearMemories, type AgentSchema } from '@/api/agent'
 import { useAction, useRequest } from '@/composables/useRequest'
-import StatusBanner from '@/components/shared/StatusBanner.vue'
+import AgentLoading from './AgentLoading.vue'
+import AgentNotice from './AgentNotice.vue'
 
 type Settings = AgentSchema<'AssistantSettings'>
 const visible = defineModel<boolean>({ required: true })
@@ -17,7 +18,7 @@ function updateMemory(memoryEnabled: boolean) {
 
 async function clear() {
   const confirmed = await ElMessageBox.confirm('清空后无法恢复。聊天记录和开关设置会保留，原对话仍可引用先前读到的内容。', '清空全部记忆？', {
-    confirmButtonText: '清空记忆', cancelButtonText: '取消', type: 'warning'
+    confirmButtonText: '清空记忆', cancelButtonText: '取消', confirmButtonType: 'danger', roundButton: true
   }).catch(() => false)
   if (confirmed) await run(clearMemories, '已清空全部记忆')
 }
@@ -25,9 +26,9 @@ async function clear() {
 
 <template>
   <el-dialog v-model="visible" title="助手设置" width="min(92vw, 560px)" align-center append-to-body>
-    <StatusBanner v-if="error" tone="danger" :text="error">
-      <el-button link type="primary" @click="load(assistantSettings)">重试</el-button>
-    </StatusBanner>
+    <AgentNotice v-if="error" :text="error">
+      <button type="button" @click="load(assistantSettings)">重试</button>
+    </AgentNotice>
     <template v-else-if="data">
       <div class="setting">
         <strong>长期记忆</strong>
@@ -45,11 +46,12 @@ async function clear() {
           : '清空后无法恢复，聊天记录会保留。' }}</p>
       </div>
     </template>
-    <span v-else>正在读取设置…</span>
+    <div v-else class="placeholder"><AgentLoading layout="preferences" /></div>
   </el-dialog>
 </template>
 
 <style scoped>
+.placeholder { min-height: 146px; }
 .setting {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;

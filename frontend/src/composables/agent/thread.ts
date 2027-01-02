@@ -29,8 +29,8 @@ export function createConversation(id: string, directory: {
     streaming: new Set(), surfaces: new Map(), stopped: new Map()
   })
   const view = reactive({
-    id, title: '', confirmImportantActions: true, changingMode: false, loaded: false, loading: false, older: false, next: null as string | null,
-    busy: false, stopping: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true, anchorId: ''
+    id, title: '', confirmImportantActions: true, changingMode: false, loaded: false, loading: false, older: false, olderError: '', next: null as string | null,
+    busy: false, stopping: false, cancelled: false, connected: false, steerUnconfirmed: false, canContinue: false, error: '', top: 0, follow: true, anchorId: ''
   })
 
   function available() {
@@ -70,6 +70,7 @@ export function createConversation(id: string, directory: {
         if (!canvases.directory.size) canvases.restore(detail.canvases, detail.activeCanvas)
         return
       }
+      const previousLast = log.items.at(-1)?.itemId
       log.streaming.clear()
       const first = detail.hasMore && !view.error && !view.steerUnconfirmed
         ? log.items.findIndex(item => item.itemId === detail.nextBefore) : -1
@@ -78,11 +79,13 @@ export function createConversation(id: string, directory: {
         log.surfaces.clear()
         log.items = detail.timeline
         view.next = detail.nextBefore
+        view.olderError = ''
       }
       loadSurfaces(detail)
       view.anchorId = ''
       log.startedAt = detail.turnStartedAt ?? undefined
       if (log.startedAt) log.stopped.delete(log.startedAt)
+      if (detail.executionState !== 'idle' || detail.timeline.at(-1)?.itemId !== previousLast) view.cancelled = false
       log.state = detail.executionState
       log.pending = detail.pendingInterrupts
       log.initiator = detail.isInitiator
@@ -119,6 +122,7 @@ export function createConversation(id: string, directory: {
     if (view.older || !view.next) return
     const before = view.next
     view.older = true
+    view.olderError = ''
     try {
       const detail = await timelinePage(id, before)
       if (!current() || before !== view.next) return
@@ -126,7 +130,7 @@ export function createConversation(id: string, directory: {
       log.items.unshift(...detail.timeline)
       view.next = detail.nextBefore
     } catch (error) {
-      log.notice = errorMessage(error)
+      if (current() && before === view.next) view.olderError = errorMessage(error)
     } finally {
       view.older = false
     }
@@ -185,7 +189,8 @@ export function createConversation(id: string, directory: {
           log.state = 'idle'
           log.initiator = false
           log.pending = []
-          log.notice = event.code === 'RUN_CANCELLED' ? '已停止' : event.message
+          view.cancelled = event.code === 'RUN_CANCELLED'
+          log.notice = view.cancelled ? '' : event.message
           announce()
           if (event.code === 'AUTHENTICATION_REQUIRED') {
             await session.renewSession(version, token).catch(() => {})
@@ -219,6 +224,7 @@ export function createConversation(id: string, directory: {
     view.loading = false
     generation++
     log.notice = ''
+    view.cancelled = false
     const messageId = 'input_' + crypto.getRandomValues(new Uint32Array(3)).join('_')
     const itemId = 'message:' + messageId
     const previousAnchor = view.anchorId
@@ -227,9 +233,21 @@ export function createConversation(id: string, directory: {
       view.anchorId = itemId
       log.items.push({ ...command.message, kind: 'message', role: 'user', itemId, turnStartedAt: log.startedAt })
     }
+
+    function restoreMessage() {
+      if (command.type !== 'message') return
+      view.anchorId = previousAnchor
+      log.items = log.items.filter(item => item.itemId !== itemId)
+      command.restore()
+    }
+
     let steering = false
     try {
-      if (log.state === 'idle') await canvases.flush()
+      if (log.state === 'idle' && !await canvases.flush()) {
+        view.busy = false
+        if (current()) restoreMessage()
+        return
+      }
       if (!current()) return
       const input = buildInput(command, messageId, canvases)
       if (running && !input.resume) {
@@ -250,11 +268,7 @@ export function createConversation(id: string, directory: {
         view.steerUnconfirmed = true
         return
       }
-      if (command.type === 'message') {
-        view.anchorId = previousAnchor
-        log.items = log.items.filter(item => item.itemId !== itemId)
-        command.restore()
-      }
+      restoreMessage()
       log.notice = errorMessage(error)
       if (!view.error && error instanceof ApiError && error.status === 409) await refresh()
     }
@@ -269,7 +283,7 @@ export function createConversation(id: string, directory: {
       if (!current()) return
       if (result.cancelled && !connected) {
         freezeTimer()
-        log.notice = '已停止'
+        view.cancelled = true
         announce()
       }
     } catch (error) {

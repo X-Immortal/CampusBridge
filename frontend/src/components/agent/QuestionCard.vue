@@ -65,7 +65,7 @@ function advance() {
         {{ page + 1 }}/{{ card.questions.length }}
         <button type="button" aria-label="下一题" :disabled="last" @click="page++"><ArrowRight :size="15" /></button>
       </nav>
-      <button type="button" aria-label="收起问题" title="收起并保留已填内容" @click="emit('close')">
+      <button type="button" aria-label="收起问题" data-tip="收起并保留已填内容" @click="emit('close')">
         <ChevronDown :size="17" />
       </button>
     </header>

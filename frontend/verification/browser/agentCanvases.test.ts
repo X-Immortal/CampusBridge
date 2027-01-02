@@ -272,6 +272,7 @@ browserTest('切换会话和离开助手前保存画布，仅未保存或保存�
   assert.ok(await warns())
   await create.click()
   await page.getByText('保存失败，请重试').waitFor()
+  assert.equal(await page.getByText('写入失败').count(), 0)
   assert.equal(new URL(page.url()).pathname, url)
   assert.equal(await input.inputValue(), '北门')
   allow = true
@@ -290,6 +291,7 @@ browserTest('切换会话和离开助手前保存画布，仅未保存或保存�
   await input.fill('南门')
   await home.click()
   await page.getByText('保存失败，请重试').waitFor()
+  assert.equal(await page.getByText('写入失败').count(), 0)
   assert.equal(new URL(page.url()).pathname, url)
   assert.equal(await input.inputValue(), '南门')
   allow = true
@@ -350,10 +352,10 @@ browserTest('编辑区收起后先保存再发送，修订冲突保留编辑和�
   await button(page, '收起编辑区').click()
   await message(page).fill('报酬再加五块')
   await button(page, '发送').click()
-  await page.getByText('编辑内容已更新', { exact: true }).waitFor()
+  await button(page, '保留我的编辑').waitFor()
+  assert.equal(await page.getByText('编辑内容已更新', { exact: true }).count(), 0)
   assert.equal(runs.length, 0)
   assert.equal(await message(page).textContent(), '报酬再加五块')
-  await button(page, '保留我的编辑').waitFor()
   await page.getByText('查看最新版本').click()
   assert.equal(await page.locator('.canvas details input[type=text]').inputValue(), '南门')
   assert.equal(await location.inputValue(), '北门')

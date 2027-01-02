@@ -3,6 +3,8 @@ import { Ellipsis, LoaderCircle, Settings, SquarePen } from '@lucide/vue'
 import { useAgentStore } from '@/stores/agent'
 import { useAgentDrafts } from '@/stores/agentDrafts'
 import InfiniteFeedFooter from '@/components/shared/InfiniteFeedFooter.vue'
+import AgentLoading from './AgentLoading.vue'
+import AgentNotice from './AgentNotice.vue'
 import AgentThreadMenu from './AgentThreadMenu.vue'
 
 const emit = defineEmits<{ select: []; settings: [] }>()
@@ -19,20 +21,23 @@ const drafts = useAgentDrafts()
       <h2>历史会话</h2>
       <div v-for="item in store.threads" :key="item.threadId" class="row" :class="{ selected: drafts.active === item.threadId }">
         <router-link :to="{ name: 'agent', params: { threadId: item.threadId } }" @click="emit('select')">
-          <span>{{ item.title || '新对话' }}</span>
+          <span data-tip>{{ item.title || '新对话' }}</span>
         </router-link>
         <AgentThreadMenu v-slot="{ busy }" :thread-id="item.threadId" :title="item.title" placement="bottom-end" @removed="emit('select')">
-          <button type="button" aria-label="对话操作" title="对话操作" :disabled="busy">
+          <button type="button" aria-label="对话操作" data-tip="对话操作" :disabled="busy">
             <LoaderCircle v-if="store.isRunning(item.threadId)" class="running" :size="16" aria-label="执行中" />
             <Ellipsis :size="16" />
           </button>
         </AgentThreadMenu>
       </div>
-      <InfiniteFeedFooter v-if="store.hasMore && store.threads.length" :count="store.threads.length" :has-more="store.hasMore"
+      <AgentLoading v-if="store.loading && !store.threads.length" layout="titles" />
+      <AgentLoading v-else-if="store.loading && store.hasMore" class="more" />
+      <InfiniteFeedFooter v-else-if="store.hasMore && store.threads.length" :count="store.threads.length" :has-more="store.hasMore"
         :loading="false" :loading-more="store.loading" :error="store.error" item-label="段对话" @load-more="store.directory(true)" />
-      <p v-else-if="store.error">{{ store.error }} <el-button link type="primary" @click="store.directory()">重试</el-button></p>
-      <p v-else-if="store.loading">加载中…</p>
-      <p v-else-if="!store.threads.length">发送第一条消息后，对话会显示在这里。</p>
+      <AgentNotice v-else-if="store.error" :text="store.error">
+        <button type="button" @click="store.directory()">重试</button>
+      </AgentNotice>
+      <p v-else-if="!store.threads.length">暂无历史对话</p>
     </nav>
     <button class="settings" type="button" @click="emit('settings')"><Settings :size="17" />助手设置</button>
   </div>
@@ -47,6 +52,7 @@ button, a { display: flex; align-items: center; gap: 8px; padding: 9px; color: i
 }
 h2, p { padding: 0 10px; color: var(--color-text-muted); font-size: var(--font-size-sm); }
 h2 { margin: 16px 0 8px; font-weight: 500; }
+.more { padding: 12px; }
 nav { flex: 1; overflow: auto; overscroll-behavior: contain; }
 .row { display: flex; align-items: center; margin-bottom: 2px; border-radius: var(--radius-control); }
 .row a { flex: 1; min-width: 0; font-size: var(--font-size-sm); }

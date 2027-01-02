@@ -6,6 +6,8 @@ import type { Conversation } from '@/composables/agent/thread'
 import { useTimelineScroll } from '@/composables/agent/useTimelineScroll'
 import { questionAnswers } from '@/composables/agent/form'
 import { indexTimeline, turnRows } from '@/composables/agent/turns'
+import AgentLoading from './AgentLoading.vue'
+import AgentNotice from './AgentNotice.vue'
 import RunActivity from './RunActivity.vue'
 import TurnTimer from './TurnTimer.vue'
 import { toolDisplay } from '@/composables/agent/receipt'
@@ -22,7 +24,7 @@ const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
 const props = defineProps<{ thread: Conversation }>()
 const { log, view, controls, send } = props.thread
 const { scroll, latest, earlier, interrupt, moving } = useTimelineScroll(props.thread, reducedMotion)
-const running = computed(() => log.state === 'running' && !view.error && !view.stopping)
+const running = computed(() => log.state === 'running' && view.connected && !view.error && !view.stopping)
 const activity = computed(() => {
   if (!running.value) return
   if (log.streaming.size) return '正在回复'
@@ -58,7 +60,13 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
   <div class="timeline">
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
       <div ref="content" class="transcript" :class="{ moving }">
-        <el-button v-if="view.next" link type="primary" :loading="view.older" @click="earlier">查看更早的消息</el-button>
+        <div v-if="view.next" class="earlier">
+          <AgentLoading v-if="view.older" />
+          <AgentNotice v-else-if="view.olderError" :text="view.olderError">
+            <button type="button" @click="earlier">重试</button>
+          </AgentNotice>
+          <button v-else type="button" @click="earlier">查看更早的消息</button>
+        </div>
         <template v-for="item of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :activity="item.start === log.startedAt ? activity : undefined"
             :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
@@ -106,6 +114,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
             {{ toolDisplay(item.name).title }}{{ log.state === 'running' ? '…' : '' }}
           </small>
         </template>
+        <small v-if="view.cancelled" class="muted" role="status">已停止</small>
         <RunActivity v-if="!log.startedAt && (view.busy || running)" :label="activity" />
         <button v-if="activeQuestion && index.approvals.length" class="quiet-control review" type="button"
           @click="activeQuestion = undefined">
@@ -114,7 +123,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
       </div>
       <div ref="space" class="reply-space" aria-hidden="true" />
     </div>
-    <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" title="回到最新" @click="latest"><ArrowDown :size="18" /></button>
+    <button v-if="!view.follow" class="latest quiet-control" type="button" aria-label="回到最新" data-tip="回到最新" @click="latest"><ArrowDown :size="18" /></button>
   </div>
   <QuestionCard v-for="[id, interrupt] in index.pendingQuestions" :key="id" :card="interrupt.question"
     :open="activeQuestion === id" :disabled="!controls.canResume" @close="activeQuestion = undefined"
@@ -124,6 +133,9 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 </template>
 
 <style scoped>
+.earlier { display: grid; place-items: center; min-height: 30px; }
+.earlier > button { padding: 5px 12px; font-size: var(--font-size-sm); border: 0; border-radius: var(--radius-pill); color: var(--color-text-muted); background: transparent; }
+.earlier > button:hover { background: var(--color-surface-hover); }
 .timeline { flex: 1; min-height: 0; position: relative; }
 .scroll { height: 100%; overflow: auto; overflow-anchor: none; }
 .transcript { position: relative; display: flex; flex-direction: column; gap: 16px; width: min(100% - 40px, 760px); margin: 0 auto; padding: 24px 0 clamp(44px, 9vh, 88px); overflow-wrap: anywhere; }

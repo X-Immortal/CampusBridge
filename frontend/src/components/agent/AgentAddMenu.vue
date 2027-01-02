@@ -3,6 +3,7 @@ import { computed, nextTick, ref, watch } from 'vue'
 import { ImagePlus } from '@lucide/vue'
 import type { ReferenceGroup } from '@/composables/agent/referenceOptions'
 import { namedReference, referenceKinds, type Reference } from '@/composables/agent/references'
+import AgentLoading from './AgentLoading.vue'
 
 const props = defineProps<{ reading: boolean; suggestion?: { query: string; items: ReferenceGroup[]; loading: boolean } }>()
 const emit = defineEmits<{ pick: [kind: Reference['type']]; select: [item: Reference]; image: [] }>()
@@ -38,7 +39,7 @@ const options = computed(() => {
 const selected = computed(() => options.value[active.value])
 const status = computed(() => {
   if (!props.suggestion || !query.value) return ''
-  if (props.suggestion.loading) return '正在搜索…'
+  if (props.suggestion.loading) return ''
   const results = props.suggestion.items
   if (results.some(group => group.failed)) {
     return results.every(group => group.failed) ? '搜索失败，请稍后再试' : '部分内容搜索失败'
@@ -81,7 +82,8 @@ defineExpose({ navigate })
         <span v-if="option.detail">{{ option.detail }}</span>
       </button>
     </div>
-    <span v-if="status" role="status">{{ status }}</span>
+    <AgentLoading v-if="query && suggestion?.loading" />
+    <span v-else-if="status" role="status">{{ status }}</span>
   </div>
 </template>
 
@@ -126,5 +128,6 @@ strong, span { overflow: hidden; text-overflow: ellipsis; }
 strong { font-weight: 500; }
 strong:not(:last-child) { flex: none; max-width: 68%; }
 span, .heading { font-size: var(--font-size-sm); color: var(--color-text-muted); }
-[role=status] { display: block; padding: 10px; }
+[role=status] { padding: 10px; }
+span[role=status] { display: block; }
 </style>

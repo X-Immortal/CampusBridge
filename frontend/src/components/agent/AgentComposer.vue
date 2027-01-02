@@ -138,11 +138,6 @@ function submit() {
   <div v-click-outside="closeMenu" class="composer">
     <AgentAddMenu v-if="menuOpen" ref="menu" :suggestion="editor?.suggestion" :reading="reading" @pick="pick"
       @image="closeMenu(); fileInput?.click()" @select="editor?.insert([$event]); editor?.focus()" />
-    <div v-if="thread?.view.stopping || thread?.view.error || viewer" class="status muted" role="status">
-      <span v-if="thread?.view.stopping">正在停止…</span>
-      <span v-else-if="thread?.view.error">等待重新加载</span>
-      <span v-else>其他窗口正在执行</span>
-    </div>
     <form @submit.prevent="submit" @click.self="editor?.focus()">
       <div v-if="sources.length" class="pictures" @click.self="editor?.focus()">
         <div v-for="(src, index) of sources" :key="index">
@@ -152,7 +147,7 @@ function submit() {
       </div>
       <div class="entry" @paste.capture="paste" :class="{ expanded }" @click.self="editor?.focus()">
         <input ref="fileInput" type="file" multiple hidden :accept="imageAccept" @change="choose" />
-        <button type="button" class="tools" aria-label="添加内容" title="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
+        <button type="button" class="tools" aria-label="添加内容" data-tip="添加内容" aria-haspopup="menu" :aria-expanded="menuOpen"
           @keydown="menuKey" @click="menuOpen ? closeMenu() : adding = true"><Plus :size="22" /></button>
         <span ref="measure" class="measure" aria-hidden="true" :data-text="draft.text || placeholder" />
         <AgentEditor ref="editor" v-model="draft.text" class="editor" @submit="submit" @keydown.capture="menuKey" @focusin="adding = false"
@@ -160,14 +155,16 @@ function submit() {
         <small v-if="draft.text.length > 7500" class="muted">{{ draft.text.length }} / 8000</small>
         <AgentApprovalMode class="mode" :confirm="confirmImportantActions"
           :disabled="!canSend" @open="closeMenu" @change="changeMode" />
-        <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !thread.controls.canStop" :aria-label="stopLabel" :title="stopLabel" @click="thread.stop()">
-          <Square :size="14" fill="currentColor" />
+        <button v-if="thread && showStop" class="send" type="button" :disabled="busy || !thread.controls.canStop" :aria-label="stopLabel" :data-tip="stopLabel" @click="thread.stop()">
+          <el-icon v-if="thread.view.stopping || sending" class="is-loading" :size="18"><LoaderCircle /></el-icon>
+          <Square v-else :size="14" fill="currentColor" />
         </button>
-        <button v-else-if="thread && showContinue" class="send" type="button" :disabled="busy || !thread.controls.canContinue" aria-label="继续" title="继续"
+        <button v-else-if="thread && showContinue" class="send" type="button" :disabled="busy || !thread.controls.canContinue" aria-label="继续" data-tip="继续"
           @click="thread.send({ type: 'continue' })">
-          <Play :size="16" fill="currentColor" />
+          <el-icon v-if="sending" class="is-loading" :size="18"><LoaderCircle /></el-icon>
+          <Play v-else :size="16" fill="currentColor" />
         </button>
-        <button v-else class="send" type="submit" :disabled="!ready" aria-label="发送" :title="sending ? '正在发送' : waitingHint || '发送'">
+        <button v-else class="send" type="submit" :disabled="!ready" aria-label="发送" :data-tip="sending ? '正在发送' : waitingHint || '发送'">
           <el-icon v-if="sending" class="is-loading" :size="18"><LoaderCircle /></el-icon>
           <ArrowUp v-else :size="19" />
         </button>
@@ -180,7 +177,6 @@ function submit() {
 
 <style scoped>
 .composer { position: relative; width: min(100% - 40px, 760px); margin: 0 auto 22px; }
-.status { margin: 0 4px 6px; }
 form { cursor: text; border-radius: 25px; padding: 7px; border: 1px solid var(--color-border-ink); box-shadow: var(--shadow-sm); }
 form:focus-within { border-color: var(--color-brand-light-5); box-shadow: 0 0 0 1px var(--color-brand-glow), var(--shadow-sm); }
 .entry { position: relative; display: grid; grid-template-columns: auto minmax(0, 1fr) auto 34px; align-items: center; column-gap: 10px; }

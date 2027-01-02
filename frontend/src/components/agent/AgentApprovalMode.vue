@@ -13,7 +13,7 @@ const label = computed(() => props.confirm ? manual.label : direct.label)
   <el-dropdown trigger="click" placement="top-end" :disabled="disabled" :show-arrow="false" :offset="20"
     @visible-change="visible => visible && emit('open')">
     <button type="button" class="trigger" :class="{ direct: !confirm }" :disabled="disabled"
-      :aria-label="'操作确认方式，' + label" :title="'当前对话 · ' + label">
+      :aria-label="'操作确认方式，' + label">
       <component :is="confirm ? Hand : ShieldAlert" :size="16" aria-hidden="true" />
       {{ label }}
     </button>

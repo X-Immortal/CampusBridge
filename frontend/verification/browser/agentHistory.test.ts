@@ -4,6 +4,43 @@ import { taskDetail } from '../fixtures'
 import { browserTest, button, post, result, token } from './fixture'
 import { api, detail, message, respond, setup, stream, thread, threadId, url } from './agentFixture'
 
+browserTest('慢加载时先显示占位，历史消息加载失败后在原处重试', async page => {
+  const state = detail({ timeline: [{ kind: 'message', role: 'user', itemId: 'last', content: '最近的消息' }],
+    hasMore: true, nextBefore: 'last' })
+  let release!: () => void
+  const waiting = new Promise<void>(resolve => { release = resolve })
+  await page.route(api + '/threads?*', async route => {
+    await waiting
+    return result(route, { items: [state], page: 1, hasMore: false })
+  })
+  await page.route(thread + '?*', async route => {
+    await waiting
+    return result(route, state)
+  })
+  let first = true
+  await page.route(thread + '?before=*', route => {
+    if (first) {
+      first = false
+      return route.fulfill({ status: 500, json: { code: 'INTERNAL_ERROR', message: '历史消息读取失败' } })
+    }
+    return result(route, { timeline: [{ kind: 'message', role: 'user', itemId: 'first', content: '更早的消息' }],
+      hasMore: false, nextBefore: null })
+  })
+  await page.goto(url)
+  await page.locator('.history .el-skeleton').waitFor()
+  await page.locator('.conversation .el-skeleton').waitFor()
+  assert.equal(await page.locator('.conversation h1').innerText(), '')
+  release()
+  await page.getByText('最近的消息').waitFor()
+  await button(page, '查看更早的消息').click()
+  const earlier = page.locator('.earlier')
+  await earlier.getByText('历史消息读取失败').waitFor()
+  assert.equal(await page.locator('.conversation > .notice').count(), 0)
+  await button(earlier, '重试').click()
+  await page.getByText('更早的消息').waitFor()
+  assert.equal(await earlier.count(), 0)
+})
+
 browserTest('助手正文按对象类型展示业务引用，流式消息和历史使用相同的详情入口', async page => {
   const state = detail()
   const links = [
@@ -722,7 +759,7 @@ browserTest('重命名同步更新列表和标题，确认删除当前对话后�
   await page.getByRole('menuitem', { name: '删除' }).click()
   await button(page, '删除').click()
   await page.waitForURL('**/workspace/agent')
-  await page.getByText('对话已删除').waitFor()
+  assert.equal(await page.getByText('对话已删除').count(), 0)
   assert.ok(archived)
   assert.equal(readsAfterArchive, 0)
   assert.equal(await message(page).textContent(), '')
