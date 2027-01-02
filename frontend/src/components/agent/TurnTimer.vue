@@ -7,13 +7,17 @@ import RunActivity from './RunActivity.vue'
 const props = defineProps<{ timer: TurnTimer; expanded: boolean; running: boolean }>()
 defineEmits<{ toggle: [] }>()
 const now = ref(Date.now())
-watch(() => props.timer.duration, (duration, _, cleanup) => {
-  if (duration != null) return
+const ticking = computed(() => props.timer.duration == null && !props.timer.collapsible)
+watch(ticking, (active, _, cleanup) => {
+  if (!active) return
   const interval = window.setInterval(() => { now.value = Date.now() }, 1000)
   cleanup(() => clearInterval(interval))
 }, { immediate: true })
 const seconds = computed(() => Math.floor((props.timer.duration ?? Math.max(0, now.value - Date.parse(props.timer.start))) / 1000))
-const label = computed(() => seconds.value ? '已工作 ' + seconds.value + ' 秒' : '用时不到 1 秒')
+const label = computed(() => {
+  if (props.timer.collapsible && props.timer.duration == null) return '工作过程'
+  return seconds.value ? '已工作 ' + seconds.value + ' 秒' : '用时不到 1 秒'
+})
 </script>
 
 <template>

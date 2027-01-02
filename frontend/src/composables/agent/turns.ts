@@ -73,6 +73,7 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
   const { calls, durations } = index
   const rows: (TimelineItem | TurnTimer)[] = []
   const timers = new Map<string, TurnTimer>()
+  const latest = log.startedAt ?? log.items.at(-1)?.turnStartedAt
   function addTimer(start: string) {
     const timer: TurnTimer = {
       kind: 'timer', itemId: 'timer:' + start, start, collapsible: false,
@@ -85,7 +86,7 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
 
   for (const item of log.items) {
     const start = item.turnStartedAt
-    if (!start || (start !== log.startedAt && !durations.has(start) && !log.stopped.has(start))) {
+    if (!start) {
       rows.push(item)
       continue
     }
@@ -95,9 +96,11 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
       continue
     }
     const timer = timers.get(start) ?? addTimer(start)
-    if (durations.has(start)) {
+    // 停止后再继续会另起一轮。上一轮只收起工具过程，保留中断前的正文。
+    const finished = durations.has(start)
+    if (finished || start !== latest) {
       const query = item.kind === 'tool_result' && item.status === 'success' && calls.get(item.toolCallId)
-      if ((item.kind === 'message' && item.role === 'assistant' && item.durationMs == null)
+      if ((finished && item.kind === 'message' && item.role === 'assistant' && item.durationMs == null)
         || item.kind === 'decision'
         || (query && !isBusinessAction(query.name))) {
         timer.collapsible = true
@@ -112,5 +115,5 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
       rows.push({ kind: 'question', question: pending.question, itemId: 'question:' + id, status: 'pending' })
     }
   }
-  return rows
+  return rows.filter(row => row.kind !== 'timer' || row.start === log.startedAt || row.duration != null || row.collapsible)
 }

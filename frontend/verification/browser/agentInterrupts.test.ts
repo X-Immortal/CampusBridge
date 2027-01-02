@@ -11,6 +11,25 @@ function waitingFor(question: AgentSchema<'QuestionCard'>) {
   })
 }
 
+browserTest('恢复已中断的历史时收起上一轮的工具记录，继续执行单独计时', async page => {
+  const turnStartedAt = '2027-01-02T11:39:26Z'
+  const question = { questionId: 'q1', questions: [{ id: 'count', prompt: '需要几张照片？', multiple: false, allowFreeText: true }], createdAt: turnStartedAt }
+  await setup(page, detail({ timeline: [
+    { kind: 'message', role: 'user', itemId: 'message:user', content: '准备摄影任务', turnStartedAt },
+    { kind: 'tool_call', itemId: 'call:ask', toolCallId: 'ask', name: 'ask_user', arguments: {}, turnStartedAt },
+    { kind: 'question', itemId: 'question:q1', status: 'answered', question, turnStartedAt },
+    { kind: 'form_reply', role: 'user', itemId: 'form_reply:1', questionId: 'q1', payload: { count: '6 张' }, turnStartedAt },
+    { kind: 'tool_result', itemId: 'result:ask', toolCallId: 'ask', status: 'success', content: '{}', turnStartedAt },
+    { kind: 'message', role: 'assistant', itemId: 'message:answer', content: '已拟好', durationMs: 12000, turnStartedAt: '2027-01-02T11:40:01Z' }
+  ] }))
+  await page.goto(url)
+  await page.getByText('已工作 12 秒').waitFor()
+  await page.getByText('6 张').waitFor()
+  assert.equal(await page.getByText('已整理问题').count(), 0)
+  await button(page, '工作过程').click()
+  await page.getByText('已整理问题').waitFor()
+})
+
 browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开且保留办理结果', async page => {
   const turnStartedAt = new Date(Date.now() - 8000).toISOString()
   const published = JSON.stringify({ id: 44, uri: 'cb://task/44' })
