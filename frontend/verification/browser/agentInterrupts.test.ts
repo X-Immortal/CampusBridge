@@ -30,7 +30,7 @@ browserTest('恢复已中断的历史时收起上一轮的工具记录，继续�
   await page.getByText('已整理问题').waitFor()
 })
 
-browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开且保留办理结果', async page => {
+browserTest('等待审批继续计时，最终回答折叠中间过程，重开后仍可展开查看办理结果', async page => {
   const turnStartedAt = new Date(Date.now() - 8000).toISOString()
   const published = JSON.stringify({ id: 44, uri: 'cb://task/44' })
   const approval = { actionName: 'publish_task', actionTitle: '发布任务', toolCallId: 'publish', summary: { title: '代取快递' }, riskSummary: '将冻结 10 积分' }
@@ -90,12 +90,14 @@ browserTest('等待审批继续计时，最终回答折叠中间过程，重开�
     await page.getByText('时间改到下午。').waitFor()
     assert.equal(await firstTimer.count(), 1)
     assert.equal(await page.getByText('已同意', { exact: true }).count(), 0)
-    await page.getByRole('link', { name: '查看任务' }).waitFor()
+    const record = page.getByRole('link', { name: '查看任务' })
+    assert.equal(await record.count(), 0)
     assert.equal(await toggle.getAttribute('aria-expanded'), 'false')
     assert.equal(await page.getByText('未读通知 3 条').count(), 0)
     assert.equal(await page.getByText('我先查一下通知。').count(), 0)
     assert.equal(await page.getByText(progress).count(), 0)
     await toggle.click()
+    await record.waitFor()
     await page.getByText('已同意', { exact: true }).waitFor()
     await page.getByText('未读通知 3 条').waitFor()
     await page.getByText('我先查一下通知。').waitFor()

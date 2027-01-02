@@ -178,13 +178,18 @@ browserTest('已同意的调用单独展示不确定结果，只有查看原图�
 browserTest('草稿与发布回执按资源 URI 打开业务记录，详情采用业务页面的文案和时间格式', async page => {
   const draft = { id: 15, uri: 'cb://draft/15', title: '取件草稿', draftVersion: 2, createdAt: '2027-01-01T08:00:00+08:00' }
   const task = { id: 144, uri: 'cb://task/144', title: '代取快递', status: 'OPEN', deliveryLocation: '北门', cancelledAt: null, termsVersion: 1 }
+  const turnStartedAt = new Date().toISOString()
   await setup(page, detail({ timeline: [
-    { kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
-    { kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
-    { kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: 15 } },
-    { kind: 'tool_result', itemId: 'result:b', toolCallId: 'b', status: 'success', content: JSON.stringify(task) }
+    { turnStartedAt, kind: 'tool_call', itemId: 'call:a', toolCallId: 'a', name: 'create_task_draft', arguments: {} },
+    { turnStartedAt, kind: 'tool_result', itemId: 'result:a', toolCallId: 'a', status: 'success', content: JSON.stringify(draft) },
+    { turnStartedAt, kind: 'tool_call', itemId: 'call:b', toolCallId: 'b', name: 'publish_task_draft', arguments: { draftId: 15 } },
+    { turnStartedAt, kind: 'tool_result', itemId: 'result:b', toolCallId: 'b', status: 'success', content: JSON.stringify(task) },
+    { turnStartedAt, kind: 'message', role: 'assistant', itemId: 'message:done', durationMs: 10000, content: '[我的草稿](cb://draft/15)' }
   ] }))
   await page.goto(url)
+  await page.getByRole('link', { name: '我的草稿' }).waitFor()
+  assert.equal(await page.locator('.tool-step').count(), 0)
+  await button(page, '已工作 10 秒').click()
   const draftLink = page.getByRole('link', { name: '查看草稿', exact: true })
   const taskLink = page.getByRole('link', { name: '查看任务', exact: true })
   assert.equal(await draftLink.getAttribute('href'), '/workspace/drafts/15')
