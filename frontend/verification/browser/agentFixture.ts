@@ -11,14 +11,20 @@ export const thread = api + '/threads/' + threadId
 export const stream = thread + '/runs/stream'
 export const message = (page: Page) => page.getByLabel('给校园助手发消息')
 
-export function canvas(location: string, revision: number, open = true, surfaceId = 'draft'): Canvas {
-  return { surfaceId, title: '代取任务', summary: '填写地点和报酬。', revision, open, operations: [
-    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
-    { version: 'v0.9.1', updateComponents: { surfaceId, components: [
-      { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
-    ] } },
-    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { fields: { location, rewardAmount: 10 } } } }
+export function surfaceSnapshot(
+  surfaceId: string, components: AgentSchema<'JsonObject'>[], value: AgentSchema<'JsonObject'> = {}, sendDataModel = false
+): AgentSchema<'SurfaceSnapshot'> {
+  return { surfaceId, operations: [
+    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel } },
+    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
+    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
   ] }
+}
+
+export function canvas(location: string, revision: number, open = true, surfaceId = 'draft'): Canvas {
+  const field = { id: 'root', component: 'TextField', label: '地点', value: { path: '/fields/location' } }
+  const snapshot = surfaceSnapshot(surfaceId, [field], { fields: { location, rewardAmount: 10 } }, true)
+  return { ...snapshot, title: '代取任务', summary: '填写地点和报酬。', revision, open }
 }
 
 export function canvasState(...items: Canvas[]) {

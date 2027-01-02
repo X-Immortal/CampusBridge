@@ -1,21 +1,14 @@
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { createServer, type ServerResponse } from 'node:http'
+import type { Locator } from 'playwright'
 import type { AgentSchema } from '@/api/agent'
-import { canvasState, catalog, detail, message, respond, setup, stream, threadId, url } from './agentFixture'
+import { canvasState, catalog, detail, message, respond, setup, stream, surfaceSnapshot, threadId, url } from './agentFixture'
 import { browserTest, button, image } from './fixture'
 
 browserTest('界面随独立段落出现，后续分片保留输入，跨页恢复按正文顺序展示', async page => {
-  function field(surfaceId: string): AgentSchema<'SurfaceSnapshot'> {
-    return { surfaceId, operations: [
-      { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
-      { version: 'v0.9.1', updateComponents: { surfaceId, components: [
-        { id: 'root', component: 'TextField', label: '地点', value: { path: '/place' } }
-      ] } },
-      { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { place: surfaceId } } }
-    ] }
-  }
-  const snapshots = ['second', 'first', 'unused'].map(field)
+  const field = { id: 'root', component: 'TextField', label: '地点', value: { path: '/place' } }
+  const snapshots = ['second', 'first', 'unused'].map(id => surfaceSnapshot(id, [field], { place: id }))
   const state = detail()
   await setup(page, state)
   const messageId = 'mixed'
@@ -80,11 +73,8 @@ browserTest('界面随独立段落出现，后续分片保留输入，跨页恢�
 
 browserTest('代码、句中链接和用户消息不挂载内嵌界面', async page => {
   const link = '[地点](cb://surface/place)'
-  const operations: AgentSchema<'SurfaceSnapshot'>['operations'] = [
-    { version: 'v0.9.1', createSurface: { surfaceId: 'place', catalogId: catalog.catalogId, sendDataModel: false } },
-    { version: 'v0.9.1', updateComponents: { surfaceId: 'place', components: [{ component: 'Text', id: 'root', text: '北门' }] } }
-  ]
-  await setup(page, detail({ referencedSurfaces: [{ surfaceId: 'place', operations }], timeline: [
+  const place = surfaceSnapshot('place', [{ component: 'Text', id: 'root', text: '北门' }])
+  await setup(page, detail({ referencedSurfaces: [place], timeline: [
     { kind: 'message', itemId: 'message:user', role: 'user', content: link },
     { kind: 'message', itemId: 'message:assistant', role: 'assistant', content: '这里是' + link + '。\n\n`' + link + '`' }
   ] }))
@@ -93,6 +83,12 @@ browserTest('代码、句中链接和用户消息不挂载内嵌界面', async p
   assert.equal(await page.locator('a2ui-surface').count(), 0)
   assert.equal(await page.locator('.assistant a').count(), 0)
 })
+
+async function sameRow(first: Locator, second: Locator) {
+  const [a, b] = await Promise.all([first.boundingBox(), second.boundingBox()])
+  assert.ok(a && b)
+  return a.y < b.y + b.height && b.y < a.y + a.height
+}
 
 browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽度调整高度', async page => {
   const surfaceId = 'delivery'
@@ -104,17 +100,13 @@ browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽�
     { id: 'from', component: 'TextField', label: '取件地点', value: { path: '/from' } },
     { id: 'to', component: 'TextField', label: '送达地点', value: { path: '/to' } }
   ]
-  const state = detail(canvasState({ surfaceId, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true, operations: [
-    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: true } },
-    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
-    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value: { from: '图书馆', to: '', description } } }
-  ] }))
+  const snapshot = surfaceSnapshot(surfaceId, components, { from: '图书馆', to: '', description }, true)
+  const state = detail(canvasState({ ...snapshot, title: '送件安排', summary: '填写取件和送达地点。', revision: 1, open: true }))
   await setup(page, state)
   await page.goto(url)
   const handle = page.getByRole('separator', { name: '调整编辑区宽度' })
   const surface = page.locator('.canvas a2ui-surface')
   const fields = surface.locator('input')
-  const positions = () => fields.evaluateAll(inputs => inputs.map(el => el.getBoundingClientRect().top))
   await handle.press('Home')
   await fields.last().waitFor()
   const notes = surface.locator('textarea')
@@ -123,13 +115,11 @@ browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽�
     return el.clientHeight
   })
   const narrow = await height()
-  const [first, second] = await positions()
-  assert.ok(first < second)
+  assert.equal(await sameRow(fields.first(), fields.last()), false)
   assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
   await fields.last().fill('南门')
   await handle.press('End')
-  const [left, right] = await positions()
-  assert.equal(left, right)
+  assert.equal(await sameRow(fields.first(), fields.last()), true)
   assert.equal(await fields.last().inputValue(), '南门')
   const wide = await height()
   assert.ok(wide < narrow)
@@ -140,11 +130,10 @@ browserTest('编辑区随栏宽排列字段，多行输入随文字和可用宽�
 })
 
 function formThread(surfaceId: string, components: AgentSchema<'JsonObject'>[], value: AgentSchema<'JsonObject'> = {}) {
-  return detail({ referencedSurfaces: [{ surfaceId, operations: [
-    { version: 'v0.9.1', createSurface: { surfaceId, catalogId: catalog.catalogId, sendDataModel: false } },
-    { version: 'v0.9.1', updateComponents: { surfaceId, components } },
-    { version: 'v0.9.1', updateDataModel: { surfaceId, path: '', value } }
-  ] }], timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写表单](cb://surface/' + surfaceId + ')' }] })
+  return detail({
+    referencedSurfaces: [surfaceSnapshot(surfaceId, components, value)],
+    timeline: [{ kind: 'message', role: 'assistant', itemId: 'message:form', content: '[填写表单](cb://surface/' + surfaceId + ')' }]
+  })
 }
 
 browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡标出所选按钮', async page => {
@@ -163,14 +152,11 @@ browserTest('确认卡保留正文换行，操作随宽度换行，提交气泡�
   await page.goto(url)
   const surface = page.locator('a2ui-surface')
   const buttons = surface.locator('button')
-  const positions = () => buttons.evaluateAll(items => items.map(item => item.getBoundingClientRect().top))
   await buttons.last().waitFor()
   assert.equal(await surface.locator('p').first().innerText(), '决赛摄影\n仙林校区')
-  const [left, right] = await positions()
-  assert.equal(left, right)
+  assert.equal(await sameRow(buttons.first(), buttons.last()), true)
   await page.setViewportSize({ width: 360, height: 800 })
-  const [first, second] = await positions()
-  assert.ok(first < second)
+  assert.equal(await sameRow(buttons.first(), buttons.last()), false)
   assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
   await buttons.last().click()
   const reply = page.locator('article.user .bubble')
@@ -197,11 +183,9 @@ browserTest('选项随可用宽度排列，单一提交操作只回显字段和�
   const label = surface.getByText('预算（元）')
   const price = button(surface, '35元')
   await price.click()
-  const top = () => price.evaluate(el => el.getBoundingClientRect().top)
-  const bottom = () => label.evaluate(el => el.getBoundingClientRect().bottom)
-  assert.ok(await top() < await bottom())
+  assert.ok(await sameRow(label, price))
   await page.setViewportSize({ width: 320, height: 820 })
-  assert.ok(await top() > await bottom())
+  assert.equal(await sameRow(label, price), false)
   assert.equal(await price.getAttribute('aria-pressed'), 'true')
   assert.ok(await surface.evaluate(el => el.scrollWidth <= el.clientWidth))
   await button(surface, '1月7日 12:00前').click()
