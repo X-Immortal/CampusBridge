@@ -4,7 +4,7 @@ import { computed } from 'vue'
 import { postStatuses } from '@/constants/community'
 import { taskCategories, matchingModes, rewardTypes, taskStatuses, cancellationReasons, taskRoles, applicationStatuses } from '@/constants/task'
 
-const props = defineProps<{ data: unknown; labels?: Record<string, string> }>()
+const props = defineProps<{ data: unknown }>()
 const keys: Record<string, string> = {
   taskId: '任务编号', draftId: '草稿编号', applicationId: '申请编号', proofId: '凭证编号', postId: '帖子编号',
   userId: '用户编号', negotiationId: '解除申请编号', parentReplyId: '回复对象', replyId: '回复编号', notificationId: '通知编号',
@@ -51,12 +51,11 @@ function display(value: unknown, key?: string) {
 <template>
   <dl v-if="entries.length">
     <template v-for="[key, value] in entries" :key="key">
-      <dt>{{ labels && Object.hasOwn(labels, key) ? labels[key] : Object.hasOwn(keys, key) ? keys[key] : key }}</dt>
+      <dt>{{ Object.hasOwn(keys, key) ? keys[key] : key }}</dt>
       <dd>{{ display(value, key) }}</dd>
     </template>
   </dl>
   <span v-else>{{ display(data) }}</span>
-
 </template>
 
 <style scoped>

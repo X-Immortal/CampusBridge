@@ -62,7 +62,7 @@ function isProgress(item: TimelineItem, final: AgentSchema<'MessageItem'> | unde
   switch (item.kind) {
     case 'tool_result': return item.status === 'success'
     case 'decision': return true
-    case 'message': return final && item.role === 'assistant' && item.itemId !== final.itemId
+    case 'message': return !!final && item.role === 'assistant' && item.itemId !== final.itemId
     default: return false
   }
 }
@@ -84,6 +84,7 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
   }
 
   for (const item of log.items) {
+    if (item.kind === 'tool_call' && (log.state === 'waiting' || index.completedCalls.has(item.toolCallId))) continue
     const start = item.turnStartedAt
     if (!start) {
       rows.push(item)
@@ -98,7 +99,7 @@ export function turnRows(log: Timeline, index: ReturnType<typeof indexTimeline>,
     const final = finalAnswers.get(start)
     if ((final || start !== latest) && isProgress(item, final)) {
       timer.collapsible = true
-      if (!expanded.has(start)) continue
+      if (!expanded.has(timer.itemId)) continue
     }
     rows.push(item)
   }

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import type { Locator } from 'playwright'
 import type { TimelineItem } from '@/api/agent'
 import { taskDetail } from '../fixtures'
 import { browserTest, button, result } from './fixture'
@@ -39,6 +40,38 @@ browserTest('慢加载时先显示占位，历史消息加载失败后在原处�
   await button(earlier, '重试').click()
   await page.getByText('更早的消息').waitFor()
   assert.equal(await earlier.count(), 0)
+})
+
+browserTest('在会话底部展开工作过程和工具详情时标题留在原位，收起后正文复位', async page => {
+  const turnStartedAt = new Date().toISOString()
+  await setup(page, detail({ timeline: [
+    { turnStartedAt, kind: 'message', itemId: 'user', role: 'user', content: '任务说明\n'.repeat(40) },
+    { turnStartedAt, kind: 'tool_call', itemId: 'call', toolCallId: 'save', name: 'create_task_draft', arguments: {} },
+    { turnStartedAt, kind: 'tool_result', itemId: 'result', toolCallId: 'save', status: 'success', content: '{"title":"取件草稿"}' },
+    { turnStartedAt, kind: 'message', role: 'assistant', itemId: 'done', durationMs: 10000, content: '已保存。' }
+  ] }))
+  await page.goto(url)
+  const answer = page.locator('article.assistant')
+  const answerTop = () => answer.evaluate(async el => {
+    await new Promise(requestAnimationFrame)
+    await Promise.all(el.getAnimations().map(animation => animation.finished))
+    return el.getBoundingClientRect().top
+  })
+  async function checkExpansion(control: Locator) {
+    const before = await answerTop()
+    const top = (await control.boundingBox())!.y
+    await control.click()
+    assert.ok(await answerTop() > before)
+    assert.equal((await control.boundingBox())!.y, top)
+    await control.press('Enter')
+    assert.equal(await answerTop(), before)
+  }
+  await answer.getByText('已保存。').waitFor()
+  const timer = button(page, '已工作 10 秒')
+  await checkExpansion(timer)
+  await timer.click()
+  await button(page, '回到最新').click()
+  await checkExpansion(page.getByText('保存任务草稿 · 已完成'))
 })
 
 browserTest('翻看早期记录时保留阅读位置，助手正文按屏宽打开业务链接，转义原始 HTML', async page => {

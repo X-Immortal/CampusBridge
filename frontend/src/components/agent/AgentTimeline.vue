@@ -13,9 +13,7 @@ import TurnTimer from './TurnTimer.vue'
 import { toolDisplay } from '@/composables/agent/receipt'
 import AgentMarkdown from './AgentMarkdown.vue'
 import AgentUserMessage from './AgentUserMessage.vue'
-import AgentFields from './AgentFields.vue'
 import AgentFormReply from './AgentFormReply.vue'
-import BusinessReference from '@/components/references/BusinessReference.vue'
 import QuestionCard from './QuestionCard.vue'
 import ApprovalPanel from './ApprovalPanel.vue'
 import { conversationSurfaces } from '@/composables/agent/surface'
@@ -41,18 +39,10 @@ provide(conversationSurfaces, {
   submit: action => { void send({ type: 'action', action }) }
 })
 
-function toggle(start: string) {
+function toggle(itemId: string) {
   void changeLayout(() => {
-    if (!expanded.value.delete(start)) expanded.value.add(start)
+    if (!expanded.value.delete(itemId)) expanded.value.add(itemId)
   })
-}
-
-function toggleTool(event: MouseEvent) {
-  if (!(event.target instanceof Element)) return
-  const details = event.target.closest('.tool-step summary')?.parentElement
-  if (!(details instanceof HTMLDetailsElement)) return
-  event.preventDefault()
-  void changeLayout(() => { details.open = !details.open })
 }
 
 const activeQuestion = ref<string>()
@@ -66,7 +56,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 <template>
   <div class="timeline">
     <div class="scroll" ref="scroller" @scroll="scroll" @wheel.passive="interrupt" @pointerdown="interrupt" @keydown="interrupt">
-      <div ref="content" class="transcript" :class="{ moving }" @click="toggleTool">
+      <div ref="content" class="transcript" :class="{ moving }">
         <div v-if="view.next" class="earlier">
           <LoadingIndicator v-if="view.older" />
           <AgentNotice v-else-if="view.olderError" :text="view.olderError">
@@ -76,7 +66,7 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
         </div>
         <template v-for="item of rows" :key="item.itemId">
           <TurnTimer v-if="item.kind === 'timer'" :timer="item" :running="item.start === log.startedAt && running"
-            :expanded="expanded.has(item.start)" @toggle="toggle(item.start)" />
+            :expanded="expanded.has(item.itemId)" @toggle="toggle(item.itemId)" />
           <AgentUserMessage v-else-if="item.kind === 'form_reply'">
             <template v-if="item.questionId">
               <div v-for="answer in questionAnswers(item.payload, index.questions.get(item.questionId))" :key="answer.id" class="answer">
@@ -101,18 +91,9 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
             </button>
             <small v-else-if="item.status === 'cancelled'" class="muted">已跳过</small>
           </section>
-          <details v-else-if="item.kind === 'decision'" class="decision tool-step">
-            <summary>
-              <Hand :size="15" aria-hidden="true" />
-              <span>{{ item.decision === 'approve' ? '已同意' : '已拒绝' }}</span>
-              {{ item.approval.actionTitle }}
-            </summary>
-            <BusinessReference v-if="item.approval.target" :item="item.approval.target" wrap />
-            <AgentFields v-if="Object.keys(item.approval.summary).length" :data="item.approval.summary" />
-            <small class="muted">{{ item.approval.riskSummary }}</small>
-          </details>
-          <ToolReceipt v-else-if="item.kind === 'tool_result'" class="tool-step" :result="item" :call="index.calls.get(item.toolCallId)" />
-          <small v-else-if="item.kind === 'tool_call' && log.state !== 'waiting' && !index.completedCalls.has(item.toolCallId)" class="tool-step muted"
+          <ToolReceipt v-else-if="item.kind === 'tool_result' || item.kind === 'decision'" :item="item"
+            :call="index.calls.get(item.toolCallId)" :expanded="expanded.has(item.itemId)" @toggle="toggle(item.itemId)" />
+          <small v-else-if="item.kind === 'tool_call'" class="tool-step muted"
             :class="{ running }">
             <component :is="toolDisplay(item.name).icon" :size="15" aria-hidden="true" />
             {{ toolDisplay(item.name).title }}{{ log.state === 'running' ? '…' : '' }}
@@ -149,13 +130,6 @@ watch(() => index.value.pendingQuestions, (cards, previous) => {
 .prompts { display: grid; justify-items: start; gap: 10px; }
 .prompts p { margin: 0; line-height: 1.75; }
 .prompts button, .review { align-self: flex-start; border-radius: var(--radius-pill); }
-.tool-step :deep(summary::before) { order: 1; }
-@media (prefers-reduced-motion: no-preference) {
-  .tool-step :deep(summary::before) { transition: transform 180ms ease-out; }
-  :deep(:is(details.tool-step, .tool-step details)[open]::details-content) { animation: reveal 180ms cubic-bezier(.2,.75,.25,1); }
-  @keyframes reveal { 0%, 50% { opacity: 0; } }
-}
-.decision summary:not(:hover) { color: var(--color-text-muted); }
 .reply-space { transition-property: none; }
 .user + .timer, .user + .activity { margin-top: 2px; }
 .moving .user[data-anchor] + :is(.timer, .activity) { opacity: 0; }
