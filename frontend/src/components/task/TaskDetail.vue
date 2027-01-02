@@ -149,7 +149,7 @@ watch(candidates, () => emit('loaded'))
   <article v-else class="task-detail" :class="{ embedded }">
     <nav v-if="showNavigation" class="detail-bar" aria-label="任务导航">
       <BackLink v-if="task?.myRole || route.name === 'task-candidates'" :fallback="{ name: 'my-tasks' }" label="我的任务" />
-      <BackLink v-else :fallback="{ name: 'home', query: { view: 'tasks' } }" label="找任务" />
+      <BackLink v-else :fallback="{ name: 'discovery', query: { tab: 'tasks' } }" label="找任务" />
       <TaskOptions v-if="task && !owner && !collaborating" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
     </nav>
     <LoadState skeleton="article" :loading="loading && !task" :error="error" @retry="reload">

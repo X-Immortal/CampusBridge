@@ -110,7 +110,7 @@ function destination(notice: Notification, reply = false): RouteLocationRaw | un
   if (type === 'TASK') return taskNoticeDestination(notice)
   const targets = {
     USER: { name: 'user-profile', params: { userId: id } },
-    VERIFICATION: { name: 'account', query: { section: 'verification' } },
+    VERIFICATION: { name: 'account', query: { tab: 'verification' } },
     POST: {
       name: 'post-detail', params: { postId: id },
       query: { reply: notice.reply?.id, compose: reply && notice.reply?.canReply ? '1' : undefined },

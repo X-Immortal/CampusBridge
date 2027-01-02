@@ -98,7 +98,7 @@ describe('1.0 任务契约', () => {
 
 describe('我的任务列表与详情', () => {
   it('草稿独立选中，保留搜索和分页，重新查询时清除选择', () => {
-    const filters = { board: 'drafts', q: '旧书', page: '2', sort: 'OLDEST' }
+    const filters = { tab: 'drafts', q: '旧书', page: '2', sort: 'OLDEST' }
     const query = { ...filters, draft: uuid(7) }
     assert.equal(recordSelection(query, 'draft'), uuid(7))
     assert.equal(recordSelection(query), undefined)
@@ -125,7 +125,7 @@ describe('我的任务列表与详情', () => {
     const item = { taskId: uuid(8) }
     const recent = { item, application: { id: uuid(41) } }
     const previous = { item, application: { id: uuid(40) } }
-    const filters = { board: 'applications', q: '版面', sort: 'OLDEST', page: '2' }
+    const filters = { tab: 'accepted', panel: 'applications', q: '版面', sort: 'OLDEST', page: '2' }
     const query = { ...filters, expandedTask: uuid(8), application: uuid(40) }
     assert.equal(selectedRecord([recent, previous], query), previous)
     assert.equal(selectedRecord([recent], query), undefined)
@@ -276,7 +276,7 @@ describe('任务进展与时限', () => {
   })
 
   it('列表、评价与通知使用任务编号，按申请、凭证或解除申请定位', () => {
-    const inline = { name: 'my-tasks', query: { board: 'accepted', page: '2', expandedTask: uuid(12) }, params: {} }
+    const inline = { name: 'my-tasks', query: { tab: 'accepted', page: '2', expandedTask: uuid(12) }, params: {} }
     const page = { name: 'task-detail', query: {}, params: { taskId: uuid(12) } }
     for (const route of [inline, page, { ...page, name: 'task-candidates' }]) {
       assert.ok(isCollaborationLocation(route, uuid(12)))

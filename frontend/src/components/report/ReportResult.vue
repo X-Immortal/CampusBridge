@@ -44,7 +44,7 @@ const reply = computed(() => {
         <time v-if="data?.handledAt" :datetime="data.handledAt" class="tabular">{{ formatRecordTime(data.handledAt) }}</time>
       </div>
       <p v-if="reply" class="preserve-lines">{{ reply }}</p>
-      <router-link v-if="standalone && !affected" class="action-link" :to="{ name: 'reports' }">查看我的举报</router-link>
+      <router-link v-if="standalone && !affected" class="action-link" :to="{ name: 'account', query: { tab: 'reports' } }">查看我的举报</router-link>
     </div>
   </LoadState>
 </template>

@@ -90,7 +90,7 @@ browserTest('作者关闭和恢复评论时同步切换输入框，确认删除�
   await menu(page, '帖子操作', '删除帖子')
   assert.equal(writes.length, 2)
   await button(page, '确认删除').click()
-  await page.waitForURL('/?view=posts')
+  await page.waitForURL('/?tab=posts')
   assert.deepEqual(writes, [`POST /api/v1/posts/${uuid(1)}/close`, `POST /api/v1/posts/${uuid(1)}/reopen`, 'DELETE'])
 })
 

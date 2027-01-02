@@ -250,25 +250,25 @@ browserTest('同学搜索和举报记录仅有一页时从失效的页码恢复�
     const items = params.get('page') === '1' ? [{ userId: uuid(4), nickname: '小林' }] : []
     return result(route, { items, total: 1, size: 12 })
   })
-  await page.goto('/?q=小林&view=people&page=2')
+  await page.goto('/?q=小林&tab=people&page=2')
   await page.getByLabel('匹配的同学').getByText('小林', { exact: true }).waitFor()
-  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { q: '小林', view: 'people' })
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { q: '小林', tab: 'people' })
 
   await page.route('**/api/v1/reports?*', route => {
     const params = new URL(route.request().url()).searchParams
     const items = params.get('page') === '1' ? [{ id: uuid(1), status: 'PENDING', targetSummary: '测试举报' }] : []
     return result(route, { items, total: 1 })
   })
-  await page.goto('/workspace/reports?status=PENDING&page=2')
+  await page.goto('/account?tab=reports&status=PENDING&page=2')
   await page.getByText('测试举报', { exact: true }).waitFor()
-  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { status: 'PENDING' })
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { tab: 'reports', status: 'PENDING' })
 })
 
 browserTest('详情页沿用站内来源的主导航，直接打开时归入发现', async page => {
   await page.route(`**/api/v1/posts/${uuid(1)}`, route => result(route, { post }))
   const active = page.getByRole('navigation', { name: '主导航' }).locator('a.is-active')
   for (const [path, label] of [
-    ['/', '发现'], ['/workspace/messages/notifications', '消息'], ['/tasks/mine', '我的任务'], [`/users/${uuid(4)}`, '']
+    ['/', '发现'], ['/messages?tab=notifications', '消息'], ['/tasks/mine', '我的任务'], [`/users/${uuid(4)}`, '']
   ]) {
     const referer = siteUrl(path)
     await page.goto(`/posts/${uuid(1)}`, { referer })

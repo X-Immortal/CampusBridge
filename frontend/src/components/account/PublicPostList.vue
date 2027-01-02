@@ -17,7 +17,7 @@ const posts = computed(() => data.value?.items?.map(profilePost))
 refreshOnChange(change => change.kind === 'post' && !!data.value?.items?.some(post => post.id === change.postId), reload)
 
 function openTopic(tag: string) {
-  void router.push({ name: 'home', query: { view: 'posts', tag } })
+  void router.push({ name: 'discovery', query: { tab: 'posts', tag } })
 }
 </script>
 

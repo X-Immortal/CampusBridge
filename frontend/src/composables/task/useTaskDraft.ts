@@ -117,8 +117,8 @@ export function useTaskDraft(host: DraftHost, { busy, run }: ReturnType<typeof u
     else {
       const back = router.options.history.state.back
       const previous = typeof back === 'string' && router.resolve(back)
-      if (previous && previous.name === 'my-tasks' && previous.query.board === 'drafts') router.back()
-      else await router.replace({ name: 'task-drafts' })
+      if (previous && previous.name === 'my-tasks' && previous.query.tab === 'drafts') router.back()
+      else await router.replace({ name: 'my-tasks', query: { tab: 'drafts' } })
     }
   }
 

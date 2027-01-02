@@ -311,7 +311,7 @@ function confirmPublish() {
 
     <footer class="editor-footer">
       <div v-if="!embedded && !original" class="editor-footer__tools">
-        <router-link :to="{ name: 'task-drafts' }"><FolderOpen :size="17" />草稿箱</router-link>
+        <router-link :to="{ name: 'my-tasks', query: { tab: 'drafts' } }"><FolderOpen :size="17" />草稿箱</router-link>
       </div>
       <el-button v-if="!original" :disabled="busy || conflict" @click="emit('save', toDraftRequest(form))">保存草稿</el-button>
       <el-button type="primary" native-type="submit" :loading="busy" :disabled="insufficientPoints || conflict">

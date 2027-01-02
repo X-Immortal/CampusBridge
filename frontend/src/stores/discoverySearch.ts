@@ -8,7 +8,7 @@ export const useDiscoverySearch = defineStore('discovery-search', () => {
   const route = useRoute()
   const router = useRouter()
   const session = useSessionStore()
-  const current = computed(() => route.name === 'home' ? route.query : {})
+  const current = computed(() => route.name === 'discovery' ? route.query : {})
   const keyword = computed(() => searchTerm(current.value))
   const keywordLabel = computed(() => {
     const characters = Array.from(keyword.value)
@@ -18,19 +18,19 @@ export const useDiscoverySearch = defineStore('discovery-search', () => {
   const text = ref('')
   const recent = ref<string[]>([])
   const expandedKeyword = ref('')
-  const returnTarget = ref({ name: 'home', query: {} as LocationQuery, state: { discoveryTop: 0 } })
+  const returnTarget = ref({ name: 'discovery', query: {} as LocationQuery, state: { discoveryTop: 0 } })
   let content: LocationQuery = {}
 
   watch(() => session.sessionVersion, () => {
     recent.value = []
     expandedKeyword.value = ''
     content = {}
-    returnTarget.value = { name: 'home', query: {}, state: { discoveryTop: 0 } }
+    returnTarget.value = { name: 'discovery', query: {}, state: { discoveryTop: 0 } }
     text.value = ''
   })
   watch(() => route.fullPath, () => {
     text.value = keyword.value
-    if (route.name !== 'home') return
+    if (route.name !== 'discovery') return
     if (keyword.value !== expandedKeyword.value) expandedKeyword.value = ''
     if (view.value !== 'people') content = current.value
   }, { immediate: true })
@@ -47,19 +47,19 @@ export const useDiscoverySearch = defineStore('discovery-search', () => {
     if (!keyword.value) {
       content = current.value
       returnTarget.value = {
-        name: 'home', query: current.value,
-        state: { discoveryTop: route.name === 'home' ? window.scrollY : 0 }
+        name: 'discovery', query: current.value,
+        state: { discoveryTop: route.name === 'discovery' ? window.scrollY : 0 }
       }
     }
     recent.value = [q, ...recent.value.filter(word => word !== q)].slice(0, 5)
     const base = view.value === 'people' ? content : current.value
     text.value = q
-    void router.push({ name: 'home', query: { ...discoveryQuery(base, next), q } })
+    void router.push({ name: 'discovery', query: { ...discoveryQuery(base, next), q } })
   }
 
   function chooseView(next: FeedView) {
     if (keyword.value) return submit(next)
-    void router.push({ name: 'home', query: discoveryQuery(current.value, next) })
+    void router.push({ name: 'discovery', query: discoveryQuery(current.value, next) })
   }
 
   return { text, keyword, keywordLabel, view, recent, expandedKeyword, returnTarget, submit, leave, chooseView }

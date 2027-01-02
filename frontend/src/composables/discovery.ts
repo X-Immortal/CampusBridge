@@ -10,17 +10,17 @@ export function searchTerm(query: LocationQuery) {
 }
 
 export function feedView(query: LocationQuery): FeedView {
-  if (query.view === 'people' && searchTerm(query)) return 'people'
-  if (query.view === 'tasks' || query.view === 'posts') return query.view
-  return query.tag ? 'posts' : 'latest'
+  if (query.tab === 'people' && searchTerm(query)) return 'people'
+  if (query.tab === 'tasks' || query.tab === 'posts') return query.tab
+  return query.tab !== 'latest' && query.tag ? 'posts' : 'latest'
 }
 
 export function followingOnly(query: LocationQuery) {
-  return query.view !== 'people' && (query.scope === 'following' || query.view === 'following')
+  return query.tab !== 'people' && query.scope === 'following'
 }
 
 export function discoveryQuery(query: LocationQuery, view: FeedView): LocationQueryRaw {
-  const result: LocationQueryRaw = { q: query.q, view: view === 'latest' ? undefined : view }
+  const result: LocationQueryRaw = { q: query.q, tab: view }
   if (view === 'people') return result
   if (followingOnly(query)) result.scope = 'following'
   if (view === 'tasks') {

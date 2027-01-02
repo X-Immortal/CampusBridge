@@ -1,6 +1,6 @@
 # CampusBridge 1.0 Web 产品设计
 
-**版本：** 1.41 · **更新日期：** 2026-12-24
+**版本：** 1.42 · **更新日期：** 2027-01-02
 
 本文规定 Web 端用户从哪里开始、每一步需要什么信息、操作后回到哪里。业务规则与权限见[需求规格](srs.md)，模块分工见[系统架构](architecture.md)。
 
@@ -19,6 +19,22 @@
 | 消息 | 只有通知有未读时打开通知，其余情况打开私信 | 私信按人对话，通知按事件筛选 |
 
 找新任务去“发现”，继续已参与的协作去“我的任务”，两处相互提供明确去向。我的任务显示待处理件数，消息显示未读条数；读消息只减少未读数，待处理项随业务进展更新。
+
+### 页面地址与栏目
+
+进入下列页面时，地址栏用 `tab` 标明当前栏目。直接打开入口时自动补全默认栏目，带有有效栏目的链接按指定栏目打开。登录后返回原地址，保留查询参数和页内定位。
+
+| 页面 | 入口 | 默认栏目 | 其他栏目 |
+| --- | --- | --- | --- |
+| 发现 | `/` | `latest` | `tasks`、`posts`、搜索同学时的 `people` |
+| 我的任务 | `/tasks/mine` | `overview` | `published`、`accepted`、`drafts` |
+| 消息 | `/messages` | 按未读情况选择 | `private`、`notifications` |
+| 个人主页 | `/users/:userId` | `posts` | `tasks`、`reviews`，本人另有 `replied`、`marked` |
+| 个人中心 | `/account` | `profile` | `verification`、`points`、`security`、`blocks`、`reports` |
+
+栏目内的二级面板使用 `panel`。例如，申请记录为 `/tasks/mine?tab=accepted&panel=applications`，冻结积分为 `/account?tab=points&panel=frozen`。通知分类使用 `kind`，搜索词使用 `q`，页码使用 `page`。
+
+独立详情和编辑页由路径标识。帖子、任务和私信会话分别使用 `/posts/:postId`、`/tasks/:taskId` 和 `/messages/:conversationId`。草稿编辑使用 `/drafts/:draftId`，举报处理结果使用 `/account/reports/:reportId`。
 
 ### 顶栏头像与个人卡片
 

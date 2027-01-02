@@ -6,7 +6,7 @@ import { browserTest, button, formData, image, result } from './fixture'
 async function openThread(page: Page) {
   await page.route(`**/api/v1/conversations/${uuid(3)}/read`, route => result(route, { id: uuid(3), peerUserId: uuid(4), peerNickname: '小林' }))
   await page.route(`**/api/v1/blocks/check/${uuid(4)}`, route => result(route, { blocked: false }))
-  await page.goto(`/workspace/messages/${uuid(3)}`)
+  await page.goto(`/messages/${uuid(3)}`)
   const editor = page.getByLabel('私信消息')
   await editor.waitFor()
   return editor
@@ -56,7 +56,7 @@ browserTest('大写 UUID 链接打开的私信会话能收到小写 UUID 的实�
       }
     })
   })
-  await page.goto(`/workspace/messages/${conversationId.toUpperCase()}`)
+  await page.goto(`/messages/${conversationId.toUpperCase()}`)
   await page.getByText(message.content, { exact: true }).waitFor()
 })
 
@@ -139,7 +139,7 @@ browserTest('全部私信标为已读后重新获取总数并禁用已读操作'
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.goto('/workspace/messages')
+  await page.goto('/messages')
   const menu = button(page, '更多私信操作')
   const read = page.getByRole('menuitem', { name: '全部私信标为已读' })
   await menu.click()
@@ -173,7 +173,7 @@ browserTest('通知流断开后重新订阅并刷新列表，新通知可单独�
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.goto('/workspace/messages/notifications')
+  await page.goto('/messages?tab=notifications')
   await page.getByText('还没有通知').waitFor()
   const notice = button(page, '重连后收到的通知')
   await notice.click()

@@ -53,7 +53,7 @@ function selectTab(tab: ProfileTab) {
   if (tab === activeTab.value) return
   const filters = router.options.history.state.profileFilters as Partial<Record<ProfileTab, LocationQuery>> | undefined
   const { q, tag, status, page } = route.query
-  void router.replace({
+  void router.push({
     query: { tab, ...filters?.[tab] },
     state: { profileFilters: { ...filters, [activeTab.value]: { q, tag, status, page } } }
   })
@@ -62,7 +62,7 @@ function selectTab(tab: ProfileTab) {
 function closePeople() {
   people.value = undefined
   if (route.query.tab === 'following' || route.query.tab === 'followers') {
-    void router.replace({ query: { ...route.query, tab: undefined } })
+    void router.replace({ query: { ...route.query, tab: 'posts' } })
   }
 }
 
@@ -84,7 +84,7 @@ watch([() => props.userId, () => route.query.tab], ([, tab]) => {
 <template>
   <UnavailableContent v-if="notFound" heading="这位同学的主页暂不可见" />
   <section v-else class="profile-page">
-    <BackLink v-if="!browsing.wide && !isSelf" class="profile-back" :fallback="{ name: 'home' }" label="返回发现" />
+    <BackLink v-if="!browsing.wide && !isSelf" class="profile-back" :fallback="{ name: 'discovery' }" label="返回发现" />
     <LoadState skeleton="people" :loading="loading && !profile" :error="error" @retry="reload">
       <template v-if="profile">
         <ProfileHeader :user-id="userId" :profile="profile" :is-self="isSelf" @refresh="reload" @people="people = $event" />

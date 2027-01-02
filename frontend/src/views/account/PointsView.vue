@@ -7,7 +7,6 @@ import { storeToRefs } from 'pinia'
 import { affectsPoints, usePointsStore } from '@/stores/points'
 import { frozenTasks, listTransactions } from '@/api/account'
 import type { Result } from '@/api/types'
-import MyShell from '@/components/account/MyShell.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
 import { refreshOnChange } from '@/composables/tabChanges'
@@ -52,103 +51,101 @@ function more() {
 </script>
 
 <template>
-  <MyShell>
-    <h1 class="mine-head__title">积分账户</h1>
-    <LoadState :loading="accountLoading && !account" :error="accountError" @retry="points.reload">
-      <section class="wallet-bar paper-surface tabular" aria-label="积分余额">
-        <div class="balance">
-          <span><Coins :size="15" aria-hidden="true" />可用积分</span>
-          <strong>{{ account?.balance ?? '—' }}</strong>
-        </div>
-        <div class="frozen">
-          <button type="button" class="frozen-link" @click="panel = 'frozen'">
-            <span><Lock :size="14" aria-hidden="true" />冻结积分</span>
-            <strong>{{ account?.frozenBalance ?? '—' }}<ChevronRight :size="14" aria-hidden="true" /></strong>
-          </button>
-          <HelpTip label="冻结积分" text="发布任务时，平台会冻结用于支付报酬的积分。任务完成后，积分转给接单人。审核未通过或任务取消后，积分退回你的账户。" />
-        </div>
-        <el-button
-          class="check-in-action" aria-live="polite"
-          :type="checkedInToday ? 'success' : 'primary'"
-          :plain="checkedInToday"
-          :disabled="checkedInToday || !account"
-          :loading="busy"
-          @click="points.dailyCheckIn"
-        >
-          <component :is="checkedInToday ? CheckCircle2 : CalendarCheck" v-if="!busy" :size="15" aria-hidden="true" />
-          {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}
-        </el-button>
-      </section>
-
-      <section v-if="account" class="check-in tabular" aria-label="签到日历">
-        <strong>近七天已签到 {{ account.recentCheckInDates?.length ?? 0 }} 天</strong>
-        <ol>
-          <li v-for="day in calendar" :key="day.date" :class="{ checked: day.checked }">
-            <time :datetime="day.date">{{ day.date.slice(5).replace('-', '/') }}</time>
-            <CheckCircle2 v-if="day.checked" :size="16" aria-label="已签到" />
-            <span v-else aria-label="未签到">—</span>
-          </li>
-        </ol>
-      </section>
-    </LoadState>
-
-    <section class="ledger tabular">
-      <div class="mine-tabs" role="group" aria-label="积分明细">
-        <button
-          type="button" class="mine-tab" :class="{ 'is-active': panel === 'transactions' }"
-          :aria-pressed="panel === 'transactions'" @click="panel = 'transactions'"
-        >积分流水</button>
-        <button
-          type="button" class="mine-tab" :class="{ 'is-active': panel === 'frozen' }"
-          :aria-pressed="panel === 'frozen'" @click="panel = 'frozen'"
-        >冻结明细</button>
+  <h1 class="mine-head__title">积分账户</h1>
+  <LoadState :loading="accountLoading && !account" :error="accountError" @retry="points.reload">
+    <section class="wallet-bar paper-surface tabular" aria-label="积分余额">
+      <div class="balance">
+        <span><Coins :size="15" aria-hidden="true" />可用积分</span>
+        <strong>{{ account?.balance ?? '—' }}</strong>
       </div>
-      <LoadState skeleton="list"
-        v-if="panel === 'frozen'"
-        :loading="frozen.loading.value" :error="frozen.error.value"
-        :empty="!frozen.data.value?.items?.length" illustration="notebook" empty-text="暂无冻结积分" @retry="loadFrozen"
+      <div class="frozen">
+        <button type="button" class="frozen-link" @click="panel = 'frozen'">
+          <span><Lock :size="14" aria-hidden="true" />冻结积分</span>
+          <strong>{{ account?.frozenBalance ?? '—' }}<ChevronRight :size="14" aria-hidden="true" /></strong>
+        </button>
+        <HelpTip label="冻结积分" text="发布任务时，平台会冻结用于支付报酬的积分。任务完成后，积分转给接单人。审核未通过或任务取消后，积分退回你的账户。" />
+      </div>
+      <el-button
+        class="check-in-action" aria-live="polite"
+        :type="checkedInToday ? 'success' : 'primary'"
+        :plain="checkedInToday"
+        :disabled="checkedInToday || !account"
+        :loading="busy"
+        @click="points.dailyCheckIn"
       >
-        <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
-          <div>
-            <BrowseLink v-if="row.taskId" class="card-link" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
-              <strong>{{ row.title }}</strong>
-            </BrowseLink>
-            <strong v-else>{{ row.title }}</strong>
-            <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
-          </div>
-          <strong>{{ row.amount }} 积分</strong>
-        </article>
-        <PagePagination v-model="page" :total="frozen.data.value?.total" :size="frozen.data.value?.size" :pager-count="5" />
-      </LoadState>
-      <template v-else>
-        <LoadState skeleton="list" :loading="loading" :error="error" :empty="!entries.length" illustration="notebook" empty-text="暂无积分流水" @retry="reloadTransactions">
-          <article v-for="row in entries" :key="row.id" class="ledger-row">
-            <div>
-              <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>
-              <div class="ledger-meta">
-                <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
-                <BrowseLink
-                  v-if="row.bizType === 'TASK' && row.bizId" class="action-link"
-                  :to="{ name: 'task-detail', params: { taskId: row.bizId } }"
-                >查看任务</BrowseLink>
-              </div>
-            </div>
-            <div class="ledger-amount">
-              <strong :class="{ income: row.income }">{{ row.amount }}</strong>
-              <span>{{ row.after }}</span>
-            </div>
-          </article>
-        </LoadState>
-        <footer v-if="cursors.length > 1 || next !== undefined" class="ledger-pager">
-          <span class="muted">当前第 {{ cursors.length }} 页</span>
-          <div class="actions">
-            <button type="button" class="quiet-control" :disabled="cursors.length < 2 || loading" @click="cursors.pop()">上一页</button>
-            <button type="button" class="quiet-control" :disabled="next === undefined || loading || Boolean(error)" @click="more">下一页</button>
-          </div>
-        </footer>
-      </template>
+        <component :is="checkedInToday ? CheckCircle2 : CalendarCheck" v-if="!busy" :size="15" aria-hidden="true" />
+        {{ checkedInToday ? '今日已签到' : '每日签到 +5' }}
+      </el-button>
     </section>
-  </MyShell>
+
+    <section v-if="account" class="check-in tabular" aria-label="签到日历">
+      <strong>近七天已签到 {{ account.recentCheckInDates?.length ?? 0 }} 天</strong>
+      <ol>
+        <li v-for="day in calendar" :key="day.date" :class="{ checked: day.checked }">
+          <time :datetime="day.date">{{ day.date.slice(5).replace('-', '/') }}</time>
+          <CheckCircle2 v-if="day.checked" :size="16" aria-label="已签到" />
+          <span v-else aria-label="未签到">—</span>
+        </li>
+      </ol>
+    </section>
+  </LoadState>
+
+  <section class="ledger tabular">
+    <div class="mine-tabs" role="group" aria-label="积分明细">
+      <button
+        type="button" class="mine-tab" :class="{ 'is-active': panel === 'transactions' }"
+        :aria-pressed="panel === 'transactions'" @click="panel = 'transactions'"
+      >积分流水</button>
+      <button
+        type="button" class="mine-tab" :class="{ 'is-active': panel === 'frozen' }"
+        :aria-pressed="panel === 'frozen'" @click="panel = 'frozen'"
+      >冻结明细</button>
+    </div>
+    <LoadState skeleton="list"
+      v-if="panel === 'frozen'"
+      :loading="frozen.loading.value" :error="frozen.error.value"
+      :empty="!frozen.data.value?.items?.length" illustration="notebook" empty-text="暂无冻结积分" @retry="loadFrozen"
+    >
+      <article v-for="row in frozen.data.value?.items" :key="row.taskId" class="ledger-row">
+        <div>
+          <BrowseLink v-if="row.taskId" class="card-link" :to="{ name: 'task-detail', params: { taskId: row.taskId } }">
+            <strong>{{ row.title }}</strong>
+          </BrowseLink>
+          <strong v-else>{{ row.title }}</strong>
+          <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
+        </div>
+        <strong>{{ row.amount }} 积分</strong>
+      </article>
+      <PagePagination v-model="page" :total="frozen.data.value?.total" :size="frozen.data.value?.size" :pager-count="5" />
+    </LoadState>
+    <template v-else>
+      <LoadState skeleton="list" :loading="loading" :error="error" :empty="!entries.length" illustration="notebook" empty-text="暂无积分流水" @retry="reloadTransactions">
+        <article v-for="row in entries" :key="row.id" class="ledger-row">
+          <div>
+            <strong>{{ row.type ? pointTransactionTypes[row.type] : '积分变动' }}</strong>
+            <div class="ledger-meta">
+              <time v-if="row.createdAt" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
+              <BrowseLink
+                v-if="row.bizType === 'TASK' && row.bizId" class="action-link"
+                :to="{ name: 'task-detail', params: { taskId: row.bizId } }"
+              >查看任务</BrowseLink>
+            </div>
+          </div>
+          <div class="ledger-amount">
+            <strong :class="{ income: row.income }">{{ row.amount }}</strong>
+            <span>{{ row.after }}</span>
+          </div>
+        </article>
+      </LoadState>
+      <footer v-if="cursors.length > 1 || next !== undefined" class="ledger-pager">
+        <span class="muted">当前第 {{ cursors.length }} 页</span>
+        <div class="actions">
+          <button type="button" class="quiet-control" :disabled="cursors.length < 2 || loading" @click="cursors.pop()">上一页</button>
+          <button type="button" class="quiet-control" :disabled="next === undefined || loading || Boolean(error)" @click="more">下一页</button>
+        </div>
+      </footer>
+    </template>
+  </section>
 </template>
 
 <style scoped>

@@ -314,7 +314,7 @@ browserTest('发布草稿用当前输入和原版本，冲突后加载新版本�
     writes.push([route.request().method(), new URL(route.request().url()).search])
     return result(route, null)
   })
-  await page.goto(`/workspace/drafts/${uuid(5)}`)
+  await page.goto(`/drafts/${uuid(5)}`)
   const title = page.getByPlaceholder('任务标题')
   await title.fill('本次修改')
   await button(page, '核对并发布').click()
@@ -327,7 +327,7 @@ browserTest('发布草稿用当前输入和原版本，冲突后加载新版本�
   await button(page, '更多草稿操作').click()
   await page.getByRole('menuitem', { name: '删除草稿' }).click()
   await button(page.getByRole('dialog'), '删除').click()
-  await page.waitForURL(url => url.searchParams.get('board') === 'drafts')
+  await page.waitForURL(url => url.pathname === '/tasks/mine' && url.searchParams.get('tab') === 'drafts')
   assert.deepEqual(writes, [['POST', '?draftVersion=6', '本次修改'], ['DELETE', '?draftVersion=7']])
 })
 

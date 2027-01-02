@@ -18,7 +18,7 @@ for (const flow of ['注册', '重置密码', '修改密码']) {
       return result(route, null)
     })
     if (editing) {
-      await page.goto('/workspace/profile?section=password')
+      await page.goto('/account?tab=security&panel=password')
       await page.getByLabel('当前密码', { exact: true }).fill('Previous123')
     } else {
       await page.route(`**/api/v1/auth/${endpoint}/verify-code`, route =>
@@ -51,8 +51,8 @@ for (const flow of ['注册', '重置密码', '修改密码']) {
     assert.equal(submitted, undefined)
     await fields.last().fill(password)
     await submit.click()
-    if (editing) await page.waitForURL('**/workspace/profile?section=security')
-    else await page.waitForURL('**/auth')
+    if (editing) await page.waitForURL('**/account?tab=security')
+    else await page.waitForURL('**/login')
     assert.deepEqual(submitted, editing ? { oldPassword: 'Previous123', newPassword: password }
       : register ? { email, password, registrationToken: 'test', nickname: fullNickname }
         : { email, newPassword: password, resetToken: 'test' })
@@ -65,7 +65,7 @@ browserTest('资料昵称允许第 20 个字符为表情并限制超长输入', 
     if (route.request().method() === 'PUT') profile = { ...profile, ...route.request().postDataJSON() }
     return result(route, profile)
   })
-  await page.goto('/workspace/profile')
+  await page.goto('/account?tab=profile')
   const nickname = page.getByRole('textbox', { name: '昵称' })
   await nickname.fill(fullNickname + '字')
   assert.equal(await nickname.inputValue(), fullNickname)
@@ -88,7 +88,7 @@ browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨�
     return result(route, { avatarUrl: profile.avatarUrl })
   })
   await context.route(`**/api/v1/users/${uuid(2)}/avatar`, route => route.fulfill({ body: image, contentType: 'image/png' }))
-  await page.goto('/workspace/profile')
+  await page.goto('/account?tab=profile')
   const nickname = page.getByRole('textbox', { name: '昵称' })
   await nickname.fill('还在编辑')
   await page.locator('input[type=file]').setInputFiles({ name: 'avatar.png', mimeType: 'image/png', buffer: image })
@@ -98,7 +98,7 @@ browserTest('资料编辑和头像卡片共用一次查询，上传头像及跨�
   assert.equal(reads, 1)
 
   const other = await context.newPage()
-  await other.goto('/workspace/profile')
+  await other.goto('/account?tab=profile')
   await other.getByRole('textbox', { name: '昵称' }).fill('小陈同学')
   await other.getByRole('button', { name: '保存个人资料' }).click()
   await other.getByLabel('我的个人主页').hover()
@@ -132,10 +132,10 @@ browserTest('两个标签页同时保存昵称和院系，后保存的一页不�
     }
     return result(route, profile)
   })
-  await page.goto('/workspace/profile')
+  await page.goto('/account?tab=profile')
   await page.getByRole('textbox', { name: '昵称' }).fill('陈月')
   const other = await context.newPage()
-  await other.goto('/workspace/profile')
+  await other.goto('/account?tab=profile')
   await other.getByRole('textbox', { name: '所属院系' }).fill('新院系')
   await Promise.all([page, other].map(async tab => {
     await tab.getByRole('button', { name: '保存个人资料' }).click()
@@ -164,7 +164,7 @@ browserTest('在另一标签页取消招募后，积分页和头像卡片显示�
     frozenRequests++
     return result(route, { items: [], total: 0 })
   })
-  await page.goto('/workspace/points?panel=frozen')
+  await page.goto('/account?tab=points&panel=frozen')
   const wallet = page.getByLabel('积分余额')
   await wallet.getByText('70', { exact: true }).waitFor()
   const other = await context.newPage()
@@ -184,7 +184,7 @@ browserTest('在另一标签页取消招募后，积分页和头像卡片显示�
 browserTest('头像卡片签到后，当前积分页同时更新余额和签到按钮', async page => {
   await page.route('**/api/v1/points/check-ins', route =>
     result(route, { balance: 85, frozenBalance: 0, checkedInToday: true }))
-  await page.goto('/workspace/points')
+  await page.goto('/account?tab=points')
   const wallet = page.getByLabel('积分余额')
   await wallet.getByText('80', { exact: true }).waitFor()
   await page.locator('.avatar-link').hover()
@@ -209,7 +209,7 @@ browserTest('游客登录遇限流时等待服务端指定时间，登录返回�
     writes.push(route.request().method())
     return result(route, null)
   })
-  await page.goto('/workspace/points?panel=frozen')
+  await page.goto('/account?tab=points&panel=frozen')
   await page.getByLabel('邮箱', { exact: true }).fill(credentials.email)
   await page.getByLabel('密码', { exact: true }).fill(credentials.password)
   await button(page, '登录').click()
@@ -218,13 +218,13 @@ browserTest('游客登录遇限流时等待服务端指定时间，登录返回�
   assert.ok(await retry.isDisabled())
   await page.clock.fastForward(61000)
   await button(page, '登录').click()
-  await page.waitForURL('/workspace/points?panel=frozen')
+  await page.waitForURL('/account?tab=points&panel=frozen')
   await page.locator('.avatar-link').hover()
   await button(page, '退出登录').click()
-  await page.waitForURL('/')
-  await page.goto('/workspace/points')
+  await page.waitForURL('/?tab=latest')
+  await page.goto('/account?tab=points')
   await button(page, '登录').waitFor()
-  assert.equal(new URL(page.url()).searchParams.get('redirect'), '/workspace/points')
+  assert.equal(new URL(page.url()).searchParams.get('redirect'), '/account?tab=points')
   assert.deepEqual(writes, [credentials, credentials, 'POST'])
 })
 
@@ -265,7 +265,7 @@ browserTest('更换登录邮箱先发送验证码，再提交新邮箱和六位�
     email = 'new@example.test'
     return result(route, null)
   })
-  await page.goto('/workspace/profile?section=email')
+  await page.goto('/account?tab=security&panel=email')
   await page.getByLabel('新邮箱', { exact: true }).fill('new@example.test')
   await button(page, '发送验证码').click()
   await page.getByText('验证码已发送').waitFor()

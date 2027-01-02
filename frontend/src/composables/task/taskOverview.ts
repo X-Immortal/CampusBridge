@@ -89,7 +89,7 @@ export function taskRecordQuery(query: LocationQuery, record?: RecordKey) {
 }
 
 export function draftRecordQuery(query: LocationQuery, id: string) {
-  return { ...taskRecordQuery(query), board: 'drafts', draft: id }
+  return { ...taskRecordQuery(query), tab: 'drafts', draft: id }
 }
 
 export function selectedRecord<T extends RecordKey>(records: T[], query: LocationQuery) {

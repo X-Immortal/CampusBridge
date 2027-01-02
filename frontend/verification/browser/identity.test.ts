@@ -59,7 +59,7 @@ browserTest('撤回冲突后展示新申请，再次确认时只撤回最新编�
     writes.push(new URL(route.request().url()).search)
     return writes.length === 1 ? conflict(route) : result(route, null)
   })
-  await page.goto('/workspace/profile?section=verification')
+  await page.goto('/account?tab=verification')
   for (const school of ['原学校', '新学校']) {
     await page.getByRole('heading', { name: school }).waitFor()
     await button(page, '撤回申请').click()

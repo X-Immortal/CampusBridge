@@ -14,12 +14,12 @@ const { data: user, loading, error, load } = useRequest<Result<'getCurrentUser'>
 const reload = () => load(getCurrentUser)
 void reload()
 
-const panel = computed(() => route.query.section)
-function select(section: 'email' | 'password' | 'security') {
-  void router.replace({ query: { ...route.query, section } })
+const panel = computed(() => route.query.panel)
+function select(panel?: 'email' | 'password') {
+  void router.replace({ query: { ...route.query, panel } })
 }
 function close() {
-  select('security')
+  select()
 }
 function emailChanged() {
   close()

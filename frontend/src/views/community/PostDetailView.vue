@@ -140,7 +140,7 @@ async function remove() {
   }).then(() => true, () => false)
   if (confirmed && await run(() => deletePost(postId), '帖子已删除')) {
     announceChange({ kind: 'post', postId, action: 'deleted' })
-    await router.replace({ name: 'home', query: { view: 'posts' } })
+    await router.replace({ name: 'discovery', query: { tab: 'posts' } })
   }
 }
 </script>
@@ -152,7 +152,7 @@ async function remove() {
 
     <div class="focus-shell">
       <nav v-if="!browsing.wide" class="detail-crumb" aria-label="帖子导航">
-        <BackLink :fallback="{ name: 'home', query: { view: 'posts' } }" label="帖子" />
+        <BackLink :fallback="{ name: 'discovery', query: { tab: 'posts' } }" label="帖子" />
       </nav>
 
       <div class="focus-main">
@@ -167,7 +167,7 @@ async function remove() {
                 <ReviewReason v-if="owner && post.status === 'REJECTED'" type="POST" :id="id" />
               </div>
               <router-link v-if="owner && post.status === 'REJECTED'" class="action-link" :to="{ name: 'post-edit', params: { postId: id } }">修改帖子</router-link>
-              <router-link v-else-if="owner" class="action-link" :to="{ name: 'my-posts' }">查看我的帖子</router-link>
+              <router-link v-else-if="owner && session.identity" class="action-link" :to="{ name: 'user-profile', params: { userId: session.identity.id }, query: { tab: 'posts' } }">查看我的帖子</router-link>
             </StatusBanner>
 
             <article class="post-article">
@@ -225,7 +225,7 @@ async function remove() {
 
               <footer class="post-article__foot">
                 <div v-if="post.tags?.length" class="browse-tags" aria-label="帖子话题">
-                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'home', query: { view: 'posts', tag } }">#{{ tag }}</router-link>
+                  <router-link v-for="tag in post.tags" :key="tag" class="topic-link" :to="{ name: 'discovery', query: { tab: 'posts', tag } }">#{{ tag }}</router-link>
                 </div>
                 <div class="post-article__actions">
                   <template v-if="publicPost">
@@ -244,7 +244,7 @@ async function remove() {
                       <MessageSquare :size="16" aria-hidden="true" />
                       <span class="tabular">{{ post.replyCount ?? 0 }}</span>
                     </button>
-                    <router-link v-if="marked" class="action-link" :to="{ name: 'marked-posts' }">我的收藏</router-link>
+                    <router-link v-if="marked && session.identity" class="action-link" :to="{ name: 'user-profile', params: { userId: session.identity.id }, query: { tab: 'marked' } }">我的收藏</router-link>
                   </template>
 
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />

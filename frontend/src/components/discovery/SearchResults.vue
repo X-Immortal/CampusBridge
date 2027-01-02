@@ -54,7 +54,7 @@ usePageBounds(page, () => peopleOnly.value ? people.value : undefined, pageSize)
       <ContentFeed v-if="!peopleOnly" ref="feed" :filters="filters"
         :has-people="showMatches || (showPeople && loading)" @topic="emit('topic', $event)">
         <template #empty>
-          <router-link v-if="filtered" class="action-link" :to="{ query: { q: search.keyword, view: route.query.view } }">
+          <router-link v-if="filtered" class="action-link" :to="{ query: { q: search.keyword, tab: route.query.tab } }">
             清除筛选
           </router-link>
           <router-link v-else-if="search.view !== 'latest'" class="action-link" :to="{ query: { q: search.keyword } }">

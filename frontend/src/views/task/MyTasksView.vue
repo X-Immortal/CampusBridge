@@ -32,12 +32,15 @@ const router = useRouter()
 
 const overview = useTaskOverviewStore()
 const board = computed<TaskBoard>(() => {
-  const raw = route.query.board
-  if (raw === 'applications') return 'applications'
-  if (raw === 'history') return route.query.role === 'REQUESTER' ? 'published' : 'accepted'
-  if (raw === 'accepted' && route.query.status === 'APPLYING') return 'applications'
-  return boards.find(item => item.key === raw)?.key ?? (route.query.q || route.query.status || route.query.sort ? 'published' : 'overview')
+  const raw = route.query.tab
+  if (raw === 'accepted' && route.query.panel === 'applications') return 'applications'
+  return boards.find(item => item.key === raw)?.key ?? 'overview'
 })
+
+function boardQuery(board: TaskBoard) {
+  return board === 'applications' ? { tab: 'accepted', panel: 'applications' } : { tab: board }
+}
+
 const {
   records, rows, loading, error, reload, page, filter, filtered, searchText, statuses, status, sorts, sort, needsVerification
 } = useTaskRecords(board)
@@ -142,7 +145,7 @@ async function restoreDetail() {
 
 function selectBoard(next: TaskBoard) {
   if (board.value === next) return
-  void router.replace({ query: { board: next === 'overview' ? undefined : next } })
+  void router.push({ query: boardQuery(next) })
 }
 
 watch(draft, restoreDetail, { flush: 'post' })
@@ -197,9 +200,9 @@ watch(draft, restoreDetail, { flush: 'post' })
           <LoadState skeleton="list" :loading="loading && !records" :error="error" :empty="empty && (!split || !!selection || !!draft)"
             :empty-text="emptyText" :illustration="split ? undefined : 'boat'" @retry="reload">
             <template #empty>
-              <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
+              <router-link v-if="filtered" class="action-link" replace :to="{ query: boardQuery(board) }">清除筛选</router-link>
               <router-link v-else-if="board === 'drafts' || board === 'published'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
-              <router-link v-else-if="!selection" class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
+              <router-link v-else-if="!selection" class="action-link" :to="{ name: 'discovery', query: { tab: 'tasks' } }">去找任务</router-link>
             </template>
             <template v-if="drafts">
               <TaskDraftRow v-for="item in drafts" :key="item.id" :draft="item" :wide="wide" :selected="item === draft" />
@@ -216,11 +219,11 @@ watch(draft, restoreDetail, { flush: 'post' })
 
       <EmptyState v-if="split && empty && !selection && !draft && !error" class="no-results" :text="emptyText" illustration="boat">
         <template #action>
-          <router-link v-if="filtered" class="action-link" replace :to="{ query: { board } }">清除筛选</router-link>
+          <router-link v-if="filtered" class="action-link" replace :to="{ query: boardQuery(board) }">清除筛选</router-link>
           <router-link v-else-if="board === 'published' || board === 'drafts'" class="action-link" :to="{ name: 'task-publish' }">发布任务</router-link>
           <div v-else class="actions">
-            <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: { board: 'applications' } }">查看申请记录</router-link>
-            <router-link class="action-link" :to="{ name: 'home', query: { view: 'tasks' } }">去找任务</router-link>
+            <router-link v-if="board === 'accepted'" class="action-link" replace :to="{ query: boardQuery('applications') }">查看申请记录</router-link>
+            <router-link class="action-link" :to="{ name: 'discovery', query: { tab: 'tasks' } }">去找任务</router-link>
           </div>
         </template>
       </EmptyState>

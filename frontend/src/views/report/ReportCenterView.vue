@@ -6,7 +6,6 @@ import { useRoute, useRouter } from 'vue-router'
 import { ArrowUpRight, ChevronDown, ClipboardList, FileText, Mail, MessageSquare, UserRound } from '@lucide/vue'
 import { listMyReports } from '@/api/report'
 import type { Schema } from '@/api/types'
-import MyShell from '@/components/account/MyShell.vue'
 import ReportResult from '@/components/report/ReportResult.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import PagePagination from '@/components/shared/PagePagination.vue'
@@ -23,7 +22,7 @@ const icons = { POST: FileText, TASK: ClipboardList, USER: UserRound, REPLY: Mes
 const route = useRoute()
 const router = useRouter()
 const status = useQueryChoice('status', Object.keys(myReportStatuses) as Status[])
-const page = useQueryPage(() => ({ status: status.value }))
+const page = useQueryPage(() => ({ tab: 'reports', status: status.value }))
 const expandedId = computed(() => isUuid(route.query.expanded) ? route.query.expanded : '')
 
 const { data, error, loading, load } = useRequest<Awaited<ReturnType<typeof listMyReports>>>()
@@ -47,73 +46,71 @@ const reports = computed(() => (data.value?.items ?? []).map(row => {
 }))
 
 function showList(filter?: Status, current = 1, expanded?: string) {
-  void router.replace({ name: 'reports', query: { status: filter, page: current > 1 ? current : undefined, expanded } })
+  void router.replace({ name: 'account', query: { tab: 'reports', status: filter, page: current > 1 ? current : undefined, expanded } })
 }
 </script>
 
 <template>
-  <MyShell>
-    <h1 class="mine-head__title">我的举报</h1>
-    <div class="mine-chips" role="group" aria-label="按举报状态筛选">
-      <button type="button" class="filter-chip" :class="{ 'is-active': !status }" :aria-pressed="!status" @click="showList()">
-        全部
-      </button>
-      <button
-        v-for="(label, value) in myReportStatuses"
-        :key="value"
-        type="button"
-        class="filter-chip"
-        :class="{ 'is-active': status === value }"
-        :aria-pressed="status === value"
-        @click="showList(value)"
-      >
-        {{ label }}
-      </button>
-    </div>
-    <section class="reports" aria-label="举报记录">
-      <LoadState skeleton="list"
-        :loading="loading" :error="error" :empty="!reports.length" illustration="boat"
-        :empty-text="status ? '暂无符合条件的举报' : '暂无举报记录'" @retry="reload"
-      >
-        <article v-for="row in reports" :key="row.id" class="report">
-          <button
-            type="button"
-            class="report-summary"
-            :disabled="!row.expandable"
-            :aria-expanded="row.expandable ? expandedId === row.id : undefined"
-            @click="showList(status, page, expandedId === row.id ? undefined : row.id)"
-          >
-            <span class="report-meta">
-              <span v-if="row.targetType">
-                <component :is="icons[row.targetType]" :size="15" aria-hidden="true" />
-                {{ reportTargets[row.targetType] }}
-              </span>
-              <time v-if="row.createdAt" class="tabular" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
+  <h1 class="mine-head__title">我的举报</h1>
+  <div class="mine-chips" role="group" aria-label="按举报状态筛选">
+    <button type="button" class="filter-chip" :class="{ 'is-active': !status }" :aria-pressed="!status" @click="showList()">
+      全部
+    </button>
+    <button
+      v-for="(label, value) in myReportStatuses"
+      :key="value"
+      type="button"
+      class="filter-chip"
+      :class="{ 'is-active': status === value }"
+      :aria-pressed="status === value"
+      @click="showList(value)"
+    >
+      {{ label }}
+    </button>
+  </div>
+  <section class="reports" aria-label="举报记录">
+    <LoadState skeleton="list"
+      :loading="loading" :error="error" :empty="!reports.length" illustration="boat"
+      :empty-text="status ? '暂无符合条件的举报' : '暂无举报记录'" @retry="reload"
+    >
+      <article v-for="row in reports" :key="row.id" class="report">
+        <button
+          type="button"
+          class="report-summary"
+          :disabled="!row.expandable"
+          :aria-expanded="row.expandable ? expandedId === row.id : undefined"
+          @click="showList(status, page, expandedId === row.id ? undefined : row.id)"
+        >
+          <span class="report-meta">
+            <span v-if="row.targetType">
+              <component :is="icons[row.targetType]" :size="15" aria-hidden="true" />
+              {{ reportTargets[row.targetType] }}
             </span>
-            <span class="report-state">
-              <span v-if="row.status" :data-status="row.status">{{ myReportStatuses[row.status] }}</span>
-              <ChevronDown v-if="row.expandable" :size="16" aria-hidden="true" />
-            </span>
-            <strong>{{ row.targetSummary || (row.targetType ? reportTargets[row.targetType] : '内容') + '举报' }}</strong>
-            <span v-if="row.reason" class="report-reason"><span>举报原因</span>{{ row.reason }}</span>
-          </button>
-          <div v-if="row.expandable && row.id && expandedId === row.id" class="report-detail">
-            <ReportResult v-if="row.status !== 'PENDING'" :report-id="row.id" />
-            <div v-if="row.description || row.source">
-              <header>
-                <strong v-if="row.description">具体情况</strong>
-                <BrowseLink v-if="row.source" class="action-link" :to="row.source.to">
-                  {{ row.source.label }}<ArrowUpRight :size="14" aria-hidden="true" />
-                </BrowseLink>
-              </header>
-              <p v-if="row.description" class="preserve-lines">{{ row.description }}</p>
-            </div>
+            <time v-if="row.createdAt" class="tabular" :datetime="row.createdAt">{{ formatRecordTime(row.createdAt) }}</time>
+          </span>
+          <span class="report-state">
+            <span v-if="row.status" :data-status="row.status">{{ myReportStatuses[row.status] }}</span>
+            <ChevronDown v-if="row.expandable" :size="16" aria-hidden="true" />
+          </span>
+          <strong>{{ row.targetSummary || (row.targetType ? reportTargets[row.targetType] : '内容') + '举报' }}</strong>
+          <span v-if="row.reason" class="report-reason"><span>举报原因</span>{{ row.reason }}</span>
+        </button>
+        <div v-if="row.expandable && row.id && expandedId === row.id" class="report-detail">
+          <ReportResult v-if="row.status !== 'PENDING'" :report-id="row.id" />
+          <div v-if="row.description || row.source">
+            <header>
+              <strong v-if="row.description">具体情况</strong>
+              <BrowseLink v-if="row.source" class="action-link" :to="row.source.to">
+                {{ row.source.label }}<ArrowUpRight :size="14" aria-hidden="true" />
+              </BrowseLink>
+            </header>
+            <p v-if="row.description" class="preserve-lines">{{ row.description }}</p>
           </div>
-        </article>
-        <PagePagination v-model="page" :total="data?.total" :size="data?.size" :pager-count="5" />
-      </LoadState>
-    </section>
-  </MyShell>
+        </div>
+      </article>
+      <PagePagination v-model="page" :total="data?.total" :size="data?.size" :pager-count="5" />
+    </LoadState>
+  </section>
 </template>
 
 <style scoped>

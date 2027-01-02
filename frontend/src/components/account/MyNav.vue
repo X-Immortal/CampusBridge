@@ -1,23 +1,17 @@
 <script setup lang="ts">
-import { computed } from 'vue'
 import { useRoute } from 'vue-router'
 import { BadgeCheck, Coins, Flag, Lock, ShieldBan, UserRound } from '@lucide/vue'
 
 const items = [
-  { name: 'account', section: 'profile', label: '个人资料', icon: UserRound },
-  { name: 'account', section: 'verification', label: '校园实名', icon: BadgeCheck },
-  { name: 'points', section: 'points', label: '积分账户', icon: Coins },
-  { name: 'account', section: 'security', label: '账号安全', icon: Lock },
-  { name: 'account', section: 'blocks', label: '黑名单', icon: ShieldBan },
-  { name: 'reports', section: 'reports', label: '我的举报', icon: Flag }
+  { tab: 'profile', label: '个人资料', icon: UserRound },
+  { tab: 'verification', label: '校园实名', icon: BadgeCheck },
+  { tab: 'points', label: '积分账户', icon: Coins },
+  { tab: 'security', label: '账号安全', icon: Lock },
+  { tab: 'blocks', label: '黑名单', icon: ShieldBan },
+  { tab: 'reports', label: '我的举报', icon: Flag }
 ] as const
 
 const route = useRoute()
-const active = computed(() => {
-  if (route.name !== 'account') return route.name
-  if (route.query.section === 'password' || route.query.section === 'email') return 'security'
-  return items.find(item => item.name === 'account' && item.section === route.query.section)?.section ?? 'profile'
-})
 </script>
 
 <template>
@@ -27,12 +21,12 @@ const active = computed(() => {
       <nav class="side-nav__section" aria-label="个人中心栏目">
         <router-link
           v-for="item in items"
-          :key="item.section"
+          :key="item.tab"
           v-slot="{ href, navigate }"
           custom
-          :to="{ name: item.name, query: item.name === 'account' ? { section: item.section } : {} }"
+          :to="{ name: 'account', query: { tab: item.tab } }"
         >
-          <a class="side-nav__item" :href="href" :aria-current="active === item.section ? 'page' : undefined" @click="navigate">
+          <a class="side-nav__item" :href="href" :aria-current="route.query.tab === item.tab ? 'page' : undefined" @click="navigate">
             <component :is="item.icon" :size="15" aria-hidden="true" />
             <span>{{ item.label }}</span>
           </a>

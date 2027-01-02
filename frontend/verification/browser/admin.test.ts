@@ -291,7 +291,7 @@ browserTest('普通用户直达管理页面时回到发现，不查询管理数�
     if (path.startsWith('/api/v1/admin/')) requests.push(path)
   })
   await page.goto('/admin/verifications')
-  await page.waitForURL('/')
+  await page.waitForURL('/?tab=latest')
   await page.getByRole('link', { name: '发现', exact: true }).first().waitFor()
   assert.deepEqual(requests, [])
 })

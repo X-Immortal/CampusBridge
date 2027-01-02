@@ -132,7 +132,7 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
   <div :class="{ embedded: draft }">
     <EditorHeader
       :title="editingTask ? '编辑任务' : draftId ? '编辑草稿' : previousTaskId ? '再发类似任务' : '发布任务'"
-      :fallback="draft ? undefined : draftId ? { name: 'task-drafts' } : { name: 'home', query: { view: 'tasks' } }"
+      :fallback="draft ? undefined : draftId ? { name: 'my-tasks', query: { tab: 'drafts' } } : { name: 'discovery', query: { tab: 'tasks' } }"
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
       <TaskOptions v-if="editing" label="更多草稿操作">
