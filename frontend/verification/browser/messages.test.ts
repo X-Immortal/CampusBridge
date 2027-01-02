@@ -10,7 +10,7 @@ async function messageData(form: FormData) {
 
 async function waitForPhotos(page: Page, count: number) {
   await page.waitForFunction(expected => {
-    const photos = document.querySelectorAll<HTMLImageElement>('img[alt="私信图片"]')
+    const photos = document.querySelectorAll<HTMLImageElement>('img[alt^="私信图片"]')
     return photos.length === expected && Array.from(photos).every(photo => photo.naturalWidth > 0)
   }, count)
 }
@@ -286,6 +286,18 @@ browserTest('窄屏私信累计最多九张图片，纯图片合并展示且不�
   assert.equal(await group.getByAltText('私信图片').count(), 9)
   assert.equal(await group.evaluate(el => getComputedStyle(el).backgroundColor), 'rgba(0, 0, 0, 0)')
   assert.ok(await group.evaluate(el => el.scrollWidth <= el.clientWidth))
+  const second = group.getByAltText('私信图片 2')
+  const third = group.getByAltText('私信图片 3')
+  const src = await second.getAttribute('src')
+  assert.ok(src?.startsWith('blob:'))
+  await second.click()
+  const viewer = page.locator('.el-image-viewer__wrapper')
+  await viewer.locator('img:visible').waitFor()
+  assert.equal(await viewer.locator('img:visible').getAttribute('src'), src)
+  await page.keyboard.press('ArrowRight')
+  assert.equal(await viewer.locator('img:visible').getAttribute('src'), await third.getAttribute('src'))
+  await page.keyboard.press('Escape')
+  await viewer.waitFor({ state: 'hidden' })
 })
 
 browserTest('断线后使用新票据重连，按游标补拉漏收消息，与实时推送按编号去重排序', async page => {

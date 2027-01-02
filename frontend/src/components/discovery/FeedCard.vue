@@ -12,7 +12,7 @@ import { searchExcerpt } from '@/composables/discovery'
 import { discoveryFollowsKey } from '@/composables/useDiscoveryFollows'
 import { taskCategories, matchingModes, taskStatuses } from '@/constants/task'
 import { useSessionStore } from '@/stores/session'
-import PostGallery from '@/components/community/PostGallery.vue'
+import BusinessGallery from '@/components/shared/BusinessGallery.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
 import SearchText from './SearchText.vue'
 import TaskReward from '@/components/task/TaskReward.vue'
@@ -126,7 +126,7 @@ const place = computed(() => [task.value?.campus, task.value?.location].filter(B
     <p v-else-if="body" class="feed-card__body">{{ body }}</p>
 
     <div v-if="images.length" class="feed-card__media" :class="`feed-card__media--${share}`">
-      <PostGallery :images="images" :title="title" />
+      <BusinessGallery direct :images="images" :alt="(title || '帖子') + '，配图'" />
     </div>
 
     <p v-if="task" class="feed-card__task-meta">

@@ -17,7 +17,7 @@ import { getUserHomepage } from '@/api/account'
 import { setUserFollowing } from '@/composables/userRelations'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
-import PostGallery from '@/components/community/PostGallery.vue'
+import BusinessGallery from '@/components/shared/BusinessGallery.vue'
 import UnavailableContent from '@/components/shared/UnavailableContent.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -218,7 +218,7 @@ async function remove() {
               <div class="post-article__body">
                 <div class="preserve-lines post-article__text">{{ post.content }}</div>
                 <div v-if="images.length" ref="gallery" class="post-gallery" :class="{ 'post-gallery--single': images.length === 1 }">
-                  <PostGallery :key="post.id" :images="images" :title="post.title"
+                  <BusinessGallery direct :key="post.id" :images="images" :alt="(post.title || '帖子') + '，配图'"
                     :lazy="!route.query.reply && route.hash !== '#post-replies'" />
                 </div>
               </div>

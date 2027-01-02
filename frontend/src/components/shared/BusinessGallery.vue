@@ -4,14 +4,15 @@ import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = withDefaults(defineProps<{
   images: string[]
-  title?: string
+  alt: string
+  direct?: boolean
   lazy?: boolean
 }>(), { lazy: true })
 const thumbnails = useTemplateRef<InstanceType<typeof BusinessImage>[]>('thumbnails')
 const viewer = useTemplateRef('viewer')
 const active = ref<number>()
 
-// 按帖子配图顺序取实际地址，包括仅作者可见的临时图片地址。
+// 按原顺序使用缩略图已加载的地址，私有图片复用鉴权请求生成的临时地址。
 const sources = computed<string[]>(() => {
   const loaded = new Map(thumbnails.value?.map(image => [image.original, image.source]))
   return props.images.flatMap(src => loaded.get(src) || [])
@@ -51,8 +52,8 @@ function endSwipe(event: TouchEvent) {
 
 <template>
   <BusinessImage
-    v-for="(src, index) in images" :key="src" ref="thumbnails" class="gallery-image" direct
-    :src="src" :alt="(title || '帖子') + '，配图 ' + (index + 1)" :lazy="lazy"
+    v-for="(src, index) in images" :key="src" ref="thumbnails" class="gallery-image" :direct="direct"
+    :src="src" :alt="images.length === 1 ? alt : alt + ' ' + (index + 1)" :lazy="lazy"
     :preview="false" :fit="images.length === 1 ? 'contain' : 'cover'"
     role="button" tabindex="0" @click="open(src)" @keydown.enter.prevent="open(src)" @keydown.space.prevent="open(src)"
   />

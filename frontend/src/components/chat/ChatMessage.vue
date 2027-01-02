@@ -6,7 +6,7 @@ import { namedReference, referenceKinds } from '@/composables/references'
 import type { ChatReference } from '@/composables/useChatTitles'
 import { Flag } from '@lucide/vue'
 import type { Schema } from '@/api/types'
-import BusinessImage from '@/components/shared/BusinessImage.vue'
+import BusinessGallery from '@/components/shared/BusinessGallery.vue'
 import ChatAvatar from './ChatAvatar.vue'
 
 const props = defineProps<{
@@ -19,7 +19,7 @@ const props = defineProps<{
 }>()
 defineEmits<{ report: [id: number] }>()
 type Part = Schema<'MessagePart'>
-type Row = { type: 'images'; items: Schema<'MessageImage'>[] }
+type Row = { type: 'images'; images: string[] }
   | { type: 'text'; items: Exclude<Part, { type: 'image' }>[] }
 
 const rows = computed(() => {
@@ -27,8 +27,8 @@ const rows = computed(() => {
   for (const part of props.message.content) {
     const last = groups.at(-1)
     if (part.type === 'image') {
-      if (last?.type === 'images') last.items.push(part)
-      else groups.push({ type: 'images', items: [part] })
+      if (last?.type === 'images') last.images.push(part.imageUrl)
+      else groups.push({ type: 'images', images: [part.imageUrl] })
     } else if (last?.type === 'text') last.items.push(part)
     else groups.push({ type: 'text', items: [part] })
   }
@@ -44,9 +44,8 @@ const rows = computed(() => {
     </BrowseLink>
     <div class="msg-bubble" :class="{ 'msg-bubble--image': rows.length === 1 && rows[0].type === 'images' }">
       <template v-for="(row, i) in rows" :key="i">
-        <div v-if="row.type === 'images'" class="msg-images" :class="{ pair: row.items.length === 2 || row.items.length === 4 }">
-          <BusinessImage v-for="image in row.items" :key="image.fileId" :src="image.imageUrl" alt="私信图片"
-            class="msg-image" :fit="row.items.length === 1 ? 'contain' : 'cover'" />
+        <div v-if="row.type === 'images'" class="msg-images" :class="{ pair: row.images.length === 2 || row.images.length === 4 }">
+          <BusinessGallery :images="row.images" alt="私信图片" />
         </div>
         <p v-else class="preserve-lines msg-text">
           <template v-for="(part, index) in row.items" :key="index">
@@ -90,9 +89,9 @@ const rows = computed(() => {
 .msg-images { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; width: 320px; max-width: 100%; }
 .msg-images.pair { grid-template-columns: repeat(2, minmax(0, 1fr)); width: 252px; }
 .msg-images:has(> :only-child) { display: block; width: 181px; }
-.msg-image { display: block; width: 100%; border-radius: 8px; }
-.msg-image:not(:only-child) { aspect-ratio: 1; }
-.msg-image:only-child :deep(img) { display: block; height: auto; max-height: 220px; }
+.msg-images :deep(.gallery-image) { display: block; width: 100%; border-radius: 8px; }
+.msg-images :deep(.gallery-image:not(:only-child)) { aspect-ratio: 1; }
+.msg-images :deep(.gallery-image:only-child img) { display: block; height: auto; max-height: 220px; }
 .msg-read, .msg-report { align-self: center; color: var(--color-text-muted); }
 .msg-read { white-space: nowrap; font-size: .6875rem; }
 .msg-report {
