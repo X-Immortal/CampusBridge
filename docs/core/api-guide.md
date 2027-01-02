@@ -48,9 +48,10 @@ HTTP 路径统一以 `/api/v1` 为前缀。本文仅说明公共响应与错误�
 
 ## 3. 文件上传与动态载荷约定
 
-- **随业务请求提交**：带图接口使用 `multipart/form-data`，JSON 业务体放在 `data` 部分（`application/json`），单图接口使用 `file`（头像、实名证明、私聊单图），多图接口使用同名 `files`（帖子、完成凭证、争议举证，单次上限与像素限制见 [SRS 第 9.3 节](srs.md#93-文件存储与权限读取)）。
+- **随业务请求提交**：带图接口使用 `multipart/form-data`，JSON 业务体放在 `data` 部分（`application/json`），单图接口使用 `file`（头像、实名证明），多图接口使用同名 `files`（帖子、完成凭证、争议举证、私聊，单次上限与像素限制见 [SRS 第 9.3 节](srs.md#93-文件存储与权限读取)）。
 - **帖子编辑配图（`keepFileIds` 语义）**：编辑帖子支持纯 JSON 或 multipart 提交；在 multipart 中，`keepFileIds` 省略或为 `null` 时按原顺序保留已有图片并将新图追加至末尾，传入数组时按数组顺序保留指定旧图，传入空数组 `[]` 时清空已有图片。
-- **私聊消息来源引用（`context`）**：发送文字或图片私聊消息均可附带 `{ type, id }` 作为来源帖子或任务的轻量引用；图片消息的 `context` 以 JSON part 传递。客户端通过批量标题查询接口（`GET /content/titles`）按当前权限解析可见引用标题。
+- **私聊正文**　发送私信的 `content` 和创建会话时可选的 `initialMessage` 均为有序片段数组。文字用 `{type: "text", text}`，引用用 `{type: "task", taskId}`、`{type: "post", postId}`、`{type: "user", userId}` 或 `{type: "reply", postId, replyId}`。创建会话可附带文字和引用。向 `POST /conversations/{conversationId}/messages` 发送文字和引用时使用 JSON。带图时使用 multipart，在 `data.content` 中按顺序插入 `{type: "image", index}`，`index` 从 0 开始，与本次上传的 1～9 个 `files` 一一对应。HTTP 响应和 WebSocket 消息的图片片段均为 `{type: "image", fileId, imageUrl}`。
+- **引用标题**　`GET /content/titles` 接受 `taskIds`、`postIds`、`userIds` 和 `replyIds`，每类最多 100 个。只返回当前用户可见的记录，类型值为 `TASK`、`POST`、`USER` 或 `REPLY`。回复返回所属 `postId` 和前 80 字，客户端同时匹配帖子和回复编号。
 - **内容流互斥筛选**：综合内容流查询设置 `category`、`campus` 或 `rewardType` 时仅返回任务条目，设置 `tag` 时仅返回帖子条目，两类筛选不同时生效；`followingOnly=true` 要求已登录。
 - **受权图片读取**：客户端始终使用业务响应返回的受权 URL 读取图片，不拼接内部路径；实名、交付凭证、争议举证、治理快照与私聊图片按当前访问身份实时校验权限。
 

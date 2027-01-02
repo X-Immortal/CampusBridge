@@ -139,7 +139,7 @@ const unreadCounts = computed(() => ({ messages: inbox.messages, notifications: 
   min-height: 0;
   grid-template-columns: auto minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
-  --chat-background: #f0f1f6;
+  --chat-background: #f4f5f9;
   --chat-divider: #dfe2eb;
 }
 .channel-nav, .channel-nav__item, .channel-nav__count {

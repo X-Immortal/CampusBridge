@@ -1,5 +1,6 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
+from typing import NamedTuple
 from uuid import UUID
 
 from ..business_api import Operation
@@ -10,6 +11,29 @@ from .api.{{ endpoint.tags[0] }} import {{ endpoint.name }}
 {% endfor %}
 
 type BusinessResult = {{ results|join(" | ") }}
+
+RESOURCE_URIS: dict[type, str] = {
+{% for model, uri in resources.items() %}
+    {{ model }}: {{ uri|repr }},
+{% endfor %}
+}
+TASK_SCOPED = ({{ task_scoped|join(', ') }},)
+AVATAR_FIELDS: dict[type, tuple[str, str]] = {
+{% for model, fields in avatars.items() %}
+    {{ model }}: {{ fields|repr }},
+{% endfor %}
+}
+
+class ImageTool(NamedTuple):
+    uri: str
+    receipt: str
+
+
+IMAGE_TOOLS = {
+{% for name, (path, receipt) in images.items() %}
+    {{ name|repr }}: ImageTool({{ ("cb://" + path)|repr }}, {{ receipt|repr }}),
+{% endfor %}
+}
 
 OPERATIONS: dict[str, Operation[BusinessResult]] = {
 {% for name, (endpoint, schema, description) in operations.items() %}

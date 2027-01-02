@@ -4,6 +4,7 @@ import com.campusbridge.discovery.service.RecommendationService;
 import com.campusbridge.task.enums.RewardType;
 import com.campusbridge.task.enums.TaskCategory;
 import java.util.UUID;
+import org.apache.ibatis.session.SqlSession;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 
@@ -16,6 +17,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 class TaskDiscoveryMySqlTest extends TaskBrowseMySqlSupport {
+    @Autowired private SqlSession sql;
     @Autowired private RecommendationService recommendations;
 
     @Test
@@ -52,6 +54,29 @@ class TaskDiscoveryMySqlTest extends TaskBrowseMySqlSupport {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data[*].title").value(containsInAnyOrder(
                         prefix + "CLOSED", prefix + "HIDDEN")));
+    }
+
+    @Test
+    void titlesExcludeDisabledAccountsAndHiddenReplyThreads() throws Exception {
+        jdbc.update("INSERT INTO user_profiles(id,user_id,nickname) VALUES (?,?, '同学')", newId(), owner);
+        jdbc.update("INSERT INTO posts(id,author_id,title,content,status) VALUES (?,?,?,?, 'PUBLISHED')",
+                newId(), owner, prefix, "正文");
+        UUID post = jdbc.queryForObject("SELECT id FROM posts WHERE author_id=?", UUID.class, owner);
+        jdbc.update("INSERT INTO replies(id,post_id,author_id,content,status) VALUES (?,?,?,?, 'PUBLISHED')",
+                newId(), post, owner, "楼主回复");
+        UUID root = jdbc.queryForObject("SELECT id FROM replies WHERE post_id=?", UUID.class, post);
+        jdbc.update("INSERT INTO replies(id,post_id,author_id,content,status,root_reply_id,parent_reply_id) "
+                + "VALUES (?,?,?,?, 'PUBLISHED',?,?)", newId(), post, owner, "子回复", root, root);
+        String[] replies = jdbc.queryForList("SELECT id FROM replies WHERE post_id=?", UUID.class, post)
+                .stream().map(String::valueOf).toArray(String[]::new);
+        var request = get("/content/titles").param("replyIds", replies).param("userIds", String.valueOf(owner))
+                .header("Authorization", bearer(provider));
+        mvc.perform(request).andExpect(status().isOk())
+                .andExpect(jsonPath("$.data[*].title").value(containsInAnyOrder("同学", "楼主回复", "子回复")));
+        jdbc.update("UPDATE replies SET status='HIDDEN' WHERE id=?", root);
+        jdbc.update("UPDATE users SET enabled=0 WHERE id=?", owner);
+        sql.clearCache();
+        mvc.perform(request).andExpect(status().isOk()).andExpect(jsonPath("$.data").isEmpty());
     }
 
     @Test

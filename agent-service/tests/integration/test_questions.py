@@ -1,3 +1,5 @@
+import json
+
 import pytest
 from langchain_core.messages import AIMessage, ToolMessage
 from scripted import (
@@ -34,27 +36,28 @@ def history(detail):
     }
 
 
-def reply(question, value):
-    return {"userAction": {"name": "answer", "questionId": question["questionId"], "answer": value}}
-
-
 @pytest.mark.parametrize("invalid", [[QUESTIONS[0], QUESTIONS[0]], [{"id": "site", "prompt": ""}]])
 async def test_invalid_question_returns_a_tool_error_and_allows_correction(agent, invalid):
     client, model, _ = agent
     thread = await create_thread(client)
     model.enqueue(
         question_call("bad", questions=invalid),
-        question_call("corrected", mode="async", questions=QUESTIONS),
+        question_call("corrected", questions=QUESTIONS),
     )
     _, events = await run(client, thread, "补充校区和时间")
-    assert finished(events)
-    (card,) = cards(events)
+    (pending,) = events[-1]["outcome"]["interrupts"]
+    card = pending["metadata"]
     assert card["questions"][0]["id"] == "site"
     error = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "bad"
     )
     assert error.status == "error" and error.text
-    assert not (await thread_detail(client, thread))["pendingInterrupts"]
+    assert [
+        (e["toolCallId"], e["metadata"]["status"])
+        for e in events
+        if e["type"] == "TOOL_CALL_RESULT"
+    ] == [("bad", "error")]
+    assert (await thread_detail(client, thread))["pendingInterrupts"][0]["question"] == card
 
 
 async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
@@ -66,7 +69,7 @@ async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
         _, events = await run(client, thread, "一起确定地点和时间")
         assert not cards(events)
         card = events[-1]["outcome"]["interrupts"][0]["metadata"]
-        assert card["mode"] == "sync"
+        assert "mode" not in card
         assert "a2ui_operations" not in str(events)
     app = app_with_model(settings, model, BusinessStub())
     async with app.router.lifespan_context(app), http_client(app) as client:
@@ -74,7 +77,6 @@ async def test_sync_question_keeps_its_card_and_answer_after_restart(settings):
         key = card["questionId"]
         assert history(detail)[key]["status"] == "pending"
         assert detail["pendingInterrupts"][0]["question"] == card
-        assert (await run(client, thread, "另外的事"))[0].status_code == 409
         for bad in (
             {"site": "未知"},
             {"slots": "下午"},
@@ -108,7 +110,7 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
     questions = [i["metadata"] for i in events[-1]["outcome"]["interrupts"]]
     assert len(questions) == 2 and questions[0]["questionId"] != questions[1]["questionId"]
     first = answer(events, "明天")[0]
-    second = {**answer(events, None, 1)[0], "status": "cancelled"}
+    second = {"interruptId": events[-1]["outcome"]["interrupts"][1]["id"], "status": "cancelled"}
     for bad in ([first, first], [first, {**second, "interruptId": "no"}]):
         assert (await run(client, thread, resume=bad))[0].status_code == 400
     if together:
@@ -118,73 +120,56 @@ async def test_parallel_sync_questions_accept_only_targeted_replies(agent, toget
         assert [i["id"] for i in partial[-1]["outcome"]["interrupts"]] == [first["interruptId"]]
         _, done = await run(client, thread, resume=[first])
     assert finished(done)
+    results = {
+        m.tool_call_id: json.loads(m.text) for m in model.calls[-1] if isinstance(m, ToolMessage)
+    }
+    assert results == {"a": "明天", "b": {"skipped": True}}
     detail = await thread_detail(client, thread)
+    assert not any(item["kind"] == "form_reply" for item in detail["timeline"])
     assert sorted(c["status"] for c in history(detail).values()) == ["answered", "cancelled"]
     assert len([m for m in detail["timeline"] if m.get("content") == "明天"]) == 1
 
 
-async def test_async_cards_accept_out_of_order_replies_after_restart(settings):
-    model = ScriptedModel()
-    model.enqueue(
-        question_call("one", mode="async", questions=QUESTIONS),
-        question_call("two", mode="async"),
-        AIMessage(content="候选列表已整理"),
-    )
-    app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        thread = await create_thread(client)
-        _, events = await run(client, thread, "先帮我找几个候选")
-        assert finished(events), events
-        first, second = cards(events)
-        assert first["mode"] == second["mode"] == "async"
-        assert first["questionId"] != second["questionId"]
-        assert (await thread_detail(client, thread))["pendingInterrupts"] == []
-        assert events.index(
-            next(e for e in events if e.get("activityType") == "question")
-        ) < events.index(next(e for e in events if e["type"] == "TEXT_MESSAGE_CONTENT"))
-    app = app_with_model(settings, model, BusinessStub())
-    async with app.router.lifespan_context(app), http_client(app) as client:
-        other = await create_thread(client)
-        assert (await run(client, other, forwardedProps=reply(first, VALID)))[0].status_code == 409
-        await run(client, thread, "先说说报酬")
-        assert [c["status"] for c in history(await thread_detail(client, thread)).values()] == [
-            "pending",
-            "pending",
-        ]
-        _, done = await run(client, thread, forwardedProps=reply(second, "暂时待定"))
-        assert finished(done)
-        assert second["questionId"] in model.calls[-1][-2].text
-        assert (await run(client, thread, forwardedProps=reply(second, "重复")))[
-            0
-        ].status_code == 409
-        assert (await run(client, thread, forwardedProps=reply(first, {"site": "未知"})))[
-            0
-        ].status_code == 400
-        await run(client, thread, forwardedProps=reply(first, VALID))
-        detail = await thread_detail(client, thread)
-        assert [c["status"] for c in history(detail).values()] == ["answered", "answered"]
-        replies = [m for m in detail["timeline"] if m.get("questionId")]
-        assert [m["questionId"] for m in replies] == [second["questionId"], first["questionId"]]
-        assert replies[0]["content"] == "暂时待定" and replies[1]["payload"] == VALID
-
-
-@pytest.mark.parametrize("mode", ["sync", "async"])
-async def test_card_answer_only_references_the_question(agent, mode):
+@pytest.mark.parametrize("count", [1, 2])
+async def test_message_skips_pending_questions_and_continues_same_turn(agent, count):
     client, model, _ = agent
     thread = await create_thread(client)
-    model.enqueue(question_call(mode=mode))
+    calls = [question_call(str(i)).tool_calls[0] for i in range(count)]
+    model.enqueue(AIMessage(content="", tool_calls=calls))
+    _, asked = await run(client, thread, "找任务")
+    start = (await thread_detail(client, thread))["turnStartedAt"]
+    assert len(asked[-1]["outcome"]["interrupts"]) == count
+    assert (await run(client, thread, "   "))[0].status_code == 400
+    assert len((await thread_detail(client, thread))["pendingInterrupts"]) == count
+
+    text = f"改成看看[图书馆](cb://post/{business_id(4)})的帖子"
+    _, done = await run(client, thread, text)
+    assert finished(done), done
+    messages = model.calls[-1]
+    results = [json.loads(m.text) for m in messages if isinstance(m, ToolMessage)]
+    assert results == [{"skipped": True}] * count
+    assert messages[-1].text.endswith(text)
+    assert sum(m.text.endswith(text) for m in messages) == 1
+    detail = await thread_detail(client, thread)
+    assert detail["title"] == "找任务" and not detail["pendingInterrupts"]
+    assert [item["status"] for item in history(detail).values()] == ["cancelled"] * count
+    (row,) = [item for item in detail["timeline"] if item.get("content") == text]
+    assert row["turnStartedAt"] == start and row["role"] == "user"
+    assert not any(item["kind"] == "form_reply" for item in detail["timeline"])
+
+
+async def test_card_answer_only_references_the_question(agent):
+    client, model, _ = agent
+    thread = await create_thread(client)
+    model.enqueue(question_call())
     _, events = await run(client, thread, "选地点")
-    if mode == "sync":
-        card = events[-1]["outcome"]["interrupts"][0]["metadata"]
-    else:
-        (card,) = cards(events)
-    resume = answer(events, "北门") if mode == "sync" else None
-    props = reply(card, "北门") if mode == "async" else {}
-    invalid = {**props, "references": [{"type": "task", "taskId": business_id(69)}]}
+    card = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    resume = answer(events, "北门")
+    invalid = {"references": [{"type": "task", "taskId": business_id(69)}]}
     response, _ = await run(client, thread, resume=resume, forwardedProps=invalid)
     assert response.status_code == 400
     assert history(await thread_detail(client, thread))[card["questionId"]]["status"] == "pending"
-    _, done = await run(client, thread, resume=resume, forwardedProps=props)
+    _, done = await run(client, thread, resume=resume)
     assert finished(done)
     assert all(
         "references" not in item for item in (await thread_detail(client, thread))["timeline"]

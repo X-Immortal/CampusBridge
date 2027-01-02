@@ -1,5 +1,6 @@
 """Generated from docs/openapi.yaml by scripts/generate_business_client.py."""
 
+from typing import NamedTuple
 from uuid import UUID
 
 from ..business_api import Operation
@@ -54,10 +55,17 @@ from .api.tasks import (
 from .api.users import get_my_profile, get_user_homepage, read_avatar, search_users
 from .api.verifications import get_my_verification
 from .models import (
+    AppliedTaskView,
     CompletionProofView,
+    ConversationView,
     DisputeView,
     MessagePage,
+    MessagePost,
+    MessageReply,
+    MessageTask,
+    MessageUser,
     NegotiationView,
+    NotificationActor,
     NotificationUnreadView,
     NotificationView,
     PagedResultConversationView,
@@ -74,6 +82,7 @@ from .models import (
     PointAccountView,
     PostDetailView,
     PostView,
+    PublicReviewView,
     ReplyLocation,
     ReplyView,
     ReviewView,
@@ -82,9 +91,14 @@ from .models import (
     TaskDetailView,
     TaskDisputeView,
     TaskDraftView,
+    TaskListItemView,
+    TaskOverviewItem,
+    TaskReputation,
     TaskView,
+    UserFollowView,
     UserHomepageView,
     UserProfileView,
+    UserSearchView,
     VerificationDetail,
 )
 from .types import UNSET
@@ -126,6 +140,66 @@ type BusinessResult = (
     | list[ReviewView]
     | list[TaskCandidateView]
 )
+
+RESOURCE_URIS: dict[type, str] = {
+    TaskView: "cb://task/{id}",
+    TaskDetailView: "cb://task/{id}",
+    TaskListItemView: "cb://task/{id}",
+    AppliedTaskView: "cb://task/{id}",
+    TaskOverviewItem: "cb://task/{taskId}",
+    MessageTask: "cb://task/{taskId}",
+    TaskDraftView: "cb://draft/{id}",
+    PostView: "cb://post/{id}",
+    MessagePost: "cb://post/{postId}",
+    UserProfileView: "cb://user/{userId}",
+    UserHomepageView: "cb://user/{userId}",
+    UserFollowView: "cb://user/{userId}",
+    UserSearchView: "cb://user/{userId}",
+    MessageUser: "cb://user/{userId}",
+    TaskReputation: "cb://user/{userId}",
+    NotificationActor: "cb://user/{id}",
+    NotificationView: "cb://notification/{id}",
+    ReplyView: "cb://reply/{postId}/{id}",
+    MessageReply: "cb://reply/{postId}/{replyId}",
+    TaskApplicationView: "cb://application/{taskId}/{id}",
+    TaskCandidateView: "cb://application/{taskId}/{applicationId}",
+    CompletionProofView: "cb://proof/{taskId}/{id}",
+    NegotiationView: "cb://negotiation/{taskId}/{id}",
+}
+TASK_SCOPED = (
+    TaskCandidateView,
+    NegotiationView,
+)
+AVATAR_FIELDS: dict[type, tuple[str, str]] = {
+    UserProfileView: ("avatarUrl", "userId"),
+    UserHomepageView: ("avatarUrl", "userId"),
+    UserSearchView: ("avatarUrl", "userId"),
+    UserFollowView: ("avatarUrl", "userId"),
+    NotificationActor: ("avatarUrl", "id"),
+    TaskCandidateView: ("avatarUrl", "applicantId"),
+    PostView: ("authorAvatarUrl", "authorId"),
+    ReplyView: ("authorAvatarUrl", "authorId"),
+    PublicReviewView: ("reviewerAvatarUrl", "reviewerId"),
+    ConversationView: ("peerAvatarUrl", "peerUserId"),
+}
+
+
+class ImageTool(NamedTuple):
+    uri: str
+    receipt: str
+
+
+IMAGE_TOOLS = {
+    "read_user_avatar": ImageTool("cb://user/{userId}/avatar", "已查看用户头像"),
+    "read_message_image": ImageTool(
+        "cb://message/{conversationId}/{messageId}/image/{fileId}", "已查看私聊图片"
+    ),
+    "read_post_image": ImageTool("cb://post/{postId}/image/{fileId}", "已查看帖子图片"),
+    "read_completion_image": ImageTool(
+        "cb://proof/{taskId}/{proofId}/image/{fileId}", "已查看交付凭证图片"
+    ),
+    "read_dispute_image": ImageTool("cb://dispute/{id}/image/{fileId}", "已查看争议举证图片"),
+}
 
 OPERATIONS: dict[str, Operation[BusinessResult]] = {
     "read_user_avatar": Operation(
@@ -174,7 +248,7 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
         ),
     ),
     "list_messages": Operation(
-        summary="按游标查询会话消息。图片消息的 conversationId 和 id 分别对应 read_message_image 的 conversationId 和 messageId",
+        summary="按游标查询会话消息。使用消息的 conversationId、id 和 content 中图片的 fileId 调用 read_message_image，消息 id 对应 messageId",
         writing=False,
         schema={
             "type": "object",
@@ -213,14 +287,16 @@ OPERATIONS: dict[str, Operation[BusinessResult]] = {
             "properties": {
                 "conversationId": {"type": "string", "format": "uuid"},
                 "messageId": {"type": "string", "format": "uuid"},
+                "fileId": {"type": "string", "format": "uuid"},
             },
-            "required": ["conversationId", "messageId"],
+            "required": ["conversationId", "messageId", "fileId"],
             "additionalProperties": False,
         },
         invoke=lambda client, args: read_message_image.asyncio_detailed(
             client=client,
             conversation_id=UUID(args["conversationId"]),
             message_id=UUID(args["messageId"]),
+            file_id=UUID(args["fileId"]),
         ),
     ),
     "read_post_image": Operation(

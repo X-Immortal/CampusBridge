@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
@@ -135,6 +136,8 @@ watch([draftId, previousTaskId, editingTask], reload, { immediate: true })
       :fallback="draft ? undefined : draftId ? { name: 'my-tasks', query: { tab: 'drafts' } } : { name: 'discovery', query: { tab: 'tasks' } }"
     >
       <span v-if="editing && isDirty" class="unsaved">未保存</span>
+      <AskAgent v-if="editing?.id" :label="editing.title" :reference="{ type: 'draft', draftId: editing.id, draftVersion: editing.draftVersion }"
+        :preserve-editor="isDirty" />
       <TaskOptions v-if="editing" label="更多草稿操作">
         <el-dropdown-item :icon="Trash2" :disabled="busy || refreshing || conflict" @click="drafts.removeDraft">删除草稿</el-dropdown-item>
       </TaskOptions>

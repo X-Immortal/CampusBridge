@@ -564,19 +564,15 @@ CREATE TABLE `messages` (
   `id` BINARY(16) NOT NULL,
   `conversation_id` BINARY(16) NOT NULL,
   `sender_id` BINARY(16) NOT NULL,
-  `type` ENUM('TEXT','IMAGE') NOT NULL DEFAULT 'TEXT',
-  `content` TEXT NOT NULL,
-  `file_id` BINARY(16) NULL,
-  `context_type` ENUM('POST','TASK') NULL COMMENT '可选来源上下文类型',
-  `context_id` BINARY(16) NULL COMMENT '可选来源上下文ID',
+  preview TEXT NOT NULL COMMENT '会话预览，不含引用标题',
+  content JSON NOT NULL COMMENT '有序的文字、引用与图片',
   `created_at` DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
   message_sequence BIGINT UNSIGNED NOT NULL CHECK (message_sequence > 0),
   PRIMARY KEY (`id`),
   UNIQUE KEY uk_messages_conversation_sequence (conversation_id, message_sequence),
   KEY `idx_messages_sender` (`sender_id`),
   CONSTRAINT `fk_messages_conversation` FOREIGN KEY (`conversation_id`) REFERENCES `conversations` (`id`),
-  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`),
-  CONSTRAINT `fk_messages_file` FOREIGN KEY (`file_id`) REFERENCES `files` (`id`)
+  CONSTRAINT `fk_messages_sender` FOREIGN KEY (`sender_id`) REFERENCES `users` (`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COMMENT='私聊唯一消息记录';
 
 CREATE TABLE `conversation_participants` (

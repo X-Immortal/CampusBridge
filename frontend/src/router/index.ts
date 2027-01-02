@@ -7,6 +7,7 @@ import discoveryRoutes from './discovery'
 import accountRoutes from './account'
 import taskRoutes from './task'
 import communityRoutes from './community'
+import agentRoutes from './agent'
 import messageRoutes from './message'
 import adminRoutes from './admin'
 
@@ -15,7 +16,7 @@ declare module 'vue-router' {
     auth?: boolean
     admin?: boolean
     title?: string
-    section?: 'discovery' | 'my-tasks' | 'messages' | 'account'
+    section?: 'discovery' | 'my-tasks' | 'messages' | 'agent' | 'account'
     inheritSection?: boolean
     resolveTab?: (to: RouteLocationNormalized) => string | Promise<string>
     layout?: 'profile' | 'post' | 'post-editor' | 'desk' | 'dispute' | 'task-detail' | 'task-editor' | 'messages' | 'thread'
@@ -35,7 +36,7 @@ export function createCampusRouter(session: ReturnType<typeof useSessionStore>) 
         path: '/',
         component: UserLayout,
         children: [
-          ...discoveryRoutes, ...taskRoutes, ...communityRoutes, ...messageRoutes, ...accountRoutes
+          ...discoveryRoutes, ...taskRoutes, ...communityRoutes, ...messageRoutes, ...accountRoutes, ...agentRoutes
         ]
       },
       { path: '/admin', component: AdminLayout, meta: { auth: true, admin: true }, children: adminRoutes },

@@ -1,0 +1,96 @@
+import type { AgentSubscriber } from '@ag-ui/client'
+import type { AgentSchema, TimelineItem } from '@/api/agent'
+import type { Canvases } from './canvases'
+import type { SurfaceFrame } from './surface'
+
+export type Pending = AgentSchema<'PendingInterrupt'> & { allowedDecisions?: AgentSchema<'ApprovalDecision'>[] }
+export type Timeline = {
+  items: TimelineItem[]
+  pending: Pending[]
+  startedAt?: string
+  stopped: Map<string, number>
+  streaming: Set<string>
+  surfaces: Map<string, AgentSchema<'SurfaceSnapshot'>>
+  state: AgentSchema<'ExecutionState'>
+  initiator: boolean
+  notice: string
+}
+
+export function timelineEvents(log: Timeline, canvases: Canvases): AgentSubscriber {
+  function put(item: TimelineItem) {
+    item.turnStartedAt = log.startedAt
+    const index = log.items.findIndex(existing => existing.itemId === item.itemId)
+    if (index < 0) log.items.push(item)
+    else log.items[index] = item
+  }
+
+  return {
+    onTextMessageStartEvent({ event }) {
+      log.streaming.add('message:' + event.messageId)
+    },
+    onTextMessageContentEvent({ event, textMessageBuffer }) {
+      // AG-UI 在通知订阅者之后才会把当前分片写入缓冲区。
+      const itemId = 'message:' + event.messageId
+      const content = textMessageBuffer + event.delta
+      const last = log.items.at(-1)
+      // 连续分片只更新正文，保持时间线中的消息和关联对象稳定。
+      if (last?.kind === 'message' && last.itemId === itemId) last.content = content
+      else put({ kind: 'message', role: 'assistant', itemId, content })
+    },
+    onTextMessageEndEvent({ event }) {
+      log.streaming.delete('message:' + event.messageId)
+    },
+    onToolCallStartEvent({ event }) {
+      put({
+        kind: 'tool_call', itemId: 'call:' + event.toolCallId, toolCallId: event.toolCallId,
+        name: event.toolCallName, arguments: {}
+      })
+    },
+    onToolCallEndEvent({ event, toolCallName, toolCallArgs }) {
+      put({
+        kind: 'tool_call', itemId: 'call:' + event.toolCallId, toolCallId: event.toolCallId,
+        name: toolCallName, arguments: toolCallArgs
+      })
+    },
+    onToolCallResultEvent({ event }) {
+      put({
+        kind: 'tool_result', itemId: 'result:' + event.messageId, toolCallId: event.toolCallId,
+        content: typeof event.content === 'string' ? event.content : JSON.stringify(event.content),
+        status: event.metadata?.status === 'error' ? 'error' : 'success'
+      })
+    },
+    async onActivitySnapshotEvent({ event }) {
+      if (event.activityType !== 'a2ui-surface') return
+      const frame = event.content as SurfaceFrame
+      if (frame.presentation === 'canvas') {
+        try { await canvases.update(frame) } catch { log.notice = '编辑区更新失败，请刷新会话' }
+      } else {
+        const { surfaceId, a2ui_operations: operations } = frame
+        log.surfaces.set(surfaceId, { surfaceId, operations })
+      }
+    },
+    onRunFinishedEvent(result) {
+      const { finalAnswerId, durationMs } = result.event.metadata ?? {}
+      if (result.outcome === 'success' && typeof finalAnswerId === 'string' && typeof durationMs === 'number') {
+        const final = log.items.find(item => item.itemId === 'message:' + finalAnswerId)
+        if (final?.kind === 'message' && final.role === 'assistant') final.durationMs = durationMs
+      }
+      if (result.outcome !== 'interrupt') log.startedAt = undefined
+      log.state = result.outcome === 'interrupt' ? 'waiting' : 'idle'
+      log.initiator = false
+      log.pending = []
+      if (result.outcome === 'interrupt') {
+        log.pending = result.interrupts.map(({ id, reason, message, metadata }) => {
+          const info = { interruptId: id, message: message ?? '' }
+          if (reason === 'ask_user') {
+            const question = metadata as AgentSchema<'QuestionCard'>
+            put({ kind: 'question', itemId: 'question:' + question.questionId, question, status: 'pending' })
+            return { ...info, reason, question }
+          }
+          const approval = metadata as AgentSchema<'ApprovalDetail'> & Pick<Pending, 'allowedDecisions'>
+          return { ...info, reason: 'tool_approval', approval, allowedDecisions: approval.allowedDecisions }
+        })
+      }
+    }
+  }
+}

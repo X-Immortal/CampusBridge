@@ -87,7 +87,6 @@ async def test_compare_applicants_then_approve_selection(agent):
         tool_call(
             "show_ui",
             {
-                "surface_id": "candidates",
                 "components": [
                     {
                         "id": "root",
@@ -124,6 +123,9 @@ async def test_compare_applicants_then_approve_selection(agent):
         for e in events
         if e["type"] == "TOOL_CALL_RESULT" and e["toolCallId"] == "candidates"
     )
+    for item in candidates:
+        assert item["taskId"] == business_id(69)
+        assert item["uri"] == f"cb://application/{business_id(69)}/{item['applicationId']}"
     assert [(item["nickname"], item["completedCount"]) for item in candidates] == [
         ("小桥", 2),
         ("小舟", 2),

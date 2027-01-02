@@ -10,8 +10,10 @@ from ag_ui.core import (
     ResumeEntry,
     RunAgentInput,
     RunErrorEvent,
+    TextMessageContentEvent,
+    TextMessageEndEvent,
+    TextMessageStartEvent,
     ToolCallArgsEvent,
-    ToolCallEndEvent,
     ToolCallResultEvent,
     ToolCallStartEvent,
 )
@@ -25,17 +27,16 @@ from langchain_core.runnables import RunnableConfig
 from langchain_core.runnables.config import merge_configs
 from langchain_core.runnables.schema import StreamEvent
 from langgraph.constants import TAG_NOSTREAM
-from langgraph.types import Command, Interrupt, StateSnapshot
+from langgraph.types import Command, Interrupt
 
-from campusbridge_agent.clients.generated.operations import OPERATIONS
 from campusbridge_agent.errors import AgentErrorCode
 from campusbridge_agent.harness.state import ApprovalDecision
-from campusbridge_agent.messages import MessageMetadata
+from campusbridge_agent.messages import AssistantPhase, MessageContent, MessageMetadata, text_blocks
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext
 from campusbridge_agent.schemas import ToolStatus
 from campusbridge_agent.ui.interrupts import stream_interrupt
-from campusbridge_agent.ui.preview import InlinePreview
 from campusbridge_agent.ui.receipts import tool_receipt
+from campusbridge_agent.ui.replies import ReplyText
 
 # The adapter's exception trace can contain provider request details.
 logging.getLogger("ag_ui_langgraph.agent").disabled = True
@@ -45,6 +46,7 @@ class ModelOutput(TypedDict, total=False):
     """Fields read when LangGraph streams a serialized message."""
 
     usage_metadata: UsageMetadata | None
+    content: MessageContent
     tool_call_chunks: list[ToolCallChunk]
 
 
@@ -68,7 +70,9 @@ class CampusUiAgent(LangGraphAgent):
             emit_subagent_events=False,
         )
         self.context = context
-        self.final_state: StateSnapshot | None = None
+        self._reported_errors: set[str] = set()
+        self.reply = ReplyText("")
+        self._phase: AssistantPhase | None = None
 
     def _interrupts_to_agui(self, lg_interrupts: list[Interrupt]) -> list[UiInterrupt]:
         return [stream_interrupt(raw) for raw in lg_interrupts]
@@ -82,6 +86,8 @@ class CampusUiAgent(LangGraphAgent):
     def get_stream_kwargs(self, *args: Any, **kwargs: Any) -> dict[str, Any]:
         options = super().get_stream_kwargs(*args, **kwargs)
         options["context"] = self.context
+        # Persist consumed inputs before inference and tool calls can use them.
+        options["durability"] = "sync"
         # New messages and Steer share RunControl's input order. Only resume
         # commands re-enter a suspended tool. Continue starts a fresh model step.
         if not isinstance(options["input"], Command):
@@ -108,40 +114,54 @@ class CampusUiAgent(LangGraphAgent):
                 )
                 self._record_usage(event, usage, streamed=streamed)
             return
+        calls: list[ToolCallChunk] | None = None
+        if event["event"] == "on_chat_model_start":
+            self._phase = None
+        elif event["event"] == "on_chat_model_stream":
+            chunk: AIMessageChunk | ModelOutput | None = event["data"].get("chunk")
+            if isinstance(chunk, dict):
+                calls = chunk.get("tool_call_chunks")
+                content = chunk.get("content", "")
+            else:
+                calls = getattr(chunk, "tool_call_chunks", None)
+                content = getattr(chunk, "content", "")
+            # Responses announces phase in an empty block before the first text delta.
+            for phase, _ in text_blocks(content):
+                if phase:
+                    self._phase = phase
         # Some providers send the first arguments with the tool name. The adapter
         # currently turns that chunk into START alone, losing the opening JSON.
         initial = None
-        handled = False
         async for item in super()._handle_single_event(event, state):
+            if isinstance(item, TextMessageStartEvent):
+                if item.message_id != self.reply.message_id:
+                    self.reply = ReplyText(item.message_id)
+                item.message_id = self.reply.start(self._phase)
+                self._phase = None
+            elif isinstance(item, TextMessageContentEvent):
+                for part in self.reply.stream(self._phase, item):
+                    yield part
+                self._phase = None
+                continue
+            elif isinstance(item, TextMessageEndEvent) and item.message_id == self.reply.message_id:
+                item.message_id = self.reply.last_id
             yield item
-            if isinstance(item, ToolCallResultEvent):
-                handled = True
-            if (
-                isinstance(item, ToolCallStartEvent)
-                and event.get("event") == "on_chat_model_stream"
-            ):
-                chunk: AIMessageChunk | ModelOutput | None = event["data"].get("chunk")
-                calls = (
-                    chunk.get("tool_call_chunks")
-                    if isinstance(chunk, dict)
-                    else getattr(chunk, "tool_call_chunks", None)
-                )
-                if calls and (args := calls[0].get("args")):
-                    initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
+            if isinstance(item, ToolCallStartEvent) and calls and (args := calls[0].get("args")):
+                initial = ToolCallArgsEvent(tool_call_id=item.tool_call_id, delta=args)
             elif isinstance(item, ToolCallArgsEvent):
                 initial = None
         if initial:
             yield initial
         # Validation can finish in middleware before on_tool_start. Only inspect
         # this tool node's output when the SDK emitted no result for the error.
-        if not handled and event["event"] == "on_chain_end" and event["name"] == "tools":
+        if event["event"] == "on_chain_end" and event["name"] == "tools":
             output: AgentState | None = event["data"].get("output")
             if isinstance(output, dict):
                 for msg in output.get("messages", ()):
                     if (
                         isinstance(msg, ToolMessage)
                         and msg.status == ToolStatus.ERROR
-                        and msg.name in OPERATIONS
+                        and msg.tool_call_id not in self._reported_errors
                         and MessageMetadata.of(msg).decision != ApprovalDecision.REJECT
                     ):
                         for result in self._tool_result_events(msg, event):
@@ -151,35 +171,26 @@ class CampusUiAgent(LangGraphAgent):
         self, tool_msg: ToolMessage, event: StreamEvent
     ) -> Generator[ProcessedEvents, None, None]:
         # Project before AG-UI serializes multimodal blocks. Keep the graph message intact.
-        if MessageMetadata.of(tool_msg).user_reply is not None:
-            return
-        receipt = tool_msg.model_copy(update={"content": tool_receipt(tool_msg)})
+        receipt = tool_msg.model_copy(
+            update={"content": tool_receipt(tool_msg, fallback_name=event["name"])}
+        )
         # The SDK accepts both LangChain ToolMessage and an untyped legacy variant.
-        yield from super()._tool_result_events(receipt, event)  # pyright: ignore[reportUnknownMemberType]
+        for item in super()._tool_result_events(receipt, event):  # pyright: ignore[reportUnknownMemberType]
+            if isinstance(item, ToolCallResultEvent):
+                if tool_msg.status == ToolStatus.ERROR:
+                    self._reported_errors.add(tool_msg.tool_call_id)
+                item.metadata = {**(item.metadata or {}), "status": tool_msg.status}
+            yield item
 
     async def get_state_and_messages_snapshots(
         self, config: RunnableConfig
     ) -> AsyncGenerator[ProcessedEvents, None]:
-        # History is paginated by the thread API. Avoid translating the entire
-        # checkpoint into a second copy of the conversation for each SSE stream.
-        self.final_state = await self.graph.aget_state(config)  # pyright: ignore[reportUnknownMemberType]
+        # History is paginated by the thread API. No snapshot is needed to end the stream.
         return
         yield  # Keep the SDK's async generator contract without emitting snapshots.
 
     async def events(self, input: RunAgentInput) -> AsyncIterator[BaseEvent]:
-        previews: dict[str, InlinePreview] = {}
         async for event in self.run(input):
-            if isinstance(event, ToolCallStartEvent) and event.tool_call_name == "show_ui":
-                previews[event.tool_call_id] = InlinePreview()
-            elif isinstance(event, ToolCallArgsEvent) and (
-                preview := previews.get(event.tool_call_id)
-            ):
-                yield event
-                if frame := preview.feed(event.delta, self.context.run.surface_ids):
-                    yield frame
-                continue
-            elif isinstance(event, ToolCallEndEvent):
-                previews.pop(event.tool_call_id, None)
             if event.type in (
                 EventType.STATE_SNAPSHOT,
                 EventType.STATE_DELTA,
@@ -192,10 +203,11 @@ class CampusUiAgent(LangGraphAgent):
                     message="会话执行失败，请重试",
                     usage=event.usage,
                 )
-            elif isinstance(event, CustomEvent) and event.name in {"a2ui-surface", "question"}:
-                key = "surfaceId" if event.name == "a2ui-surface" else "questionId"
+            elif isinstance(event, CustomEvent) and event.name == "a2ui-surface":
                 yield ActivitySnapshotEvent(
-                    message_id=event.value[key], activity_type=event.name, content=event.value
+                    message_id=event.value["surfaceId"],
+                    activity_type=event.name,
+                    content=event.value,
                 )
             else:
                 yield event

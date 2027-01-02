@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
@@ -173,6 +174,7 @@ watch(candidates, () => emit('loaded'))
               >
                 {{ formatRelativeTime(task.createdAt) }}发布
               </time>
+              <AskAgent :label="task.title" :reference="{ type: 'task', taskId: id, termsVersion: task.termsVersion }" />
             </div>
           </div>
           <div class="reward">
@@ -211,7 +213,7 @@ watch(candidates, () => emit('loaded'))
         <template v-if="!owner">
           <TaskByline class="requester" role="REQUESTER" public-task :user-id="task.requesterId"
             :name="task.requesterName" :reputation="task.requesterReputation">
-            <ChatStartButton :peer-id="task.requesterId" :context="{ type: 'TASK', id }" />
+            <ChatStartButton :peer-id="task.requesterId" :source="{ type: 'task', taskId: id }" />
             <TaskOptions v-if="!showNavigation" label="更多任务操作" :task-id="id" :task-title="task.title" :user-id="task.requesterId" :user-name="task.requesterName" user-label="举报发布人" />
           </TaskByline>
           <TaskMatchingActions v-model:message="applicationMessage" :task="task" :recruiting="recruiting" @updated="afterUpdate" />
@@ -243,6 +245,8 @@ watch(candidates, () => emit('loaded'))
 .dates { justify-content: start; color: var(--color-text-secondary); }
 .urgent { color: var(--color-warning-text); }
 .requester { border-top: 1px solid var(--color-divider); padding: 24px 0 0; }
+.task-detail :deep(.ask-agent:not(:hover)) { color: var(--color-text-muted); }
+.embedded .reward :deep(.reward-text strong) { font-size: 1.375rem; }
 .embedded .task-title { font-size: 1.375rem; }
 .embedded .reading { gap: 18px; }
 

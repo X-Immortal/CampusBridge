@@ -3,33 +3,35 @@
 import asyncio
 import logging
 import math
-from collections.abc import Awaitable, Callable
-from contextlib import nullcontext, suppress
+from collections.abc import Awaitable, Callable, Generator
+from contextlib import contextmanager, nullcontext, suppress
 from dataclasses import dataclass
 from uuid import UUID
 from weakref import WeakValueDictionary
 
-from ag_ui.core import BaseEvent, RunErrorEvent, RunFinishedEvent, TextMessageContentEvent
+from ag_ui.core import (
+    BaseEvent,
+    RunErrorEvent,
+    RunFinishedEvent,
+    RunStartedEvent,
+)
 from anyio import BrokenResourceError, create_memory_object_stream
 from anyio.streams.memory import MemoryObjectReceiveStream, MemoryObjectSendStream
-from langchain_core.messages import AIMessage
 from langgraph.types import StateSnapshot
 
 # LangSmith leaves optional trace parents untyped. This scope only disables tracing.
 from langsmith import tracing_context  # pyright: ignore[reportUnknownVariableType]
-from sqlalchemy.exc import SQLAlchemyError
 
-from campusbridge_agent.canvas.service import CanvasService
 from campusbridge_agent.errors import AgentErrorCode, ApiError
 from campusbridge_agent.harness.control import close_incomplete_turn
 from campusbridge_agent.harness.inputs import SteerInput, StreamInput, prepare_input, user_input
 from campusbridge_agent.harness.state import (
     ExecutionState,
     graph_config,
+    input_offset,
     snapshot_messages,
-    steer_offset,
+    unfinished,
 )
-from campusbridge_agent.messages import MessageMetadata
 from campusbridge_agent.observability.tracing import Tracing
 from campusbridge_agent.runtime import AgentGraph, AgentRuntimeContext, PreparedRun
 from campusbridge_agent.threads import PendingInput, Threads
@@ -50,19 +52,28 @@ class ActiveRun:
         return self.window_id == window_id and self.context.session_id == context.session_id
 
 
+@contextmanager
+def maintenance(operation: str, trace_id: str) -> Generator[None]:
+    """Keep independent maintenance failures out of the terminal event."""
+    try:
+        yield
+    except Exception as exc:
+        logger.warning(
+            "%s failed trace_id=%s error_type=%s", operation, trace_id, type(exc).__name__
+        )
+
+
 class ThreadRuns:
     def __init__(
         self,
         graph: AgentGraph,
         threads: Threads,
-        canvases: CanvasService,
         tracing: Tracing,
         tasks: asyncio.TaskGroup,
         on_finish: Callable[[PreparedRun], Awaitable[None]] | None = None,
     ) -> None:
         self.graph = graph
         self.threads = threads
-        self.canvases = canvases
         self.tracing = tracing
         self.tasks = tasks
         self.on_finish = on_finish
@@ -80,7 +91,7 @@ class ThreadRuns:
         thread_id = context.thread_id
         assert thread_id
         snapshot = await self.graph.aget_state(graph_config(thread_id))
-        queued = await self.threads.read_after(thread_id, steer_offset(snapshot))
+        queued = await self.threads.read_after(thread_id, input_offset(snapshot))
         active = self.active.get(thread_id)
         if active:
             return snapshot, queued, ExecutionState.RUNNING, active.initiated_by(context, window_id)
@@ -114,15 +125,11 @@ class ThreadRuns:
             await self.require_idle(thread_id)
         if not active or not active.context.run.accepting:
             raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前执行已停止接收追加输入")
-        run = active.context.run
-        context.run.questions = run.questions
         message = user_input(
             body.messages[0] if body.messages else None, body.forwarded_props, context, steer=True
         )
         assert message.id
         await self.threads.append(thread_id, message)
-        if question_id := MessageMetadata.of(message).question_id:
-            run.questions.pop(question_id, None)
         return message.id
 
     async def start(
@@ -131,9 +138,14 @@ class ThreadRuns:
         thread_id = body.thread_id
         self.require_inactive(thread_id)
         snapshot = await close_incomplete_turn(self.graph, thread_id, failure="上次执行意外中断")
-        replies = await self.threads.queued_replies(thread_id, steer_offset(snapshot))
-        context.run.surface_ids = await self.canvases.surface_ids(thread_id)
-        run = prepare_input(body, context, snapshot, replies)
+        continuing = body.forwarded_props and body.forwarded_props.continuing
+        queued = bool(continuing) and await self.threads.has_after(
+            thread_id, input_offset(snapshot)
+        )
+        run, message = prepare_input(body, context, snapshot, has_queued_input=queued)
+        # Admission holds the same lock as Steer. Commit before exposing RUN_STARTED.
+        if message is not None:
+            await self.threads.append(thread_id, message)
         run.context.run.input_lock = self.lock(thread_id)
         # A slow reader must not block tool completion, Stop or checkpoint persistence.
         sender, receiver = create_memory_object_stream[BaseEvent](math.inf)
@@ -156,10 +168,11 @@ class ThreadRuns:
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)
                 return True
             state = active.context.run
-            if not state.stop_reason:
-                state.stop(AgentErrorCode.RUN_CANCELLED)
-                if state.in_model:
-                    active.task.cancel()
+            if not state.stoppable:
+                return False
+            state.stop(AgentErrorCode.RUN_CANCELLED)
+            if state.in_model:
+                active.task.cancel()
         terminal = await asyncio.shield(active.task)
         if isinstance(terminal, RunErrorEvent) and terminal.code == str(
             AgentErrorCode.AGENT_RUN_FAILED
@@ -201,27 +214,28 @@ class ThreadRuns:
 
     async def _produce(
         self, run: PreparedRun, sender: MemoryObjectSendStream[BaseEvent]
-    ) -> tuple[Terminal, StateSnapshot]:
+    ) -> tuple[Terminal, StateSnapshot | None]:
         context = run.context
         thread_id = run.input.thread_id
         state = context.run
         callbacks = self.tracing.callbacks(context.trace_id, thread_id, context.user_id)
         agent = CampusUiAgent(self.graph, context, config={"callbacks": callbacks})
-        message_id = None
-        tokens: list[str] = []
         terminal: Terminal | None = None
         try:
             with tracing_context(enabled=False):
                 async for event in agent.events(run.input):
                     if isinstance(event, (RunFinishedEvent, RunErrorEvent)):
                         terminal = event
-                        state.accepting = False
+                        if isinstance(event, RunErrorEvent):
+                            state.finish()
+                        else:
+                            state.accepting = False
                         continue
-                    if isinstance(event, TextMessageContentEvent):
-                        if event.message_id != message_id:
-                            message_id = event.message_id
-                            tokens.clear()
-                        tokens.append(event.delta)
+                    if isinstance(event, RunStartedEvent) and state.turn_started_at:
+                        event.metadata = {
+                            **(event.metadata or {}),
+                            "turnStartedAt": state.turn_started_at,
+                        }
                     with suppress(BrokenResourceError):
                         sender.send_nowait(event)
         except asyncio.CancelledError:
@@ -231,56 +245,63 @@ class ThreadRuns:
             logger.warning(
                 "Agent run failed trace_id=%s error_type=%s", context.trace_id, type(exc).__name__
             )
-        state.accepting = False
         if terminal is None:
+            state.finish()
             terminal = RunErrorEvent(
                 code=AgentErrorCode.AGENT_RUN_FAILED, message="会话执行失败，请重试"
             )
-        snapshot = agent.final_state
-        if state.stop_reason or isinstance(terminal, RunErrorEvent):
-            partial = (
-                AIMessage(
-                    content="".join(tokens),
-                    id=message_id,
-                    response_metadata=MessageMetadata().timestamped(),
+        snapshot = None
+        if state.final_answer_id and isinstance(terminal, RunErrorEvent):
+            # A failed write can leave a previous turn's completed checkpoint in place.
+            snapshot = await self.graph.aget_state(graph_config(thread_id))
+            messages = snapshot_messages(snapshot)
+            if messages and messages[-1].id == state.final_answer_id and not unfinished(snapshot):
+                terminal = RunFinishedEvent(
+                    thread_id=thread_id, run_id=run.input.run_id, usage=terminal.usage
                 )
-                if tokens and isinstance(terminal, RunErrorEvent)
-                else None
-            )
+        if state.stop_reason or isinstance(terminal, RunErrorEvent):
             snapshot = await close_incomplete_turn(
                 self.graph,
                 thread_id,
-                partial,
+                agent.reply.partial() if isinstance(terminal, RunErrorEvent) else None,
                 failure=terminal.message
                 if isinstance(terminal, RunErrorEvent) and not state.stop_reason
                 else None,
-                initial=state.initial,
                 snapshot=snapshot,
             )
-        return terminal, snapshot or await self.graph.aget_state(graph_config(thread_id))
+        if (
+            isinstance(terminal, RunFinishedEvent)
+            and state.final_answer_id
+            and state.duration_ms is not None
+        ):
+            terminal.metadata = {
+                **(terminal.metadata or {}),
+                "finalAnswerId": agent.reply.last_id
+                if agent.reply.message_id == state.final_answer_id
+                else state.final_answer_id,
+                "durationMs": state.duration_ms,
+            }
+        return terminal, snapshot
 
-    async def _finish(self, run: PreparedRun, snapshot: StateSnapshot) -> None:
+    async def _finish(self, run: PreparedRun, snapshot: StateSnapshot | None) -> None:
         context = run.context
         thread_id = run.input.thread_id
         try:
-            await self.threads.touch(context, snapshot_messages(snapshot))
-        except SQLAlchemyError as exc:
+            if snapshot is None:
+                snapshot = await self.graph.aget_state(graph_config(thread_id))
+            await self.threads.touch(context)
+        except Exception as exc:
             logger.warning(
                 "Thread index update failed trace_id=%s error_type=%s",
                 context.trace_id,
                 type(exc).__name__,
             )
         if self.on_finish:
-            await self.on_finish(run)
+            with maintenance("Memory scheduling", context.trace_id):
+                await self.on_finish(run)
         async with context.run.input_lock:
-            if offset := steer_offset(snapshot):
-                try:
+            if snapshot and (offset := input_offset(snapshot)):
+                with maintenance("Pending input cleanup", context.trace_id):
                     await self.threads.delete_through(thread_id, offset)
-                except SQLAlchemyError as exc:
-                    logger.warning(
-                        "Pending input cleanup failed trace_id=%s error_type=%s",
-                        context.trace_id,
-                        type(exc).__name__,
-                    )
-            if context.run.stop_reason and snapshot.interrupts:
+            if context.run.stop_reason and (snapshot is None or snapshot.interrupts):
                 await close_incomplete_turn(self.graph, thread_id, snapshot=snapshot)

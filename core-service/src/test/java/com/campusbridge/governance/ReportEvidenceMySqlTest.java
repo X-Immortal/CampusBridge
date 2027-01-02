@@ -55,14 +55,13 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
     @Test
     void messageReportPersistsAnImmutableConversationSnapshot() throws Exception {
         UUID conversation = conversationBetweenOwnerAndReporter();
-        jdbc.update("""
-                INSERT INTO messages(id,message_sequence,conversation_id,sender_id,content,created_at)
-                VALUES (?,1,?,?,'前一条','2026-01-01 08:09:00'),
-                       (?,2,?,?,?,'2026-01-01 08:10:00'),
-                       (?,3,?,?,'后一条','2026-01-01 08:11:00')
-                """,
-                newId(), conversation, reporter, newId(), conversation, owner, "原文\n第二行", newId(), conversation,
-                        reporter);
+        jdbc.update("INSERT INTO messages(id,message_sequence,conversation_id,sender_id,preview,content,"
+                + "created_at) VALUES"
+                + " (?,1,?,?,'前一条',JSON_ARRAY(JSON_OBJECT('type','text','text','前一条')),'2026-01-01 08:09:00'),"
+                + " (?,2,?,?,?,JSON_ARRAY(JSON_OBJECT('type','text','text',?)),'2026-01-01 08:10:00'),"
+                + " (?,3,?,?,'后一条',JSON_ARRAY(JSON_OBJECT('type','text','text','后一条')),'2026-01-01 08:11:00')",
+                newId(), conversation, reporter, newId(), conversation, owner, "原文\n第二行", "原文\n第二行",
+                newId(), conversation, reporter);
         UUID message = jdbc.queryForObject(
                 "SELECT id FROM messages WHERE conversation_id=? AND sender_id=?", UUID.class, conversation, owner);
 
@@ -75,23 +74,19 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
         UUID report = UUID.fromString(json.readTree(response.getContentAsByteArray()).path("data").path("id").asText());
         assertThat(reports.get(report).getTargetOwnerId()).isEqualTo(owner);
 
-        jdbc.update("UPDATE messages SET content='已编辑' WHERE id=?", message);
+        jdbc.update("UPDATE messages SET content=JSON_ARRAY(),preview='已编辑' WHERE id=?", message);
         mvc.perform(get("/reports").header("Authorization", bearer(reporter, UserRole.USER)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.data.items[0].targetSummary").value("原文 第二行"))
                 .andExpect(jsonPath("$.data.items[0].evidenceSnapshot").doesNotHaveJsonPath())
                 .andExpect(jsonPath("$.data.items[0].evidenceFileIds").doesNotHaveJsonPath());
-        jdbc.update("UPDATE reports SET evidence_snapshot=JSON_REMOVE(evidence_snapshot,'$.targetContent') WHERE id=?",
-                report);
-        assertThat(reports.mine(reporter, ReportState.PENDING, 1, 20).items()).singleElement()
-                .satisfies(row -> assertThat(row.targetSummary()).isEqualTo("原文 第二行"));
         mvc.perform(get("/admin/reports/" + report).header("Authorization", bearer(admin, UserRole.ADMIN)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.evidenceSnapshot.targetMessageId").value(message.toString()))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages.length()").value(3))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].content").value("前一条"))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].content").value("原文\n第二行"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[0].parts[0].text").value("前一条"))
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].parts[0].text").value("原文\n第二行"))
                 .andExpect(jsonPath("$.data.evidenceSnapshot.messages[1].createdAt").value("2026-01-01T08:10:00"))
-                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].content").value("后一条"));
+                .andExpect(jsonPath("$.data.evidenceSnapshot.messages[2].parts[0].text").value("后一条"));
         reports.punish(report, admin, new PunishReportRequest(reports.detail(report).scope(),
                 Severity.MODERATE, "核实私信违规", false, null));
         assertThat(reports.visibleDecision(report, owner).targetSummary()).isEqualTo("原文 第二行");
@@ -168,8 +163,9 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
                 """, newId(), owner);
         UUID task = jdbc.queryForObject("SELECT id FROM tasks WHERE requester_id=?", UUID.class, owner);
         UUID conversation = conversationBetweenOwnerAndReporter();
-        jdbc.update("INSERT INTO messages(id,message_sequence,conversation_id,sender_id,content) VALUES (?,1,?,?,?)",
-                newId(), conversation, owner, "第一行\n第二行");
+        jdbc.update("INSERT INTO messages(id,message_sequence,conversation_id,sender_id,preview,content) VALUES"
+                + " (?,1,?,?,?,JSON_ARRAY(JSON_OBJECT('type','text','text',?)))",
+                newId(), conversation, owner, "第一行\n第二行", "第一行\n第二行");
         UUID message = jdbc.queryForObject("SELECT id FROM messages WHERE conversation_id=?", UUID.class, conversation);
 
         for (var report : List.of(
@@ -186,7 +182,7 @@ class ReportEvidenceMySqlTest extends GovernanceMySqlSupport {
         assertThat(reports.mine(owner, null, 1, 20).items()).isEmpty();
 
         jdbc.update("UPDATE posts SET title='新帖子标题' WHERE id=?", post);
-        jdbc.update("UPDATE messages SET content='消息已修改' WHERE id=?", message);
+        jdbc.update("UPDATE messages SET content=JSON_ARRAY(),preview='消息已修改' WHERE id=?", message);
         jdbc.update("UPDATE user_profiles SET nickname='新昵称' WHERE user_id=?", owner);
 
         assertThat(reports.mine(reporter, null, 1, 20).items())

@@ -69,11 +69,12 @@ class OpenApiExportTest {
         assertUploadErrors(contract);
         for (var operation : java.util.List.of("~1posts/post", "~1posts~1{postId}/put",
                 "~1tasks~1{taskId}~1completion/post", "~1tasks~1{taskId}~1disputes/post",
-                "~1disputes~1{id}~1evidence~1images/post")) {
+                "~1disputes~1{id}~1evidence~1images/post", "~1conversations~1{conversationId}~1messages/post")) {
             var files = contract.at("/paths/" + operation
                     + "/requestBody/content/multipart~1form-data/schema/properties/files");
             assertEquals(9, files.path("maxItems").asInt(), operation);
-            assertEquals(operation.contains("evidence") ? 1 : 0, files.path("minItems").asInt(), operation);
+            int min = operation.contains("evidence") || operation.contains("messages") ? 1 : 0;
+            assertEquals(min, files.path("minItems").asInt(), operation);
         }
         var account = contract.at("/components/schemas/PointAccountView/properties");
         assertTrue(account.has("recentCheckInDates"));
@@ -266,7 +267,7 @@ class OpenApiExportTest {
         }));
         for (String path : List.of("/posts/{postId}/images/{fileId}", "/users/{userId}/avatar",
                 "/tasks/{taskId}/completion/{proofId}/images/{fileId}", "/disputes/{id}/images/{fileId}",
-                "/conversations/{conversationId}/messages/{messageId}/image")) {
+                "/conversations/{conversationId}/messages/{messageId}/images/{fileId}")) {
             var responses = contract.path("paths").path(path).at("/get/responses");
             assertEquals("binary", responses.at("/200/content/*~1*/schema/format").asText(), path);
             for (String status : List.of("400", "404")) {
@@ -396,7 +397,11 @@ class OpenApiExportTest {
         assertEquals("string", schemas.at("/CreateTaskRequest/properties/category/type").asText());
         assertTrue(strings(schemas.at("/CreateTaskRequest/required")).contains("category"));
         assertEquals("null", schemas.at("/SaveTaskDraftRequest/properties/category/oneOf/1/type").asText());
-        assertEquals("null", schemas.at("/SendMessageRequest/properties/context/oneOf/1/type").asText());
+        assertEquals("#/components/schemas/MessageInput",
+                schemas.at("/SendMessageRequest/properties/content/items/$ref").asText());
+        assertEquals(6, schemas.at("/MessagePart/oneOf").size());
+        assertEquals(6, schemas.at("/MessageInput/oneOf").size());
+        assertEquals("task", schemas.at("/MessageTask/properties/type/enum/0").asText());
     }
 
     private void assertCommunityAndAccountContract(JsonNode contract) {

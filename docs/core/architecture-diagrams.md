@@ -88,7 +88,7 @@ erDiagram
     files ||--o{ post_files : 引用
     files ||--o{ completion_proof_files : 引用
     files ||--o{ task_dispute_files : 引用
-    files o|--o{ messages : 图片消息
+    messages o|--o{ files : 私聊配图
     conversations ||--o{ messages : 收录
     conversations ||--|{ conversation_participants : 双方已读位置
     users ||--o{ conversation_participants : 参与

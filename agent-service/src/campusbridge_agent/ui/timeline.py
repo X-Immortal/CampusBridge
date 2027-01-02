@@ -1,3 +1,4 @@
+import re
 from collections.abc import Iterator, Sequence
 from enum import StrEnum
 from typing import Annotated, Literal, cast
@@ -5,27 +6,26 @@ from typing import Annotated, Literal, cast
 from ag_ui.core import ImagePart, TextPart
 from ag_ui_langgraph.utils import convert_langchain_multimodal_to_agui  # pyright: ignore[reportMissingTypeStubs]
 from langchain_core.messages import AIMessage, BaseMessage, HumanMessage, ToolMessage
-from langgraph.types import StateSnapshot
 from pydantic import Field, JsonValue
 
-from campusbridge_agent.canvas.service import Canvas
 from campusbridge_agent.harness.state import (
     ApprovalDecision,
     ApprovalDetail,
-    ExecutionState,
-    snapshot_messages,
 )
-from campusbridge_agent.messages import MessageMetadata, QuestionCard, interrupt_value
-from campusbridge_agent.schemas import ApiModel, BusinessReference, JsonObject, ToolStatus
-from campusbridge_agent.skills.catalog import FILE_TOOLS
-from campusbridge_agent.threads import PendingInput, ThreadView
-from campusbridge_agent.ui.interrupts import PendingInterrupt, describe_interrupt
-from campusbridge_agent.ui.operations import Operation, Operations
-from campusbridge_agent.ui.receipts import tool_receipt
+from campusbridge_agent.messages import (
+    MessageMetadata,
+    QuestionCard,
+    turn_start,
+)
+from campusbridge_agent.schemas import UUID_PATTERN, ApiModel, JsonObject, ToolStatus
+from campusbridge_agent.surfaces.service import SurfaceService, SurfaceSnapshot
+from campusbridge_agent.ui.receipts import tool_arguments, tool_receipt
+from campusbridge_agent.ui.replies import ReplyText
 
 
 class TimelineItem(ApiModel):
     item_id: str
+    turn_started_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
     created_at: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
@@ -43,13 +43,11 @@ class QuestionItem(TimelineItem):
 
 
 class ConversationItem(TimelineItem):
-    references: list[BusinessReference] = Field(
-        default_factory=list[BusinessReference], exclude_if=lambda refs: not refs
-    )
     question_id: str | None = Field(default=None, exclude_if=lambda value: value is None)
 
 
 class MessageItem(ConversationItem):
+    duration_ms: int | None = Field(default=None, ge=0, exclude_if=lambda value: value is None)
     kind: Literal["message"]
     role: Literal["user", "assistant"]
     content: str | list[TextPart | ImagePart]
@@ -59,12 +57,6 @@ class FormReply(ConversationItem):
     kind: Literal["form_reply"]
     role: Literal["user"]
     payload: JsonValue
-
-
-class SurfaceItem(TimelineItem):
-    kind: Literal["surface"]
-    surface_id: str
-    operations: list[Operation]
 
 
 class ToolCallItem(TimelineItem):
@@ -89,24 +81,17 @@ class DecisionItem(TimelineItem):
 
 
 type HistoryItem = (
-    MessageItem
-    | FormReply
-    | DecisionItem
-    | QuestionItem
-    | SurfaceItem
-    | ToolCallItem
-    | ToolResultItem
+    MessageItem | FormReply | DecisionItem | QuestionItem | ToolCallItem | ToolResultItem
 )
 
 
-class ThreadDetail(ThreadView):
-    execution_state: ExecutionState
-    is_initiator: bool
+class TimelinePage(ApiModel):
     timeline: list[Annotated[HistoryItem, Field(discriminator="kind")]]
-    canvases: list[Canvas]
+    referenced_surfaces: list[SurfaceSnapshot] = Field(
+        default_factory=list[SurfaceSnapshot], exclude_if=lambda items: not items
+    )
     has_more: bool
     next_before: str | None
-    pending_interrupts: list[PendingInterrupt]
 
 
 def conversation_item(
@@ -135,7 +120,6 @@ def conversation_item(
                 role="user",
                 # Answer dictionaries hold JSON strings and string lists. Dict values are invariant.
                 payload=cast(JsonObject, reply),
-                references=metadata.references,
                 question_id=metadata.question_id,
             )
         text = reply
@@ -146,7 +130,7 @@ def conversation_item(
             for part in convert_langchain_multimodal_to_agui(message.content)
             if isinstance(part, (ImagePart, TextPart))
         ]
-    elif isinstance(message, (HumanMessage, AIMessage)):
+    elif isinstance(message, HumanMessage):
         text = message.text
     else:
         return None
@@ -156,21 +140,27 @@ def conversation_item(
         item_id=f"message:{message.id}",
         kind="message",
         created_at=created_at,
-        role="assistant" if isinstance(message, AIMessage) else "user",
+        role="user",
         content=text,
         question_id=metadata.question_id,
-        references=metadata.references,
     )
 
 
 def history_backwards(
     messages: Sequence[BaseMessage],
-    visible_tools: frozenset[str],
     cards: dict[str, QuestionCard],
 ) -> Iterator[HistoryItem]:
     """Read towards older pages, encountering each reply before its question."""
     replies: dict[str, str | None] = {}
-    for message in reversed(messages):
+    # Look back only as far as the first input of the turn containing this page.
+    starts = (
+        (i, start) for i in reversed(range(len(messages))) if (start := turn_start(messages[i]))
+    )
+    first, started_at = next(starts, (-1, None))
+    for index in reversed(range(len(messages))):
+        if index < first:
+            first, started_at = next(starts, (-1, None))
+        message = messages[index]
         metadata = MessageMetadata.of(message)
         created_at = metadata.created_at
         item = conversation_item(message, metadata)
@@ -180,22 +170,15 @@ def history_backwards(
         if isinstance(message, ToolMessage):
             if metadata.question:
                 cards[message.tool_call_id] = metadata.question
-            if message.name in visible_tools and metadata.decision != ApprovalDecision.REJECT:
+            if metadata.decision != ApprovalDecision.REJECT:
                 yield ToolResultItem(
                     item_id=f"result:{message.id}",
                     kind="tool_result",
+                    turn_started_at=started_at,
                     created_at=created_at,
                     tool_call_id=message.tool_call_id,
                     status=ToolStatus(message.status),
                     content=tool_receipt(message),
-                )
-            if (key := metadata.surface_id) and message.artifact:
-                yield SurfaceItem(
-                    item_id=f"surface:{key}",
-                    kind="surface",
-                    created_at=created_at,
-                    surface_id=key,
-                    operations=Operations.validate_python(message.artifact),
                 )
 
         if isinstance(message, AIMessage):
@@ -207,6 +190,7 @@ def history_backwards(
                     reply_id = replies.get(question_id)
                     yield QuestionItem(
                         kind="question",
+                        turn_started_at=started_at,
                         item_id=f"question:{question_id}",
                         created_at=question.created_at,
                         question=question,
@@ -217,45 +201,61 @@ def history_backwards(
                         if question_id in replies
                         else QuestionStatus.PENDING,
                     )
-                if call["name"] in visible_tools:
-                    yield ToolCallItem(
-                        item_id=f"call:{message.id}:{call_id}",
-                        kind="tool_call",
-                        created_at=created_at,
-                        tool_call_id=call_id,
-                        name=call["name"],
-                        arguments=call["args"],
-                    )
+                yield ToolCallItem(
+                    item_id=f"call:{message.id}:{call_id}",
+                    kind="tool_call",
+                    turn_started_at=started_at,
+                    created_at=created_at,
+                    tool_call_id=call_id,
+                    name=call["name"],
+                    arguments=tool_arguments(call["name"], call["args"]),
+                )
+            reply = ReplyText.from_message(message)
+            for part in reversed(reply.parts):
+                yield MessageItem(
+                    item_id=f"message:{part.message_id}",
+                    kind="message",
+                    created_at=created_at,
+                    turn_started_at=started_at,
+                    role="assistant",
+                    content=part.text,
+                    duration_ms=metadata.duration_ms if part.message_id == reply.last_id else None,
+                )
         if item:
+            item.turn_started_at = started_at
             yield item
 
 
-def thread_detail(
-    snapshot: StateSnapshot,
-    thread: ThreadView,
+def referenced_ids(page: list[HistoryItem]) -> set[str]:
+    references: set[str] = set()
+    for item in page:
+        if (
+            isinstance(item, MessageItem)
+            and item.role == "assistant"
+            and isinstance(item.content, str)
+        ):
+            references.update(re.findall(rf"\]\(cb://surface/({UUID_PATTERN})\)", item.content))
+        elif (
+            isinstance(item, FormReply) and not item.question_id and isinstance(item.payload, dict)
+        ):
+            key = item.payload.get("surfaceId")
+            if isinstance(key, str) and re.fullmatch(UUID_PATTERN, key):
+                references.add(key)
+    return references
+
+
+async def timeline_page(
+    messages: Sequence[BaseMessage],
+    cards: dict[str, QuestionCard],
+    thread_id: str,
     before: str | None,
     limit: int,
-    business_tools: frozenset[str],
-    canvases: list[Canvas],
-    queued: list[PendingInput],
-    execution_state: ExecutionState,
-    is_initiator: bool,
-) -> ThreadDetail:
-    messages = snapshot_messages(snapshot)
-    if queued:
-        messages = [*messages, *(row.message for row in queued)]
-    pending: list[PendingInterrupt] = []
-    cards: dict[str, QuestionCard] = {}
-    if execution_state == ExecutionState.WAITING:
-        for raw in snapshot.interrupts:
-            value = interrupt_value(raw)
-            info = describe_interrupt(raw.id, value)
-            pending.append(info)
-            if info.question:
-                cards[value["tool_call_id"]] = info.question
+    surfaces: SurfaceService,
+) -> TimelinePage:
     page: list[HistoryItem] = []
     more = False
-    for item in history_backwards(messages, business_tools.union(FILE_TOOLS), cards):
+    history = history_backwards(messages, cards)
+    for item in history:
         if before is not None:
             if item.item_id == before:
                 before = None
@@ -265,13 +265,9 @@ def thread_detail(
             break
         page.append(item)
     page.reverse()
-    return ThreadDetail(
-        **thread.model_dump(),
-        execution_state=execution_state,
-        is_initiator=is_initiator,
-        pending_interrupts=pending,
-        canvases=canvases,
+    return TimelinePage(
         timeline=page,
+        referenced_surfaces=await surfaces.inline_snapshots(thread_id, referenced_ids(page)),
         has_more=more,
         next_before=page[0].item_id if more else None,
     )

@@ -131,6 +131,9 @@ async def test_my_profile_and_verification_error_match_the_signed_in_account(ser
     model.enqueue(tool_call("get_my_profile", {}, "profile"))
     _, events = await run(client, thread, "我的个人资料是什么？", headers=headers)
     profile = (await core.get("/users/me/profile", headers=headers)).json()["data"]
+    profile["uri"] = f"cb://user/{profile['userId']}"
+    if profile["avatarUrl"]:
+        profile["avatarUri"] = profile["uri"] + "/avatar"
     assert result(events) == profile
     assert profile["verified"] is False
 
@@ -146,15 +149,16 @@ async def test_notification_reference_uses_the_callers_account(services):
     page = await core.get("/notifications", params={"types": "POST_REPLY", "size": 1})
     (notice,) = page.json()["data"]["items"]
     args = {"notificationId": notice["id"]}
-    props = {"references": [{"type": "notification", **args}]}
+    text = f"查看[这条通知](cb://notification/{notice['id']})"
 
     async def read_notification(account):
         thread = await create_thread(client, account)
         model.enqueue(tool_call("get_notification", args))
-        _, events = await run(client, thread, "查看这条通知", headers=account, forwardedProps=props)
+        _, events = await run(client, thread, text, headers=account)
         return result(events)
 
     visible = await read_notification(headers)
+    assert visible["uri"] == f"cb://notification/{notice['id']}"
     assert visible["id"] == notice["id"]
     assert visible["content"] == notice["content"]
     assert visible["reply"]["id"] == notice["reply"]["id"]
@@ -170,13 +174,13 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
         item for item in page.json()["data"]["items"] if item["reply"] and item["reply"]["parentId"]
     )
     args = {"postId": notice["relatedId"], "replyId": notice["reply"]["id"]}
+    uri = f"cb://reply/{args['postId']}/{args['replyId']}"
     model.enqueue(tool_call("locate_post_reply", args, "locate"))
     _, events = await run(
         client,
         thread,
-        "这条评论在哪一楼？",
+        f"[这条评论]({uri})在哪一楼？",
         headers=headers,
-        forwardedProps={"references": [{"type": "reply", **args}]},
     )
     location = result(events)
     assert location["rootId"] == notice["reply"]["rootId"]
@@ -190,6 +194,7 @@ async def test_locate_nested_reply_and_read_its_page_against_core(services):
     model.enqueue(tool_call("list_reply_children", page, "read"))
     _, events = await run(client, thread, "看看这条评论的内容", headers=headers)
     (reply,) = result(events)["items"]
+    assert reply["uri"] == uri
     assert reply["id"] == args["replyId"] and reply["content"]
 
 
@@ -204,9 +209,8 @@ async def test_follow_lists_match_the_requested_page(services, relation):
     _, events = await run(
         client,
         await create_thread(client, headers),
-        "查看第二页",
+        f"查看[同学](cb://user/{user_id})的第二页",
         headers=headers,
-        forwardedProps={"references": [{"type": "user", "userId": user_id}]},
     )
     actual = result(events)
     assert actual["page"] == 2 and actual["total"] == expected["total"]
@@ -234,7 +238,6 @@ async def test_account_and_fulfillments_match_business_api(services):
         tool_call(
             "show_ui",
             {
-                "surface_id": "tasks",
                 "components": [
                     {
                         "id": "root",
@@ -277,6 +280,8 @@ async def pending_publish(services):
         )
     )
     _, events = await run(client, thread, "发布这个草稿", headers=headers)
+    panel = events[-1]["outcome"]["interrupts"][0]["metadata"]
+    assert panel["target"] == {"type": "draft", "draftId": draft["id"], "label": fields["title"]}
     return thread, draft, fields, approval(events)
 
 
@@ -344,7 +349,7 @@ async def test_two_identical_calls_create_distinct_drafts_against_core(services)
 
 async def test_direct_publication_and_account_visibility_against_core(services):
     client, model, core, headers = services
-    thread = await create_thread(client, headers)
+    thread = await create_thread(client, headers, confirmImportantActions=False)
     title = "代取图书" + token_hex(4)
     fields = {
         **free_task_fields(),
@@ -352,45 +357,39 @@ async def test_direct_publication_and_account_visibility_against_core(services):
         "deliveryLocation": "图书馆东门",
         "routeHint": "寄存柜口令七四",
     }
-    settings = f"{PREFIX}/settings"
-    change = await client.patch(settings, headers=headers, json={"confirmImportantActions": False})
-    assert change.json()["data"]["confirmImportantActions"] is False
-    try:
-        model.enqueue(tool_call("publish_task", fields, "direct"))
-        _, events = await run(client, thread, "直接发新任务", headers=headers)
-        task = result(events)
-        assert task["status"] == "OPEN", task
-        assert (await core.get("/task-drafts/page", params={"keyword": title})).json()["data"][
-            "total"
-        ] == 0
-        task_id = task["id"]
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "owner"))
-        _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
-        assert result(owner)["routeHint"] == fields["routeHint"]
-        other = await login(core, "liangfan")
-        other_thread = await create_thread(client, other)
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
-        _, visitor = await run(client, other_thread, "查看任务", headers=other)
-        visible = result(visitor)
-        assert visible["id"] == task_id and visible["routeHint"] is None
-        assert "submissions" not in visible and "history" not in visible
-        assert fields["routeHint"] not in str(visitor)
-        assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
-        model.enqueue(
-            tool_call(
-                "accept_task_directly",
-                {"taskId": task_id, "termsVersion": task["termsVersion"]},
-                "accept",
-            )
+    model.enqueue(tool_call("publish_task", fields, "direct"))
+    _, events = await run(client, thread, "直接发新任务", headers=headers)
+    task = result(events)
+    assert task["status"] == "OPEN", task
+    assert (await core.get("/task-drafts/page", params={"keyword": title})).json()["data"][
+        "total"
+    ] == 0
+    task_id = task["id"]
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "owner"))
+    _, owner = await run(client, thread, "我写的私密交付提示是什么？", headers=headers)
+    assert result(owner)["routeHint"] == fields["routeHint"]
+    other = await login(core, "liangfan")
+    other_thread = await create_thread(client, other)
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "visitor"))
+    _, visitor = await run(client, other_thread, "查看任务", headers=other)
+    visible = result(visitor)
+    assert visible["id"] == task_id and visible["routeHint"] is None
+    assert "submissions" not in visible and "history" not in visible
+    assert fields["routeHint"] not in str(visitor)
+    assert (await client.get(f"{PREFIX}/threads/{thread}", headers=other)).status_code == 404
+    model.enqueue(
+        tool_call(
+            "accept_task_directly",
+            {"taskId": task_id, "termsVersion": task["termsVersion"]},
+            "accept",
         )
-        _, panel = await run(client, other_thread, "接下这单", headers=other)
-        _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
-        assert result(accepted)["status"] == "IN_PROGRESS"
-        model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "provider"))
-        _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
-        assert result(provider)["routeHint"] == fields["routeHint"]
-    finally:
-        await client.patch(settings, headers=headers, json={"confirmImportantActions": True})
+    )
+    _, panel = await run(client, other_thread, "接下这单", headers=other)
+    _, accepted = await run(client, other_thread, resume=approval(panel), headers=other)
+    assert result(accepted)["status"] == "IN_PROGRESS"
+    model.enqueue(tool_call("get_task_detail", {"taskId": task_id}, "provider"))
+    _, provider = await run(client, other_thread, "寄存柜的口令是什么？", headers=other)
+    assert result(provider)["routeHint"] == fields["routeHint"]
 
 
 async def test_reprice_draft_and_edit_task_using_account_visible_content(services):
@@ -522,7 +521,10 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
     dispute_id = task["dispute"]["id"]
     dispute = await query("get_dispute_detail", {"id": dispute_id})
     evidence = {"id": dispute_id, "fileId": dispute["images"][0]["file"]["id"]}
+    uri = f"cb://dispute/{dispute_id}/image/{evidence['fileId']}"
+    assert dispute["images"][0]["file"]["uri"] == uri
     assert await query("read_dispute_image", evidence) == {
+        "uri": uri,
         "message": "已查看争议举证图片",
         **evidence,
     }
@@ -530,17 +532,42 @@ async def test_image_ids_come_from_the_callers_dispute_and_chat_queries(services
     peer_id = (await core.get("/users/me/profile")).json()["data"]["userId"]
     chats = await query("list_conversations", {"size": 100})
     chat = next(row for row in chats["items"] if row["peerUserId"] == peer_id)
+    parts = [
+        {"type": "task", "taskId": task["id"]},
+        {"type": "image", "index": 0},
+        {"type": "text", "text": "第二张是细节"},
+        {"type": "image", "index": 1},
+    ]
+    sent = await core.post(
+        f"/conversations/{chat['id']}/messages",
+        headers=owner,
+        files=[
+            ("data", (None, json.dumps({"content": parts}), "application/json")),
+            ("files", ("full.png", b64decode(PNG), "image/png")),
+            ("files", ("detail.png", b64decode(PNG), "image/png")),
+        ],
+    )
+    assert sent.is_success, sent.text
+    posted = sent.json()["data"]
     messages = await query("list_messages", {"conversationId": chat["id"]})
+    message = next(msg for msg in messages["items"] if msg["id"] == posted["id"])
+    task_ref, full, text, photo = message["content"]
+    assert task_ref["taskId"] == task["id"] and text == parts[2]
+    assert full["fileId"] != photo["fileId"] == posted["content"][3]["fileId"]
+    ids = {"conversationId": chat["id"], "messageId": message["id"], "fileId": photo["fileId"]}
+    assert photo["uri"] == f"cb://message/{chat['id']}/{message['id']}/image/{photo['fileId']}"
+    assert await query("read_message_image", ids) == {
+        "message": "已查看私聊图片",
+        "uri": photo["uri"],
+        **ids,
+    }
     latest = messages["items"][-1]
-    assert latest["sequence"] == chat["lastSequence"]
+    assert latest["sequence"] == chat["lastSequence"] + 1
     page = await query(
         "list_messages",
         {"conversationId": chat["id"], "afterSequence": latest["sequence"] - 1},
     )
     assert page["items"] == [latest] and not page["hasMore"]
-    photo = next(msg for msg in messages["items"] if msg["type"] == "IMAGE")
-    ids = {"conversationId": photo["conversationId"], "messageId": photo["id"]}
-    assert await query("read_message_image", ids) == {"message": "已查看私聊图片", **ids}
     for name in ("read_dispute_image", "read_message_image"):
         result_message = next(
             m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == name
@@ -583,7 +610,9 @@ async def test_proof_image_permissions_and_receipt_match_core_service(services):
     ids = {"taskId": task_id, "proofId": submission["proof"]["id"], "fileId": image["id"]}
     model.enqueue(tool_call("read_completion_image", ids, "photo"))
     _, events = await run(client, thread, "照片上是什么？", headers=owner)
-    assert result(events) == {"message": "已查看交付凭证图片", **ids}
+    assert submission["proof"]["uri"] == f"cb://proof/{task_id}/{ids['proofId']}"
+    assert image["uri"] == f"{submission['proof']['uri']}/image/{image['id']}"
+    assert result(events) == {"message": "已查看交付凭证图片", "uri": image["uri"], **ids}
     assert PNG not in str(events)
     photo = next(
         m for m in model.calls[-1] if isinstance(m, ToolMessage) and m.tool_call_id == "photo"

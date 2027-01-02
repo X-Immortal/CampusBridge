@@ -7,7 +7,7 @@
     AND NOT EXISTS (SELECT 1 FROM completion_proof_files WHERE file_id=files.id)
     AND NOT EXISTS (SELECT 1 FROM task_dispute_files WHERE file_id=files.id)
     AND NOT EXISTS (SELECT 1 FROM post_files WHERE file_id=files.id)
-    AND NOT EXISTS (SELECT 1 FROM messages WHERE file_id=files.id)
+    AND NOT EXISTS (SELECT 1 FROM messages WHERE BIN_TO_UUID(files.id) MEMBER OF (JSON_EXTRACT(content, '$[*].fileId')))
     AND NOT EXISTS (SELECT 1 FROM reports WHERE BIN_TO_UUID(files.id) MEMBER OF(evidence_file_ids))
     AND NOT EXISTS (SELECT 1 FROM content_review_tickets WHERE BIN_TO_UUID(files.id) MEMBER OF(file_ids))
   </sql>

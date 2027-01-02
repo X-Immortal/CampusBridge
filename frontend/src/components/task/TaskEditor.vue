@@ -480,10 +480,9 @@ h2 { font-size: var(--font-size-base); line-height: 1.5; margin: 0; }
 .task-summary p { margin: 0; }
 .task-summary strong { color: var(--color-text); }
 .task-summary > strong:first-child { font-size: var(--font-size-lg); }
-.task-note, .timing { padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-surface-subtle); }
-.task-note { background: var(--color-brand-soft); }
+.task-note { padding: 10px 12px; border-radius: var(--radius-control); background: var(--color-brand-soft); }
 .task-note svg { vertical-align: middle; }
-.timing { display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.timing { display: flex; flex-wrap: wrap; gap: 6px 18px; padding-top: 12px; border-top: 1px solid var(--color-divider); }
 
 .compact { display: flex; flex: 1 0 auto; flex-direction: column; --editor-title-size: 19px; --editor-pad: 0px; }
 .compact .task-fields { display: block; padding: 0; }

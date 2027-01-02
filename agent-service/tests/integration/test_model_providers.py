@@ -65,6 +65,96 @@ def provider_model(provider, transport, monkeypatch, *, use_responses_api=None):
     return model
 
 
+def responses_stream(number, parts):
+    response = {
+        "id": f"resp_{number}",
+        "object": "response",
+        "created_at": 1234567890,
+        "model": "gpt-4.1-mini",
+        "status": "in_progress",
+        "output": [],
+    }
+    frames = []
+
+    def emit(kind, **fields):
+        event = {"type": "response." + kind, "sequence_number": len(frames), **fields}
+        frames.append("data: " + json.dumps(event) + "\n\n")
+
+    emit("created", response=response)
+    for i, (phase, text) in enumerate(parts):
+        item = {
+            "type": "message",
+            "id": f"msg_{number}_{i}",
+            "role": "assistant",
+            "status": "in_progress",
+            "content": [],
+        }
+        if phase:
+            item["phase"] = phase
+        emit("output_item.added", output_index=i, item=item)
+        position = {"output_index": i, "content_index": 0, "item_id": item["id"]}
+        for delta in (text[:1], text[1:]):
+            emit("output_text.delta", **position, delta=delta, logprobs=[])
+        emit("output_text.done", **position, text=text, logprobs=[])
+        item.update(
+            status="completed", content=[{"type": "output_text", "text": text, "annotations": []}]
+        )
+        emit("output_item.done", output_index=i, item=item)
+        response["output"].append(item)
+    emit("completed", response={**response, "status": "completed"})
+    return "".join(frames) + "data: [DONE]\n\n"
+
+
+@pytest.mark.parametrize(
+    ("same_response", "answer_phase"),
+    [(True, "final_answer"), (False, "final_answer"), (True, None)],
+)
+async def test_responses_phases_stream_history_and_replay(
+    settings, monkeypatch, same_response, answer_phase
+):
+    calls = []
+    progress = [("commentary", "我先查看任务。"), ("commentary", "正在核对时间。")]
+    final = [(answer_phase, "下午可以取件。")]
+
+    def respond(content):
+        calls.append(json.loads(content))
+        if len(calls) == 1:
+            return responses_stream(1, progress + final if same_response else progress)
+        return responses_stream(len(calls), final)
+
+    async with mock_provider_client("openai", respond, "text/event-stream") as transport:
+        model = provider_model("openai", transport, monkeypatch, use_responses_api=True)
+        app = app_with_model(settings, model, BusinessStub())
+        async with app.router.lifespan_context(app), http_client(app) as client:
+            thread = await create_thread(client)
+            _, events = await run(client, thread, "什么时候取件？")
+            assert finished(events), events
+            assert len(calls) == (1 if same_response else 2)
+            detail = await thread_detail(client, thread)
+            rows = detail["timeline"][1:]
+            assert [row["content"] for row in rows] == [text for _, text in progress + final]
+            assert not detail["canContinue"]
+            assert all("durationMs" not in row for row in rows[:-1])
+            terminal = events[-1]["metadata"]
+            assert rows[-1]["durationMs"] == terminal["durationMs"]
+            assert rows[-1]["itemId"] == "message:" + terminal["finalAnswerId"]
+            text_events = [e for e in events if e["type"].startswith("TEXT_MESSAGE_")]
+            assert len({e["messageId"] for e in text_events}) == len(rows)
+            for i, row in enumerate(rows):
+                group = text_events[i * 4 : i * 4 + 4]
+                assert [e["type"].removeprefix("TEXT_MESSAGE_") for e in group] == [
+                    "START",
+                    "CONTENT",
+                    "CONTENT",
+                    "END",
+                ]
+                assert all("message:" + e["messageId"] == row["itemId"] for e in group)
+                assert "".join(e.get("delta", "") for e in group) == row["content"]
+            await run(client, thread, "再确认一次")
+            replay = [m for m in calls[-1]["input"] if m.get("role") == "assistant"]
+            assert [(m.get("phase"), m["content"][0]["text"]) for m in replay] == progress + final
+
+
 def chat_completions(tool):
     parts = (
         [
@@ -168,6 +258,9 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
             _, events = await run(client, thread, "帮我看两条草稿和任务 69")
 
     assert events[-1]["type"] == "RUN_FINISHED", events[-1]
+    assert {e["messageId"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT"} == {
+        events[-1]["metadata"]["finalAnswerId"]
+    }
     expected: dict[str, dict[str, int | str]] = {CALL_ID: {"size": 2}}
     paths = ["/task-drafts/page"]
     if provider == "openai":
@@ -190,10 +283,11 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
     assert first["stream"] and second["stream"]
     assert first["tools"] == second["tools"]
     messages = second["messages"]
-    assert "当前时间" in str(messages[-1]["content"]) and "Asia/Shanghai" in str(
-        messages[-1]["content"]
-    )
-    assert "verified" in str(first["messages"])
+    assert first["messages"] == messages[: len(first["messages"])]
+    user = next(m for m in messages if m["role"] == "user")
+    assert "帮我看两条草稿" in str(user["content"])
+    assert "createdAt" in str(user["content"]) and "+08:00" in str(user["content"])
+    assert "verified" in str(user["content"])
     if provider == "anthropic":
         assert first["system"] == second["system"]
         assert first["system"][-1]["cache_control"]["type"] == "ephemeral"
@@ -212,6 +306,7 @@ async def test_native_streaming_tool_cycle_and_static_prefix(settings, provider,
         "read_file",
         "show_ui",
         "ask_user",
+        "list_canvases",
         "open_canvas",
         "get_canvas",
         "update_canvas",
@@ -313,6 +408,7 @@ async def test_model_failure_preserves_streamed_text_and_waits_for_continue(
     assert "".join(e["delta"] for e in events if e["type"] == "TEXT_MESSAGE_CONTENT") == partial
     detail = await thread_detail(client, thread)
     assert "internal-provider-key" not in str(detail)
+    assert detail["canContinue"]
     replies = [item["content"] for item in detail["timeline"] if item.get("role") == "assistant"]
     assert replies == ([partial] if partial else [])
     _, resumed = await run(client, thread, forwardedProps={"continue": True})

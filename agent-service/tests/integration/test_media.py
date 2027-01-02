@@ -38,8 +38,7 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
 ):
     model, entered, release = paused_model()
     app = app_with_model(settings, model, BusinessStub())
-    parts = [text("地点"), PHOTO, text("对比"), PHOTO]
-    refs = [{"type": "task", "taskId": business_id(69)}]
+    parts = [text(f"[代取包裹](cb://task/{business_id(69)})的地点"), PHOTO, text("对比"), PHOTO]
     async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
         thread = await create_thread(client)
         queue = app.state.services.threads
@@ -60,7 +59,6 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
                 headers=auth_headers(),
                 json={
                     "messages": [{"role": "user", "id": "two", "content": parts}],
-                    "forwardedProps": {"references": refs},
                 },
             )
             assert resp.status_code == 200, resp.text
@@ -69,23 +67,28 @@ async def test_user_photos_and_steer_preserve_blocks_and_references_after_restar
         _, events = await task
         assert events[-1]["type"] == "RUN_FINISHED"
         assert PNG not in str(events)
-        assert loaded == [resp.json()["data"]["messageId"]]
         turns = [
             m
             for m in model.calls[-1]
             if isinstance(m, HumanMessage) and isinstance(m.content, list)
         ]
+        assert loaded == [turns[0].id, resp.json()["data"]["messageId"]]
+        assert turns[1].id == loaded[1]
         assert turns[0].content[-1] == BLOCK
-        assert turns[1].content[1:] == [text("地点"), BLOCK, text("对比"), BLOCK]
+        assert turns[1].content[1:] == [
+            text(f"[代取包裹](cb://task/{business_id(69)})的地点"),
+            BLOCK,
+            text("对比"),
+            BLOCK,
+        ]
         header = turns[1].content_blocks[0]
-        assert header["type"] == "text" and json.loads(header["text"])["references"] == refs
+        assert header["type"] == "text"
     cold = app_with_model(settings, ScriptedModel(), BusinessStub())
     async with cold.router.lifespan_context(cold), http_client(cold) as client:
-        users = [
-            i for i in (await thread_detail(client, thread))["timeline"] if i.get("role") == "user"
-        ]
+        detail = await thread_detail(client, thread)
+        assert detail["title"] == "图片消息"
+        users = [i for i in detail["timeline"] if i.get("role") == "user"]
         assert [i["content"] for i in users] == [[PHOTO], parts]
-        assert users[1]["references"] == refs
 
 
 async def test_invalid_media_and_total_text_limit_rejected_before_inference(agent):
@@ -128,22 +131,35 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
             "read_completion_image",
             {"taskId": business_id(69), "proofId": business_id(52), "fileId": business_id(17)},
             f"tasks/{business_id(69)}/completion/{business_id(52)}/images/{business_id(17)}",
+            f"cb://proof/{business_id(69)}/{business_id(52)}/image/{business_id(17)}",
         ),
         (
             "read_post_image",
             {"postId": business_id(2), "fileId": business_id(9)},
             f"posts/{business_id(2)}/images/{business_id(9)}",
+            f"cb://post/{business_id(2)}/image/{business_id(9)}",
         ),
-        ("read_user_avatar", {"userId": business_id(42)}, f"users/{business_id(42)}/avatar"),
+        (
+            "read_user_avatar",
+            {"userId": business_id(42)},
+            f"users/{business_id(42)}/avatar",
+            f"cb://user/{business_id(42)}/avatar",
+        ),
         (
             "read_dispute_image",
             {"id": business_id(4), "fileId": business_id(91)},
             f"disputes/{business_id(4)}/images/{business_id(91)}",
+            f"cb://dispute/{business_id(4)}/image/{business_id(91)}",
         ),
         (
             "read_message_image",
-            {"conversationId": business_id(78), "messageId": business_id(7)},
-            f"conversations/{business_id(78)}/messages/{business_id(7)}/image",
+            {
+                "conversationId": business_id(78),
+                "messageId": business_id(7),
+                "fileId": business_id(31),
+            },
+            f"conversations/{business_id(78)}/messages/{business_id(7)}/images/{business_id(31)}",
+            f"cb://message/{business_id(78)}/{business_id(7)}/image/{business_id(31)}",
         ),
     ]
     calls = []
@@ -157,7 +173,7 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
 
     model = ScriptedModel()
     model.enqueue(
-        *(tool_call(tool, args, tool) for tool, args, _ in cases),
+        *(tool_call(tool, args, tool) for tool, args, _, _ in cases),
         tool_call("read_user_avatar", {"userId": business_id(99)}, "missing"),
     )
     app = create_app(
@@ -169,7 +185,7 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         thread = await create_thread(client, headers)
         _, events = await run(client, thread, "核对这几张照片", headers=headers)
         assert events[-1]["type"] == "RUN_FINISHED"
-        assert calls == ["/api/v1/" + p for _, _, p in cases] + [
+        assert calls == ["/api/v1/" + p for _, _, p, _ in cases] + [
             f"/api/v1/users/{business_id(99)}/avatar"
         ]
         timeline = (await thread_detail(client, thread))["timeline"]
@@ -180,10 +196,10 @@ async def test_business_image_tools_use_generated_paths_and_only_publish_receipt
         }
         messages = {m.tool_call_id: m for m in model.calls[-1] if isinstance(m, ToolMessage)}
         assert messages["missing"].status == "error" and "头像文件不存在" in results["missing"]
-        for name, args, _ in cases:
+        for name, args, _, uri in cases:
             assert messages[name].content == [text(results[name]), BLOCK]
             receipt = json.loads(results[name])
             assert receipt.pop("message").startswith("已查看")
-            assert receipt == args
+            assert receipt == {**args, "uri": uri}
         stored = await app.state.services.graph.aget_state({"configurable": {"thread_id": thread}})
         assert sum(PNG in str(m.content) for m in stored.values["messages"]) == len(cases)

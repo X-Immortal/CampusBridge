@@ -133,6 +133,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: before
         in: query
@@ -166,7 +167,71 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponse_ThreadDetail_'
+                $ref: '#/components/schemas/ApiResponse_Union_ThreadDetail__TimelinePage__'
+        '500':
+          description: 服务器内部错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        default:
+          description: 其他请求错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: 请登录后再操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: 无权执行此操作
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '400':
+          description: 请求参数错误
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: 请求的资源不存在
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    patch:
+      tags:
+      - threads
+      summary: Update Thread
+      operationId: updateThread
+      security:
+      - HTTPBearer: []
+      parameters:
+      - name: threadId
+        in: path
+        required: true
+        schema:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          title: Threadid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/UpdateThread'
+      responses:
+        '200':
+          description: Successful Response
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ApiResponse_ThreadView_'
         '500':
           description: 服务器内部错误
           content:
@@ -216,6 +281,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       responses:
         '200':
@@ -280,13 +346,14 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
       - name: threadId
         in: path
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       responses:
         '200':
@@ -344,13 +411,14 @@ paths:
         required: true
         schema:
           type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
       - name: threadId
         in: path
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       requestBody:
         required: true
@@ -364,7 +432,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ApiResponse_Canvas_'
+                $ref: '#/components/schemas/ApiResponse_Union_Canvas__CanvasInfo__'
         '500':
           description: 服务器内部错误
           content:
@@ -421,6 +489,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -504,6 +573,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -581,6 +651,7 @@ paths:
         required: true
         schema:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
       - name: X-Window-Id
         in: header
@@ -886,16 +957,6 @@ components:
       - SERVICE_UNAVAILABLE
       - HTTP_ERROR
       title: AgentErrorCode
-    Answer:
-      anyOf:
-      - type: string
-      - additionalProperties:
-          anyOf:
-          - type: string
-          - items:
-              type: string
-            type: array
-        type: object
     ApiResponse_AssistantSettings_:
       properties:
         code:
@@ -1044,27 +1105,6 @@ components:
       - data
       - meta
       title: ApiResponse[StopResult]
-    ApiResponse_ThreadDetail_:
-      properties:
-        code:
-          type: string
-          const: SUCCESS
-          title: Code
-        message:
-          type: string
-          const: ok
-          title: Message
-        data:
-          $ref: '#/components/schemas/ThreadDetail'
-        meta:
-          $ref: '#/components/schemas/ResponseMeta'
-      type: object
-      required:
-      - code
-      - message
-      - data
-      - meta
-      title: ApiResponse[ThreadDetail]
     ApiResponse_ThreadView_:
       properties:
         code:
@@ -1086,7 +1126,55 @@ components:
       - data
       - meta
       title: ApiResponse[ThreadView]
-    ApplicationReference:
+    ApiResponse_Union_Canvas__CanvasInfo__:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/Canvas'
+          - $ref: '#/components/schemas/CanvasInfo'
+          title: Data
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[Union[Canvas, CanvasInfo]]
+    ApiResponse_Union_ThreadDetail__TimelinePage__:
+      properties:
+        code:
+          type: string
+          const: SUCCESS
+          title: Code
+        message:
+          type: string
+          const: ok
+          title: Message
+        data:
+          anyOf:
+          - $ref: '#/components/schemas/ThreadDetail'
+          - $ref: '#/components/schemas/TimelinePage'
+          title: Data
+        meta:
+          $ref: '#/components/schemas/ResponseMeta'
+      type: object
+      required:
+      - code
+      - message
+      - data
+      - meta
+      title: ApiResponse[Union[ThreadDetail, TimelinePage]]
+    ApplicationTarget:
       properties:
         type:
           type: string
@@ -1100,13 +1188,16 @@ components:
           type: string
           format: uuid
           title: Applicationid
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - taskId
       - applicationId
-      title: ApplicationReference
+      - label
+      title: ApplicationTarget
     ApprovalDecision:
       type: string
       enum:
@@ -1129,6 +1220,10 @@ components:
         riskSummary:
           type: string
           title: Risksummary
+        target:
+          anyOf:
+          - $ref: '#/components/schemas/ApprovalTarget'
+          - type: 'null'
       type: object
       required:
       - toolCallId
@@ -1137,6 +1232,25 @@ components:
       - summary
       - riskSummary
       title: ApprovalDetail
+    ApprovalTarget:
+      oneOf:
+      - $ref: '#/components/schemas/TaskTarget'
+      - $ref: '#/components/schemas/DraftTarget'
+      - $ref: '#/components/schemas/PostTarget'
+      - $ref: '#/components/schemas/ReplyTarget'
+      - $ref: '#/components/schemas/ApplicationTarget'
+      - $ref: '#/components/schemas/ProofTarget'
+      - $ref: '#/components/schemas/NegotiationTarget'
+      discriminator:
+        propertyName: type
+        mapping:
+          application: '#/components/schemas/ApplicationTarget'
+          draft: '#/components/schemas/DraftTarget'
+          negotiation: '#/components/schemas/NegotiationTarget'
+          post: '#/components/schemas/PostTarget'
+          proof: '#/components/schemas/ProofTarget'
+          reply: '#/components/schemas/ReplyTarget'
+          task: '#/components/schemas/TaskTarget'
     AssistantMessage:
       properties:
         subagentRunId:
@@ -1191,10 +1305,6 @@ components:
         only of tool calls.'
     AssistantSettings:
       properties:
-        confirmImportantActions:
-          type: boolean
-          title: Confirmimportantactions
-          default: true
         memoryEnabled:
           type: boolean
           title: Memoryenabled
@@ -1237,34 +1347,22 @@ components:
       - source
       title: AudioPart
       description: An audio part.
-    BusinessReference:
-      oneOf:
-      - $ref: '#/components/schemas/TaskReference'
-      - $ref: '#/components/schemas/DraftReference'
-      - $ref: '#/components/schemas/ApplicationReference'
-      - $ref: '#/components/schemas/ProofReference'
-      - $ref: '#/components/schemas/NegotiationReference'
-      - $ref: '#/components/schemas/PostReference'
-      - $ref: '#/components/schemas/ReplyReference'
-      - $ref: '#/components/schemas/UserReference'
-      - $ref: '#/components/schemas/NotificationReference'
-      discriminator:
-        propertyName: type
-        mapping:
-          application: '#/components/schemas/ApplicationReference'
-          draft: '#/components/schemas/DraftReference'
-          negotiation: '#/components/schemas/NegotiationReference'
-          notification: '#/components/schemas/NotificationReference'
-          post: '#/components/schemas/PostReference'
-          proof: '#/components/schemas/ProofReference'
-          reply: '#/components/schemas/ReplyReference'
-          task: '#/components/schemas/TaskReference'
-          user: '#/components/schemas/UserReference'
     Canvas:
       properties:
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
         revision:
           type: integer
           title: Revision
@@ -1283,6 +1381,8 @@ components:
       type: object
       required:
       - surfaceId
+      - title
+      - summary
       - revision
       - open
       - operations
@@ -1308,6 +1408,62 @@ components:
       required:
       - revision
       title: CanvasChange
+    CanvasEntry:
+      properties:
+        surfaceId:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
+        revision:
+          type: integer
+          title: Revision
+      type: object
+      required:
+      - surfaceId
+      - title
+      - summary
+      - revision
+      title: CanvasEntry
+    CanvasInfo:
+      properties:
+        surfaceId:
+          type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
+          title: Surfaceid
+        title:
+          type: string
+          maxLength: 80
+          minLength: 1
+          title: Title
+        summary:
+          type: string
+          maxLength: 240
+          minLength: 1
+          title: Summary
+        revision:
+          type: integer
+          title: Revision
+        open:
+          type: boolean
+          title: Open
+      type: object
+      required:
+      - surfaceId
+      - title
+      - summary
+      - revision
+      - open
+      title: CanvasInfo
     Context:
       properties:
         description:
@@ -1392,6 +1548,10 @@ components:
             minLength: 1
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
+          default: true
       additionalProperties: false
       type: object
       title: CreateThread
@@ -1420,6 +1580,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -1552,7 +1717,7 @@ components:
       - source
       title: DocumentPart
       description: A document part.
-    DraftReference:
+    DraftTarget:
       properties:
         type:
           type: string
@@ -1562,19 +1727,15 @@ components:
           type: string
           format: uuid
           title: Draftid
-        draftVersion:
-          anyOf:
-          - type: integer
-            exclusiveMaximum: 9.223372036854776e+18
-            exclusiveMinimum: 0.0
-          - type: 'null'
-          title: Draftversion
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - draftId
-      title: DraftReference
+      - label
+      title: DraftTarget
     ErrorResponse:
       properties:
         code:
@@ -1713,16 +1874,16 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
           - type: 'null'
           title: Createdat
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         questionId:
           anyOf:
           - type: string
@@ -1750,25 +1911,19 @@ components:
         userAction:
           anyOf:
           - $ref: '#/components/schemas/UserAction'
-          - $ref: '#/components/schemas/QuestionAnswer'
           - type: 'null'
-          title: Useraction
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         a2uiClientDataModel:
           anyOf:
           - $ref: '#/components/schemas/A2uiClientDataModel'
           - type: 'null'
         canvasRevisions:
           patternProperties:
-            ^[A-Za-z0-9_-]{1,80}$:
+            ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$:
               type: integer
               exclusiveMaximum: 9.223372036854776e+18
               exclusiveMinimum: 0.0
           type: object
+          maxProperties: 1
           title: Canvasrevisions
         continue:
           type: boolean
@@ -1867,21 +2022,27 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
           - type: 'null'
           title: Createdat
-        references:
-          items:
-            $ref: '#/components/schemas/BusinessReference'
-          type: array
-          title: References
         questionId:
           anyOf:
           - type: string
           - type: 'null'
           title: Questionid
+        durationMs:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+          - type: 'null'
+          title: Durationms
         kind:
           type: string
           const: message
@@ -1908,7 +2069,7 @@ components:
       - role
       - content
       title: MessageItem
-    NegotiationReference:
+    NegotiationTarget:
       properties:
         type:
           type: string
@@ -1922,29 +2083,16 @@ components:
           type: string
           format: uuid
           title: Negotiationid
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - taskId
       - negotiationId
-      title: NegotiationReference
-    NotificationReference:
-      properties:
-        type:
-          type: string
-          const: notification
-          title: Type
-        notificationId:
-          type: string
-          format: uuid
-          title: Notificationid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - notificationId
-      title: NotificationReference
+      - label
+      title: NegotiationTarget
     PageResult_ThreadView_:
       properties:
         items:
@@ -1992,7 +2140,7 @@ components:
       - reason
       - message
       title: PendingInterrupt
-    PostReference:
+    PostTarget:
       properties:
         type:
           type: string
@@ -2002,13 +2150,16 @@ components:
           type: string
           format: uuid
           title: Postid
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - postId
-      title: PostReference
-    ProofReference:
+      - label
+      title: PostTarget
+    ProofTarget:
       properties:
         type:
           type: string
@@ -2022,13 +2173,16 @@ components:
           type: string
           format: uuid
           title: Proofid
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - taskId
       - proofId
-      title: ProofReference
+      - label
+      title: ProofTarget
     Question:
       properties:
         id:
@@ -2063,33 +2217,12 @@ components:
       - id
       - prompt
       title: Question
-    QuestionAnswer:
-      properties:
-        name:
-          type: string
-          const: answer
-          title: Name
-        questionId:
-          type: string
-          pattern: ^[A-Za-z0-9_-]{1,80}$
-          title: Questionid
-        answer:
-          $ref: '#/components/schemas/Answer'
-      additionalProperties: false
-      type: object
-      required:
-      - name
-      - questionId
-      - answer
-      title: QuestionAnswer
     QuestionCard:
       properties:
         questionId:
           type: string
           pattern: ^[A-Za-z0-9_-]{1,80}$
           title: Questionid
-        mode:
-          $ref: '#/components/schemas/QuestionMode'
         questions:
           items:
             $ref: '#/components/schemas/Question'
@@ -2103,7 +2236,6 @@ components:
       type: object
       required:
       - questionId
-      - mode
       - questions
       - createdAt
       title: QuestionCard
@@ -2112,6 +2244,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2137,12 +2274,6 @@ components:
       - question
       - status
       title: QuestionItem
-    QuestionMode:
-      type: string
-      enum:
-      - sync
-      - async
-      title: QuestionMode
     QuestionStatus:
       type: string
       enum:
@@ -2189,7 +2320,7 @@ components:
         alone
 
         rather than composing BaseMessage, because it carries no name.'
-    ReplyReference:
+    ReplyTarget:
       properties:
         type:
           type: string
@@ -2203,13 +2334,16 @@ components:
           type: string
           format: uuid
           title: Replyid
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - postId
       - replyId
-      title: ReplyReference
+      - label
+      title: ReplyTarget
     ResponseMeta:
       properties:
         requestId:
@@ -2291,6 +2425,7 @@ components:
       properties:
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         runId:
           type: string
@@ -2366,22 +2501,11 @@ components:
       - runId
       - messages
       title: StreamInput
-    SurfaceItem:
+    SurfaceSnapshot:
       properties:
-        itemId:
-          type: string
-          title: Itemid
-        createdAt:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Createdat
-        kind:
-          type: string
-          const: surface
-          title: Kind
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
         operations:
           items:
@@ -2394,11 +2518,9 @@ components:
           title: Operations
       type: object
       required:
-      - itemId
-      - kind
       - surfaceId
       - operations
-      title: SurfaceItem
+      title: SurfaceSnapshot
     SystemMessage:
       properties:
         subagentRunId:
@@ -2440,7 +2562,7 @@ components:
       - content
       title: SystemMessage
       description: Instructions from the system.
-    TaskReference:
+    TaskTarget:
       properties:
         type:
           type: string
@@ -2450,19 +2572,15 @@ components:
           type: string
           format: uuid
           title: Taskid
-        termsVersion:
-          anyOf:
-          - type: integer
-            exclusiveMaximum: 9.223372036854776e+18
-            exclusiveMinimum: 0.0
-          - type: 'null'
-          title: Termsversion
-      additionalProperties: false
+        label:
+          type: string
+          title: Label
       type: object
       required:
       - type
       - taskId
-      title: TaskReference
+      - label
+      title: TaskTarget
     TextPart:
       properties:
         type:
@@ -2491,21 +2609,53 @@ components:
       description: A text part.
     ThreadDetail:
       properties:
+        timeline:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageItem'
+            - $ref: '#/components/schemas/FormReply'
+            - $ref: '#/components/schemas/DecisionItem'
+            - $ref: '#/components/schemas/QuestionItem'
+            - $ref: '#/components/schemas/ToolCallItem'
+            - $ref: '#/components/schemas/ToolResultItem'
+            discriminator:
+              propertyName: kind
+              mapping:
+                decision: '#/components/schemas/DecisionItem'
+                form_reply: '#/components/schemas/FormReply'
+                message: '#/components/schemas/MessageItem'
+                question: '#/components/schemas/QuestionItem'
+                tool_call: '#/components/schemas/ToolCallItem'
+                tool_result: '#/components/schemas/ToolResultItem'
+          type: array
+          title: Timeline
+        referencedSurfaces:
+          items:
+            $ref: '#/components/schemas/SurfaceSnapshot'
+          type: array
+          title: Referencedsurfaces
+        hasMore:
+          type: boolean
+          title: Hasmore
+        nextBefore:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextbefore
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         title:
           anyOf:
           - type: string
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
         status:
           $ref: '#/components/schemas/ThreadStatus'
-        lastMessagePreview:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Lastmessagepreview
         createdAt:
           type: string
           format: date-time
@@ -2516,64 +2666,48 @@ components:
           title: Updatedat
         executionState:
           $ref: '#/components/schemas/ExecutionState'
-        isInitiator:
-          type: boolean
-          title: Isinitiator
-        timeline:
-          items:
-            oneOf:
-            - $ref: '#/components/schemas/MessageItem'
-            - $ref: '#/components/schemas/FormReply'
-            - $ref: '#/components/schemas/DecisionItem'
-            - $ref: '#/components/schemas/QuestionItem'
-            - $ref: '#/components/schemas/SurfaceItem'
-            - $ref: '#/components/schemas/ToolCallItem'
-            - $ref: '#/components/schemas/ToolResultItem'
-            discriminator:
-              propertyName: kind
-              mapping:
-                decision: '#/components/schemas/DecisionItem'
-                form_reply: '#/components/schemas/FormReply'
-                message: '#/components/schemas/MessageItem'
-                question: '#/components/schemas/QuestionItem'
-                surface: '#/components/schemas/SurfaceItem'
-                tool_call: '#/components/schemas/ToolCallItem'
-                tool_result: '#/components/schemas/ToolResultItem'
-          type: array
-          title: Timeline
-        canvases:
-          items:
-            $ref: '#/components/schemas/Canvas'
-          type: array
-          title: Canvases
-        hasMore:
-          type: boolean
-          title: Hasmore
-        nextBefore:
+        turnStartedAt:
           anyOf:
           - type: string
           - type: 'null'
-          title: Nextbefore
+          title: Turnstartedat
+        isInitiator:
+          type: boolean
+          title: Isinitiator
+        canContinue:
+          type: boolean
+          title: Cancontinue
         pendingInterrupts:
           items:
             $ref: '#/components/schemas/PendingInterrupt'
           type: array
           title: Pendinginterrupts
+        canvases:
+          items:
+            $ref: '#/components/schemas/CanvasEntry'
+          type: array
+          title: Canvases
+        activeCanvas:
+          anyOf:
+          - $ref: '#/components/schemas/Canvas'
+          - type: 'null'
       type: object
       required:
+      - timeline
+      - hasMore
+      - nextBefore
       - threadId
       - title
+      - confirmImportantActions
       - status
-      - lastMessagePreview
       - createdAt
       - updatedAt
       - executionState
       - isInitiator
-      - timeline
-      - canvases
-      - hasMore
-      - nextBefore
+      - canContinue
       - pendingInterrupts
+      - canvases
+      - activeCanvas
       title: ThreadDetail
     ThreadStatus:
       type: string
@@ -2585,19 +2719,18 @@ components:
       properties:
         threadId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Threadid
         title:
           anyOf:
           - type: string
           - type: 'null'
           title: Title
+        confirmImportantActions:
+          type: boolean
+          title: Confirmimportantactions
         status:
           $ref: '#/components/schemas/ThreadStatus'
-        lastMessagePreview:
-          anyOf:
-          - type: string
-          - type: 'null'
-          title: Lastmessagepreview
         createdAt:
           type: string
           format: date-time
@@ -2610,11 +2743,52 @@ components:
       required:
       - threadId
       - title
+      - confirmImportantActions
       - status
-      - lastMessagePreview
       - createdAt
       - updatedAt
       title: ThreadView
+    TimelinePage:
+      properties:
+        timeline:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/MessageItem'
+            - $ref: '#/components/schemas/FormReply'
+            - $ref: '#/components/schemas/DecisionItem'
+            - $ref: '#/components/schemas/QuestionItem'
+            - $ref: '#/components/schemas/ToolCallItem'
+            - $ref: '#/components/schemas/ToolResultItem'
+            discriminator:
+              propertyName: kind
+              mapping:
+                decision: '#/components/schemas/DecisionItem'
+                form_reply: '#/components/schemas/FormReply'
+                message: '#/components/schemas/MessageItem'
+                question: '#/components/schemas/QuestionItem'
+                tool_call: '#/components/schemas/ToolCallItem'
+                tool_result: '#/components/schemas/ToolResultItem'
+          type: array
+          title: Timeline
+        referencedSurfaces:
+          items:
+            $ref: '#/components/schemas/SurfaceSnapshot'
+          type: array
+          title: Referencedsurfaces
+        hasMore:
+          type: boolean
+          title: Hasmore
+        nextBefore:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Nextbefore
+      type: object
+      required:
+      - timeline
+      - hasMore
+      - nextBefore
+      title: TimelinePage
     Tool:
       properties:
         name:
@@ -2681,6 +2855,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2776,6 +2955,11 @@ components:
         itemId:
           type: string
           title: Itemid
+        turnStartedAt:
+          anyOf:
+          - type: string
+          - type: 'null'
+          title: Turnstartedat
         createdAt:
           anyOf:
           - type: string
@@ -2898,6 +3082,23 @@ components:
       - updateDataModel
       - version
       title: UpdateDataModelMessage
+    UpdateThread:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 120
+            minLength: 1
+          - type: 'null'
+          title: Title
+        confirmImportantActions:
+          anyOf:
+          - type: boolean
+          - type: 'null'
+          title: Confirmimportantactions
+      additionalProperties: false
+      type: object
+      title: UpdateThread
     UrlSource:
       properties:
         type:
@@ -2928,8 +3129,8 @@ components:
             property.
         surfaceId:
           type: string
+          pattern: ^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$
           title: Surfaceid
-          description: The id of the surface where the event originated.
         sourceComponentId:
           type: string
           title: Sourcecomponentid
@@ -3006,22 +3207,6 @@ components:
       - content
       title: UserMessage
       description: A message from the person using the application.
-    UserReference:
-      properties:
-        type:
-          type: string
-          const: user
-          title: Type
-        userId:
-          type: string
-          format: uuid
-          title: Userid
-      additionalProperties: false
-      type: object
-      required:
-      - type
-      - userId
-      title: UserReference
     VideoPart:
       properties:
         type:

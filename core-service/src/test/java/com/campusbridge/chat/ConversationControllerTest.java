@@ -1,11 +1,12 @@
 package com.campusbridge.chat;
 
 import com.campusbridge.chat.controller.ConversationController;
-import com.campusbridge.chat.dto.request.MessageContext;
+import com.campusbridge.chat.dto.MessageInput;
+import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
-import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.chat.service.ConversationService;
 import com.campusbridge.support.ControllerTestSupport;
+import java.util.List;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.MediaType;
@@ -28,20 +29,36 @@ class ConversationControllerTest extends ControllerTestSupport {
     }
 
     @Test
-    void textAndImageMessagesBindOnlyTheirOwnPayloads() throws Exception {
+    void rejectsUnknownReferencesAndMissingIds() throws Exception {
+        for (String part : List.of("null", "{}",
+                "{\"type\":\"image\",\"fileId\":3}", "{\"type\":\"image\",\"index\":9}",
+                "{\"type\":\"draft\",\"draftId\":1}",
+                "{\"type\":\"task\",\"taskId\":0}", "{\"type\":\"reply\",\"replyId\":1}")) {
+            mvc.perform(post("/conversations/" + uid(8) + "/messages").contentType(MediaType.APPLICATION_JSON)
+                    .content("{\"content\":[" + part + "]}")).andExpect(status().isBadRequest());
+        }
+    }
+
+    @Test
+    void jsonAndMultipartUseOneMessageEndpoint() throws Exception {
         String path = "/conversations/" + uid(8) + "/messages";
-        var context = new MessageContext(MessageContextType.POST, uid(2));
         mvc.perform(post(path).contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"content":"约在校门口",
-                                "context":{"type":"POST","id":"01950000-0000-7000-8000-000000000002"}}
+                                {"content":[{"type":"text","text":"约在校门口"},
+                                            {"type":"post","postId":"01950000-0000-7000-8000-000000000002"}]}
                                 """))
                 .andExpect(status().isCreated());
-        var image = png("file", "fixture.png");
-        var part = new MockMultipartFile("context", "", "application/json", json.writeValueAsBytes(context));
-        mvc.perform(multipart(path + "/image").file(image).file(part)).andExpect(status().isCreated());
-        mvc.perform(multipart(path).file(image)).andExpect(status().isUnsupportedMediaType());
-        verify(conversations).sendMessage(uid(7), uid(8), new SendMessageRequest("约在校门口", context));
-        verify(conversations).sendImageMessage(uid(7), uid(8), image, context);
+        verify(conversations).sendMessage(uid(7), uid(8), new SendMessageRequest(
+                List.of(new MessagePart.Text("约在校门口"), new MessagePart.Post(uid(2)))), List.of());
+        var image = png("files", "fixture.png");
+        var request = new SendMessageRequest(List.of(new MessagePart.Task(uid(2)), new MessageInput.Upload(0)));
+        var part = new MockMultipartFile("data", "", "application/json", json.writeValueAsBytes(request));
+        mvc.perform(multipart(path).file(image).file(part)).andExpect(status().isCreated());
+        verify(conversations).sendMessage(uid(7), uid(8), request, List.of(image));
+        var oversized = multipart(path).file(part);
+        for (int i = 0; i < 10; i++) {
+            oversized.file(image);
+        }
+        mvc.perform(oversized).andExpect(status().isBadRequest());
     }
 }

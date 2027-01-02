@@ -11,7 +11,7 @@
            profile.nickname AS peer_nickname,
            profile.avatar_file_id,
            c.last_sequence, c.last_message_at,
-           m.content AS last_message_preview,
+           m.preview AS last_message_preview,
            (SELECT COUNT(*) FROM messages unseen WHERE <include refid="unreadByParticipant"/>) AS unread_count,
            p.last_read_sequence, p.last_read_at, c.created_at
     FROM conversation_participants p JOIN conversations c ON c.id=p.conversation_id

@@ -7,7 +7,6 @@ from ag_ui.core import RunAgentInput
 from deepagents import DeepAgentState
 from langchain.agents.middleware.types import AgentState, InputAgentState, OutputAgentState
 from langchain.tools import ToolRuntime
-from langchain_core.messages import HumanMessage
 from langgraph.types import Interrupt
 from pydantic import InstanceOf
 from pydantic.json_schema import SkipJsonSchema
@@ -19,8 +18,7 @@ if TYPE_CHECKING:
     # LangGraph publishes graph.state under a namespace package without a local py.typed.
     from langgraph.graph.state import CompiledStateGraph  # pyright: ignore[reportMissingTypeStubs]
 
-    from campusbridge_agent.harness.state import ApprovalDecision
-    from campusbridge_agent.messages import QuestionCard
+    from campusbridge_agent.harness.state import ApprovalResume
 
 
 type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTICATION_REQUIRED]
@@ -29,19 +27,23 @@ type StopReason = Literal[AgentErrorCode.RUN_CANCELLED, AgentErrorCode.AUTHENTIC
 @dataclass(slots=True)
 class RunState:
     resuming: dict[str, Interrupt] = field(default_factory=dict[str, Interrupt])
-    approvals: dict[str, "ApprovalDecision"] = field(default_factory=dict[str, "ApprovalDecision"])
-    initial: HumanMessage | None = None
-    preceding_inputs: int = 0
+    approvals: dict[str, "ApprovalResume"] = field(default_factory=dict[str, "ApprovalResume"])
     input_lock: asyncio.Lock = field(default_factory=asyncio.Lock)
     accepting: bool = True
+    stoppable: bool = True
+    turn_started_at: str | None = None
+    duration_ms: int | None = None
+    final_answer_id: str | None = None
     stop_reason: StopReason | None = None
     in_model: bool = False
-    surface_ids: set[str] = field(default_factory=set[str])
-    questions: dict[str, "QuestionCard"] = field(default_factory=dict[str, "QuestionCard"])
+
+    def finish(self) -> None:
+        self.accepting = False
+        self.stoppable = False
 
     def stop(self, reason: StopReason) -> None:
         self.stop_reason = reason
-        self.accepting = False
+        self.finish()
 
 
 @dataclass(frozen=True, slots=True)

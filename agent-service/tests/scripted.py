@@ -101,7 +101,7 @@ class ScriptedModel(BaseChatModel):
 
 
 def paused_model(
-    before_call: int = 0, partial: str | None = None
+    before_call: int = 0, partial: str | list[AIMessageChunk] | None = None
 ) -> tuple[ScriptedModel, asyncio.Event, asyncio.Event]:
     entered, release = asyncio.Event(), asyncio.Event()
 
@@ -114,7 +114,10 @@ def paused_model(
             **kwargs: Any,
         ) -> AsyncIterator[ChatGenerationChunk]:
             if len(self.calls) == before_call and not entered.is_set():
-                if partial:
+                if isinstance(partial, list):
+                    for chunk in partial:
+                        yield ChatGenerationChunk(message=chunk)
+                elif partial:
                     yield ChatGenerationChunk(message=AIMessageChunk(content=partial))
                 entered.set()
                 await release.wait()
@@ -131,12 +134,11 @@ def tool_call(name: str, args: Mapping[str, object], call_id: str = "scripted-to
 def question_call(
     key: str = "question",
     *,
-    mode: str = "sync",
     questions: Sequence[Mapping[str, object]] | None = None,
 ) -> AIMessage:
     return tool_call(
         "ask_user",
-        {"mode": mode, "questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
+        {"questions": questions or [{"id": "value", "prompt": "请补充说明"}]},
         key,
     )
 
@@ -291,13 +293,12 @@ async def fill_history(services: AppServices, thread: str) -> list[BaseMessage]:
         message
         for i in range(35)
         for message in (
-            HumanMessage(content=f"history-{i} " + "a" * 3400),
+            HumanMessage(content=f"history-{i} [草稿](cb://draft/42?version=3) " + "a" * 3400),
             AIMessage(content=f"reply-{i}"),
         )
     ]
     early[0].response_metadata.update(
         createdAt="2026-04-27T10:00:00+08:00",
-        references=[{"type": "draft", "draftId": business_id(42), "draftVersion": 3}],
     )
     await services.graph.aupdate_state(config, {"messages": early}, as_node="__start__")
     return early
@@ -350,6 +351,10 @@ async def run(
         e["type"] not in {"STATE_SNAPSHOT", "STATE_DELTA", "MESSAGES_SNAPSHOT"} for e in events
     )
     return response, events
+
+
+def tool_results(events: Events) -> list[Any]:
+    return [json.loads(e["content"]) for e in events if e["type"] == "TOOL_CALL_RESULT"]
 
 
 def finished(events: Events) -> bool:

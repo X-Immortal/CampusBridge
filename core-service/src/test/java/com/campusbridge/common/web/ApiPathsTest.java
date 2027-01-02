@@ -24,8 +24,8 @@ class ApiPathsTest {
         assertThat(paths.avatar(uid(11), null)).isNull();
         assertThat(paths.postImage(uid(17), uid(19))).isEqualTo(prefix + "/posts/" + uid(17) + "/images/" + uid(19));
         assertThat(paths.verificationImage(uid(23))).isEqualTo(prefix + "/verifications/" + uid(23) + "/image");
-        assertThat(paths.messageImage(uid(29), uid(31)))
-                .isEqualTo(prefix + "/conversations/" + uid(29) + "/messages/" + uid(31) + "/image");
+        assertThat(paths.messageImage(uid(29), uid(31), uid(32)))
+                .isEqualTo(prefix + "/conversations/" + uid(29) + "/messages/" + uid(31) + "/images/" + uid(32));
         assertThat(paths.disputeImage(uid(37), uid(41)))
                 .isEqualTo(prefix + "/disputes/" + uid(37) + "/images/" + uid(41));
         assertThat(paths.completionImage(uid(43), uid(47), uid(53)))

@@ -145,7 +145,8 @@ flowchart TB
 
 ### 4.5 共享私聊与双实时通道（`chat` + `notification`）
 
-- **私聊三表与 HTTP 写库 + WS 推送**：`conversations` 按有序用户对唯一标识一对用户的共享会话，发送时锁定会话行，以 `last_sequence + 1` 分配序号，在同一事务内写入消息、更新 `last_sequence` 和发送者的 `last_read_sequence`。`messages` 的 `(conversation_id, message_sequence)` 唯一索引支持历史分页和最新消息定位。`conversation_participants` 分别记录双方已读的最大序号。写操作（发消息、发图、标已读）与历史游标分页均走 HTTP REST 复用统一鉴权、拉黑检查和文件事务清理；WebSocket 仅负责主事务提交后的新消息/已读回执实时送达以及不落库的在线状态和输入提示。
+- **私聊三表与 HTTP 写库 + WS 推送**：`conversations` 按有序用户对唯一标识一对用户的共享会话，发送时锁定会话行，以 `last_sequence + 1` 分配序号，在同一事务内写入消息、更新 `last_sequence` 和发送者的 `last_read_sequence`。`messages` 的 `(conversation_id, message_sequence)` 唯一索引支持历史分页和最新消息定位。`conversation_participants` 分别记录双方已读的最大序号。写操作（发消息、标已读）与历史游标分页均走 HTTP REST 复用统一鉴权、拉黑检查和文件事务清理；WebSocket 仅负责主事务提交后的新消息/已读回执实时送达以及不落库的在线状态和输入提示。
+- **私聊内容与引用**　`messages.content` 按顺序保存文字、业务对象标识和图片文件编号。服务端将本次上传的图片下标转换为文件编号，按会话、消息和文件归属校验读取权限。会话预览 `preview` 按顺序拼接文字和各类片段占位符。客户端通过 `discovery` 按查看者身份批量查询标题、昵称和回复摘要。举报快照固化原始片段及预览。
 - **通知异步落库 + SSE 推送**：业务事务内发布通知事件，提交后由 `notification` 开启独立事务落库，入库及已读变更提交后向接收人的在线 SSE 连接排队推送。列表查询按当前可见性动态投影对象摘要，系统自动操作与治理裁决隐藏操作人。
 
 [查看实时通道建连、消息送达与断线补拉时序](architecture-diagrams.md#实时通道与私聊重连)。

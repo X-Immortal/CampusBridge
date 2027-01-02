@@ -3,6 +3,7 @@
 import shutil
 import subprocess
 from pathlib import Path
+from string import Formatter
 from tempfile import TemporaryDirectory
 from typing import TYPE_CHECKING, Literal, NotRequired, TypedDict
 
@@ -71,7 +72,13 @@ class OperationSpec(TypedDict):
     responses: dict[str, Payload]
 
 
+class ModelSchema(TypedDict):
+    properties: dict[str, JsonObject]
+    required: list[str]
+
+
 class Document(TypedDict):
+    components: dict[Literal["schemas"], dict[str, ModelSchema]]
     tags: NotRequired[list[dict[str, str]]]
     paths: dict[str, dict[str, OperationSpec]]
 
@@ -142,6 +149,92 @@ def result_types(endpoints: list[Endpoint]) -> tuple[list[str], list[str]]:
     return sorted(models), sorted(results)
 
 
+# Each template is shared by every operation returning the corresponding SDK types.
+RESOURCE_URIS = {
+    "task/{id}": ("TaskView", "TaskDetailView", "TaskListItemView", "AppliedTaskView"),
+    "task/{taskId}": ("TaskOverviewItem", "MessageTask"),
+    "draft/{id}": ("TaskDraftView",),
+    "post/{id}": ("PostView",),
+    "post/{postId}": ("MessagePost",),
+    "user/{userId}": (
+        "UserProfileView",
+        "UserHomepageView",
+        "UserFollowView",
+        "UserSearchView",
+        "MessageUser",
+        "TaskReputation",
+    ),
+    "user/{id}": ("NotificationActor",),
+    "notification/{id}": ("NotificationView",),
+    "reply/{postId}/{id}": ("ReplyView",),
+    "reply/{postId}/{replyId}": ("MessageReply",),
+    "application/{taskId}/{id}": ("TaskApplicationView",),
+    "application/{taskId}/{applicationId}": ("TaskCandidateView",),
+    "proof/{taskId}/{id}": ("CompletionProofView",),
+    "negotiation/{taskId}/{id}": ("NegotiationView",),
+}
+
+# These responses identify the parent task only in the request path.
+TASK_SCOPED = {
+    "TaskCandidateView": ("list_task_applications",),
+    "NegotiationView": ("get_task_detail", "request_task_release", "handle_task_release"),
+}
+
+IMAGE_TOOLS = {
+    "read_user_avatar": ("user/{userId}/avatar", "已查看用户头像"),
+    "read_message_image": ("message/{conversationId}/{messageId}/image/{fileId}", "已查看私聊图片"),
+    "read_post_image": ("post/{postId}/image/{fileId}", "已查看帖子图片"),
+    "read_completion_image": ("proof/{taskId}/{proofId}/image/{fileId}", "已查看交付凭证图片"),
+    "read_dispute_image": ("dispute/{id}/image/{fileId}", "已查看争议举证图片"),
+}
+
+
+# One avatar per result object. Keep the business URL and add the model-facing URI.
+AVATAR_FIELDS = {
+    "UserProfileView": ("avatarUrl", "userId"),
+    "UserHomepageView": ("avatarUrl", "userId"),
+    "UserSearchView": ("avatarUrl", "userId"),
+    "UserFollowView": ("avatarUrl", "userId"),
+    "NotificationActor": ("avatarUrl", "id"),
+    "TaskCandidateView": ("avatarUrl", "applicantId"),
+    "PostView": ("authorAvatarUrl", "authorId"),
+    "ReplyView": ("authorAvatarUrl", "authorId"),
+    "PublicReviewView": ("reviewerAvatarUrl", "reviewerId"),
+    "ConversationView": ("peerAvatarUrl", "peerUserId"),
+}
+
+
+def validate_uri(owner: str, path: str, schema: ModelSchema) -> None:
+    for _, key, _, _ in Formatter().parse(path):
+        if key and (
+            key not in schema["required"]
+            or schema["properties"].get(key, {}).get("format") != "uuid"
+        ):
+            raise ValueError(f"{owner}.{key} 必须是必填 UUID")
+
+
+def resource_templates(document: Document, tools: dict[str, "ToolSchema"]) -> dict[str, str]:
+    templates: dict[str, str] = {}
+    for path, names in RESOURCE_URIS.items():
+        for name in names:
+            model = document["components"]["schemas"][name]
+            local_path = path
+            if name in TASK_SCOPED:
+                for tool in TASK_SCOPED[name]:
+                    validate_uri(tool, "{taskId}", tools[tool])
+                local_path = path.replace("{taskId}", "")
+            validate_uri(name, local_path, model)
+            templates[name] = "cb://" + path
+    for name, (url, user_id) in AVATAR_FIELDS.items():
+        model = document["components"]["schemas"][name]
+        if url not in model["properties"]:
+            raise ValueError(f"{name}.{url} 缺少头像地址字段")
+        validate_uri(name, "{" + user_id + "}", model)
+    for tool, (path, _) in IMAGE_TOOLS.items():
+        validate_uri(tool, path, tools[tool])
+    return templates
+
+
 def generate_operations(project: Project, document: Document) -> None:
     endpoints = {
         (str(tag), endpoint.name): endpoint
@@ -170,7 +263,16 @@ def generate_operations(project: Project, document: Document) -> None:
         operations[name] = (endpoint, schema, "。".join(description))
     template = project.env.get_template("operations.py.jinja")
     models, results = result_types([endpoint for endpoint, _, _ in operations.values()])
-    text = template.render(operations=operations, models=models, results=results)
+    templates = resource_templates(document, {name: op[1] for name, op in operations.items()})
+    text = template.render(
+        operations=operations,
+        models=sorted(set(models).union(templates, AVATAR_FIELDS)),
+        avatars=AVATAR_FIELDS,
+        task_scoped=TASK_SCOPED,
+        results=results,
+        resources=templates,
+        images=IMAGE_TOOLS,
+    )
     path = project.package_dir / "operations.py"
     path.write_text(text, encoding="utf-8")
     subprocess.run(["ruff", "check", "--select", "I", "--fix", str(path)], check=True)

@@ -6,14 +6,14 @@ import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
 import com.campusbridge.common.page.PagedResult;
 import com.campusbridge.common.web.ApiPaths;
-import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.dto.query.ContentQuery;
 import com.campusbridge.discovery.dto.query.ContentTitleQuery;
 import com.campusbridge.discovery.dto.view.ContentItemView;
 import com.campusbridge.discovery.dto.view.ContentTitleView;
+import com.campusbridge.discovery.enums.ContentItemType;
 import com.campusbridge.discovery.enums.ContentSort;
-import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.mapper.ContentMapper.Filters;
+import com.campusbridge.discovery.mapper.ContentMapper;
 import com.campusbridge.discovery.service.ContentService;
 import java.time.LocalDateTime;
 import java.util.List;
@@ -34,7 +34,8 @@ public class ContentServiceImpl implements ContentService {
 
     @Override
     public List<ContentTitleView> titles(ContentTitleQuery query, UUID viewer) {
-        if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()) {
+        if (query.getTaskIds().isEmpty() && query.getPostIds().isEmpty()
+                && query.getUserIds().isEmpty() && query.getReplyIds().isEmpty()) {
             return List.of();
         }
         return contentMapper.selectTitles(query, viewer, CurrentCaller.isAdmin(viewer));

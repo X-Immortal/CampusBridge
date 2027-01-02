@@ -1,5 +1,4 @@
 import json
-import re
 from base64 import b64decode
 
 import httpx2
@@ -14,6 +13,7 @@ from scripted import (
     fill_history,
     finished,
     http_client,
+    question_call,
     run,
     thread_detail,
     tool_call,
@@ -21,33 +21,34 @@ from scripted import (
 from support import PNG, auth_headers, business_id
 
 
-async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(agent):
+async def test_input_headers_stay_stable_across_tools_and_turns(agent):
     client, model, _ = agent
     thread = await create_thread(client)
     model.enqueue(tool_call("list_my_task_drafts", {}, "drafts"))
     await run(client, thread, "帮我看看", headers=auth_headers(verified=False))
+    model.enqueue(question_call())
     await run(client, thread, "继续看看", headers=auth_headers(verified=True))
+    stopped = await client.post(f"{PREFIX}/threads/{thread}/stop", headers=auth_headers())
+    assert stopped.json()["data"]["cancelled"]
     await run(client, thread, forwardedProps={"continue": True})
     await run(client, thread, "下一步")
     assert len(model.calls) == 5
     for before, after in zip(model.calls, model.calls[1:], strict=False):
-        assert [(m.type, m.content) for m in before[:-1]] == [
-            (m.type, m.content) for m in after[: len(before) - 1]
+        assert [(m.type, m.content) for m in before] == [
+            (m.type, m.content) for m in after[: len(before)]
         ]
     for call in model.calls:
-        assert re.fullmatch(
-            r"当前时间 \d{4}-\d{2}-\d{2}T\d{2}:\d{2}\+08:00（Asia/Shanghai）", call[-1].text
-        )
-        assert all(not m.text.startswith("当前时间 ") for m in call[:-1])
+        assert "currentTime" not in str(call)
         assert "Bearer " not in str(call)
-    assert isinstance(model.calls[1][-2], ToolMessage)
+    assert model.calls[0][-1].text.endswith("帮我看看")
+    assert isinstance(model.calls[1][-1], ToolMessage)
     headers = [
         json.loads(m.text.split("\n", 1)[0])
         for m in model.calls[-1]
         if m.response_metadata.get("verified") is not None
     ]
     assert [h["verified"] for h in headers] == [False, True, True, True]
-    assert all(h["createdAt"] for h in headers)
+    assert all(h["createdAt"].endswith("+08:00") for h in headers)
     assert (
         len(
             [
@@ -61,7 +62,7 @@ async def test_user_context_stays_with_its_message_and_only_clock_follows_tools(
     state = await client._transport.app.state.services.graph.aget_state(
         {"configurable": {"thread_id": thread}}
     )
-    assert all(not m.text.startswith("当前时间 ") for m in state.values["messages"])
+    assert "currentTime" not in str(state.values["messages"])
 
 
 async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
@@ -80,7 +81,9 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     assert "东校区取件草稿" not in str(events)
     assert "history-0 " not in str(events)
     summary_input = next(m.text for call in model.calls for m in call if "history-0 " in m.text)
-    assert "2026-04-27T10:00:00+08:00" in summary_input and "draftVersion" in summary_input
+    assert (
+        "2026-04-27T10:00:00+08:00" in summary_input and "cb://draft/42?version=3" in summary_input
+    )
     summary_call, *turns = model.calls
     assert summary_call[0].text == turns[0][0].text
     assert any(m.text.endswith("帮我看看") for m in summary_call)
@@ -92,6 +95,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
     for call in turns:
         assert all("history-0 " not in m.text for m in call)
         assert any("东校区取件草稿" in m.text for m in call)
+        assert any("createdAt" in m.text and m.text.endswith("帮我看看") for m in call)
 
     saved = (await services.graph.aget_state(config)).values["messages"]
     assert [m.content for m in saved[: len(early)]] == [m.content for m in early]
@@ -103,7 +107,7 @@ async def test_rolling_summary_preserves_history_and_reuses_summary(agent):
         )
     ).json()["data"]["timeline"]
     original = next(item for item in cold if "history-0 " in item.get("content", ""))
-    assert original["references"] == early[0].response_metadata["references"]
+    assert original["content"] == early[0].text
     model.calls.clear()
     _, following = await run(client, thread, "再查一次")
     assert finished(following)

@@ -2,14 +2,20 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from typing import Any, Self, TypeVar, cast
+from typing import TYPE_CHECKING, Any, Self, TypeVar
 from uuid import UUID
 
 from attrs import define as _attrs_define
 from attrs import field as _attrs_field
 
-from ..models.message_context_type import MessageContextType
-from ..models.message_view_type import MessageViewType
+if TYPE_CHECKING:
+    from ..models.message_image import MessageImage
+    from ..models.message_post import MessagePost
+    from ..models.message_reply import MessageReply
+    from ..models.message_task import MessageTask
+    from ..models.message_text import MessageText
+    from ..models.message_user import MessageUser
+
 
 T = TypeVar("T", bound="MessageView")
 
@@ -19,83 +25,72 @@ class MessageView:
     """已保存的私聊消息
 
     Attributes:
-        content (str):
-        context_id (None | UUID):
-        context_type (MessageContextType | None):
+        content (list[MessageImage | MessagePost | MessageReply | MessageTask | MessageText | MessageUser]):
         conversation_id (UUID):
         created_at (datetime.datetime):
-        file_id (None | UUID):
         id (UUID):
-        image_url (None | str):
         sender_id (UUID):
-        sequence (int): 从 1 开始的会话内消息序号
-        type_ (MessageViewType):
+        sequence (int):
     """
 
-    content: str
-    context_id: None | UUID
-    context_type: MessageContextType | None
+    content: list[
+        MessageImage
+        | MessagePost
+        | MessageReply
+        | MessageTask
+        | MessageText
+        | MessageUser
+    ]
     conversation_id: UUID
     created_at: datetime.datetime
-    file_id: None | UUID
     id: UUID
-    image_url: None | str
     sender_id: UUID
     sequence: int
-    type_: MessageViewType
     additional_properties: dict[str, Any] = _attrs_field(init=False, factory=dict)
 
     def to_dict(self) -> dict[str, Any]:
-        content = self.content
+        from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
 
-        context_id: None | str
-        if isinstance(self.context_id, UUID):
-            context_id = str(self.context_id)
-        else:
-            context_id = self.context_id
+        content = []
+        for content_item_data in self.content:
+            content_item: dict[str, Any]
+            if (
+                isinstance(content_item_data, MessageText)
+                or isinstance(content_item_data, MessageTask)
+                or isinstance(content_item_data, MessagePost)
+                or isinstance(content_item_data, MessageUser)
+                or isinstance(content_item_data, MessageReply)
+            ):
+                content_item = content_item_data.to_dict()
+            else:
+                content_item = content_item_data.to_dict()
 
-        context_type: None | str
-        if isinstance(self.context_type, MessageContextType):
-            context_type = self.context_type.value
-        else:
-            context_type = self.context_type
+            content.append(content_item)
 
         conversation_id = str(self.conversation_id)
 
         created_at = self.created_at.isoformat()
 
-        file_id: None | str
-        if isinstance(self.file_id, UUID):
-            file_id = str(self.file_id)
-        else:
-            file_id = self.file_id
-
         id = str(self.id)
-
-        image_url: None | str
-        image_url = self.image_url
 
         sender_id = str(self.sender_id)
 
         sequence = self.sequence
-
-        type_ = self.type_.value
 
         field_dict: dict[str, Any] = {}
         field_dict.update(self.additional_properties)
         field_dict.update(
             {
                 "content": content,
-                "contextId": context_id,
-                "contextType": context_type,
                 "conversationId": conversation_id,
                 "createdAt": created_at,
-                "fileId": file_id,
                 "id": id,
-                "imageUrl": image_url,
                 "senderId": sender_id,
                 "sequence": sequence,
-                "type": type_,
             }
         )
 
@@ -103,85 +98,95 @@ class MessageView:
 
     @classmethod
     def from_dict(cls, src_dict: Mapping[str, Any]) -> Self:
+        from ..models.message_image import MessageImage
+        from ..models.message_post import MessagePost
+        from ..models.message_reply import MessageReply
+        from ..models.message_task import MessageTask
+        from ..models.message_text import MessageText
+        from ..models.message_user import MessageUser
+
         d = dict(src_dict)
-        content = d.pop("content")
+        content = []
+        _content = d.pop("content")
+        for content_item_data in _content:
 
-        def _parse_context_id(data: object) -> None | UUID:
-            if data is None:
-                return data
-            try:
-                if not isinstance(data, str):
+            def _parse_content_item(
+                data: object,
+            ) -> (
+                MessageImage
+                | MessagePost
+                | MessageReply
+                | MessageTask
+                | MessageText
+                | MessageUser
+            ):
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_0 = MessageText.from_dict(data)
+
+                    return componentsschemas_message_part_type_0
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_1 = MessageTask.from_dict(data)
+
+                    return componentsschemas_message_part_type_1
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_2 = MessagePost.from_dict(data)
+
+                    return componentsschemas_message_part_type_2
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_3 = MessageUser.from_dict(data)
+
+                    return componentsschemas_message_part_type_3
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                try:
+                    if not isinstance(data, dict):
+                        raise TypeError()
+                    componentsschemas_message_part_type_4 = MessageReply.from_dict(data)
+
+                    return componentsschemas_message_part_type_4
+                except (TypeError, ValueError, AttributeError, KeyError):
+                    pass
+                if not isinstance(data, dict):
                     raise TypeError()
-                context_id_type_0 = UUID(data)
+                componentsschemas_message_part_type_5 = MessageImage.from_dict(data)
 
-                return context_id_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(None | UUID, data)
+                return componentsschemas_message_part_type_5
 
-        context_id = _parse_context_id(d.pop("contextId"))
+            content_item = _parse_content_item(content_item_data)
 
-        def _parse_context_type(data: object) -> MessageContextType | None:
-            if data is None:
-                return data
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                context_type_type_0 = MessageContextType(data)
-
-                return context_type_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(MessageContextType | None, data)
-
-        context_type = _parse_context_type(d.pop("contextType"))
+            content.append(content_item)
 
         conversation_id = UUID(d.pop("conversationId"))
 
         created_at = datetime.datetime.fromisoformat(d.pop("createdAt"))
 
-        def _parse_file_id(data: object) -> None | UUID:
-            if data is None:
-                return data
-            try:
-                if not isinstance(data, str):
-                    raise TypeError()
-                file_id_type_0 = UUID(data)
-
-                return file_id_type_0
-            except (TypeError, ValueError, AttributeError, KeyError):
-                pass
-            return cast(None | UUID, data)
-
-        file_id = _parse_file_id(d.pop("fileId"))
-
         id = UUID(d.pop("id"))
-
-        def _parse_image_url(data: object) -> None | str:
-            if data is None:
-                return data
-            return cast(None | str, data)
-
-        image_url = _parse_image_url(d.pop("imageUrl"))
 
         sender_id = UUID(d.pop("senderId"))
 
         sequence = d.pop("sequence")
 
-        type_ = MessageViewType(d.pop("type"))
-
         message_view = cls(
             content=content,
-            context_id=context_id,
-            context_type=context_type,
             conversation_id=conversation_id,
             created_at=created_at,
-            file_id=file_id,
             id=id,
-            image_url=image_url,
             sender_id=sender_id,
             sequence=sequence,
-            type_=type_,
         )
 
         message_view.additional_properties = d

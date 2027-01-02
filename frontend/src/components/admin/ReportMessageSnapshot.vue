@@ -3,7 +3,6 @@ import { formatDateTime } from '@/composables/presentation'
 import { computed } from 'vue'
 import { reportImageUrl } from '@/api/admin'
 import type { Schema } from '@/api/types'
-import { messageTypes } from '@/constants/inbox'
 import BusinessImage from '@/components/shared/BusinessImage.vue'
 
 const props = defineProps<{
@@ -16,7 +15,19 @@ function record(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
 
-const media = new Map<string, string>(Object.entries(messageTypes))
+function evidencePart(part: unknown) {
+  if (!record(part)) return ''
+  switch (part.type) {
+    case 'image': return typeof part.fileId === 'string' && props.files?.includes(part.fileId) ? { fileId: part.fileId } : '[图片]'
+    case 'text': return typeof part.text === 'string' ? part.text : ''
+    case 'task': return '[任务 #' + part.taskId + ']'
+    case 'post': return '[帖子 #' + part.postId + ']'
+    case 'user': return '[同学 #' + part.userId + ']'
+    case 'reply': return '[帖子 #' + part.postId + ' 的回复 #' + part.replyId + ']'
+    default: return ''
+  }
+}
+
 const messages = computed(() => {
   const items: unknown = props.snapshot.messages
   if (!Array.isArray(items)) return []
@@ -24,15 +35,11 @@ const messages = computed(() => {
     id: typeof item.id === 'string' ? item.id : undefined,
     senderId: typeof item.senderId === 'string' ? item.senderId : undefined,
     time: typeof item.createdAt === 'string' ? formatDateTime(item.createdAt) : undefined,
-    text: typeof item.content === 'string' ? item.content : undefined,
-    media: typeof item.type === 'string' ? media.get(item.type) : undefined,
-    isTarget: item.id === props.snapshot.targetMessageId,
-    fileId: typeof item.fileId === 'string' && props.files?.includes(item.fileId) ? item.fileId : undefined,
-    context: typeof item.contextId === 'string' && (item.contextType === 'TASK' || item.contextType === 'POST')
-      ? `${item.contextType === 'TASK' ? '任务' : '帖子'} #${item.contextId}` : undefined
+    parts: Array.isArray(item.parts) ? item.parts.map(evidencePart) : [],
+    isTarget: item.id === props.snapshot.targetMessageId
   }))
 })
-const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !messages.value.some(item => item.fileId === fileId)))
+const remainingFiles = computed(() => (props.files ?? []).filter(id => !messages.value.some(item => item.parts.some(part => typeof part === 'object' && part.fileId === id))))
 </script>
 
 <template>
@@ -45,11 +52,13 @@ const remainingFiles = computed(() => (props.files ?? []).filter(fileId => !mess
         <div class="actions">
           <span>发送人 {{ message.senderId ?? '—' }}</span>
           <el-tag v-if="message.isTarget" type="danger" effect="plain">被举报消息</el-tag>
-          <el-tag v-if="message.media" effect="plain">{{ message.media }}</el-tag>
         </div>
-        <p v-if="message.text" class="preserve-lines">{{ message.text }}</p>
-        <span v-if="message.context" class="muted">来源 {{ message.context }}</span>
-        <BusinessImage v-if="message.fileId" :src="reportImageUrl(reportId, message.fileId)" alt="消息证据图片" class="business-thumbnail" />
+        <div class="preserve-lines">
+          <template v-for="(part, i) in message.parts" :key="i">
+            <BusinessImage v-if="typeof part === 'object'" :src="reportImageUrl(reportId, part.fileId)" alt="消息证据图片" class="business-thumbnail" />
+            <template v-else>{{ part }}</template>
+          </template>
+        </div>
       </el-timeline-item>
     </el-timeline>
     <div v-if="remainingFiles.length" class="actions">

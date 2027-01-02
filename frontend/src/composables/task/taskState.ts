@@ -111,24 +111,22 @@ export function collaborationStage(task: Task, viewer: string | undefined, now: 
   }
 }
 
-export function collaborationTiming(task: Task, viewer?: string, now = Date.now()) {
+export function collaborationDeadline(task: Task, viewer?: string, now = Date.now()) {
   if (task.status === 'IN_PROGRESS') {
-    if (campusTimestamp(task.cancellationAt) <= now) return { deadline: '交付逾期已满 24 小时' }
+    if (campusTimestamp(task.cancellationAt) <= now) return '交付逾期已满 24 小时'
     const pending = pendingRelease(task, now)
     if (pending?.expiresAt) {
       const suffix = pending.initiatorId === viewer ? ' 取消申请到期' : ' 前答复'
       const due = campusTimestamp(task.cancellationAt) < campusTimestamp(pending.expiresAt) ? task.cancellationAt : pending.expiresAt
-      return { deadline: formatDeadlineMoment(due) + suffix }
+      return formatDeadlineMoment(due) + suffix
     }
     if (campusTimestamp(task.deliveryDeadline) < now && task.cancellationAt) {
-      return { deadline: formatDeadlineMoment(task.cancellationAt) + ' 自动取消' }
+      return formatDeadlineMoment(task.cancellationAt) + ' 自动取消'
     }
     const suffix = task.submissions?.[0]?.proof?.rejectedAt ? ' 前补交' : ' 前交付'
-    return { deadline: task.deliveryDeadline && formatDeadlineMoment(task.deliveryDeadline) + suffix }
+    return task.deliveryDeadline && formatDeadlineMoment(task.deliveryDeadline) + suffix
   }
   if (task.status === 'PENDING_CONFIRMATION') {
-    const at = task.submissions?.[0]?.proof?.submittedAt
-    return { time: at && formatDeadlineMoment(at) + ' 提交' }
+    return task.autoConfirmAt && formatDeadlineMoment(task.autoConfirmAt) + ' 自动验收'
   }
-  return {}
 }

@@ -21,7 +21,7 @@ const previousLabel = computed(() => {
   const labels: Record<string, string> = {
     'my-tasks': '我的任务', 'task-detail': '任务详情', 'task-candidates': '申请人',
     'dispute-detail': '平台处理详情',
-    discovery: '发现'
+    discovery: '发现', agent: '校园助手'
   }
   const target = router.resolve(previous.value)
   if (target.name === 'messages') return target.query.tab === 'notifications' ? '通知' : '私信'

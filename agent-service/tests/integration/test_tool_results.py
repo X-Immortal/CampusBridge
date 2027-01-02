@@ -51,6 +51,15 @@ async def test_lost_write_response_does_not_constrain_the_next_call(settings):
         receipts = [r for r in history if r["kind"] == "tool_result"]
         assert [r["toolCallId"] for r in receipts] == ["first", "another", "same"]
         live = [e for e in events if e["type"] == "TOOL_CALL_RESULT"]
+        assert (
+            [e["metadata"]["status"] for e in live]
+            == [r["status"] for r in receipts]
+            == [
+                "error",
+                "success",
+                "success",
+            ]
+        )
         assert [(e["toolCallId"], e["content"]) for e in live] == [
             (r["toolCallId"], r["content"]) for r in receipts
         ]
@@ -85,6 +94,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
     result = json.loads(message.text)
     assert message.status == "error"
     (receipt,) = [e for e in done if e["type"] == "TOOL_CALL_RESULT"]
+    assert receipt["metadata"]["status"] == "error"
     assert receipt["toolCallId"] == "cancel" and json.loads(receipt["content"]) == result
     if isinstance(failure, httpx2.ConnectTimeout):
         assert result["code"] == "SERVICE_UNAVAILABLE" and "outcome" not in result
@@ -93,7 +103,7 @@ async def test_approved_call_reports_connection_rejection_or_uncertainty(agent, 
         assert result["errors"] == []
     else:
         assert result["outcome"] == "unknown"
-    assert len(stub.calls) == 1
+    assert [c[:2] for c in stub.calls] == [("GET", f"/tasks/{business_id(69)}"), ("POST", path)]
     assert not (await thread_detail(client, thread))["pendingInterrupts"]
 
 
@@ -122,29 +132,19 @@ async def test_incomplete_write_response_reports_uncertainty(agent, payload):
 
 async def test_delegated_calls_do_not_prepare_confirmations(agent, monkeypatch):
     client, model, stub = agent
-    thread = await create_thread(client)
-    await client.patch(
-        f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": False}
-    )
-    try:
+    thread = await create_thread(client, confirmImportantActions=False)
 
-        def unexpected(*args, **kwargs):
-            raise AssertionError("Unexpected approval for a delegated tool")
+    def unexpected(*args, **kwargs):
+        raise AssertionError("Unexpected approval for a delegated tool")
 
-        monkeypatch.setattr("campusbridge_agent.harness.approval.approval_detail", unexpected)
-        args = task_fields()
-        model.enqueue(
-            tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two")
-        )
-        _, events = await run(client, thread, "按相同内容各发一份")
-        assert finished(events), events
-        assert [c[:2] for c in stub.calls] == [("POST", "/tasks"), ("POST", "/tasks")]
-        history = (await thread_detail(client, thread))["timeline"]
-        assert not any(m["kind"] == "decision" for m in history)
-    finally:
-        await client.patch(
-            f"{PREFIX}/settings", headers=auth_headers(), json={"confirmImportantActions": True}
-        )
+    monkeypatch.setattr("campusbridge_agent.harness.approval.approval_detail", unexpected)
+    args = task_fields()
+    model.enqueue(tool_call("publish_task", args, "one"), tool_call("publish_task", args, "two"))
+    _, events = await run(client, thread, "按相同内容各发一份")
+    assert finished(events), events
+    assert [c[:2] for c in stub.calls] == [("POST", "/tasks"), ("POST", "/tasks")]
+    history = (await thread_detail(client, thread))["timeline"]
+    assert not any(m["kind"] == "decision" for m in history)
 
 
 def assert_paired_tool_messages(messages):
@@ -233,7 +233,8 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
             graph.config = {**(graph.config or {}), "max_concurrency": 1}
         thread = await create_thread(client)
         canvas = {
-            "surface_id": "notes",
+            "title": "备忘",
+            "summary": "记录待办事项。",
             "components": [{"id": "root", "component": "Text", "text": "备忘"}],
         }
         calls = [
@@ -249,7 +250,10 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         assert events[-1]["type"] == "RUN_ERROR"
         assert events[-1]["code"] == "AUTHENTICATION_REQUIRED"
         assert len(model.calls) == 1
-        assert [call[:2] for call in stub.calls] == [("POST", "/tasks")]
+        assert [call[:2] for call in stub.calls] == [
+            ("GET", f"/tasks/{business_id(69)}"),
+            ("POST", "/tasks"),
+        ]
 
         detail = await thread_detail(client, thread)
         assert detail["executionState"] == "idle" and not detail["pendingInterrupts"]
@@ -259,7 +263,7 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         assert decision["toolCallId"] == "publish" and decision["decision"] == "approve"
         refreshed = auth_headers(sid="renewed")
         saved = await client.patch(
-            f"{PREFIX}/threads/{thread}/canvases/notes",
+            f"{PREFIX}/threads/{thread}/canvases/{detail['activeCanvas']['surfaceId']}",
             json={"revision": 1, "open": False},
             headers=refreshed,
         )
@@ -267,7 +271,7 @@ async def test_expired_approval_closes_all_waiting_calls_and_releases_canvas(set
         _, done = await run(client, thread, forwardedProps={"continue": True}, headers=refreshed)
         assert finished(done)
         assert_paired_tool_messages(model.calls[-1])
-        assert len(stub.calls) == 1
+        assert len(stub.calls) == 2
 
 
 async def test_empty_reviews_return_a_structured_result(agent):

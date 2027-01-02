@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { isUuid } from '@/api/uuid'
 import { useUserBlock } from '@/composables/userRelations'
+import { referenceKinds } from '@/composables/references'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { useBrowsing } from '@/stores/browsing'
 import BrowseLink from '@/components/shared/BrowseLink.vue'
@@ -11,8 +12,9 @@ import { markConversationRead } from '@/api/chat'
 import type { Schema } from '@/api/types'
 import LoadState from '@/components/shared/LoadState.vue'
 import { chatTimeDivider } from '@/composables/presentation'
-import { useChatTitles } from '@/composables/useChatTitles'
+import { type ChatSource, useChatTitles } from '@/composables/useChatTitles'
 import ReportButton from '@/components/report/ReportButton.vue'
+import ImageDropZone from '@/components/shared/ImageDropZone.vue'
 import ChatMessage from './ChatMessage.vue'
 import MessageComposer from './MessageComposer.vue'
 import { useChatThread } from '@/composables/useChatThread'
@@ -41,15 +43,17 @@ const {
 const { blocked, refreshBlock, toggleBlock: changeBlock } = useUserBlock(() => data.value?.peerUserId, run)
 const threadPanel = ref<HTMLElement>()
 const chatLog = ref<HTMLElement>()
+const composer = ref<InstanceType<typeof MessageComposer>>()
 const reportRef = ref<InstanceType<typeof ReportButton>>()
 
-const context = computed<Schema<'MessageContext'> | undefined>(() => {
-  const { contextType, contextId } = route.query
-  if ((contextType === 'POST' || contextType === 'TASK') && isUuid(contextId)) return { type: contextType, id: contextId }
+const source = computed<ChatSource | undefined>(() => {
+  const { taskId, postId } = route.query
+  if (isUuid(taskId)) return { type: 'task', taskId }
+  if (isUuid(postId)) return { type: 'post', postId }
   return undefined
 })
 
-const titleFor = useChatTitles(messages, context)
+const titleFor = useChatTitles(messages, source)
 const rows = computed(() => {
   const now = Date.now()
   return messages.value.map((message, index, list) => {
@@ -70,10 +74,10 @@ async function reportMessage(messageId: string) {
   messageReport.value?.open()
 }
 
-async function clearContext() {
+async function clearSource() {
   const query = { ...route.query }
-  delete query.contextType
-  delete query.contextId
+  delete query.taskId
+  delete query.postId
   await router.replace({ query })
 }
 
@@ -148,7 +152,8 @@ void reload()
     <ArrowLeft :size="18" />返回会话列表
   </router-link>
   <LoadState skeleton="chat" :loading="loading" :error="error" :empty="!data" @retry="reload">
-    <div v-if="data" class="thread-pane">
+    <ImageDropZone v-if="data" class="thread-pane" :disabled="blocked || composer?.imagesFull"
+      @files="(files, event) => composer?.selectImages(files, event)">
       <header class="thread-header">
         <router-link class="mobile-back" :to="{ name: 'messages', query: { tab: 'private' } }" aria-label="返回会话列表">
           <ArrowLeft :size="20" />
@@ -205,7 +210,7 @@ void reload()
           <template v-for="{ message, own, name, avatar, divider } in rows" :key="message.id">
             <time v-if="divider" class="chat-time" :datetime="message.createdAt">{{ divider }}</time>
             <ChatMessage
-              :message="message" :context-title="titleFor(message.contextType, message.contextId)"
+              :message="message" :title-for="titleFor"
               :own="own" :name="name" :avatar="avatar"
               :read="message.sequence <= peerReadSequence" @report="reportMessage"
             />
@@ -213,14 +218,15 @@ void reload()
         </div>
       </div>
       <ReportButton ref="messageReport" target-type="MESSAGE" :target-id="reportedId" hide-trigger
-        :summary="reportedMessage?.type === 'IMAGE' ? '来自' + (data.peerNickname || '对方') + '的图片' : reportedMessage?.content" />
+        :summary="reportedMessage?.content.map(part =>
+          part.type === 'text' ? part.text : part.type === 'image' ? '[图片]' : '[' + referenceKinds[part.type].name + ']').join('')" />
       <footer class="thread-composer">
-        <MessageComposer
-          :conversation-id="id" :context="context" :context-title="titleFor(context?.type, context?.id)"
-          :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-context="clearContext"
+        <MessageComposer ref="composer"
+          :conversation-id="id" :source="source" :source-title="source && titleFor(source)"
+          :blocked="blocked" @sent="sent" @typing="indicateTyping" @clear-source="clearSource"
         />
       </footer>
-    </div>
+    </ImageDropZone>
   </LoadState>
 </template>
 
@@ -252,7 +258,7 @@ void reload()
 .peer-status.online::before { background: var(--color-success); }
 .thread-header__tools { display: flex; margin-left: auto; flex: none; }
 .thread-more-btn { background: none; border: none; color: var(--color-text-secondary); width: 34px; border-radius: 8px; }
-.thread-more-btn:hover { background: var(--color-surface-muted); }
+.thread-more-btn:enabled:is(:hover, :focus-visible, [aria-expanded="true"]) { background: var(--color-brand-soft); color: var(--color-brand); }
 .menu-item-icon { margin-right: 7px; color: var(--color-text-muted); }
 .is-danger { color: var(--color-danger-text); }
 .thread-alert { border-radius: 0; border-inline: none; flex: none; }
@@ -260,9 +266,7 @@ void reload()
 .chat-log { display: flex; flex-direction: column; gap: 14px; padding: 17px 26px 18px; }
 .chat-time {
   align-self: center;
-  padding: 2px 9px;
-  border-radius: 12px;
-  background: #e2e5ed;
+  padding-block: 2px;
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
   line-height: 1.5;
@@ -275,7 +279,7 @@ void reload()
   color: var(--color-text-muted);
   font-size: var(--font-size-xs);
 }
-.thread-composer { background: var(--color-surface); border-top: 1px solid var(--chat-divider); }
+.thread-composer { position: relative; z-index: 2; background: var(--color-surface); border-top: 1px solid var(--chat-divider); }
 @media (max-width: 780px) {
   .mobile-back { display: inline-flex; }
   .thread-header { padding: 0 14px; height: 54px; gap: 8px; }

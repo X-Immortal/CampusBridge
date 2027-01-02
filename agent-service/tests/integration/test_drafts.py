@@ -48,13 +48,7 @@ async def test_read_two_drafts_and_edit_the_first_twice(agent):
     _, events = await run(
         client,
         thread,
-        "比较两份，给甲加五块，地点再改成北门",
-        forwardedProps={
-            "references": [
-                {"type": "draft", "draftId": business_id(7), "draftVersion": 1},
-                {"type": "draft", "draftId": business_id(8), "draftVersion": 1},
-            ]
-        },
+        f"比较[甲](cb://draft/{business_id(7)}?version=1)和[乙](cb://draft/{business_id(8)}?version=1)，给甲加五块，地点再改成北门",
     )
     assert finished(events), events
     assert [(m, path) for m, path, *_ in stub.calls] == [
@@ -135,7 +129,7 @@ async def test_draft_conflict_is_returned_to_model_before_any_new_lookup(agent):
     )
     _, done = await run(client, thread, "草稿报酬加五块")
     assert finished(done)
-    assert "RESOURCE_CONFLICT" in model.calls[1][-2].text
+    assert "RESOURCE_CONFLICT" in model.calls[1][-1].text
     assert [c[0] for c in stub.calls] == ["PUT", "GET", "PUT"]
     assert (
         stub.drafts[business_id(7)]["location"] == "北门"
@@ -160,12 +154,12 @@ async def test_identical_draft_saves_are_independent_calls(agent, parallel):
     assert [c[0] for c in stub.calls] == ["POST", "POST"]
     history = (await thread_detail(client, thread))["timeline"]
     results = {
-        i["toolCallId"]: json.loads(i["content"])["id"]
-        for i in history
-        if i["kind"] == "tool_result"
+        i["toolCallId"]: json.loads(i["content"]) for i in history if i["kind"] == "tool_result"
     }
+    if not parallel:
+        assert results.pop("question") == {}
     assert results.keys() == {"a", "b"}
-    assert set(results.values()) == {business_id(100), business_id(101)}
+    assert {draft["id"] for draft in results.values()} == {business_id(100), business_id(101)}
 
 
 async def test_question_reply_can_refer_to_another_draft(agent):
@@ -184,16 +178,16 @@ async def test_question_reply_can_refer_to_another_draft(agent):
     _, asked = await run(
         client,
         thread,
-        "改一下校区",
-        forwardedProps={
-            "references": [{"type": "draft", "draftId": business_id(7), "draftVersion": 1}]
-        },
+        f"改一下校区[甲](cb://draft/{business_id(7)}?version=1)",
     )
     _, events = await run(client, thread, resume=answer(asked, "改的是 8 号草稿，鼓楼"))
     assert finished(events), events
     assert [c[:2] for c in stub.calls] == [("PUT", f"/task-drafts/{business_id(8)}")]
     assert stub.drafts[business_id(8)]["campus"] == "鼓楼"
-    assert any("改一下校区" in m.text and business_id(7) in m.text for m in model.calls[-1])
+    assert any(
+        "改一下校区" in m.text and f"cb://draft/{business_id(7)}?version=1" in m.text
+        for m in model.calls[-1]
+    )
 
 
 @pytest.mark.parametrize(
@@ -211,10 +205,7 @@ async def test_incomplete_draft_target_is_a_parameter_error(agent, args):
     _, events = await run(
         client,
         thread,
-        "更新草稿",
-        forwardedProps={
-            "references": [{"type": "draft", "draftId": business_id(7), "draftVersion": 1}]
-        },
+        f"更新草稿[甲](cb://draft/{business_id(7)}?version=1)",
     )
     assert finished(events), events
     assert not stub.calls

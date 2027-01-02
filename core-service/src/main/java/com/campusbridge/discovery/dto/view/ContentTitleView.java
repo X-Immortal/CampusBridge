@@ -1,7 +1,8 @@
 package com.campusbridge.discovery.dto.view;
 
-import com.campusbridge.discovery.enums.ContentItemType;
 import java.util.UUID;
+import org.jspecify.annotations.Nullable;
 
-public record ContentTitleView(ContentItemType type, UUID id, String title) {
+public record ContentTitleView(Kind type, UUID id, String title, @Nullable UUID postId) {
+    public enum Kind { TASK, POST, USER, REPLY }
 }

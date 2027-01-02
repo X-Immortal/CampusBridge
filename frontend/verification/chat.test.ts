@@ -109,25 +109,27 @@ it('同页引用去重，帖子与任务同号时分别匹配，省略的标题�
   const scope = effectScope()
   const adapter = http.defaults.adapter
   t.after(() => { scope.stop(); http.defaults.adapter = adapter })
-  const messages = ref<Pick<Schema<'MessageView'>, 'contextType' | 'contextId'>[]>([
-    { contextType: null, contextId: null },
-    { contextType: 'TASK', contextId: uuid(7) }, { contextType: 'TASK', contextId: uuid(7) },
-    { contextType: 'TASK', contextId: uuid(8) }, { contextType: 'POST', contextId: uuid(7) }
+  const messages = ref<Pick<Schema<'MessageView'>, 'content'>[]>([
+    { content: [{ type: 'image', fileId: uuid(9), imageUrl: `/api/v1/conversations/${uuid(3)}/messages/${uuid(1)}/images/${uuid(9)}` }] },
+    { content: [{ type: 'task', taskId: uuid(7) }, { type: 'task', taskId: uuid(7) }] },
+    { content: [{ type: 'task', taskId: uuid(8) }, { type: 'post', postId: uuid(7) }, { type: 'reply', postId: uuid(7), replyId: uuid(3) }] }
   ])
   const calls: unknown[] = []
   http.defaults.adapter = async config => {
     calls.push(config.params)
-    const data = [{ type: 'POST', id: uuid(7), title: '旧书交流' }, { type: 'TASK', id: uuid(7), title: '取回旧书' }]
+    const data = [{ type: 'POST', id: uuid(7), title: '旧书交流' }, { type: 'TASK', id: uuid(7), title: '取回旧书' },
+      { type: 'REPLY', id: uuid(3), postId: uuid(9), title: '其他帖子的回复' }]
     return { config, data: { code: 'SUCCESS', data }, status: 200, headers: {}, statusText: 'OK' }
   }
-  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'TASK', id: uuid(7) })))!
+  const titleFor = scope.run(() => useChatTitles(messages, ref({ type: 'task', taskId: uuid(7) })))!
   await setImmediate()
-  assert.equal(titleFor('TASK', uuid(7)), '取回旧书')
-  assert.equal(titleFor('POST', uuid(7)), '旧书交流')
-  assert.equal(titleFor('TASK', uuid(8)), null)
-  messages.value = [...messages.value, { contextType: 'POST', contextId: uuid(7) }]
+  assert.equal(titleFor({ type: 'task', taskId: uuid(7) }), '取回旧书')
+  assert.equal(titleFor({ type: 'post', postId: uuid(7) }), '旧书交流')
+  assert.equal(titleFor({ type: 'task', taskId: uuid(8) }), null)
+  assert.equal(titleFor({ type: 'reply', postId: uuid(7), replyId: uuid(3) }), null)
+  messages.value = [...messages.value, { content: [{ type: 'post', postId: uuid(7) }] }]
   await setImmediate()
-  assert.deepEqual(calls, [{ taskIds: [uuid(7), uuid(8)], postIds: [uuid(7)] }])
+  assert.deepEqual(calls, [{ taskIds: [uuid(7), uuid(8)], postIds: [uuid(7)], userIds: [], replyIds: [uuid(3)] }])
 })
 
 it('私信帧仅接收当前帧声明的会话消息，忽略损坏或缺少编号的消息', () => {

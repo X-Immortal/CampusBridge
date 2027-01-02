@@ -1,41 +1,42 @@
 package com.campusbridge.chat.controller;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import com.campusbridge.common.web.ApiResponse;
-import com.campusbridge.common.page.PageQuery;
-import com.campusbridge.common.page.PagedResult;
-import com.campusbridge.common.error.FieldValidationException;
+import com.campusbridge.account.security.UserPrincipal;
 import com.campusbridge.chat.dto.query.MessageQuery;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
-import com.campusbridge.chat.dto.request.MessageContext;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.chat.dto.view.MessagePage;
-import com.campusbridge.chat.dto.view.ReadAllConversationsView;
-import com.campusbridge.common.web.UnreadCountView;
 import com.campusbridge.chat.dto.view.MessageView;
+import com.campusbridge.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.chat.service.ConversationService;
-import com.campusbridge.account.security.UserPrincipal;
+import com.campusbridge.common.error.FieldValidationException;
+import com.campusbridge.common.page.PageQuery;
+import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiResponse;
+import com.campusbridge.common.web.UnreadCountView;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.Parameter;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Size;
+import java.util.List;
 import java.util.UUID;
+import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
-import org.springframework.web.bind.annotation.RequestPart;
-import org.springframework.web.multipart.MultipartFile;
-import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ModelAttribute;
+import org.springframework.web.bind.annotation.RequestPart;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.multipart.MultipartFile;
 
 @Tag(name = "私聊")
 @RestController
@@ -91,7 +92,7 @@ public class ConversationController {
 
     @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "发送文字消息")
+    @Operation(summary = "发送文字与引用")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
@@ -101,25 +102,25 @@ public class ConversationController {
             @Valid @RequestBody SendMessageRequest request) {
         UUID currentUserId = principal.getUserId();
         return ApiResponse.success(
-                conversationService.sendMessage(currentUserId, conversationId, request));
+                conversationService.sendMessage(currentUserId, conversationId, request, List.of()));
     }
 
-    @PostMapping(value = "/{conversationId}/messages/image", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @PostMapping(value = "/{conversationId}/messages", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "发送图片消息")
+    @Operation(summary = "发送带图片的消息")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "403")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "404")
-    public ApiResponse<MessageView> sendImageMessage(
+    public ApiResponse<MessageView> sendMessageWithImages(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID conversationId,
-            @RequestPart("file") MultipartFile file,
-            @Valid @RequestPart(value = "context", required = false) MessageContext context) {
-        return ApiResponse.success(conversationService.sendImageMessage(
-                principal.getUserId(), conversationId, file, context));
+            @Valid @RequestPart("data") SendMessageRequest request,
+            @RequestPart("files") @Size(min = 1, max = 9) List<MultipartFile> files) {
+        return ApiResponse.success(conversationService.sendMessage(
+                principal.getUserId(), conversationId, request, files));
     }
 
-    @GetMapping("/{conversationId}/messages/{messageId}/image")
+    @GetMapping("/{conversationId}/messages/{messageId}/images/{fileId}")
     @Operation(summary = "读取私聊图片")
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "200", useReturnTypeSchema = true)
     @io.swagger.v3.oas.annotations.responses.ApiResponse(responseCode = "400")
@@ -127,8 +128,9 @@ public class ConversationController {
     public ResponseEntity<Resource> readMessageImage(
             @Parameter(hidden = true) @AuthenticationPrincipal UserPrincipal principal,
             @PathVariable UUID conversationId,
-            @PathVariable UUID messageId) {
-        return conversationService.readImage(principal.getUserId(), conversationId, messageId).toResponse();
+            @PathVariable UUID messageId,
+            @PathVariable UUID fileId) {
+        return conversationService.readImage(principal.getUserId(), conversationId, messageId, fileId).toResponse();
     }
 
     @PostMapping("/read-all")

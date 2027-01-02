@@ -185,7 +185,7 @@ browserTest('从帖子和同学搜索进入同一会话，只有帖子入口带�
   await page.getByRole('button', { name: '私信', exact: true }).click()
   const quote = page.getByRole('button', { name: '取消引用' })
   await quote.waitFor()
-  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { contextType: 'POST', contextId: uuid(1) })
+  assert.deepEqual(Object.fromEntries(new URL(page.url()).searchParams), { postId: uuid(1) })
   const search = page.getByPlaceholder('搜索同学昵称')
   await search.fill('小林')
   await search.press('Enter')

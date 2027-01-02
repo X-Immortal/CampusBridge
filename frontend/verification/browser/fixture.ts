@@ -2,7 +2,7 @@ import { uuid } from '../uuid'
 import type { Schema } from '@/api/types'
 import assert from 'node:assert/strict'
 import { after, it } from 'node:test'
-import { chromium, type Browser, type Page, type Route, type Locator, type Request } from 'playwright'
+import { chromium, type Browser, type BrowserContextOptions, type Page, type Route, type Locator, type Request } from 'playwright'
 import { preview, type PreviewServer } from 'vite'
 
 let server: PreviewServer
@@ -11,6 +11,22 @@ let browser: Browser
 export const me = { id: uuid(2), userId: uuid(2), role: 'USER', nickname: '小陈', verified: true }
 export const token = 'test.' + btoa(JSON.stringify({ sub: uuid(2), sid: 'test', role: me.role, verified: true })) + '.test'
 export const image = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+yWhsAAAAASUVORK5CYII=', 'base64')
+
+export function imageTransfer(page: Page, ...images: Buffer[]) {
+  return page.evaluateHandle(files => {
+    const data = new DataTransfer()
+    files.forEach((bytes, i) => data.items.add(new File([new Uint8Array(bytes)], i + '.png', { type: 'image/png' })))
+    return data
+  }, images.map(file => [...file]))
+}
+
+export async function pasteImage(input: Locator, file: Buffer = image) {
+  const clipboard = await imageTransfer(input.page(), file)
+  await input.evaluate((el, clipboardData) => {
+    el.dispatchEvent(new ClipboardEvent('paste', { clipboardData, bubbles: true, cancelable: true }))
+  }, clipboard)
+}
+
 export const post = {
   id: uuid(1), authorId: uuid(2), authorName: me.nickname, authorAvatarUrl: null, title: '同学们在哪里自习', content: '有没有推荐的地方？',
   status: 'PUBLISHED', viewerLiked: false, viewerMarked: false, likeCount: 3, markCount: 0, replyCount: 0,
@@ -35,11 +51,11 @@ export function siteUrl(path = '/') {
   return new URL(path, server.resolvedUrls!.local[0]).href
 }
 
-export function browserTest(name: string, run: (page: Page) => Promise<void>) {
+export function browserTest(name: string, run: (page: Page) => Promise<void>, options: BrowserContextOptions = {}) {
   it(name, async t => {
     server ??= await preview({ preview: { host: '127.0.0.1', port: 0, open: false, proxy: {} } })
     browser ??= await chromium.launch()
-    const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN' })
+    const context = await browser.newContext({ baseURL: siteUrl(), locale: 'zh-CN', ...options })
     t.after(() => context.close())
     context.setDefaultTimeout(8000)
     const errors: Error[] = []

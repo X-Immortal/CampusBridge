@@ -157,7 +157,8 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
       UNION ALL SELECT pf.file_id, p.created_at FROM post_files pf JOIN posts p ON p.id=pf.post_id
       UNION ALL SELECT pf.file_id, p.submitted_at FROM completion_proof_files pf JOIN completion_proofs p ON p.id=pf.proof_id
       UNION ALL SELECT file_id, created_at FROM task_dispute_files
-      UNION ALL SELECT file_id, created_at FROM messages
+      UNION ALL SELECT UUID_TO_BIN(part.file_id), m.created_at FROM messages m
+        JOIN JSON_TABLE(m.content, '$[*]' COLUMNS (file_id CHAR(36) PATH '$.fileId')) part ON TRUE
     ) attachments ON attachments.file_id=f.id WHERE f.created_at>attachments.used_at)
   AND NOT EXISTS (
     SELECT 1 FROM tasks t
@@ -234,10 +235,13 @@ SELECT (SELECT COUNT(*) FROM information_schema.tables
        OR m.message_sequence<>(SELECT COUNT(*) FROM messages t WHERE t.conversation_id=c.id))
   AND NOT EXISTS (
     SELECT 1 FROM messages m JOIN conversations c ON c.id=m.conversation_id
-    LEFT JOIN posts p ON m.context_type='POST' AND p.id=m.context_id
-    LEFT JOIN tasks t ON m.context_type='TASK' AND t.id=m.context_id
+    LEFT JOIN JSON_TABLE(m.content, '$[*]' COLUMNS (
+      kind VARCHAR(16) PATH '$.type', post_id CHAR(36) PATH '$.postId', task_id CHAR(36) PATH '$.taskId'
+    )) part ON TRUE
+    LEFT JOIN posts p ON p.id=UUID_TO_BIN(part.post_id)
+    LEFT JOIN tasks t ON t.id=UUID_TO_BIN(part.task_id)
     WHERE m.sender_id NOT IN (c.user_a_id,c.user_b_id) OR m.created_at<c.created_at
-       OR (m.context_type IS NOT NULL AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
+       OR (part.kind IN ('post','task') AND (COALESCE(p.id,t.id) IS NULL OR m.created_at<COALESCE(p.created_at,t.created_at))))
   AND NOT EXISTS (
     SELECT 1 FROM conversations c WHERE 2<>(
       SELECT COUNT(*) FROM conversation_participants cp JOIN messages m ON cp.last_read_sequence=m.message_sequence

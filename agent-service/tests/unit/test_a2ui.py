@@ -9,9 +9,9 @@ from a2ui.utils.renderer_state import RendererState
 from langchain_core.utils.function_calling import convert_to_openai_tool
 from support import business_id
 
-from campusbridge_agent.canvas.tools import canvas_tools
 from campusbridge_agent.harness.inputs import UserAction
 from campusbridge_agent.schemas import JsonObject
+from campusbridge_agent.surfaces.tools import surface_tools
 from campusbridge_agent.ui import catalog
 from campusbridge_agent.ui.operations import (
     Operations,
@@ -20,7 +20,6 @@ from campusbridge_agent.ui.operations import (
     patch_operation,
     surface_operations,
 )
-from campusbridge_agent.ui.tools import show_ui
 
 
 def render(components, data=None):
@@ -36,8 +35,9 @@ def test_client_and_model_tools_share_the_sdk_catalog():
     assert allowed <= set(BasicCatalog().components)
     schemas = {
         tool.name: convert_to_openai_tool(tool)["function"]["parameters"]
-        for tool in [show_ui, *canvas_tools(Mock())]
+        for tool in surface_tools(Mock())
     }
+    assert not schemas["list_canvases"]["properties"]
     assert set(schemas["get_canvas"]["properties"]) == {"surface_id"}
     assert set(schemas["update_canvas"]["required"]) == {"surface_id", "revision"}
     for name in ("show_ui", "open_canvas", "update_canvas"):
@@ -51,16 +51,14 @@ def test_skill_example_accepts_an_empty_field_and_submits_the_actual_value():
     text = skill.read_text()
     args = json.loads(text.split("```json")[1].split("```")[0])
     state = RendererState([catalog.CAMPUS])
-    operations = surface_operations(**args)
+    operations = surface_operations(business_id(80), **args)
     state.commit(Operations.validate_python(operations))
-    surface = state.get_surface(args["surface_id"])
+    surface = state.get_surface(business_id(80))
     assert surface is not None and not surface.send_data_model
     surface.data_model.set("/location", "东门")
     send = next(c for c in surface.components_model.values if c.type == "Button")
     resolved = DataContext(surface).resolve_action(send.properties["action"])
-    action = UserAction(
-        surfaceId=args["surface_id"], sourceComponentId=send.id, **resolved["event"]
-    )
+    action = UserAction(surfaceId=business_id(80), sourceComponentId=send.id, **resolved["event"])
     assert json.loads(action.content)["context"] == {"location": "东门"}
 
 
@@ -101,7 +99,7 @@ def test_catalog_checks_functions_and_accepts_dynamic_event_context():
     }
     submitted = UserAction(
         name="choose",
-        surfaceId="demo",
+        surfaceId=business_id(80),
         sourceComponentId="root",
         context={"proofId": business_id(7), "extra": {"ids": [8, 9]}},
     )

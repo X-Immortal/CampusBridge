@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import AskAgent from '@/components/agent/AskAgent.vue'
 import StatusBanner from '@/components/shared/StatusBanner.vue'
 import { announceChange, refreshOnChange } from '@/composables/tabChanges'
 import { useBrowsing } from '@/stores/browsing'
@@ -16,7 +17,7 @@ import { getUserHomepage } from '@/api/account'
 import { setUserFollowing } from '@/composables/userRelations'
 import type { Schema } from '@/api/types'
 import { formatDateTime, formatRelativeTime } from '@/composables/presentation'
-import PostGallery from '@/components/community/PostGallery.vue'
+import BusinessGallery from '@/components/shared/BusinessGallery.vue'
 import UnavailableContent from '@/components/shared/UnavailableContent.vue'
 import LoadState from '@/components/shared/LoadState.vue'
 import UserAvatar from '@/components/shared/UserAvatar.vue'
@@ -108,7 +109,6 @@ watch([authorId, () => session.sessionVersion], ([current]) => {
 
 const gallery = ref<HTMLElement>()
 const images = computed(() => data.value?.images?.flatMap(image => image.fileUrl || []) ?? [])
-const chatContext = computed<Schema<'MessageContext'>>(() => ({ type: 'POST', id: id.value }))
 
 async function locateComment(replyId?: string) {
   const target = document.getElementById(replyId ? `reply-${replyId}` : 'post-replies')
@@ -209,7 +209,7 @@ async function remove() {
                     >
                       {{ authorProfile?.mutualFollow ? '互相关注' : authorProfile?.followedByCurrentUser ? '已关注' : '关注' }}
                     </el-button>
-                    <ChatStartButton :peer-id="post.authorId" :context="chatContext" size="default" />
+                    <ChatStartButton :peer-id="post.authorId" :source="{ type: 'post', postId: id }" size="default" />
                   </div>
                 </div>
                 <h2 class="post-article__title">{{ post.title }}</h2>
@@ -218,7 +218,7 @@ async function remove() {
               <div class="post-article__body">
                 <div class="preserve-lines post-article__text">{{ post.content }}</div>
                 <div v-if="images.length" ref="gallery" class="post-gallery" :class="{ 'post-gallery--single': images.length === 1 }">
-                  <PostGallery :key="post.id" :images="images" :title="post.title"
+                  <BusinessGallery direct :key="post.id" :images="images" :alt="(post.title || '帖子') + '，配图'"
                     :lazy="!route.query.reply && route.hash !== '#post-replies'" />
                 </div>
               </div>
@@ -247,6 +247,7 @@ async function remove() {
                     <router-link v-if="marked && session.identity" class="action-link" :to="{ name: 'user-profile', params: { userId: session.identity.id }, query: { tab: 'marked' } }">我的收藏</router-link>
                   </template>
 
+                  <AskAgent :label="post.title" :reference="{ type: 'post', postId: post.id }" />
                   <ReportButton v-if="!owner && publicPost" target-type="POST" :target-id="post.id" :summary="post.title" />
 
                   <el-dropdown v-if="owner" trigger="click" placement="bottom-end" @command="handlePostCommand">

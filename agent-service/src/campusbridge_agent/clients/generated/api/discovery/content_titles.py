@@ -17,6 +17,8 @@ def _get_kwargs(
     *,
     task_ids: list[UUID] | Unset = UNSET,
     post_ids: list[UUID] | Unset = UNSET,
+    user_ids: list[UUID] | Unset = UNSET,
+    reply_ids: list[UUID] | Unset = UNSET,
 ) -> dict[str, Any]:
 
     params: dict[str, Any] = {}
@@ -38,6 +40,24 @@ def _get_kwargs(
             json_post_ids.append(post_ids_item)
 
     params["postIds"] = json_post_ids
+
+    json_user_ids: list[str] | Unset = UNSET
+    if not isinstance(user_ids, Unset):
+        json_user_ids = []
+        for user_ids_item_data in user_ids:
+            user_ids_item = str(user_ids_item_data)
+            json_user_ids.append(user_ids_item)
+
+    params["userIds"] = json_user_ids
+
+    json_reply_ids: list[str] | Unset = UNSET
+    if not isinstance(reply_ids, Unset):
+        json_reply_ids = []
+        for reply_ids_item_data in reply_ids:
+            reply_ids_item = str(reply_ids_item_data)
+            json_reply_ids.append(reply_ids_item)
+
+    params["replyIds"] = json_reply_ids
 
     params = {k: v for k, v in params.items() if v is not UNSET and v is not None}
 
@@ -85,12 +105,16 @@ def sync_detailed(
     client: AuthenticatedClient,
     task_ids: list[UUID] | Unset = UNSET,
     post_ids: list[UUID] | Unset = UNSET,
+    user_ids: list[UUID] | Unset = UNSET,
+    reply_ids: list[UUID] | Unset = UNSET,
 ) -> Response[ApiResponseListContentTitleView | ErrorResponse]:
-    """批量查询当前用户可见的任务与帖子标题
+    """批量查询可见的任务、帖子、同学与回复名称
 
     Args:
         task_ids (list[UUID] | Unset):
         post_ids (list[UUID] | Unset):
+        user_ids (list[UUID] | Unset):
+        reply_ids (list[UUID] | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -103,6 +127,8 @@ def sync_detailed(
     kwargs = _get_kwargs(
         task_ids=task_ids,
         post_ids=post_ids,
+        user_ids=user_ids,
+        reply_ids=reply_ids,
     )
 
     response = client.get_httpx_client().request(
@@ -117,12 +143,16 @@ def sync(
     client: AuthenticatedClient,
     task_ids: list[UUID] | Unset = UNSET,
     post_ids: list[UUID] | Unset = UNSET,
+    user_ids: list[UUID] | Unset = UNSET,
+    reply_ids: list[UUID] | Unset = UNSET,
 ) -> ApiResponseListContentTitleView | ErrorResponse | None:
-    """批量查询当前用户可见的任务与帖子标题
+    """批量查询可见的任务、帖子、同学与回复名称
 
     Args:
         task_ids (list[UUID] | Unset):
         post_ids (list[UUID] | Unset):
+        user_ids (list[UUID] | Unset):
+        reply_ids (list[UUID] | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -136,6 +166,8 @@ def sync(
         client=client,
         task_ids=task_ids,
         post_ids=post_ids,
+        user_ids=user_ids,
+        reply_ids=reply_ids,
     ).parsed
 
 
@@ -144,12 +176,16 @@ async def asyncio_detailed(
     client: AuthenticatedClient,
     task_ids: list[UUID] | Unset = UNSET,
     post_ids: list[UUID] | Unset = UNSET,
+    user_ids: list[UUID] | Unset = UNSET,
+    reply_ids: list[UUID] | Unset = UNSET,
 ) -> Response[ApiResponseListContentTitleView | ErrorResponse]:
-    """批量查询当前用户可见的任务与帖子标题
+    """批量查询可见的任务、帖子、同学与回复名称
 
     Args:
         task_ids (list[UUID] | Unset):
         post_ids (list[UUID] | Unset):
+        user_ids (list[UUID] | Unset):
+        reply_ids (list[UUID] | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -162,6 +198,8 @@ async def asyncio_detailed(
     kwargs = _get_kwargs(
         task_ids=task_ids,
         post_ids=post_ids,
+        user_ids=user_ids,
+        reply_ids=reply_ids,
     )
 
     response = await client.get_async_httpx_client().request(**kwargs)
@@ -174,12 +212,16 @@ async def asyncio(
     client: AuthenticatedClient,
     task_ids: list[UUID] | Unset = UNSET,
     post_ids: list[UUID] | Unset = UNSET,
+    user_ids: list[UUID] | Unset = UNSET,
+    reply_ids: list[UUID] | Unset = UNSET,
 ) -> ApiResponseListContentTitleView | ErrorResponse | None:
-    """批量查询当前用户可见的任务与帖子标题
+    """批量查询可见的任务、帖子、同学与回复名称
 
     Args:
         task_ids (list[UUID] | Unset):
         post_ids (list[UUID] | Unset):
+        user_ids (list[UUID] | Unset):
+        reply_ids (list[UUID] | Unset):
 
     Raises:
         errors.UnexpectedStatus: If the server returns an undocumented status code and Client.raise_on_unexpected_status is True.
@@ -194,5 +236,7 @@ async def asyncio(
             client=client,
             task_ids=task_ids,
             post_ids=post_ids,
+            user_ids=user_ids,
+            reply_ids=reply_ids,
         )
     ).parsed

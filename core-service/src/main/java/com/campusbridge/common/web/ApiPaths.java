@@ -29,8 +29,8 @@ public final class ApiPaths {
         return prefix + "/verifications/" + verificationId + "/image";
     }
 
-    public String messageImage(UUID conversationId, UUID messageId) {
-        return prefix + "/conversations/" + conversationId + "/messages/" + messageId + "/image";
+    public String messageImage(UUID conversationId, UUID messageId, UUID fileId) {
+        return prefix + "/conversations/" + conversationId + "/messages/" + messageId + "/images/" + fileId;
     }
 
     public String disputeImage(UUID disputeId, UUID fileId) {

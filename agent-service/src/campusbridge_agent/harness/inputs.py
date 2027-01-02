@@ -29,26 +29,32 @@ from pydantic import (
 )
 
 from campusbridge_agent.errors import AgentErrorCode, ApiError
-from campusbridge_agent.harness.state import ApprovalReply, snapshot_messages
+from campusbridge_agent.harness.state import (
+    ApprovalDecision,
+    ApprovalReply,
+    ApprovalResume,
+    can_continue,
+    snapshot_messages,
+)
 from campusbridge_agent.messages import (
     ANSWER,
     Answer,
+    ApprovalRequest,
     CanvasContext,
     InterruptValue,
     MessageMetadata,
-    QuestionAnswer,
     QuestionCard,
-    QuestionMode,
     interrupt_value,
+    turn_start,
 )
 from campusbridge_agent.runtime import AgentRuntimeContext, PreparedRun, RunState
 from campusbridge_agent.schemas import (
     INPUT_LIMIT,
     ApiInput,
-    BusinessReference,
     Identifier,
     JsonObject,
     PositiveVersion,
+    ResourceId,
 )
 
 USER_TEXT = TypeAdapter(
@@ -59,6 +65,7 @@ USER_TEXT = TypeAdapter(
 class UserAction(A2uiClientAction):
     """Clients may omit the action timestamp and empty context."""
 
+    surface_id: ResourceId = Field(alias="surfaceId")
     timestamp: str = ""
     context: JsonObject = Field(default_factory=dict)
 
@@ -74,18 +81,15 @@ class UserAction(A2uiClientAction):
 
 
 class ForwardedProps(ApiInput):
-    user_action: UserAction | QuestionAnswer | None = None
-    references: list[BusinessReference] = Field(default_factory=list[BusinessReference])
+    user_action: UserAction | None = None
     a2ui_client_data_model: A2uiClientDataModel | None = Field(
         default=None, alias="a2uiClientDataModel"
     )
-    canvas_revisions: dict[Identifier, PositiveVersion] = Field(default_factory=dict)
+    canvas_revisions: dict[ResourceId, PositiveVersion] = Field(default_factory=dict, max_length=1)
     continuing: StrictBool = Field(default=False, alias="continue")
 
     @model_validator(mode="after")
     def check_context(self) -> Self:
-        if self.references and isinstance(self.user_action, QuestionAnswer):
-            raise ValueError("提问答复只关联原问题，请另发消息附加业务对象")
         surfaces = self.a2ui_client_data_model.surfaces if self.a2ui_client_data_model else {}
         if surfaces.keys() != self.canvas_revisions.keys():
             raise ValueError("请为每份 Canvas 数据提供所见修订号")
@@ -105,12 +109,13 @@ class SteerInput(ApiInput):
 
 
 class StreamInput(RunAgentInput):
+    thread_id: ResourceId
     run_id: Identifier
     messages: list[Message] = Field(max_length=1)
     forwarded_props: ForwardedProps | None = None
 
     @property
-    def user_action(self) -> UserAction | QuestionAnswer | None:
+    def user_action(self) -> UserAction | None:
         return self.forwarded_props.user_action if self.forwarded_props else None
 
     @property
@@ -193,7 +198,6 @@ def read_answer(card: QuestionCard, value: object) -> Answer:
 def input_metadata(context: AgentRuntimeContext, props: ForwardedProps | None) -> MessageMetadata:
     metadata = MessageMetadata(created_at=datetime.now(UTC).isoformat(), verified=context.verified)
     if props:
-        metadata.references = props.references
         if props.a2ui_client_data_model:
             metadata.canvases = {
                 key: CanvasContext(revision=props.canvas_revisions[key], data=data)
@@ -210,29 +214,11 @@ def user_input(
     steer: bool = False,
 ) -> HumanMessage:
     action = props.user_action if props else None
-    run = context.run
     metadata = input_metadata(context, props)
     if steer:
         metadata.steer = True
     message_id = f"user_{uuid4().hex}"
-    if isinstance(action, QuestionAnswer):
-        card = run.questions.get(action.question_id)
-        if card is None:
-            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "问题不存在或已经答复")
-        answer = read_answer(card, action.answer)
-        metadata.question_id = action.question_id
-        metadata.answer = answer
-        text = "用户答复\n" + json.dumps(
-            {
-                "questionId": action.question_id,
-                "questions": card.model_dump(by_alias=True)["questions"],
-                "answer": answer,
-            },
-            ensure_ascii=False,
-        )
-        if not steer:
-            run.questions.pop(action.question_id)
-    elif action:
+    if action:
         metadata.user_action = action.model_dump(by_alias=True, exclude_unset=True)
         text = "界面操作数据\n" + action.content
     else:
@@ -265,80 +251,89 @@ def prepare_questions(
     return replies
 
 
-def prepare_approval(entry: ResumeEntry, run: RunState, call_id: str) -> ResumeEntry:
+def read_decision(entry: ResumeEntry) -> ApprovalDecision:
     try:
         decision = ApprovalReply.model_validate(entry.payload).type
     except ValidationError as exc:
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批仅接受 approve 或 reject") from exc
     if entry.status != "resolved":
         raise ApiError(AgentErrorCode.VALIDATION_FAILED, "审批答复的状态须为 resolved")
-    run.approvals[call_id] = decision
-    return ResumeEntry(
-        interrupt_id=entry.interrupt_id, status="resolved", payload={"type": decision.value}
-    )
+    return decision
+
+
+def resume_approval(
+    run: RunState, interrupt_id: str, request: ApprovalRequest, decision: ApprovalDecision
+) -> ResumeEntry:
+    approval = ApprovalResume(type=decision, target=request.get("target"))
+    run.approvals[request["tool_call_id"]] = approval
+    return ResumeEntry(interrupt_id=interrupt_id, status="resolved", payload=approval.wire())
 
 
 def prepare_input(
     body: StreamInput,
     context: AgentRuntimeContext,
     snapshot: StateSnapshot,
-    queued_replies: list[str | None],
-) -> PreparedRun:
+    *,
+    has_queued_input: bool,
+) -> tuple[PreparedRun, HumanMessage | None]:
     props = body.forwarded_props
     run = context.run
-    messages = snapshot_messages(snapshot)
-    for message in messages:
-        metadata = MessageMetadata.of(message)
-        if metadata.surface_id:
-            run.surface_ids.add(metadata.surface_id)
-        if (card := metadata.question) and card.mode == QuestionMode.ASYNC:
-            run.questions[card.question_id] = card
-        if metadata.question_id:
-            run.questions.pop(metadata.question_id, None)
-    run.preceding_inputs = len(queued_replies)
-    for question_id in queued_replies:
-        if question_id:
-            run.questions.pop(question_id, None)
     resume = body.resume
     latest = None
-    if snapshot.interrupts and not resume:
-        raise ApiError(
-            AgentErrorCode.INTERRUPT_PENDING,
-            "请先处理待答问题和工具确认，或停止本次运行",
-        )
-    if resume:
+    message = None
+    if snapshot.interrupts or resume:
         pending = {item.id: interrupt_value(item) for item in snapshot.interrupts}
-        raw = pending.get(resume[0].interrupt_id)
-        if not raw:
-            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
-        # LangGraph can re-enter sibling calls on a partial resume. Their original
-        # interrupts still require a decision even if the account setting changed.
+        # LangGraph can re-enter siblings on a partial resume, even if settings changed.
         run.resuming = {pending[item.id]["tool_call_id"]: item for item in snapshot.interrupts}
-        if raw["type"] == "ask_user":
-            resume = prepare_questions(pending, resume)
-        elif len(resume) == 1:
-            resume = [prepare_approval(resume[0], run, raw["tool_call_id"])]
+        if body.user_message:
+            message = user_input(body.user_message, props, context, steer=True)
+            # Resolve every pending call before the next model step reads the new message.
+            resume = [
+                ResumeEntry(interrupt_id=key, status="resolved", payload=None)
+                if request["type"] == "ask_user"
+                else resume_approval(run, key, request, ApprovalDecision.REJECT)
+                for key, request in pending.items()
+            ]
+        elif resume:
+            entry = resume[0]
+            raw = pending.get(entry.interrupt_id)
+            if not raw:
+                raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "没有对应的待答中断")
+            if raw["type"] == "ask_user":
+                resume = prepare_questions(pending, resume)
+            elif len(resume) == 1:
+                resume = [resume_approval(run, entry.interrupt_id, raw, read_decision(entry))]
+            else:
+                raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
         else:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "每次只接受一条审批回复")
+            raise ApiError(
+                AgentErrorCode.INTERRUPT_PENDING, "请先处理待答问题和工具确认，或停止本次运行"
+            )
     elif props and props.continuing:
-        if not messages:
-            raise ApiError(AgentErrorCode.VALIDATION_FAILED, "当前会话没有可继续的内容")
+        if not can_continue(snapshot, has_queued_input=has_queued_input):
+            raise ApiError(AgentErrorCode.BUSINESS_CONFLICT, "当前会话没有可继续的内容")
         metadata = input_metadata(context, props)
         metadata.control = "continue"
-        run.initial = HumanMessage(
+        message = HumanMessage(
             id=f"continue_{uuid4().hex}",
             content="用户点击了继续。结合已有结果和本次输入判断下一步。",
             response_metadata=metadata.wire(),
         )
     else:
         message = user_input(body.user_message, props, context)
-        run.initial = message
         assert message.id
         latest = UserMessage(
             id=message.id, content=body.user_message.content if body.user_message else message.text
         )
 
-    return PreparedRun(
+    if resume:
+        run.turn_started_at = next(
+            (start for m in reversed(snapshot_messages(snapshot)) if (start := turn_start(m))), None
+        )
+    else:
+        assert message is not None
+        run.turn_started_at = turn_start(message)
+    prepared = PreparedRun(
         input=RunAgentInput(
             thread_id=body.thread_id,
             run_id=body.run_id,
@@ -347,5 +342,6 @@ def prepare_input(
             resume=resume,
         ),
         context=context,
-        starts_turn=latest is not None and not isinstance(body.user_action, QuestionAnswer),
+        starts_turn=latest is not None,
     )
+    return prepared, message

@@ -290,12 +290,14 @@ browserTest('调整视口时发现页同步切换新标签打开方式和推荐�
   await recommendation.waitFor()
   const link = page.getByRole('link', { name: post.title })
   assert.equal(await link.getAttribute('target'), '_blank')
-  await page.setViewportSize({ width: 880, height: 800 })
+  await page.setViewportSize({ width: 1180, height: 800 })
   await recommendation.waitFor({ state: 'detached' })
-  assert.equal(await link.getAttribute('target'), null)
+  assert.equal(await link.getAttribute('target'), '_blank')
+  await page.setViewportSize({ width: 880, height: 800 })
+  await link.and(page.locator('a:not([target])')).waitFor()
   await page.setViewportSize({ width: 1280, height: 800 })
   await recommendation.waitFor()
-  assert.equal(await link.getAttribute('target'), '_blank')
+  await link.and(page.locator('a[target="_blank"]')).waitFor()
 })
 
 browserTest('取消关注失败保留原状态，重试成功后恢复关注按钮', async page => {

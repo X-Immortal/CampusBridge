@@ -1,8 +1,9 @@
 package com.campusbridge.chat.service.impl;
 
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
+import com.campusbridge.chat.dto.MessageInput;
+import com.campusbridge.chat.dto.MessagePart;
 import com.campusbridge.chat.dto.request.CreateConversationRequest;
-import com.campusbridge.chat.dto.request.MessageContext;
 import com.campusbridge.chat.dto.request.SendMessageRequest;
 import com.campusbridge.chat.dto.view.ConversationView;
 import com.campusbridge.chat.dto.view.MessagePage;
@@ -10,25 +11,26 @@ import com.campusbridge.chat.dto.view.MessageView;
 import com.campusbridge.chat.dto.view.ReadAllConversationsView;
 import com.campusbridge.chat.entity.Conversation;
 import com.campusbridge.chat.entity.Message;
-import com.campusbridge.chat.enums.MessageType;
 import com.campusbridge.chat.event.ChatDelivery;
 import com.campusbridge.chat.mapper.ConversationMapper;
 import com.campusbridge.chat.mapper.MessageMapper;
 import com.campusbridge.chat.service.ChatAccess;
 import com.campusbridge.chat.service.ConversationService;
-import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.error.BusinessException;
 import com.campusbridge.common.error.ErrorCode;
+import com.campusbridge.common.error.FieldValidationException;
 import com.campusbridge.common.page.PagedResult;
+import com.campusbridge.common.web.ApiPaths;
 import com.campusbridge.common.web.UnreadCountView;
-import com.campusbridge.chat.enums.MessageContextType;
 import com.campusbridge.file.dto.view.FileContent;
 import com.campusbridge.file.enums.FilePurpose;
 import com.campusbridge.file.service.FileService;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
@@ -76,27 +78,16 @@ public class ConversationServiceImpl implements ConversationService {
             }
             conversations.activate(id);
         }
-        if (request.initialMessage() != null || request.context() != null) {
-            String content = request.initialMessage();
-            if (content == null) {
-                content = request.context().type() == MessageContextType.POST ? "来自帖子" : "来自任务";
-            }
-            append(conversation, userId, MessageType.TEXT, content, null, request.context());
+        if (request.initialMessage() != null) {
+            append(conversation, userId, request.initialMessage(), List.of());
         }
         return getConversation(userId, id);
     }
 
     @Override
-    public MessageView sendMessage(UUID sender, UUID id, SendMessageRequest request) {
+    public MessageView sendMessage(UUID sender, UUID id, SendMessageRequest request, List<MultipartFile> uploads) {
         Conversation conversation = lockConversationForSend(id, sender);
-        return append(conversation, sender, MessageType.TEXT, request.content().strip(), null, request.context());
-    }
-
-    @Override
-    public MessageView sendImageMessage(UUID sender, UUID id, MultipartFile upload, MessageContext context) {
-        Conversation conversation = lockConversationForSend(id, sender);
-        UUID fileId = files.save(sender, FilePurpose.MESSAGE, upload).getId();
-        return append(conversation, sender, MessageType.IMAGE, "[图片]", fileId, context);
+        return append(conversation, sender, request.content(), uploads);
     }
 
     private Conversation lockConversationForSend(UUID id, UUID sender) {
@@ -107,22 +98,48 @@ public class ConversationServiceImpl implements ConversationService {
         return conversation;
     }
 
-    private MessageView append(Conversation conversation, UUID sender, MessageType type, String content,
-                               UUID fileId, MessageContext context) {
+    private MessageView append(Conversation conversation, UUID sender, List<MessageInput> input,
+                               List<MultipartFile> uploads) {
+        int length = 0;
+        var used = new HashSet<Integer>();
+        for (MessageInput part : input) {
+            if (part instanceof MessageInput.Upload image) {
+                int index = image.index();
+                if (index < 0 || index >= uploads.size() || !used.add(index)) {
+                    throw new FieldValidationException("content", "图片下标超出范围或重复");
+                }
+            } else {
+                length += part instanceof MessagePart.Text text ? text.text().length() : 1;
+            }
+        }
+        if (used.size() != uploads.size()) {
+            throw new FieldValidationException("files", "上传图片必须与消息中的图片一一对应");
+        }
+        if (length > 2000) {
+            throw new FieldValidationException("content", "消息最多 2000 字，每个引用计一字");
+        }
+        List<MessagePart> content = new ArrayList<>();
+        for (MessageInput part : input) {
+            if (part instanceof MessageInput.Upload image) {
+                UUID fileId = files.save(sender, FilePurpose.MESSAGE, uploads.get(image.index())).getId();
+                content.add(new MessagePart.Image(fileId, null));
+            } else if (part instanceof MessagePart.Inline inline) {
+                content.add(inline);
+            }
+        }
+        String preview = content.stream().map(MessagePart::preview).collect(Collectors.joining());
+        if (preview.isBlank()) {
+            throw new FieldValidationException("content", "消息不能为空");
+        }
         UUID id = conversation.getId();
         UUID peer = conversation.peer(sender);
         long sequence = conversation.getLastSequence() + 1;
         Message message = new Message();
         message.setMessageSequence(sequence);
-        message.setType(type);
         message.setContent(content);
-        message.setFileId(fileId);
         message.setConversationId(id);
         message.setSenderId(sender);
-        if (context != null) {
-            message.setContextType(context.type());
-            message.setContextId(context.id());
-        }
+        message.setPreview(preview);
         if (messages.insert(message) != 1 || conversations.setLatest(id, sequence) != 1) {
             throw new IllegalStateException("消息与会话预览保存失败");
         }
@@ -156,12 +173,14 @@ public class ConversationServiceImpl implements ConversationService {
     }
 
     @Override
-    public FileContent readImage(UUID userId, UUID id, UUID messageId) {
+    public FileContent readImage(UUID userId, UUID id, UUID messageId, UUID fileId) {
         Message message = messages.selectOwnedById(messageId, userId);
-        if (message == null || !id.equals(message.getConversationId()) || message.getFileId() == null) {
+        if (message == null || !id.equals(message.getConversationId())
+                || message.getContent().stream().noneMatch(part -> part instanceof MessagePart.Image image
+                        && fileId.equals(image.fileId()))) {
             throw new BusinessException(ErrorCode.CONVERSATION_NOT_FOUND);
         }
-        return files.read(message.getFileId());
+        return files.read(fileId);
     }
 
     @Override

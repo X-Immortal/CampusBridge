@@ -173,6 +173,12 @@ watch(draft, restoreDetail, { flush: 'post' })
       :min="280" :initial="317" :max="400" :reserve="520">
       <div v-show="wide || (!selection && !draft)" ref="list" class="work-list" role="region" aria-label="任务列表">
         <header v-if="board !== 'overview' && !needsVerification" class="work-head">
+          <div v-if="board === 'accepted' || board === 'applications'" class="segment-group" role="group" aria-label="参与记录">
+            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'accepted' }"
+              :aria-pressed="board === 'accepted'" @click="selectBoard('accepted')">接单记录</button>
+            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'applications' }"
+              :aria-pressed="board === 'applications'" @click="selectBoard('applications')">申请记录</button>
+          </div>
           <form class="work-filters" role="search" @submit.prevent="filter('q', searchText)">
             <el-input v-model="searchText" clearable :placeholder="searchHint" :aria-label="searchHint" @clear="filter('q', '')">
               <template #prefix><button type="submit" aria-label="搜索"><Search :size="16" /></button></template>
@@ -186,12 +192,6 @@ watch(draft, restoreDetail, { flush: 'post' })
               <el-option v-for="(label, value) in sorts" :key="value" :label="label" :value="value" />
             </el-select>
           </form>
-          <div v-if="board === 'accepted' || board === 'applications'" class="segment-group" role="group" aria-label="参与记录">
-            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'accepted' }"
-              :aria-pressed="board === 'accepted'" @click="selectBoard('accepted')">接单记录</button>
-            <button type="button" class="segment-btn" :class="{ 'is-active': board === 'applications' }"
-              :aria-pressed="board === 'applications'" @click="selectBoard('applications')">申请记录</button>
-          </div>
         </header>
 
         <TaskVerificationGate v-if="needsVerification" />

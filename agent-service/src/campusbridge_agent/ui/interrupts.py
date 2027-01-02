@@ -30,7 +30,9 @@ def describe_interrupt(interrupt_id: str, value: InterruptValue) -> PendingInter
             message=question.questions[0].prompt,
             question=question,
         )
-    approval = approval_detail(value["tool_call_id"], value["name"], value["args"])
+    approval = approval_detail(
+        value["tool_call_id"], value["name"], value["args"], value.get("target")
+    )
     return PendingInterrupt(
         interrupt_id=interrupt_id,
         reason=InterruptReason.TOOL_APPROVAL,

@@ -7,7 +7,7 @@ import { campusTimestamp, formatDeadlineMoment, formatDeadlineStatus, formatRela
 type Overview = Schema<'TaskOverviewItem'>
 type Item = Pick<Overview, 'taskId' | 'myRole'> & Partial<Pick<Overview,
   'title' | 'taskStatus' | 'peerId' | 'peerName' | 'rewardType' | 'rewardAmount' | 'rewardDescription'
-  | 'deadline' | 'deliveryDeadline' | 'updatedAt' | 'nextAction' | 'submittedAt' | 'dueAt' | 'cancellationAt'
+  | 'deadline' | 'deliveryDeadline' | 'updatedAt' | 'nextAction' | 'dueAt' | 'cancellationAt'
 >> & Partial<Pick<Schema<'TaskListItemView'>, 'candidateCount'>>
 
 const pendingStatuses = {
@@ -20,7 +20,6 @@ export function taskPeer(item: Item) {
 }
 
 export function taskProgress(item: Item) {
-  if (item.nextAction === 'SELECT_PROVIDER' && item.candidateCount) return item.candidateCount + ' 人待选'
   if (item.nextAction) return pendingStatuses[item.nextAction]
   if (item.taskStatus === 'OPEN' && formatDeadlineStatus(item.deadline).expired) return '招募已截止'
   return item.taskStatus && taskStatuses[item.taskStatus]
@@ -35,7 +34,6 @@ interface TaskSchedule {
 export function taskSchedule(item: Item): TaskSchedule {
   if (item.nextAction === 'CONFIRM') {
     return {
-      context: item.submittedAt ? formatDeadlineMoment(item.submittedAt) + ' 提交' : undefined,
       deadline: item.dueAt && formatDeadlineMoment(item.dueAt) + ' 自动验收'
     }
   }
@@ -43,7 +41,7 @@ export function taskSchedule(item: Item): TaskSchedule {
     const reply = item.nextAction === 'RESPOND' && item.dueAt ? formatDeadlineMoment(item.dueAt) + ' 前答复' : undefined
     const cancelAt = campusTimestamp(item.deliveryDeadline) < Date.now() && item.cancellationAt
     if (cancelAt) {
-      if (campusTimestamp(cancelAt) <= Date.now()) return { deadline: '交付逾期已满 24 小时' }
+      if (campusTimestamp(cancelAt) <= Date.now()) return { deadline: '交付逾期已满 24 小时', accent: 'warning' }
       const cancellation = formatDeadlineMoment(cancelAt) + ' 自动取消'
       return {
         context: reply ? '已过交付时间，' + cancellation : '已过交付时间',
@@ -52,7 +50,6 @@ export function taskSchedule(item: Item): TaskSchedule {
     }
     const delivery = item.deliveryDeadline && formatDeadlineMoment(item.deliveryDeadline) + (item.nextAction === 'RESUBMIT' ? ' 前补交' : ' 前交付')
     if (reply) return { context: delivery, deadline: reply }
-    if (item.nextAction === 'RESUBMIT') return { context: '上次提交已退回', accent: 'warning', deadline: delivery }
     return { deadline: delivery }
   }
   if (item.taskStatus === 'OPEN' || item.nextAction === 'SELECT_PROVIDER') {

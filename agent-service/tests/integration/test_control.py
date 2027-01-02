@@ -4,7 +4,7 @@ from collections import Counter
 
 import pytest
 from core_data import error_response
-from langchain_core.messages import AIMessage, HumanMessage, ToolMessage
+from langchain_core.messages import AIMessage, AIMessageChunk, HumanMessage, ToolMessage
 from langgraph.constants import END
 from scripted import (
     PREFIX,
@@ -73,8 +73,8 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             release.set()
         _, events = await running
         assert finished(events), events
-        assert [m.content for m in model.calls[0][:-1]] == [
-            m.content for m in model.calls[-1][: len(model.calls[0]) - 1]
+        assert [m.content for m in model.calls[0]] == [
+            m.content for m in model.calls[-1][: len(model.calls[0])]
         ]
         assert (
             sum(e["type"] == "RUN_STARTED" for e in events)
@@ -87,7 +87,11 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
             "只看今晚的",
             "只看仙林",
         ]
-        assert detail["lastMessagePreview"] == "只看仙林"
+        assert detail["title"] == "找任务"
+        start = events[0]["metadata"]["turnStartedAt"]
+        assert pending["turnStartedAt"] == start
+        assert all(row["turnStartedAt"] == start for row in detail["timeline"])
+        assert [row["content"] for row in detail["timeline"] if "durationMs" in row] == ["只看今晚"]
         assert [
             m.text.split("\n", 1)[-1]
             for m in model.calls[-1]
@@ -100,70 +104,18 @@ async def test_steer_near_completion_enters_original_stream_as_a_new_user_messag
         assert (await steer(client, thread, "下一轮")).json()["code"] == "BUSINESS_CONFLICT"
 
 
-async def test_async_answer_steers_after_query_finishes_and_marks_the_card(settings):
-    entered, release = asyncio.Event(), asyncio.Event()
-
-    class Waiting(BusinessStub):
-        async def respond(self, request):
-            entered.set()
-            await release.wait()
-            return await super().respond(request)
-
-    model, stub = ScriptedModel(), Waiting()
-    model.enqueue(
-        question_call(mode="async"), tool_call("get_task_detail", {"taskId": business_id(69)})
-    )
-    app = app_with_model(settings, model, stub)
-    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
-        thread = await create_thread(client)
-        running = asyncio.create_task(run(client, thread, "看看校区", runId="current"))
-        await entered.wait()
-        try:
-            pending = await thread_detail(client, thread)
-            card = next(i["question"] for i in pending["timeline"] if i["kind"] == "question")
-            body = {
-                "forwardedProps": {
-                    "userAction": {
-                        "name": "answer",
-                        "questionId": card["questionId"],
-                        "answer": "鼓楼",
-                    }
-                }
-            }
-            response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
-            assert response.status_code == 200, response.text
-            assert (
-                await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
-            ).status_code == 409
-            assert not stub.calls
-        finally:
-            release.set()
-        _, events = await running
-        assert finished(events), events
-        assert len(stub.calls) == 1
-        inputs = model.calls[-1]
-        assert any(isinstance(m, ToolMessage) and business_id(69) in m.text for m in inputs)
-        assert "鼓楼" in inputs[-2].text and inputs[-1].text.startswith("当前时间 ")
-        detail = await thread_detail(client, thread)
-        assert (
-            next(i["status"] for i in detail["timeline"] if i["kind"] == "question") == "answered"
-        )
-
-
-async def test_continue_button_reasons_again_without_a_fake_message(agent):
+async def test_continue_requires_unfinished_work(agent):
     client, model, _ = agent
     thread = await create_thread(client)
-    assert (await proceed(client, thread))[0].status_code == 400
-    await run(client, thread, "帮我看看")
-    model.enqueue(AIMessage(content="续上一段"))
-    _, events = await proceed(client, thread)
-    assert finished(events), events
-    assert "点击了继续" in str(model.calls[-1])
-    assert [item["content"] for item in (await thread_detail(client, thread))["timeline"]] == [
-        "帮我看看",
-        "处理完成",
-        "续上一段",
-    ]
+    for text in (None, "帮我看看"):
+        if text:
+            await run(client, thread, text)
+        assert not (await thread_detail(client, thread))["canContinue"]
+        response, _ = await proceed(client, thread)
+        assert response.status_code == 409 and response.json()["code"] == "BUSINESS_CONFLICT"
+    assert len(model.calls) == 1
+    assert (await stop(client, thread)).json()["data"] == {"cancelled": False}
+    assert not (await thread_detail(client, thread))["canContinue"]
 
 
 async def test_expiry_keeps_accepted_steer_and_finishes_the_inflight_write(settings):
@@ -232,15 +184,14 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
         running = asyncio.create_task(run(client, thread, "找人", runId="current"))
         await entered.wait()
         try:
-            refs = [
-                {"type": "user", "userId": business_id(202)},
-                {"type": "user", "userId": business_id(101)},
-            ]
-            body = {**text_input("只考虑这两位"), "forwardedProps": {"references": refs}}
+            text = (
+                f"只考虑[小李](cb://user/{business_id(202)})和[小王](cb://user/{business_id(101)})"
+            )
+            body = text_input(text)
             response = await client.post(uri(thread, "steer"), json=body, headers=auth_headers())
             assert response.status_code == 200
             pending = (await thread_detail(client, thread))["timeline"]
-            assert pending[-1]["references"] == refs
+            assert pending[-1]["content"] == text
         finally:
             release.set()
         _, events = await running
@@ -250,14 +201,61 @@ async def test_steer_before_sync_question_survives_connection_and_process_restar
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, done = await run(client, thread, resume=answer(events, "鼓楼"))
         assert finished(done), done
-        (steered,) = [m for m in model.calls[-1] if m.text.endswith("只考虑这两位")]
-        assert json.loads(steered.text.split("\n", 1)[0])["references"] == refs
+        assert sum(m.text.endswith(text) for m in model.calls[-1]) == 1
         timeline = (await thread_detail(client, thread))["timeline"]
-        (message,) = [item for item in timeline if item.get("content") == "只考虑这两位"]
-        assert message["references"] == refs
+        assert sum(item.get("content") == text for item in timeline) == 1
 
 
-async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failure(
+async def test_restart_before_first_inference_preserves_input_and_steer(settings, monkeypatch):
+    model = ScriptedModel()
+    app = app_with_model(settings, model, BusinessStub())
+    entered = asyncio.Event()
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        services = app.state.services
+        read = services.threads.read_after
+
+        async def pause(*args):
+            entered.set()
+            await asyncio.Event().wait()
+
+        with monkeypatch.context() as patch:
+            patch.setattr(services.threads, "read_after", pause)
+            running = asyncio.create_task(run(client, thread, "找任务"))
+            await entered.wait()
+            assert (await steer(client, thread, "只看今晚")).status_code == 200
+            listing = await client.get(f"{PREFIX}/threads", headers=auth_headers())
+            assert listing.json()["data"]["items"][0]["title"] == "找任务"
+            rows = await read(thread, 0)
+            worker = services.runs.active[thread].task
+            worker.cancel()
+            with pytest.raises(asyncio.CancelledError):
+                await worker
+            _, events = await running
+        assert events[0]["type"] == "RUN_STARTED" and not model.calls
+        assert [row.message.text for row in rows] == ["找任务", "只看今晚"]
+        assert not rows[0].message.response_metadata.get("steer")
+        assert rows[1].message.response_metadata["steer"]
+
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"]
+        assert [item["content"] for item in detail["timeline"]] == ["找任务", "只看今晚"]
+        _, events = await proceed(client, thread)
+        assert finished(events)
+        ids = [row.message.id for row in rows]
+        assert [m.id for m in model.calls[-1] if m.id in ids] == ids
+        detail = await thread_detail(client, thread)
+        assert not detail["canContinue"]
+        assert [item["content"] for item in detail["timeline"]] == [
+            "找任务",
+            "只看今晚",
+            "处理完成",
+        ]
+
+
+async def test_checkpoint_controls_input_replay_across_restart_and_cleanup_failure(
     settings, monkeypatch
 ):
     app = app_with_model(settings, ScriptedModel(), BusinessStub())
@@ -278,14 +276,19 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
     async with app.router.lifespan_context(app), http_client(app) as client:
         services = app.state.services
         monkeypatch.setattr(services.threads, "delete_through", fail_cleanup)
+        assert (await thread_detail(client, thread))["canContinue"]
         _, events = await proceed(client, thread)
         assert finished(events)
         snapshot = await services.graph.aget_state(graph_config(thread))
-        assert snapshot.values["steer_offset"] == uncommitted.id
+        previous, control = await services.threads.read_after(thread, 0)
+        assert (
+            previous == uncommitted and control.message.response_metadata["control"] == "continue"
+        )
+        assert snapshot.values["input_offset"] == control.sequence
         assert [m.id for m in snapshot.values["messages"]].count("area") == 1
-        assert await services.threads.read_after(thread, 0) == [uncommitted]
+        assert not (await thread_detail(client, thread))["canContinue"]
         await services.threads.append(thread, HumanMessage(id="time", content="只看周末"))
-        (later,) = await services.threads.read_after(thread, uncommitted.id)
+        (later,) = await services.threads.read_after(thread, control.sequence)
         users = [
             i["content"]
             for i in (await thread_detail(client, thread))["timeline"]
@@ -300,13 +303,69 @@ async def test_checkpoint_controls_steer_replay_across_restart_and_cleanup_failu
         _, events = await run(client, thread, "按报酬排序")
         assert finished(events)
         history = await services.graph.aget_state(graph_config(thread))
-        assert history.values["steer_offset"] == later.id
+        assert history.values["input_offset"] > later.sequence
         assert [
             m.text
             for m in history.values["messages"]
             if isinstance(m, HumanMessage) and not m.response_metadata.get("control")
         ] == ["找任务", "限仙林", "只看周末", "按报酬排序"]
         assert await services.threads.read_after(thread, 0) == []
+
+
+async def test_restart_during_inference_preserves_unfinished_request(settings):
+    model, entered, _ = paused_model(before_call=1)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(15):
+        thread = await create_thread(client)
+        await run(client, thread, "最近有什么活动")
+        running = asyncio.create_task(run(client, thread, "只看周末"))
+        await entered.wait()
+        worker = app.state.services.runs.active[thread].task
+        worker.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await worker
+        await running
+
+    fresh = ScriptedModel()
+    app = app_with_model(settings, fresh, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client:
+        assert (await thread_detail(client, thread))["canContinue"]
+        _, events = await proceed(client, thread)
+        assert finished(events)
+        assert sum(m.text.endswith("只看周末") for m in fresh.calls[-1]) == 1
+        assert not (await thread_detail(client, thread))["canContinue"]
+
+
+async def test_stop_during_final_answer_keeps_progress_and_partial_text_once(settings):
+    blocks = [("commentary", "先看看草稿。"), ("final_answer", "有两条")]
+    chunks = [
+        AIMessageChunk(content=[{"type": "text", "index": i, **part}])
+        for i, (phase, text) in enumerate(blocks)
+        for part in ({"phase": phase, "text": ""}, {"text": text})
+    ]
+    model, entered, _ = paused_model(partial=chunks)
+    app = app_with_model(settings, model, BusinessStub())
+    async with app.router.lifespan_context(app), http_client(app) as client, asyncio.timeout(20):
+        thread = await create_thread(client)
+        running = asyncio.create_task(run(client, thread, "看看草稿"))
+        await entered.wait()
+        await asyncio.sleep(0.08)
+        assert (await stop(client, thread)).status_code == 200
+        _, events = await running
+        assert events[-1]["code"] == "RUN_CANCELLED"
+        detail = await thread_detail(client, thread)
+        assert detail["canContinue"]
+        rows = detail["timeline"][1:]
+        assert [row["content"] for row in rows] == [text for _, text in blocks]
+        assert [row["itemId"] for row in rows] == [
+            "message:" + e["messageId"] for e in events if e["type"] == "TEXT_MESSAGE_START"
+        ]
+        _, done = await proceed(client, thread)
+        assert finished(done)
+        (partial,) = [m for m in model.calls[-1] if isinstance(m, AIMessage)]
+        assert partial.content == [
+            {"type": "text", "phase": phase, "text": text} for phase, text in blocks
+        ]
 
 
 async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(settings):
@@ -318,7 +377,9 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         running = asyncio.create_task(run(client, thread, "看一下", runId="current"))
         await entered.wait()
         await asyncio.sleep(0.08)
+        assert not (await thread_detail(client, thread))["canContinue"]
         assert (await stop(client, thread)).status_code == 200
+        assert (await thread_detail(client, thread))["canContinue"]
         _, events = await running
         assert events[-1]["code"] == "RUN_CANCELLED"
         assert (
@@ -332,6 +393,15 @@ async def test_stop_during_model_preserves_partial_reply_and_continue_uses_it(se
         _, done = await proceed(client, thread)
         assert finished(done), done
         assert sum(m.text == "已找到三条" for m in model.calls[-1]) == 1
+        assert "点击了继续" in str(model.calls[-1])
+        detail = await thread_detail(client, thread)
+        assert not detail["canContinue"]
+        assert [i["content"] for i in detail["timeline"]] == [
+            "看一下",
+            "已找到三条",
+            "其中一条合适",
+        ]
+        assert (await proceed(client, thread))[0].status_code == 409
 
 
 async def disconnect_stream(app, thread, disconnected, *, after_text=False, delivered=None):
@@ -383,7 +453,7 @@ async def test_client_disconnect_keeps_text_already_sent(settings):
             "看一下",
             "已找到三条，位置都在仙林",
         ]
-        _, events = await proceed(client, thread)
+        _, events = await run(client, thread, "还有吗")
         assert finished(events), events
         assert sum(m.text == "已找到三条，位置都在仙林" for m in model.calls[-1]) == 1
 
@@ -421,7 +491,7 @@ async def test_client_disconnect_does_not_cancel_submitted_draft_write(settings)
         history = (await thread_detail(client, thread))["timeline"]
         (saved,) = [i for i in history if i["kind"] == "tool_result" and i["toolCallId"] == "save"]
         assert json.loads(saved["content"])["id"] == business_id(100)
-        _, events = await proceed(client, thread)
+        _, events = await run(client, thread, "还有吗")
         assert finished(events), events
         assert sum(method == "POST" for method, *_ in stub.calls) == 1
 
@@ -518,7 +588,7 @@ async def test_steer_followed_by_stop_preserves_order_before_the_next_request(se
         ]
         assert messages == ["查找任务", "只看今晚", "改成明天上午"]
         detail = await thread_detail(client, thread)
-        assert detail["lastMessagePreview"] == "改成明天上午"
+        assert detail["title"] == "查找任务"
         assert [m["content"] for m in detail["timeline"] if m.get("role") == "user"] == messages
 
 
@@ -593,9 +663,58 @@ async def test_stop_persists_cancelled_calls_before_clearing_the_checkpoint(sett
     app = app_with_model(settings, model, stub)
     async with app.router.lifespan_context(app), http_client(app) as client:
         _, events = await proceed(client, thread)
-        assert finished(events) and not stub.calls
+        assert finished(events) and [c[:2] for c in stub.calls] == [
+            ("GET", f"/tasks/{business_id(69)}")
+        ]
         (result,) = [m for m in model.calls[-1] if isinstance(m, ToolMessage)]
         assert result.tool_call_id == "cancel" and "已取消" in result.text
+
+
+async def test_message_rejects_only_pending_approvals_and_skips_questions(agent):
+    client, model, stub = agent
+    calls = [
+        tool_call("publish_task", task_fields(), "publish"),
+        tool_call("cancel_task", {"taskId": business_id(69)}, "cancel"),
+        question_call("where"),
+        tool_call("delete_task_draft", {"draftId": business_id(100), "draftVersion": 1}, "delete"),
+    ]
+    stub.save(business_id(100), task_fields())
+    model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
+    thread = await create_thread(client)
+    _, first = await run(client, thread, "帮我处理这些任务")
+    _, partial = await run(client, thread, resume=answer(first, {"type": "approve"}))
+    assert len(partial[-1]["outcome"]["interrupts"]) == 3
+    before = await thread_detail(client, thread)
+    assert len(stub.publish_requests) == 1
+    stub.calls.clear()
+    assert (await run(client, thread, "  "))[0].status_code == 400
+    assert (await thread_detail(client, thread))["pendingInterrupts"] == before["pendingInterrupts"]
+
+    text = "其他的先不动，看看我的余额"
+    _, events = await run(client, thread, text, headers=auth_headers(sid="new-login"))
+    assert finished(events), events
+    assert not stub.calls and business_id(100) in stub.drafts
+    messages = model.calls[-1]
+    results = {m.tool_call_id: json.loads(m.text) for m in messages if isinstance(m, ToolMessage)}
+    assert results["where"] == {"skipped": True}
+    assert results["cancel"]["code"] == results["delete"]["code"] == "REJECTED"
+    assert messages[-1].text.endswith(text)
+    assert sum(m.text.endswith(text) for m in messages) == 1
+
+    detail = await thread_detail(client, thread)
+    assert not detail["pendingInterrupts"]
+    rows = detail["timeline"]
+    decisions = {row["toolCallId"]: row for row in rows if row["kind"] == "decision"}
+    assert {key: row["decision"] for key, row in decisions.items()} == {
+        "publish": "approve",
+        "cancel": "reject",
+        "delete": "reject",
+    }
+    assert decisions["cancel"]["approval"]["target"]["taskId"] == business_id(69)
+    assert decisions["delete"]["approval"]["target"]["draftId"] == business_id(100)
+    (message,) = [row for row in rows if row.get("content") == text]
+    assert message["turnStartedAt"] == before["turnStartedAt"]
+    assert all(rows.index(row) < rows.index(message) for row in decisions.values())
 
 
 async def test_stop_after_partial_approval_keeps_completed_write(agent):
@@ -611,6 +730,10 @@ async def test_stop_after_partial_approval_keeps_completed_write(agent):
     )
     thread = await create_thread(client)
     _, start = await run(client, thread, "发布任务", runId="current")
+    blocked, _ = await proceed(client, thread)
+    assert blocked.status_code == 409 and blocked.json()["code"] == "INTERRUPT_PENDING"
+    assert len((await thread_detail(client, thread))["pendingInterrupts"]) == 2
+    assert not stub.publish_requests
     _, response = await run(
         client, thread, resume=answer(start, {"type": "approve"}), runId="partial"
     )
@@ -652,6 +775,12 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
     if scenario == "waiting":
         calls.insert(0, publish)
     elif scenario == "approved":
+        stub.save(business_id(100), task_fields())
+        publish = tool_call(
+            "publish_task_draft",
+            {"draftId": business_id(100), "draftVersion": 1, **task_fields()},
+            "publish",
+        )
         calls = [publish, read, question_call("where")]
     model.enqueue(AIMessage(content="", tool_calls=[c.tool_calls[0] for c in calls]))
     app = app_with_model(settings, model, stub)
@@ -692,6 +821,7 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
     app = app_with_model(settings, model, fresh)
     async with app.router.lifespan_context(app), http_client(app) as client:
         detail = await thread_detail(client, thread)
+        assert detail["canContinue"] == (scenario in {"continue", "new"})
         if scenario in {"waiting", "approved"}:
             (pending,) = detail["pendingInterrupts"]
             assert pending["reason"] == ("ask_user" if scenario == "approved" else "tool_approval")
@@ -719,6 +849,11 @@ async def test_restart_closes_only_tools_without_a_result_or_interrupt(settings,
         assert lost.status == "error" and json.loads(lost.text)["outcome"] == "unknown"
         if scenario == "approved":
             assert lost.response_metadata["decision"] == "approve"
+            assert lost.response_metadata["approval"]["target"] == {
+                "type": "draft",
+                "draftId": business_id(100),
+                "label": "代取快递",
+            }
         detail = await thread_detail(client, thread)
         assert detail["executionState"] == "idle"
         assert [m.get("content") for m in detail["timeline"]].count("在北门") == 1

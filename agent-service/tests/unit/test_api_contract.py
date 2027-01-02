@@ -36,14 +36,28 @@ def test_openapi_describes_agent_responses_and_stream():
                 continue
             model = definitions[content["application/json"]["schema"]["$ref"].rsplit("/", 1)[1]]
             assert set(model["required"]) == {"code", "message", "data", "meta"}
-            assert model["properties"]["data"].keys() & {"$ref", "type"}
+            data = model["properties"]["data"]
+            if path.endswith("/{threadId}") and operation is methods.get("get"):
+                assert {item["$ref"].split("/")[-1] for item in data["anyOf"]} == {
+                    "ThreadDetail",
+                    "TimelinePage",
+                }
+            elif path.endswith("/canvases/{surfaceId}") and operation is methods.get("patch"):
+                assert {item["$ref"].split("/")[-1] for item in data["anyOf"]} == {
+                    "Canvas",
+                    "CanvasInfo",
+                }
+            else:
+                assert data.keys() & {"$ref", "type"}
     assert definitions["StreamInput"]["properties"]["messages"]["maxItems"] == 1
     assert definitions["ForwardedProps"]["additionalProperties"] is False
-    timeline = definitions["ThreadDetail"]["properties"]["timeline"]["items"]
+    detail = definitions["ThreadDetail"]["properties"]
+    assert detail["referencedSurfaces"]["items"]["$ref"] == "#/components/schemas/SurfaceSnapshot"
+    assert set(definitions["SurfaceSnapshot"]["properties"]) == {"surfaceId", "operations"}
+    timeline = detail["timeline"]["items"]
     assert set(timeline["discriminator"]["mapping"]) == {
         "message",
         "form_reply",
-        "surface",
         "decision",
         "question",
         "tool_call",
@@ -66,29 +80,6 @@ def test_thread_controls_identify_the_window_and_expose_only_thread_level_state(
     assert set(definitions["ExecutionState"]["enum"]) == {"idle", "running", "waiting"}
     assert {"executionState", "isInitiator"} <= set(definitions["ThreadDetail"]["required"])
     assert "runId" not in definitions["PendingInterrupt"]["properties"]
-
-
-def test_input_and_history_share_discriminated_business_references():
-    schemas = create_app().openapi()["components"]["schemas"]
-    for model in ("ForwardedProps", "MessageItem", "FormReply"):
-        refs = schemas[model]["properties"]["references"]
-        assert refs["type"] == "array"
-        assert refs["items"]["$ref"] == "#/components/schemas/BusinessReference"
-    union = schemas["BusinessReference"]
-    assert union["discriminator"]["propertyName"] == "type"
-    variants = union["discriminator"]["mapping"]
-    assert set(variants) == {
-        "task",
-        "draft",
-        "application",
-        "proof",
-        "negotiation",
-        "post",
-        "reply",
-        "user",
-        "notification",
-    }
-    assert {item["$ref"] for item in union["oneOf"]} == set(variants.values())
 
 
 def test_only_account_clear_is_exposed_for_memories_and_history_supports_image_parts():

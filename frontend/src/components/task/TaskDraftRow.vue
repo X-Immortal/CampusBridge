@@ -31,8 +31,8 @@ const route = useRoute()
 <style scoped>
 .draft {
   display: grid;
-  gap: 10px;
-  padding: 15px;
+  gap: 6px;
+  padding: 14px 15px;
   border-radius: 9px;
   overflow-wrap: anywhere;
   color: var(--color-text-secondary);
@@ -40,6 +40,7 @@ const route = useRoute()
 }
 .draft:hover { background: var(--color-surface-hover); }
 .draft.selected { background: var(--task-selection); }
+.draft.selected strong { color: var(--color-brand); }
 .draft:focus-visible { outline-offset: -2px; }
 strong { color: var(--color-text); font-size: 1rem; line-height: 1.55; font-weight: 650; text-wrap: pretty; }
 .meta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; }
